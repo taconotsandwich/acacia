@@ -54,13 +54,14 @@ _job run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
-    jq -n --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --arg ttl "$CI_CACHE_TTL" --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
+    jq -n --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --arg ttl "$CI_CACHE_TTL" --argjson caches "$CI_DOWNLOAD_CACHES" \
+        --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
       {"acacia.ci.owner":$c.owner,"acacia.ci.run":$s.id} as $labels |
       {cpu:($s.cpus|tostring),memory:"\($s.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
-      [{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
-       {name:"workspace",mountPath:"/workspace"},{name:"home",mountPath:"/root"},
-       {name:"runtime",mountPath:"/run"},{name:"tmp",mountPath:"/tmp"},{name:"vartmp",mountPath:"/var/tmp"},
-       {name:"output",mountPath:"/output"}] as $mounts |
+      ([{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
+        {name:"workspace",mountPath:"/workspace"},{name:"home",mountPath:"/root"},
+        {name:"runtime",mountPath:"/run"},{name:"tmp",mountPath:"/tmp"},{name:"vartmp",mountPath:"/var/tmp"},
+        {name:"output",mountPath:"/output"}] + ($caches|to_entries|map({name:.key,mountPath:.value}))) as $mounts |
       {readOnlyRootFilesystem:true,allowPrivilegeEscalation:false} as $security |
       {apiVersion:"batch/v1",kind:"Job",metadata:{name:$s.id,namespace:$c.namespace,labels:$labels},
        spec:{backoffLimit:0,activeDeadlineSeconds:($s.deadline+60),template:{metadata:{labels:$labels},spec:{
@@ -75,6 +76,7 @@ _job run:
             RUST_TEST_THREADS:($s.cpus|tostring),NEXTEST_TEST_THREADS:($s.cpus|tostring)} | to_entries | map({name:.key,value:.value})) +
             [{name:"ACACIA_ATTEMPT",valueFrom:{fieldRef:{fieldPath:"metadata.uid"}}}]}],
         volumes:(["input","results"]|map({name:.,hostPath:{path:"/acacia-ci/runs/\($s.id)/\(.)",type:"Directory"}})) +
+          ($caches|to_entries|map({name:.key,hostPath:{path:"/acacia-ci/caches/\(.key)",type:"Directory"}})) +
           (["workspace","home","runtime","tmp","vartmp"]|map({name:.,emptyDir:{sizeLimit:"\($s.disk_mib)Mi"}})) +
           [{name:"output",emptyDir:{medium:"Memory",sizeLimit:"\($s.output_mib // 64)Mi"}}]}}}}'
 
@@ -84,6 +86,8 @@ _container run:
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
     cpus=$(jq -r .cpus <<<"$CI_SPEC")
+    caches=()
+    while IFS=$'\t' read -r name path; do caches+=(--volume "$CI_STATE/caches/$name:$path"); done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$CI_DOWNLOAD_CACHES")
     # timeout kills the worker a minute past the deadline, and the container
     # ends with it. just runs shebang recipes from XDG_RUNTIME_DIR under /run,
     # which docker would mount noexec.
@@ -91,7 +95,7 @@ _container run:
         --cpus "$cpus" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" \
         --read-only --security-opt label=disable --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run:rw,nosuid,nodev,exec \
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
-        --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
+        --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" "${caches[@]}" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
         --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")" \
         --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env "SCCACHE_REDIS_EXPIRATION=$CI_CACHE_TTL" --env CARGO_INCREMENTAL=0 --env CARGO_PROFILE_DEV_DEBUG=0 \
         --env "CARGO_BUILD_JOBS=$cpus" --env "RUST_TEST_THREADS=$cpus" --env "NEXTEST_TEST_THREADS=$cpus" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \

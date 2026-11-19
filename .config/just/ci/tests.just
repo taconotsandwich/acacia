@@ -101,6 +101,10 @@ test:
     reject ci _capture --root "$root" --cpus 17
     reject ci _capture --root "$root" --jobs 1
     record 'submission enforces budgets, has no step jobs, and produces bounded Jobs'
+    check jq -e '.spec.template.spec as $pod | [$pod.volumes[] | .hostPath.path // empty | select(startswith("/acacia-ci/caches/"))] == ["/acacia-ci/caches/cargo-registry","/acacia-ci/caches/cargo-git","/acacia-ci/caches/nuget"]
+        and ([$pod.containers[0].volumeMounts[] | select(.name | IN("cargo-registry","cargo-git","nuget")) | .mountPath] == ["/root/.cargo/registry","/root/.cargo/git","/root/.nuget/packages"])
+        and ($pod.containers[0].env | any(.name == "SCCACHE_REDIS_EXPIRATION" and .value == "86400"))' <<<"$manifest"
+    record 'workers share what builds download, and what they compile expires from the cache after a day'
     mkdir "$temporary/bin"
     printf '#!/usr/bin/env bash\nprintf "{}\\n"\n' >"$temporary/bin/sccache"
     chmod +x "$temporary/bin/sccache"

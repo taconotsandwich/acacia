@@ -22,6 +22,7 @@ up *args:
     fi
     printf '%s\n' "$settings" | atomic "$CI_STATE/config.json"
     config
+    for name in $(jq -r 'keys[]' <<<"$CI_DOWNLOAD_CACHES"); do mkdir -p "$CI_STATE/caches/$name"; done
     if ! node_owned; then
         jq '{kind:"Cluster", apiVersion:"kind.x-k8s.io/v1alpha4", nodes:[{role:"control-plane", image:.node_image, extraMounts:[{hostPath:.state, containerPath:"/acacia-ci"}]}]}' <<<"$CI_CONFIG" | atomic "$CI_STATE/kind.json"
         kind create cluster --name "$CI_CLUSTER" --config "$CI_STATE/kind.json" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --wait 180s >&2
