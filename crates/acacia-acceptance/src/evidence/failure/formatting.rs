@@ -94,8 +94,9 @@ impl fmt::Display for ScenarioFailure {
             ScenarioFailureView::ObservationSet(error) => write!(formatter, "{error}"),
             ScenarioFailureView::ObservationMismatch(observation) => write!(
                 formatter,
-                "observation `{}` did not match its reviewed contract",
-                observation.id()
+                "observation `{}` did not match its reviewed contract; actual {:?}",
+                observation.id(),
+                observation.actual()
             ),
             ScenarioFailureView::EvidenceInventory(inventory) => write!(
                 formatter,

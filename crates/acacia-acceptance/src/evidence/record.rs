@@ -367,6 +367,42 @@ impl AutomatedEvidenceReport {
     pub const fn is_success(&self) -> bool {
         self.summary.is_success() && self.run_failures.is_empty()
     }
+
+    /// Why the run is not a success: one line for each run failure and for
+    /// each failure of every scenario that did not pass. Steps only record
+    /// observations, so a scenario can fail with every step shown as passed;
+    /// these lines are what a runner prints to say why.
+    #[must_use]
+    pub fn failure_lines(&self) -> Vec<String> {
+        let mut lines = self
+            .run_failures
+            .iter()
+            .map(|failure| {
+                format!(
+                    "run failure `{}`: {}",
+                    failure.code().as_str(),
+                    failure.diagnostic()
+                )
+            })
+            .collect::<Vec<_>>();
+        for scenario in &self.scenarios {
+            let outcome = scenario.outcome.outcome();
+            if outcome == ScenarioOutcome::Passed {
+                continue;
+            }
+            let id = scenario.execution_id();
+            let failures = scenario.outcome.failures();
+            if failures.is_empty() {
+                lines.push(format!("scenario `{id}` {outcome}"));
+            }
+            lines.extend(
+                failures
+                    .iter()
+                    .map(|failure| format!("scenario `{id}` {outcome}: {failure}")),
+            );
+        }
+        lines
+    }
 }
 
 impl AutomatedScenarioEvidenceRecord {

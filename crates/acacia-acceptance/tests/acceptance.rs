@@ -289,7 +289,12 @@ fn qualify_and_publish(
     let first = bind_canonical_evidence(&report, seed)?;
     match qualify_bound(reviewed, fixtures, seed, &locator, &first) {
         Ok(qualification) if qualification.qualifies_scope() == first.document.is_success() => {
-            return publish_qualified(output, &first.document, Ok(qualification));
+            return publish_qualified(
+                output,
+                &first.document,
+                Ok(qualification),
+                &report.failure_lines(),
+            );
         }
         Ok(qualification) => {
             report.record_run_failure(
@@ -308,7 +313,12 @@ fn qualify_and_publish(
 
     let rebuilt = bind_canonical_evidence(&report, seed)?;
     let qualification = qualify_bound(reviewed, fixtures, seed, &locator, &rebuilt);
-    publish_qualified(output, &rebuilt.document, qualification)
+    publish_qualified(
+        output,
+        &rebuilt.document,
+        qualification,
+        &report.failure_lines(),
+    )
 }
 
 fn qualify_bound(
@@ -329,16 +339,20 @@ fn qualify_bound(
     .map_err(|error| error.to_string())
 }
 
+/// Publish the evidence and say whether the scope qualifies. A run that does
+/// not qualify also prints `failure_lines`, the report's reasons, since the
+/// cucumber steps only record observations and can all show as passed.
 fn publish_qualified(
     output: EvidenceOutput,
     document: &AutomatedEvidenceEnvelope,
     qualification: Result<AcceptanceQualification, String>,
+    failure_lines: &[String],
 ) -> Result<bool, String> {
     let marker = document.marker();
     output.publish(document.as_bytes())?;
     emit_marker(&marker);
 
-    match qualification {
+    let qualified = match qualification {
         Ok(qualification) => {
             let document_success = document.is_success();
             let qualification_success = qualification.qualifies_scope();
@@ -347,21 +361,28 @@ fn publish_qualified(
                     "acceptance document/qualification mismatch: document={document_success}, \
                      qualification={qualification_success}"
                 );
-                return Ok(false);
+                false
+            } else {
+                if !qualification_success {
+                    eprintln!(
+                        "acceptance scope is not qualified: {}",
+                        qualification.outcome().as_str()
+                    );
+                }
+                qualification_success
             }
-            if !qualification_success {
-                eprintln!(
-                    "acceptance scope is not qualified: {}",
-                    qualification.outcome().as_str()
-                );
-            }
-            Ok(qualification_success)
         }
         Err(error) => {
             eprintln!("acceptance formal qualification failed: {error}");
-            Ok(false)
+            false
+        }
+    };
+    if !qualified {
+        for line in failure_lines {
+            eprintln!("  {line}");
         }
     }
+    Ok(qualified)
 }
 
 fn emit_marker(marker: &str) {

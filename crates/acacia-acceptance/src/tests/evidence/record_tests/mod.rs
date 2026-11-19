@@ -436,6 +436,50 @@ fn report_orders_records_and_failures_and_counts_all_five_terminal_states() {
 }
 
 #[test]
+fn failure_lines_say_why_each_unpassed_scenario_and_the_run_failed() {
+    let report = report(
+        vec![
+            passed_record(
+                "record-lines-passed-001",
+                AcceptanceEnvironment::Headless,
+                ScenarioArtifactSet::default(),
+            ),
+            failed_record("record-lines-failed-001"),
+            disputed_record("record-lines-disputed-001"),
+        ],
+        vec![AutomatedRunFailure::new("run.fixture-drift", "fixture sources changed").unwrap()],
+    );
+
+    let lines = report.failure_lines();
+
+    assert_eq!(lines.len(), 3, "{lines:#?}");
+    assert_eq!(
+        lines[0],
+        "run failure `run.fixture-drift`: fixture sources changed"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("record-lines-failed-001")
+                && line.contains(" failed: observation `")
+                && line.contains("did not match its reviewed contract; actual Bool(false)")),
+        "{lines:#?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("record-lines-disputed-001") && line.ends_with(" disputed")),
+        "{lines:#?}"
+    );
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.contains("record-lines-passed-001")),
+        "{lines:#?}"
+    );
+}
+
+#[test]
 fn an_exact_all_disputed_inventory_is_complete_but_red() {
     let report = report(vec![disputed_record("record-all-disputed-001")], Vec::new());
 
