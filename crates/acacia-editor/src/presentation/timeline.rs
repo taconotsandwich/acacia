@@ -50,7 +50,7 @@ pub struct TimelinePointPreview {
     pub time: f64,
 }
 
-#[cfg(any(feature = "editor-package-acacia-timeline", test))]
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) struct TimelinePointCommit {
     pub asset: String,
     pub point: TimelinePoint,
@@ -292,7 +292,7 @@ impl TimelineView {
         self.project(snapshot)
     }
 
-    #[cfg(any(feature = "editor-package-acacia-timeline", test))]
+    #[cfg(feature = "editor-package-acacia-timeline")]
     pub(crate) fn finish_point(
         &self,
         snapshot: &EditorPanelSnapshot,
