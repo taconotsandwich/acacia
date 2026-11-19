@@ -1,0 +1,12 @@
+[node_file]
+id = "b0000000-0000-0000-0000-000000000001"
+name = "Timeline audio"
+format_version = 1
+
+[[node]]
+id = "b0000000-0000-0000-0000-000000000002"
+name = "Timeline player"
+dimension = "general"
+order = 0
+
+[node.scripts."Acacia.Engine.Timeline.TimelinePlayer"]

@@ -55,10 +55,11 @@ namespace Acacia.SourceGenerator
                 // it never reaches the facade/unwoven checks below. The exemption is
                 // therefore keyed on assembly identity, not a brittle name match against
                 // the engine's own DLL name. Engine components register through a
-                // DIFFERENT mechanism than game facades: the engine's own generated
-                // Acacia.Engine.ScriptRegistration.RegisterAll() is called by name from
-                // the runtime bootstrap (see BuildGeneratedModuleFacade), so no
-                // per-assembly facade is expected or required for it. The engine being
+                // DIFFERENT mechanism than game facades: the runtime bootstrap calls
+                // the public ScriptRuntime.RegisterEngineScripts* entries, which
+                // forward to the engine's internal generated ScriptRegistration and
+                // serializer (see BuildRuntimeBootstrap), so no per-assembly facade
+                // is expected or required for it. The engine being
                 // IL-woven at engine build (it now carries [AcaciaWeaved]) does not
                 // affect this scan, which keys on the facade type and AcaciaScript
                 // subclasses, never on the weave marker.
@@ -378,6 +379,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                if (ScriptRuntime.HasNativeRegistrationHost)");
             sb.AppendLine("                {");
             sb.AppendLine("                    ScriptRegistration.RegisterAll();");
+            sb.AppendLine("                    ScriptRuntime.RegisterEngineScripts();");
             AppendModuleCalls("                    ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                    ScriptRuntime.LoadFieldMapForRegisteredScripts();");
             sb.AppendLine("                    DataRegistration.RegisterAll();");
@@ -387,9 +389,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                else");
             sb.AppendLine("                {");
             sb.AppendLine("                    ScriptRegistration.RegisterManagedFactories();");
+            sb.AppendLine("                    ScriptRuntime.RegisterEngineScriptFactories();");
             AppendModuleCalls("                    ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("                }");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
+            sb.AppendLine("                ScriptRuntime.RegisterEngineScriptSerializers();");
             AppendModuleCalls("                ", "RegisterSerializers");
             sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
             AppendModuleCalls("                ", "RegisterInputLayouts");
@@ -418,12 +422,14 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                GeneratedReferenceFactoryRegistration.RegisterAll();");
             AppendModuleCalls("                ", "RegisterReferenceFactories");
             sb.AppendLine("                ScriptRegistration.RegisterAll();");
+            sb.AppendLine("                ScriptRuntime.RegisterEngineScripts();");
             AppendModuleCalls("                ", "RegisterScriptsForNativeHost");
             sb.AppendLine("                ScriptRuntime.CommitScriptRegistration();");
             sb.AppendLine("                DataRegistration.RegisterAll();");
             sb.AppendLine("                DataBridge.RegisterEngineDataTypes();");
             AppendModuleCalls("                ", "RegisterData");
             sb.AppendLine("                GeneratedScriptSerializer.Register();");
+            sb.AppendLine("                ScriptRuntime.RegisterEngineScriptSerializers();");
             AppendModuleCalls("                ", "RegisterSerializers");
             sb.AppendLine("                GeneratedInputProviderRegistration.RegisterLayouts();");
             AppendModuleCalls("                ", "RegisterInputLayouts");
@@ -448,8 +454,10 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            GeneratedReferenceFactoryRegistration.RegisterAll();");
             AppendModuleCalls("            ", "RegisterReferenceFactories");
             sb.AppendLine("            ScriptRegistration.RegisterManagedFactories();");
+            sb.AppendLine("            ScriptRuntime.RegisterEngineScriptFactories();");
             AppendModuleCalls("            ", "RegisterScriptFactoriesManagedOnly");
             sb.AppendLine("            GeneratedScriptSerializer.Register();");
+            sb.AppendLine("            ScriptRuntime.RegisterEngineScriptSerializers();");
             AppendModuleCalls("            ", "RegisterSerializers");
             sb.AppendLine("            GeneratedInputProviderRegistration.RegisterLayouts();");
             AppendModuleCalls("            ", "RegisterInputLayouts");

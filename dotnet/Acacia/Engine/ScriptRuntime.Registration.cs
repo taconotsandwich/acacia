@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text;
 using Acacia.Engine.Serialization;
 
@@ -48,6 +49,27 @@ public static partial class ScriptRuntime
         }
         _registrationBatchStarted = true;
     }
+
+    /// <summary>
+    /// Register the engine's own scripts, such as <c>TimelinePlayer</c> and the cameras,
+    /// with the native host and as managed factories. A game's generated bootstrap calls
+    /// this beside its own registration, because the engine's generated registration is
+    /// internal to the engine. The engine is built with the packages its project uses,
+    /// so these are the engine scripts that project can put in a scene.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void RegisterEngineScripts() => ScriptRegistration.RegisterAll();
+
+    /// <summary>
+    /// Register the managed factories of the engine's own scripts, for a run with no
+    /// native registration host.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void RegisterEngineScriptFactories() => ScriptRegistration.RegisterManagedFactories();
+
+    /// <summary>Register the serializer that carries the engine's own scripts across a reload.</summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void RegisterEngineScriptSerializers() => GeneratedScriptSerializer.Register();
 
     internal static void PrepareScriptRegistrationState()
     {

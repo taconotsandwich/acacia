@@ -118,3 +118,10 @@ coreclr-project-tests-managed-editor:
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-audio-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
+
+# managed timeline audio through the engine's own TimelinePlayer and the real binder
+[group("test-framework"), group("dev-only-host")]
+[metadata("id=coreclr.project-tests-audio-timeline", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[env("CARGO_INCREMENTAL", "0")]
+coreclr-project-tests-audio-timeline:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_timeline_audio_renders_through_the_real_binder -- --ignored --exact

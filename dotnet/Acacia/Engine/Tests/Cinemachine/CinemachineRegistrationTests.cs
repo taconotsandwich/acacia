@@ -1,4 +1,3 @@
-using System.Reflection;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
 using Xunit;
@@ -29,27 +28,16 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// <c>ScriptRuntime.ScriptTypeSlot&lt;T&gt;</c>, and <c>ScriptRuntime</c> is a single
 /// type living in the engine assembly, so the slot is shared no matter which
 /// assembly's registration code runs. We must therefore run the <i>engine</i>
-/// assembly's registration. In a game build a generated <c>[ModuleInitializer]</c>
-/// (only emitted when <c>AcaciaGameAssembly=true</c>) would do this at load; the test
-/// assembly has no such initializer, and the managed-factory path is the half that
+/// assembly's registration. A game's generated bootstrap does this through
+/// <see cref="ScriptRuntime.RegisterEngineScriptFactories"/>; the test assembly has no
+/// bootstrap, so it calls that entry itself. The managed-factory path is the half that
 /// does not touch the native <c>acacia_ffi</c> library (absent in a bare
-/// <c>dotnet test</c> process). Because both assemblies expose an identically named
-/// internal <c>Acacia.Engine.ScriptRegistration</c>, we resolve the engine's copy via
-/// reflection on <c>typeof(VirtualCamera3D).Assembly</c> rather than by an ambiguous
-/// direct call.
+/// <c>dotnet test</c> process).
 /// </para>
 /// </summary>
 public class CinemachineRegistrationTests
 {
-    static CinemachineRegistrationTests()
-    {
-        Assembly engine = typeof(VirtualCamera3D).Assembly;
-        var registration = engine.GetType("Acacia.Engine.ScriptRegistration", throwOnError: true)!;
-        var register = registration.GetMethod(
-            "RegisterManagedFactories",
-            BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
-        register.Invoke(null, null);
-    }
+    static CinemachineRegistrationTests() => ScriptRuntime.RegisterEngineScriptFactories();
 
     [Fact]
     public void CameraBrain3D_IsRegisteredScriptType()
