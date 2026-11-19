@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Runs the verifier steps a justfile declares:
 #
-#   run-steps <justfile> check <tier>... [--only <text>]... [--keep-going] [--jobs <n>] [--log-dir <dir>]
-#       [--timeout <seconds>]
-#   run-steps <justfile> plan <tier>... [--only <text>]... [--json]
+#   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]
+#       [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
+#   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]
 #   run-steps <justfile> tiers
 #
-# Several tiers select the steps of any of them, each once. A selected step
-# whose host gates do not all hold here is left out, and so is a step whose
+# Several tiers select the steps of any of them, each once. --skip-tier drops
+# a selected step that also belongs to that tier, whose own run covers it; a
+# producer still runs for every step that needs it. A selected step whose
+# host gates do not all hold here is left out, and so is a step whose
 # producer is left out: plan lists them, check counts them, and a selection
 # that leaves out every step is an error. --jobs runs up to that many steps at
 # once, one by default. --timeout gives every selected step that timeout
@@ -208,16 +210,20 @@ def host_split($holds; $chosen):
       | .steps)
   | del(.out);
 
-# The chosen steps and their producers, split by host_split.
-def selection($steps; $tiers; $only; $holds; $here):
+# The chosen steps and their producers, split by host_split. A step of a
+# tier in $skip is not chosen, though it still runs as another's producer.
+def selection($steps; $tiers; $skip; $only; $holds; $here):
   ([$steps[].tiers[]] | unique) as $known
-  | [$tiers[] | select(. as $tier | any($known[]; . == $tier) | not) | "`\(.)`"] as $unknown
+  | [$tiers[], $skip[] | select(. as $tier | any($known[]; . == $tier) | not) | "`\(.)`"] as $unknown
   | if $unknown != [] then
       {error: "unknown tier\(if ($unknown | length) == 1 then "" else "s" end) \($unknown | join(", ")); known tiers: \($known | join(", "))"}
-    else [$steps[] | select(any(.tiers[]; . as $tier | any($tiers[]; . == $tier)))] as $base
+    else [$steps[] | select(any(.tiers[]; IN($tiers[])))] as $tiered
+      | [$tiered[] | select(any(.tiers[]; IN($skip[])) | not)] as $base
       | [$only[] | select(ascii_downcase as $filter | any($base[]; .id | contains($filter)) | not) | "`--only=\(.)`"]
         as $unmatched
-      | if $unmatched != [] then
+      # The skipped tiers' runs cover every step of these.
+      | if $tiered != [] and $base == [] then {steps: [], left_out: []}
+        elif $unmatched != [] then
           {error: "step filters did not match any verifier step in the catalog: \($unmatched | join(", "))"}
         else ($only | map(ascii_downcase)) as $filters
           | [$base[] | select($filters == [] or (.id as $id | any($filters[]; . as $filter | $id | contains($filter))))]
@@ -273,9 +279,9 @@ JQ
 
 usage() {
     printf '%s\n' \
-        'usage: run-steps <justfile> check <tier>... [--only <text>]... [--keep-going] [--jobs <n>] [--log-dir <dir>]' \
-        '                                 [--timeout <seconds>]' \
-        '       run-steps <justfile> plan <tier>... [--only <text>]... [--json]' \
+        'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]' \
+        '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
+        '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
 }
@@ -322,6 +328,7 @@ tiers) ;;
 esac
 
 only='[]'
+skip='[]'
 keep_going=0
 width=1
 json=0
@@ -329,6 +336,10 @@ log_dir=
 timeout=
 add_filter() {
     only=$(jq -c --arg filter "$1" '. + [$filter]' <<<"$only") || die "cannot read the step filters"
+}
+add_skip() {
+    skip=$(jq -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$skip") ||
+        die "cannot read the skipped tiers"
 }
 while [ $# -gt 0 ]; do
     case "$mode $1" in
@@ -338,6 +349,12 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     "check --only="* | "plan --only="*) add_filter "${1#--only=}" ;;
+    "check --skip-tier" | "plan --skip-tier")
+        [ $# -ge 2 ] || usage
+        add_skip "$2"
+        shift
+        ;;
+    "check --skip-tier="* | "plan --skip-tier="*) add_skip "${1#--skip-tier=}" ;;
     "check --keep-going") keep_going=1 ;;
     "check --jobs")
         [ $# -ge 2 ] || usage
@@ -413,9 +430,9 @@ holds=
 for gate in $(jq -nr "$jq_defs"' gates[]'); do
     gate_holds "$gate" && holds="$holds $gate"
 done
-jq -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson only "$only" --arg holds "$holds" \
-    --arg here "$host_os $host_arch" \
-    "$jq_defs"' selection($catalog[0].steps; $tiers; $only; [$holds | splits(" ") | select(. != "")]; $here)' \
+jq -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
+    --arg holds "$holds" --arg here "$host_os $host_arch" \
+    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; [$holds | splits(" ") | select(. != "")]; $here)' \
     >"$tmp/selection.json" || die "cannot select steps"
 error=$(jq -r '.error // empty' "$tmp/selection.json")
 [ -z "$error" ] || die "$error"

@@ -243,6 +243,34 @@ fn several_tiers_select_the_steps_of_any_of_them_once_in_catalog_order() {
 }
 
 #[test]
+fn a_skipped_tier_keeps_the_steps_it_shares() {
+    let catalog = Catalog::new();
+    let plan = catalog.run(&["plan", "basic", "--skip-tier", "all"]);
+    assert_exit(&plan, 0);
+    assert_eq!(
+        stdout(&plan),
+        "tier basic: 1 step\n\
+         basic.fail  Fails with exit 3  (timeout 30s)\n"
+    );
+
+    // Every step of `all` belongs to a skipped tier, so its run has none.
+    let covered = catalog.run(&["plan", "all", "--skip-tier", "basic", "--skip-tier=gap"]);
+    assert_exit(&covered, 0);
+    assert_eq!(stdout(&covered), "tier all: 0 steps\n");
+    let ran_none = catalog.run(&["check", "all", "--skip-tier", "basic", "--skip-tier=gap"]);
+    assert_exit(&ran_none, 0);
+    assert!(ran(&ran_none).is_empty());
+
+    let unknown = catalog.run(&["plan", "basic", "--skip-tier", "nope"]);
+    assert_exit(&unknown, 2);
+    assert!(
+        stderr(&unknown).contains("unknown tier `nope`"),
+        "{}",
+        stderr(&unknown)
+    );
+}
+
+#[test]
 fn a_step_past_its_timeout_is_stopped_with_its_whole_process_group() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "slow"]);
