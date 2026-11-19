@@ -93,28 +93,26 @@ fn videotoolbox_conforms_on_every_fixture_it_accepts_and_names_the_ones_it_decli
 ///
 /// Kept apart from the row-by-row judgement above because it is the assertion
 /// that stops a borrowed or aspirational number from standing in for a
-/// measurement. A host that cannot run the backend measures nothing and says
-/// so rather than agreeing with whatever the table happens to hold.
+/// measurement. It runs only where the `apple-hardware-av1-decoder` probe
+/// found the decoder, so measuring nothing there fails rather than agreeing
+/// with whatever the table happens to hold.
 #[test]
+#[ignore = "requires the apple-hardware-av1-decoder capability"]
 fn the_declared_videotoolbox_tolerance_is_the_delta_this_hardware_measured() {
-    let Some(run) = run() else {
-        println!(
-            "derived tolerance for videotoolbox: not measured, this target builds no \
-             VideoToolbox backend"
-        );
-        return;
-    };
+    let run = run().expect(
+        "requires the apple-hardware-av1-decoder capability: this target builds no VideoToolbox \
+         backend",
+    );
     let failures = run.failures().map(ToString::to_string).collect::<Vec<_>>();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 
-    let Some(measured) = run.measured_max_delta() else {
-        println!(
-            "derived tolerance for videotoolbox: not measured, {}",
+    let measured = run.measured_max_delta().unwrap_or_else(|| {
+        panic!(
+            "requires the apple-hardware-av1-decoder capability: videotoolbox measured nothing, {}",
             run.not_run_reason()
                 .unwrap_or("every committed fixture was a refusal")
-        );
-        return;
-    };
+        )
+    });
     println!("derived tolerance for videotoolbox: {measured}");
 
     let declared = BACKEND_TOLERANCES

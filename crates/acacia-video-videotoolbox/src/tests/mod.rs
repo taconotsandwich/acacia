@@ -87,10 +87,9 @@ mod apple {
     }
 
     #[test]
+    #[ignore = "requires the apple-hardware-av1-decoder capability"]
     fn decodes_the_complete_fixture_in_presentation_order() {
-        let Some(backend) = supported_backend() else {
-            return;
-        };
+        let backend = hardware_backend();
         let mut decoder = backend
             .open(fixture_source(), DecodeOptions::default())
             .expect("a positive hardware probe must open a decoder");
@@ -156,10 +155,9 @@ mod apple {
     }
 
     #[test]
+    #[ignore = "requires the apple-hardware-av1-decoder capability"]
     fn hardware_difference_from_software_stays_within_measured_bounds() {
-        let Some(backend) = supported_backend() else {
-            return;
-        };
+        let backend = hardware_backend();
         let mut hardware = backend
             .open(fixture_source(), DecodeOptions::default())
             .expect("a positive hardware probe must open a decoder");
@@ -218,14 +216,17 @@ mod apple {
         );
     }
 
-    fn supported_backend() -> Option<Arc<dyn DecodeBackend>> {
+    /// The backend, for a test that runs only where the
+    /// `apple-hardware-av1-decoder` probe found the decoder: there a device
+    /// decline is a failure, not a skip.
+    fn hardware_backend() -> Arc<dyn DecodeBackend> {
         let backend = backend().expect("Apple targets carry the VideoToolbox backend");
         match backend.probe(&request()) {
-            Ok(()) => Some(backend),
-            Err(Unsupported::NoDeviceSupport(detail)) => {
-                eprintln!("skip: VideoToolbox AV1 hardware unavailable: {detail}");
-                None
-            }
+            Ok(()) => backend,
+            Err(Unsupported::NoDeviceSupport(detail)) => panic!(
+                "requires the apple-hardware-av1-decoder capability: VideoToolbox AV1 hardware \
+                 unavailable: {detail}"
+            ),
             other => panic!("valid AV1 fixture request was declined unexpectedly: {other:?}"),
         }
     }

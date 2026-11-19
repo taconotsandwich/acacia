@@ -6,7 +6,8 @@
 //! a host installs the backend, does the hardware decoder actually serve a
 //! clip, and does the software one still stand behind it.
 //!
-//! Its own binary because installation is process-wide and happens once.
+//! Its own binary because installation is process-wide and happens once. It
+//! runs only where the `apple-hardware-av1-decoder` probe found the decoder.
 
 use std::sync::Arc;
 
@@ -17,13 +18,12 @@ use acacia_video_fixtures::conformance::committed_fixtures;
 const FIXTURE: &str = "hardware_decode_256.webm";
 
 #[test]
+#[ignore = "requires the apple-hardware-av1-decoder capability"]
 fn a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d() {
-    let Some(backend) = acacia_video_videotoolbox::backend() else {
-        println!(
-            "backend videotoolbox: not run, this target builds no VideoToolbox backend to install"
-        );
-        return;
-    };
+    let backend = acacia_video_videotoolbox::backend().expect(
+        "requires the apple-hardware-av1-decoder capability: this target builds no VideoToolbox \
+         backend to install",
+    );
     install_backends(vec![backend as Arc<dyn DecodeBackend>])
         .expect("the first installation of this process");
 

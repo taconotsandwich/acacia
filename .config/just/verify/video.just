@@ -26,6 +26,18 @@ video-audio-sync-device:
 video-decode-conformance:
     env -u CARGO_BUILD_TARGET cargo nextest run --locked -p acacia-video-fixtures --no-default-features --lib conformance::tests::
 
+# VideoToolbox AV1 hardware decode against rav1d and the declared tolerance
+[group("macos")]
+[metadata("id=video.videotoolbox-decoder", "timeout=900", "host=macos-aarch64", "probe=apple-hardware-av1-decoder", "kind=libtest", "optional=true")]
+video-videotoolbox-decoder:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-videotoolbox --lib -- --ignored --nocapture
+
+# shipping decode registry choosing an installed VideoToolbox backend
+[group("macos")]
+[metadata("id=video.videotoolbox-registry", "timeout=900", "host=macos-aarch64", "probe=apple-hardware-av1-decoder", "kind=libtest", "optional=true")]
+video-videotoolbox-registry:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-videotoolbox --test integration a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d -- --ignored --exact --nocapture
+
 # video importer tests
 [group("host")]
 [metadata("id=video.importer", "timeout=900", "host=per-host", "kind=nextest")]
