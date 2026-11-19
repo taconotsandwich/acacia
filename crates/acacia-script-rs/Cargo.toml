@@ -112,14 +112,8 @@ serde = { version = "=1.0.229", default-features = false, features = ["alloc", "
 tempfile = { workspace = true }
 
 [[test]]
-name = "tree_interop"
-path = "tests/tree_interop/main.rs"
+name = "integration"
 required-features = ["std", "plugin"]
-
-[[test]]
-name = "persistence_interop"
-path = "tests/persistence_interop/main.rs"
-required-features = ["persistence"]
 
 [[test]]
 name = "scripting_diagnostics"

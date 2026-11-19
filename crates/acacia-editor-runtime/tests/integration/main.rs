@@ -14,6 +14,9 @@
 //!
 //! `#[ignore]`d like this crate's other GPU tests, so an ordinary package run
 //! needs no adapter and the `GpuReadback` tier runs them with `--ignored`.
+//!
+//! `audio_live` beside them speaks to the live audio service of a real Play
+//! session.
 
 #![cfg(all(
     feature = "editor-package-acacia-rendering",
@@ -28,6 +31,11 @@ use acacia_video::{
     TransferFunction, VideoError, VideoPresentation,
 };
 
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-audio"
+))]
+mod audio_live;
 mod frames;
 mod harness;
 mod reference;

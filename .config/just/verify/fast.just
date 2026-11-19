@@ -169,7 +169,7 @@ fast-tree-tests:
 [metadata("id=fast.script-rs-tests", "timeout=900", "host=any", "kind=libtest")]
 [env("ACACIA_TEST_SCRIPT_EXECUTOR", "sequential")]
 fast-script-rs-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --lib --test plugin --test data_only --test tree_interop --test former_names -- --include-ignored
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --lib --test plugin --test data_only --test integration -- --include-ignored
 
 # Rust scripting parallel executor tests
 [group("fast"), group("any")]
@@ -188,7 +188,7 @@ fast-script-rs-doc-tests:
 [group("fast"), group("any")]
 [metadata("id=fast.script-rs-persistence-tests", "timeout=900", "host=any", "kind=libtest")]
 fast-script-rs-persistence-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --features persistence --test persistence_interop
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-rs --features persistence --test integration -- persistence_interop::
 
 # default-feature import format contracts
 [group("fast"), group("host")]

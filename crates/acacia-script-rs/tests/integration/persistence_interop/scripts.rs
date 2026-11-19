@@ -11,8 +11,9 @@ use acacia_script_rs::{
 };
 use glam::Quat;
 
+use super::Store;
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
-use crate::{Store, fixture};
+use crate::support::fixture;
 
 /// Run `body` inside a script context over `world` whose seams reach `persistence`.
 fn in_script<R>(

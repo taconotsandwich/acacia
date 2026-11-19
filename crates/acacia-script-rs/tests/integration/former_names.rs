@@ -2,8 +2,6 @@
 //! authored under one of its former keys, its own key wins when both are
 //! authored, and capture writes only its own key.
 
-#![forbid(unsafe_code)]
-
 use acacia_binary::binary_value::encode_table;
 use acacia_binary::{Table, Value};
 use acacia_script_rs::__private::{AuthoredScriptFields, CaptureScriptFields, DeserializeFields};

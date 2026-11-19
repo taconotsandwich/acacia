@@ -1,5 +1,5 @@
+use super::types::{TreeAction, TreeDamage};
 use crate::support::tree_fixture;
-use crate::types::{TreeAction, TreeDamage};
 use acacia_core::{AssetRef, Entity, Resource};
 use acacia_script_rs::serializable;
 use acacia_script_rs::tree::{self, Color, Color32, LoadMode, RangeInt, Rect, RectInt};

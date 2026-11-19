@@ -491,7 +491,7 @@ tempfile = { workspace = true }
 # platform package.
 toml = { workspace = true, features = ["parse", "display"] }
 
-# The readback test's source gate is `#![cfg(all(feature = "...rendering",
+# The integration tests' source gate is `#![cfg(all(feature = "...rendering",
 # feature = "...video"))]`; declaring the same pair here is what lets Cargo --
 # and the verify harness reading Cargo's metadata -- know the target is off
 # without compiling it.

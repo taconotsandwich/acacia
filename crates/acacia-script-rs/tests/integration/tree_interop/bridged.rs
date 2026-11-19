@@ -2,8 +2,8 @@
 //! declared as serde types instead of `#[serializable]` ones. The bridge applies the
 //! managed read rules on top of serde, so the tree is the C# fixture byte for byte.
 
+use super::types::TreeDamage;
 use crate::support::tree_fixture;
-use crate::types::TreeDamage;
 use acacia_script_rs::serializable;
 use acacia_script_rs::tree::{self, LoadMode, Table, Value};
 use serde::{Deserialize, Serialize};

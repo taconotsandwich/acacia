@@ -3,14 +3,8 @@
 //! options files the C# suite and `acacia-storage` author under
 //! `testdata/serialization/`.
 
-#![forbid(unsafe_code)]
-
-#[path = "../tree_interop/golden.rs"]
-mod golden;
 mod scripts;
 mod seam;
-
-use std::path::Path;
 
 use acacia_ecs::World;
 use acacia_storage::PersistenceManager;
@@ -42,12 +36,4 @@ impl Store {
         std::fs::create_dir_all(path.parent().expect("a parent")).expect("key directory");
         std::fs::write(path, bytes).expect("placed file");
     }
-}
-
-/// The bytes of a fixture under `testdata/serialization/`.
-pub fn fixture(name: &str) -> Vec<u8> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../testdata/serialization")
-        .join(name);
-    std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }

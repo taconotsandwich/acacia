@@ -4,8 +4,8 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 // Value trees the Rust #[serializable] derive writes under aval/tree/*.rust.aval
-// (crates/acacia-script-rs/tests/tree_interop), read here with the generated codecs of
-// the same logical types.
+// (crates/acacia-script-rs/tests/integration/tree_interop), read here with the
+// generated codecs of the same logical types.
 public partial class SerializationGoldenTests
 {
     [Fact]

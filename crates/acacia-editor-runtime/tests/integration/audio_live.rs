@@ -2,14 +2,9 @@
 //! editor's client speaks to it. The game only answers while it runs, so each
 //! exchange steps the backend.
 //!
-//! This has its own process because Play opens the process's single audio
-//! output and a later session takes it over, which the crate's other tests
-//! would notice. Here the sessions take turns among themselves.
-
-#![cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-audio"
-))]
+//! Play opens the process's single audio output and a later session takes it
+//! over, so the sessions here take turns. Nothing else in this binary starts
+//! Play.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};

@@ -1,5 +1,5 @@
+use super::types::{TreeAction, TreeDamage, TreeStats};
 use crate::support::tree_fixture;
-use crate::types::{TreeAction, TreeDamage, TreeStats};
 use acacia_script_rs::serializable;
 use acacia_script_rs::tree::{self, LoadMode};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};

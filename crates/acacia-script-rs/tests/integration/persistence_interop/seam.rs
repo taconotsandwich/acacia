@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use acacia_ecs::World;
 use acacia_script_rs::{PersistenceError, PersistenceSeam, ScriptSeams, StoredSave};
 
-use crate::{Store, fixture};
+use super::Store;
+use crate::support::fixture;
 
 fn metadata(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs

@@ -135,9 +135,9 @@ fn an_unknown_member_names_the_simple_enum_name() {
 
 #[test]
 fn the_canonical_names_follow_the_arguments() {
-    assert_eq!(Plain::NAME, "tree_interop::Plain");
-    assert_eq!(Plain::SIMPLE_NAME, "tree_interop::Plain");
-    assert_eq!(Plain::TYPE_ID, tree::type_id("tree_interop::Plain"));
+    assert_eq!(Plain::NAME, "integration::Plain");
+    assert_eq!(Plain::SIMPLE_NAME, "integration::Plain");
+    assert_eq!(Plain::TYPE_ID, tree::type_id("integration::Plain"));
     assert_eq!(Element::TYPE_NAME, "Element");
     assert_eq!(Element::FORMER, [("Frost", "Ice")]);
     assert_eq!(
