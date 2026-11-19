@@ -201,20 +201,20 @@ animation-inspection-play-unreadable-record: import-fixture-worker
 
 # Animation inspection: a compiled play child says what its animators are doing
 [group("animation"), group("dev-only-host")]
-[metadata("id=animation.inspection.play.compiled-child", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.play.compiled-child", "timeout=1800", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 animation-inspection-play-compiled-child: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-play-child --test integration animation_inspection::a_compiled_play_child_says_what_its_animators_are_doing -- --exact
 
 # Animation inspection: a session lists a playback from its start to its end
 [group("animation"), group("dev-only-host")]
-[metadata("id=animation.inspection.play.session-playback", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.play.session-playback", "timeout=1800", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 animation-inspection-play-session-playback:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-play-child --test integration animation_inspection::a_session_lists_a_playback_from_its_start_to_its_end -- --exact
 
 # Animation inspection: a session with nothing animating answers with no rows
 [group("animation"), group("dev-only-host")]
-[metadata("id=animation.inspection.play.nothing-animating", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.play.nothing-animating", "timeout=1800", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 animation-inspection-play-nothing-animating:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-play-child --test integration animation_inspection::a_session_with_nothing_animating_answers_with_no_rows -- --exact
 

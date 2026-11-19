@@ -14,7 +14,7 @@ editor-controlled-play-child-fixture:
 
 # Project Rust script build, rebuild, and selection
 [group("fast"), group("dev-only-host")]
-[metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
+[metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 editor-project-play:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact
 
@@ -111,14 +111,14 @@ editor-project-tests-authoring: import-fixture-worker
 
 # native project test isolation and gameplay conformance
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=editor.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
+[metadata("id=editor.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- native_project:: --ignored
 
 # native audio project output, clock, recording and cleanup probes
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
+[metadata("id=editor.project-tests-audio-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-audio-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact

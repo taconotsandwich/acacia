@@ -213,7 +213,7 @@ fast-sprite-atlas-option-rejection:
 
 # build-tool tests with the sibling import fixture worker
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 fast-build-tests: import-build-libtest-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-build
 
@@ -243,7 +243,7 @@ fast-editor-runtime-tests: editor-play-child-fixture
 
 # Play child protocol and manifest tests
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 fast-play-child-tests: editor-play-child-fixture
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child
@@ -505,7 +505,7 @@ fast-test-framework-runner-docs:
 
 # project test worker transport, selection, and report contracts
 [group("fast"), group("test-framework"), group("host")]
-[metadata("id=fast.test-framework-runner", "timeout=900", "host=per-host", "kind=nextest")]
+[metadata("id=fast.test-framework-runner", "timeout=900", "host=per-host", "resource=acacia-play-child-bin", "kind=nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-runner:

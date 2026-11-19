@@ -37,7 +37,7 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 
 # CoreCLR and linked Rust scripts in one project child
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact
 
@@ -100,21 +100,21 @@ coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed-editor:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored
 
 # managed CoreCLR audio parity with the native acceptance probes
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-audio-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact

@@ -35,7 +35,7 @@ acceptance-feature-contract:
 
 # automated headless acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-headless-scenarios", "timeout=3600", "host=dev-only-host", "resource=acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-headless-scenarios", "timeout=3600", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "headless")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
@@ -52,7 +52,7 @@ acceptance-automated-headless-scenarios: import-fixture-worker acceptance-fixtur
 
 # automated network acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-network-scenarios", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-network-scenarios", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "network")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-network.ndjson")]
@@ -63,7 +63,7 @@ acceptance-automated-network-scenarios:
 
 # automated Unix editor acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-editor-scenarios", "timeout=1200", "host=dev-only-host", "resource=acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-editor-scenarios", "timeout=1200", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "editor")]
 [env("ACACIA_REQUIRE_UNIX_EDITOR_HOST", "1")]
@@ -79,7 +79,7 @@ acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-
 
 # automated GPU acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-gpu-scenarios", "timeout=600", "host=dev-only-host", "resource=gpu,acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-gpu-scenarios", "timeout=600", "host=dev-only-host", "resource=gpu,acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "gpu")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -93,7 +93,7 @@ acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
 
 # automated managed acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-managed-scenarios", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-managed-scenarios", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "managed")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
@@ -108,7 +108,7 @@ acceptance-automated-managed-scenarios: acceptance-fixture-test-worker
 
 # automated Android arm64 build acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-platform-android-arm64-scenarios", "timeout=3600", "host=dev-only-host", "resource=acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-platform-android-arm64-scenarios", "timeout=3600", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "android-arm64")]
@@ -124,7 +124,7 @@ acceptance-automated-platform-android-arm64-scenarios: import-fixture-worker acc
 
 # automated Web build acceptance scenarios
 [group("acceptance"), group("web")]
-[metadata("id=acceptance.automated-platform-web-wasm32-scenarios", "timeout=3600", "host=web", "resource=acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-platform-web-wasm32-scenarios", "timeout=3600", "host=web", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "web-wasm32")]
@@ -148,14 +148,14 @@ acceptance-fixture-target-device-runner:
 
 # acceptance iOS target-runtime probe fixture
 [group("acceptance"), group("ios")]
-[metadata("id=acceptance.fixture-target-runtime-ios", "timeout=3600", "host=ios")]
+[metadata("id=acceptance.fixture-target-runtime-ios", "timeout=3600", "host=ios", "resource=acacia-play-child-bin")]
 acceptance-fixture-target-runtime-ios: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe.zip target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe
     cargo run -p acacia-dev-fixtures -- acceptance-target-runtime-probe ios target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
 # acceptance Android target-runtime probe fixture
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.fixture-target-runtime-android", "timeout=3600", "host=dev-only-host")]
+[metadata("id=acceptance.fixture-target-runtime-android", "timeout=3600", "host=dev-only-host", "resource=acacia-play-child-bin")]
 acceptance-fixture-target-runtime-android: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/android/app-debug.apk target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so
     cargo run -p acacia-dev-fixtures -- acceptance-target-runtime-probe android target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
@@ -176,7 +176,7 @@ acceptance-automated-platform-windows-scenarios:
 
 # automated iOS runtime acceptance scenarios
 [group("acceptance"), group("ios")]
-[metadata("id=acceptance.automated-platform-ios-scenarios", "timeout=3600", "host=ios", "probe=ios-device", "resource=target-device,acacia-acceptance-bin", "optional=true")]
+[metadata("id=acceptance.automated-platform-ios-scenarios", "timeout=3600", "host=ios", "probe=ios-device", "resource=target-device,acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin", "optional=true")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "ios")]
@@ -193,7 +193,7 @@ acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-ru
 
 # automated Android runtime acceptance scenarios
 [group("android")]
-[metadata("id=acceptance.automated-platform-android-scenarios", "timeout=3600", "host=android", "resource=target-device,acacia-acceptance-bin")]
+[metadata("id=acceptance.automated-platform-android-scenarios", "timeout=3600", "host=android", "resource=target-device,acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "platform")]
 [env("ACACIA_ACCEPTANCE_TARGET", "android")]
@@ -210,6 +210,6 @@ acceptance-automated-platform-android-scenarios: acceptance-fixture-target-devic
 
 # acceptance catalog qualification from one host's scenario rows
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.host-catalog", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin")]
+[metadata("id=acceptance.host-catalog", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
 acceptance-host-catalog: acceptance-automated-headless-scenarios acceptance-automated-network-scenarios acceptance-automated-editor-scenarios acceptance-automated-gpu-scenarios acceptance-automated-managed-scenarios acceptance-automated-platform-android-arm64-scenarios acceptance-automated-platform-web-wasm32-scenarios
     cargo run -p acacia-acceptance -- catalog target/acacia-dev/evidence/acceptance-headless.ndjson target/acacia-dev/evidence/acceptance-network.ndjson target/acacia-dev/evidence/acceptance-editor.ndjson target/acacia-dev/evidence/acceptance-gpu.ndjson target/acacia-dev/evidence/acceptance-managed.ndjson target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson

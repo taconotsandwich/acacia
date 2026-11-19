@@ -6,7 +6,7 @@ ui-mac-preflight:
 
 # macOS development bundle the native editor smoke launches
 [group("ui"), group("macos")]
-[metadata("id=ui-mac.editor-bundle", "timeout=3600", "host=macos-aarch64", "resource=dotnet-output,acacia-dev-bundle-bin")]
+[metadata("id=ui-mac.editor-bundle", "timeout=3600", "host=macos-aarch64", "resource=dotnet-output,acacia-play-child-bin")]
 ui-mac-editor-bundle: ui-mac-preflight
     env -u CARGO_BUILD_TARGET just bundle build full -- --target-platform macos
 
