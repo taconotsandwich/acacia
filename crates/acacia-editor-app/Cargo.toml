@@ -15,7 +15,8 @@ required-features = [
 
 [dependencies]
 acacia-terrain-editor = { path = "../acacia-terrain-editor", optional = true }
-acacia-editor-ui = { path = "assets/scripts/rust" }
+# Its 3D panels follow the 3D packages, which forward them below.
+acacia-editor-ui = { path = "assets/scripts/rust", default-features = false }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["application", "scripting-rs", "acacia-ui"] }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
@@ -167,6 +168,7 @@ editor-package-acacia-animation3d = [
     "acacia-editor-host/editor-package-acacia-animation3d",
     "acacia-editor-runtime/editor-package-acacia-animation3d",
     "acacia-graph-editor?/animation3d",
+    "acacia-editor-ui/editor-package-acacia-animation3d",
 ]
 editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
@@ -290,6 +292,7 @@ editor-package-acacia-rendering3d = [
     "acacia-editor?/editor-package-acacia-rendering3d",
     "acacia-editor-host/editor-package-acacia-rendering3d",
     "acacia-editor-runtime/editor-package-acacia-rendering3d",
+    "acacia-editor-ui/editor-package-acacia-rendering3d",
 ]
 editor-package-acacia-lighting2d = [
     "editor-package-acacia-rendering2d",
