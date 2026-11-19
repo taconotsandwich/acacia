@@ -40,17 +40,20 @@ fn assert_available() {
 }
 
 /// Run `remote_probe` in a child whose `PIPEWIRE_REMOTE` is `remote`, so the
-/// scenario never mutates this process's environment.
+/// scenario never mutates this process's environment. The child's libtest
+/// output is captured, not written into this suite's stream.
 fn probe(remote: &str, expected: &str) {
-    let status = Command::new(std::env::current_exe().unwrap())
+    let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "remote_probe", "--ignored", "--nocapture"])
         .env("PIPEWIRE_REMOTE", remote)
         .env(REMOTE_PROBE, expected)
-        .status()
+        .output()
         .unwrap();
     assert!(
-        status.success(),
-        "PIPEWIRE_REMOTE={remote} did not behave as {expected}"
+        output.status.success(),
+        "PIPEWIRE_REMOTE={remote} did not behave as {expected}:\n{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 

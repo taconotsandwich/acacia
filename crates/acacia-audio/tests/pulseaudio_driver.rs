@@ -58,17 +58,20 @@ fn threads() -> usize {
 }
 
 /// Run `server_probe` in a child whose `PULSE_SERVER` is `server`, so the
-/// scenario never mutates this process's environment.
+/// scenario never mutates this process's environment. The child's libtest
+/// output is captured, not written into this suite's stream.
 fn probe(server: &str, expected: &str) {
-    let status = Command::new(std::env::current_exe().unwrap())
+    let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "server_probe", "--ignored", "--nocapture"])
         .env("PULSE_SERVER", server)
         .env(SERVER_PROBE, expected)
-        .status()
+        .output()
         .unwrap();
     assert!(
-        status.success(),
-        "PULSE_SERVER={server} did not behave as {expected}"
+        output.status.success(),
+        "PULSE_SERVER={server} did not behave as {expected}:\n{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 

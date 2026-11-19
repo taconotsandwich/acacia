@@ -278,8 +278,10 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
         let direction = if input { "input" } else { "output" };
         let gate = CreationGate::new();
         // The child selects the gated server through its own environment, so
-        // this process never changes PULSE_SERVER.
-        let mut child = Command::new(std::env::current_exe().unwrap())
+        // this process never changes PULSE_SERVER. Its libtest output is
+        // captured, not written into this suite's stream.
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        child
             .args([
                 "--exact",
                 "timeout::creation_probe",
@@ -287,12 +289,10 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
                 "--nocapture",
             ])
             .env("PULSE_SERVER", &gate.server)
-            .env(CREATION_PROBE, direction)
-            .spawn()
-            .unwrap();
+            .env(CREATION_PROBE, direction);
         let (send, receive) = mpsc::channel();
         let worker = std::thread::spawn(move || {
-            send.send(child.wait().unwrap()).unwrap();
+            send.send(child.output().unwrap()).unwrap();
         });
         // Opening a selected output may also try the host default. Each
         // creation has a two-second deadline; allow both attempts and margin.
@@ -301,7 +301,7 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
         let state = control(json!({"action": "release_creation"}));
         // Release the delayed command before asserting so the baseline can
         // finish and clean up even when the engine has no creation deadline.
-        let status =
+        let output =
             result.unwrap_or_else(|_| receive.recv_timeout(Duration::from_secs(6)).unwrap());
         worker.join().unwrap();
         drop(gate);
@@ -314,8 +314,10 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
             "Acacia {direction} blocked until the fixture released stream creation"
         );
         assert!(
-            status.success(),
-            "Acacia {direction} did not report a creation timeout and release its client"
+            output.status.success(),
+            "Acacia {direction} did not report a creation timeout and release its client:\n{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
         );
         assert_eq!(
             acacia_open_error(input),
