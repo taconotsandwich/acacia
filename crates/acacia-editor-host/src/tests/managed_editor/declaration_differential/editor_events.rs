@@ -21,7 +21,7 @@ pub(super) fn install(
     assembly: &Path,
 ) -> Result<(), String> {
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(assembly), None, &[], &|_| Ok(()))
         .map_err(|error| error.to_string())?;
     services.install_extensions(LoadedEditorDeclarations::from_provider(
         document,

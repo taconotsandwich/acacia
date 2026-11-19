@@ -12,7 +12,11 @@ use syn::{
     token::Brace,
 };
 
-use super::{FeaturePredicate, attribute_gate, is_inner, normalize_all, parse_source};
+use super::{
+    FeaturePredicate, attribute_gate, is_inner,
+    item_macros::{ItemMacros, MacroLibraries, Refusal},
+    normalize_all, parse_source,
+};
 
 /// A top-level module of a libtest integration test that a feature gates.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -45,25 +49,32 @@ pub(super) struct TopModule {
 /// The tests the crate root `root`, whose items are `items`, holds outside
 /// its top-level modules, and those modules. What the walk cannot name
 /// fails closed: an item macro other than `include!`, `macro_rules!`,
-/// `prop_compose!` and `proptest!`, an attribute macro that may generate
-/// tests, and a `cfg_attr` that makes an item a test, ignored, or gated.
+/// `prop_compose!`, `proptest!` and one `macros` shows adds no test or
+/// module, an attribute macro that may generate tests, and a `cfg_attr`
+/// that makes an item a test, ignored, or gated.
 pub(super) fn root_tests(
     root: &Path,
     items: &[Item],
+    macros: &ItemMacros<'_>,
 ) -> Result<(Vec<ModuleTest>, Vec<TopModule>), String> {
     let mut walk = TestWalk {
         tests: Vec::new(),
         top: Some(Vec::new()),
+        macros,
     };
     walk.items(root, &ModuleContext::mod_rs(root), items, "", &[])?;
     Ok((walk.tests, walk.top.unwrap_or_default()))
 }
 
 /// The tests of the top-level module `module`, as [`root_tests`] reads them.
-pub(super) fn module_tests(module: &TopModule) -> Result<Vec<ModuleTest>, String> {
+pub(super) fn module_tests(
+    module: &TopModule,
+    macros: &ItemMacros<'_>,
+) -> Result<Vec<ModuleTest>, String> {
     let mut walk = TestWalk {
         tests: Vec::new(),
         top: None,
+        macros,
     };
     walk.module(&module.file, &module.context, &module.item, "", &[])?;
     Ok(walk.tests)
@@ -71,10 +82,16 @@ pub(super) fn module_tests(module: &TopModule) -> Result<Vec<ModuleTest>, String
 
 /// Whether this root can contain the full libtest name without walking a
 /// production module. A matching module namespace remains unknown; root
-/// macros and attributes use the same fail-closed reader as the inventory.
-pub fn possibly_contains_test(root: &Path, name: &str) -> Result<bool, String> {
+/// macros and attributes use the same fail-closed reader as the inventory,
+/// resolving workspace macros through `libraries`.
+pub fn possibly_contains_test(
+    root: &Path,
+    name: &str,
+    libraries: &MacroLibraries,
+) -> Result<bool, String> {
     let source = parse_source(root)?;
-    let (tests, modules) = root_tests(root, &source.items)?;
+    let macros = ItemMacros::new(root, libraries);
+    let (tests, modules) = root_tests(root, &source.items, &macros)?;
     Ok(tests.iter().any(|test| test.name == name)
         || modules.iter().any(|module| {
             name.strip_prefix(&module.item.ident.unraw().to_string())
@@ -82,13 +99,14 @@ pub fn possibly_contains_test(root: &Path, name: &str) -> Result<bool, String> {
         }))
 }
 
-struct TestWalk {
+struct TestWalk<'a> {
     tests: Vec<ModuleTest>,
     /// The top-level modules, collected instead of walked.
     top: Option<Vec<TopModule>>,
+    macros: &'a ItemMacros<'a>,
 }
 
-impl TestWalk {
+impl TestWalk<'_> {
     /// The tests of the module `item`, declared in `file` within `context`
     /// below the module path `parent`, under the nested gates `gates`.
     fn module(
@@ -248,10 +266,19 @@ impl TestWalk {
                 }
                 Ok(())
             }
-            _ => Err(source_error(
-                file,
-                &format!("{scope} may expand to tests or modules, which cannot be modeled"),
-            )),
+            _ => match self.macros.check(&mac.path) {
+                Ok(()) => Ok(()),
+                Err(Refusal::Unresolved) => Err(source_error(
+                    file,
+                    &format!("{scope} may expand to tests or modules, which cannot be modeled"),
+                )),
+                Err(Refusal::Holds(found)) => Err(source_error(
+                    file,
+                    &format!(
+                        "{scope} may expand to tests or modules, which cannot be modeled: {found}"
+                    ),
+                )),
+            },
         }
     }
 }

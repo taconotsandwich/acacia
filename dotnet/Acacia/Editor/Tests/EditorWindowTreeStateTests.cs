@@ -69,7 +69,7 @@ public sealed class EditorWindowTreeStateTests
     public void A_failed_restore_leaves_the_window_as_it_was()
     {
         EditorWindowEntry entry = Assert.Single(
-            EditorDeclarationTable.Read(typeof(SplitWindow).Assembly)!.Windows,
+            EditorDeclarationTable.Read(typeof(SplitWindow).Assembly, null)!.Windows,
             candidate => candidate.WindowType == typeof(SplitWindow));
         // `Kept` reads before `Spoiled`, whose integer becomes a float.
         byte[] payload = Retag(entry.Capture(new SplitWindow { Kept = 5, Spoiled = 6 }), "Spoiled", from: 1, to: 2);

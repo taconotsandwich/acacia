@@ -19,7 +19,7 @@ namespace Acacia.SourceGenerator
         private const string FieldDrawerBase = EditorNamespace + ".Inspection.FieldDrawer";
         private const string CustomFieldDrawerAttributeName = EditorNamespace + ".Inspection.CustomFieldDrawerAttribute";
 
-        private sealed class EditorFieldDrawerModel
+        private sealed class EditorFieldDrawerModel : EditorDeclarationModel
         {
             public EditorFieldDrawerModel(
                 string attribute,
@@ -96,13 +96,13 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.FieldDrawers.Add(new EditorFieldDrawerModel(
+            scan.FieldDrawers.Add(scan.Owned(new EditorFieldDrawerModel(
                 InspectorAttributeKey(drawn!),
                 drawn!.ToDisplayString(),
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 name,
-                type.Locations.FirstOrDefault() ?? Location.None));
+                type.Locations.FirstOrDefault() ?? Location.None), type));
         }
 
         // Reports every attribute type with more than one drawer and drops
@@ -136,7 +136,7 @@ namespace Acacia.SourceGenerator
         {
             foreach (EditorFieldDrawerModel drawer in scan.FieldDrawers)
             {
-                sb.Append("            table.FieldDrawer(")
+                sb.Append(TableCall(drawer)).Append("FieldDrawer(")
                     .Append(SymbolDisplay.FormatLiteral(drawer.Attribute, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(drawer.TypeName, true)).Append(", static () => new ")
                     .Append(drawer.CodeName).AppendLine("());");

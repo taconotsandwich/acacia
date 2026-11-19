@@ -14,7 +14,7 @@ namespace Acacia.SourceGenerator
     {
         private const string ComponentEditorBase = EditorNamespace + ".Inspection.ComponentEditor`1";
 
-        private sealed class EditorComponentEditorModel
+        private sealed class EditorComponentEditorModel : EditorDeclarationModel
         {
             public EditorComponentEditorModel(
                 string componentType,
@@ -70,13 +70,13 @@ namespace Acacia.SourceGenerator
                 return;
             }
 
-            scan.ComponentEditors.Add(new EditorComponentEditorModel(
+            scan.ComponentEditors.Add(scan.Owned(new EditorComponentEditorModel(
                 DescriptorKeyForComponentType((INamedTypeSymbol)component),
                 component.ToDisplayString(),
                 MetadataFullName(type),
                 type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 name,
-                type.Locations.FirstOrDefault() ?? Location.None));
+                type.Locations.FirstOrDefault() ?? Location.None), type));
         }
 
         // The T of the ComponentEditor<T> that `type` derives from, if any.

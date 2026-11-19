@@ -16,54 +16,76 @@ use super::pending::dependency_owners;
 pub(super) struct PackageManifest {
     stamp: FileStamp,
     pub(super) bytes: Vec<u8>,
+    /// The engine packages the manifest enabled when it last resolved.
+    packages: Vec<String>,
 }
 
 impl PackageManifest {
     pub(super) fn read(project_dir: &Path) -> std::io::Result<Self> {
         let path = project_dir.join("acacia.toml");
         let stamp = FileStamp::of(&path);
+        let bytes = read_manifest(&path)?;
         Ok(Self {
             stamp,
-            bytes: read_manifest(&path)?,
+            packages: enabled_packages(&bytes).unwrap_or_default(),
+            bytes,
         })
     }
 }
 
-/// Why a changed package manifest gave the watcher no importers.
-#[derive(Debug)]
-pub(super) enum PackageReloadError {
-    /// The manifest could not be read. Nothing moved, and the next tick tries
-    /// again.
-    Unread(std::io::Error),
-    /// The manifest was read and observed, and the service has no importers
-    /// until it changes again.
-    Failed(String),
+/// How `acacia.toml` changed since the watcher last read it.
+pub(super) struct PackageManifestChange {
+    /// The engine packages it enables changed, and with them the package
+    /// editors the project runs.
+    pub(super) packages_changed: bool,
 }
 
-pub(super) fn importable_extensions_if_packages_changed(
-    service: &ProjectImportService,
+/// Read `acacia.toml` again when its stamp moved. `None` while its bytes are
+/// what the watcher last read. A manifest that does not resolve keeps the
+/// packages it last resolved to.
+pub(super) fn package_manifest_change(
     project_dir: &Path,
     observed: &mut PackageManifest,
-) -> Result<Option<HashSet<String>>, PackageReloadError> {
+) -> std::io::Result<Option<PackageManifestChange>> {
     let path = project_dir.join("acacia.toml");
     let stamp = FileStamp::of(&path);
     if observed.stamp.vouches_for(&stamp) {
         return Ok(None);
     }
-    let manifest_bytes = read_manifest(&path).map_err(PackageReloadError::Unread)?;
+    let manifest_bytes = read_manifest(&path)?;
     observed.stamp = stamp;
     if manifest_bytes == observed.bytes {
         return Ok(None);
     }
+    let packages_changed = match enabled_packages(&manifest_bytes) {
+        Some(packages) if packages != observed.packages => {
+            observed.packages = packages;
+            true
+        }
+        _ => false,
+    };
     observed.bytes = manifest_bytes;
+    Ok(Some(PackageManifestChange { packages_changed }))
+}
+
+/// The engine packages a manifest enables, with the packages they require.
+fn enabled_packages(manifest: &[u8]) -> Option<Vec<String>> {
+    let manifest =
+        acacia_project::manifest::ProjectManifest::from_toml(std::str::from_utf8(manifest).ok()?)
+            .ok()?;
+    Some(manifest.resolve_engine_packages().ok()?.enabled().to_vec())
+}
+
+/// Reload the project's importers and list the extensions they import.
+pub(super) fn reload_importable_extensions(
+    service: &ProjectImportService,
+) -> Result<HashSet<String>, String> {
     service
         .reload_importers()
-        .map_err(|error| PackageReloadError::Failed(error.to_string()))?;
+        .map_err(|error| error.to_string())?;
     let extensions = acacia_editor::project::project_importable_extensions(service)
-        .map_err(|error| PackageReloadError::Failed(error.to_string()))?
-        .into_iter()
-        .collect();
-    Ok(Some(extensions))
+        .map_err(|error| error.to_string())?;
+    Ok(extensions.into_iter().collect())
 }
 
 #[cfg(test)]

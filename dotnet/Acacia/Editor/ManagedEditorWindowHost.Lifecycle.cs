@@ -30,7 +30,7 @@ internal sealed partial class ManagedEditorWindowHost
         if (!updateOverrides.TryGetValue(type, out var updates))
         {
             var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
-            updates = EditorDeclarationTable.Read(definition.Assembly)?.UpdatingWindows.Contains(
+            updates = EditorDeclarationTable.Read(definition.Assembly, null)?.UpdatingWindows.Contains(
                 definition.FullName ?? definition.Name) == true;
             updateOverrides.Add(type, updates);
         }

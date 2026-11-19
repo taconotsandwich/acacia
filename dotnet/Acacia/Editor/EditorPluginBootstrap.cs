@@ -262,20 +262,27 @@ public static partial class EditorPluginBootstrap
         }
     }
 
+    /// <summary>
+    /// The declarations a session reads; <paramref name="enginePackages"/> are
+    /// the engine packages the project enables, none when omitted.
+    /// </summary>
     internal static EditorStartupDeclarations LoadStartupDeclarationsForTesting(
         IReadOnlyList<string> pluginPaths,
-        string? projectPath = null)
+        string? projectPath = null,
+        IReadOnlyList<string>? enginePackages = null)
     {
-        using var session = CreateStartupSessionForTesting(pluginPaths, projectPath);
+        using var session = CreateStartupSessionForTesting(pluginPaths, projectPath, enginePackages: enginePackages);
         return session.Declarations;
     }
 
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
-        EditorWindowStateLocation? state = null)
+        EditorWindowStateLocation? state = null,
+        IReadOnlyList<string>? enginePackages = null)
     {
-        var session = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath, state));
+        var session = EditorPluginStartupSession.Create(
+            new EditorPluginPaths(pluginPaths, projectPath, enginePackages ?? Array.Empty<string>(), state));
         session.Start(null);
         return session;
     }
@@ -286,7 +293,7 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null)
     {
-        var next = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath));
+        var next = EditorPluginStartupSession.Create(new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>()));
         var windows = current.Stop();
         next.Start(next.SharesProjectWith(current) ? windows : null);
         return next;

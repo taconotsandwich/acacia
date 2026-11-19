@@ -12,17 +12,26 @@ pub(super) fn resolve_dotnet_dir() -> Option<PathBuf> {
 /// The plugin assemblies the managed editor session loads, by level: the
 /// `ACACIA_EDITOR_PLUGIN_ASSEMBLIES` packages, in order, and the open
 /// project's script assembly, whose `ComponentEditor<T>`s win over theirs.
+/// `engine_packages` are the engine packages the open project enables; the
+/// session leaves out the editor surfaces other engine packages own.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct EditorPluginPaths {
     pub(super) packages: Vec<String>,
     pub(super) project: Option<String>,
     pub(super) state: Option<super::EditorWindowStateLocation>,
+    pub(super) engine_packages: Vec<String>,
 }
 
 impl EditorPluginPaths {
     /// The form the managed bootstrap reads.
     pub(super) fn to_json(&self) -> String {
-        serde_json::json!({ "packages": self.packages, "project": self.project, "state": self.state }).to_string()
+        serde_json::json!({
+            "packages": self.packages,
+            "project": self.project,
+            "state": self.state,
+            "enginePackages": self.engine_packages,
+        })
+        .to_string()
     }
 }
 
@@ -46,5 +55,6 @@ pub(super) fn editor_plugin_paths(project_assembly: Option<&Path>) -> EditorPlug
         packages,
         project,
         state: None,
+        engine_packages: Vec::new(),
     }
 }

@@ -16,7 +16,7 @@ namespace Acacia.SourceGenerator
         private const string EditorAssetsNamespace = EditorNamespace + ".Assets";
         private const string AssetImporterAttributeName = "AssetImporterAttribute";
 
-        private sealed class EditorImporterModel
+        private sealed class EditorImporterModel : EditorDeclarationModel
         {
             public EditorImporterModel(string id, int version, string package, string[] extensions, string codeName)
             {
@@ -70,7 +70,7 @@ namespace Acacia.SourceGenerator
             }
 
             importerIds.Add(model.Id);
-            scan.Importers.Add(model);
+            scan.Importers.Add(scan.Owned(model, type));
         }
 
         // The importer the attribute declares on `type`, or null with why its
@@ -142,7 +142,7 @@ namespace Acacia.SourceGenerator
             foreach (EditorImporterModel importer in scan.Importers)
             {
                 string extensions = string.Join(", ", importer.Extensions.Select(extension => SymbolDisplay.FormatLiteral(extension, true)));
-                sb.Append("            table.Importer(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
+                sb.Append(TableCall(importer)).Append("Importer(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
                     .Append(SymbolDisplay.FormatLiteral(importer.Id, true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(importer.Version.ToString(System.Globalization.CultureInfo.InvariantCulture), true)).Append(", ")
                     .Append(SymbolDisplay.FormatLiteral(importer.Package, true)).Append(", ")

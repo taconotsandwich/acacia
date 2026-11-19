@@ -4,6 +4,13 @@ set positional-arguments
 vendor *args:
     @cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
 
+# Fetch the vendored sources only when they are missing or no longer match their pins.
+[private]
+vendor-ready:
+    #!/bin/sh
+    sources={{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
+    cmake -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec cmake -P "$sources"
+
 import ".config/just/maintenance.just"
 import ".config/just/coverage.just"
 
@@ -23,7 +30,7 @@ default:
     @printf '\nRecipe details: just --show <task>\n'
 
 # Run fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) or a check.
-check *args:
+check *args: vendor-ready
     #!/bin/sh
     set -eu
     case "${1-}" in

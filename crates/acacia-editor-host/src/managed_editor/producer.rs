@@ -22,6 +22,8 @@ pub trait DeclarationProducer {
     /// producer can pick up plugin types the project itself defines.
     /// `window_state` supplies that project's identity and injected storage;
     /// `None` keeps metadata-only and fixture sessions off the filesystem.
+    /// `engine_packages` are the open project's enabled engine packages; the
+    /// declarations other engine packages own are left out.
     /// A producer that runs code calls `replace_native_plugins` once its old code
     /// has stopped and before its new code starts, which can then import the
     /// libraries it returns.
@@ -29,6 +31,7 @@ pub trait DeclarationProducer {
         &self,
         extra_plugin_assembly: Option<&Path>,
         window_state: Option<&super::EditorWindowStateLocation>,
+        engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         replace_native_plugins: &dyn Fn() -> NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError>;
@@ -38,11 +41,13 @@ pub trait DeclarationProducer {
         &self,
         extra_plugin_assembly: Option<&Path>,
         window_state: Option<&super::EditorWindowStateLocation>,
+        engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         self.reload_declarations(
             extra_plugin_assembly,
             window_state,
+            engine_packages,
             validate,
             &NativeLibraries::new,
         )
@@ -58,12 +63,14 @@ impl DeclarationProducer for CoreClrDeclarationProducer {
         &self,
         extra_plugin_assembly: Option<&Path>,
         window_state: Option<&super::EditorWindowStateLocation>,
+        engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         replace_native_plugins: &dyn Fn() -> NativeLibraries,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         coreclr_startup_declarations(
             extra_plugin_assembly,
             window_state,
+            engine_packages,
             validate,
             replace_native_plugins,
         )

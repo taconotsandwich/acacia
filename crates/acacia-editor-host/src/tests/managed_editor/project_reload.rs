@@ -124,13 +124,13 @@ fn an_invalid_artifact_is_refused_after_a_valid_one() {
     std::fs::write(&artifact, rust_fixture::document_json()).unwrap();
     let producer = RustDeclarationProducer::new(artifact.clone());
     let current = producer
-        .startup_declarations(None, None, &|_| Ok(()))
+        .startup_declarations(None, None, &[], &|_| Ok(()))
         .unwrap();
     assert_eq!(current, rust_fixture::declarations());
     std::fs::write(artifact, "invalid json").unwrap();
     assert!(
         producer
-            .startup_declarations(None, None, &|_| Ok(()))
+            .startup_declarations(None, None, &[], &|_| Ok(()))
             .is_err()
     );
 }
@@ -249,7 +249,7 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
     let producer = CoreClrDeclarationProducer;
     producer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     open_window("fixture.reload.order").unwrap();
     assert_eq!(
@@ -263,7 +263,7 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     producer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     // The old code finishes and unloads before any new code runs, and the
     // window comes back holding the old instance's field before its OnEnable.
@@ -388,6 +388,7 @@ public static class Zeta
             state: None,
             packages: paths.to_vec(),
             project: None,
+            engine_packages: Vec::new(),
         },
         &|_| Ok(()),
         &crate::managed_editor::NativeLibraries::new,

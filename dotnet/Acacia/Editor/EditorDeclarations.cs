@@ -163,11 +163,23 @@ public sealed class EditorDeclarationTable
     private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
 
     private readonly bool engine;
+    private readonly IReadOnlySet<string>? enginePackages;
 
-    private EditorDeclarationTable(bool engine)
+    private EditorDeclarationTable(bool engine, IReadOnlySet<string>? enginePackages)
     {
         this.engine = engine;
+        this.enginePackages = enginePackages;
     }
+
+    /// <summary>
+    /// Whether the open project enables the engine packages that own a
+    /// declaration: <paramref name="requirement"/> lists clauses separated by
+    /// <c>,</c>, each satisfied by any one of its <c>|</c>-separated packages.
+    /// A table read without a package set admits every declaration.
+    /// </summary>
+    public bool Admits(string requirement) =>
+        enginePackages is null
+        || requirement.Split(',').All(clause => clause.Split('|').Any(enginePackages.Contains));
 
     internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
 
@@ -345,8 +357,12 @@ public sealed class EditorDeclarationTable
             Type.EmptyTypes)
         ?? throw new MissingMethodException(type.FullName, methodName);
 
-    /// <summary>The table <paramref name="assembly"/>'s generator emitted, or null when it declares nothing.</summary>
-    internal static EditorDeclarationTable? Read(Assembly assembly)
+    /// <summary>
+    /// The table <paramref name="assembly"/>'s generator emitted, or null when
+    /// it declares nothing. With <paramref name="enginePackages"/>, the
+    /// declarations other engine packages own are left out; null keeps them all.
+    /// </summary>
+    internal static EditorDeclarationTable? Read(Assembly assembly, IReadOnlySet<string>? enginePackages)
     {
         var attribute = assembly.GetCustomAttribute<EditorDeclarationTableAttribute>();
         if (attribute is null)
@@ -360,7 +376,7 @@ public sealed class EditorDeclarationTable
                 $"Editor declaration source '{attribute.Source.FullName}' does not derive from EditorDeclarationSource.");
         }
 
-        var table = new EditorDeclarationTable(assembly == typeof(EditorDeclarationTable).Assembly);
+        var table = new EditorDeclarationTable(assembly == typeof(EditorDeclarationTable).Assembly, enginePackages);
         source.Declare(table);
         return table;
     }

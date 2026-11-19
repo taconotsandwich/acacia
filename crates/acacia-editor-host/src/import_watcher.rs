@@ -136,9 +136,10 @@ impl ImportWatcher {
             return ImportWatchUpdate {
                 changes,
                 refresh_hints: std::mem::take(&mut self.refresh_hints),
+                packages_changed: false,
             };
         }
-        self.refresh_package_importers(session);
+        let packages_changed = self.refresh_package_importers(session);
         self.drain_fs_events(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
@@ -155,24 +156,28 @@ impl ImportWatcher {
         ImportWatchUpdate {
             changes,
             refresh_hints: std::mem::take(&mut self.refresh_hints),
+            packages_changed,
         }
     }
 
-    fn refresh_package_importers(&mut self, session: &mut EditorSession) {
+    /// Follow an edited `acacia.toml`: reload the importers it names, and
+    /// say whether the engine packages it enables changed. A manifest that
+    /// cannot be read moved nothing and is read again on the next tick.
+    fn refresh_package_importers(&mut self, session: &mut EditorSession) -> bool {
         if self.in_flight.is_some() || self.dependency_index_retry_in_flight {
-            return;
+            return false;
         }
-        let changed = match importable_extensions_if_packages_changed(
-            &self.import_service,
-            &self.project_dir,
-            &mut self.package_manifest,
-        ) {
-            Ok(changed) => changed,
-            Err(PackageReloadError::Unread(error)) => {
+        let change = match package_manifest_change(&self.project_dir, &mut self.package_manifest) {
+            Ok(Some(change)) => change,
+            Ok(None) => return false,
+            Err(error) => {
                 eprintln!("acacia-editor-host: auto-import importer reload failed: {error}");
-                return;
+                return false;
             }
-            Err(PackageReloadError::Failed(error)) => {
+        };
+        match reload_importable_extensions(&self.import_service) {
+            Ok(importable_exts) => self.apply_importable_extensions(importable_exts),
+            Err(error) => {
                 // The session lists the importers of this same service, which
                 // now has none.
                 record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Assets]);
@@ -181,12 +186,12 @@ impl ImportWatcher {
                     &mut self.refresh_hints,
                     ConsoleEntry::error(format!("Importers could not reload: {error}"), "assets"),
                 );
-                return;
             }
-        };
-        let Some(importable_exts) = changed else {
-            return;
-        };
+        }
+        change.packages_changed
+    }
+
+    fn apply_importable_extensions(&mut self, importable_exts: HashSet<String>) {
         // The session lists the importers of this same service.
         record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Assets]);
         self.importable_exts = importable_exts;
@@ -512,6 +517,8 @@ mod tests;
 pub struct ImportWatchUpdate {
     pub changes: ImportedAssetChanges,
     pub refresh_hints: Vec<EditorRefreshHint>,
+    /// The engine packages `acacia.toml` enables changed this tick.
+    pub packages_changed: bool,
 }
 
 fn record_console(

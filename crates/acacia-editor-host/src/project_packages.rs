@@ -58,16 +58,22 @@ fn startup_editor_package_manifest_path(executable: &Path) -> Option<PathBuf> {
     )
 }
 
-/// The editor plugins of the packages a project enables, with the packages
-/// they require.
-pub fn editor_plugins_for_project(project_root: &Path) -> Result<BTreeSet<String>, String> {
+/// The engine packages a project enables, with the packages they require.
+pub fn enabled_packages_for_project(project_root: &Path) -> Result<Vec<String>, String> {
     let project_manifest = ProjectManifest::load(project_root)
         .map_err(|err| format!("load project manifest at {}: {err}", project_root.display()))?;
     let packages = project_manifest
         .resolve_engine_packages()
         .map_err(|err| format!("resolve project engine packages: {err}"))?;
+    Ok(packages.enabled().to_vec())
+}
+
+/// The editor plugins of the packages a project enables, with the packages
+/// they require.
+pub fn editor_plugins_for_project(project_root: &Path) -> Result<BTreeSet<String>, String> {
+    let packages = enabled_packages_for_project(project_root)?;
     Ok(acacia_engine_packages::editor_plugins_for_packages(
-        packages.enabled().iter().map(String::as_str),
+        packages.iter().map(String::as_str),
     ))
 }
 

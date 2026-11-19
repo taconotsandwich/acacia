@@ -131,8 +131,9 @@ impl TileTools {
         );
         {
             let _scope = services.extension_scope();
+            let packages = crate::project_packages::enabled_packages_for_project(&project).unwrap();
             let document = CoreClrDeclarationProducer
-                .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+                .startup_declarations(Some(&assembly), None, &packages, &|_| Ok(()))
                 .unwrap();
             services
                 .install_extensions(LoadedEditorDeclarations::from_provider(

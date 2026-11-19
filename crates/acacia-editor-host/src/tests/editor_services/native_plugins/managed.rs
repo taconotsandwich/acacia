@@ -127,7 +127,7 @@ fn editor_csharp_imports_the_plugins_running_for_it() {
     assert_eq!(native_plugin_console(&services).len(), 1);
 
     CoreClrDeclarationProducer
-        .startup_declarations(None, None, &|_| Ok(()))
+        .startup_declarations(None, None, &[], &|_| Ok(()))
         .unwrap();
     services.stop_native_plugins();
     fixture.reports();

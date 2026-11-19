@@ -272,7 +272,7 @@ fn create_tilemap3d_package_preflight_fence_failure_leaves_no_node_asset_or_undo
 }
 
 #[test]
-fn create_tilemap3d_refuses_a_disabled_package_before_journaled_asset_write() {
+fn create_tilemap3d_is_not_declared_without_the_package() {
     let _lock = MANAGED_TEST_LOCK
         .lock()
         .unwrap_or_else(|error| error.into_inner());
@@ -294,6 +294,22 @@ fn create_tilemap3d_refuses_a_disabled_package_before_journaled_asset_write() {
             .iter()
             .any(|package| package == "acacia-tilemap3d")
     );
+    {
+        let declarations = tools.services.managed_editor().borrow();
+        assert!(!declarations.tools.iter().any(|tool| tool.id == TOOL));
+        assert!(
+            !declarations
+                .overlays
+                .iter()
+                .any(|overlay| overlay.id == "acacia.tilemap3d.palette")
+        );
+        assert!(
+            !declarations
+                .node_creations
+                .iter()
+                .any(|creation| creation.menu_path == "Create/3D/Tilemap 3D")
+        );
+    }
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
@@ -302,8 +318,8 @@ fn create_tilemap3d_refuses_a_disabled_package_before_journaled_asset_write() {
         .execute_extension_command(CREATE)
         .unwrap_err();
     assert!(
-        error.contains("Enable the Tilemap 3D package"),
-        "package preflight: {error}"
+        error.contains("is not registered in this session"),
+        "undeclared command: {error}"
     );
     assert_no_mutation(&tools, &before_nodes, &before_files);
 }

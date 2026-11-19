@@ -4,6 +4,9 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
+    <CompilerVisibleItemMetadata Include="Compile" MetadataName="AcaciaEnginePackages" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="AssetPostprocessing.cs" />
     <Compile Include="Build.cs" />
     <Compile Include="ComponentEditor.cs" />
@@ -28,7 +31,7 @@
     <Compile Include="World.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE'))))">
-    <Compile Include="Persistence.cs" />
+    <Compile Include="Persistence.cs" AcaciaEnginePackages="acacia-persistence" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="AssetImportWorkerBootstrap.cs" />
@@ -76,32 +79,32 @@
     <Compile Include="Windows.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
-    <Compile Include="ToolDrawContext.Mesh.cs" />
+    <Compile Include="ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D'))))">
-    <Compile Include="Terrain2D/EditorShapeOutlineQuery.cs" />
+    <Compile Include="Terrain2D/EditorShapeOutlineQuery.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
-    <Compile Include="Terrain2D/NativeEditorHost.ShapeOutline.cs" />
-    <Compile Include="Terrain2D/EditorPluginBootstrap.Terrain2D.cs" />
-    <Compile Include="Terrain2D/ShapePointValues.cs" />
-    <Compile Include="Terrain2D/Terrain2DShapeTool.cs" />
-    <Compile Include="Terrain2D/Terrain2DShapeTool.Pointer.cs" />
-    <Compile Include="Terrain2D/Terrain2DShapeTool.Drawing.cs" />
-    <Compile Include="Terrain2D/Terrain2DCreation.cs" />
-    <Compile Include="Terrain2D/Terrain2DPointOverlay.cs" />
+    <Compile Include="Terrain2D/NativeEditorHost.ShapeOutline.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/ShapePointValues.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/Terrain2DShapeTool.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/Terrain2DShapeTool.Pointer.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/Terrain2DShapeTool.Drawing.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/Terrain2DCreation.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/Terrain2DPointOverlay.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D'))))">
-    <Compile Include="Tilemap3D/EditorTileData3D.cs" />
+    <Compile Include="Tilemap3D/EditorTileData3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
-    <Compile Include="Tilemap3D/Tilemap3DBrush.cs" />
-    <Compile Include="Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs" />
-    <Compile Include="Tilemap3D/Tilemap3DValues.cs" />
-    <Compile Include="Tilemap3D/Tilemap3DCreation.cs" />
-    <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" />
-    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" />
-    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" />
-    <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" />
+    <Compile Include="Tilemap3D/Tilemap3DBrush.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DValues.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DCreation.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>
 </Project>

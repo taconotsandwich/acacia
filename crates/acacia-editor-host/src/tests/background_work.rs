@@ -271,3 +271,11 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
 }
 #[path = "background_work/script_refresh.rs"]
 mod script_refresh;
+
+#[cfg(all(
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-tilemap3d"
+))]
+#[path = "background_work/package_extensions.rs"]
+mod package_extensions;

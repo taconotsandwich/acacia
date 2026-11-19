@@ -209,7 +209,7 @@ impl BuildUpdate {
                     .session()
                     .borrow_mut()
                     .push_console_entry(ConsoleEntry::warn(
-                        format!("Reloading editor plugins after script rebuild failed: {error}"),
+                        format!("Reloading editor plugins failed: {error}"),
                         "editor extensions",
                     ));
                 self.extend_hints(&[EditorRefreshHint::Console]);

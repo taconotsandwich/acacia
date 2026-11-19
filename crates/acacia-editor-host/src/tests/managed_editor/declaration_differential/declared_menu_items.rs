@@ -33,7 +33,7 @@ fn declarations_load_without_running_plugin_code() {
     let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
 
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     assert!(document.commands.contains(&CommandDeclaration {
         id: "menu:Fixture/Bake Notes".into(),

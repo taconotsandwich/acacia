@@ -66,7 +66,7 @@ public sealed class Window : EditorWindow {
     let services = super::windows::window_services();
     let install = || {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(

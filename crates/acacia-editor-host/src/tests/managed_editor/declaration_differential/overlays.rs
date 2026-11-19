@@ -49,7 +49,7 @@ fn overlay_will_be_destroyed_runs_when_the_viewport_closes() {
     };
 
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     assert_eq!(
         document
@@ -154,7 +154,7 @@ fn overlay_display_choice_is_kept_for_the_project_outside_it() {
     let root = project.path().canonicalize().unwrap();
     let open = || {
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), None, &|_| Ok(()))
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
             .unwrap();
         let mut editor = acacia_editor::state::EditorState::default();
         editor.set_project("overlays", root.display().to_string(), "Loaded");
