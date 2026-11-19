@@ -55,6 +55,7 @@ fn combinations_the_importer_cannot_encode_are_refused() {
         (None, SAMPLE_RATE, "0", "must be nonzero"),
         (None, QUALITY, "2", "quality"),
         (Some("web"), CODEC, "vorbis", "vorbis has no encoder"),
+        (None, CODEC, "mp3", "mp3 has no reproducible encoder"),
         (None, CODEC, "aac", "not a codec"),
         (None, CHANNELS, "two", "not a channel count"),
         (None, SAMPLE_RATE, "fast", "not a sample rate"),
@@ -64,9 +65,6 @@ fn combinations_the_importer_cannot_encode_are_refused() {
         assert!(error.contains(why), "{id} = {text}: {error}");
     }
 
-    let stereo_mp3 = edited(&start, None, CODEC, "mp3").unwrap();
-    let error = edited(&stereo_mp3, None, CHANNELS, "6").unwrap_err();
-    assert!(error.contains("mp3 holds at most two channels"), "{error}");
     let surround = edited(
         &edited(&start, None, CODEC, "flac").unwrap(),
         None,

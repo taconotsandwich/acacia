@@ -79,7 +79,6 @@ acacia-audio = [
     "dep:hound",
     "dep:ogg",
     "dep:ropus",
-    "dep:rusty_mp3",
 ]
 acacia-ui = [
     "acacia-input",
@@ -284,7 +283,6 @@ hound = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
 ogg = { workspace = true, optional = true }
 ropus = { workspace = true, optional = true }
-rusty_mp3 = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

@@ -53,7 +53,7 @@ fn profile() -> AudioConversionProfile {
     AudioConversionProfile {
         name: "music".into(),
         settings: AudioConversionSettings {
-            codec: AudioCodec::Mp3,
+            codec: AudioCodec::Flac,
             channels: Some(2),
             sample_rate: Some(44_100),
             quality: 0.75,
@@ -234,11 +234,8 @@ fn conversion_profiles_reject_invalid_data() {
             "settings.sample_rate",
         ),
         (
-            |profile| {
-                profile.settings.codec = AudioCodec::Mp3;
-                profile.settings.channels = Some(3);
-            },
-            "mp3",
+            |profile| profile.settings.codec = AudioCodec::Mp3,
+            "settings.codec: mp3 has no reproducible encoder",
         ),
         (
             |profile| profile.targets[0].settings.sample_rate = Some(44_100),

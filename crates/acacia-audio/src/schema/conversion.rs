@@ -6,10 +6,6 @@ use super::{invalid, non_empty, unit_range};
 use crate::event::nested_field;
 use crate::{AudioCodec, AudioError};
 
-/// The rates an MPEG audio frame header can name.
-const MP3_SAMPLE_RATES: [u32; 9] = [
-    8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000,
-];
 /// QOA frame headers hold a channel count the decoder caps here, and the FLAC
 /// format holds no more.
 const MAX_QOA_FLAC_CHANNELS: u16 = 8;
@@ -49,11 +45,16 @@ impl AudioConversionSettings {
     pub const OPUS_SAMPLE_RATES: [u32; 5] = [8_000, 12_000, 16_000, 24_000, 48_000];
 
     /// Whether the importer can encode this codec at these channels and this
-    /// rate. Vorbis clips still decode; no acceptable encoder writes them.
+    /// rate. Vorbis and MP3 clips still decode; no acceptable encoder writes
+    /// them. The MP3 encoder reads process environment variables, some of which
+    /// change its VBR output, so its encodes differ from machine to machine.
     pub fn validate(&self) -> Result<(), AudioError> {
         unit_range("quality", self.quality)?;
         if self.codec == AudioCodec::Vorbis {
             return Err(invalid("codec: vorbis has no encoder, use opus"));
+        }
+        if self.codec == AudioCodec::Mp3 {
+            return Err(invalid("codec: mp3 has no reproducible encoder, use opus"));
         }
         if let Some(channels) = self.channels {
             if channels == 0 || usize::from(channels) > crate::MAX_AUDIO_CHANNELS {
@@ -63,9 +64,6 @@ impl AudioConversionSettings {
                 )));
             }
             match self.codec {
-                AudioCodec::Mp3 if channels > 2 => {
-                    return Err(invalid("channels: mp3 holds at most two channels"));
-                }
                 AudioCodec::Opus if channels > 2 => {
                     return Err(invalid("channels: opus holds at most two channels"));
                 }
@@ -86,9 +84,6 @@ impl AudioConversionSettings {
                     Self::OPUS_SAMPLE_RATES
                 )))
             }
-            (AudioCodec::Mp3, Some(rate)) if !MP3_SAMPLE_RATES.contains(&rate) => Err(invalid(
-                format!("sample_rate: mp3 cannot encode {rate} Hz, only {MP3_SAMPLE_RATES:?}"),
-            )),
             (AudioCodec::Qoa, Some(rate)) if rate > MAX_QOA_SAMPLE_RATE => Err(invalid(format!(
                 "sample_rate: qoa holds at most {MAX_QOA_SAMPLE_RATE} Hz, not {rate}"
             ))),

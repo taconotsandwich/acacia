@@ -7,7 +7,6 @@ use acacia_audio::AudioCodec;
 use flacenc::component::BitRepr;
 use flacenc::error::Verify;
 use ogg::writing::{PacketWriteEndInfo, PacketWriter};
-use rusty_mp3::{Mp3Encoder, Mp3EncoderConfig, vbr_quality_index};
 
 /// Fixed so the same input always encodes to the same bytes.
 const OGG_SERIAL: u32 = 1;
@@ -43,7 +42,7 @@ pub(super) fn encode(
             ))
         }
         AudioCodec::Vorbis => Err("Vorbis has no encoder".to_string()),
-        AudioCodec::Mp3 => encode_mp3(pcm, channels, sample_rate, quality),
+        AudioCodec::Mp3 => Err("MP3 has no reproducible encoder".to_string()),
         AudioCodec::Opus => encode_opus(pcm, channels, sample_rate, quality),
     }
 }
@@ -101,31 +100,6 @@ fn encode_flac(pcm: &[f32], channels: u16, sample_rate: u32) -> Result<Vec<u8>, 
         .write(&mut sink)
         .map_err(|error| format!("FLAC: {error:?}"))?;
     Ok(sink.as_slice().to_vec())
-}
-
-fn encode_mp3(
-    pcm: &[f32],
-    channels: u16,
-    sample_rate: u32,
-    quality: f32,
-) -> Result<Vec<u8>, String> {
-    let mp3_error = |error: rusty_mp3::Error| format!("MP3: {error}");
-    let mut encoder = Mp3Encoder::new(Mp3EncoderConfig {
-        bitrate_kbps: 0,
-        vbr_quality: Some(vbr_quality_index((1.0 - quality) * 9.0)),
-    });
-    encoder
-        .push_pcm_f32(pcm, channels, sample_rate)
-        .map_err(mp3_error)?;
-    encoder.finish();
-    let mut out = Vec::new();
-    loop {
-        match encoder.next_packet() {
-            Ok(packet) => out.extend_from_slice(&packet),
-            Err(rusty_mp3::Error::Eof) => return Ok(out),
-            Err(error) => return Err(mp3_error(error)),
-        }
-    }
 }
 
 fn encode_opus(

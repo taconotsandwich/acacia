@@ -217,8 +217,7 @@ fn cases() -> Vec<Case> {
             AudioCodec::Wav | AudioCodec::Flac => 3e-5,
             AudioCodec::Qoa => 4e-3,
             AudioCodec::Opus => 1e-2,
-            AudioCodec::Mp3 => 2e-4,
-            AudioCodec::Vorbis => unreachable!("Vorbis has no encoder"),
+            AudioCodec::Mp3 | AudioCodec::Vorbis => unreachable!("{codec:?} has no encoder"),
         };
         Case {
             codec,
@@ -270,16 +269,6 @@ fn cases() -> Vec<Case> {
             2,
             (48_000, 1),
         ),
-        case(AudioCodec::Mp3, None, None, 44_100, 2, (44_100, 2)),
-        case(
-            AudioCodec::Mp3,
-            Some(1),
-            Some(22_050),
-            44_100,
-            2,
-            (22_050, 1),
-        ),
-        case(AudioCodec::Mp3, None, Some(32_000), 48_000, 1, (32_000, 1)),
     ]
 }
 
@@ -361,7 +350,6 @@ fn a_converted_clip_loads_through_the_loader_its_source_extension_picks() {
         AudioCodec::Flac,
         AudioCodec::Qoa,
         AudioCodec::Opus,
-        AudioCodec::Mp3,
     ] {
         let project = Project::new(
             "clip.wav",
@@ -473,7 +461,6 @@ fn a_failed_conversion_keeps_the_previous_artifact() {
     assert!(import_error(&project).contains("cannot parse"));
     project.write_profile(&profile(AudioConversionSettings {
         codec: AudioCodec::Mp3,
-        channels: Some(3),
         ..AudioConversionSettings::default()
     }));
     assert!(import_error(&project).contains("mp3"));
@@ -573,12 +560,15 @@ fn settings_a_codec_cannot_hold_fail_by_name() {
         (with(AudioCodec::Opus, Some(3), None), 48_000, 2, "opus"),
         (with(AudioCodec::Flac, Some(9), None), 48_000, 2, "Flac"),
         (with(AudioCodec::Qoa, Some(9), None), 48_000, 2, "Qoa"),
-        (with(AudioCodec::Mp3, None, Some(96_000)), 48_000, 2, "mp3"),
+        (
+            with(AudioCodec::Mp3, None, None),
+            48_000,
+            2,
+            "mp3 has no reproducible encoder",
+        ),
         (with(AudioCodec::Qoa, None, Some(1 << 24)), 48_000, 2, "qoa"),
         // Only wrong once the source's channels and rate fill in what is absent.
         (with(AudioCodec::Opus, None, None), 48_000, 3, "opus"),
-        (with(AudioCodec::Mp3, None, None), 96_000, 2, "mp3"),
-        (with(AudioCodec::Mp3, None, None), 48_000, 3, "mp3"),
     ] {
         let document = profile(settings);
         let project = Project::new(
