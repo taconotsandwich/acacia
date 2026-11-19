@@ -1,5 +1,8 @@
-use super::live_module_cfg_gates::GATED_MODULES;
 use super::*;
+
+/// Every integration test module that only builds behind a feature gate, one
+/// `package<TAB>target<TAB>module<TAB>canonical predicate` row each, sorted.
+const GATED_MODULES: &str = include_str!("live_module_cfg_gates.tsv");
 
 #[test]
 fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
@@ -25,13 +28,12 @@ fn live_module_cfg_inventory_pins_every_gated_integration_test_module() {
         })
         .collect::<Vec<_>>();
     gates.sort();
-    assert_eq!(
-        gates,
-        GATED_MODULES
-            .iter()
-            .map(|&(package, target, module, canonical)| {
-                (package, target, module, canonical.to_owned())
-            })
-            .collect::<Vec<_>>()
-    );
+    let pinned = GATED_MODULES
+        .lines()
+        .map(|row| match row.split('\t').collect::<Vec<_>>()[..] {
+            [package, target, module, canonical] => (package, target, module, canonical.to_owned()),
+            _ => panic!("gated module row `{row}` is not four tab-separated fields"),
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(gates, pinned);
 }
