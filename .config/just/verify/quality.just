@@ -46,8 +46,8 @@ quality-audio-parameters:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
 
 # Wwise parity scenarios against the audio runtime
-[group("quality"), group("general")]
-[metadata("id=quality.audio-parity", "timeout=900", "kind=libtest")]
+[group("quality"), group("any")]
+[metadata("id=quality.audio-parity", "timeout=900", "host=any", "kind=libtest")]
 quality-audio-parity:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --lib --features dimension-3d -- event::runtime::tests::parity::
 
