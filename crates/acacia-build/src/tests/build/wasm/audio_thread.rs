@@ -47,7 +47,7 @@ for (let cycle = 0; cycle < 3; cycle++) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("worker.mjs");
     std::fs::write(&path, source).unwrap();
-    let output = std::process::Command::new("bun")
+    let output = std::process::Command::new("node")
         .arg(path)
         .output()
         .unwrap();

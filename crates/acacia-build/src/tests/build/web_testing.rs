@@ -98,7 +98,7 @@ export function installAcaciaAudioProducerHost(module) {
     )
     .unwrap();
     std::fs::write(directory.path().join("verify.mjs"), VERIFY_BOOT).unwrap();
-    let mut command = std::process::Command::new(js_runtime());
+    let mut command = std::process::Command::new("node");
     command
         .arg("verify.mjs")
         .arg(tests.to_string())
@@ -119,17 +119,8 @@ export function installAcaciaAudioProducerHost(module) {
     );
 }
 
-// Bun where it is installed and Node elsewhere, as in the Linux image. Node
-// exposes `navigator` through a getter, so the script defines its own.
-fn js_runtime() -> &'static str {
-    let bun = std::process::Command::new("bun").arg("--version").output();
-    if bun.is_ok_and(|output| output.status.success()) {
-        "bun"
-    } else {
-        "node"
-    }
-}
-
+// Run under node, which exposes `navigator` through a getter, so the script
+// defines its own.
 const VERIFY_BOOT: &str = r#"import assert from 'node:assert/strict';
 const tests = process.argv[2] === 'true';
 const hasDispatch = process.argv[3] === 'true';
