@@ -125,6 +125,16 @@ fn each_feature(package: &Package<'_>, target: Target) -> Check {
     }
 }
 
+/// The packages whose Linux feature checks deny warnings. Each joined once its
+/// rows had been measured and their warnings fixed, so a feature set that
+/// leaves code unused or unreachable fails its row instead of passing.
+const DENY_WARNINGS: &[&str] = &[
+    "acacia-audio",
+    "acacia-audio-editor",
+    "acacia-editor",
+    "acacia-import",
+];
+
 fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {
     let mut args: Vec<String> = [
         "hack",
@@ -138,6 +148,15 @@ fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {
     ]
     .map(str::to_owned)
     .into();
+    // cargo-hack hands this to cargo, which joins it to the workspace's own
+    // target rustflags. Warnings in workspace crates fail the check; cargo
+    // caps lints in registry dependencies.
+    if target == Target::Linux && DENY_WARNINGS.contains(&package.name) {
+        args.extend([
+            "--config".to_owned(),
+            format!(r#"target.{}.rustflags=["-D", "warnings"]"#, target.triple()),
+        ]);
+    }
     // cargo-hack adds a fixed feature to every run, the baseline included.
     if let Some(backend) = linux_backend(package.name).filter(|_| target == Target::Linux) {
         args.extend(["--features".to_owned(), backend.to_owned()]);
