@@ -25,7 +25,7 @@ fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
             "gpu",
             step.probes
                 .iter()
-                .any(|probe| probe.starts_with("gpu-adapter"))
+                .any(|probe| probe.starts_with("gpu-adapter") || probe == "vulkan-av1-decoder")
                 || requires("ACACIA_REQUIRE_GPU"),
         ),
         ("ui-session", probes(&["linux-kde-gui", "macos-gui"])),

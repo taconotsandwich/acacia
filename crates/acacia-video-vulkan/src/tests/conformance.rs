@@ -74,25 +74,25 @@ fn vulkan_conforms_on_every_fixture_it_accepts_and_names_the_ones_it_declines() 
 ///
 /// Kept apart from the row-by-row judgement above because it is the assertion
 /// that stops a borrowed or aspirational number from standing in for a
-/// measurement. A host whose device cannot decode AV1 measures nothing and says
-/// so rather than agreeing with whatever the table happens to hold.
+/// measurement. It runs only where the `vulkan-av1-decoder` probe found the
+/// decoder, so measuring nothing there fails rather than agreeing with
+/// whatever the table happens to hold.
 #[test]
+#[ignore = "requires the vulkan-av1-decoder capability"]
 fn the_declared_vulkan_tolerance_is_the_delta_this_hardware_measured() {
-    let Some(device) = gpu_or_skip() else {
-        return;
-    };
+    let device =
+        gpu_or_skip().expect("requires the vulkan-av1-decoder capability: no native Vulkan device");
     let run = run_forcing(device, BackendId::Vulkan);
     let failures = run.failures().map(ToString::to_string).collect::<Vec<_>>();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 
-    let Some(measured) = run.measured_max_delta() else {
-        println!(
-            "derived tolerance for vulkan: not measured, {}",
+    let measured = run.measured_max_delta().unwrap_or_else(|| {
+        panic!(
+            "requires the vulkan-av1-decoder capability: vulkan measured nothing, {}",
             run.not_run_reason()
                 .unwrap_or("this device decoded no committed fixture")
-        );
-        return;
-    };
+        )
+    });
     println!("derived tolerance for vulkan: {measured}");
 
     let declared = BACKEND_TOLERANCES

@@ -62,7 +62,8 @@ fn report_host(
 ) {
     let adapter = device.adapter_info();
     eprintln!(
-        "{test}: adapter class {:?}, AV1 decode capability {}; expected DPB layout {}, selected DPB layout {}",
+        "{test}: adapter '{}' class {:?}, AV1 decode capability {}; expected DPB layout {}, selected DPB layout {}",
+        adapter.name,
         adapter.device_class,
         if expected_layout.is_some() {
             "present, exercising the hardware path"
@@ -162,33 +163,54 @@ fn the_probe_accepts_supported_hardware_or_names_the_missing_vulkan_capability()
     }
 }
 
+/// The renderer device and what it reports for AV1 decode, for a test that
+/// runs only where the `vulkan-av1-decoder` probe found the decoder: there a
+/// device without it is a failure, not a skip.
+fn av1_hardware() -> (&'static GpuDevice, PhysicalDeviceSupport) {
+    let device =
+        gpu_or_skip().expect("requires the vulkan-av1-decoder capability: no native Vulkan device");
+    let support = physical_device_support(device).unwrap_or_else(|| {
+        panic!(
+            "requires the vulkan-av1-decoder capability: adapter '{}' has no AV1 Main 8-bit 4:2:0 \
+             decode the backend can use",
+            device.adapter_info().name
+        )
+    });
+    (device, support)
+}
+
 #[test]
-fn decoding_is_complete_on_supported_hardware_and_open_declines_cleanly_without_it() {
+#[ignore = "requires the vulkan-av1-decoder capability"]
+fn decoding_is_complete_on_supported_hardware() {
+    let (device, expected) = av1_hardware();
+    let backend = Arc::new(VulkanBackend::new(device));
+    let selected_layout = backend.selected_dpb_layout();
+    report_host("decode", device, Some(expected.dpb_layout), selected_layout);
+    let request = request(HARDWARE_WEBM, true);
+    assert_eq!((request.width, request.height), (256, 256));
+    if let Err(reason) = backend.probe(&request) {
+        panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}");
+    }
+    assert_eq!(selected_layout, Some(expected.dpb_layout));
+    assert_fixture_matches_software(backend, "hardware WebM", HARDWARE_WEBM, request);
+}
+
+#[test]
+fn open_declines_cleanly_without_device_support() {
     let Some(device) = gpu_or_skip() else {
         return;
     };
     let backend = Arc::new(VulkanBackend::new(device));
     let expected = physical_device_support(device);
-    let expected_layout = expected.map(|support| support.dpb_layout);
-    let selected_layout = backend.selected_dpb_layout();
-    report_host("decode", device, expected_layout, selected_layout);
-    if let Some(expected) = expected {
-        let request = request(HARDWARE_WEBM, true);
-        assert_eq!((request.width, request.height), (256, 256));
-        match backend.probe(&request) {
-            Ok(()) => {
-                assert_eq!(selected_layout, Some(expected.dpb_layout));
-                assert_fixture_matches_software(
-                    Arc::clone(&backend),
-                    "hardware WebM",
-                    HARDWARE_WEBM,
-                    request,
-                );
-            }
-            Err(reason) => {
-                panic!("physical device accepts AV1 Main 8-bit 4:2:0 but probe declined: {reason}")
-            }
-        }
+    report_host(
+        "decline",
+        device,
+        expected.map(|support| support.dpb_layout),
+        backend.selected_dpb_layout(),
+    );
+    if expected.is_some() {
+        // A device that decodes has no device decline to show;
+        // `decoding_is_complete_on_supported_hardware` judges it instead.
         return;
     }
 

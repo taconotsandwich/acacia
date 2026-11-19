@@ -669,6 +669,14 @@ gpu-rhi-ash-library:
 gpu-video-vulkan-decode:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib --tests -- --nocapture
 
+# Vulkan Video AV1 decode on the hardware adapter, where the decoder accepts it
+[group("gpu"), group("linux")]
+[metadata("id=gpu.video-vulkan-av1-hardware", "timeout=900", "host=linux-x86_64", "probe=vulkan-av1-decoder", "resource=gpu", "kind=libtest", "optional=true")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-video-vulkan-av1-hardware:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib -- --ignored --nocapture
+
 # editor UI frame cost harness on an offscreen target
 [group("gpu"), group("dev-only-host")]
 [metadata("id=gpu.editor-perf", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
