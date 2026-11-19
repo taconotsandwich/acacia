@@ -101,10 +101,13 @@ internal sealed partial class ManagedEditorWindowHost
                 if (open.Canvas != canvas)
                 {
                     open.Canvas = canvas;
-                    open.Cursor = default;
+                    open.Cursor = null;
                     open.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
                 }
-                var actions = open.Gui.Presentation.ReadActions(open.Cursor);
+                var actions = EditorActionReads.Unread(
+                    open.Gui.Presentation.ReadActions,
+                    open.Cursor,
+                    failure => EditorReports.Error($"Acacia editor window '{id}': {failure}"));
                 open.Cursor = actions.NextCursor;
                 foreach (var action in actions.Events)
                 {
@@ -481,7 +484,8 @@ internal sealed partial class ManagedEditorWindowHost
         public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
         public ulong Canvas { get; set; }
 
-        public UiActionCursor Cursor { get; set; }
+        /// <summary>Where the window stopped reading its canvas's actions; null before its first read.</summary>
+        public UiActionCursor? Cursor { get; set; }
         public EditorWindow Window { get; } = window;
 
         public EditorGui Gui { get; } = new(window.Repaint);

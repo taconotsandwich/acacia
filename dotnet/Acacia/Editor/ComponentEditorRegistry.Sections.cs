@@ -79,11 +79,14 @@ internal sealed partial class ComponentEditorRegistry
                 if (open.Canvas != canvas)
                 {
                     open.Canvas = canvas;
-                    open.Cursor = default;
+                    open.Cursor = null;
                     open.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
                 }
 
-                var actions = open.Gui.Presentation.ReadActions(open.Cursor);
+                var actions = EditorActionReads.Unread(
+                    open.Gui.Presentation.ReadActions,
+                    open.Cursor,
+                    failure => EditorReports.Error($"The inspector GUI of '{id}': {failure}"));
                 open.Cursor = actions.NextCursor;
                 foreach (var action in actions.Events)
                 {
@@ -205,7 +208,8 @@ internal sealed partial class ComponentEditorRegistry
 
         public ulong Canvas { get; set; }
 
-        public UiActionCursor Cursor { get; set; }
+        /// <summary>Where the section stopped reading its canvas's actions; null before its first read.</summary>
+        public UiActionCursor? Cursor { get; set; }
     }
 }
 

@@ -173,10 +173,13 @@ internal sealed class ManagedEditorOverlayHost
                     if (entry.Canvas != canvas)
                     {
                         entry.Canvas = canvas;
-                        entry.Cursor = default;
+                        entry.Cursor = null;
                         entry.Gui.Present(new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
                     }
-                    var actions = entry.Gui.Presentation.ReadActions(entry.Cursor);
+                    var actions = EditorActionReads.Unread(
+                        entry.Gui.Presentation.ReadActions,
+                        entry.Cursor,
+                        failure => EditorReports.Error($"Acacia editor overlay '{id}' in viewport '{viewport}': {failure}"));
                     entry.Cursor = actions.NextCursor;
                     foreach (var action in actions.Events)
                     {
@@ -253,7 +256,9 @@ internal sealed class ManagedEditorOverlayHost
         public ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
         public EditorGui Gui { get; }
         public ulong Canvas { get; set; }
-        public UiActionCursor Cursor { get; set; }
+
+        /// <summary>Where the overlay stopped reading its canvas's actions; null before its first read.</summary>
+        public UiActionCursor? Cursor { get; set; }
         public ulong Repaints { get; private set; }
     }
 }

@@ -41,6 +41,7 @@
     <Compile Include="ComponentEditor.InspectorGui.cs" />
     <Compile Include="ComponentEditorRegistry.Sections.cs" />
     <Compile Include="ComponentEditorRegistry.cs" />
+    <Compile Include="EditorActionReads.cs" />
     <Compile Include="EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="EditorDeclarations.cs" />

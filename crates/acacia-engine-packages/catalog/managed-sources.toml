@@ -1164,6 +1164,7 @@ files = [
   "ComponentEditor.InspectorGui.cs",
   "ComponentEditorRegistry.Sections.cs",
   "ComponentEditorRegistry.cs",
+  "EditorActionReads.cs",
   "EditorAssets.cs",
   "EditorCodeUnloadWatch.cs",
   "EditorDeclarations.cs",
