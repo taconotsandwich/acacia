@@ -36,6 +36,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-plugin-api"
+version = "0.1.0"
+
+[[package]]
 name = "acacia-binary"
 version = "0.1.0"
 dependencies = [
@@ -152,6 +156,7 @@ dependencies = [
  "libc",
  "thiserror",
  "uuid",
+ "windows-sys",
 ]
 
 [[package]]
@@ -224,6 +229,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
