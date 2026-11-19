@@ -9,6 +9,7 @@ use crate::state::{
     format_component_value, reference_type_option_values,
 };
 
+use super::data_types::package_editor_of_data_type;
 use super::paths::{resolve_asset_source_file, source_path_from_registry_path};
 use super::{is_animation_clip_data_type, is_timeline_type};
 
@@ -75,12 +76,16 @@ pub(super) fn data_inspector_fields(
         .or_else(|| builtin_engine_data_schema(&type_header))
     {
         Some(schema) => data_schema_inspector_fields(&schema, &table),
-        // An engine-defined type can never appear in the project's script manifest
-        // (the `DataAssetGenerator` only harvests the game's own source), so the
-        // "Run Build Scripts" advice would never clear. Show an accurate engine-type
-        // hint instead. A non-engine miss keeps the script-build prompt.
-        None if is_engine_data_type(&type_header) => vec![engine_data_hint_field(&type_header)],
-        None => vec![data_hint_field(&type_header, manifest.is_empty())],
+        None => vec![match package_editor_of_data_type(&type_header) {
+            Some(editor) => package_editor_hint_field(&type_header, editor),
+            // An engine-defined type can never appear in the project's script
+            // manifest (the `DataAssetGenerator` only harvests the game's own
+            // source), so the "Run Build Scripts" advice would never clear. Show
+            // an accurate engine-type hint instead. A non-engine miss keeps the
+            // script-build prompt.
+            None if is_engine_data_type(&type_header) => engine_data_hint_field(&type_header),
+            None => data_hint_field(&type_header, manifest.is_empty()),
+        }],
     }
 }
 
@@ -354,5 +359,15 @@ fn data_hint_field(type_header: &str, manifest_empty: bool) -> InspectorField {
 fn engine_data_hint_field(type_header: &str) -> InspectorField {
     let value =
         format!("'{type_header}' is an engine-defined data type with no editable schema here.");
+    InspectorField::new(DATA_HINT_GROUP, "Schema", value)
+}
+
+/// The read-only row shown for a type its package's editor authors: where to
+/// edit it, in place of fields the Inspector would write past that editor's
+/// checks.
+fn package_editor_hint_field(type_header: &str, editor: &str) -> InspectorField {
+    let value = format!(
+        "'{type_header}' is authored in the {editor} editor. Open the asset to edit it there."
+    );
     InspectorField::new(DATA_HINT_GROUP, "Schema", value)
 }

@@ -535,6 +535,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::NotEditableMaterial(_)
         | EditorProjectError::NotEditableAnimationClip(_)
         | EditorProjectError::NotEditableDataAsset(_)
+        | EditorProjectError::PackageEditorDataType { .. }
         | EditorProjectError::NotEditableAsset(_)
         | EditorProjectError::ExternalAssetChange(_)
         | EditorProjectError::InvalidAssetSource { .. }

@@ -84,6 +84,12 @@ pub enum EditorProjectError {
     #[error("unknown data type '{0}'; run Build Scripts to harvest its schema")]
     UnknownDataType(String),
 
+    #[error("'{data_type}' assets are authored in the {editor} editor, not the Inspector")]
+    PackageEditorDataType {
+        data_type: String,
+        editor: &'static str,
+    },
+
     #[error("unknown data field '{field}' for data type '{data_type}'")]
     UnknownDataField { data_type: String, field: String },
 

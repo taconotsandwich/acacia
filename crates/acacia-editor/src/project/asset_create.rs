@@ -4,6 +4,7 @@ use acacia_import::ProjectImportService;
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::state::EditorState;
 
+use super::data_types::package_editor_of_data_type;
 use super::paths::open_project_dir_from_state;
 use super::{
     EditorProjectError, import_project_asset, load_data_asset_manifest, normalize_asset_stem,
@@ -75,7 +76,13 @@ pub fn create_data_asset(
         .lookup(type_name)
         .cloned()
         .or_else(|| builtin_engine_data_schema(type_name))
-        .ok_or_else(|| EditorProjectError::UnknownDataType(type_name.to_string()))?;
+        .ok_or_else(|| match package_editor_of_data_type(type_name) {
+            Some(editor) => EditorProjectError::PackageEditorDataType {
+                data_type: type_name.to_string(),
+                editor,
+            },
+            None => EditorProjectError::UnknownDataType(type_name.to_string()),
+        })?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/data/{stem}.acaciadata");
     let data_path = project_dir.join(&relative_path);

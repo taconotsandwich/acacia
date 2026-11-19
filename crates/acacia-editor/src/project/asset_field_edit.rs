@@ -12,6 +12,7 @@ use crate::state::{
 
 use super::asset_document::AssetDocument;
 use super::data_inspector::{implementer_named, short_type_name};
+use super::data_types::package_editor_of_data_type;
 use super::document_edit::{DocumentEditOp, apply_document_edit, array_len, toml_value};
 use super::{AssetFilesystemOperation, EditorProjectError, load_data_asset_manifest};
 
@@ -34,6 +35,19 @@ pub(super) fn data_type_schema(project_dir: &Path, type_header: &str) -> Option<
         .lookup(type_header)
         .cloned()
         .or_else(|| builtin_engine_data_schema(type_header))
+}
+
+/// Why the data asset `asset_id`, of the type `type_header` that has no
+/// schema here, takes no field edits: its package's editor authors it, or
+/// its schema was never harvested.
+pub(super) fn not_editable_data_asset(asset_id: &str, type_header: &str) -> EditorProjectError {
+    match package_editor_of_data_type(type_header) {
+        Some(editor) => EditorProjectError::PackageEditorDataType {
+            data_type: type_header.to_string(),
+            editor,
+        },
+        None => EditorProjectError::NotEditableDataAsset(asset_id.to_string()),
+    }
 }
 
 /// Material `.acaciadata` source edit: rewrite one TOML key in place,
@@ -92,10 +106,11 @@ pub fn edit_project_data_fields_journaled(
     edits: &[DataFieldEdit<'_>],
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let document = AssetDocument::open(state, asset_id)?;
-    let schema = document
+    let type_header = document
         .type_header()
-        .and_then(|type_header| data_type_schema(&document.project_dir, &type_header))
         .ok_or_else(|| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+    let schema = data_type_schema(&document.project_dir, &type_header)
+        .ok_or_else(|| not_editable_data_asset(asset_id, &type_header))?;
     edit_data_document(
         service,
         state,

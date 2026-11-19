@@ -4,7 +4,8 @@ use acacia_import::ProjectImportService;
 
 use super::asset_document::AssetDocument;
 use super::asset_field_edit::{
-    DataFieldEdit, data_type_schema, edit_data_document, set_project_material_field_journaled,
+    DataFieldEdit, data_type_schema, edit_data_document, not_editable_data_asset,
+    set_project_material_field_journaled,
 };
 #[cfg(feature = "editor-package-acacia-timeline")]
 use super::is_timeline_type;
@@ -50,9 +51,7 @@ pub fn set_project_asset_field_journaled(
                 // A data file whose type is not in the (possibly never-built)
                 // manifest is not editable through the material path either;
                 // give a data-specific error rather than "not a material".
-                return Err(EditorProjectError::NotEditableDataAsset(
-                    asset_id.to_string(),
-                ));
+                return Err(not_editable_data_asset(asset_id, &type_header));
             };
             return edit_data_document(
                 service,

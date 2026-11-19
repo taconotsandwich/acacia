@@ -17,6 +17,7 @@ include!("timeline.rs");
 include!("timeline_sampling.rs");
 include!("timeline_import_history.rs");
 include!("rendering.rs");
+include!("package_data.rs");
 include!("data_references.rs");
 include!("data_collections.rs");
 include!("settings_collections.rs");
