@@ -83,19 +83,12 @@ fn random_token() -> Result<String, String> {
 
 /// Replace `path` with `contents`, readable and writable by this user alone.
 fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-
     match std::fs::remove_file(path) {
         Ok(()) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(err),
     }
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?
-        .write_all(contents)
+    acacia_paths::create_private_file(path)?.write_all(contents)
 }
 
 /// Bind the listener [`serve_on`] serves, so a caller that asked for port 0
