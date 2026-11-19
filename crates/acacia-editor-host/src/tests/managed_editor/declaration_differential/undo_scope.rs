@@ -29,7 +29,7 @@ fn a_scope_a_command_leaves_open_is_closed_and_reported_once() {
         .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
         .unwrap();
     let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+        crate::startup::tests::services_without_gpu(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             declarations,

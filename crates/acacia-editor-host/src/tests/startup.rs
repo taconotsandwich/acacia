@@ -122,10 +122,29 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
 pub(crate) fn services_for_session(
     session: EditorSession,
 ) -> std::rc::Rc<crate::editor_services::EditorServices> {
+    services_with_renderers(session, || {
+        crate::viewport_contract::ViewportRenderer::new(1, 1)
+    })
+}
+
+/// [`services_for_session`] with renderers that open no GPU device, for tests
+/// that never draw. On a software rasterizer each renderer that opens one
+/// compiles its whole pipeline set, about 1 GB and 10 s apiece.
+pub(crate) fn services_without_gpu(
+    session: EditorSession,
+) -> std::rc::Rc<crate::editor_services::EditorServices> {
+    services_with_renderers(session, || {
+        crate::viewport_contract::ViewportRenderer::new_without_gpu(1, 1)
+    })
+}
+
+fn services_with_renderers(
+    session: EditorSession,
+    renderer: impl Fn() -> crate::viewport_contract::ViewportRenderer,
+) -> std::rc::Rc<crate::editor_services::EditorServices> {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
         render_coordinator::VisibleRenderers,
-        viewport_contract::ViewportRenderer,
     };
     let (_, logs) = acacia_console::LogCollector::channel();
     std::rc::Rc::new(
@@ -134,11 +153,11 @@ pub(crate) fn services_for_session(
             managed_editor: Default::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
             },
-            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            thumbnail_renderer: renderer(),
             logs,
         })
         .unwrap()

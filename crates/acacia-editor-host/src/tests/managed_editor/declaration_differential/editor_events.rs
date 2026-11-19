@@ -6,7 +6,7 @@ use acacia_editor_protocol::routes::PlayAction;
 /// Services over a world the test backend can play, with that backend in
 /// place of the play child the services start with.
 pub(super) fn playable_services() -> Result<crate::editor_services::EditorServices, String> {
-    let services = crate::startup::tests::services_for_session(crate::test_play_backend::session(
+    let services = crate::startup::tests::services_without_gpu(crate::test_play_backend::session(
         Backend::default(),
     ));
     services

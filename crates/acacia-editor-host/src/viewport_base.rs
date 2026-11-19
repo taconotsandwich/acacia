@@ -54,6 +54,13 @@ impl ViewportRenderer {
         }
     }
 
+    /// The same renderer as [`Self::new`], which opens no device in this build
+    /// either.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn new_without_gpu(width: u32, height: u32) -> Self {
+        Self::new(width, height)
+    }
+
     /// Kept for the frame a rendering build would draw them over; this build
     /// draws none.
     pub fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {

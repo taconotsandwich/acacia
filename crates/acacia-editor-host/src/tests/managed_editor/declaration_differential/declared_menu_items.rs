@@ -48,7 +48,7 @@ fn declarations_load_without_running_plugin_code() {
     }));
 
     let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+        crate::startup::tests::services_without_gpu(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             document,

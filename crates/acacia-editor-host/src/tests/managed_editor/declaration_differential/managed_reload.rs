@@ -120,7 +120,7 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             .any(|entry| entry.id == "fixture.reload.removed")
     );
     let services =
-        crate::startup::tests::services_for_session(acacia_editor::session::EditorSession::new());
+        crate::startup::tests::services_without_gpu(acacia_editor::session::EditorSession::new());
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
             first,

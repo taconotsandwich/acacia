@@ -162,7 +162,7 @@ fn failed_project_reload_preserves_the_active_document_and_registrations() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("current.json"), "invalid publication").unwrap();
 
-    let services = crate::startup::tests::services_for_session(session);
+    let services = crate::startup::tests::services_without_gpu(session);
     *services.managed_editor().borrow_mut() = current;
     assert!(services.reload_extensions(None).is_err());
     assert_eq!(*services.managed_editor().borrow(), before);

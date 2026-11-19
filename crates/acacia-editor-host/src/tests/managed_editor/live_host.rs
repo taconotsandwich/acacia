@@ -39,11 +39,11 @@ fn callbacks_reach_the_live_session_only_on_its_owner_thread() {
             managed_editor: Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
+                viewport: ViewportRenderer::new_without_gpu(1, 1),
+                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                game_view: ViewportRenderer::new_without_gpu(1, 1),
             },
-            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
             logs,
         })
     })
