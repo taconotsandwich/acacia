@@ -1,11 +1,14 @@
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
 use acacia_ui_api::UiActionId;
 
+/// A command's outcome as a toast reports it: only a failure is an error. A
+/// command that changed nothing did not fail, as the host routes answer it,
+/// and a press on a timeline clip that moved nothing says so with no words.
 pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), String> {
-    if result.is_success() {
-        Ok(())
-    } else {
-        Err(result.message)
+    use acacia_editor::session::EditorCommandStatus;
+    match result.status {
+        EditorCommandStatus::Failed => Err(result.message),
+        EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => Ok(()),
     }
 }
 
