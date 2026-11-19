@@ -32,24 +32,18 @@ fn levels_and_messages(lines: &[TestLog]) -> Vec<(&str, &str)> {
         .collect()
 }
 
-/// Runs `script` as a module under the JS runtime the generated bridge tests use.
+/// Runs `script` as a module under node, as the generated bridge tests do.
 fn run_js_module(script: &str) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("page.mjs");
     std::fs::write(&path, script).unwrap();
-    let bun = std::process::Command::new("bun").arg("--version").output();
-    let runtime = if bun.is_ok_and(|output| output.status.success()) {
-        "bun"
-    } else {
-        "node"
-    };
-    let output = std::process::Command::new(runtime)
+    let output = std::process::Command::new("node")
         .arg(&path)
         .output()
-        .unwrap_or_else(|error| panic!("failed to run {runtime}: {error}"));
+        .unwrap_or_else(|error| panic!("failed to run node: {error}"));
     assert!(
         output.status.success(),
-        "{runtime} failed\nstdout:\n{}\nstderr:\n{}",
+        "node failed\nstdout:\n{}\nstderr:\n{}",
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
