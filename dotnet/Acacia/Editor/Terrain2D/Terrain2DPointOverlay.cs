@@ -90,8 +90,13 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         try
         {
             var presentation = gui.Presentation;
-            // Actions already retained belong to the previous point/value.
-            firstAction = presentation.ReadActions(UiActionCursor.Start).NextCursor.Value;
+            // Actions already retained belong to the previous point/value, so
+            // join the stream at its live end.
+            firstAction = EditorActionReads.Unread(
+                presentation.ReadActions,
+                null,
+                failure => EditorReports.Error($"Acacia editor overlay 'acacia.terrain2d.point': {failure}"))
+                .NextCursor.Value;
             SetText("point-x", next.Point.Position.X.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-y", next.Point.Position.Y.ToString("R", CultureInfo.InvariantCulture));
             SetText("point-height", next.Point.Height.ToString("R", CultureInfo.InvariantCulture));
