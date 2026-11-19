@@ -230,7 +230,7 @@ pub use curve_keys::CurveKeyEdit;
 use data_inspector::read_data_document;
 #[cfg(test)]
 use data_inspector::{DATA_HINT_GROUP, data_inspector_fields, data_kind_label};
-#[cfg(any(test, feature = "editor-package-acacia-timeline"))]
+#[cfg(feature = "editor-package-acacia-timeline")]
 use data_types::TIMELINE_DATA_TYPE;
 #[cfg(any(test, feature = "editor-package-acacia-animation3d"))]
 use data_types::{ANIMATION_CLIP_3D_DATA_TYPE, SPRITE_ANIMATION_CLIP_DATA_TYPE};
