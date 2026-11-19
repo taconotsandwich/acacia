@@ -47,6 +47,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-acl build script checks the vendored ACL and RTM sources and compiles the native bridge; it has no independent target selector and acacia-acl tests exercise its output.",
     },
     ExclusionRow {
+        package: "acacia-audio-editor",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-audio-editor build script compiles the acacia-audio editor windows' HTML and images into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+    },
+    ExclusionRow {
         package: "acacia-cli",
         target: "build-script-build",
         target_kind: "custom-build",
