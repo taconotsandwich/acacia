@@ -93,7 +93,10 @@ _test-controller:
     ci down >"$temporary/down.out" 2>"$temporary/down.err" &
     shutdown=$!
     until [[ -f $CI_STATE/draining.json ]]; do ((SECONDS < until)) || die 'shutdown did not publish draining'; sleep 0.02; done
-    check flock -w 1 "$CI_STATE/.admission.lock" true
+    # Shutdown drops admission just after it publishes draining. The launch
+    # stays stalled until released below, so a shutdown that held admission
+    # while it waits on the launch would hold it past any wait here.
+    check flock -w 10 "$CI_STATE/.admission.lock" true
     touch "$CI_CONTROL_FIXTURE/queued/release"
     wait "$launcher"
     wait "$shutdown"

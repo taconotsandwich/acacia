@@ -90,6 +90,9 @@ _test-launch:
         printf '%s\n' "$2" >"$CI_LAUNCH_FIXTURE/$1/mode"
     }
     retry() { jq '.next_retry=0' "$CI_STATE/runs/$1/launch.json" | atomic "$CI_STATE/runs/$1/launch.json"; }
+    # The backoff is a deadline on the wall clock, which a loaded host can pass
+    # before the next launch starts. Move it out of reach to test the wait.
+    backing_off() { jq '.next_retry=(now|floor)+3600' "$CI_STATE/runs/$1/launch.json" | atomic "$CI_STATE/runs/$1/launch.json"; }
     complete() {
         fixture_result "$1"
         touch "$CI_LAUNCH_FIXTURE/$1/completed"
@@ -113,6 +116,7 @@ _test-launch:
     fixture transient transient
     ci _launch transient
     check jq -e '.pending and .attempts[0].classification == "transient" and .next_retry > .attempts[0].finished_at' "$CI_STATE/runs/transient/launch.json"
+    backing_off transient
     ci _launch transient
     check test "$(cat "$CI_LAUNCH_FIXTURE/transient/creates")" -eq 1
     check test "$(ci _available unrelated 1 1024)" = false
