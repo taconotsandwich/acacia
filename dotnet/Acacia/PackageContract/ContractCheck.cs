@@ -175,6 +175,9 @@ internal sealed class ContractCheck
     {
         if (symbol is IAliasSymbol alias) symbol = alias.Target;
         if (symbol is IMethodSymbol { ReducedFrom: { } reduced }) symbol = reduced;
+        // A tuple element name labels a System.ValueTuple field where the tuple type is
+        // written; no package declares it, and equal tuple types share the element.
+        if (symbol is IFieldSymbol { CorrespondingTupleField: { } element }) symbol = element;
         symbol = symbol.OriginalDefinition;
         if (symbol is not (INamedTypeSymbol or INamespaceSymbol or IMethodSymbol or IFieldSymbol or IPropertySymbol or IEventSymbol or ILocalSymbol)) return;
         if (!availability.TryGetValue(symbol, out int target)) availability[symbol] = target = Availability(symbol);

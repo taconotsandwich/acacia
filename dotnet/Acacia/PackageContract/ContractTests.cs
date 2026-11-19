@@ -50,6 +50,10 @@ internal static class ContractTests
             "public class Target { }", [], true);
         Check("alternative-local", "public class Consumer { public int Value() {\n#if TARGET\nint value = 1;\n#else\nint value = 2;\n#endif\nreturn value; } }",
             "public class Target { }", [], false);
+        Check("tuple-element", "public class Consumer { public string Value() { (string Key, int Count) pair = (\"a\", 1); return pair.Key; } }",
+            "public class Target { public string Value() { (string Key, int Count) pair = (\"b\", 2); return pair.Key; } }", [], false);
+        Check("tuple-element-type", "public class Consumer { public object Value() { (Target Item, int Count) pair = (new(), 1); return pair.Item; } }",
+            "public class Target { }", [], true);
         Console.WriteLine("Package contract regression fixtures passed.");
     }
 
