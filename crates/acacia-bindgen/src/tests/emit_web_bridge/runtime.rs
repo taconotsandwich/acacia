@@ -460,29 +460,16 @@ for (const pointer of [64, 0]) {
         ));
         let script = format!("{}\n{script}", include_str!("managed_fixture.js"));
         std::fs::write(&path, script).unwrap();
-        let command = js_runtime_command();
-        let output = std::process::Command::new(&command).arg(&path).output();
+        let output = std::process::Command::new("node").arg(&path).output();
         let _ = std::fs::remove_file(&path);
 
-        let output = output.unwrap_or_else(|err| {
-            panic!("failed to run generated web bridge JS with {command}: {err}")
-        });
+        let output = output
+            .unwrap_or_else(|err| panic!("failed to run generated web bridge JS with node: {err}"));
         if !output.status.success() {
             panic!(
-                "generated web bridge JS failed with {command}\nstdout:\n{}\nstderr:\n{}",
+                "generated web bridge JS failed with node\nstdout:\n{}\nstderr:\n{}",
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr)
             );
         }
-    }
-
-    fn js_runtime_command() -> String {
-        if std::process::Command::new("bun")
-            .arg("--version")
-            .output()
-            .is_ok_and(|output| output.status.success())
-        {
-            return "bun".to_string();
-        }
-        "node".to_string()
     }
