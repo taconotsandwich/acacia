@@ -95,6 +95,51 @@ public class AssetCatalogTypeIdentityTests
     }
 
     /// <summary>
+    /// A load asks the engine whether the asset's catalog type is the one its
+    /// wrapper registered, and the engine answers only for an id on its list of
+    /// the types the managed side may ask for (<c>REQUESTED_TYPE_NAMES</c> in
+    /// crates/acacia-scripting-ffi/src/ffi/asset/catalog.rs). Any other id is an
+    /// unknown request, so a wrapper registered under an unlisted id can never
+    /// load, as AudioSourceGraphAsset could not. The engine refuses an unknown
+    /// request before it reads the asset id, so asking with no asset tells the
+    /// two answers apart without a catalog.
+    /// </summary>
+    [Fact]
+    public void RegisteredCatalogIds_AreRequestsTheEngineAccepts()
+    {
+        if (!NativeFfiFixture.IsAvailable("asset-type-requests", "acacia_asset_type_compatible_ref"))
+            return;
+
+        // The answer this test looks for is the engine's answer to an unknown
+        // request; without that control it could pass on any other failure.
+        Assert.Equal(UnknownRequest, RequestWithoutAsset("NotAnAssetType"));
+
+        List<string> unknown = RegisteredAssetWrappers()
+            .Select(wrapper => RegisteredCatalogTypeName(wrapper)!)
+            .Distinct(StringComparer.Ordinal)
+            .Where(id => RequestWithoutAsset(id) == UnknownRequest)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(
+            unknown.Count == 0,
+            "Assets registers wrappers under catalog ids the engine does not accept as requests; "
+                + "add them to REQUESTED_TYPE_NAMES:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, unknown));
+    }
+
+    /// <summary>What <c>acacia_asset_type_compatible_ref</c> answers an unknown request.</summary>
+    private const int UnknownRequest = -1;
+
+    private static unsafe int RequestWithoutAsset(string requestedType)
+    {
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(requestedType);
+        fixed (byte* type = bytes)
+            return NativeMethods.acacia_asset_type_compatible_ref(IntPtr.Zero, (IntPtr)type, bytes.Length);
+    }
+
+    /// <summary>
     /// A marker wrapper - one with no members, no loader and no
     /// <c>Assets</c> registration - exists only so a field can be typed
     /// <c>AssetRef&lt;T&gt;</c> and the picker can filter on the engine type,

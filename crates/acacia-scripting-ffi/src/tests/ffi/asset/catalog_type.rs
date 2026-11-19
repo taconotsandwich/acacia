@@ -13,6 +13,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         "acacia.uitext.font",
         "acacia.node.nodeasset",
         "acacia.mesh.mesh",
+        "acacia.light3d.lightmapdata",
         "acacia.image.texture",
         "Material",
         "acacia.shader.shader",
@@ -25,6 +26,7 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
         "acacia.video.videoclip",
         "acacia.animation3d.animationclip3d",
         "acacia.animation3d.montage",
+        "acacia.animation3d.morphtargetdata",
         "acacia.render2d.textureatlas",
         "acacia.render2d.sprite",
         "acacia.animation2d.spriteanimationclip",
@@ -116,6 +118,7 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     {
         assert_requestable::<acacia_mesh::Mesh>();
         assert_requestable::<acacia_material::DiffusionProfile>();
+        assert_requestable::<acacia_light3d::LightmapData>();
     }
     #[cfg(feature = "acacia-rendering2d")]
     {
@@ -139,6 +142,7 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     {
         assert_requestable::<acacia_animation3d::AnimationClip3D>();
         assert_requestable::<acacia_animation3d::montage::Montage>();
+        assert_requestable::<acacia_animation3d::MorphTargetData>();
     }
     #[cfg(feature = "acacia-animation2d")]
     {

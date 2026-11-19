@@ -338,7 +338,7 @@ public sealed class NativeFfiRequirementTests
             Count(sources, @"if \(!TimelineFfiAvailability\.IsAvailable\) return;"));
         Assert.Equal(6, Count(sources, @"if \(!NativeAvailable\)"));
         Assert.Equal(
-            13,
+            14,
             Count(sources, @"if \(!NativeFfiFixture\.IsAvailable\("));
         Assert.Equal(
             1,

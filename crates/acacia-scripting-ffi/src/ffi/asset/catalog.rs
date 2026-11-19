@@ -29,13 +29,16 @@ const MATERIAL_REQUEST: &str = "Material";
 /// Every asset type the managed side may ask for, by catalog id.
 ///
 /// Ungated on purpose: a request is recognised in every build, whether or not
-/// the package that could satisfy it is compiled in.
+/// the package that could satisfy it is compiled in. The managed engine tests
+/// ask for every id `Assets` registers a wrapper under, so a wrapper whose id
+/// is missing here fails them.
 const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.loader.bytes",
     "acacia.loader.text",
     "acacia.uitext.font",
     "acacia.node.nodeasset",
     "acacia.mesh.mesh",
+    "acacia.light3d.lightmapdata",
     "acacia.light3d.probevolumedata",
     "acacia.light3d.reflectionprobedata",
     "acacia.image.texture",
@@ -50,6 +53,7 @@ const REQUESTED_TYPE_NAMES: &[&str] = &[
     "acacia.video.videoclip",
     "acacia.animation3d.animationclip3d",
     "acacia.animation3d.montage",
+    "acacia.animation3d.morphtargetdata",
     "acacia.render2d.textureatlas",
     "acacia.render2d.sprite",
     "acacia.animation2d.spriteanimationclip",
