@@ -339,7 +339,9 @@ impl AudioEventDefinition {
             }
             nested_field(
                 &format!("automation[{index}].target"),
-                automation.target.validate(&self.instrument),
+                automation
+                    .target
+                    .validate(&self.instrument, &self.bus, automation.points()),
             )?;
         }
         Ok(())

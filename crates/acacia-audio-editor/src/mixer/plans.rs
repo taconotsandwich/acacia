@@ -11,7 +11,7 @@ use super::bus_bindings::{names_in_bindings, rename_in_bindings};
 use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
 /// The root bus every mixer has, which no file declares.
-pub const MASTER_BUS: &str = "Master";
+pub use acacia_audio::event::MASTER_BUS;
 
 /// The mixer `text` declares. A missing file reads as an empty text, and means
 /// the engine's default mixer.

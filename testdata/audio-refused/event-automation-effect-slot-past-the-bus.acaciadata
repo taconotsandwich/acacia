@@ -1,0 +1,15 @@
+type = "acacia.audio.audioevent"
+name = "engine"
+bus = "Music"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[[automation]]
+parameter = "Distance"
+target = { effect_param = { slot = 8, index = 0 } }
+points = [[0.0, 1.0], [1.0, 0.5]]
+
+[instrument]
+type = "programmer"
+name = "line"

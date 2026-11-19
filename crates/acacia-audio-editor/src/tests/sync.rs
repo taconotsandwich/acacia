@@ -9,13 +9,11 @@ use acacia_audio::{
 use acacia_editor_rs::{CurveDomain, CurveEditor};
 
 use super::automation::{
-    label_note, new_curve, parse_points, parse_target, points_text, target_problems, target_text,
+    label_note, new_curve, parse_points, parse_target, points_text, target_text,
 };
 use super::curve::{AutomationDomain, control_points, y_axis};
 use super::parameters::{ParameterForm, parameter_line};
-use crate::document::{
-    Diagnostic, curve_surface, document_table, merge_document, panels_for, parameter_axis,
-};
+use crate::document::{curve_surface, document_table, merge_document, panels_for, parameter_axis};
 use crate::event::EVENT_DATA_TYPE;
 
 pub(super) const EVENT: &str = "# Footsteps on every surface.\ntype = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbus = \"Music\"\npriority = 128\nmax_instances = 4\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
@@ -265,11 +263,14 @@ fn automate(event: &mut AudioEventDefinition, parameter: &str, target: Automatio
         .push(Automation::new(parameter, target, vec![(0.0, 1.0), (1.0, 0.5)]).unwrap());
 }
 
+/// What the event's own validate refuses, which import, the runtime loader
+/// and the editor's save all hold it to.
 fn errors(event: &AudioEventDefinition) -> Vec<String> {
-    target_problems(event)
-        .iter()
-        .filter(|problem| problem.is_error())
-        .map(Diagnostic::to_string)
+    event
+        .validate()
+        .err()
+        .map(|error| error.to_string())
+        .into_iter()
         .collect()
 }
 
@@ -305,7 +306,7 @@ fn the_importer_refuses_what_an_event_cannot_drive() {
 }
 
 #[test]
-fn a_target_the_runtime_would_refuse_while_playing_does_not_save() {
+fn a_target_the_runtime_would_refuse_while_playing_is_refused_on_import() {
     let mut slots = event();
     automate(
         &mut slots,

@@ -1,0 +1,15 @@
+type = "acacia.audio.audioevent"
+name = "engine"
+bus = "Music"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[[automation]]
+parameter = "Distance"
+target = { send_level = { target_bus = "Reverb" } }
+points = [[0.0, 1.0], [1.0, -0.5]]
+
+[instrument]
+type = "programmer"
+name = "line"

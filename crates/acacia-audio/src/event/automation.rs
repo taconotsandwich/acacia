@@ -2,7 +2,11 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{CurveShape, Instrument};
+use crate::dsp::chain::MAX_EFFECTS;
 use crate::error::AudioError;
+
+/// The bus every other bus ends at, which sends to nothing.
+pub const MASTER_BUS: &str = "Master";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,15 +50,39 @@ pub enum AutomationTarget {
 }
 
 impl AutomationTarget {
-    /// Check what the target needs from the event.
-    pub(super) fn validate(&self, instrument: &Instrument) -> Result<(), AudioError> {
+    /// Check what the target needs from the event, which plays on `bus`, for a
+    /// curve through `points`. A target the mixer refuses when the curve
+    /// applies would fail every update of a playing instance.
+    pub(super) fn validate(
+        &self,
+        instrument: &Instrument,
+        bus: &str,
+        points: &[(f32, f32)],
+    ) -> Result<(), AudioError> {
         let invalid = |reason: &str| Err(AudioError::InvalidEvent(reason.into()));
         match self {
-            Self::Volume
-            | Self::PlaybackRate
-            | Self::Transposition
-            | Self::EffectParam { .. }
-            | Self::SendLevel { .. } => Ok(()),
+            Self::Volume | Self::PlaybackRate | Self::Transposition => Ok(()),
+            Self::EffectParam { slot, .. } if usize::from(*slot) >= MAX_EFFECTS => {
+                invalid(&format!(
+                    "slot: a bus has effect slots 0 to {}; there is no slot {slot}",
+                    MAX_EFFECTS - 1
+                ))
+            }
+            Self::EffectParam { .. } => Ok(()),
+            Self::SendLevel { target_bus } => {
+                if target_bus == bus {
+                    invalid(&format!("target_bus: bus '{bus}' cannot send to itself"))
+                } else if bus == MASTER_BUS {
+                    invalid(&format!(
+                        "target_bus: the {MASTER_BUS} bus has no sends, so this event cannot \
+                         drive one"
+                    ))
+                } else if points.iter().any(|(_, level)| *level < 0.0) {
+                    invalid("points: a send level cannot be negative")
+                } else {
+                    Ok(())
+                }
+            }
             Self::LayerVolume { layer } | Self::LayerPlaybackRate { layer } => {
                 let count = match instrument {
                     Instrument::Layered { layers } => layers.len(),

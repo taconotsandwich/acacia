@@ -62,7 +62,7 @@ pub use instance::{AudioEventId, EventInstance, EventState};
 pub use notices::AudioNotice;
 pub use runtime::AudioEvents;
 
-pub use automation::{Automation, AutomationTarget};
+pub use automation::{Automation, AutomationTarget, MASTER_BUS};
 pub use child_options::ChildOptions;
 pub use command::EventCommand;
 pub use concurrency::{

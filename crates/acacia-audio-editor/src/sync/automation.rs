@@ -1,7 +1,6 @@
 //! The automation panel: curves from a parameter to what it drives, shaped on
 //! the curve control or typed as points.
 
-use acacia_audio::dsp::chain::MAX_EFFECTS;
 use acacia_audio::event::CurveShape;
 use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget, ParameterKind};
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -12,7 +11,6 @@ use crate::document::{
     bus_reference_diagnostics, document_check, parameter_axis, parse_document,
 };
 use crate::event::EVENT_DATA_TYPE;
-use crate::mixer::MASTER_BUS;
 
 use super::curve::{AutomationCurve, automation_curve};
 use super::write_event;
@@ -199,45 +197,14 @@ pub(super) fn new_curve(
     vec![(low as f32, rest), (high as f32, rest)]
 }
 
-/// What the event's own checks let through and the runtime refuses when it
-/// applies the curve: each of these fails every update of a playing instance.
-pub(super) fn target_problems(event: &AudioEventDefinition) -> Vec<Diagnostic> {
-    let mut problems = Vec::new();
-    for (index, automation) in event.automation.iter().enumerate() {
-        let field = format!("automation[{index}].target");
-        let mut problem = |message: String| problems.push(Diagnostic::error(Some(&field), message));
-        match &automation.target {
-            AutomationTarget::EffectParam { slot, .. } if usize::from(*slot) >= MAX_EFFECTS => {
-                problem(format!(
-                    "a bus has effect slots 0 to {}; there is no slot {slot}.",
-                    MAX_EFFECTS - 1
-                ));
-            }
-            AutomationTarget::SendLevel { target_bus } => {
-                if *target_bus == event.bus {
-                    problem(format!("bus '{target_bus}' cannot send to itself."));
-                } else if event.bus == MASTER_BUS {
-                    problem(format!(
-                        "the {MASTER_BUS} bus has no sends, so this event cannot drive one."
-                    ));
-                }
-                if automation.points().iter().any(|(_, level)| *level < 0.0) {
-                    problem("a send level cannot be negative.".to_string());
-                }
-            }
-            _ => {}
-        }
-    }
-    problems
-}
-
-/// A text that does not decode is the event check's to report.
+/// A warning for each send to a bus the mixer does not declare. The targets
+/// the mixer refuses are the event's own validate's to refuse. A text that
+/// does not decode is the event check's to report.
 fn check_automation(text: &str) -> Vec<Diagnostic> {
     let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
         return Vec::new();
     };
-    let mut diagnostics = target_problems(&event);
-    diagnostics.extend(bus_reference_diagnostics(
+    bus_reference_diagnostics(
         "automation.target",
         event
             .automation
@@ -246,8 +213,7 @@ fn check_automation(text: &str) -> Vec<Diagnostic> {
                 AutomationTarget::SendLevel { target_bus } => Some(target_bus.as_str()),
                 _ => None,
             }),
-    ));
-    diagnostics
+    )
 }
 
 fn shape_name(shape: CurveShape) -> &'static str {
