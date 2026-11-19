@@ -128,11 +128,12 @@ impl SourceSnapshot {
         }
         // Export pinned native inputs into this disposable source tree using
         // the canonical offline preparer; never share mutable source files.
+        // acacia-acl builds against acl and rtm, acacia-xatlas against xatlas.
         let mut command = Command::new("cmake");
         command
             .args([
                 "-DACACIA_VENDOR_OFFLINE=ON",
-                "-DACACIA_VENDOR_SOURCES=xatlas",
+                "-DACACIA_VENDOR_SOURCES=acl;rtm;xatlas",
             ])
             .arg(format!("-DACACIA_VENDOR_CACHE_ROOT={}", cache.display()))
             .arg("-P")
