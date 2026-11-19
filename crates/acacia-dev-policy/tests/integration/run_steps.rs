@@ -1,5 +1,6 @@
 mod adapter;
 mod catalog;
+mod groups;
 mod jobs;
 mod lock;
 mod stopping;

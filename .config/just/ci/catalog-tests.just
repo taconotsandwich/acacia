@@ -27,4 +27,6 @@ _test-catalog:
       all($steps[] | select(list("host") | any(IN("linux","linux-aarch64","linux-x86_64"))); in_tier("linux")) and
       all($steps[] | select(.metadata.id and in_tier("host")); list("host") == ["per-host"]) and
       all($steps[] | select(list("host") | index("per-host")); in_tier("host")) and
+      ([$steps[] | select(.metadata.groups)] | length == 1 and
+        all(.[]; (.metadata | keys) == ["groups"] and .groups == [])) and
       any($steps[]; .metadata.id == "linux.local-ci-tests" and .groups == ["linux"] and .metadata.optional != "true")' >/dev/null

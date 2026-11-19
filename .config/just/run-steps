@@ -2,7 +2,7 @@
 # Runs the verifier steps a justfile declares:
 #
 #   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]
-#       [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
+#       [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>] [--free-builds]
 #   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]
 #   run-steps <justfile> tiers
 #
@@ -13,7 +13,9 @@
 # producer is left out: plan lists them, check counts them, and a selection
 # that leaves out every step is an error. --jobs runs up to that many steps at
 # once, one by default. --timeout gives every selected step that timeout
-# instead of its own.
+# instead of its own. --free-builds removes the test executables of each
+# build group, and each build folder, once all its steps have ended, see
+# run-steps-exec.
 #
 # A step is a public recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
@@ -40,6 +42,14 @@
 #   {"id", "name", "command": [...], "timeout", "tiers": [...], "env": {},
 #    "unset": [], "host": [], "probe": [], "resource": [], "kind", "optional",
 #    "exclusive", "after": [ids]}
+# A public recipe with [metadata("groups=<source>")] and no tier prints the
+# build groups of steps as JSON lines:
+#   {"id", "group", "list": [...] or null, "folder": "<absolute path>" or null}
+# Steps of one build group build the same test executables; `list`, run in
+# the justfile's folder, lists those the step builds as cargo's JSON messages
+# and runs none. Steps with one `folder` build in that folder, which no other
+# step reads or writes. A chosen step brings the other chosen steps of its
+# group and folder right after it, each after its own producers.
 #
 # Each step runs in a process group of its own with ACACIA_VERIFY_PROCESS_TOKEN
 # set, exits 0 to pass and 77 when it cannot run here, and is stopped at its
@@ -57,6 +67,7 @@ def kinds: ["libtest", "nextest", "dotnet"];
 def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",
   "exclusive", "after"];
+def member_keys: ["id", "group", "list", "folder"];
 def text_list: type == "array" and all(.[]; type == "string");
 def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
 
@@ -145,24 +156,55 @@ def family_steps($rows):
      | if $row | type == "object" then $row | row_step($where; $meta.fields.rows; $groups)
        else {errors: ["\($where): not a JSON object"]} end);
 
-def families($dump; $summary):
-  $summary | splits("\\s+") | select(. != "") | select(. as $namepath | $dump | recipe_at($namepath) | marked("rows"));
+def member($where):
+  {member: {id, group: (.group // null), list: (.list // null), folder: (.folder // null)},
+   errors: [
+     ((keys - member_keys)[] | "\($where): unknown key `\(.)`"),
+     (if .id | type == "string" then empty else "\($where): id must be a string" end),
+     (if .group == null or (.group | type == "string" and . != "") then empty
+      else "\($where): group must be a non-empty string" end),
+     (if .list == null or ((.list | text_list) and (.list | length) > 0) then empty
+      else "\($where): list must be a non-empty array of strings" end),
+     (if .list == null or .group != null then empty else "\($where): a list lists a group's executables" end),
+     (if .folder == null or (.folder | type == "string" and startswith("/")) then empty
+      else "\($where): folder must be an absolute path" end),
+     (if .group != null or .folder != null then empty else "\($where): names no group or folder" end)
+   ]};
+
+def members($rows):
+  .namepath as $namepath | "recipe `\($namepath)`" as $what
+  | fields($what) as $meta
+  | {errors: [$meta.errors[], (($meta.fields | keys) - ["groups"] | .[] | "\($what): unknown metadata key `\(.)`"),
+      (groups[] | "\($what): a groups recipe is no step, so it has no tier `\(.)`")]},
+    ($rows[] | select(.recipe == $namepath and (.line | test("^\\s*$") | not))
+     | "groups recipe `\($namepath)` line \(.n)" as $where
+     | (.line | try fromjson catch null) as $entry
+     | if $entry | type == "object" then $entry | member($where)
+       else {errors: ["\($where): not a JSON object"]} end);
+
+# The recipes whose output lines run-steps reads: rows and groups recipes.
+def generators($dump; $summary):
+  $summary | splits("\\s+") | select(. != "")
+  | select(. as $namepath | $dump | recipe_at($namepath) | marked("rows") or marked("groups"));
 
 def catalog($dump; $summary; $rows):
   [$summary | splits("\\s+") | select(. != "")] as $order
   | ($order | map({key: ., value: true}) | from_entries) as $public
-  | [$dump | all_recipes | select(marked("id") or marked("rows"))] as $marked
+  | [$dump | all_recipes | select(marked("id") or marked("rows") or marked("groups"))] as $marked
   | ([$marked[] | select(marked("id"))
       | {key: .namepath, value: (metadata | map(select(startswith("id=")) | .[3:]) | first)}]
      | from_entries) as $steps
   | [($marked[] | select($public[.namepath] | not)
-      | {errors: ["recipe `\(.namepath)` is private; steps and rows recipes must be public"]}),
+      | {errors: ["recipe `\(.namepath)` is private; steps, rows and groups recipes must be public"]}),
      ($order[] as $namepath | $dump | recipe_at($namepath) | select(. != null)
-      | if marked("id") then recipe_step($steps) elif marked("rows") then family_steps($rows) else empty end)
+      | if marked("id") then recipe_step($steps) elif marked("rows") then family_steps($rows)
+        elif marked("groups") then members($rows) else empty end)
     ] as $entries
   | [$entries[] | select(has("id"))] as $all
   | [$all[] | select(.errors == [])] as $valid
   | ($valid | map({key: .id, value: true}) | from_entries) as $known
+  | [$entries[] | select(has("member") and .errors == []) | .member] as $members
+  | ($members | map({key: .id, value: {group, list, folder}}) | from_entries) as $groups
   | [$valid[] | "step `\(.id)`" as $what
      | (if .id | test("^[a-z0-9][a-z0-9._-]*$") then empty
         else "\($what): ids take lowercase letters, digits, `.`, `_` and `-`" end),
@@ -183,16 +225,26 @@ def catalog($dump; $summary; $rows):
   | {errors: [
       $entries[].errors[], $checks[],
       ($ids | group_by(.)[] | select(length > 1) | "step `\(.[0])` is declared \(length) times"),
-      (if $cycle == [] then empty else "steps wait for each other in a cycle: \($cycle | join(", "))" end)],
-     steps: [$all[] | del(.errors)]};
+      (if $cycle == [] then empty else "steps wait for each other in a cycle: \($cycle | join(", "))" end),
+      ($members[] | select($known[.id] | not) | "build groups name unknown step `\(.id)`"),
+      ($members | group_by(.id)[] | select(length > 1) | "step `\(.[0].id)` has \(length) build group lines")],
+     steps: [$all[] | del(.errors) | . + ($groups[.id] // {group: null, list: null, folder: null})]};
 
-# Producers first, each step once, otherwise in catalog order.
+# The groups a step belongs to: its build group, then its build folder's.
+def units: .group // empty, (.folder // empty | "folder \(.)");
+
+# Producers first, each step once, otherwise in catalog order. A chosen step
+# brings the other chosen steps of its build group and build folder right
+# after it, each after its own producers.
 def order($steps; $ids):
   ($steps | map({key: .id, value: .}) | from_entries) as $by_id
+  | (reduce $ids[] as $id ({}; reduce ($by_id[$id] | units) as $unit (.; .[$unit] += [$id]))) as $members
   | def visit($id):
       if .seen[$id] then .
       else .seen[$id] = true | reduce $by_id[$id].after[] as $producer (.; visit($producer)) | .order += [$id] end;
-    reduce $ids[] as $id ({seen: {}, order: []}; visit($id)) | [.order[] | $by_id[.]];
+    reduce $ids[] as $id ({seen: {}, order: []};
+      visit($id) | reduce ($by_id[$id] | units | $members[.][]) as $member (.; visit($member)))
+    | [.order[] | $by_id[.]];
 
 # The ordered steps split into those that run here and those left out for
 # other hosts: a step whose gates do not all hold here, or one of whose
@@ -250,7 +302,9 @@ def plan_text($tiers):
       (.kind // empty | "kind \(.)"),
       (select(.optional) | "optional"),
       (select(.exclusive) | "exclusive"),
-      (.after | select(. != []) | "after \(join(","))")
+      (.after | select(. != []) | "after \(join(","))"),
+      (.group // empty | "build group \(.)"),
+      (.folder // empty | "build folder \(.)")
     ] | join("; ")))"),
   (.left_out | select(. != []) | "left out for other hosts: \(length) step\(if length == 1 then "" else "s" end)"),
   (.left_out[] | "\(.id)  (\([
@@ -268,19 +322,27 @@ def script($justfile; $root):
   end
   | map(@sh) | join(" && ");
 
+def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" && ");
+
 def bash_arrays($justfile; $root):
   ([.[].id] | to_entries | map({key: .value, value: .key}) | from_entries) as $index
+  | ([.[] | units] | unique) as $groups
+  | ($groups | to_entries | map({key: .value, value: .key}) | from_entries) as $group_index
   | def array($name; f): "\($name)=(\(map(f | tostring | @sh) | join(" ")))";
     array("ids"; .id), array("timeouts"; .timeout), array("probes"; .probe | join(" ")),
     array("resources"; .resource | join(" ")), array("kinds"; .kind // ""),
     array("optionals"; .optional), array("exclusives"; .exclusive),
-    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root));
+    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root)),
+    array("groups"; [units | $group_index[.] | tostring] | join(" ")),
+    array("lists"; if .list == null then "" else list_script($root) end),
+    "group_keys=(\($groups | map(@sh) | join(" ")))",
+    "group_folders=(\($groups | map(if startswith("folder /") then .[7:] else "" end | @sh) | join(" ")))";
 JQ
 
 usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]' \
-        '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
+        '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>] [--free-builds]' \
         '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
@@ -330,6 +392,7 @@ esac
 only='[]'
 skip='[]'
 keep_going=0
+free_builds=0
 width=1
 json=0
 log_dir=
@@ -356,6 +419,7 @@ while [ $# -gt 0 ]; do
         ;;
     "check --skip-tier="* | "plan --skip-tier="*) add_skip "${1#--skip-tier=}" ;;
     "check --keep-going") keep_going=1 ;;
+    "check --free-builds") free_builds=1 ;;
     "check --jobs")
         [ $# -ge 2 ] || usage
         width=$2
@@ -403,16 +467,16 @@ cleanup() {
 trap cleanup EXIT
 
 # The catalog: the justfile's steps in --summary order, with each rows
-# recipe's steps in its place.
+# recipe's steps in its place and each groups recipe's build groups on them.
 just --justfile "$justfile" --dump --dump-format json >"$tmp/dump.json" || die "cannot read $justfile"
 just --justfile "$justfile" --summary --unsorted >"$tmp/summary.txt" || die "cannot list the recipes of $justfile"
-families=$(jq -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | families($dump; $summary)' \
-    "$tmp/dump.json") || die "cannot read the rows recipes of $justfile"
+generators=$(jq -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | generators($dump; $summary)' \
+    "$tmp/dump.json") || die "cannot read the rows and groups recipes of $justfile"
 : >"$tmp/rows.jsonl"
-for family in $families; do
-    just --justfile "$justfile" "$family" >"$tmp/family.txt" || die "rows recipe \`$family\` failed"
-    jq -R -c --arg recipe "$family" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/family.txt" \
-        >>"$tmp/rows.jsonl" || die "cannot read the output of rows recipe \`$family\`"
+for generator in $generators; do
+    just --justfile "$justfile" "$generator" >"$tmp/generator.txt" || die "recipe \`$generator\` failed"
+    jq -R -c --arg recipe "$generator" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/generator.txt" \
+        >>"$tmp/rows.jsonl" || die "cannot read the output of recipe \`$generator\`"
 done
 jq -n --slurpfile dump "$tmp/dump.json" --rawfile summary "$tmp/summary.txt" --slurpfile rows "$tmp/rows.jsonl" \
     "$jq_defs"' catalog($dump[0]; $summary; $rows)' >"$tmp/catalog.json" || die "cannot build the step catalog"

@@ -9,9 +9,9 @@ fn tiers_counts_the_steps_of_each_tier() {
     assert_exit(&output, 0);
     assert_eq!(
         stdout(&output),
-        "adapter 4\nall 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nexclusive 3\ngap 1\n\
-         gap-optional 1\ngates 9\njobs 3\nkeep 2\nlock 4\nprobes 4\nrows 2\nsignal 2\nslow 1\n\
-         stubborn 2\nunlimited 1\n"
+        "adapter 4\nall 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nexclusive 3\nfree 5\n\
+         free-hang 1\ngap 1\ngap-optional 1\ngates 9\ngroups 5\njobs 3\nkeep 2\nlock 4\nprobes 4\n\
+         rows 2\nsignal 2\nslow 1\nstubborn 2\nunlimited 1\n"
     );
 }
 
@@ -24,8 +24,8 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&unknown),
         "run-steps: unknown tier `nope`; known tiers: adapter, all, basic, blocked, deps, \
-         empty, exclusive, gap, gap-optional, gates, jobs, keep, lock, probes, rows, signal, \
-         slow, stubborn, unlimited\n"
+         empty, exclusive, free, free-hang, gap, gap-optional, gates, groups, jobs, keep, lock, \
+         probes, rows, signal, slow, stubborn, unlimited\n"
     );
 
     let several = catalog.run(&["check", "nope", "basic", "zip"]);
@@ -33,8 +33,8 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(
         stderr(&several),
         "run-steps: unknown tiers `nope`, `zip`; known tiers: adapter, all, basic, blocked, deps, \
-         empty, exclusive, gap, gap-optional, gates, jobs, keep, lock, probes, rows, signal, \
-         slow, stubborn, unlimited\n"
+         empty, exclusive, free, free-hang, gap, gap-optional, gates, groups, jobs, keep, lock, \
+         probes, rows, signal, slow, stubborn, unlimited\n"
     );
 
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);
@@ -86,6 +86,18 @@ family:
     @echo '{"id": "row", "command": ["true"], "timeout": 5, "tiers": ["t"], "host": ["any"], "after": ["gone"]}'
     @echo '{"id": "producer", "command": ["true"], "timeout": 5, "tiers": ["t"], "host": ["any"]}'
     @echo '{"id": "solo", "command": ["true"], "timeout": 5, "tiers": ["t"], "exclusive": "yes"}'
+
+[group("t")]
+[metadata("groups=family")]
+grouping:
+    @echo '{"id": "late", "group": "g", "list": []}'
+    @echo '{"id": "row", "group": "", "size": 1}'
+    @echo 'oops'
+    @echo '{"id": "untimed", "list": ["true"], "folder": "target/relative"}'
+    @echo '{"id": "lonely"}'
+    @echo '{"id": "ghost", "group": "g"}'
+    @echo '{"id": "producer", "group": "g", "list": ["true"]}'
+    @echo '{"id": "producer", "group": "h"}'
 "#,
     )
     .unwrap();
@@ -104,10 +116,20 @@ family:
          run-steps: rows family `family` line 3: host must name where the step runs, `any` if \
          anywhere\n\
          run-steps: rows family `family` line 3: exclusive must be true or false\n\
+         run-steps: recipe `grouping`: a groups recipe is no step, so it has no tier `t`\n\
+         run-steps: groups recipe `grouping` line 1: list must be a non-empty array of strings\n\
+         run-steps: groups recipe `grouping` line 2: unknown key `size`\n\
+         run-steps: groups recipe `grouping` line 2: group must be a non-empty string\n\
+         run-steps: groups recipe `grouping` line 3: not a JSON object\n\
+         run-steps: groups recipe `grouping` line 4: a list lists a group's executables\n\
+         run-steps: groups recipe `grouping` line 4: folder must be an absolute path\n\
+         run-steps: groups recipe `grouping` line 5: names no group or folder\n\
          run-steps: step `shared`: unknown host gate `moon`\n\
          run-steps: step `shared`: resource `Lane` takes lowercase letters, digits and `-`\n\
          run-steps: step `shared`: resource `gpu` is named twice\n\
          run-steps: step `row`: after names unknown step `gone`\n\
-         run-steps: step `producer` is declared 2 times\n"
+         run-steps: step `producer` is declared 2 times\n\
+         run-steps: build groups name unknown step `ghost`\n\
+         run-steps: step `producer` has 2 build group lines\n"
     );
 }

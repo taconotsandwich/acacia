@@ -11,6 +11,19 @@
 # $tmp/probes, and a later step with the same probe reuses them. A probe that
 # timed out or was interrupted is not kept. A ready probe's last line, such as
 # the GPU adapter it found, ends the reason of a step that fails or times out.
+#
+# With --free-builds, a build group ends once each of its steps has a result,
+# or once the run starts no more steps. What it built is then removed by a
+# worker that holds the resources of the group's steps, since a build can
+# relink a bin they guard, and that waits while an exclusive step runs. A
+# folder's group loses its folder. A group of steps that build the same test
+# executables runs the list command of each of its steps that started its
+# script: the group's own builds, now fresh, so cargo reports each
+# executable's exact path and compiles nothing. No step of another group
+# builds those paths, so no step still waiting or running needs them. A list
+# that starts compiling, because a step stopped before its build was done, is
+# stopped there, and only what it reported is removed. The worker logs to
+# build-groups/<n>.log in the log folder and prints what it freed.
 
 size() {
     wc -c <"$log" | tr -d ' '
@@ -72,6 +85,14 @@ stop_group() {
         tries=$((tries + 1))
         sleep 0.1
     done
+}
+
+# Whether cargo has started compiling, from what it wrote to the file so far.
+compiling() {
+    tr '\r' '\n' <"$1" | awk '
+        { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
+        /^ *Compiling / { found = 1 }
+        END { exit !found }'
 }
 
 # Whether the log ends with cargo waiting for a file lock another process holds.
@@ -220,6 +241,7 @@ run_step() {
         esac
         return
     done
+    : >"$tmp/ran-$1"
     offset=$(size)
     run_group "${scripts[$1]}"
     case "$ended:$status" in
@@ -311,7 +333,7 @@ admit() {
         for producer in ${producers[i]}; do
             [ -n "${results[producer]-}" ] || continue 2
         done
-        [ "${exclusives[i]}" != true ] || [ "$running" = 0 ] || return 0
+        [ "${exclusives[i]}" != true ] || { [ "$running" = 0 ] && [ "$freeing" = 0 ]; } || return 0
         for resource in ${resources[i]}; do
             case "$busy" in *" $resource "*) continue 2 ;; esac
         done
@@ -319,10 +341,16 @@ admit() {
     done
 }
 
-# Records step $1's outcome, prints its line and frees its resources.
+# Records step $1's outcome, prints its line, frees its resources and ends
+# each group of which it is the last step.
 report() {
-    local id=${ids[$1]} resource line
+    local id=${ids[$1]} group resource line
     results[$1]=$outcome
+    for group in ${groups[$1]}; do
+        [ "$free_builds" = 1 ] || break
+        group_left[group]=$((group_left[group] - 1))
+        [ "${group_left[group]}" != 0 ] || ended="$ended $group"
+    done
     case "$outcome" in
     passed) passed=$((passed + 1)) ;;
     failed) failed=$((failed + 1)) ;;
@@ -372,6 +400,145 @@ collect_lost() {
             report "$i"
         fi
     done
+    for ((i = 0; i < ${#group_keys[@]}; i++)); do
+        [ -n "${freers[i]-}" ] && ! kill -0 "${freers[i]}" 2>/dev/null || continue
+        freed "$i"
+    done
+}
+
+# Removes build group $1's folder, or lists and removes the test executables
+# it left with the list command of each step index after it, and logs what it
+# removed.
+free() {
+    local group=$1 i status path size noun found=$tmp/freeing-$1 removed=0 bytes=0
+    local log=$log_dir/build-groups/$1.log
+    shift
+    printf 'build group %s\n' "${group_keys[group]}" >"$log"
+    path=${group_folders[group]}
+    if [ -n "$path" ]; then
+        [ -e "$path" ] || return 0
+        size=$(du -sk "$path" | cut -f1)
+        rm -rf -- "$path" && printf 'removed %s\n' "$path" >>"$log"
+        printf 'run-steps: freed build folder %s, %s MiB\n' "$path" "$((size / 1024))"
+        return
+    fi
+    : >"$found"
+    for i in "$@"; do
+        printf '$ %s\n' "${lists[i]}" >>"$log"
+        set -m
+        (eval "${lists[i]}") </dev/null >"$tmp/list-$i.json" 2>"$tmp/list-$i.err" &
+        lister=$!
+        set +m
+        while kill -0 "$lister" 2>/dev/null; do
+            if compiling "$tmp/list-$i.err"; then
+                printf 'stopped: cargo started compiling\n' >>"$log"
+                stop_group "$lister"
+                break
+            fi
+            sleep 0.2
+        done
+        wait "$lister"
+        status=$?
+        lister=
+        [ "$status" = 0 ] || printf 'exit %s\n' "$status" >>"$log"
+        jq -R -r 'fromjson? | select(.reason == "compiler-artifact" and .profile.test) | .filenames[]' \
+            "$tmp/list-$i.json" >>"$found"
+    done
+    sort -u "$found" >"$found.sorted"
+    while IFS= read -r path; do
+        # Cargo leaves a test executable only in its deps folder.
+        case "$path" in /*/deps/*/*) continue ;; /*/deps/*) ;; *) continue ;; esac
+        [ -e "$path" ] || continue
+        size=0
+        [ ! -f "$path" ] || size=$(wc -c <"$path" | tr -d ' ')
+        rm -rf -- "$path" || continue
+        removed=$((removed + 1))
+        bytes=$((bytes + size))
+        printf 'removed %s\n' "$path" >>"$log"
+    done <"$found.sorted"
+    noun=executables
+    [ "$removed" != 1 ] || noun=executable
+    printf 'run-steps: freed %s test %s, %s MiB, of build group %s\n' \
+        "$removed" "$noun" "$((bytes / 1048576))" "${group_keys[group]}"
+}
+
+# Starts freeing build group $1 in a worker that holds its steps' resources,
+# once one of its steps has started its script: a folder group's folder, or
+# what the lists of a test executable group's steps that started report.
+start_free() {
+    local i j resource listed=
+    for i in ${group_members[$1]}; do
+        [ -e "$tmp/ran-$i" ] || continue
+        if [ -n "${group_folders[$1]}" ]; then
+            listed=$i
+            break
+        fi
+        [ -n "${lists[i]}" ] || continue
+        for j in $listed; do
+            [ "${lists[j]}" != "${lists[i]}" ] || continue 2
+        done
+        listed="$listed $i"
+    done
+    [ -n "$listed" ] || return 0
+    for resource in ${group_resources[$1]-}; do
+        busy="$busy$resource "
+    done
+    set -m
+    (
+        set +m
+        lister=
+        # The token on fd 3 tells the runner the worker is done; a worker
+        # gone without it is found by collect_lost.
+        trap "echo f$1 >&3" EXIT
+        trap '[ -z "$lister" ] || stop_group "$lister"; exit 143' TERM INT HUP
+        free "$1" $listed
+    ) </dev/null &
+    freers[$1]=$!
+    set +m
+    workers="$workers $! "
+    freeing=$((freeing + 1))
+}
+
+# Starts freeing each ended build group whose resources no running job
+# holds, while no exclusive step runs.
+admit_frees() {
+    local group resource waiting=
+    [ "$exclusive_running" = 0 ] || return 0
+    for group in $ended; do
+        for resource in ${group_resources[group]-}; do
+            case "$busy" in *" $resource "*)
+                waiting="$waiting $group"
+                continue 2
+                ;;
+            esac
+        done
+        start_free "$group"
+    done
+    ended=$waiting
+}
+
+# Records that build group $1's worker is done and frees its resources.
+freed() {
+    local resource
+    [ -n "${freers[$1]-}" ] || return 0
+    wait "${freers[$1]}" 2>/dev/null
+    workers=${workers/ ${freers[$1]} / }
+    freers[$1]=
+    freeing=$((freeing - 1))
+    for resource in ${group_resources[$1]-}; do
+        busy=${busy/ $resource / }
+    done
+}
+
+# Ends the build groups some of whose steps never started, once the run
+# starts no more steps.
+end_groups() {
+    local group
+    for ((group = 0; group < ${#group_keys[@]}; group++)); do
+        [ "${group_left[group]-0}" -gt 0 ] || continue
+        group_left[group]=0
+        ended="$ended $group"
+    done
 }
 
 run_id=$(date +%s)$(printf '%05d' "$RANDOM")
@@ -391,15 +558,39 @@ steps=steps
 tier_label=$(jq -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
 mkfifo "$tmp/done" && exec 3<>"$tmp/done" || die "cannot create the fifo in $tmp"
 mkdir "$tmp/probes" || die "cannot create the probe folder in $tmp"
+# Each build group's steps, the steps of it not yet ended, the resources its
+# steps hold and its worker once it frees; the ended groups waiting for one.
+group_members=() group_left=() group_resources=() freers=() ended= freeing=0
+if [ "$free_builds" = 1 ]; then
+    for ((i = 0; i < count; i++)); do
+        for group in ${groups[i]}; do
+            group_members[group]="${group_members[group]-} $i"
+            group_left[group]=$((${group_left[group]-0} + 1))
+            for resource in ${resources[i]}; do
+                case " ${group_resources[group]-} " in *" $resource "*) ;; *)
+                    group_resources[group]="${group_resources[group]-} $resource"
+                    ;;
+                esac
+            done
+        done
+    done
+    mkdir -p "$log_dir/build-groups" || die "cannot create $log_dir/build-groups"
+fi
 printf 'run-steps: %s, %s %s, logs in %s\n' "$tier_label" "$count" "$steps" "$log_dir"
 # A read that times out part-way through a line keeps what it read in bash 5,
 # and the rest of the line, which a later read returns, completes it. bash 3.2
 # drops it: the rest may then name another step, which collect leaves alone
-# until that step has a result, and collect_lost reports the dropped step once
-# its worker is gone.
+# until that step has a result, and collect_lost reports the dropped step, or
+# the build group whose worker wrote it, once its worker is gone.
 pending=
 admit
-while [ "$running" -gt 0 ]; do
+while :; do
+    if [ "$running" = 0 ] && [ "$freeing" = 0 ]; then
+        [ "$free_builds" = 1 ] && [ -z "$interrupted" ] || break
+        end_groups
+        admit_frees
+        [ "$freeing" != 0 ] || break
+    fi
     if [ -n "$interrupted" ] && [ -z "$forwarded" ]; then
         forwarded=1
         for worker in $workers; do
@@ -411,6 +602,7 @@ while [ "$running" -gt 0 ]; do
         line=$pending$line
         pending=
         case "$line" in
+        f[0-9]*) freed "${line#f}" ;;
         '' | *[!0-9]*) collect_lost ;;
         *) collect "$line" ;;
         esac
@@ -418,6 +610,7 @@ while [ "$running" -gt 0 ]; do
         pending=$pending$line
         collect_lost
     fi
+    [ "$free_builds" = 0 ] || [ -n "$interrupted" ] || admit_frees
     [ -n "$stopping$interrupted" ] || admit
 done
 printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run, %s left out for other hosts\n' \

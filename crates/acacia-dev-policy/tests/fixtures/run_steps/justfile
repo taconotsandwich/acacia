@@ -206,6 +206,76 @@ probes-absent-second:
 rows:
     @cat rows.jsonl
 
+# Build groups read from groups.jsonl, whose folder lies in the state folder
+[metadata("groups=fixture")]
+build-groups:
+    @sed "s|STATE|$RUN_STEPS_STATE|" groups.jsonl
+
+# Builds group A first
+[group("groups")]
+[metadata("id=groups.a-first", "timeout=30", "host=any")]
+groups-a-first:
+
+# Builds no group
+[group("groups")]
+[metadata("id=groups.alone", "timeout=30", "host=any")]
+groups-alone:
+
+# Builds group B
+[group("groups")]
+[metadata("id=groups.b-first", "timeout=30", "host=any")]
+groups-b-first:
+
+# Builds group A again
+[group("groups")]
+[metadata("id=groups.a-second", "timeout=30", "host=any")]
+groups-a-second:
+
+# Needs what group B's other step does not
+[group("groups")]
+[metadata("id=groups.b-second", "timeout=30", "host=any")]
+groups-b-second: groups-made
+
+# Makes what the second step of group B needs
+[metadata("id=groups.made", "timeout=30", "host=any")]
+groups-made:
+
+# Builds group F's first test executable while holding the lane
+[group("free")]
+[metadata("id=free.first", "timeout=30", "host=any", "resource=lane")]
+free-first:
+    @sh build.sh first
+
+# Builds group F's second test executable, and fails
+[group("free")]
+[metadata("id=free.second", "timeout=30", "host=any", "resource=lane")]
+free-second:
+    @sh build.sh second
+    @exit 1
+
+# Takes the lane once group F's executables are gone
+[group("free")]
+[metadata("id=free.lane", "timeout=30", "host=any", "resource=lane")]
+free-lane:
+    @echo lane >> "$RUN_STEPS_STATE/order"
+
+# Builds group G's test executable, which a step left behind made stale
+[group("free")]
+[metadata("id=free.stale", "timeout=30", "host=any")]
+free-stale:
+    @sh build.sh stale
+
+# Builds group H, whose list waits until the runner is stopped
+[group("free-hang")]
+[metadata("id=free.hang", "timeout=30", "host=any")]
+free-hang:
+    @sh build.sh hang
+
+# Is in group G, but never starts its script
+[group("free")]
+[metadata("id=free.absent", "timeout=30", "host=any", "probe=absent")]
+free-absent:
+
 # Waits until the runner is stopped
 [group("signal")]
 [metadata("id=signal.wait", "timeout=0", "host=any")]
