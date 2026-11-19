@@ -16,6 +16,11 @@ pub const ACCEPTANCE_WASM_BINDGEN: &str =
 pub const ACCEPTANCE_WASM_BINDGEN: &str =
     "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
 
+/// The folder the CLI installs into, and its build folder, which no other
+/// command reads or writes.
+const WASM_BINDGEN_ROOT: &str = "target/acacia-dev/acceptance-wasm-bindgen";
+pub const WASM_BINDGEN_BUILD: &str = "target/acacia-dev/acceptance-wasm-bindgen/build";
+
 const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 
 /// Installs the wasm-bindgen CLI that Cargo.lock pins, unless the staged one
@@ -35,7 +40,7 @@ pub fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
 }
 
 fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
-    let install_root = root.join("target/acacia-dev/acceptance-wasm-bindgen");
+    let install_root = root.join(WASM_BINDGEN_ROOT);
     fs::create_dir_all(&install_root).map_err(|error| {
         format!(
             "create wasm-bindgen installation root {}: {error}",
@@ -56,7 +61,7 @@ fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
         .arg(&install_root)
         // A kept build folder, where a reinstall reuses what the last one compiled.
         .arg("--target-dir")
-        .arg(install_root.join("build"))
+        .arg(root.join(WASM_BINDGEN_BUILD))
         .status()
         .map_err(|error| format!("start locked wasm-bindgen installation: {error}"))?;
     if status.success() {

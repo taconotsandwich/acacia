@@ -19,6 +19,7 @@ const METADATA_KEYS: &[&str] = &[
     "optional",
     "exclusive",
     "rows",
+    "groups",
 ];
 
 #[derive(Deserialize)]
@@ -232,13 +233,15 @@ impl Recipe {
     /// parameterized recipes.
     pub(super) fn check_plain(&self, what: &str) -> Result<(), String> {
         if self.private {
-            return Err(format!("{what}: steps and rows recipes are public"));
+            return Err(format!("{what}: steps, rows and groups recipes are public"));
         }
         if self.shebang {
             return Err(format!("{what}: shebang recipes are not supported"));
         }
         if !self.parameters.is_empty() {
-            return Err(format!("{what}: steps and rows recipes take no parameters"));
+            return Err(format!(
+                "{what}: steps, rows and groups recipes take no parameters"
+            ));
         }
         Ok(())
     }

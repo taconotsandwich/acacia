@@ -22,7 +22,7 @@ pub use self::{
     feature_coverage::feature_coverage_rows,
 };
 
-const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage>";
+const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-groups>";
 
 /// The lanes of the bins steps run, by the package whose rows build one: a
 /// step that runs a bin holds its lane, and so does every step that can

@@ -15,6 +15,10 @@ use crate::{
 
 #[path = "step_catalog/body.rs"]
 mod body;
+#[path = "step_catalog/build_folder.rs"]
+mod build_folder;
+#[path = "step_catalog/build_group.rs"]
+mod build_group;
 #[path = "step_catalog/cargo_test.rs"]
 mod cargo_test;
 #[path = "step_catalog/dump.rs"]
@@ -24,6 +28,7 @@ mod guard;
 #[path = "step_catalog/omissions.rs"]
 mod omissions;
 
+pub use build_group::{StepGroup, build_groups, print_build_groups};
 pub use cargo_test::{CargoTest, cargo_tests};
 pub use dump::recipe_lines;
 pub use guard::validate as validate_cargo_test_targets;
@@ -199,10 +204,14 @@ fn parse_steps(
         .collect::<BTreeMap<_, _>>();
     let mut inventory = None;
     let mut steps = Vec::new();
+    let mut groups_recipes = Vec::new();
     for (name, attributes) in &ids {
         let recipe = &module.recipes[*name];
         if attributes.metadata.contains_key("id") {
             steps.push(recipe_step(name, recipe, attributes, &step_ids)?);
+        } else if let Some(source) = attributes.metadata.get("groups") {
+            groups_recipe(name, recipe, attributes, source)?;
+            groups_recipes.push(*name);
         } else if let Some(family) = attributes.metadata.get("rows").filter(|_| expand_rows) {
             let family = rows_family(name, recipe, attributes, family)?;
             if inventory.is_none() {
@@ -213,6 +222,12 @@ fn parse_steps(
                 steps.push(row_step(&row));
             }
         }
+    }
+    if let [_, second, ..] = groups_recipes.as_slice() {
+        return Err(format!(
+            "recipe `verify::{second}`: the catalog has one groups recipe, `verify::{}`",
+            groups_recipes[0]
+        ));
     }
     let mut seen = BTreeSet::new();
     for step in &steps {
@@ -248,8 +263,11 @@ fn recipe_step(
     if !rows::valid_step_id(id) {
         return Err(format!("{what}: `{id}` is not a step id"));
     }
-    if metadata.contains_key("rows") {
-        return Err(format!("{what}: a step cannot also be a rows recipe"));
+    if let Some(other) = ["rows", "groups"]
+        .into_iter()
+        .find(|key| metadata.contains_key(*key))
+    {
+        return Err(format!("{what}: a step cannot also be a {other} recipe"));
     }
     let Some(host) = metadata.get("host").cloned() else {
         return Err(format!(
@@ -362,6 +380,38 @@ fn rows_family(
         return Err(format!("{what}: a rows recipe runs only `{expected}`"));
     }
     Ok(family)
+}
+
+/// Checks the recipe that prints each grouped step's build group for the
+/// step runner, [`print_build_groups`]: it belongs to no tier.
+fn groups_recipe(
+    name: &str,
+    recipe: &dump::Recipe,
+    attributes: &dump::Attributes,
+    source: &str,
+) -> Result<(), String> {
+    let what = format!("recipe `verify::{name}`");
+    recipe.check_plain(&what)?;
+    if let Some(key) = attributes.metadata.keys().find(|key| *key != "groups") {
+        return Err(format!(
+            "{what}: a groups recipe has only `groups` metadata, not `{key}`"
+        ));
+    }
+    if source != "build" {
+        return Err(format!(
+            "{what}: `groups={source}` names no groups; the catalog has `groups=build`"
+        ));
+    }
+    if let Some(tier) = attributes.groups.first() {
+        return Err(format!(
+            "{what}: a groups recipe is no step, so it has no tier `{tier}`"
+        ));
+    }
+    let expected = "@cargo run --quiet -p acacia-dev-catalog -- build-groups";
+    if recipe.lines(&what)? != [expected] {
+        return Err(format!("{what}: a groups recipe runs only `{expected}`"));
+    }
+    Ok(())
 }
 
 fn row_step(row: &Row) -> CatalogStep {

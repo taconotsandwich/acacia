@@ -38,6 +38,13 @@ fn step_recipe(id: &str) -> Value {
     )
 }
 
+fn build_groups_recipe(attributes: Value) -> Value {
+    recipe(
+        attributes,
+        &["@cargo run --quiet -p acacia-dev-catalog -- build-groups"],
+    )
+}
+
 fn with(mut recipe: Value, key: &str, value: Value) -> Value {
     recipe[key] = value;
     recipe
@@ -191,7 +198,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
     for (recipes, expected) in [
         (
             json!({ "a": with(step.clone(), "private", json!(true)) }),
-            "steps and rows recipes are public",
+            "steps, rows and groups recipes are public",
         ),
         (
             json!({ "a": with(step.clone(), "shebang", json!(true)) }),
@@ -320,10 +327,46 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
             ) }),
             "a rows recipe runs only `@cargo run --quiet -p acacia-dev-catalog -- breadth`",
         ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "groups=build"]) }),
+            "a step cannot also be a groups recipe",
+        ),
+        (
+            json!({ "a": recipe(json!([{ "metadata": ["groups=build", "rows=breadth"] }]), &["x"]) }),
+            "a groups recipe has only `groups` metadata, not `rows`",
+        ),
+        (
+            json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=tests"] }])) }),
+            "`groups=tests` names no groups; the catalog has `groups=build`",
+        ),
+        (
+            json!({ "a": build_groups_recipe(json!([{ "group": "fast" }, { "metadata": ["groups=build"] }])) }),
+            "a groups recipe is no step, so it has no tier `fast`",
+        ),
+        (
+            json!({ "a": recipe(
+                json!([{ "metadata": ["groups=build"] }]),
+                &["cargo run -p acacia-dev-catalog -- build-groups"],
+            ) }),
+            "a groups recipe runs only `@cargo run --quiet -p acacia-dev-catalog -- build-groups`",
+        ),
+        (
+            json!({
+                "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])),
+                "b": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])),
+            }),
+            "recipe `verify::b`: the catalog has one groups recipe, `verify::a`",
+        ),
     ] {
         let error = load_recipes(recipes).unwrap_err();
         assert!(error.contains(expected), "{expected}: {error}");
     }
+    assert_eq!(
+        load_recipes(
+            json!({ "a": build_groups_recipe(json!([{ "metadata": ["groups=build"] }])) })
+        ),
+        Ok(Vec::new())
+    );
 
     let error = load_verify(json!({
         "recipes": {},
@@ -426,4 +469,23 @@ fn each_rows_family_runs_in_the_tiers_of_its_rows() {
         );
     }
     assert!(families.is_empty(), "{families:?}");
+}
+
+#[test]
+fn the_step_runner_reads_the_build_groups_from_one_recipe() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let dump = dump::read(&root).unwrap();
+    let module = dump.verify_module().unwrap();
+    let sources = module
+        .recipes
+        .iter()
+        .filter_map(|(name, recipe)| {
+            dump::attributes(name, recipe)
+                .unwrap()
+                .metadata
+                .get("groups")
+                .cloned()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(sources, ["build"]);
 }
