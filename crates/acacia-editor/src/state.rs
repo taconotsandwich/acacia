@@ -137,6 +137,7 @@ pub use asset_model::{AssetEntry, AssetLifecycleState};
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
 use component_tables::node_components_active;
+#[cfg(feature = "editor-package-acacia-timeline")]
 pub(crate) use component_tables::normalize_active_components;
 pub use console::{
     ConsoleEntry, ConsoleLevel, EditorDiagnostic, EditorDiagnosticCode, EditorDiagnosticScope,
