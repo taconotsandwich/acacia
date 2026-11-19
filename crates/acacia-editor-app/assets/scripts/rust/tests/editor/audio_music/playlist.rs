@@ -53,44 +53,6 @@ pub(in crate::audio_authoring) fn event_text(name: &str) -> String {
     )
 }
 
-/// Put a document in the project the way a person saving one there would.
-pub(in crate::audio_authoring) fn add_asset(
-    editor: &Documents,
-    path: &str,
-    contents: impl AsRef<[u8]>,
-) {
-    std::fs::write(editor.project.path().join(path), contents).unwrap();
-    let path = path.to_owned();
-    editor
-        .thread
-        .handle()
-        .with_session(move |session| {
-            assert!(session.register_asset(&path).is_success());
-            assert!(session.refresh_assets().is_success());
-            let imported = session.import_asset(&path);
-            assert!(imported.is_success(), "{imported:?}");
-        })
-        .unwrap();
-}
-
-/// Whether the project lists the asset at `path` yet: an import lands in its
-/// own time, and only a listed asset opens or passes a reference check.
-pub(in crate::audio_authoring) fn listed(editor: &Documents, path: &'static str) -> bool {
-    editor
-        .thread
-        .handle()
-        .with_services(move |services| {
-            services
-                .session()
-                .borrow()
-                .snapshot()
-                .assets
-                .iter()
-                .any(|asset| asset.path == path)
-        })
-        .unwrap()
-}
-
 fn open(path: &str) -> Documents {
     let mut editor = Documents::window_on(AUDIO_WINDOW, |root| {
         for (name, asset) in [

@@ -2,7 +2,7 @@
 //! the engine picks.
 
 use super::*;
-use crate::audio_authoring::audio_music::playlist::{add_asset, event_text, listed};
+use crate::audio_authoring::audio_music::playlist::event_text;
 use crate::audio_documents::{AUDIO_WINDOW, EVENT_PATH};
 
 const WINDOW: &str = "acacia-audio.delivery";
@@ -56,10 +56,8 @@ fn test_with(editor: &mut Documents, labels: &str, seed: &str) {
 #[test]
 fn dialogue_tree_and_weights_round_trip_and_the_test_plays_what_the_engine_picks() {
     let _turn = managed_session_turn();
-    let mut editor = Documents::package_window(WINDOW, |_| {});
-    add_asset(&editor, LINE_PATH, event_text("line"));
-    editor.settle("the project lists the line", |editor| {
-        listed(editor, LINE_PATH)
+    let mut editor = Documents::window_on(WINDOW, |root| {
+        std::fs::write(root.join(LINE_PATH), event_text("line")).unwrap();
     });
 
     // A new event has to play something the project holds.

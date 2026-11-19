@@ -115,12 +115,10 @@ fn staged(saved: &str) -> (Stage, String, HashMap<&'static str, String>) {
 #[test]
 fn lines_typed_here_play_by_their_labels_at_the_weights_the_test_counts() {
     let _turn = managed_session_turn();
-    let mut editor = Documents::package_window(WINDOW, |_| {});
-    for (name, asset) in ASSETS {
-        add_asset(&editor, asset, event_text(name));
-    }
-    editor.settle("the project lists the lines", |editor| {
-        ASSETS.iter().all(|(_, asset)| listed(editor, asset))
+    let mut editor = Documents::window_on(WINDOW, |root| {
+        for (name, asset) in ASSETS {
+            std::fs::write(root.join(asset), event_text(name)).unwrap();
+        }
     });
     create(&mut editor, "scene", EVENT);
     show_dialogue(&mut editor);

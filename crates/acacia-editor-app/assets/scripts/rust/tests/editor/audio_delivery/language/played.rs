@@ -14,7 +14,6 @@ use acacia_script_rs::editor::AssetId;
 
 use super::*;
 use crate::audio_authoring::audio_event::stage::{parse, wave};
-use crate::audio_authoring::audio_music::playlist::{add_asset, listed};
 use crate::audio_authoring::audio_music::stage::Stage;
 
 const ENGLISH: &str = "project://assets/en.wav";
@@ -65,12 +64,10 @@ fn heard(stage: &mut Stage, line: &str) -> Vec<f32> {
 #[test]
 fn a_language_the_game_sets_plays_the_line_the_panel_names_for_it() {
     let _turn = managed_session_turn();
-    let mut editor = Documents::package_window(WINDOW, |_| {});
-    for asset in ASSETS {
-        add_asset(&editor, asset, wave(&[0; 64]));
-    }
-    editor.settle("the project lists the lines", |editor| {
-        ASSETS.iter().all(|asset| listed(editor, asset))
+    let mut editor = Documents::window_on(WINDOW, |root| {
+        for asset in ASSETS {
+            std::fs::write(root.join(asset), wave(&[0; 64])).unwrap();
+        }
     });
 
     create(&mut editor, "line", ENGLISH);
