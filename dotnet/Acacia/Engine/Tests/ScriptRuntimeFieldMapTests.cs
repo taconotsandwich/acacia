@@ -1,7 +1,10 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Text;
 using Acacia.Engine.Serialization;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -177,6 +180,30 @@ public sealed class ScriptRuntimeFieldMapTests
             typeof(ScriptRuntime).Assembly,
             GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(
                 typeof(ScriptRuntime).Assembly.GetName()));
+    }
+
+    /// <summary>
+    /// A packaged player's entry assembly, reached through hostfxr, gets a load context of its
+    /// own with its own engine copy. A game library loaded there is bound to that engine, so
+    /// the gameplay context must load its own copy rather than share it.
+    /// </summary>
+    [Fact]
+    public void GameplayAssemblyLoaderNeverReusesAnotherComponentsAssemblies()
+    {
+        string name = $"AcaciaComponentDependency{Guid.NewGuid():N}";
+        using var image = new MemoryStream();
+        Assert.True(CSharpCompilation.Create(
+                name,
+                new[] { CSharpSyntaxTree.ParseText("public sealed class Marker { }", cancellationToken: TestContext.Current.CancellationToken) },
+                new[] { MetadataReference.CreateFromFile(typeof(object).Assembly.Location) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
+            .Emit(image, cancellationToken: TestContext.Current.CancellationToken)
+            .Success);
+        image.Position = 0;
+        Assembly component = new AssemblyLoadContext(name, isCollectible: false).LoadFromStream(image);
+
+        Assert.False(component.IsCollectible);
+        Assert.Null(GameplayAssemblyLoader.FindReusableLoadedAssemblyForTesting(component.GetName()));
     }
 #endif
 

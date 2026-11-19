@@ -200,16 +200,32 @@ internal static partial class GameplayAssemblyLoader
     internal static Assembly? FindReusableLoadedAssemblyForTesting(AssemblyName assemblyName) =>
         FindReusableLoadedAssembly(assemblyName);
 
+    /// <summary>
+    /// A loaded assembly the gameplay context may share instead of loading its own copy: one
+    /// the host itself holds, in the default context or in the host engine's context. An
+    /// assembly some other component loaded into a context of its own, such as a game library
+    /// a packaged player's entry assembly reached through hostfxr, is bound to that context's
+    /// copy of the engine. Sharing it would register its scripts with an engine this session
+    /// never began a registration on, so the gameplay context loads its own copy instead.
+    /// </summary>
     private static Assembly? FindReusableLoadedAssembly(AssemblyName assemblyName)
     {
+        AssemblyLoadContext? hostContext = AssemblyLoadContext.GetLoadContext(typeof(ScriptRuntime).Assembly);
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (!AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
+            if (assembly.IsCollectible ||
+                !AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
+            {
                 continue;
+            }
 
             AssemblyLoadContext? owner = AssemblyLoadContext.GetLoadContext(assembly);
-            if (!assembly.IsCollectible && (owner is null || !owner.IsCollectible))
+            if (owner is null ||
+                ReferenceEquals(owner, AssemblyLoadContext.Default) ||
+                ReferenceEquals(owner, hostContext))
+            {
                 return assembly;
+            }
         }
         return null;
     }
