@@ -50,10 +50,7 @@ fn window_fixture(source: &str) -> (tempfile::TempDir, Rc<EditorServices>, std::
         &[("DirtyWindow.cs", &source)],
     );
     let (_, logs) = acacia_console::LogCollector::channel();
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     let renderer = || ViewportRenderer::new_without_gpu(1, 1);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    let renderer = || ViewportRenderer::new(1, 1);
     let services = Rc::new(
         EditorServices::new(EditorServiceInputs {
             session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::new())),

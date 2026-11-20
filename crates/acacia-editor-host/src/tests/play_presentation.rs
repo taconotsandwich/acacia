@@ -14,9 +14,9 @@ fn controller(backend: Backend) -> PlayPresentation {
 fn controller_with(backend: Backend, events: &Rc<EditorEvents>) -> PlayPresentation {
     let render = RenderCoordinator::new(
         VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
+            viewport: ViewportRenderer::new_without_gpu(1, 1),
+            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+            game_view: ViewportRenderer::new_without_gpu(1, 1),
         },
         0,
     );
@@ -236,7 +236,7 @@ enabled = []
     let (_, logs) = acacia_console::LogCollector::channel();
     let background = BackgroundWorkCoordinator::new(
         logs,
-        ViewportRenderer::new(1, 1),
+        ViewportRenderer::new_without_gpu(1, 1),
         &play.session.borrow(),
         Rc::new(crate::project_window::ProjectWindowCoordinator::from_current_process().unwrap()),
     );

@@ -8,10 +8,7 @@ use crate::session_thread::state::SessionState;
 
 fn window_state() -> SessionState {
     let (_, logs) = acacia_console::LogCollector::channel();
-    #[cfg(feature = "editor-package-acacia-rendering3d")]
     let renderer = || ViewportRenderer::new_without_gpu(1, 1);
-    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
-    let renderer = || ViewportRenderer::new(1, 1);
     SessionState::live(
         EditorServices::new(EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new())),

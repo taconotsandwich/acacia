@@ -119,33 +119,18 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     assert!(services.initialize_extensions(true).is_err());
 }
 
-pub(crate) fn services_for_session(
-    session: EditorSession,
-) -> std::rc::Rc<crate::editor_services::EditorServices> {
-    services_with_renderers(session, || {
-        crate::viewport_contract::ViewportRenderer::new(1, 1)
-    })
-}
-
-/// [`services_for_session`] with renderers that open no GPU device, for tests
+/// Live services for `session` on renderers that open no GPU device, for tests
 /// that never draw. On a software rasterizer each renderer that opens one
 /// compiles its whole pipeline set, about 1 GB and 10 s apiece.
-pub(crate) fn services_without_gpu(
+pub(crate) fn services_for_session(
     session: EditorSession,
-) -> std::rc::Rc<crate::editor_services::EditorServices> {
-    services_with_renderers(session, || {
-        crate::viewport_contract::ViewportRenderer::new_without_gpu(1, 1)
-    })
-}
-
-fn services_with_renderers(
-    session: EditorSession,
-    renderer: impl Fn() -> crate::viewport_contract::ViewportRenderer,
 ) -> std::rc::Rc<crate::editor_services::EditorServices> {
     use crate::{
         editor_services::{EditorServiceInputs, EditorServices},
         render_coordinator::VisibleRenderers,
+        viewport_contract::ViewportRenderer,
     };
+    let renderer = || ViewportRenderer::new_without_gpu(1, 1);
     let (_, logs) = acacia_console::LogCollector::channel();
     std::rc::Rc::new(
         EditorServices::new(EditorServiceInputs {

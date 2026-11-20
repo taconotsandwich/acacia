@@ -17,9 +17,9 @@ use uuid::Uuid;
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
+            viewport: ViewportRenderer::new_without_gpu(1, 1),
+            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+            game_view: ViewportRenderer::new_without_gpu(1, 1),
         },
         0,
     )

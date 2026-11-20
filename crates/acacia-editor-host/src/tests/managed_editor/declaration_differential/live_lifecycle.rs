@@ -53,7 +53,7 @@ public static class LiveLifecycleHooks {{
             .map_err(|error| error.to_string())?;
         // Preparation must not run editor code before the services exist.
         assert!(!project_path.join("lifecycle.txt").exists());
-        std::rc::Rc::try_unwrap(crate::startup::tests::services_without_gpu(
+        std::rc::Rc::try_unwrap(crate::startup::tests::services_for_session(
             prepared.session,
         ))
         .map_err(|_| "unexpected fixture service owner".into())

@@ -100,11 +100,11 @@ fn image_project(temp: &tempfile::TempDir) -> (SessionThread, String, [String; 2
             managed_editor: Rc::default(),
             dock: acacia_editor::dock::controller::DockState::new(),
             renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
+                viewport: ViewportRenderer::new_without_gpu(1, 1),
+                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                game_view: ViewportRenderer::new_without_gpu(1, 1),
             },
-            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
             logs,
         })
     })
@@ -285,11 +285,11 @@ fn a_selected_image_asset_reaches_the_asset_preview_as_its_image() {
             managed_editor: Rc::default(),
             dock,
             renderers: VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
+                viewport: ViewportRenderer::new_without_gpu(1, 1),
+                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                game_view: ViewportRenderer::new_without_gpu(1, 1),
             },
-            thumbnail_renderer: ViewportRenderer::new(1, 1),
+            thumbnail_renderer: ViewportRenderer::new_without_gpu(1, 1),
             logs,
         })
     })

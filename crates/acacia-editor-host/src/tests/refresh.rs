@@ -40,9 +40,9 @@ fn asset_refresh_invalidates_cached_preview_and_preserves_settling_budget() {
 fn render() -> RenderCoordinator {
     RenderCoordinator::new(
         VisibleRenderers {
-            viewport: ViewportRenderer::new(1, 1),
-            asset_preview: ViewportRenderer::new(1, 1),
-            game_view: ViewportRenderer::new(1, 1),
+            viewport: ViewportRenderer::new_without_gpu(1, 1),
+            asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+            game_view: ViewportRenderer::new_without_gpu(1, 1),
         },
         0,
     )

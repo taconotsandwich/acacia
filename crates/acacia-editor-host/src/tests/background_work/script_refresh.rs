@@ -112,7 +112,7 @@ impl Fixture {
         let (_, logs) = LogCollector::channel();
         let background = BackgroundWorkCoordinator::new(
             logs,
-            ViewportRenderer::new(1, 1),
+            ViewportRenderer::new_without_gpu(1, 1),
             &session.borrow(),
             Rc::new(ProjectWindowCoordinator::from_current_process().unwrap()),
         );
@@ -132,9 +132,9 @@ impl Fixture {
             .set_script_builder(builder.clone());
         let render = RenderCoordinator::new(
             VisibleRenderers {
-                viewport: ViewportRenderer::new(1, 1),
-                asset_preview: ViewportRenderer::new(1, 1),
-                game_view: ViewportRenderer::new(1, 1),
+                viewport: ViewportRenderer::new_without_gpu(1, 1),
+                asset_preview: ViewportRenderer::new_without_gpu(1, 1),
+                game_view: ViewportRenderer::new_without_gpu(1, 1),
             },
             0,
         );
