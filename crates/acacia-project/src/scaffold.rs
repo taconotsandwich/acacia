@@ -259,6 +259,7 @@ fn finalize_sample_project(
 ) -> Result<(), ProjectError> {
     std::fs::create_dir_all(acacia_paths::project_cache_dir(project_dir))?;
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
+    crate::cargo_workspace::load(project_dir).map_err(ProjectError::Other)?;
     rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
     apply_sample_package_defaults(project_dir)?;
 

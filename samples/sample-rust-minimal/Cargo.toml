@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["assets/scripts/rust"]
+
+[profile.dev]
+debug = 1
+opt-level = 0
+incremental = false
+
+# Release prioritizes runtime speed with full optimization, fat LTO and one
+# codegen unit. Symbols are stripped from shipping artifacts. Unwinding stays
+# enabled: the scripting FFI uses catch_unwind across the C ABI boundary, and
+# the ECS relies on unwind-driven ownership transfer.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
+
+[profile.test]
+debug = 1
+opt-level = 1
+incremental = false
+
+[profile.test.package."*"]
+opt-level = 2
+
+
+# Web shipping builds prioritize download size.
+[profile.web-release]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1

@@ -21,14 +21,15 @@ pub const ACCEPTANCE_TARGET_DEVICE_RUNNER: &str =
 
 const TARGET_RUNTIME_ROOT: &str = "target/acacia-dev/acceptance-target-runtime";
 const PROBE_FIXTURE: &str = "crates/acacia-acceptance/tests/fixtures/target_runtime_probe";
-const PROBE_FIXTURE_FILES: [&str; 4] = [
+const PROBE_FIXTURE_FILES: [&str; 5] = [
     "acacia.toml",
+    "Cargo.toml",
     "assets/worlds/main.acacia",
     "scripts/Cargo.toml",
     "scripts/src/lib.rs",
 ];
 const PROBE_MANIFEST: &str = "scripts/Cargo.toml";
-const PROBE_LOCK: &str = "scripts/Cargo.lock";
+const PROBE_LOCK: &str = "Cargo.lock";
 const PROJECT_DIRECTORY: &str = "project";
 const BIN_DIRECTORY: &str = "bin";
 // The copy sits at the fixture's depth, but under `target/` rather than

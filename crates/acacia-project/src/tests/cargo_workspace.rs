@@ -1,0 +1,53 @@
+use super::*;
+
+#[test]
+fn defaults_match_engine_profiles_for_managed_and_native_projects() {
+    let engine: toml::Table = toml::from_str(include_str!("../../../../Cargo.toml")).unwrap();
+    for members in [vec![], vec!["scripts"]] {
+        let project = tempfile::tempdir().unwrap();
+        write_default(project.path(), &members).unwrap();
+        let manifest = load(project.path()).unwrap();
+        assert_eq!(manifest["profile"], engine["profile"]);
+        assert_eq!(
+            manifest["workspace"]["members"].as_array().unwrap().len(),
+            members.len()
+        );
+    }
+}
+
+#[test]
+fn requires_a_workspace_at_the_project_root() {
+    let project = tempfile::tempdir().unwrap();
+    assert!(
+        load(project.path())
+            .unwrap_err()
+            .contains("read project workspace")
+    );
+    std::fs::write(
+        project.path().join("Cargo.toml"),
+        "[package]\nname = 'probe'\n",
+    )
+    .unwrap();
+    assert!(load(project.path()).unwrap_err().contains("must declare"));
+}
+
+#[test]
+fn custom_profile_inherits_project_values_and_rejects_cycles() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("Cargo.toml"), "[workspace]\n[profile.release]\npanic = 'abort'\n[profile.web-release]\ninherits = 'release'\n[profile.a]\ninherits = 'b'\n[profile.b]\ninherits = 'a'\n").unwrap();
+    assert_eq!(
+        profile_value(project.path(), "web-release", "panic")
+            .unwrap()
+            .unwrap()
+            .as_str(),
+        Some("abort")
+    );
+    assert!(
+        profile_value(project.path(), "a", "panic")
+            .unwrap_err()
+            .contains("cyclic")
+    );
+}
+
+#[path = "cargo_workspace/builds.rs"]
+mod builds;
