@@ -72,9 +72,8 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
 }
 
 #[test]
-fn every_layout_names_a_tool_alike() {
+fn host_layouts_use_host_executable_names() {
     let layouts = [
-        InstallLayout::Bundle(Bundle::macos(PathBuf::from("/A/acacia.app/Contents"))),
         InstallLayout::Bundle(Bundle::prefix(PathBuf::from("/A/tree"))),
         InstallLayout::Flat(PathBuf::from("/A/target/release")),
     ];

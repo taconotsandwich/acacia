@@ -45,16 +45,19 @@ impl Tool {
         Tool::PlayChild,
     ];
 
-    /// The executable's name in every layout.
+    /// The host executable's name in prefix installs and loose build output.
     pub fn file_name(self) -> String {
-        let base = match self {
+        format!("{}{EXE_SUFFIX}", self.base_name())
+    }
+
+    fn base_name(self) -> &'static str {
+        match self {
             Tool::Launcher => "acacia-launcher-app",
             Tool::Editor => "acacia-editor-app",
             Tool::Cli => "acacia",
             Tool::ImportWorker => "acacia-import-worker",
             Tool::PlayChild => "acacia-play-child",
-        };
-        format!("{base}{EXE_SUFFIX}")
+        }
     }
 }
 
@@ -92,10 +95,10 @@ impl Bundle {
         match self.kind {
             BundleKind::MacOs => match tool {
                 Tool::Launcher | Tool::Cli | Tool::ImportWorker => {
-                    self.root.join("MacOS").join(tool.file_name())
+                    self.root.join("MacOS").join(tool.base_name())
                 }
                 Tool::Editor | Tool::PlayChild => {
-                    self.helper_executable_dir().join(tool.file_name())
+                    self.helper_executable_dir().join(tool.base_name())
                 }
             },
             BundleKind::Prefix => self.root.join("bin").join(tool.file_name()),
