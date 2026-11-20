@@ -1,0 +1,30 @@
+[package]
+name    = "acacia-audio-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = []
+wav = []
+# The shared KEMAR HRTF dataset cache in `AudioMemory`; acacia-audio's `hrtf`
+# turns it on.
+hrtf = []
+# The C ABI of these types for the managed bridge, and the helpers the other
+# audio crates' exports share; acacia-audio's `ffi` turns it on.
+ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+glam.workspace      = true
+realfft.workspace   = true
+serde.workspace     = true
+thiserror.workspace = true
+
+[dev-dependencies]
+toml = { workspace = true, features = ["display", "parse"] }
+
+[lints]
+workspace = true

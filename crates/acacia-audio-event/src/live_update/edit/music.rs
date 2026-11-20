@@ -1,0 +1,28 @@
+use serde::{Deserialize, Serialize};
+
+use super::{AudioLiveContext, AudioLiveEditResult};
+use crate::AudioEventId;
+use acacia_audio_core::AudioError;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MusicLiveEdit {
+    PostTrigger {
+        event: AudioEventId,
+        trigger: String,
+    },
+}
+
+impl MusicLiveEdit {
+    pub(super) fn apply(
+        &self,
+        context: &mut AudioLiveContext<'_>,
+    ) -> Result<AudioLiveEditResult, AudioError> {
+        match self {
+            Self::PostTrigger { event, trigger } => {
+                context.events()?.post_trigger(*event, trigger)?;
+            }
+        }
+        Ok(AudioLiveEditResult::Accepted)
+    }
+}

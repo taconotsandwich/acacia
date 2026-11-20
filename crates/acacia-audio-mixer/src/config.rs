@@ -1,0 +1,478 @@
+use crate::backend::AudioBackendInternal;
+
+use crate::mixer::topology::config::GraphLayoutInternal;
+
+use std::collections::HashSet;
+
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+use acacia_app::{
+    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
+};
+use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_binary::{Table, Value};
+use acacia_ecs::Resource;
+use serde::Serialize;
+use serde::de::{DeserializeOwned, Error as _};
+use serde::{Deserialize, Deserializer};
+
+/// Convert decibels to linear gain. 0 dB = 1.0, -inf dB = 0.0.
+pub fn db_to_linear(db: f32) -> f32 {
+    if db <= -80.0 {
+        0.0
+    } else {
+        10.0_f32.powf(db / 20.0)
+    }
+}
+
+#[cfg(feature = "test-support")]
+pub mod mixer;
+#[cfg(not(feature = "test-support"))]
+mod mixer;
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+#[cfg(feature = "test-support")]
+pub mod mixer_schema;
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+#[cfg(not(feature = "test-support"))]
+mod mixer_schema;
+pub mod output;
+#[cfg(feature = "test-support")]
+pub mod output_rows;
+#[cfg(not(feature = "test-support"))]
+mod output_rows;
+pub use output_rows::{HapticBusRow, SecondaryOutputRow};
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+#[cfg(feature = "test-support")]
+pub mod output_schema;
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+#[cfg(not(feature = "test-support"))]
+mod output_schema;
+#[cfg(feature = "test-support")]
+pub mod table;
+#[cfg(not(feature = "test-support"))]
+mod table;
+pub use mixer::{
+    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SendTap,
+    SidechainConfig, VcaConfig,
+};
+use table::AudioConfigTable;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AudioConfig {
+    pub sample_rate: u32,
+    #[serde(default)]
+    pub mix_layout: Option<acacia_audio_core::SpeakerLayout>,
+    pub buffer_size: u32,
+    pub physical_voices: u32,
+    pub virtual_voices: u32,
+    pub command_queue_capacity: usize,
+    pub stream_ring_ms: u32,
+    #[serde(default = "crate::stream::buffers::default_decode_frames")]
+    pub stream_decode_frames: u32,
+    /// Maximum bytes per filesystem read for encoded playback streams.
+    pub stream_read_chunk_bytes: u32,
+    #[serde(default = "crate::stream::buffers::default_refill_percent")]
+    pub stream_refill_percent: u32,
+    #[serde(default = "crate::stream::buffers::default_prebuffer_percent")]
+    pub stream_prebuffer_percent: u32,
+    pub max_stream_voices: u32,
+    pub speed_of_sound: f32,
+    #[serde(default)]
+    pub spatializer: crate::spatial::hrtf::Spatializer,
+    pub buses: Vec<BusConfig>,
+    /// Ids of removed buses, which a bus without an explicit id skips.
+    #[serde(default)]
+    pub retired_buses: Vec<RetiredBusConfig>,
+    #[serde(default)]
+    pub master: MasterConfig,
+    #[serde(default)]
+    pub sends: Vec<SendConfig>,
+    #[serde(default)]
+    pub vcas: Vec<VcaConfig>,
+    /// The game parameters that drive bus state, and the bus levels that feed
+    /// parameters. Loaded into the event system, not the graph.
+    #[serde(default)]
+    pub bus_bindings: crate::AudioBusBindings,
+    /// The concurrency groups events and voices join. Scripts may still set up
+    /// others at runtime.
+    #[serde(default)]
+    pub concurrency: Vec<ConcurrencyGroupConfig>,
+    /// The `AudioDeviceInfo::id` of the output to open; `None` opens the
+    /// selected backend's default. Browser selection requires `setSinkId` support.
+    #[serde(default)]
+    pub output_device: Option<String>,
+    /// Explicit output host. Otherwise inferred from the device id or platform default.
+    #[serde(default)]
+    pub output_backend: Option<crate::AudioBackend>,
+    /// Optional backend to try after the selected output and its host default fail.
+    /// None keeps startup and recovery on the selected backend.
+    #[serde(default)]
+    pub output_fallback_backend: Option<crate::AudioBackend>,
+    #[serde(default)]
+    pub output_mode: crate::AudioOutputMode,
+    /// Rows the audio editor authors, which the engine checks and loading does not.
+    #[serde(default)]
+    pub secondary_outputs: Vec<SecondaryOutputRow>,
+    /// The highest order a soundfield decodes at. One above it plays as this
+    /// order; one below it keeps its own.
+    #[serde(default)]
+    pub ambisonic_order: crate::AmbisonicOrder,
+    /// A list, as the settings route takes elements out and not records.
+    #[serde(default)]
+    pub audio_objects: Vec<crate::AudioObjectConfig>,
+    #[serde(default)]
+    pub haptic_buses: Vec<HapticBusRow>,
+}
+
+impl Default for AudioConfig {
+    fn default() -> Self {
+        Self {
+            sample_rate: 48000,
+            mix_layout: None,
+            buffer_size: 512,
+            physical_voices: 64,
+            virtual_voices: 512,
+            command_queue_capacity: 4096,
+            stream_ring_ms: 1500,
+            stream_decode_frames: crate::stream::buffers::default_decode_frames(),
+            stream_read_chunk_bytes: crate::stream::buffers::default_read_chunk_bytes(),
+            stream_refill_percent: crate::stream::buffers::default_refill_percent(),
+            stream_prebuffer_percent: crate::stream::buffers::default_prebuffer_percent(),
+            max_stream_voices: 16,
+            speed_of_sound: 343.0,
+            spatializer: Default::default(),
+            retired_buses: Vec::new(),
+            master: MasterConfig::default(),
+            sends: Vec::new(),
+            vcas: Vec::new(),
+            bus_bindings: Default::default(),
+            concurrency: Vec::new(),
+            output_device: None,
+            output_backend: None,
+            output_fallback_backend: None,
+            output_mode: crate::AudioOutputMode::Realtime,
+            secondary_outputs: Vec::new(),
+            ambisonic_order: Default::default(),
+            audio_objects: Vec::new(),
+            haptic_buses: Vec::new(),
+            buses: vec![
+                BusConfig {
+                    name: "Music".into(),
+                    volume_db: 0.0,
+                    ..BusConfig::default()
+                },
+                BusConfig {
+                    name: "SFX".into(),
+                    volume_db: 0.0,
+                    ..BusConfig::default()
+                },
+                BusConfig {
+                    name: "Voice".into(),
+                    volume_db: 0.0,
+                    ..BusConfig::default()
+                },
+                BusConfig {
+                    name: "UI".into(),
+                    volume_db: 0.0,
+                    ..BusConfig::default()
+                },
+            ],
+        }
+    }
+}
+test_access! {
+
+fn deserialize_finite_float<'de, D>(deserializer: D) -> Result<f32, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = Value::deserialize(deserializer)?;
+    let Value::Float(raw) = value else {
+        return Err(D::Error::custom("expected a float"));
+    };
+    let converted = raw as f32;
+    if converted.is_finite() {
+        Ok(converted)
+    } else {
+        Err(D::Error::custom(format!(
+            "{raw} is outside the finite f32 range"
+        )))
+    }
+}
+}
+
+test_access! {
+
+/// The editor writes an empty string for a cleared field; it means the
+/// host default, as an absent field does.
+fn deserialize_device_id<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let device = Option::<String>::deserialize(deserializer)?;
+    Ok(device.filter(|id| !id.trim().is_empty()))
+}
+}
+
+fn output_row<T: DeserializeOwned + Default>(table: &Table, key: &str) -> Result<T, SettingsError> {
+    table.get(key).map_or(Ok(T::default()), |value| {
+        acacia_binary::from_value(value.clone()).map_err(|error| SettingsError::InvalidValue {
+            field: key.to_string(),
+            message: error.to_string(),
+        })
+    })
+}
+
+/// A row at its default stays out of the table, as it does out of the file.
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+fn insert_output_row<T: Serialize + Default + PartialEq>(
+    table: &mut Table,
+    key: &str,
+    row: &T,
+) -> Result<(), SettingsError> {
+    if *row != T::default() {
+        table.insert(key.to_string(), acacia_binary::to_value(row)?);
+    }
+    Ok(())
+}
+
+impl AudioConfig {}
+
+fn validate_concurrency(groups: &[ConcurrencyGroupConfig]) -> Result<(), SettingsError> {
+    if groups.len() > crate::event::MAX_CONCURRENCY_GROUPS {
+        return Err(SettingsError::InvalidValue {
+            field: "concurrency".into(),
+            message: format!(
+                "at most {} concurrency groups are supported",
+                crate::event::MAX_CONCURRENCY_GROUPS
+            ),
+        });
+    }
+    let mut names = HashSet::with_capacity(groups.len());
+    for (index, group) in groups.iter().enumerate() {
+        let invalid = |message: String| SettingsError::InvalidValue {
+            field: format!("concurrency[{index}]"),
+            message,
+        };
+        crate::event::validate_group(&group.name, group.settings)
+            .map_err(|error| invalid(error.to_string()))?;
+        if !names.insert(group.name.as_str()) {
+            return Err(invalid(format!("duplicate group '{}'", group.name)));
+        }
+    }
+    Ok(())
+}
+
+fn validate_hdr(
+    window: &Option<crate::HdrConfig>,
+    field: impl FnOnce() -> String,
+) -> Result<(), SettingsError> {
+    window
+        .as_ref()
+        .map_or(Ok(()), crate::HdrConfig::validate)
+        .map_err(|error| SettingsError::InvalidValue {
+            field: field(),
+            message: error.to_string(),
+        })
+}
+
+impl Resource for AudioConfig {}
+
+impl SettingsProvider for AudioConfig {
+    const KEY: &'static str = "audio_mixer";
+
+    fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
+        let mut config = acacia_binary::from_value::<AudioConfigTable>(Value::Table(table.clone()))
+            .map(Self::from)
+            .map_err(|error| SettingsError::InvalidValue {
+                field: Self::KEY.to_string(),
+                message: error.to_string(),
+            })?;
+        config.secondary_outputs = output_row(table, "secondary_outputs")?;
+        config.ambisonic_order = output_row(table, "ambisonic_order")?;
+        config.audio_objects = output_row(table, "audio_objects")?;
+        config.haptic_buses = output_row(table, "haptic_buses")?;
+        config.validate()?;
+        Ok(config)
+    }
+
+    fn prepare_apply(
+        self,
+        _world: &acacia_ecs::World,
+    ) -> Result<PreparedSettingsApply, SettingsError> {
+        self.validate()?;
+        Ok(Box::new(move |world| {
+            runtime_apply::apply(world, &self);
+            world.insert_resource(self);
+        }))
+    }
+}
+
+#[cfg(any(feature = "authoring", test, feature = "test-support"))]
+impl AuthoringSettingsProvider for AudioConfig {
+    const DISPLAY_NAME: &'static str = "Audio Mixer";
+
+    fn to_value_table(&self) -> Result<Table, SettingsError> {
+        self.validate()?;
+        let Value::Table(mut table) = acacia_binary::to_value(AudioConfigTable::from(self))? else {
+            unreachable!("a serialized config struct is always a table")
+        };
+        insert_output_row(&mut table, "secondary_outputs", &self.secondary_outputs)?;
+        insert_output_row(&mut table, "ambisonic_order", &self.ambisonic_order)?;
+        insert_output_row(&mut table, "audio_objects", &self.audio_objects)?;
+        insert_output_row(&mut table, "haptic_buses", &self.haptic_buses)?;
+        Ok(table)
+    }
+
+    fn has_companion() -> bool {
+        true
+    }
+
+    fn schema() -> SettingsSchema {
+        SettingsSchema {
+            sections: vec![
+                SettingsSection {
+                    title: "Output".to_string(),
+                    fields: vec![
+                        SettingsFieldDef {
+                            key: "sample_rate".to_string(),
+                            label: "Sample Rate".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some(
+                                "Audio output sample rate in Hz; takes effect when the output restarts"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "buffer_size".to_string(),
+                            label: "Buffer Size".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some(
+                                "Requested audio callback size in frames; the device may clamp it; takes effect when the output restarts"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "command_queue_capacity".to_string(),
+                            label: "Command Queue Capacity".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some(
+                                "Maximum pending game-thread audio commands; takes effect when the output restarts"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "output_device".to_string(),
+                            label: "Output Device".to_string(),
+                            field_type: SettingsFieldType::String,
+                            tooltip: Some(
+                                "Device id from the audio device list; empty for the host default"
+                                    .to_string(),
+                            ),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "output_backend".into(),
+                            label: "Output Backend".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("Output host; absent selects the device backend or platform default".into()),
+                            range: None,
+                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
+                        },
+                        SettingsFieldDef {
+                            key: "output_fallback_backend".into(),
+                            label: "Fallback Output Backend".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("Optional backend used when the selected output cannot open or recover".into()),
+                            range: None,
+                            variants: Some(crate::AudioBackend::ALL.iter().map(|backend| backend.id().into()).collect()),
+                        },
+                        SettingsFieldDef {
+                            key: "output_mode".into(),
+                            label: "Output Mode".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some("Realtime device playback or application-driven manual rendering".into()),
+                            range: None,
+                            variants: Some(vec!["realtime".into(), "manual".into()]),
+                        },
+                    ],
+                },
+                SettingsSection {
+                    title: "Voices".to_string(),
+                    fields: vec![
+                        SettingsFieldDef {
+                            key: "stream_ring_ms".into(),
+                            label: "Stream Buffer (ms)".into(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Per-stream PCM buffering budget in milliseconds".into()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "max_stream_voices".into(),
+                            label: "Streaming Voices".into(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum simultaneous clip streams".into()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "physical_voices".to_string(),
+                            label: "Physical Voices".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum simultaneously audible voices".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "virtual_voices".to_string(),
+                            label: "Virtual Voices".to_string(),
+                            field_type: SettingsFieldType::Int,
+                            tooltip: Some("Maximum tracked virtual voices".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "speed_of_sound".to_string(),
+                            label: "Speed of Sound".to_string(),
+                            field_type: SettingsFieldType::Float,
+                            tooltip: Some("Speed of sound in m/s for 3D audio".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "spatializer".into(),
+                            label: "Spatial Renderer".into(),
+                            field_type: SettingsFieldType::Enum,
+                            tooltip: Some(
+                                "Hrtf uses measured MIT KEMAR responses for headphones".into(),
+                            ),
+                            range: None,
+                            variants: Some(if cfg!(feature = "hrtf") {
+                                vec!["Panning".into(), "Hrtf".into()]
+                            } else {
+                                vec!["Panning".into()]
+                            }),
+                        },
+                    ],
+                },
+                output_schema::section(),
+                mixer_schema::section(),
+            ],
+        }
+    }
+}
+
+mod runtime_apply;
+pub use runtime_apply::register as register_runtime_apply;
+
+mod internal;
+pub use internal::*;
+
+pub use runtime_apply::register_event as register_event_apply;

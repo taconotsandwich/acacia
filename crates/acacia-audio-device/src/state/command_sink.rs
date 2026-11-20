@@ -1,0 +1,85 @@
+use super::*;
+pub(crate) use acacia_audio_mixer::state::command_sink::CommandSink;
+impl AudioState {
+    test_access! {
+
+        pub(crate) fn command_sink(&self) -> CommandSink {
+            CommandSink {
+                sender: self.command_tx.clone(),
+                diagnostics: self.diagnostics.clone(),
+                runtime: self.runtime_control.as_ref().map(|control| {
+                    acacia_audio_mixer::state::command_sink::RuntimeCommandControl {
+                        generation: Arc::clone(&control.generation),
+                        keepalive: control.0.clone(),
+                    }
+                }),
+                generation: self.runtime_generation,
+                clock: Arc::clone(&self.clock),
+                memory: self.memory(),
+                capture: Arc::clone(&self.command_capture),
+            }
+        }
+    }
+
+    pub(crate) fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {
+        self.runtime_control
+            .as_ref()
+            .and_then(AudioRuntimeControl::render_resources)
+    }
+}
+impl acacia_audio_mixer::ports::ScheduleHost for AudioState {
+    fn clock_handle(&self) -> Arc<DspClock> {
+        self.clock_handle()
+    }
+    fn command_sink(&self) -> CommandSink {
+        self.command_sink()
+    }
+    fn schedule_generation(&self) -> u64 {
+        AudioStateInternal::schedule_generation(self)
+    }
+}
+
+#[allow(clippy::result_large_err)]
+pub(super) fn send_command(
+    sender: &AudioCommandSender,
+    diagnostics: &AudioDiagnostics,
+    runtime: Option<&AudioRuntimeControl>,
+    generation: u64,
+    clock: &DspClock,
+    capture: &acacia_audio_mixer::command_capture::CaptureSlot,
+    command: AudioCommand,
+) -> Result<(), AudioCommand> {
+    acacia_audio_mixer::state::command_sink::send_command(
+        sender,
+        diagnostics,
+        runtime.map(|control| control.generation.as_ref()),
+        generation,
+        clock,
+        capture,
+        command,
+    )
+}
+#[allow(clippy::result_large_err)]
+pub(super) fn send_uncaptured(
+    sender: &AudioCommandSender,
+    runtime: Option<&AudioRuntimeControl>,
+    generation: u64,
+    command: AudioCommand,
+) -> Result<(), AudioCommand> {
+    acacia_audio_mixer::state::command_sink::send_uncaptured(
+        sender,
+        runtime.map(|control| control.generation.as_ref()),
+        generation,
+        command,
+    )
+}
+
+pub trait AudioStateInternal: Sized {
+    fn schedule_generation(&self) -> u64;
+}
+
+impl AudioStateInternal for AudioState {
+    fn schedule_generation(&self) -> u64 {
+        self.runtime_generation
+    }
+}

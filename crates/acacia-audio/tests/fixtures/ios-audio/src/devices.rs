@@ -7,8 +7,7 @@ use objc2_avf_audio::{
 use objc2_foundation::NSNotificationCenter;
 
 // Exercise the actual notification owner inside a packaged iOS process.
-#[path = "../../../../src/devices/ios.rs"]
-mod notifications;
+use acacia_audio_device::devices::ios as notifications;
 
 fn post(index: usize) {
     // SAFETY: the framework owns these constants and the shared audio session.

@@ -1,0 +1,149 @@
+use acacia_scripting_core::abi::{self, ArgError, In, Out};
+use acacia_scripting_core::error_buffer::report;
+use acacia_scripting_core::ffi::access::read_resource;
+use acacia_scripting_core::{FfiAudioListener, StatusCode};
+
+use super::{status_from_audio_error, value::invalid, voice::with_audio_state_mut};
+use crate::{AudioListener, AudioState, ListenerBlend, ListenerSelection};
+use acacia_audio_core::{AudioError, VoiceId};
+
+const EMPTY: FfiAudioListener = FfiAudioListener {
+    position_x: 0.0,
+    position_y: 0.0,
+    position_z: 0.0,
+    forward_x: 0.0,
+    forward_y: 0.0,
+    forward_z: 0.0,
+    up_x: 0.0,
+    up_y: 0.0,
+    up_z: 0.0,
+    velocity_x: 0.0,
+    velocity_y: 0.0,
+    velocity_z: 0.0,
+    volume: 0.0,
+    weight: 0.0,
+    enabled: 0,
+};
+
+pub fn selection(mask: u8, blend: u8) -> Result<ListenerSelection, AudioError> {
+    Ok(ListenerSelection {
+        mask,
+        blend: match blend {
+            0 => ListenerBlend::Nearest,
+            1 => ListenerBlend::Weighted,
+            _ => {
+                return Err(AudioError::InvalidParameter {
+                    name: "listener blend",
+                    reason: "must be nearest (0) or weighted (1)",
+                });
+            }
+        },
+    })
+}
+
+/// Sets listener slot `index`; a null `listener` removes it.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_set_listener(
+    index: u32,
+    listener: In<'_, FfiAudioListener>,
+) -> StatusCode {
+    with_audio_state_mut(|audio| {
+        let listener = listener.copied().map(AudioListener::try_from).transpose()?;
+        audio.set_listener(index as usize, listener)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_get_listener(
+    index: u32,
+    listener: Out<'_, FfiAudioListener>,
+    present: Out<'_, u8>,
+) -> StatusCode {
+    if listener.is_null() {
+        return report("listener", ArgError::Null { len: None });
+    }
+    if present.is_null() {
+        return report("present", ArgError::Null { len: None });
+    }
+    match read_resource::<AudioState, _>(|audio| audio.listener(index as usize))
+        .and_then(|result| result.map_err(status_from_audio_error))
+    {
+        Ok(result) => {
+            listener.write(result.map_or(EMPTY, FfiAudioListener::from));
+            present.write(u8::from(result.is_some()));
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+/// # Safety
+///
+/// `listeners` is null or points to `count` writable listener slots.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_audio_get_listeners(
+    listeners: *mut FfiAudioListener,
+    count: u32,
+    present: Out<'_, u8>,
+) -> StatusCode {
+    // SAFETY: the caller's contract makes `listeners` `count` writable slots
+    // that nothing else touches during this call.
+    let slots = match unsafe { abi::out_slice(listeners, count) } {
+        Ok(slots) => slots,
+        Err(err) => return report("listeners", err),
+    };
+    if present.is_null() {
+        return report("present", ArgError::Null { len: None });
+    }
+    if slots.len() != crate::MAX_LISTENERS {
+        return invalid("listener snapshot requires eight values");
+    }
+    match read_resource::<AudioState, _>(AudioState::listeners) {
+        Ok(snapshot) => {
+            let mut mask = 0;
+            for (index, slot) in slots.iter_mut().enumerate() {
+                let listener = snapshot.get(index).copied();
+                if listener.is_some() {
+                    mask |= 1 << index;
+                }
+                slot.write(listener.map_or(EMPTY, FfiAudioListener::from));
+            }
+            present.write(mask);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: u8) -> StatusCode {
+    with_audio_state_mut(|audio| audio.set_voice_listeners(VoiceId(voice), selection(mask, blend)?))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_voice_get_listeners(
+    voice: u32,
+    mask: Out<'_, u8>,
+    blend: Out<'_, u8>,
+) -> StatusCode {
+    if mask.is_null() {
+        return report("mask", ArgError::Null { len: None });
+    }
+    if blend.is_null() {
+        return report("blend", ArgError::Null { len: None });
+    }
+    match read_resource::<AudioState, _>(|audio| audio.voice_listeners(VoiceId(voice)))
+        .and_then(|result| result.map_err(status_from_audio_error))
+    {
+        Ok(selection) => {
+            mask.write(selection.mask);
+            blend.write(selection.blend as u8);
+            StatusCode::Ok
+        }
+        Err(status) => status,
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/ffi_listeners.rs"]
+pub(crate) mod tests;

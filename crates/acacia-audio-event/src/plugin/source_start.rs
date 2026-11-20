@@ -1,0 +1,220 @@
+use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_device::state::source_pose::AudioStateInternal as _;
+use acacia_audio_device::state::source_tracking::AudioStateInternal as _;
+use acacia_audio_dsp::AttenuationModelInternal;
+use std::collections::HashSet;
+
+use acacia_app::App;
+use acacia_core::Entity;
+use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
+use acacia_loader::{AssetServer, HandleState};
+
+#[cfg(feature = "dimension-2d")]
+use crate::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use crate::AudioSource3D;
+use crate::{
+    Attenuation, AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState, Placement,
+    PlayOptions,
+};
+use acacia_audio_core::{AudioClip, AudioError};
+
+#[derive(Default)]
+struct SourceStarts {
+    seen: HashSet<AudioSourceKey>,
+    finished: HashSet<AudioSourceKey>,
+}
+impl acacia_ecs::Resource for SourceStarts {}
+
+pub(super) fn install(app: &mut App) {
+    app.add_resource(SourceStarts::default());
+    app.add_system(Phase::LateUpdate, reset_added);
+    app.add_system(Phase::LateUpdate, start_sources);
+}
+
+fn reset_added(
+    #[cfg(feature = "dimension-3d")] sources_3d: Query<'_, Entity, Active, Added<AudioSource3D>>,
+    #[cfg(feature = "dimension-2d")] sources_2d: Query<'_, Entity, Active, Added<AudioSource2D>>,
+    mut starts: ResMut<'_, SourceStarts>,
+) {
+    #[cfg(feature = "dimension-3d")]
+    for entity in sources_3d.iter() {
+        starts.finished.remove(&AudioSourceKey {
+            entity,
+            domain: AudioSourceDomain::Source3D,
+        });
+    }
+    #[cfg(feature = "dimension-2d")]
+    for entity in sources_2d.iter() {
+        starts.finished.remove(&AudioSourceKey {
+            entity,
+            domain: AudioSourceDomain::Source2D,
+        });
+    }
+}
+
+fn start_sources(
+    #[cfg(feature = "dimension-3d")] mut sources_3d: Query<
+        '_,
+        (
+            Entity,
+            &'static mut AudioSource3D,
+            Option<&'static acacia_ecs::GlobalTransform3D>,
+        ),
+        Active,
+    >,
+    #[cfg(feature = "dimension-2d")] mut sources_2d: Query<
+        '_,
+        (
+            Entity,
+            &'static mut AudioSource2D,
+            Option<&'static acacia_ecs::GlobalTransform2D>,
+        ),
+        Active,
+    >,
+    state: Option<ResMut<'_, AudioState>>,
+    server: Option<Res<'_, AssetServer>>,
+    mut starts: ResMut<'_, SourceStarts>,
+) {
+    let Some(mut state) = state else { return };
+    starts.seen.clear();
+    #[cfg(feature = "dimension-3d")]
+    for (entity, source, transform) in sources_3d.iter_mut() {
+        update_source(
+            &mut state,
+            server.as_deref(),
+            &mut starts,
+            AudioSourceKey {
+                entity,
+                domain: AudioSourceDomain::Source3D,
+            },
+            &mut source.settings,
+            transform.map(|transform| (transform.position, transform.rotation)),
+        );
+    }
+    #[cfg(feature = "dimension-2d")]
+    for (entity, source, transform) in sources_2d.iter_mut() {
+        update_source(
+            &mut state,
+            server.as_deref(),
+            &mut starts,
+            AudioSourceKey {
+                entity,
+                domain: AudioSourceDomain::Source2D,
+            },
+            &mut source.settings,
+            transform.map(|transform| {
+                (
+                    transform.position.extend(0.0),
+                    glam::Quat::from_rotation_z(transform.rotation),
+                )
+            }),
+        );
+    }
+    let starts = &mut *starts;
+    starts.finished.retain(|key| starts.seen.contains(key));
+}
+
+fn update_source(
+    state: &mut AudioState,
+    server: Option<&AssetServer>,
+    starts: &mut SourceStarts,
+    key: AudioSourceKey,
+    source: &mut AudioSourceSettings,
+    pose: Option<(glam::Vec3, glam::Quat)>,
+) {
+    starts.seen.insert(key);
+    if let Some((position, rotation)) = pose
+        && state.observe_source_pose(key, position, rotation).is_err()
+    {
+        return;
+    }
+    // Authored components carry an ID-only handle. Resolve it through the same
+    // server used by explicit playback, retaining the handle while loading.
+    if let Some(id) = source
+        .sound_id
+        .or_else(|| source.sound.as_ref().map(|sound| sound.id()))
+        && source
+            .sound
+            .as_ref()
+            .is_none_or(|sound| sound.id() != id || sound.state() == HandleState::NotLoaded)
+        && let Some(server) = server
+    {
+        source.sound = Some(server.load::<AudioClip>(id));
+    }
+    if !source.play_on_start || starts.finished.contains(&key) {
+        return;
+    }
+    let Some(clip) = source.sound.as_ref().and_then(|sound| sound.get()) else {
+        return;
+    };
+    if !stop_previous_voices(state, key, source) {
+        return;
+    }
+    let placement = match key.domain {
+        #[cfg(feature = "dimension-3d")]
+        AudioSourceDomain::Source3D => Some(Placement::Attached3D(key.entity)),
+        #[cfg(feature = "dimension-2d")]
+        AudioSourceDomain::Source2D => Some(Placement::Attached2D(key.entity)),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    };
+    let result = (|| {
+        let _attenuation_storage = state.memory().reserve(
+            acacia_audio_core::AudioMemoryCategory::Dsp,
+            source.attenuation_model.copy_storage_bytes() as u64,
+        )?;
+        let options = PlayOptions {
+            listeners: source.listeners,
+            bus: source.bus,
+            volume: source.volume,
+            playback_rate: source.playback_rate,
+            time_stretch: source.time_stretch,
+            pan: source.pan,
+            looping: source.loop_enabled,
+            attenuation: Some(Attenuation {
+                min_distance: source.min_distance,
+                max_distance: source.max_distance,
+                model: source.attenuation_model.clone(),
+            }),
+            cone: source.cone,
+            occlusion: source.occlusion,
+            placement,
+            ..PlayOptions::default()
+        };
+        state.play(&clip, &options)
+    })();
+    match result {
+        Ok(voice) => {
+            source.instances.push(voice);
+            starts.finished.insert(key);
+        }
+        Err(AudioError::CommandQueueFull | AudioError::NoVoiceSlot) => {}
+        Err(error) => {
+            eprintln!(
+                "warning: audio source {:?} could not start: {error}",
+                key.entity
+            );
+            starts.finished.insert(key);
+        }
+    }
+}
+
+fn stop_previous_voices(
+    state: &mut AudioState,
+    key: AudioSourceKey,
+    source: &mut AudioSourceSettings,
+) -> bool {
+    let finished = state.stop_source_voices(key);
+    source.instances.retain(|voice| {
+        state
+            .tracked_audio_sources
+            .get(&key)
+            .is_some_and(|voices| voices.contains(voice))
+    });
+    finished
+}
+
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "../tests/plugin/source_start.rs"]
+mod tests;

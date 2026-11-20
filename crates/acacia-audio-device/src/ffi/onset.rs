@@ -1,0 +1,166 @@
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, StatusCode};
+
+#[cfg(feature = "analysis")]
+use super::mixer;
+use super::{FFI_ERROR_BOOL, value};
+
+#[cfg(not(feature = "analysis"))]
+fn disabled() -> StatusCode {
+    value::invalid("onset detection requires the audio_analysis build feature")
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_start_onset(
+    bus: u32,
+    window_size: u32,
+    hop_size: u32,
+    sensitivity: f32,
+    history_ms: f32,
+    min_interval_ms: f32,
+    silence_db: f32,
+    event_capacity: u32,
+) -> StatusCode {
+    #[cfg(feature = "analysis")]
+    {
+        mixer::mutate(|mixer| {
+            mixer.start_onset(
+                acacia_audio_core::BusId(bus),
+                &crate::OnsetOptions {
+                    window_size: window_size as usize,
+                    hop_size: hop_size as usize,
+                    sensitivity,
+                    history_ms,
+                    min_interval_ms,
+                    silence_db,
+                    event_capacity: event_capacity as usize,
+                },
+            )
+        })
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = (
+            bus,
+            window_size,
+            hop_size,
+            sensitivity,
+            history_ms,
+            min_interval_ms,
+            silence_db,
+            event_capacity,
+        );
+        disabled()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_stop_onset(bus: u32) -> StatusCode {
+    #[cfg(feature = "analysis")]
+    {
+        mixer::mutate(|mixer| mixer.stop_onset(acacia_audio_core::BusId(bus)))
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = bus;
+        disabled()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
+    #[cfg(feature = "analysis")]
+    {
+        mixer::read(|mixer| mixer.reset_onset(acacia_audio_core::BusId(bus)))
+            .err()
+            .unwrap_or(StatusCode::Ok)
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = bus;
+        disabled()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
+    #[cfg(feature = "analysis")]
+    {
+        mixer::read(|mixer| Ok(u8::from(mixer.onset_running(acacia_audio_core::BusId(bus)))))
+            .unwrap_or(FFI_ERROR_BOOL)
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = bus;
+        disabled();
+        FFI_ERROR_BOOL
+    }
+}
+
+/// Returns 1 with a snapshot, 0 before publication or without a tap, -1 on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_get_onset(
+    bus: u32,
+    out: Out<'_, FfiAudioOnsetSnapshot>,
+) -> i32 {
+    let Ok(out) = value::output(out) else {
+        return -1;
+    };
+    #[cfg(feature = "analysis")]
+    {
+        let result = mixer::read(|mixer| {
+            Ok(mixer
+                .onset(acacia_audio_core::BusId(bus))
+                .map(|snapshot| FfiAudioOnsetSnapshot {
+                    flux: snapshot.flux,
+                    threshold: snapshot.threshold,
+                    rms: snapshot.rms,
+                    sample_rate: snapshot.sample_rate,
+                    dsp_sample: snapshot.dsp_sample,
+                    sequence: snapshot.sequence,
+                    onset_count: snapshot.onset_count,
+                    last_onset_sample: snapshot.last_onset_sample,
+                    dropped_events: snapshot.dropped_events,
+                }))
+        });
+        value::write_optional(out, result)
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = (bus, out);
+        disabled();
+        -1
+    }
+}
+
+/// Consume one queued event: 1 when written, 0 when empty, -1 on error. A
+/// null `out` is rejected without consuming.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_poll_onset(bus: u32, out: Out<'_, FfiAudioOnsetEvent>) -> i32 {
+    let Ok(out) = value::output(out) else {
+        return -1;
+    };
+    #[cfg(feature = "analysis")]
+    {
+        let result = mixer::read(|mixer| {
+            Ok(mixer
+                .poll_onset(acacia_audio_core::BusId(bus))
+                .map(|event| FfiAudioOnsetEvent {
+                    dsp_sample: event.dsp_sample,
+                    strength: event.strength,
+                    sample_rate: event.sample_rate,
+                }))
+        });
+        value::write_optional(out, result)
+    }
+    #[cfg(not(feature = "analysis"))]
+    {
+        let _ = (bus, out);
+        disabled();
+        -1
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/ffi_onset.rs"]
+pub(crate) mod tests;

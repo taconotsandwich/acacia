@@ -1,0 +1,593 @@
+use crate::event::{ParameterDefinition, ParameterFlags, ParameterKind, Timeline};
+use crate::*;
+use acacia_core::AssetId;
+use acacia_loader::Handle;
+use std::{collections::HashMap, sync::Arc};
+
+#[path = "runtime/banks.rs"]
+mod banks;
+
+#[path = "runtime/commands.rs"]
+mod commands;
+#[path = "runtime/concurrency.rs"]
+mod concurrency;
+#[path = "runtime/container.rs"]
+mod container;
+#[path = "runtime/ducking.rs"]
+mod ducking;
+#[path = "runtime/effects.rs"]
+mod effects;
+#[path = "runtime/every_instrument.rs"]
+mod every_instrument;
+#[cfg(feature = "ffi")]
+#[path = "runtime/ffi_notices.rs"]
+mod ffi_notices;
+#[path = "runtime/language.rs"]
+mod language;
+#[path = "runtime/layer_seek.rs"]
+mod layer_seek;
+#[path = "runtime/layer_stream_seek.rs"]
+mod layer_stream_seek;
+#[path = "runtime/layers.rs"]
+mod layers;
+#[path = "runtime/listeners.rs"]
+mod listeners;
+#[path = "runtime/loop_progress.rs"]
+mod loop_progress;
+#[path = "runtime/modulation.rs"]
+mod modulation;
+#[path = "runtime/music.rs"]
+mod music;
+#[path = "runtime/musical_starts.rs"]
+mod musical_starts;
+#[path = "runtime/nested.rs"]
+mod nested;
+#[path = "../parity.rs"]
+mod parity;
+#[path = "runtime/registered_effects.rs"]
+mod registered_effects;
+#[path = "runtime/routing.rs"]
+mod routing;
+#[path = "runtime/snapshots.rs"]
+mod snapshots;
+#[path = "runtime/time_stretch.rs"]
+mod time_stretch;
+#[path = "runtime/timeline_actions.rs"]
+mod timeline_actions;
+#[path = "runtime/timing.rs"]
+mod timing;
+#[path = "runtime/transition_schedule.rs"]
+mod transition_schedule;
+#[path = "runtime/transitions.rs"]
+mod transitions;
+#[path = "runtime/transposition_mapping.rs"]
+mod transposition_mapping;
+
+struct Harness {
+    events: AudioEvents,
+    audio: AudioState,
+    mixer: AudioMixer,
+    engine: MixerEngine,
+    beat: BeatClock,
+    receiver: crossbeam_channel::Receiver<AudioCommand>,
+    clips: HashMap<String, Handle<AudioClip>>,
+    definitions: HashMap<String, Handle<AudioEventDefinition>>,
+    snapshots: HashMap<String, Handle<SnapshotData>>,
+}
+
+impl Harness {
+    fn new(queue_capacity: usize) -> Self {
+        Self::with_config(AudioConfig::default(), queue_capacity)
+    }
+    fn with_config(config: AudioConfig, queue_capacity: usize) -> Self {
+        let (sender, receiver) = crossbeam_channel::bounded(queue_capacity);
+        let audio = AudioState::new(sender, &config);
+        let mixer = AudioMixer::new(&audio, &config).unwrap();
+        let mut engine = MixerEngine::new_from_config(&config);
+        engine.clock = audio.clock_handle();
+        let beat = BeatClock::new(engine.clock_handle());
+        let events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
+        Self {
+            events,
+            audio,
+            mixer,
+            engine,
+            beat,
+            receiver,
+            clips: HashMap::new(),
+            definitions: HashMap::new(),
+            snapshots: HashMap::new(),
+        }
+    }
+    fn clip(&mut self, path: &str, frames: usize) {
+        let handle = Handle::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(AudioClip::buffered(
+            vec![0.5; frames].into(),
+            48_000,
+            1,
+            frames as u64,
+            frames as f64 / 48_000.0,
+        ));
+        self.clips.insert(path.into(), handle);
+    }
+    fn tick(&mut self) {
+        self.events.update(
+            &mut self.audio,
+            &mut self.mixer,
+            &mut self.beat,
+            |path| {
+                self.clips
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+            |path| {
+                self.definitions
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+            |path| {
+                self.snapshots
+                    .get(path)
+                    .cloned()
+                    .ok_or_else(|| AudioError::InvalidEvent(path.into()))
+            },
+        );
+    }
+    fn render(&mut self, frames: usize) -> Vec<f32> {
+        while let Ok(command) = self.receiver.try_recv() {
+            self.engine.apply_command(command).unwrap();
+        }
+        let mut output = vec![0.0; frames * 2];
+        self.engine.render(&mut output, frames, 2, 48_000);
+        self.engine.advance_clock(frames as u64);
+        self.engine.drain_reclaims();
+        output
+    }
+}
+
+fn definition(instrument: Instrument) -> AudioEventDefinition {
+    AudioEventDefinition {
+        listeners: None,
+        time_stretch: Default::default(),
+        concurrency: Vec::new(),
+        effects: Vec::new(),
+        sends: Vec::new(),
+        modulators: Vec::new(),
+        spatializer: None,
+        name: "test".into(),
+        bus: "Master".into(),
+        priority: 128,
+        max_instances: 4,
+        stealing: StealingMode::Oldest,
+        instrument,
+        parameters: Vec::new(),
+        automation: Vec::new(),
+        timeline: Timeline::default(),
+        fade_in: Fade::NONE,
+        fade_out: Fade::NONE,
+    }
+}
+
+#[test]
+fn completion_emits_markers_only_through_the_audible_end_and_releases() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 480);
+    let mut definition = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    definition.timeline.markers = vec![
+        Marker {
+            name: "start".into(),
+            position_seconds: 0.0,
+        },
+        Marker {
+            name: "middle".into(),
+            position_seconds: 0.005,
+        },
+        Marker {
+            name: "beyond-end".into(),
+            position_seconds: 0.5,
+        },
+    ];
+    let id = h.events.create(Arc::new(definition)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.events.release(id).unwrap();
+    h.render(48_000);
+    h.tick();
+    assert!(h.events.instance(id).is_none());
+    let notices: Vec<_> = h.events.drain_notices().collect();
+    assert!(notices.contains(&AudioNotice::Marker {
+        event: id,
+        marker: 0,
+        dsp_sample: 0
+    }));
+    assert!(notices.contains(&AudioNotice::Marker {
+        event: id,
+        marker: 1,
+        dsp_sample: 240
+    }));
+    assert!(
+        !notices
+            .iter()
+            .any(|notice| matches!(notice, AudioNotice::Marker { marker: 2, .. }))
+    );
+    assert_eq!(
+        notices
+            .iter()
+            .filter(|notice| **notice == AudioNotice::EventStopped { event: id })
+            .count(),
+        1
+    );
+    let mut managed = Vec::new();
+    while let Some(notice) = h.events.poll_managed_notice() {
+        managed.push(notice);
+    }
+    assert_eq!(notices, managed);
+}
+
+#[test]
+fn quantized_event_waits_until_the_beat_sample() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 480);
+    h.engine.advance_clock(100);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Single {
+            clip: "tone".into(),
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::NextBeat).unwrap();
+    h.tick();
+    let output = h.render(24_010);
+    assert!(output[..23_900 * 2].iter().all(|sample| *sample == 0.0));
+    assert!(output[23_900 * 2..].iter().any(|sample| *sample > 0.0));
+}
+
+#[test]
+fn programmer_requests_once_then_plays_the_supplied_clip() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 480);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Programmer {
+            name: "dialogue".into(),
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.tick();
+    assert_eq!(
+        h.events
+            .drain_notices()
+            .filter(|notice| matches!(notice, AudioNotice::ProgrammerRequest { .. }))
+            .count(),
+        1
+    );
+    let clip = h.clips["tone"].get().unwrap();
+    h.events.set_programmer_clip(id, &clip).unwrap();
+    h.tick();
+    assert!(h.render(480).iter().any(|sample| *sample > 0.0));
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+}
+
+#[test]
+fn parameters_enforce_labels_readonly_globals_and_velocity() {
+    let mut h = Harness::new(32);
+    let mut definition = definition(Instrument::Programmer {
+        name: "pending".into(),
+    });
+    definition.parameters = vec![
+        ParameterDefinition {
+            name: "speed".into(),
+            kind: ParameterKind::Continuous {
+                min: 0.0,
+                max: 10.0,
+                default: 0.0,
+            },
+            flags: ParameterFlags::GLOBAL | ParameterFlags::VELOCITY,
+        },
+        ParameterDefinition {
+            name: "surface".into(),
+            kind: ParameterKind::Labeled {
+                labels: vec!["wood".into(), "stone".into()],
+                default: 0,
+            },
+            flags: ParameterFlags::empty(),
+        },
+        ParameterDefinition {
+            name: "engine".into(),
+            kind: ParameterKind::Discrete {
+                min: 0,
+                max: 2,
+                default: 1,
+            },
+            flags: ParameterFlags::READ_ONLY,
+        },
+    ];
+    let definition = Arc::new(definition);
+    let first = h.events.create(definition.clone()).unwrap();
+    let second = h.events.create(definition).unwrap();
+    h.events.set_parameter(first, "speed", 20.0).unwrap();
+    h.events
+        .set_parameter_velocity(first, "speed", 4.0)
+        .unwrap();
+    h.events
+        .set_parameter_label(first, "surface", "stone")
+        .unwrap();
+    assert_eq!(h.events.parameter_label(first, "surface"), Some("stone"));
+    assert!(h.events.set_parameter(first, "engine", 2.0).is_err());
+    assert!(h.events.set_parameter(first, "Distance", 1.0).is_err());
+    h.tick();
+    h.engine.advance_clock(24_000);
+    h.tick();
+    assert_eq!(h.events.parameter(second, "speed"), Some(2.0));
+    assert_eq!(h.events.parameter(second, "surface"), Some(0.0));
+}
+
+#[test]
+fn stopping_retries_after_command_backpressure() {
+    let mut h = Harness::new(1);
+    h.clip("tone", 48_000);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Single {
+            clip: "tone".into(),
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.events.stop(id, Fade::NONE).unwrap();
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopping);
+    h.render(1);
+    h.tick();
+    h.render(1);
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert_eq!(h.audio.voice_pool.virtual_count(), 0);
+}
+
+#[test]
+fn scatterer_schedules_each_emission_and_finishes_after_its_last_voice() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 4);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Scatterer {
+            clips: vec!["tone".into()],
+            interval_seconds: (0.01, 0.01),
+            spread: 0.0,
+            count: 3,
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    assert_eq!(h.audio.voice_pool.virtual_count(), 3);
+    h.render(1_000);
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert_eq!(h.audio.voice_pool.virtual_count(), 0);
+}
+
+#[test]
+fn sequential_multi_keeps_selection_between_instances() {
+    let mut h = Harness::new(32);
+    h.clip("one", 4);
+    h.clip("two", 8);
+    let definition = Arc::new(definition(Instrument::Multi {
+        clips: vec!["one".into(), "two".into()],
+        selection: SelectionMode::Sequential,
+        events: Vec::new(),
+        sequence: None,
+    }));
+    for expected_frames in [4, 8, 4] {
+        let id = h.events.create(definition.clone()).unwrap();
+        h.events.start(id, Quantization::Immediate).unwrap();
+        h.tick();
+        let AudioCommand::PlayVoice { clip_data, .. } = h.receiver.recv().unwrap() else {
+            panic!("buffered event play");
+        };
+        assert_eq!(clip_data.len(), expected_frames);
+    }
+}
+
+#[test]
+fn missing_clip_reports_failure_and_does_not_leave_an_active_event() {
+    let mut h = Harness::new(32);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Single {
+            clip: "missing".into(),
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+    assert!(
+        h.events
+            .instance(id)
+            .unwrap()
+            .error()
+            .unwrap()
+            .contains("missing")
+    );
+}
+
+#[test]
+fn pause_freezes_timeline_and_resume_continues_from_it() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 48_000);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Single {
+            clip: "tone".into(),
+        })))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(480);
+    h.tick();
+    let position = h.events.timeline_position(id);
+    h.events.pause(id).unwrap();
+    h.tick();
+    assert!(h.render(480).iter().all(|sample| *sample == 0.0));
+    h.tick();
+    assert_eq!(h.events.timeline_position(id), position);
+    h.events.resume(id).unwrap();
+    h.tick();
+    h.render(480);
+    h.tick();
+    assert!((h.events.timeline_position(id) - position - 0.01).abs() < 1e-8);
+}
+
+#[test]
+fn quietest_stealing_stops_the_selected_instance() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 48_000);
+    let mut definition = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    definition.max_instances = 2;
+    definition.stealing = StealingMode::Quietest;
+    let definition = Arc::new(definition);
+    let loud = h.events.create(definition.clone()).unwrap();
+    let quiet = h.events.create(definition.clone()).unwrap();
+    let third = h.events.create(definition).unwrap();
+    h.events.set_volume(quiet, 0.1).unwrap();
+    h.events.start(loud, Quantization::Immediate).unwrap();
+    h.events.start(quiet, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(1);
+    h.events.start(third, Quantization::Immediate).unwrap();
+    assert_eq!(h.events.state(loud), EventState::Playing);
+    assert_eq!(h.events.state(quiet), EventState::Stopping);
+    h.tick();
+    h.render(1);
+    h.tick();
+    assert_eq!(h.events.state(quiet), EventState::Stopped);
+}
+
+#[test]
+fn parameter_automation_changes_the_rendered_voice_gain() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 480);
+    let mut definition = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    definition.parameters.push(ParameterDefinition {
+        name: "gain".into(),
+        kind: ParameterKind::Continuous {
+            min: 0.0,
+            max: 1.0,
+            default: 1.0,
+        },
+        flags: ParameterFlags::empty(),
+    });
+    definition.automation.push(
+        Automation::new(
+            "gain",
+            AutomationTarget::Volume,
+            vec![(0.0, 0.0), (1.0, 1.0)],
+        )
+        .unwrap(),
+    );
+    let id = h.events.create(Arc::new(definition)).unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    let loud = h.render(10)[0];
+    h.events.set_parameter(id, "gain", 0.25).unwrap();
+    h.tick();
+    let quiet = h.render(10)[0];
+    assert!((quiet / loud - 0.25).abs() < 1e-6);
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn attached_event_follows_a_transform_without_an_audio_source_component() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 48_000);
+    let id = h
+        .events
+        .create(Arc::new(definition(Instrument::Single {
+            clip: "tone".into(),
+        })))
+        .unwrap();
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    h.events
+        .set_placement(id, Placement::Attached3D(entity))
+        .unwrap();
+    h.events.update_spatial(0.01, |_| Some(glam::Vec3::Z));
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    h.render(1);
+    h.events.update_spatial(0.01, |_| Some(glam::Vec3::X));
+    h.tick();
+    h.render(1);
+    let voice = h.engine.active_voices.iter().next().unwrap();
+    assert_eq!(voice.spatial.as_ref().unwrap().position, glam::Vec3::X);
+    h.events.update_spatial(0.01, |_| None);
+    h.tick();
+    h.render(1);
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+}
+
+#[test]
+#[cfg(feature = "dimension-3d")]
+fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip() {
+    use acacia_audio_dsp::spatial::hrtf::PanningSpatializer;
+    let mut h = Harness::new(32);
+    h.clip("tone", 4);
+    h.audio
+        .register_spatializer("unusable-default", |_| Err(AudioError::InvalidClipMetadata))
+        .unwrap();
+    h.audio
+        .set_default_spatializer(Some("unusable-default"))
+        .unwrap();
+    h.audio
+        .register_spatializer("event-pan", |_| Ok(Box::new(PanningSpatializer::default())))
+        .unwrap();
+    let mut event = definition(Instrument::Single {
+        clip: "tone".into(),
+    });
+    event.spatializer = Some("event-pan".into());
+    let event = AudioEventDefinition::from_value(acacia_binary::to_value(&event).unwrap()).unwrap();
+    let id = h.events.create(Arc::new(event)).unwrap();
+    h.events
+        .set_placement(id, Placement::At3D(glam::Vec3::NEG_X))
+        .unwrap();
+    h.events.start(id, Quantization::Immediate).unwrap();
+    h.tick();
+    let output = h.render(4);
+    assert!(
+        output
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .all(|frame| frame[0].abs() < 1e-6 && frame[1] > 0.49)
+    );
+    h.tick();
+    assert_eq!(h.events.state(id), EventState::Stopped);
+}
+
+#[path = "runtime/parameter_storage.rs"]
+mod parameter_storage;
+
+#[path = "runtime/instance_storage.rs"]
+mod instance_storage;
+
+#[path = "runtime/global_storage.rs"]
+mod global_storage;
+
+#[path = "runtime/nested_storage.rs"]
+mod nested_storage;
+
+#[path = "runtime/voice_storage.rs"]
+mod voice_storage;

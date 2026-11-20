@@ -1,0 +1,8 @@
+#[path = "fixture_shared.rs"]
+mod shared;
+pub use shared::*;
+#[cfg(feature = "dimension-3d")]
+#[path = "fixture_spatial.rs"]
+mod spatial;
+#[cfg(feature = "dimension-3d")]
+pub use spatial::*;

@@ -49,7 +49,7 @@ quality-audio-parameters:
 [group("quality"), group("host")]
 [metadata("id=quality.audio-parity", "timeout=900", "host=per-host", "kind=libtest")]
 quality-audio-parity:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --lib --features dimension-3d -- event::runtime::tests::parity::
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio-event --lib --features dimension-3d -- event::runtime::tests::parity::
 
 # runtime and game package warnings
 [group("quality"), group("host")]

@@ -22,8 +22,10 @@ impl Program {
         let mut reached = BTreeMap::new();
         let mut live = vec![false; self.fields.len()];
         let mut waiting = vec![Vec::new(); self.fields.len()];
+        let mut scheduled = BTreeSet::new();
         let mut queue = entries
             .into_iter()
+            .filter(|id| scheduled.insert(*id))
             .map(|id| (id, id, 0))
             .collect::<VecDeque<_>>();
         while let Some((id, from, depth)) = queue.pop_front() {
@@ -42,7 +44,7 @@ impl Program {
                 continue;
             }
             for &callee in self.callees(id, words, test, features).iter() {
-                if !links.contains(&callee.0) || reached.contains_key(&callee) {
+                if !links.contains(&callee.0) || !scheduled.insert(callee) {
                     continue;
                 }
                 match self.needs(callee) {

@@ -1,0 +1,140 @@
+use super::*;
+use crate::{AudioListener, ListenerBlend, ListenerState};
+
+fn routing(
+    options: AmbisonicOptions,
+    listeners: ListenerSet,
+    selection: ListenerSelection,
+    input: [f32; 4],
+) -> [f32; 2] {
+    let mut prepared = PreparedAmbisonic::new(
+        options,
+        &SpeakerLayout::stereo(),
+        &acacia_audio_core::AudioMemory::default(),
+    )
+    .unwrap();
+    let mut output = [0.0; 2];
+    let memory = crate::test_allocation::measure_memory_operations(|| {
+        prepared.configure(&listeners, selection, None);
+        prepared.matrix().process(&input, &mut output).unwrap();
+        prepared.filter(&mut output, 2, 48_000, None);
+    });
+    assert_eq!((memory.allocations, memory.deallocations), (0, 0));
+    output
+}
+
+fn close(actual: [f32; 2], expected: [f32; 2]) {
+    for (actual, expected) in actual.into_iter().zip(expected) {
+        assert!((actual - expected).abs() < 1e-6, "{actual} != {expected}");
+    }
+}
+
+#[test]
+fn soundfield_source_and_listener_rotations_use_acacia_world_axes() {
+    let options = AmbisonicOptions::default();
+    close(
+        routing(
+            options,
+            ListenerSet::default(),
+            Default::default(),
+            [1.0, 1.0, 0.0, 0.0],
+        ),
+        [1.0, 0.0],
+    );
+    close(
+        routing(
+            AmbisonicOptions {
+                rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+                ..options
+            },
+            ListenerSet::default(),
+            Default::default(),
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        [1.0, 0.0],
+    );
+    let mut listeners = ListenerSet::default();
+    listeners
+        .set(
+            0,
+            Some(AudioListener {
+                state: ListenerState {
+                    forward: Vec3::X,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    close(
+        routing(options, listeners, Default::default(), [1.0, 0.0, 0.0, 1.0]),
+        [0.0, 1.0],
+    );
+    close(
+        routing(
+            AmbisonicOptions {
+                space: AmbisonicSpace::Listener,
+                ..options
+            },
+            listeners,
+            Default::default(),
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        [0.5, 0.5],
+    );
+}
+
+#[test]
+fn soundfield_listener_blending_uses_weights_volumes_and_empty_masks() {
+    let mut listeners = ListenerSet::default();
+    listeners
+        .set(
+            1,
+            Some(AudioListener {
+                state: ListenerState {
+                    forward: Vec3::X,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+    let selection = ListenerSelection {
+        mask: 3,
+        blend: ListenerBlend::Weighted,
+    };
+    close(
+        routing(
+            Default::default(),
+            listeners,
+            selection,
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        [0.25, 0.75],
+    );
+    let mut second = *listeners.get(1).unwrap();
+    second.weight = 3.0;
+    second.volume = 0.5;
+    listeners.set(1, Some(second)).unwrap();
+    close(
+        routing(
+            Default::default(),
+            listeners,
+            selection,
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        [0.125, 0.5],
+    );
+    close(
+        routing(
+            Default::default(),
+            listeners,
+            ListenerSelection {
+                mask: 0,
+                ..selection
+            },
+            [1.0, 0.0, 0.0, 1.0],
+        ),
+        [0.0, 0.0],
+    );
+}

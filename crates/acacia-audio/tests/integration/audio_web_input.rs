@@ -61,7 +61,7 @@ fn web_audio_input_passes_acceptance_under_both_hosts() {
             }
         }
         fs::copy(
-            root.join("crates/acacia-audio/src/input/web/processor.js"),
+            root.join("crates/acacia-audio-device/src/input/web/processor.js"),
             site.path().join("processor.js"),
         )
         .unwrap();

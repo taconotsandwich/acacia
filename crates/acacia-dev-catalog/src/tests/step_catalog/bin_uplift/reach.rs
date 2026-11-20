@@ -12,14 +12,9 @@ use super::workspace::Workspace;
 
 /// A run: its crate, entries, dispatch words and compiler test context.
 type Run = (usize, Vec<Id>, Vec<String>, Compiler);
-type ItemSites = BTreeMap<Id, BTreeSet<Site>>;
-type SiteContext = (Vec<String>, Option<usize>, Option<Features>);
 
 pub(super) struct Analysis {
     pub(super) workspace: Workspace,
-    /// Item sites for the same dispatch context used by reachability. The
-    /// empty context retains the conservative union of every match arm.
-    sites: RefCell<BTreeMap<SiteContext, ItemSites>>,
     /// The sites each run reaches, by crate, entries and the words that
     /// choose arms, once found.
     reached: RefCell<BTreeMap<Run, BTreeSet<Site>>>,
@@ -38,7 +33,6 @@ impl Analysis {
     pub(super) fn new(workspace: Workspace) -> Analysis {
         Analysis {
             workspace,
-            sites: RefCell::default(),
             reached: RefCell::default(),
         }
     }
@@ -79,21 +73,12 @@ impl Analysis {
         if let Some(found) = self.reached.borrow().get(&key) {
             return found.clone();
         }
-        let mut contexts = self.sites.borrow_mut();
-        let sites = contexts
-            .entry((
-                key.2.clone(),
-                key.3.test.then_some(krate),
-                key.3.features.clone(),
-            ))
-            .or_insert_with(|| {
-                sites::sites(
-                    &self.workspace,
-                    &key.2,
-                    key.3.test.then_some(krate),
-                    key.3.features.as_ref(),
-                )
-            });
+        let sites = sites::sites(
+            &self.workspace,
+            &key.2,
+            key.3.test.then_some(krate),
+            key.3.features.as_ref(),
+        );
         let links = program.compiler_links(krate, key.3.features.as_ref());
         let found = program
             .reach(
@@ -109,6 +94,7 @@ impl Analysis {
             .flatten()
             .cloned()
             .collect::<BTreeSet<_>>();
+        program.clear_run_cache();
         self.reached.borrow_mut().insert(key, found.clone());
         found
     }

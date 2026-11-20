@@ -1,0 +1,83 @@
+//! Internal building block of `acacia-audio`; not a stable API.
+//! Games use the `acacia-audio` facade.
+//!
+//! The foundation of Acacia's audio crates: voice, bus and VCA ids, the
+//! audio error type, memory accounting against the shared budget, speaker
+//! layouts and channel matrices, clips, and sample-rate conversion.
+//!
+//! Everything else in audio builds on these types. This crate must not depend
+//! on any other audio crate, on a device or platform API, or on the ECS.
+
+pub mod channels;
+pub mod clip;
+pub mod error;
+#[cfg(feature = "ffi")]
+pub mod ffi;
+pub mod memory;
+pub mod resample;
+
+#[cfg(test)]
+#[path = "tests/test_allocation/mod.rs"]
+mod test_allocation;
+
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+pub use channels::{
+    AmbisonicFormat, ChannelMixMatrix, MAX_AUDIO_CHANNELS, PreparedMixMatrix, Speaker,
+    SpeakerLayout,
+};
+pub use clip::generated::WaveformInternal;
+pub use clip::{
+    AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec, AudioCue,
+    AudioSampleLoop, Waveform,
+};
+pub use error::{AudioError, AudioInputPermission, GraphError};
+pub use memory::samples::AudioSampleMemory;
+pub use memory::{AudioMemory, AudioMemoryCategory, AudioMemoryUsage};
+pub use resample::PreparedResampleHistory;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct VoiceId(pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct BusId(pub u32);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct VcaId(pub u32);
+
+impl fmt::Display for VoiceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "VoiceId({})", self.0)
+    }
+}
+
+impl fmt::Display for BusId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "BusId({})", self.0)
+    }
+}
+
+pub use channels::matrix::ChannelMixMatrixInternal;
+pub use clip::metadata::AudioClipMetadataInternal;
+pub use resample::history::PreparedResampleHistoryInternal;
+
+pub use channels::SpeakerLayoutInternal;
+pub use channels::ambisonics::AmbisonicFormatInternal;
+
+pub mod wav_format;
+#[cfg(feature = "wav")]
+mod wav_metadata;
+#[cfg(feature = "wav")]
+pub use wav_metadata::WavMetadataInternal;
+
+#[cfg(feature = "test-support")]
+pub mod testing {
+    pub fn resample_bank_storage_bytes() -> u64 {
+        crate::resample::PreparedBank::storage_bytes()
+    }
+}
+
+pub use error::GraphErrorInternal;
+
+pub mod validation;

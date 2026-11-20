@@ -1,0 +1,78 @@
+use super::DspClock;
+use crate::clock::dsp_clock::DspClockInternal;
+
+#[test]
+fn starts_at_zero() {
+    let clock = DspClock::new(48000);
+    assert_eq!(clock.current_samples(), 0);
+    #[cfg(target_arch = "wasm32")]
+    assert!(
+        matches!(clock.resume_session(), Err(crate::AudioError::Device(reason))
+        if reason == "no browser output owns this audio session")
+    );
+}
+
+#[test]
+fn advance_increments() {
+    let clock = DspClock::new(48000);
+    clock.advance(480);
+    assert_eq!(clock.current_samples(), 480);
+}
+
+#[test]
+fn advance_accumulates() {
+    let clock = DspClock::new(48000);
+    clock.advance(480);
+    clock.advance(480);
+    assert_eq!(clock.current_samples(), 960);
+}
+
+#[test]
+fn pause_prevents_advance() {
+    let clock = DspClock::new(48000);
+    clock.set_paused(true);
+    clock.advance(480);
+    assert_eq!(clock.current_samples(), 0);
+}
+
+#[test]
+fn resume_works() {
+    let clock = DspClock::new(48000);
+    clock.set_paused(true);
+    clock.advance(480);
+    clock.set_paused(false);
+    clock.advance(480);
+    assert_eq!(clock.current_samples(), 480);
+}
+
+#[test]
+fn seconds_accuracy() {
+    let clock = DspClock::new(48000);
+    clock.advance(48000);
+    let seconds = clock.current_seconds();
+    assert!((seconds - 1.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn samples_from_seconds_round_trip() {
+    let clock = DspClock::new(48000);
+    assert_eq!(clock.samples_from_seconds(1.0), 48000);
+}
+
+#[test]
+fn is_paused_reflects_state() {
+    let clock = DspClock::new(48000);
+    assert!(!clock.is_paused());
+    clock.set_paused(true);
+    assert!(clock.is_paused());
+}
+
+#[test]
+fn output_latency_is_zero_until_a_stream_reports_it_and_stays_off_the_render_copy() {
+    let clock = DspClock::new(48_000);
+    assert_eq!(clock.output_latency_frames(), 0);
+    clock.set_output_latency_frames(768);
+    assert_eq!(clock.output_latency_frames(), 768);
+    assert_eq!(clock.output_latency_seconds(), 0.016);
+    assert_eq!(clock.render_clock().output_latency_frames(), 0);
+}

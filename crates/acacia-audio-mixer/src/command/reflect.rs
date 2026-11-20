@@ -1,0 +1,28 @@
+use crate::mixer::state::ReflectionStorage;
+
+use crate::spatial::paths::VoiceTap;
+use acacia_audio_core::VoiceId;
+
+/// Only results of the geometry reach the mixer: storage built ahead of time,
+/// and the taps each voice renders.
+#[derive(Debug)]
+pub enum ReflectCommand {
+    /// Replace the mixer's storage. What it holds moves across, so this makes no
+    /// sound of its own.
+    Prepare { storage: Box<ReflectionStorage> },
+    /// Replace one voice's taps. No taps forgets the voice.
+    SetVoiceTaps {
+        voice_id: VoiceId,
+        taps: Box<[VoiceTap]>,
+    },
+}
+
+impl ReflectCommand {
+    pub(super) fn route_delivery(
+        &mut self,
+        _queue: crate::voice::monitor::delivery::DeliveryQueue,
+    ) {
+    }
+
+    pub(super) fn report_retired(&self, _state: crate::PlaybackState, _sample: u64) {}
+}

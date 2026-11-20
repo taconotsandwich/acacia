@@ -328,31 +328,31 @@ isolation-video-audio-only-lint:
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-default-lint", "timeout=600", "host=per-host")]
 isolation-audio-default-lint:
-    cargo clippy --no-deps -p acacia-audio --all-targets -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets -- -D warnings
 
 # audio 2D-only lint
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-2d-lint", "timeout=600", "host=per-host")]
 isolation-audio-2d-lint:
-    cargo clippy --no-deps -p acacia-audio --all-targets --features dimension-2d -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-2d -- -D warnings
 
 # audio 3D-only lint
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-3d-lint", "timeout=600", "host=per-host")]
 isolation-audio-3d-lint:
-    cargo clippy --no-deps -p acacia-audio --all-targets --features dimension-3d -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-3d -- -D warnings
 
 # audio FFI-only lint
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-ffi-lint", "timeout=600", "host=per-host")]
 isolation-audio-ffi-lint:
-    cargo clippy --no-deps -p acacia-audio --all-targets --features ffi -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features ffi -- -D warnings
 
 # audio wasm32 lint with the webaudio host's features
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.audio-wasm-lint", "timeout=600", "host=web")]
 isolation-audio-wasm-lint:
-    cargo clippy --no-deps -p acacia-audio --target wasm32-unknown-unknown -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --target wasm32-unknown-unknown -- -D warnings
 
 # editor host lint with the editor CLI's features
 [group("feature-isolation"), group("dev-only-host")]
@@ -400,4 +400,4 @@ isolation-runtime-project-tests-lint:
 [group("feature-isolation"), group("linux")]
 [metadata("id=isolation.audio-backend-tests-check", "timeout=1200", "host=linux")]
 isolation-audio-backend-tests-check:
-    cargo check --locked -p acacia-audio --tests --features asio,jack,pipewire,pulseaudio
+    cargo check --locked -p acacia-audio -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --tests --features asio,jack,pipewire,pulseaudio

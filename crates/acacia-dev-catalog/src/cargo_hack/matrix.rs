@@ -130,6 +130,11 @@ fn each_feature(package: &Package<'_>, target: Target) -> Check {
 /// leaves code unused or unreachable fails its row instead of passing.
 const DENY_WARNINGS: &[&str] = &[
     "acacia-audio",
+    "acacia-audio-core",
+    "acacia-audio-dsp",
+    "acacia-audio-mixer",
+    "acacia-audio-device",
+    "acacia-audio-event",
     "acacia-audio-editor",
     "acacia-editor",
     "acacia-import",

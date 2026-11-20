@@ -7,11 +7,11 @@ mod conversion;
 
 const TONE_FLAC: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../acacia-audio/src/tests/stream/fixtures/tone.flac"
+    "/../acacia-audio-dsp/src/tests/stream/fixtures/tone.flac"
 ));
 const TONE_OPUS: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../acacia-audio/src/tests/stream/fixtures/tone.opus"
+    "/../acacia-audio-dsp/src/tests/stream/fixtures/tone.opus"
 ));
 const TONE_QOA: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -433,7 +433,7 @@ fn import_rejects_empty_audio() {
 fn mp3_import_preserves_encoded_bytes_and_gapless_metadata_for_both_load_types() {
     let source = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-audio/src/tests/stream/fixtures/tone-vbr-id3.mp3"
+        "/../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-id3.mp3"
     ));
     for (setting, load_type) in [
         ("buffer", AudioClipLoadType::Buffer),
@@ -453,7 +453,7 @@ fn mp3_import_preserves_encoded_bytes_and_gapless_metadata_for_both_load_types()
 fn mp3_extension_rejects_other_codecs_and_truncated_frames() {
     let mp3 = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-audio/src/tests/stream/fixtures/tone-cbr.mp3"
+        "/../acacia-audio-dsp/src/tests/stream/fixtures/tone-cbr.mp3"
     ));
     for bytes in [TONE_FLAC, &mp3[..mp3.len() - 1], b"ID3broken"] {
         let source_dir = tempfile::tempdir().unwrap();

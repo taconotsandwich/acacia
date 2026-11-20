@@ -137,6 +137,11 @@ warnings-runtime:
         -p acacia-aseprite \
         -p acacia-asset \
         -p acacia-audio \
+        -p acacia-audio-core \
+        -p acacia-audio-device \
+        -p acacia-audio-dsp \
+        -p acacia-audio-event \
+        -p acacia-audio-mixer \
         -p acacia-audio-plugin-api \
         -p acacia-behavior \
         -p acacia-benchmark-support \

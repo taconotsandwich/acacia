@@ -1,0 +1,72 @@
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, StatusCode};
+
+use super::{FFI_ERROR_BOOL, mixer, value};
+use crate::{EnvelopeMode, EnvelopeOptions};
+use acacia_audio_core::BusId;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_start_envelope(
+    bus: u32,
+    attack_ms: f32,
+    release_ms: f32,
+    hop_size: u32,
+    mode: u8,
+) -> StatusCode {
+    let mode = match mode {
+        0 => EnvelopeMode::Peak,
+        1 => EnvelopeMode::Rms,
+        _ => return value::invalid("envelope mode must be Peak (0) or Rms (1)"),
+    };
+    mixer::mutate(|mixer| {
+        mixer.start_envelope(
+            BusId(bus),
+            &EnvelopeOptions {
+                attack_ms,
+                release_ms,
+                hop_size: hop_size as usize,
+                mode,
+            },
+        )
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_stop_envelope(bus: u32) -> StatusCode {
+    mixer::mutate(|mixer| mixer.stop_envelope(BusId(bus)))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_reset_envelope(bus: u32) -> StatusCode {
+    mixer::read(|mixer| mixer.reset_envelope(BusId(bus)))
+        .map_or_else(|error| error, |()| StatusCode::Ok)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_is_envelope_running(bus: u32) -> u8 {
+    mixer::read(|mixer| Ok(u8::from(mixer.envelope_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+}
+
+/// Returns 1 with the newest reading written to `out`, 0 before publication
+/// or without a tap, and -1 on failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_audio_mixer_get_envelope(
+    bus: u32,
+    out: Out<'_, FfiAudioEnvelopeSnapshot>,
+) -> i32 {
+    let reading = mixer::read(|mixer| {
+        Ok(mixer
+            .envelope(BusId(bus))
+            .map(|snapshot| FfiAudioEnvelopeSnapshot {
+                level: snapshot.level,
+                sample_rate: snapshot.sample_rate,
+                dsp_sample: snapshot.dsp_sample,
+                sequence: snapshot.sequence,
+            }))
+    });
+    value::write_optional(out, reading)
+}
+
+#[cfg(test)]
+#[path = "../tests/ffi_envelope.rs"]
+pub(crate) mod tests;

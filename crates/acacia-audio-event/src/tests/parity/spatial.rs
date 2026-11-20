@@ -1,0 +1,185 @@
+//! Spatial audio the way Wwise Spatial Audio builds a house: two rooms joined
+//! by a portal, and a wall material that lets a sound through once the door
+//! shuts.
+
+use acacia_app::App;
+use acacia_core::{AssetId, Entity};
+use acacia_loader::{AssetLoaderPlugin, Handle};
+use glam::Vec3;
+
+use crate::{
+    AudioBankAsset, AudioConfig, AudioListener, AudioPlugin, AudioPortal, AudioRoom, AudioState,
+    AudioSurfaceMaterial, ListenerState, OcclusionParams, Placement, PlayOptions, ReverbZoneBounds,
+};
+use acacia_audio_core::{AudioClip, VoiceId};
+use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
+use acacia_audio_dsp::spatial::paths::VoicePath;
+
+const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
+const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);
+const RADIO_FRAMES: usize = 480_000;
+const BRICK: OcclusionParams = OcclusionParams {
+    occlusion: 0.75,
+    obstruction: 0.5,
+};
+
+fn house() -> App {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_resource(AudioConfig {
+        sample_rate: 48_000,
+        buffer_size: 256,
+        ..AudioConfig::default()
+    });
+    app.add_plugin(AudioPlugin::without_output());
+    app
+}
+
+fn spawn<T: acacia_ecs::Component>(app: &mut App, component: T) -> Entity {
+    let entity = app.world.spawn();
+    app.world.add_component(entity, component);
+    entity
+}
+
+fn sphere(center: Vec3, radius: f32) -> ReverbZoneBounds {
+    ReverbZoneBounds::Sphere { center, radius }
+}
+
+fn room(name: &str, center: Vec3, wall: Option<String>) -> AudioRoom {
+    AudioRoom {
+        name: name.into(),
+        bounds: sphere(center, 4.0),
+        priority: 0,
+        reverb_bus: None,
+        reverb_level: 1.0,
+        room_tone: None,
+        room_tone_volume: 1.0,
+        wall_material: wall,
+    }
+}
+
+/// The portal on the straight line between the hall and the kitchen.
+fn door() -> AudioPortal {
+    AudioPortal {
+        name: "Door".into(),
+        bounds: sphere(Vec3::new(5.0, 0.0, 0.0), 1.0),
+        front_room: Some("Hall".into()),
+        back_room: Some("Kitchen".into()),
+        openness: 1.0,
+    }
+}
+
+/// A brick material in a bank of its own, as the reference a room names.
+fn brick_in_a_bank(app: &App) -> String {
+    let banks = app.world.resource::<AudioState>().banks().clone();
+    let bank = banks.create("walls").unwrap();
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(AudioSurfaceMaterial {
+        name: "Brick".into(),
+        transmission: BRICK,
+        absorption: [0.0; 3],
+    });
+    banks
+        .insert(bank, "brick", AudioBankAsset::try_from(&handle).unwrap())
+        .unwrap();
+    banks.asset_reference(bank, "brick").unwrap()
+}
+
+/// The gain the transmission filter of `params` gives a constant signal.
+fn through(params: OcclusionParams) -> f32 {
+    let mut filter = OcclusionFilter::default();
+    filter.configure(params, 48_000);
+    filter.recorded().gain
+}
+
+fn radio_at(app: &mut App, position: Vec3) -> VoiceId {
+    let clip = AudioClip::buffered(
+        vec![0.5; RADIO_FRAMES].into(),
+        48_000,
+        1,
+        RADIO_FRAMES as u64,
+        RADIO_FRAMES as f64 / 48_000.0,
+    );
+    let options = PlayOptions {
+        looping: true,
+        placement: Some(Placement::At3D(position)),
+        ..Default::default()
+    };
+    let audio = app.world.resource_mut::<AudioState>();
+    audio.play(&clip, &options).unwrap()
+}
+
+fn listen_at(app: &App, position: Vec3) {
+    let listener = AudioListener {
+        state: ListenerState {
+            position,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let audio = app.world.resource::<AudioState>();
+    audio.set_listener(0, Some(listener)).unwrap();
+}
+
+/// Run a frame and measure the settled second half of a tenth of a second.
+fn heard(app: &mut App) -> f32 {
+    app.run_once();
+    let samples = app.world.resource::<AudioState>().render(4_800).unwrap();
+    let settled = &samples[samples.len() / 2..];
+    let energy: f32 = settled.iter().map(|sample| sample * sample).sum();
+    (energy / settled.len() as f32).sqrt()
+}
+
+fn close(actual: f32, expected: f32) {
+    assert!(
+        (actual - expected).abs() <= expected.abs() * 0.01 + 1e-6,
+        "{actual} != {expected}"
+    );
+}
+
+fn route(app: &App, voice: VoiceId) -> VoicePath {
+    let paths = app.world.resource::<AudioState>().voice_paths(voice);
+    paths.0[0].expect("a route between two rooms")
+}
+
+fn set_openness(app: &mut App, portal: Entity, openness: f32) {
+    let door = app.world.get_component_mut::<AudioPortal>(portal).unwrap();
+    door.openness = openness;
+}
+
+#[test]
+fn a_shut_door_leaves_the_radio_heard_through_the_brick_wall_and_opening_it_restores_the_route() {
+    let mut app = house();
+    let radio = radio_at(&mut app, Vec3::new(2.0, 0.0, 0.0));
+    listen_at(&app, Vec3::new(8.0, 0.0, 0.0));
+    let direct = heard(&mut app);
+    assert!(direct > 0.001, "{direct}");
+
+    // The hall's walls are brick from a bank, and the open door is on the
+    // straight line, so the radio sounds as if there were no rooms at all.
+    let brick = brick_in_a_bank(&app);
+    spawn(&mut app, room("Hall", HALL, Some(brick)));
+    spawn(&mut app, room("Kitchen", KITCHEN, None));
+    let portal = spawn(&mut app, door());
+    close(heard(&mut app), direct);
+    let open = route(&app, radio);
+    assert_eq!(
+        (open.gain, open.occlusion),
+        (1.0, OcclusionParams::default())
+    );
+
+    // Shut, the door gives no route, and the radio is heard through the wall
+    // with the brick's transmission loss rather than not at all.
+    set_openness(&mut app, portal, 0.0);
+    let walled = heard(&mut app);
+    close(walled, direct * through(BRICK));
+    assert!(walled > 0.0 && walled < direct * 0.99, "{walled}");
+    let shut = route(&app, radio);
+    assert_eq!((shut.gain, shut.occlusion), (1.0, BRICK));
+
+    // Opening it again brings the route through the door back.
+    set_openness(&mut app, portal, 1.0);
+    close(heard(&mut app), direct);
+    assert_eq!(route(&app, radio).occlusion, OcclusionParams::default());
+}

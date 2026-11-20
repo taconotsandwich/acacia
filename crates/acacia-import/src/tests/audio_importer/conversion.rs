@@ -396,7 +396,7 @@ fn a_clip_without_a_profile_imports_byte_identically() {
     let wav = generate_wav_bytes(48_000, 2, 256);
     let mp3 = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../acacia-audio/src/tests/stream/fixtures/tone-vbr-id3.mp3"
+        "/../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-id3.mp3"
     ));
     for (file_name, source) in [
         ("clip.wav", wav.as_slice()),

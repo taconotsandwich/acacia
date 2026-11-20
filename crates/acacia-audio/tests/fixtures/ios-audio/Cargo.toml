@@ -11,6 +11,7 @@ crate-type = ["staticlib"]
 
 [dependencies]
 acacia-audio = { path = "../../.." }
+acacia-audio-device = { path = "../../../../acacia-audio-device", features = ["test-support"] }
 acacia-app = { path = "../../../../acacia-app" }
 acacia-loader = { path = "../../../../acacia-loader" }
 block2 = "=0.6.2"

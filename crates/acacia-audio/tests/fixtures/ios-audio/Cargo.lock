@@ -12,6 +12,7 @@ dependencies = [
  "acacia-paths",
  "serde",
  "thiserror 2.0.21",
+ "toml",
  "tracing",
  "web-sys",
 ]
@@ -30,7 +31,93 @@ dependencies = [
 name = "acacia-audio"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-event",
+]
+
+[[package]]
+name = "acacia-audio-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "glam",
+ "realfft",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-audio-device"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-audio-mixer",
+ "acacia-audio-plugin-api",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "block2",
+ "coreaudio-rs",
+ "cpal",
+ "crossbeam-channel",
+ "crossbeam-utils",
+ "glam",
+ "jni 0.22.4",
+ "js-sys",
+ "libc",
+ "mach2",
+ "midir",
+ "objc2",
+ "objc2-audio-toolbox",
+ "objc2-avf-audio",
+ "objc2-core-audio",
+ "objc2-core-audio-types",
+ "objc2-foundation",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "acacia-audio-dsp"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-audio-plugin-api",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-loader",
+ "bitflags",
+ "crossbeam-channel",
+ "crossbeam-utils",
+ "glam",
+ "postcard",
+ "realfft",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "symphonia-bundle-mp3",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "acacia-audio-event"
+version = "0.1.0"
+dependencies = [
  "acacia-app",
+ "acacia-audio-core",
+ "acacia-audio-device",
+ "acacia-audio-dsp",
+ "acacia-audio-mixer",
  "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-core",
@@ -76,11 +163,37 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-audio",
+ "acacia-audio-device",
  "acacia-loader",
  "block2",
  "objc2",
  "objc2-avf-audio",
  "objc2-foundation",
+]
+
+[[package]]
+name = "acacia-audio-mixer"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-dylib",
+ "acacia-ecs",
+ "acacia-loader",
+ "bitflags",
+ "cpal",
+ "crossbeam-channel",
+ "crossbeam-utils",
+ "glam",
+ "objc2",
+ "postcard",
+ "realfft",
+ "rtrb",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -159,6 +272,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-file-lock"
+version = "0.1.0"
+
+[[package]]
 name = "acacia-loader"
 version = "0.1.0"
 dependencies = [
@@ -183,8 +300,11 @@ dependencies = [
 name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
+ "acacia-file-lock",
  "dirs",
  "libc",
+ "sha2",
+ "tempfile",
  "thiserror 2.0.21",
  "uuid",
  "windows-sys 0.61.2",
@@ -586,6 +706,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "877a4ace8713b0bcf2a4e7eec82529c029f1d0619886d18145fea96c3ffe5c0f"
 
 [[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -922,6 +1052,12 @@ dependencies = [
  "quote",
  "syn 3.0.9",
 ]
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "lock_api"
@@ -1374,6 +1510,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1599,6 +1748,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom",
+ "once_cell",
+ "rustix",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

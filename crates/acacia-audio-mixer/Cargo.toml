@@ -1,0 +1,82 @@
+[package]
+name = "acacia-audio-mixer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-dsp/test-support", "acacia-audio-core/test-support"]
+vorbis = ["acacia-audio-dsp/vorbis"]
+wav = ["acacia-audio-dsp/wav", "dep:hound", "acacia-audio-core/wav"]
+convolution = ["acacia-audio-dsp/convolution"]
+analysis = []
+flac = ["acacia-audio-dsp/flac"]
+mp3 = ["acacia-audio-dsp/mp3"]
+opus = ["acacia-audio-dsp/opus"]
+qoa = ["acacia-audio-dsp/qoa"]
+hrtf = ["acacia-audio-dsp/hrtf", "acacia-audio-core/hrtf"]
+asio = ["cpal/asio"]
+jack = ["cpal/jack"]
+pipewire = ["cpal/pipewire"]
+pulseaudio = ["cpal/pulseaudio"]
+physics-2d = ["acacia-audio-dsp/physics-2d", "dimension-2d"]
+physics-3d = ["acacia-audio-dsp/physics-3d", "dimension-3d"]
+authoring = ["acacia-audio-dsp/authoring", "acacia-app/authoring", "acacia-binary/authoring"]
+graph-authoring = ["dep:acacia-graph"]
+dimension-2d = ["acacia-audio-dsp/dimension-2d", "acacia-ecs/dimension-2d"]
+dimension-3d = ["acacia-audio-dsp/dimension-3d", "acacia-ecs/dimension-3d"]
+ffi = ["acacia-audio-dsp/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
+web-worklet = []
+server = []
+
+[dependencies]
+acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-app = { path = "../acacia-app" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
+glam = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+postcard = { workspace = true }
+bitflags = { workspace = true }
+hound = { workspace = true, optional = true }
+crossbeam-channel = { workspace = true }
+crossbeam-utils = { workspace = true }
+rtrb = { workspace = true }
+realfft = { workspace = true }
+
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+cpal = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["library"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "=0.6.5"
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+cpal = { workspace = true, features = ["wasm-bindgen"] }
+
+[dev-dependencies]
+acacia-audio-dsp = { path = "../acacia-audio-dsp", features = ["test-support"] }
+acacia-audio-core = { path = "../acacia-audio-core", features = ["test-support"] }
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-browser-test-support = { path = "../acacia-browser-test-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+proptest = { workspace = true }
+insta = { workspace = true }
+hound = { workspace = true }
+toml = { workspace = true, features = ["parse"] }
+uuid = { workspace = true }
+tempfile = { workspace = true }

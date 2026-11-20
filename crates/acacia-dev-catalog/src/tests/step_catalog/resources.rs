@@ -151,7 +151,7 @@ fn an_audio_output_step_that_runs_beside_others_is_named() {
         ],
     );
     let mut alone = catalog_step(
-        "breadth.acacia-audio.device",
+        "breadth.acacia-audio-device.device",
         Some("libtest"),
         &["cargo", "test"],
     );

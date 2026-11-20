@@ -1,0 +1,80 @@
+use crate::{Attenuation, Fade};
+use acacia_audio_core::BusId;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_core::Entity;
+#[cfg(feature = "dimension-2d")]
+use glam::Vec2;
+#[cfg(feature = "dimension-3d")]
+use glam::Vec3;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Placement {
+    #[cfg(feature = "dimension-3d")]
+    At3D(Vec3),
+    #[cfg(feature = "dimension-3d")]
+    Attached3D(Entity),
+    #[cfg(feature = "dimension-2d")]
+    At2D(Vec2),
+    #[cfg(feature = "dimension-2d")]
+    Attached2D(Entity),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlayOptions {
+    pub ambisonic: Option<crate::AmbisonicOptions>,
+    pub mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
+    pub concurrency: crate::ConcurrencyOptions,
+    pub time_stretch: crate::TimeStretchOptions,
+    pub preset: Option<crate::AudioPreset>,
+    pub spatializer: Option<String>,
+    pub listeners: crate::ListenerSelection,
+    pub bus: BusId,
+    pub volume: f32,
+    /// Coupled source speed and pitch multiplier, clamped to 1/16..=4.
+    /// Use `time_stretch` for independent tempo and transposition.
+    pub playback_rate: f32,
+    pub pan: f32,
+    pub start_seconds: f32,
+    pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
+    pub marker_positions: Vec<f32>,
+    /// Use the clip's cue table when no explicit marker positions are supplied.
+    pub use_clip_markers: bool,
+    pub priority: u8,
+    pub fade_in: Fade,
+    pub attenuation: Option<Attenuation>,
+    pub cone: Option<crate::DirectionalCone>,
+    pub occlusion: crate::OcclusionParams,
+    pub placement: Option<Placement>,
+    pub start_at: Option<crate::ScheduledTime>,
+}
+
+impl Default for PlayOptions {
+    fn default() -> Self {
+        Self {
+            ambisonic: None,
+            mix_matrix: None,
+            concurrency: Default::default(),
+            time_stretch: Default::default(),
+            preset: None,
+            bus: BusId(0),
+            spatializer: None,
+            listeners: Default::default(),
+            volume: 1.0,
+            playback_rate: 1.0,
+            pan: 0.0,
+            start_seconds: 0.0,
+            looping: false,
+            loop_region: None,
+            marker_positions: Vec::new(),
+            use_clip_markers: true,
+            priority: 128,
+            fade_in: Fade::NONE,
+            attenuation: None,
+            cone: None,
+            occlusion: Default::default(),
+            placement: None,
+            start_at: None,
+        }
+    }
+}

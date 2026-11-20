@@ -12,7 +12,7 @@ use acacia_scripting_core::{
 
 use super::support::{independent_memory, kept};
 
-#[path = "../../src/tests/midi/dls_fixtures.rs"]
+#[path = "../../../acacia-audio-mixer/src/tests/midi/dls_fixtures.rs"]
 mod dls;
 
 const NO_ENVELOPE: FfiMidiEnvelope = FfiMidiEnvelope {

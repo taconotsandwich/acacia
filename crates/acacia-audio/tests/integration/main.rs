@@ -73,12 +73,22 @@ mod voice_mix;
 
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
-    let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the acacia-audio sources are readable");
-    assert!(
-        unregistered.is_empty(),
-        "unregistered audio FFI exports: {unregistered:?}"
-    );
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    for package in [
+        "acacia-audio",
+        "acacia-audio-core",
+        "acacia-audio-dsp",
+        "acacia-audio-mixer",
+        "acacia-audio-device",
+        "acacia-audio-event",
+    ] {
+        let source_root = crates.join(package).join("src");
+        let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
+            .expect("the audio domain sources are readable");
+        assert!(
+            unregistered.is_empty(),
+            "unregistered {package} FFI exports: {unregistered:?}"
+        );
+    }
     assert_eq!(DOMAIN_FFI_EXPORTS.domain(), "audio");
 }

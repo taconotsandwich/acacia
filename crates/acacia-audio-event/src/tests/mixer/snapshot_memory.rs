@@ -1,0 +1,247 @@
+use super::*;
+use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotLayer;
+use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotMix;
+use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotRamp;
+
+fn mix(memory: &AudioMemory) -> Result<SnapshotMix, AudioError> {
+    SnapshotMix::new(
+        std::iter::once_with(|| {
+            SnapshotLayer::new(
+                -12.0,
+                [Ok(SnapshotRamp {
+                    from_weight: 0.0,
+                    to_weight: 1.0,
+                    start_at: 0.into(),
+                    duration_samples: 100,
+                    shape: crate::FadeShape::Linear,
+                })]
+                .into_iter(),
+                memory,
+            )
+        }),
+        memory,
+    )
+}
+
+#[test]
+fn snapshot_layers_admit_exact_storage_and_clones_keep_one_owner() {
+    let memory = AudioMemory::default();
+    memory.set_limit(None, 0).unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(mix(&memory), Err(AudioError::MemoryBudget { .. })));
+    });
+    assert_eq!(operations, MemoryOperations::default());
+    memory.set_limit(None, u64::MAX).unwrap();
+    let mut original = None;
+    let operations = measure_memory_operations(|| original = Some(mix(&memory).unwrap()));
+    let reserved = memory.usage(None).reserved_bytes;
+    assert_eq!(reserved, operations.allocated_bytes);
+    assert_eq!(operations.deallocations, 0);
+    let original = original.unwrap();
+    let mut cloned = None;
+    let operations = measure_memory_operations(|| cloned = Some(original.clone()));
+    assert_eq!(operations, MemoryOperations::default());
+    let mut cloned = cloned.unwrap();
+    drop(original);
+    let operations = measure_memory_operations(|| cloned.disable());
+    assert_eq!(operations, MemoryOperations::default());
+    assert_eq!(cloned.gain_at(100), 1.0);
+    assert_eq!(memory.usage(None).reserved_bytes, reserved);
+    drop(cloned);
+    assert_eq!(memory.usage(None).reserved_bytes, 0);
+    for allowance in [reserved / 2, reserved - 1] {
+        memory.set_limit(None, allowance).unwrap();
+        let operations = measure_memory_operations(|| {
+            assert!(matches!(mix(&memory), Err(AudioError::MemoryBudget { .. })));
+        });
+        assert_eq!(operations.allocated_bytes, operations.deallocated_bytes);
+        assert_eq!(memory.usage(None).reserved_bytes, 0);
+    }
+}
+
+#[test]
+fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread() {
+    let config = crate::AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(16);
+    let audio = crate::AudioState::new(sender, &config);
+    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let mut engine = crate::MixerEngine::new_from_config(&config);
+    let memory = audio.memory();
+    mixer
+        .register_snapshot(&crate::SnapshotData {
+            name: "Room".into(),
+            priority: 1,
+            bus_volumes: vec![("Master".into(), -12.0)],
+            effect_params: vec![],
+            fade_in_seconds: 0.0,
+            fade_out_seconds: 0.0,
+        })
+        .unwrap();
+    let baseline = memory.usage(None).reserved_bytes;
+    mixer.activate_snapshot("Room", crate::Fade::NONE).unwrap();
+    let activation_bytes = memory.usage(None).reserved_bytes - baseline;
+    mixer.update_snapshots().unwrap();
+    let command = receiver.try_recv().unwrap();
+    let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
+    assert_eq!(operations, MemoryOperations::default());
+    engine.drain_reclaims();
+    let retained = memory.usage(None).reserved_bytes;
+    assert!(retained > baseline);
+    let expected = engine.graph.buses[0].snapshot.gain_at(0);
+    assert!((expected - crate::config::db_to_linear(-12.0)).abs() < 1e-6);
+    memory.set_limit(None, retained).unwrap();
+    let operations = measure_memory_operations(|| {
+        assert!(matches!(
+            mixer.update_snapshots(),
+            Err(AudioError::MemoryBudget { .. })
+        ));
+    });
+    assert_eq!(operations.allocations, 0);
+    assert!(receiver.is_empty());
+    assert_eq!(engine.graph.buses[0].snapshot.gain_at(0), expected);
+    assert_eq!(memory.usage(None).reserved_bytes, retained);
+    mixer
+        .deactivate_snapshot("Room", crate::Fade::NONE)
+        .unwrap();
+    mixer.update_snapshots().unwrap();
+    let command = receiver.try_recv().unwrap();
+    let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
+    assert_eq!(operations, MemoryOperations::default());
+    assert_eq!(
+        memory.usage(None).reserved_bytes,
+        retained - activation_bytes
+    );
+    assert_eq!(engine.graph.buses[0].snapshot.gain_at(0), 1.0);
+    engine.drain_reclaims();
+    assert_eq!(memory.usage(None).reserved_bytes, baseline);
+}
+
+#[test]
+fn shared_snapshot_serialization_preserves_layers_and_disabled_state_without_allocating() {
+    let memory = AudioMemory::default();
+    let mut mix = mix(&memory).unwrap();
+    mix.disable();
+    let mut bytes = Vec::with_capacity(2048);
+    let operations = measure_memory_operations(|| serde_json::to_writer(&mut bytes, &mix).unwrap());
+    assert_eq!(operations, MemoryOperations::default());
+    let recorded: crate::command_capture::RecordedSnapshotMix =
+        serde_json::from_slice(&bytes).unwrap();
+    assert!(!recorded.enabled);
+    assert_eq!(recorded.layers.len(), 1);
+    assert_eq!(recorded.layers[0].volume_db, -12.0);
+    assert_eq!(recorded.layers[0].ramps[0].to_weight, 1.0);
+}
+
+#[test]
+fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating() {
+    let config = crate::AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(16);
+    let audio = crate::AudioState::new(sender, &config);
+    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let handle = mixer
+        .add_effect(
+            acacia_audio_core::BusId(0),
+            &crate::DspEffectConfig::Gain { gain_db: 0.0 },
+        )
+        .unwrap();
+    for (name, priority, values) in [("Low", 1, &[-6.0, -9.0][..]), ("High", 2, &[-12.0][..])] {
+        mixer
+            .register_snapshot(&crate::SnapshotData {
+                name: name.into(),
+                priority,
+                bus_volumes: vec![],
+                effect_params: values
+                    .iter()
+                    .map(|value| ("Master".into(), 0, 0, *value))
+                    .collect(),
+                fade_in_seconds: 0.0,
+                fade_out_seconds: 0.0,
+            })
+            .unwrap();
+        mixer.activate_snapshot(name, crate::Fade::NONE).unwrap();
+    }
+    mixer.update_snapshots().unwrap();
+    while let Ok(command) = receiver.try_recv() {
+        drop(command);
+    }
+    let memory = audio.memory();
+    let retained = memory.usage(None).reserved_bytes;
+    memory.set_limit(None, retained).unwrap();
+    for (release, base, expected) in [
+        (None, -3.0, -12.0),
+        (Some("High"), -2.0, -9.0),
+        (Some("Low"), -1.0, -1.0),
+    ] {
+        if let Some(name) = release {
+            mixer.deactivate_snapshot(name, crate::Fade::NONE).unwrap();
+        }
+        let operations =
+            measure_memory_operations(|| mixer.set_effect_param(handle, 0, base).unwrap());
+        assert_eq!(operations, MemoryOperations::default());
+        let crate::AudioCommand::SetBusEffectParam { value, .. } = receiver.try_recv().unwrap()
+        else {
+            panic!("effect parameter update")
+        };
+        assert_eq!(value.float(), Some(expected));
+        assert_eq!(mixer.effect(handle).unwrap().values[0].float(), Some(base));
+        assert_eq!(memory.usage(None).reserved_bytes, retained);
+    }
+}
+
+#[test]
+fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
+    let config = crate::AudioConfig::default();
+    let (sender, receiver) = crossbeam_channel::bounded(1);
+    let audio = crate::AudioState::new(sender, &config);
+    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let mut engine = crate::MixerEngine::new_from_config(&config);
+    let handle = mixer
+        .add_effect(
+            acacia_audio_core::BusId(0),
+            &crate::DspEffectConfig::Gain { gain_db: 0.0 },
+        )
+        .unwrap();
+    mixer
+        .register_snapshot(&crate::SnapshotData {
+            name: "Room".into(),
+            priority: 1,
+            bus_volumes: vec![],
+            effect_params: vec![("Master".into(), 0, 0, -12.0)],
+            fade_in_seconds: 0.0,
+            fade_out_seconds: 0.0,
+        })
+        .unwrap();
+    mixer.activate_snapshot("Room", crate::Fade::NONE).unwrap();
+    assert!(matches!(
+        mixer.update_snapshots(),
+        Err(AudioError::CommandQueueFull)
+    ));
+    engine.apply_command(receiver.try_recv().unwrap()).unwrap();
+    mixer.update_snapshots().unwrap();
+    assert!(matches!(
+        mixer.set_effect_param(handle, 0, -3.0),
+        Err(AudioError::CommandQueueFull)
+    ));
+    assert_eq!(mixer.effect(handle).unwrap().values[0].float(), Some(0.0));
+    engine.apply_command(receiver.try_recv().unwrap()).unwrap();
+    let value = engine.graph.buses[0].effects.slots[0]
+        .as_ref()
+        .unwrap()
+        .effect()
+        .param(0)
+        .and_then(|value| value.float());
+    assert_eq!(value, Some(-12.0));
+    mixer
+        .deactivate_snapshot("Room", crate::Fade::NONE)
+        .unwrap();
+    mixer.update_snapshots().unwrap();
+    engine.apply_command(receiver.try_recv().unwrap()).unwrap();
+    let value = engine.graph.buses[0].effects.slots[0]
+        .as_ref()
+        .unwrap()
+        .effect()
+        .param(0)
+        .and_then(|value| value.float());
+    assert_eq!(value, Some(0.0));
+}

@@ -1,0 +1,210 @@
+use std::sync::Arc;
+
+use acacia_core::{Asset, AssetId};
+use acacia_loader::{Handle, UntypedHandle};
+
+use crate::{
+    AudioEventDefinition, AudioLanguageVariants, AudioSurfaceMaterial, SnapshotData,
+    SourceGraphDefinition,
+};
+use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[repr(u8)]
+pub enum AudioBankAssetKind {
+    Clip,
+    Event,
+    SourceGraph,
+    Snapshot,
+    LanguageVariants,
+    SurfaceMaterial,
+}
+
+/// An immutable loaded asset version. Its original identity is retained so
+/// imported definitions keep their ordinary asset references inside a bank.
+#[derive(Clone, Debug)]
+pub enum AudioBankAsset {
+    Clip(AssetId, Arc<AudioClip>),
+    Event(AssetId, Arc<AudioEventDefinition>),
+    SourceGraph(AssetId, Arc<SourceGraphDefinition>),
+    Snapshot(AssetId, Arc<SnapshotData>),
+    LanguageVariants(AssetId, Arc<AudioLanguageVariants>),
+    SurfaceMaterial(AssetId, Arc<AudioSurfaceMaterial>),
+}
+
+impl AudioBankAsset {
+    pub fn id(&self) -> AssetId {
+        match self {
+            Self::Clip(id, _)
+            | Self::Event(id, _)
+            | Self::SourceGraph(id, _)
+            | Self::Snapshot(id, _)
+            | Self::LanguageVariants(id, _)
+            | Self::SurfaceMaterial(id, _) => *id,
+        }
+    }
+
+    pub fn kind(&self) -> AudioBankAssetKind {
+        match self {
+            Self::Clip(..) => AudioBankAssetKind::Clip,
+            Self::Event(..) => AudioBankAssetKind::Event,
+            Self::SourceGraph(..) => AudioBankAssetKind::SourceGraph,
+            Self::Snapshot(..) => AudioBankAssetKind::Snapshot,
+            Self::LanguageVariants(..) => AudioBankAssetKind::LanguageVariants,
+            Self::SurfaceMaterial(..) => AudioBankAssetKind::SurfaceMaterial,
+        }
+    }
+    test_access! {
+
+        pub(super) fn validate(&self) -> Result<(), AudioError> {
+            if self.id().uuid().is_nil() {
+                return Err(super::invalid("bank asset identity must not be nil"));
+            }
+            match self {
+                Self::Clip(_, clip) => crate::state::validate_clip(clip, clip.sample_rate),
+                Self::Event(_, event) => event.validate(),
+                Self::SourceGraph(_, graph) => graph
+                    .validate_structure()
+                    .map(|_| ())
+                    .map_err(|error| AudioError::InvalidEvent(error.to_string())),
+                Self::Snapshot(_, snapshot) => snapshot.validate(),
+                Self::LanguageVariants(_, document) => document.validate(),
+                Self::SurfaceMaterial(_, material) => material.validate(),
+            }
+        }
+    }
+
+    pub(super) fn clip(&self) -> Option<&AudioClip> {
+        match self {
+            Self::Clip(_, clip) => Some(clip),
+            _ => None,
+        }
+    }
+
+    /// Handles returned to callers may be reloaded without modifying the
+    /// bank's immutable version or bypassing residency admission.
+    pub fn handle(&self) -> UntypedHandle {
+        match self {
+            Self::Clip(id, asset) => snapshot(*id, asset),
+            Self::Event(id, asset) => snapshot(*id, asset),
+            Self::SourceGraph(id, asset) => snapshot(*id, asset),
+            Self::Snapshot(id, asset) => snapshot(*id, asset),
+            Self::LanguageVariants(id, asset) => snapshot(*id, asset),
+            Self::SurfaceMaterial(id, asset) => snapshot(*id, asset),
+        }
+    }
+
+    pub(super) fn typed<T: Asset>(&self) -> Result<Handle<T>, AudioError> {
+        self.handle()
+            .typed()
+            .ok_or_else(|| super::invalid("bank asset type does not match"))
+    }
+    test_access! {
+
+        pub(super) fn same_version(&self, other: &Self) -> bool {
+            if self.id() != other.id() {
+                return false;
+            }
+            match (self, other) {
+                (Self::Clip(_, left), Self::Clip(_, right)) => same_clip(left, right),
+                (Self::Event(_, left), Self::Event(_, right)) => left == right,
+                (Self::SourceGraph(_, left), Self::SourceGraph(_, right)) => left == right,
+                (Self::Snapshot(_, left), Self::Snapshot(_, right)) => left == right,
+                (Self::LanguageVariants(_, left), Self::LanguageVariants(_, right)) => left == right,
+                (Self::SurfaceMaterial(_, left), Self::SurfaceMaterial(_, right)) => left == right,
+                _ => false,
+            }
+        }
+    }
+}
+
+fn snapshot<T: Asset>(id: AssetId, asset: &Arc<T>) -> UntypedHandle {
+    let handle = Handle::from_loaded(id, Arc::clone(asset));
+    UntypedHandle::from_typed(&handle)
+}
+
+fn same_clip(left: &AudioClip, right: &AudioClip) -> bool {
+    if left.sample_rate != right.sample_rate
+        || left.channels != right.channels
+        || left.frames != right.frames
+        || left.duration != right.duration
+        || left.load_type != right.load_type
+        || !Arc::ptr_eq(&left.metadata, &right.metadata)
+    {
+        return false;
+    }
+    match (&left.data, &right.data) {
+        (AudioClipData::Buffer(left), AudioClipData::Buffer(right)) => Arc::ptr_eq(left, right),
+        (
+            AudioClipData::Streaming {
+                path: left_path,
+                codec: left_codec,
+                encoded: left_bytes,
+            },
+            AudioClipData::Streaming {
+                path: right_path,
+                codec: right_codec,
+                encoded: right_bytes,
+            },
+        ) => {
+            left_path == right_path
+                && left_codec == right_codec
+                && match (left_bytes, right_bytes) {
+                    (Some(left), Some(right)) => Arc::ptr_eq(left, right),
+                    (None, None) => true,
+                    _ => false,
+                }
+        }
+        _ => false,
+    }
+}
+
+macro_rules! loaded_asset {
+    ($asset:ty, $variant:ident) => {
+        impl TryFrom<&Handle<$asset>> for AudioBankAsset {
+            type Error = AudioError;
+
+            fn try_from(handle: &Handle<$asset>) -> Result<Self, Self::Error> {
+                let value = handle
+                    .get()
+                    .ok_or_else(|| super::invalid("bank assets must be loaded"))?;
+                let asset = Self::$variant(handle.id(), value);
+                asset.validate()?;
+                Ok(asset)
+            }
+        }
+    };
+}
+
+loaded_asset!(AudioClip, Clip);
+loaded_asset!(AudioEventDefinition, Event);
+loaded_asset!(SourceGraphDefinition, SourceGraph);
+loaded_asset!(SnapshotData, Snapshot);
+loaded_asset!(AudioLanguageVariants, LanguageVariants);
+loaded_asset!(AudioSurfaceMaterial, SurfaceMaterial);
+
+impl TryFrom<&UntypedHandle> for AudioBankAsset {
+    type Error = AudioError;
+
+    fn try_from(handle: &UntypedHandle) -> Result<Self, Self::Error> {
+        if let Some(handle) = handle.typed::<AudioClip>() {
+            return Self::try_from(&handle);
+        }
+        if let Some(handle) = handle.typed::<AudioEventDefinition>() {
+            return Self::try_from(&handle);
+        }
+        if let Some(handle) = handle.typed::<SourceGraphDefinition>() {
+            return Self::try_from(&handle);
+        }
+        if let Some(handle) = handle.typed::<SnapshotData>() {
+            return Self::try_from(&handle);
+        }
+        if let Some(handle) = handle.typed::<AudioLanguageVariants>() {
+            return Self::try_from(&handle);
+        }
+        if let Some(handle) = handle.typed::<AudioSurfaceMaterial>() {
+            return Self::try_from(&handle);
+        }
+        Err(super::invalid("unsupported audio bank asset type"))
+    }
+}

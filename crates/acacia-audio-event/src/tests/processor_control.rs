@@ -1,0 +1,15 @@
+#[cfg(feature = "ffi")]
+use crate::processor::sdk;
+use crate::processor::test_fixture::*;
+use crate::test_allocation::measure_memory_operations;
+use std::sync::{Arc, atomic::Ordering};
+#[cfg(feature = "ffi")]
+#[path = "processor/ffi.rs"]
+mod ffi;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "processor/plugin.rs"]
+mod plugin;
+#[path = "processor/registry.rs"]
+mod registry;
+#[path = "processor/registry_memory.rs"]
+mod registry_memory;

@@ -22,7 +22,7 @@ const BLANK: FfiAudioDspParam = FfiAudioDspParam {
     bool_default: 0,
 };
 
-#[path = "../../src/tests/support/typed_effect.rs"]
+#[path = "../../../acacia-audio-event/src/tests/support/typed_effect.rs"]
 pub(super) mod fixture;
 use fixture::TypedEffect;
 
