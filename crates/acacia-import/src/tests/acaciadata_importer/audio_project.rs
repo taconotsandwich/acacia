@@ -37,6 +37,15 @@ impl Project {
         self.dir.path().join(name)
     }
 
+    /// An asset another importer imported to `object`, such as a clip.
+    pub(super) fn imported(&mut self, name: &str, object: &[u8]) {
+        let path = self.dir.path().join(format!("{name}.object"));
+        fs::write(&path, object).unwrap();
+        let id = AssetId::new();
+        self.ids.insert(name.to_owned(), id);
+        self.objects.insert(id, path);
+    }
+
     /// Analyze `name` against every asset of the project.
     pub(super) fn analyze(&self, name: &str) -> Result<ImportAnalysis, AssetRegistryError> {
         let keys = self

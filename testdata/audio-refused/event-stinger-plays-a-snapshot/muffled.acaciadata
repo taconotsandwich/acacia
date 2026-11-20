@@ -1,0 +1,4 @@
+type = "acacia.audio.audiosnapshot"
+name = "muffled"
+priority = 3
+bus_volumes = [["Master", -12.0]]

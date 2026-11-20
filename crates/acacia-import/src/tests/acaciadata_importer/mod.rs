@@ -573,3 +573,5 @@ mod audio_nesting;
 mod audio_project;
 #[cfg(feature = "acacia-audio")]
 mod audio_refusal_parity;
+#[cfg(feature = "acacia-audio")]
+mod audio_targets;

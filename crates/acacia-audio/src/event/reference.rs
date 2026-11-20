@@ -115,6 +115,54 @@ impl AudioEventDefinition {
             Ok(_) => Ok(()),
         }
     }
+
+    /// Refuse a stinger or dialogue line that names an asset other than an
+    /// event. The runtime starts either as an event, and finds out only when
+    /// it comes up. `is_event` says whether the asset a reference names is an
+    /// event, and `None` when it cannot tell, which leaves the reference to the
+    /// checks of references.
+    pub fn validate_event_targets(
+        &self,
+        is_event: impl Fn(&str) -> Option<bool>,
+    ) -> Result<(), AudioError> {
+        let instrument_stingers = match &self.instrument {
+            Instrument::Playlist(playlist) => Some(&playlist.stingers),
+            Instrument::MusicSwitch(music) => Some(&music.stingers),
+            _ => None,
+        };
+        let mut targets = Vec::new();
+        for (holder, table) in [
+            ("timeline", Some(&self.timeline.stingers)),
+            ("instrument", instrument_stingers),
+        ] {
+            let Some(table) = table else {
+                continue;
+            };
+            for (index, stinger) in table.entries.iter().enumerate() {
+                let field = format!("{holder}.stingers.entries[{index}].event");
+                targets.push((field, stinger.event.as_str(), "a stinger"));
+            }
+        }
+        if let Instrument::Dialogue(dialogue) = &self.instrument {
+            for (index, entry) in dialogue.entries.iter().enumerate() {
+                let field = format!("instrument.entries[{index}].event");
+                targets.push((field, entry.event.as_str(), "a dialogue line"));
+            }
+            if let Some(fallback) = &dialogue.fallback {
+                let field = "instrument.fallback".to_owned();
+                targets.push((field, fallback.as_str(), "a dialogue line"));
+            }
+        }
+        match targets
+            .into_iter()
+            .find(|(_, reference, _)| is_event(reference) == Some(false))
+        {
+            Some((field, reference, slot)) => Err(AudioError::InvalidEvent(format!(
+                "{field}: '{reference}' is not an event: it does not read as an audio event, and {slot} plays only an event"
+            ))),
+            None => Ok(()),
+        }
+    }
 }
 
 struct Walk<L> {

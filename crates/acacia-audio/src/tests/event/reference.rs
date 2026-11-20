@@ -1,12 +1,14 @@
-//! What an event starts when it plays, and whether that comes back to it or
-//! nests deeper than the runtime plays, held to the documents it names.
+//! What an event starts when it plays, whether that comes back to it or nests
+//! deeper than the runtime plays, and whether what a stinger or dialogue line
+//! names is an event, held to the documents it names.
 
 use std::collections::HashMap;
 
 use super::*;
 use crate::Fade;
 use crate::event::{
-    ChildOptions, EventLayer, SelectionMode, StealingMode, SwitchCase, SwitchContainer, Timeline,
+    ChildOptions, DialogueEntry, DialogueEvent, EventLayer, MusicPlaylist, MusicSync, PlaylistItem,
+    SelectionMode, StealingMode, Stinger, StingerTable, SwitchCase, SwitchContainer, Timeline,
     TimelineAction,
 };
 
@@ -230,4 +232,99 @@ fn sixteen_levels_pass_and_seventeen_are_refused() {
         ),
         "{error}"
     );
+}
+
+fn stingers(event: &str) -> StingerTable {
+    StingerTable {
+        entries: vec![Stinger {
+            trigger: "hit".into(),
+            event: event.into(),
+            sync: MusicSync::Immediate,
+            dont_repeat_seconds: 0.0,
+        }],
+    }
+}
+
+fn dialogue(line: &str, fallback: Option<&str>) -> AudioEventDefinition {
+    definition(Instrument::Dialogue(DialogueEvent {
+        arguments: vec!["speaker".into()],
+        entries: vec![DialogueEntry {
+            path: vec!["hero".into()],
+            event: line.into(),
+            weight: 1.0,
+        }],
+        fallback: fallback.map(Into::into),
+        child: ChildOptions::default(),
+    }))
+}
+
+/// What the rule says of `event` when only references ending in `.event`
+/// name events, and a `.unknown` one names what it cannot tell.
+fn targets(event: &AudioEventDefinition) -> Result<(), String> {
+    event
+        .validate_event_targets(|reference| {
+            (!reference.ends_with(".unknown")).then(|| reference.ends_with(".event"))
+        })
+        .map_err(|error| error.to_string())
+}
+
+#[test]
+fn a_stinger_that_names_no_event_is_refused_on_the_table_that_holds_it() {
+    let mut timed = single();
+    timed.timeline.stingers = stingers("step.wav");
+    let playlist = definition(Instrument::Playlist(MusicPlaylist {
+        root: PlaylistItem::Segment {
+            event: "verse.event".into(),
+            loop_count: 1,
+            weight: 1.0,
+        },
+        stingers: stingers("muffled.snapshot"),
+        child: ChildOptions::default(),
+    }));
+    for (event, refusal) in [
+        (
+            timed,
+            "timeline.stingers.entries[0].event: 'step.wav' is not an event",
+        ),
+        (
+            playlist,
+            "instrument.stingers.entries[0].event: 'muffled.snapshot' is not an event",
+        ),
+    ] {
+        let error = targets(&event).unwrap_err();
+        assert!(error.contains(refusal), "{error}");
+        assert!(
+            error.ends_with("and a stinger plays only an event"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn a_dialogue_line_that_names_no_event_is_refused_wherever_it_stands() {
+    for (event, field) in [
+        (
+            dialogue("a.wav", Some("b.event")),
+            "instrument.entries[0].event",
+        ),
+        (dialogue("a.event", Some("b.wav")), "instrument.fallback"),
+    ] {
+        let error = targets(&event).unwrap_err();
+        assert!(error.contains(&format!("{field}: '")), "{error}");
+        assert!(
+            error.ends_with("and a dialogue line plays only an event"),
+            "{error}"
+        );
+    }
+}
+
+#[test]
+fn events_and_what_the_lookup_cannot_tell_pass() {
+    let mut timed = single();
+    timed.timeline.stingers = stingers("hit.event");
+    assert_eq!(targets(&timed), Ok(()));
+    assert_eq!(targets(&dialogue("a.event", None)), Ok(()));
+    assert_eq!(targets(&dialogue("a.unknown", Some("b.unknown"))), Ok(()));
+    // What an event nests or plays as a clip is no stinger or line.
+    assert_eq!(targets(&nested("clip.wav")), Ok(()));
 }

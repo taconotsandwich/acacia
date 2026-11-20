@@ -1,16 +1,18 @@
-//! What an event starts when it plays, whether that ever comes back to it, and
-//! whether it takes what the event sets on it. The runtime refuses such a start
+//! What an event starts when it plays, whether that ever comes back to it,
+//! whether it takes what the event sets on it, and whether what a stinger or a
+//! dialogue line names is an event at all. The runtime refuses such a start
 //! only when it happens; saving refuses it first, with the runtime's own rules.
 
 use acacia_audio::AudioEventDefinition;
 
 use crate::document::host::{self, AssetInfo};
-use crate::document::{Diagnostic, checked_path, document_check, parse_document};
+use crate::document::{Diagnostic, DocumentSession, checked_path, document_check, parse_document};
 
 use super::EVENT_DATA_TYPE;
 
 document_check!(EVENT_DATA_TYPE, check_nesting);
 document_check!(EVENT_DATA_TYPE, check_child_overrides);
+document_check!(EVENT_DATA_TYPE, check_event_targets);
 
 /// What the event nests, by the definition's own rule, which import holds it
 /// to as well.
@@ -65,8 +67,33 @@ fn load_event(reference: &str) -> Option<(String, AudioEventDefinition)> {
     Some((asset.path, event))
 }
 
-/// Whether a reference names an asset of the project that is no event. One that
-/// names nothing is the reference checks' to report.
-pub(crate) fn names_other_than_event(reference: &str) -> bool {
-    matches!(referenced_asset(reference), Ok(Some(_))) && load_event(reference).is_none()
+fn check_event_targets(text: &str) -> Vec<Diagnostic> {
+    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+        return Vec::new();
+    };
+    target_problem(&event)
+        .map(|problem| Diagnostic::error(None, problem))
+        .into_iter()
+        .collect()
+}
+
+/// Why the engine would stop on a stinger or dialogue line of `event`, by the
+/// definition's own rule, which import holds it to as well.
+pub(crate) fn target_problem(event: &AudioEventDefinition) -> Option<String> {
+    event
+        .validate_event_targets(is_event)
+        .err()
+        .map(|error| error.to_string())
+}
+
+/// Whether the asset a reference names is an event. One that names nothing,
+/// or cannot be checked, is the reference checks' to report.
+fn is_event(reference: &str) -> Option<bool> {
+    let asset = referenced_asset(reference).ok()??;
+    Some(
+        DocumentSession::open_asset(&asset.id, &asset.path).is_ok_and(|document| {
+            document.data_type() == EVENT_DATA_TYPE
+                && document.read::<AudioEventDefinition>().is_ok()
+        }),
+    )
 }

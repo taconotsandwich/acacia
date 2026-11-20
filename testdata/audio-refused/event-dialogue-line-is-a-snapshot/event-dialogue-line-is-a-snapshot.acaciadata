@@ -1,0 +1,22 @@
+type = "acacia.audio.audioevent"
+name = "scene"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "oldest"
+
+[[parameters]]
+name = "speaker"
+
+[parameters.kind]
+type = "labeled"
+labels = ["hero"]
+default = 0
+
+[instrument]
+type = "dialogue"
+arguments = ["speaker"]
+
+[[instrument.entries]]
+path = ["hero"]
+event = "project://assets/muffled.acaciadata"

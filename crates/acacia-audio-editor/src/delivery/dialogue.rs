@@ -12,9 +12,9 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use crate::document::{
     AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, audio_panel,
-    document_check, parse_document, parse_valid,
+    parse_valid,
 };
-use crate::event::{EVENT_DATA_TYPE, names_other_than_event};
+use crate::event::{EVENT_DATA_TYPE, target_problem};
 
 mod resolver;
 
@@ -47,37 +47,10 @@ audio_panel! {
     make: || Box::new(DialoguePanel::default()),
 }
 
-document_check!(EVENT_DATA_TYPE, check_lines);
-
-/// The engine starts a line as an event and stops on anything else when that line
-/// comes up, which a game should not be the first to find out.
-fn check_lines(text: &str) -> Vec<Diagnostic> {
-    // A document that does not read is the general check's to report.
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
-        return Vec::new();
-    };
-    let Instrument::Dialogue(dialogue) = &event.instrument else {
-        return Vec::new();
-    };
-    line_problem(dialogue, &names_other_than_event)
-        .map(|problem| Diagnostic::error(Some("instrument"), problem))
-        .into_iter()
-        .collect()
-}
-
-/// Why a line of `dialogue` cannot play, when `no_event` holds one to be no event.
-fn line_problem(dialogue: &DialogueEvent, no_event: &dyn Fn(&str) -> bool) -> Option<String> {
-    dialogue
-        .entries
-        .iter()
-        .map(|entry| entry.event.as_str())
-        .chain(dialogue.fallback.as_deref())
-        .find(|line| no_event(line))
-        .map(|line| format!("'{line}' is not an event, and a line plays only an event."))
-}
-
 /// The text of a new dialogue event named `name` that plays `fallback` until it
-/// has lines, or why it could not import.
+/// has lines, or why it could not import. The engine starts a line as an event
+/// and stops on anything else when that line comes up, which a game should not
+/// be the first to find out.
 pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, String> {
     let name = toml::Value::String(name.to_owned());
     let fallback = toml::Value::String(fallback.to_owned());
@@ -86,13 +59,9 @@ pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, String> {
     );
     let event = parse_valid(&text, AudioEventDefinition::validate)
         .map_err(|diagnostic| diagnostic.message)?;
-    match asset_reference_diagnostics(event.asset_references())
-        .into_iter()
-        .chain(check_lines(&text))
-        .next()
-    {
-        Some(diagnostic) => Err(diagnostic.message),
-        None => Ok(text),
+    match asset_reference_diagnostics(event.asset_references()).first() {
+        Some(diagnostic) => Err(diagnostic.message.clone()),
+        None => target_problem(&event).map_or(Ok(text), Err),
     }
 }
 
@@ -341,7 +310,7 @@ fn test_labels(event: &AudioEventDefinition, labels: &str, seed: &str) -> Result
     let Instrument::Dialogue(dialogue) = &event.instrument else {
         return Err(NOT_DIALOGUE.to_owned());
     };
-    if let Some(problem) = line_problem(dialogue, &names_other_than_event) {
+    if let Some(problem) = target_problem(event) {
         return Err(problem);
     }
     let labels = split_list(labels);

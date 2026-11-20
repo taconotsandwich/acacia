@@ -9,8 +9,7 @@ use acacia_audio::{AudioEventDefinition, Instrument};
 use acacia_editor_rs::UiAction;
 
 use crate::document::{
-    AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text, audio_panel, document_check,
-    parse_document,
+    AudioPanel, Diagnostic, PanelHost, action_text, audio_panel, document_check, parse_document,
 };
 use crate::event::{EVENT_DATA_TYPE, instrument_kind, referenced_asset};
 use crate::sync::project_events;
@@ -147,7 +146,8 @@ pub(super) fn declared_triggers<'a>(
 
 /// What the event's table says that the project does not back. A new trigger is a
 /// warning, since naming it here is the only way one comes to exist; a stinger with
-/// nothing to play is an error. `unresolved` says why a reference names no event.
+/// nothing to play is an error. `unresolved` says why a reference names no asset;
+/// one that names an asset other than an event is the event's targets check's.
 pub(super) fn stinger_problems(
     event: &AudioEventDefinition,
     declared: &BTreeSet<String>,
@@ -188,21 +188,17 @@ pub(super) fn stinger_problems(
     problems
 }
 
-/// Why `reference` names no event of this project. A package or builtin key names
+/// Why `reference` names no asset of this project. A package or builtin key names
 /// nothing in the project, and is the importer's to resolve.
 fn unresolved(reference: &str) -> Option<String> {
     if reference.starts_with("pkg://") || reference.starts_with("builtin://") {
         return None;
     }
-    let asset = match referenced_asset(reference) {
-        Ok(Some(asset)) => asset,
-        Ok(None) => return Some("names no asset in this project".to_owned()),
-        Err(reason) => return Some(format!("could not be checked: {reason}")),
-    };
-    let reads = DocumentSession::open_asset(&asset.id, &asset.path).is_ok_and(|document| {
-        document.data_type() == EVENT_DATA_TYPE && document.read::<AudioEventDefinition>().is_ok()
-    });
-    (!reads).then(|| format!("does not read as an audio event ({})", asset.path))
+    match referenced_asset(reference) {
+        Ok(Some(_)) => None,
+        Ok(None) => Some("names no asset in this project".to_owned()),
+        Err(reason) => Some(format!("could not be checked: {reason}")),
+    }
 }
 
 fn check_stingers(text: &str) -> Vec<Diagnostic> {

@@ -10,11 +10,13 @@ use std::sync::Arc;
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
 };
+use acacia_audio::event::AudioEventLoader;
 use acacia_audio::{
     AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
     AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, MidiSamplerDocument, SnapshotData,
 };
 use acacia_core::Asset;
+use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use toml::de::{DeTable, DeValue};
@@ -53,11 +55,12 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
         Ok(())
     }
 
-    /// Check it against the events it starts, as they imported. `load` finds
-    /// the event a reference names.
+    /// Check it against the documents it starts, as they imported. `load`
+    /// reads the one a reference names as an event: `None` when it has not
+    /// imported, and an error when it is no event.
     fn check_started(
         &self,
-        _load: impl Fn(&str) -> Option<AudioEventDefinition>,
+        _load: impl Fn(&str) -> Option<Result<AudioEventDefinition, AssetError>>,
     ) -> Result<(), AudioError> {
         Ok(())
     }
@@ -83,9 +86,10 @@ impl AudioDocument for AudioEventDefinition {
 
     fn check_started(
         &self,
-        load: impl Fn(&str) -> Option<AudioEventDefinition>,
+        load: impl Fn(&str) -> Option<Result<AudioEventDefinition, AssetError>>,
     ) -> Result<(), AudioError> {
-        self.validate_child_overrides(load)
+        self.validate_event_targets(|reference| Some(load(reference)?.is_ok()))?;
+        self.validate_child_overrides(|reference| load(reference)?.ok())
     }
 
     fn references_mut(&mut self) -> Vec<&mut String> {
@@ -264,12 +268,16 @@ fn project_event(
     Some((key.to_string(), path, event))
 }
 
-/// The event `reference` names, as it imported. One not imported yet, or that
-/// is no event, is left to the checks of references.
-fn imported_event(request: &ImportExecuteRequest, reference: &str) -> Option<AudioEventDefinition> {
+/// What `reference` imported to, read by the loader the runtime reads an event
+/// with, which fails on anything else. `None` for one not imported yet, which
+/// is left to the checks of references.
+fn imported_event(
+    request: &ImportExecuteRequest,
+    reference: &str,
+) -> Option<Result<AudioEventDefinition, AssetError>> {
     let id = request.resolve_asset_reference(reference)?;
     let bytes = request.read_asset_dependency(id).ok()?;
-    AudioEventDefinition::from_value(acacia_binary::binary_value::decode(&bytes).ok()?).ok()
+    Some(AudioEventLoader.load(&bytes, &mut LoadContext::new(id)))
 }
 
 /// A parse failure on the field it names, or the bare error of a source that

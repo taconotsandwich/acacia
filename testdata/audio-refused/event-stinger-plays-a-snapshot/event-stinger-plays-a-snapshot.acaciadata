@@ -1,0 +1,14 @@
+type = "acacia.audio.audioevent"
+name = "score"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "programmer"
+name = "line"
+
+[[timeline.stingers.entries]]
+trigger = "hit"
+event = "project://assets/muffled.acaciadata"
