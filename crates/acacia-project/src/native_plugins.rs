@@ -248,7 +248,7 @@ pub enum NativePluginError {
     #[error("native plugin '{plugin}': {source}")]
     InvalidPrebuiltLibrary {
         plugin: String,
-        source: acacia_dylib::prebuilt_library::PrebuiltLibraryError,
+        source: Box<acacia_dylib::prebuilt_library::PrebuiltLibraryError>,
     },
 
     #[error(
@@ -462,7 +462,7 @@ pub fn prebuilt_native_plugins(
             acacia_dylib::prebuilt_library::validate_prebuilt_library(&path, target, key).map_err(
                 |source| NativePluginError::InvalidPrebuiltLibrary {
                     plugin: key.clone(),
-                    source,
+                    source: Box::new(source),
                 },
             )?;
             Ok(PrebuiltNativePlugin {

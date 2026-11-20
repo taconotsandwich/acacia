@@ -140,31 +140,6 @@ fn a_target_without_a_library_is_an_error() {
 }
 
 #[test]
-fn a_missing_library_file_is_an_error() {
-    let project = tempfile::tempdir().unwrap();
-    let file_name = prebuilt_library_file_name("c_plugin", TARGET_TRIPLE).unwrap();
-    let manifest = importer_manifest(&library_entry(
-        "c_plugin",
-        false,
-        &[(TARGET_TRIPLE, &format!("plugins/{file_name}"))],
-    ));
-
-    let error =
-        prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
-
-    assert!(
-        matches!(
-            &error,
-            NativePluginError::InvalidPrebuiltLibrary {
-                source: PrebuiltLibraryError::Io { .. },
-                ..
-            }
-        ),
-        "{error}"
-    );
-}
-
-#[test]
 fn a_library_without_its_entry_is_refused() {
     let project = tempfile::tempdir().unwrap();
     let built = build_c_plugin(project.path(), "c_plugin");
@@ -183,8 +158,9 @@ fn a_library_without_its_entry_is_refused() {
             &error,
             NativePluginError::InvalidPrebuiltLibrary {
                 plugin,
-                source: PrebuiltLibraryError::MissingEntry { entry, .. },
-            } if plugin == "other" && entry == "acacia_plugin_entry_other"
+                source,
+            } if plugin == "other" && matches!(source.as_ref(),
+                PrebuiltLibraryError::MissingEntry { entry, .. } if entry == "acacia_plugin_entry_other")
         ),
         "{error}"
     );

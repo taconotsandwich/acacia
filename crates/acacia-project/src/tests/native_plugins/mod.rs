@@ -7,6 +7,29 @@ mod dependency_contract;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod prebuilt;
 
+#[test]
+fn a_missing_library_file_is_an_error() {
+    use acacia_dylib::prebuilt_library::{PrebuiltLibraryError, prebuilt_library_file_name};
+
+    let project = tempfile::tempdir().unwrap();
+    let file_name = prebuilt_library_file_name("c_plugin", TARGET_TRIPLE).unwrap();
+    let manifest = importer_manifest(&format!(
+        "c_plugin = {{ importers = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file_name}\" }} }}"
+    ));
+    let error =
+        prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
+
+    let NativePluginError::InvalidPrebuiltLibrary { source, .. } = &error else {
+        panic!("{error}")
+    };
+    assert!(matches!(source.as_ref(), PrebuiltLibraryError::Io { .. }));
+    assert_eq!(
+        std::error::Error::source(&error).unwrap().to_string(),
+        source.to_string()
+    );
+    assert!(std::mem::size_of::<NativePluginError>() < 128);
+}
+
 fn write_importer_plugin(project_dir: &Path, key: &str, package_name: &str) {
     write_importer_plugin_with_options(project_dir, key, package_name, None, false);
 }
