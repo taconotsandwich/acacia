@@ -6,8 +6,11 @@ publish = false
 
 [features]
 default = ["editor-package-acacia-animation3d", "editor-package-acacia-rendering3d"]
-editor-package-acacia-animation3d = ["acacia-editor/editor-package-acacia-animation3d", "acacia-editor-host/editor-package-acacia-animation3d"]
-editor-package-acacia-rendering3d = ["acacia-editor/editor-package-acacia-rendering3d", "acacia-editor-host/editor-package-acacia-rendering3d"]
+# The 3D packages forward these from the editor app. They reach acacia-editor
+# only through acacia-editor-host, which forwards to it weakly, so a package
+# never switches the editor on.
+editor-package-acacia-animation3d = ["acacia-editor-host/editor-package-acacia-animation3d"]
+editor-package-acacia-rendering3d = ["acacia-editor-host/editor-package-acacia-rendering3d"]
 
 [dependencies]
 acacia-app = { path = "../../../../acacia-app" }
