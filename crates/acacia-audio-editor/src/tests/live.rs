@@ -505,3 +505,39 @@ fn a_followed_project_survives_play_restarting() {
         sleep(Duration::from_millis(1));
     }
 }
+
+#[test]
+fn edits_and_inspections_both_progress_when_inspections_exceed_the_interval() {
+    let mut audio = Audio::with_queue(16);
+    let mut service = service();
+    let mut client =
+        LiveClient::connect(endpoint(service.status().address, TOKEN), quick()).unwrap();
+    let poll_delay = quick().inspect_every + Duration::from_millis(20);
+    run_until(
+        &mut client,
+        || {
+            sleep(poll_delay);
+            audio.poll(&mut service);
+        },
+        "a slow first observation",
+        |client| client.observation().is_some(),
+    );
+    let first_sequence = client.observation().unwrap().sequence;
+    let id = client.send(volume()).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < deadline {
+        sleep(poll_delay);
+        audio.poll(&mut service);
+        client.update();
+        if matches!(client.command(id), Some(LiveCommandState::Observed { .. })) {
+            break;
+        }
+    }
+    assert!(
+        matches!(client.command(id), Some(LiveCommandState::Observed { .. })),
+        "A slow inspection starved the edit: {:?}",
+        client.command(id)
+    );
+    assert!(client.observation().unwrap().sequence > first_sequence);
+    assert_eq!(audio.state.master_volume(), 0.5);
+}

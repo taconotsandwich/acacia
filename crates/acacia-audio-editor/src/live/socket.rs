@@ -186,18 +186,16 @@ impl Connection<'_> {
             if self.worker.stopped() {
                 return Err(Ended::Stopped);
             }
+            // Serve an edit even when slow inspections are always overdue.
+            match self.worker.edits.try_recv() {
+                Ok(edit) => self.edit(edit)?,
+                Err(TryRecvError::Empty) => {}
+                Err(TryRecvError::Disconnected) => return Err(Ended::Stopped),
+            }
             let wait = self.inspection_due_in();
             if wait.is_zero() {
                 self.inspect()?;
                 continue;
-            }
-            match self.worker.edits.try_recv() {
-                Ok(edit) => {
-                    self.edit(edit)?;
-                    continue;
-                }
-                Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => return Err(Ended::Stopped),
             }
             match self.worker.edits.recv_timeout(wait) {
                 Ok(edit) => self.edit(edit)?,
