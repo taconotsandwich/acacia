@@ -3,46 +3,11 @@ use std::{
     fs::{self, File},
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
-    sync::atomic::{AtomicU32, Ordering},
     thread,
     time::Duration,
 };
 
 use wait_timeout::ChildExt;
-
-// `xvfb-run -a` picks a display by testing for its lock file and starting a
-// server when none is there, so spawns that race each other all settle on the
-// same number: the first child to exit then tears down the server the others
-// are still drawing on, and they die with `X connection to :N broken`. Hand
-// every child a number of its own instead. The process id seeds the base so
-// two test binaries on one machine start in different ranges, and the lock
-// file check skips a number some other process already holds. The lock file
-// lies in this container's /tmp, but Xvfb also listens on an abstract socket
-// named after the display, which belongs to the network namespace, and
-// containers can share one (containers/fedora/run joins the Android
-// device's): on a number another container's Xvfb holds, a second server
-// fails to start ("server already running") and the child reaches the other
-// container's server instead. `-nolisten local` drops the abstract socket, so
-// each server listens in its own container's /tmp only.
-const DISPLAY_FIRST: u32 = 100;
-const DISPLAY_RANGE: u32 = 300;
-
-static NEXT_DISPLAY_OFFSET: AtomicU32 = AtomicU32::new(0);
-
-fn reserve_display_number() -> u32 {
-    let base = std::process::id() % DISPLAY_RANGE;
-    for _ in 0..DISPLAY_RANGE {
-        let offset = NEXT_DISPLAY_OFFSET.fetch_add(1, Ordering::Relaxed);
-        let candidate = DISPLAY_FIRST + (base + offset) % DISPLAY_RANGE;
-        if !Path::new(&format!("/tmp/.X{candidate}-lock")).exists() {
-            return candidate;
-        }
-    }
-    panic!(
-        "no free X display number in {DISPLAY_FIRST}..{}",
-        DISPLAY_FIRST + DISPLAY_RANGE
-    );
-}
 
 pub(super) struct ProcessGuard {
     child: Child,
@@ -59,29 +24,6 @@ impl ProcessGuard {
         variables: &[(&str, String)],
     ) -> Self {
         let command = Command::new(executable);
-        Self::spawn_command(
-            command,
-            executable,
-            working_dir,
-            log_dir,
-            log_name,
-            variables,
-        )
-    }
-
-    pub(super) fn spawn_with_virtual_display(
-        executable: &Path,
-        working_dir: &Path,
-        log_dir: &Path,
-        log_name: &str,
-        variables: &[(&str, String)],
-    ) -> Self {
-        let mut command = Command::new("xvfb-run");
-        command
-            .arg("-n")
-            .arg(reserve_display_number().to_string())
-            .arg("--server-args=-screen 0 1280x720x24 -nolisten tcp -nolisten local")
-            .arg(executable);
         Self::spawn_command(
             command,
             executable,
@@ -112,7 +54,7 @@ impl ProcessGuard {
         )
     }
 
-    fn spawn_command(
+    pub(super) fn spawn_command(
         mut command: Command,
         executable: &Path,
         working_dir: &Path,
@@ -177,6 +119,14 @@ impl ProcessGuard {
             fs::read_to_string(&self.stdout_path).unwrap_or_default(),
             fs::read_to_string(&self.stderr_path).unwrap_or_default()
         )
+    }
+
+    pub(super) fn assert_no_surface_errors(&self) {
+        let logs = self.logs();
+        assert!(
+            !logs.contains("failed to create surface"),
+            "client failed to create its presentation surface\n{logs}"
+        );
     }
 
     pub(super) fn terminate(&mut self, timeout: Duration) -> ExitStatus {

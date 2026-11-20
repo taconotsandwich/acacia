@@ -3,7 +3,6 @@ use std::{
     io::Write,
     net::{Shutdown, SocketAddr, TcpStream},
     path::Path,
-    process::{Command, Stdio},
     sync::{Arc, Barrier},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -12,6 +11,7 @@ use std::{
 use serde_json::Value;
 
 use super::{
+    display::Display,
     http::{http_request, metric_value, try_http_request, wait_for_status},
     process::ProcessGuard,
     support::{Transport, free_network_port_except, free_service_ports},
@@ -23,17 +23,8 @@ const PROCESS_TIMEOUT: Duration = Duration::from_secs(75);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const PORT_BIND_ATTEMPTS: usize = 8;
 
-pub(super) fn require_virtual_display_wrapper() {
-    let status = Command::new("xvfb-run")
-        .arg("--help")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .expect("backend conformance requires xvfb-run");
-    assert!(status.success(), "xvfb-run preflight failed: {status}");
-}
-
 pub(super) fn run_transport_scenario(
+    display: &Display,
     transport: Transport,
     client_executable: &Path,
     server_executable: &Path,
@@ -70,6 +61,7 @@ pub(super) fn run_transport_scenario(
     wait_for_status(http_port, "/health/ready", 200, STARTUP_TIMEOUT);
 
     let first = spawn_client(
+        display,
         client_executable,
         client_working_dir,
         &scenario_dir,
@@ -82,6 +74,7 @@ pub(super) fn run_transport_scenario(
         soak_seconds,
     );
     let second = spawn_client(
+        display,
         client_executable,
         client_working_dir,
         &scenario_dir,
@@ -110,6 +103,7 @@ pub(super) fn run_transport_scenario(
     assert_eq!(state["ManagedEventsDropped"].as_u64(), Some(0));
 
     assert_runtime_client_facade(
+        display,
         client_executable,
         client_working_dir,
         &scenario_dir,
@@ -185,6 +179,7 @@ fn assert_runtime_client_state(port: u16) {
 
 #[allow(clippy::too_many_arguments)]
 fn spawn_client(
+    display: &Display,
     executable: &Path,
     working_dir: &Path,
     log_dir: &Path,
@@ -196,7 +191,7 @@ fn spawn_client(
     iterations: usize,
     soak_seconds: u64,
 ) -> ProcessGuard {
-    ProcessGuard::spawn_with_virtual_display(
+    display.spawn(
         executable,
         working_dir,
         log_dir,
@@ -215,6 +210,7 @@ fn spawn_client(
 
 #[allow(clippy::too_many_arguments)]
 fn assert_runtime_client_facade(
+    display: &Display,
     executable: &Path,
     working_dir: &Path,
     log_dir: &Path,
@@ -223,7 +219,7 @@ fn assert_runtime_client_facade(
     network_port: u16,
     nonce: u64,
 ) {
-    let mut client = ProcessGuard::spawn_with_virtual_display(
+    let mut client = display.spawn(
         executable,
         working_dir,
         log_dir,
@@ -249,6 +245,7 @@ fn assert_runtime_client_facade(
         client.logs()
     );
     let stdout = fs::read_to_string(&client.stdout_path).expect("read runtime client stdout");
+    client.assert_no_surface_errors();
     let marker = stdout
         .lines()
         .find_map(|line| line.strip_prefix(RUNTIME_CLIENT_RESULT_MARKER))
@@ -288,6 +285,7 @@ fn wait_for_client(mut client: ProcessGuard, iterations: usize, soak_seconds: u6
         client.logs()
     );
     let stdout = fs::read_to_string(&client.stdout_path).expect("read client stdout");
+    client.assert_no_surface_errors();
     let marker = stdout
         .lines()
         .find_map(|line| line.strip_prefix(CLIENT_RESULT_MARKER))

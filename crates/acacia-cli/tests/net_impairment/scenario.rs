@@ -9,6 +9,7 @@ use std::{
 use serde_json::Value;
 
 use super::{
+    display::Display,
     http::{http_request, try_http_request, wait_for_status},
     netns::NetemGuard,
     partition,
@@ -42,6 +43,7 @@ pub(super) fn run_profile(
 ) -> ProfileMeasurement {
     let scenario_dir = staging_root.join(profile.name);
     fs::create_dir_all(&scenario_dir).expect("create net impairment scenario directory");
+    let display = Display::start(&scenario_dir);
     let server_working_dir = server_executable
         .parent()
         .expect("server working directory");
@@ -70,6 +72,7 @@ pub(super) fn run_profile(
 
     let base_url = format!("http://127.0.0.1:{http_port}");
     let mut clients = spawn_clients(
+        &display,
         profile,
         client_executable,
         client_working_dir,
@@ -112,6 +115,7 @@ pub(super) fn run_profile(
 
     if let Some(client_count) = profile.live_client_probe {
         assert_higher_client_count(
+            &display,
             &mut server,
             client_executable,
             client_working_dir,
@@ -124,6 +128,7 @@ pub(super) fn run_profile(
     }
 
     assert_remote_server_shutdown(
+        &display,
         &mut server,
         client_executable,
         client_working_dir,
@@ -136,6 +141,7 @@ pub(super) fn run_profile(
 }
 
 fn spawn_clients(
+    display: &Display,
     profile: &Profile,
     executable: &Path,
     working_dir: &Path,
@@ -148,6 +154,7 @@ fn spawn_clients(
     (0..profile.client_count)
         .map(|index| {
             spawn_client(
+                display,
                 executable,
                 working_dir,
                 log_dir,
@@ -166,6 +173,7 @@ fn spawn_clients(
 
 #[allow(clippy::too_many_arguments)]
 fn spawn_client(
+    display: &Display,
     executable: &Path,
     working_dir: &Path,
     log_dir: &Path,
@@ -200,7 +208,7 @@ fn spawn_client(
             timeout.as_secs().to_string(),
         ));
     }
-    ProcessGuard::spawn_with_virtual_display(executable, working_dir, log_dir, log_name, &variables)
+    display.spawn(executable, working_dir, log_dir, log_name, &variables)
 }
 
 fn wait_for_client(client: ProcessGuard, timeout: Duration) -> Value {
@@ -217,6 +225,7 @@ fn wait_for_client_until(mut client: ProcessGuard, deadline: Instant) -> Value {
         )
     });
     let stdout = fs::read_to_string(&client.stdout_path).expect("read client stdout");
+    client.assert_no_surface_errors();
     let markers: Vec<&str> = stdout
         .lines()
         .filter_map(|line| line.strip_prefix(CLIENT_RESULT_MARKER))
@@ -243,6 +252,7 @@ fn wait_for_client_until(mut client: ProcessGuard, deadline: Instant) -> Value {
 
 #[allow(clippy::too_many_arguments)]
 fn assert_higher_client_count(
+    display: &Display,
     server: &mut ProcessGuard,
     client_executable: &Path,
     client_working_dir: &Path,
@@ -255,6 +265,7 @@ fn assert_higher_client_count(
     let mut clients: Vec<ProcessGuard> = (0..client_count)
         .map(|index| {
             spawn_client(
+                display,
                 client_executable,
                 client_working_dir,
                 log_dir,
@@ -489,7 +500,9 @@ pub(super) fn wait_for_connection_count(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn assert_remote_server_shutdown(
+    display: &Display,
     server: &mut ProcessGuard,
     client_executable: &Path,
     client_working_dir: &Path,
@@ -501,6 +514,7 @@ fn assert_remote_server_shutdown(
     let state = http_request(http_port, "GET", "/state", b"").json();
     let ready_clients = state_u64(&state, "ReadyClients");
     let client = spawn_client(
+        display,
         client_executable,
         client_working_dir,
         log_dir,

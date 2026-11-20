@@ -2,6 +2,8 @@
 
 #[path = "product_harness/build.rs"]
 mod build;
+#[path = "product_harness/display.rs"]
+mod display;
 #[path = "product_harness/http.rs"]
 mod http;
 // Spawning with extra arguments belongs to the impairment target; see the
@@ -17,13 +19,12 @@ mod support;
 use std::{env, fs};
 
 use build::{CargoLockSnapshot, assert_dependency_slices, build_cli, build_product};
-use scenario::{require_virtual_display_wrapper, run_transport_scenario};
+use scenario::run_transport_scenario;
 use support::{Transport, copy_dir_recursive, fixture_root, workspace_root};
 
 #[test]
 #[ignore = "builds and launches real Linux client and dedicated-server products"]
 fn backend_conformance() {
-    require_virtual_display_wrapper();
     let workspace = workspace_root();
     let staged = support::staging_directory("backend-conformance");
     let project = staged.path().join("project");
@@ -56,6 +57,7 @@ fn backend_conformance() {
     assert_dependency_slices(&workspace, &client_build, &server_build, &cargo_lock);
     cargo_lock.assert_unchanged();
 
+    let display = display::Display::start(staged.path());
     let soak_seconds = env::var("ACACIA_CONFORMANCE_SOAK_SECONDS")
         .ok()
         .map(|value| {
@@ -73,6 +75,7 @@ fn backend_conformance() {
     let websocket_soak_seconds = soak_seconds - quic_soak_seconds;
 
     run_transport_scenario(
+        &display,
         Transport::Quic,
         &client,
         &server,
@@ -81,6 +84,7 @@ fn backend_conformance() {
         quic_soak_seconds,
     );
     run_transport_scenario(
+        &display,
         Transport::WebSocket,
         &client,
         &server,
@@ -89,4 +93,23 @@ fn backend_conformance() {
         websocket_soak_seconds,
     );
     cargo_lock.assert_unchanged();
+}
+
+#[test]
+#[ignore = "opens a virtual Wayland compositor and two independent client connections"]
+fn backend_conformance_display() {
+    let logs = tempfile::tempdir().unwrap();
+    let display = display::Display::start(logs.path());
+    let connect = || {
+        wayland_client::Connection::from_socket(
+            std::os::unix::net::UnixStream::connect(display.socket()).unwrap(),
+        )
+        .unwrap()
+    };
+    let first = connect();
+    let second = connect();
+    first.roundtrip().unwrap();
+    second.roundtrip().unwrap();
+    drop(first);
+    second.roundtrip().unwrap();
 }

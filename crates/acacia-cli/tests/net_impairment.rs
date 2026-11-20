@@ -2,6 +2,8 @@
 
 #[path = "product_harness/build.rs"]
 mod build;
+#[path = "product_harness/display.rs"]
+mod display;
 // The shared product harness serves two test targets and each uses a subset:
 // impairment reads /state rather than /metrics and stays on QUIC. Every
 // harness module stays strict in exactly one target, so an item that no

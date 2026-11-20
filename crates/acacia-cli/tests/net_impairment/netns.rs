@@ -32,14 +32,9 @@ pub(super) fn preflight() {
     checked_output("create and remove a netem qdisc", &mut netem);
 
     let mut display = namespace_command();
-    display.args([
-        "xvfb-run",
-        "-a",
-        "--server-args=-screen 0 1280x720x24 -nolisten tcp",
-        "true",
-    ]);
+    display.args(["kwin_wayland", "--help"]);
     checked_output(
-        "launch xvfb-run inside the private namespaces",
+        "find the virtual Wayland compositor inside the private namespaces",
         &mut display,
     );
 }
