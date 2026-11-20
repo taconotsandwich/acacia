@@ -190,6 +190,7 @@ fn a_rejected_object_names_its_manifest_target_and_stage() {
     let object = add_output(&mut rewrite, &active, "assets/item.bin", id, b"rewritten");
     let path = rewrite.object_path(&object);
     std::fs::remove_file(&path).expect("remove the object this transaction wrote");
+    let missing_cause = std::fs::symlink_metadata(&path).unwrap_err().to_string();
 
     let rendered = match rewrite.commit() {
         Ok(_) => panic!("a commit cannot accept an object it can no longer open"),
@@ -202,7 +203,7 @@ fn a_rejected_object_names_its_manifest_target_and_stage() {
         "object materialisation".to_owned(),
         "the client manifest".to_owned(),
         format!("source {source_key}"),
-        "No such file or directory".to_owned(),
+        missing_cause,
     ] {
         assert!(
             rendered.contains(&expected),
