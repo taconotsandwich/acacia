@@ -334,12 +334,13 @@ fn binding_drift(
 ) -> io::Result<Vec<String>> {
     let mut drift = Vec::new();
     for (path, content) in expected {
+        let label = binding_path_label(path);
         let committed_path = root.join(path);
         match std::fs::read(&committed_path) {
             Ok(committed) if committed == content.as_bytes() => {}
-            Ok(_) => drift.push(format!("{} (content differs)", path.display())),
+            Ok(_) => drift.push(format!("{label} (content differs)")),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                drift.push(format!("{} (missing)", path.display()));
+                drift.push(format!("{label} (missing)"));
             }
             Err(error) => {
                 return Err(io::Error::new(
@@ -357,11 +358,16 @@ fn binding_drift(
         if !expected.iter().any(|(expected, _)| *expected == path) {
             drift.push(format!(
                 "{} (not emitted by acacia-bindgen)",
-                path.display()
+                binding_path_label(&path)
             ));
         }
     }
     Ok(drift)
+}
+
+fn binding_path_label(path: &Path) -> String {
+    path.to_string_lossy()
+        .replace(std::path::MAIN_SEPARATOR, "/")
 }
 
 /// The `.g.cs` files under `root/dir`, as paths relative to `root`, skipping

@@ -68,3 +68,27 @@ fn binding_drift_reports_a_generated_file_no_output_names_and_skips_build_output
         ["Engine/Sub/Stale.g.cs (not emitted by acacia-bindgen)"]
     );
 }
+#[test]
+fn drift_labels_use_project_separators_for_all_diagnostics() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("Engine").join("Sub");
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("Changed.g.cs"), "old").unwrap();
+    let expected = [
+        (
+            Path::new("Engine").join("Sub/Changed.g.cs"),
+            "new".to_owned(),
+        ),
+        (
+            Path::new("Engine").join("Sub/Missing.g.cs"),
+            "new".to_owned(),
+        ),
+    ];
+    assert_eq!(
+        binding_drift(root.path(), &expected, Path::new("Engine")).unwrap(),
+        [
+            "Engine/Sub/Changed.g.cs (content differs)",
+            "Engine/Sub/Missing.g.cs (missing)",
+        ]
+    );
+}
