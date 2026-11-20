@@ -43,6 +43,8 @@ check *args: vendor-ready
     "" | -*) set -- check fast "$@" ;;
     *) set -- check "$@" ;;
     esac
+    # macOS runs on bare metal: threads, memory budget, sccache size and test devices come from here.
+    [ "$(uname -s)" != Darwin ] || . {{ quote(justfile_directory() / ".config/just/macos-host") }}
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
 # Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
@@ -52,6 +54,8 @@ plan *args:
     case "${1-}" in
     "" | -*) set -- fast "$@" ;;
     esac
+    # The same macOS host settings as `check`, so the plan shows the lanes a check runs.
+    [ "$(uname -s)" != Darwin ] || . {{ quote(justfile_directory() / ".config/just/macos-host") }}
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"
 
 # Inspect all canonical samples; optionally select one sample.
