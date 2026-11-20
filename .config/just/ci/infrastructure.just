@@ -216,17 +216,23 @@ _prune-images:
     fi
     # The host holds what image tagged and pulled under the registry's name. Only those
     # names go, so an image that also carries another name keeps it. Docker deletes an
-    # image with its last tag and podman keeps it under its digest, so each name is checked.
+    # image with its last tag. Podman keeps it under its digest, which it cannot untag,
+    # so an image left with no name but a registry digest goes by its ID.
     ids=$(engine image ls --quiet --no-trunc --filter "reference=$repository" | sort -u)
     for id in $ids; do
         grep -qxF "${id#sha256:}" <<<"$kept_ids" && continue
         containers=$(engine container ls --all --filter "ancestor=$id" --quiet)
         [[ -z $containers ]] || continue
         names=$(engine image inspect --format '{{{{range .RepoTags}}{{{{println .}}{{{{end}}{{{{range .RepoDigests}}{{{{println .}}{{{{end}}' "$id")
+        other=false
         for name in $names; do
-            [[ $name == "$repository"[:@]* ]] || continue
-            if engine image inspect "$name" >/dev/null 2>&1; then engine rmi "$name" >&2; fi
+            case $name in
+            "$repository":*) engine rmi "$name" >&2 ;;
+            "$repository"@*) ;;
+            *) other=true ;;
+            esac
         done
+        if ! $other && engine image inspect "$id" >/dev/null 2>&1; then engine rmi "$id" >&2; fi
     done
     if node_owned; then
         unused=$(engine exec "$CI_CLUSTER-control-plane" crictl images --output json | jq -r --arg repository "$repository@" --argjson keep "$keep" \
