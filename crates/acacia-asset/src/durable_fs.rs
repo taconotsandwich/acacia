@@ -68,7 +68,12 @@ pub fn sync_directory(path: &Path) -> std::io::Result<()> {
 
     std::fs::OpenOptions::new()
         .read(true)
+        .write(true)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
         .open(path)?
         .sync_all()
 }
+
+#[cfg(test)]
+#[path = "tests/durable_fs.rs"]
+mod tests;

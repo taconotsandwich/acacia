@@ -15,7 +15,7 @@ use super::layout::{
     is_ignorable_os_metadata, object_path, optional_metadata, require_directory, require_file,
 };
 use super::schema::{GenerationFile, HeadFile};
-use super::secure_fs::open_confined_regular_file;
+use super::secure_fs::{FileAccess, open_confined_regular_file};
 
 pub(super) fn load_current(layout: &StoreLayout) -> Result<ProjectImportStore, AssetRegistryError> {
     let (current, head) = resolve_current(layout)?;
@@ -197,7 +197,7 @@ pub(super) fn validated_output_path(
     output: &ManifestOutput,
 ) -> Result<PathBuf, AssetRegistryError> {
     let path = validate_output_reference(root, output)?;
-    let file = open_confined_regular_file(root, &path, "project import object")?;
+    let file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
     if hash_reader(file)? != output.object_sha256 {
         return Err(AssetRegistryError::Import(format!(
             "object {} does not match its SHA-256 digest",
@@ -223,7 +223,7 @@ pub(super) fn output_is_valid(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.into()),
     }
-    let file = open_confined_regular_file(root, &path, "project import object")?;
+    let file = open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
     Ok(hash_reader(file)? == output.object_sha256)
 }
 
@@ -257,7 +257,8 @@ pub(super) fn read_output_bytes(
     output: &ManifestOutput,
 ) -> Result<Vec<u8>, AssetRegistryError> {
     let path = validate_output_reference(root, output)?;
-    let mut file = open_confined_regular_file(root, &path, "project import object")?;
+    let mut file =
+        open_confined_regular_file(root, &path, "project import object", FileAccess::Read)?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     if hash_bytes(&bytes) != output.object_sha256 {

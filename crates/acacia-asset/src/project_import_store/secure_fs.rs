@@ -5,17 +5,24 @@ use crate::{AssetRegistryError, Sha256Digest, hash::hash_reader};
 
 use super::layout::{require_confined_directory, require_file};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum FileAccess {
+    Read,
+    Flush,
+}
+
 pub(super) fn open_confined_regular_file(
     project_root: &Path,
     path: &Path,
     name: &str,
+    access: FileAccess,
 ) -> Result<File, AssetRegistryError> {
     let parent = path.parent().ok_or_else(|| {
         AssetRegistryError::Import(format!("{name} {} has no parent directory", path.display()))
     })?;
     require_confined_directory(project_root, parent)?;
     require_file(path, name)?;
-    let file = open_no_follow(path)?;
+    let file = open_no_follow(path, access)?;
     if !file.metadata()?.file_type().is_file() {
         return Err(AssetRegistryError::Import(format!(
             "{name} {} is not a regular file",
@@ -34,12 +41,16 @@ pub(super) fn hash_confined_regular_file(
         project_root,
         path,
         name,
+        FileAccess::Read,
     )?)?)
 }
 
-fn open_no_follow(path: &Path) -> Result<File, std::io::Error> {
+fn open_no_follow(path: &Path, access: FileAccess) -> Result<File, std::io::Error> {
     let mut options = OpenOptions::new();
-    options.read(true);
+    // FlushFileBuffers requires write access, even when no bytes are changed.
+    options
+        .read(true)
+        .write(cfg!(windows) && access == FileAccess::Flush);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -68,3 +79,7 @@ pub(super) fn validate_relative_components(path: &Path) -> Result<(), AssetRegis
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/project_import_store/secure_fs.rs"]
+mod tests;

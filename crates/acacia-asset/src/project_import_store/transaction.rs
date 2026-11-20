@@ -25,7 +25,8 @@ use super::read::{
 };
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
-    hash_confined_regular_file, open_confined_regular_file, validate_relative_components,
+    FileAccess, hash_confined_regular_file, open_confined_regular_file,
+    validate_relative_components,
 };
 
 #[path = "transaction/commit.rs"]
@@ -361,6 +362,7 @@ impl ProjectImportWrite {
             &self.layout.project_root,
             &object.source,
             "importer staged output",
+            FileAccess::Read,
         )?;
         let actual = hash_reader(&file)?;
         if actual != object.output.object_sha256 {
@@ -404,6 +406,7 @@ impl ProjectImportWrite {
                 &self.layout.project_root,
                 &destination,
                 "project import object",
+                FileAccess::Flush,
             )?;
             if hash_reader(&file)? != object.output.object_sha256 {
                 // The cached regular file is corrupt. The coordinator copy has
@@ -415,6 +418,7 @@ impl ProjectImportWrite {
                     &self.layout.project_root,
                     &destination,
                     "repaired project import object",
+                    FileAccess::Flush,
                 )?;
                 if hash_reader(&file)? != object.output.object_sha256 {
                     return Err(AssetRegistryError::Import(format!(
@@ -450,6 +454,7 @@ impl ProjectImportWrite {
             &self.layout.project_root,
             &object.source,
             "importer staged output",
+            FileAccess::Read,
         )?;
         let mut copy = OpenOptions::new()
             .write(true)

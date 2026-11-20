@@ -12,7 +12,7 @@ use super::layout::{
 };
 use super::read::{load_generation, load_head};
 use super::schema::HeadFile;
-use super::secure_fs::open_confined_regular_file;
+use super::secure_fs::{FileAccess, open_confined_regular_file};
 use super::transaction::write_exclusive;
 
 /// What a publish left in the tracked baseline.
@@ -105,8 +105,12 @@ fn copy_confined_file(
     source: &Path,
     destination: &Path,
 ) -> Result<(), AssetRegistryError> {
-    let mut file =
-        open_confined_regular_file(project_root, source, "project import generation file")?;
+    let mut file = open_confined_regular_file(
+        project_root,
+        source,
+        "project import generation file",
+        FileAccess::Read,
+    )?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     write_exclusive(destination, &bytes)
