@@ -173,7 +173,7 @@ fn warming_a_pbr_scene_prepares_its_first_rendered_frames() {
         return;
     };
     let gpu = gpu.with_pipeline_waiting(false);
-    let shaders = Arc::new(super::shader_library(&gpu));
+    let shaders = super::shader_library(&gpu);
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     #[cfg(feature = "gpu-timings")]

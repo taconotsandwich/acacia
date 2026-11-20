@@ -20,7 +20,7 @@ struct Outputs {
 
 pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::TextureView; 4] {
     let gpu = &fixture.gpu;
-    let library = acacia_shader_aot::build_shader_library(
+    let library = crate::shared_shader_library::shared_library(
         &[(
             "deferred-fixture",
             &[acacia_shader::ShaderVariantSet {
@@ -31,9 +31,8 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
                 define_sets: &[&[]],
             }],
         )],
-        &[crate::render2d_frame::shader_backend(gpu)],
-    )
-    .unwrap();
+        crate::render2d_frame::shader_backend(gpu),
+    );
     let shader = gpu
         .create_shader_module(&api::ShaderModuleDescriptor {
             label: Some("deferred_fixture_inputs"),

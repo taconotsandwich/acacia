@@ -33,7 +33,6 @@ mod vfx_depth;
 mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;
-mod shared_library;
 mod target_settings;
 pub(super) mod terrain;
 mod world_sprites;
@@ -122,7 +121,7 @@ pub(super) fn composed_mixed_app(
     )))
     .chain(registries.iter().copied())
     .collect::<Vec<_>>();
-    let shaders = shared_library::shared_library(&registries, shader_backend(gpu));
+    let shaders = crate::shared_shader_library::shared_library(&registries, shader_backend(gpu));
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.add_resource(ShaderVariantCache::new(shaders));

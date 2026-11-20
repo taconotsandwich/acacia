@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 
 use acacia_gpu::{GpuDevice, api::*};
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use acacia_shader_aot::build_shader_library;
 
 const WIDTH: u32 = 256;
 const HEIGHT: u32 = 128;
@@ -39,11 +38,10 @@ pub(crate) const SHADERS: &[ShaderVariantSet] = &[ShaderVariantSet {
 }];
 
 pub fn qualify(gpu: &GpuDevice) {
-    let library = build_shader_library(
+    let library = crate::shared_shader_library::shared_library(
         &[("subsurface-storage-test", SHADERS)],
-        &[crate::render2d_frame::shader_backend(gpu)],
-    )
-    .unwrap();
+        crate::render2d_frame::shader_backend(gpu),
+    );
     let payload = texture(gpu, TextureFormat::R16Float);
     let decoded = texture(gpu, TextureFormat::Rgba8Unorm);
     let view = payload.create_view(&Default::default());

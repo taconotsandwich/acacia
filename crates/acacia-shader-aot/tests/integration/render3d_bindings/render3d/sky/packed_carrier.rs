@@ -9,7 +9,6 @@ use acacia_gpu::{
 };
 use acacia_render::{RenderCorePlugin, RenderGraph};
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet, VariantKey};
-use acacia_shader_aot::build_shader_library;
 
 const SIZE: u32 = 8;
 const SOURCE: &str = r#"
@@ -112,19 +111,16 @@ pub fn qualify(gpu: &GpuDevice) {
 }
 
 fn run(gpu: &GpuDevice, nonblack: bool) {
-    let shaders = Arc::new(
-        build_shader_library(
-            &[
-                (
-                    "acacia-render",
-                    acacia_render::shader_registry::VARIANT_SETS,
-                ),
-                ("packed-carrier-test", SHADERS),
-            ],
-            &[crate::render2d_frame::shader_backend(gpu)],
-        )
-        .unwrap(),
-    );
+    let shaders = Arc::new(crate::shared_shader_library::shared_library(
+        &[
+            (
+                "acacia-render",
+                acacia_render::shader_registry::VARIANT_SETS,
+            ),
+            ("packed-carrier-test", SHADERS),
+        ],
+        crate::render2d_frame::shader_backend(gpu),
+    ));
     let mut app = App::new();
     app.add_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());

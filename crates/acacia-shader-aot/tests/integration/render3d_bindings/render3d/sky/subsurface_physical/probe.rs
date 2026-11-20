@@ -8,7 +8,6 @@ use acacia_material::CameraUniformBuffer;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use acacia_shader_aot::build_shader_library;
 
 pub(super) const SIZE: u32 = 32;
 pub(super) const RECORDS: u32 = 34;
@@ -84,11 +83,10 @@ pub(super) struct Probe {
 }
 impl Probe {
     pub(super) fn new(gpu: &GpuDevice) -> Arc<Self> {
-        let shaders = build_shader_library(
+        let shaders = crate::shared_shader_library::shared_library(
             &[("subsurface-physical-probe", SHADERS)],
-            &[crate::render2d_frame::shader_backend(gpu)],
-        )
-        .unwrap();
+            crate::render2d_frame::shader_backend(gpu),
+        );
         let mut entries: Vec<_> = [0, 1, 2, 3, 4, 5, 6, 8]
             .into_iter()
             .map(|binding| BindGroupLayoutEntry {
@@ -337,11 +335,10 @@ pub(crate) fn read_normals(
     width: u32,
     height: u32,
 ) -> Vec<[u16; 4]> {
-    let shaders = build_shader_library(
+    let shaders = crate::shared_shader_library::shared_library(
         &[("subsurface-physical-probe", SHADERS)],
-        &[crate::render2d_frame::shader_backend(gpu)],
-    )
-    .unwrap();
+        crate::render2d_frame::shader_backend(gpu),
+    );
     let module = gpu
         .create_shader_module(&ShaderModuleDescriptor {
             label: Some("subsurface_normal_readback"),

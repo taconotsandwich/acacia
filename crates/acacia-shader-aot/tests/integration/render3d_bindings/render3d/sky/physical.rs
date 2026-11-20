@@ -16,7 +16,6 @@ use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
 use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
-use acacia_shader_aot::build_shader_library;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::render2d_frame::{loaded, shader_backend};
@@ -89,7 +88,7 @@ pub(super) fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
             acacia_environment::shader_registry::VARIANT_SETS,
         ),
     ];
-    Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
+    crate::shared_shader_library::shared_library(&registries, shader_backend(gpu))
 }
 
 /// Earth's atmosphere over a camera 2 m above the ground, a sun 25 degrees

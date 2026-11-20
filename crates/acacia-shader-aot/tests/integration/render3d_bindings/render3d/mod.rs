@@ -7,7 +7,7 @@ use acacia_material::{
     init_gpu_pipeline_resources,
 };
 use acacia_render::RenderTargetSettings;
-use acacia_shader_aot::{ShaderBackend, build_shader_library};
+use acacia_shader_aot::ShaderBackend;
 
 mod clusters;
 mod culling;
@@ -34,14 +34,14 @@ pub fn portable_gpu() -> Option<GpuDevice> {
     })
 }
 
-pub(crate) fn shader_library(gpu: &GpuDevice) -> acacia_shader::ShaderLibrary {
+pub(crate) fn shader_library(gpu: &GpuDevice) -> Arc<acacia_shader::ShaderLibrary> {
     let backend = match gpu.backend().id {
         acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
         acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
         acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported renderer backend: {backend:?}"),
     };
-    build_shader_library(
+    crate::shared_shader_library::shared_library(
         &[
             (
                 "acacia-material",
@@ -69,9 +69,8 @@ pub(crate) fn shader_library(gpu: &GpuDevice) -> acacia_shader::ShaderLibrary {
             ),
             ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
         ],
-        &[backend],
+        backend,
     )
-    .expect("bake all production material shader variants")
 }
 
 pub struct Fixture {
@@ -167,7 +166,7 @@ impl Fixture {
             init,
             vertices,
             indices,
-            shaders: Arc::new(shaders),
+            shaders,
         }
     }
 

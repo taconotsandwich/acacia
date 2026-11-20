@@ -7,7 +7,6 @@ use acacia_gpu::{GpuDevice, TextureHandle, TextureStore, api::*};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{RenderGraph, RenderPipeline as FeaturePipeline};
 use acacia_shader::{ShaderVariantSet, VariantKey};
-use acacia_shader_aot::build_shader_library;
 
 pub(in super::super) const SIZE: u32 = 32;
 pub(in super::super) const RECORDS: u32 = 14;
@@ -55,11 +54,10 @@ pub(in super::super) struct Probe {
 
 impl Probe {
     pub(in super::super) fn new(gpu: &GpuDevice) -> Arc<Self> {
-        let shaders = build_shader_library(
+        let shaders = crate::shared_shader_library::shared_library(
             &[("subsurface-mixed-probe", SHADERS)],
-            &[crate::render2d_frame::shader_backend(gpu)],
-        )
-        .unwrap();
+            crate::render2d_frame::shader_backend(gpu),
+        );
         let layout = gpu
             .create_bind_group_layout(&BindGroupLayoutDescriptor {
                 label: Some("subsurface_mixed_probe"),

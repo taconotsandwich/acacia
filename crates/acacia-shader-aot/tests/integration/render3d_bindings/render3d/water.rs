@@ -27,7 +27,6 @@ use acacia_render::{
 };
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, VariantKey};
-use acacia_shader_aot::build_shader_library;
 use acacia_water::{WaterKind, WaterSurface};
 use glam::{Quat, Vec2, Vec3};
 
@@ -140,7 +139,7 @@ fn library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
         ("acacia-water", acacia_water::shader_registry::VARIANT_SETS),
         ("water-depth-probe", PROBES),
     ];
-    Arc::new(build_shader_library(&registries, &[shader_backend(gpu)]).unwrap())
+    crate::shared_shader_library::shared_library(&registries, shader_backend(gpu))
 }
 
 /// An ocean at height zero, a red box sunk deep under it and a camera 10 m

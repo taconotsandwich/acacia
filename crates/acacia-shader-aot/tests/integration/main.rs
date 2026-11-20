@@ -19,6 +19,7 @@ mod render3d_lights;
 #[cfg(feature = "gpu-timings")]
 mod render_pass_scenes;
 mod runtime_graph;
+mod shared_shader_library;
 mod static_instances;
 mod temporal_aa;
 mod temporal_views;

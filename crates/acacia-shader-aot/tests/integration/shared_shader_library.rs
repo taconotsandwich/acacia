@@ -10,7 +10,7 @@ type Slot = Arc<OnceLock<Arc<ShaderLibrary>>>;
 /// The library for `registries`, compiled once per process. It depends on
 /// nothing else, and a scene matrix would otherwise pay for a whole Metal
 /// compile per app.
-pub(super) fn shared_library(
+pub(crate) fn shared_library(
     registries: &[CrateRegistry],
     backend: ShaderBackend,
 ) -> Arc<ShaderLibrary> {

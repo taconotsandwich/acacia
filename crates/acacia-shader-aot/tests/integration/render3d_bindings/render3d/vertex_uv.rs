@@ -11,14 +11,13 @@ use acacia_render3d::{
 };
 
 pub(crate) fn qualify(gpu: &GpuDevice) {
-    let library = acacia_shader_aot::build_shader_library(
+    let library = crate::shared_shader_library::shared_library(
         &[(
             "acacia-render3d",
             acacia_render3d::shader_registry::VARIANT_SETS,
         )],
-        &[crate::render2d_frame::shader_backend(gpu)],
-    )
-    .unwrap();
+        crate::render2d_frame::shader_backend(gpu),
+    );
     let mut mesh = acacia_mesh::cube_mesh();
     let count = mesh.vertex_count();
     mesh.uv_sets = vec![
