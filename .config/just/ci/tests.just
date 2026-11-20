@@ -92,12 +92,30 @@ test:
     jq '.images[0].reference="localhost/test:mutable"' "$temporary/published.json" >"$temporary/mutable.json"
     reject ci _approved "$temporary/mutable.json" rust
     record 'staging selects exactly one tested immutable image'
-    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",registry_port:5055,node_image:("kindest/node@sha256:"+("a"*64)),workers:2,worker_cpus:8,worker_memory_mib:4096,worker_disk_mib:12288,cache_endpoint:"redis://cache:6666",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
+    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",registry_port:5055,node_image:("kindest/node@sha256:"+("a"*64)),gpu_shares:8,gpu_render_nodes:["/dev/dri/renderD128","/dev/dri/renderD129"],workers:2,worker_cpus:8,worker_memory_mib:4096,worker_disk_mib:12288,cache_endpoint:"redis://cache:6666",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
     jq -n --arg reference "localhost/worker@sha256:$hash" '{reference:$reference}' >"$CI_STATE/worker-image.json"
     spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -c 'printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
     name=$(jq -r .id <<<"$spec")
     manifest=$(ci _job "$name")
-    check jq -e '.spec.backoffLimit == 0 and .spec.template.spec.automountServiceAccountToken == false and .spec.template.spec.shareProcessNamespace == true and .spec.template.spec.containers[0].resources.limits.cpu == "2" and .spec.template.spec.containers[0].resources.requests.memory == "512Mi"' <<<"$manifest"
+    check jq -e '.spec.backoffLimit == 0 and (.spec.template.spec as $pod |
+        $pod.automountServiceAccountToken == false and $pod.shareProcessNamespace == true and
+        ($pod.containers[0] | .resources.limits.cpu == "2" and .resources.requests.memory == "512Mi" and
+          .resources.requests["acacia.ci/gpu"] == "1" and .resources.limits["acacia.ci/gpu"] == "1") and
+        ([$pod.containers[], $pod.initContainers[]] | all(
+          .securityContext.readOnlyRootFilesystem == true and .securityContext.allowPrivilegeEscalation == false and
+          .securityContext.privileged != true and (.securityContext.capabilities.add // [] | length) == 0)) and
+        ($pod.initContainers[0].resources.requests | has("acacia.ci/gpu") | not) and
+        all($pod.volumes[]; (.hostPath.path // "" | startswith("/dev/") | not)))' <<<"$manifest"
+    check jq -e '.nodes[0].extraMounts | any(.hostPath == "/dev/dri" and .containerPath == "/dev/dri")' <<<"$(ci _kind-config)"
+    plugin=$(ci _gpu-plugin)
+    check jq -e '.spec.template.spec.containers[0] |
+        (.image | test("@sha256:[a-f0-9]{64}$")) and
+        .securityContext.readOnlyRootFilesystem == true and .securityContext.allowPrivilegeEscalation == false and
+        .securityContext.privileged != true and (.securityContext.capabilities.add // [] | length) == 0 and
+        (.args[-1] | fromjson | .groups == [{count:8,paths:[{path:"/dev/dri/renderD128",permissions:"rw"},{path:"/dev/dri/renderD129",permissions:"rw"}]}])' <<<"$plugin"
+    atomic "$CI_STATE/config.json" jq '.gpu_render_nodes=[]' "$CI_STATE/config.json"
+    check jq -e '.spec.template.spec.containers[0].resources | [.requests,.limits] | all(has("acacia.ci/gpu") | not)' <<<"$(ci _job "$name")"
+    check jq -e '.nodes[0].extraMounts | all(.containerPath != "/dev/dri")' <<<"$(ci _kind-config)"
     reject ci _capture --root "$root" --cpus 17
     reject ci _capture --root "$root" --jobs 1
     record 'submission enforces budgets, has no step jobs, and produces bounded Jobs'
@@ -141,12 +159,14 @@ test:
     check jq -e --argjson first "$spec" '.tiers == ["host"] and .skip_tiers == ["any"] and .source == $first.source' <<<"$shared"
     check test "$CI_STATE/runs/$name/input/source.tar" -ef "$CI_STATE/runs/$(jq -r .id <<<"$shared")/input/source.tar"
     record 'a later tier skips the earlier ones and shares their snapshot'
-    check jq -e '.workers == 2 and .worker_cpus == 8 and .worker_memory_mib == 4096 and .worker_disk_mib == 16384' <<<"$(ACACIA_CI_STATE=$temporary/unset ci _settings)"
+    check jq -e '.workers == 2 and .worker_cpus == 8 and .worker_memory_mib == 4096 and .worker_disk_mib == 16384 and .gpu_shares == 8' <<<"$(ACACIA_CI_STATE=$temporary/unset ci _settings)"
     record 'the CI starts with 2 workers of 8 CPUs, 4 GiB and 16 GiB of disk'
-    check jq -e '.workers == 4 and .worker_cpus == 6 and .worker_memory_mib == 3072 and .worker_disk_mib == 20480 and .owner == "test"' \
-        <<<"$(ci _settings --workers 4 --cpus 6 --memory-mib 3072 --disk-mib 20480)"
+    check jq -e '.workers == 4 and .worker_cpus == 6 and .worker_memory_mib == 3072 and .worker_disk_mib == 20480 and .gpu_shares == 12 and .owner == "test"' \
+        <<<"$(ci _settings --workers 4 --cpus 6 --memory-mib 3072 --disk-mib 20480 --gpu-shares 12)"
     reject ci _settings --cluster other
     reject ci _settings --registry-port 5056
+    reject ci _settings --gpu-shares 0
+    reject ci _settings --gpu-shares -1
     reject ci _settings --workers 0
     reject ci _settings --max-runs 2
     record 'the worker count and size change after setup, the cluster does not'
