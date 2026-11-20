@@ -71,6 +71,7 @@ def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "hos
 def member_keys: ["id", "group", "list", "folder"];
 def text_list: type == "array" and all(.[]; type == "string");
 def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
+def absolute_path: startswith("/") or test("^[A-Za-z]:/");
 
 # The recipe at a namepath such as nested::build, or null.
 def recipe_at($namepath):
@@ -158,7 +159,8 @@ def family_steps($rows):
        else {errors: ["\($where): not a JSON object"]} end);
 
 def member($where):
-  {member: {id, group: (.group // null), list: (.list // null), folder: (.folder // null)},
+  {member: {id, group: (.group // null), list: (.list // null),
+    folder: (.folder // null | if type == "string" then gsub("\\\\"; "/") else . end)},
    errors: [
      ((keys - member_keys)[] | "\($where): unknown key `\(.)`"),
      (if .id | type == "string" then empty else "\($where): id must be a string" end),
@@ -167,7 +169,7 @@ def member($where):
      (if .list == null or ((.list | text_list) and (.list | length) > 0) then empty
       else "\($where): list must be a non-empty array of strings" end),
      (if .list == null or .group != null then empty else "\($where): a list lists a group's executables" end),
-     (if .folder == null or (.folder | type == "string" and startswith("/")) then empty
+     (if .folder == null or (.folder | type == "string" and (gsub("\\\\"; "/") | absolute_path)) then empty
       else "\($where): folder must be an absolute path" end),
      (if .group != null or .folder != null then empty else "\($where): names no group or folder" end)
    ]};
@@ -337,7 +339,7 @@ def bash_arrays($justfile; $root):
     array("groups"; [units | $group_index[.] | tostring] | join(" ")),
     array("lists"; if .list == null then "" else list_script($root) end),
     "group_keys=(\($groups | map(@sh) | join(" ")))",
-    "group_folders=(\($groups | map(if startswith("folder /") then .[7:] else "" end | @sh) | join(" ")))";
+    "group_folders=(\($groups | map(if startswith("folder ") and (.[7:] | absolute_path) then .[7:] else "" end | @sh) | join(" ")))";
 JQ
 
 usage() {
