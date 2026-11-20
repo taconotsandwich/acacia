@@ -150,7 +150,6 @@ fn hack(snapshot: &SourceSnapshot) -> Output {
             "--offline",
             "--verbose",
         ])
-        .env("CARGO_BUILD_JOBS", "2")
         .env("CARGO_TERM_VERBOSE", "true");
     snapshot.configure_check(&mut command);
     command.output().unwrap()
@@ -165,7 +164,6 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
         .current_dir(root.path())
         .env("CARGO_TARGET_DIR", root.path().join("target"))
         .env("CARGO_BUILD_BUILD_DIR", root.path().join("target/build"))
-        .env("CARGO_BUILD_JOBS", "2")
         .output()
         .unwrap();
     assert!(

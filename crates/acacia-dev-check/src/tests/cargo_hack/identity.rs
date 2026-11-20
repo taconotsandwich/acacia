@@ -61,7 +61,6 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
                 "--target",
                 target,
             ])
-            .env("CARGO_BUILD_JOBS", "2")
             .env(ENGINE_IDENTITY_ENV, "invalid inherited identity");
         snapshot.configure_check(&mut command);
         let output = command.output().unwrap();
