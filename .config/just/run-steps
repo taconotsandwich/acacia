@@ -2,7 +2,7 @@
 # Runs the verifier steps a justfile declares:
 #
 #   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]
-#       [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>] [--free-builds]
+#       [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
 #   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]
 #   run-steps <justfile> tiers
 #
@@ -13,8 +13,8 @@
 # producer is left out: plan lists them, check counts them, and a selection
 # that leaves out every step is an error. --jobs runs up to that many steps at
 # once, one by default. --timeout gives every selected step that timeout
-# instead of its own. --free-builds removes the test executables of each
-# build group, and each build folder, once all its steps have ended, see
+# instead of its own. A check removes the test executables of each build
+# group, and each build folder, once all its steps have ended, see
 # run-steps-exec.
 #
 # A step is a public recipe with
@@ -346,7 +346,7 @@ JQ
 usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]' \
-        '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>] [--free-builds]' \
+        '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
         '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
@@ -397,7 +397,6 @@ esac
 only='[]'
 skip='[]'
 keep_going=0
-free_builds=0
 width=1
 json=0
 log_dir=
@@ -424,7 +423,6 @@ while [ $# -gt 0 ]; do
         ;;
     "check --skip-tier="* | "plan --skip-tier="*) add_skip "${1#--skip-tier=}" ;;
     "check --keep-going") keep_going=1 ;;
-    "check --free-builds") free_builds=1 ;;
     "check --jobs")
         [ $# -ge 2 ] || usage
         width=$2

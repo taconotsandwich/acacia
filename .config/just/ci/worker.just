@@ -204,7 +204,7 @@ _worker-attempt:
     for ((index=0; index<$(jq -r .iterations <<<"$spec"); index++)); do
         # A worker's disk holds only what its tier still needs: each build
         # group's test executables go once the group's steps have ended.
-        if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --free-builds --log-dir "$scratch/steps-$index"); fi
+        if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --log-dir "$scratch/steps-$index"); fi
         execute "$directory/workload-$index.log" - "${workload[@]}"
         if command -v sccache >/dev/null; then
             timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true

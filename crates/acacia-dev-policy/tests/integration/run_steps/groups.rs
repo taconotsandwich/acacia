@@ -1,6 +1,5 @@
-//! Build groups: the steps of one group run side by side, and with
-//! `--free-builds` their test executables, or their folder, go once the
-//! last has ended.
+//! Build groups: the steps of one group run side by side, and their test
+//! executables, or their folder, go once the last has ended.
 
 use super::*;
 
@@ -54,14 +53,13 @@ fn a_build_group_runs_side_by_side_after_its_producers() {
 /// one executable, and its second step never starts its script. Steps of
 /// both build in one folder.
 #[test]
-fn free_builds_removes_the_test_executables_each_group_listed() {
+fn a_check_removes_the_test_executables_each_group_listed() {
     let catalog = Catalog::new();
     let logs = catalog.root().join("logs");
     let output = catalog.run(&[
         "check",
         "free",
         "--keep-going",
-        "--free-builds",
         "--log-dir",
         logs.to_str().unwrap(),
     ]);
@@ -142,41 +140,9 @@ fn free_builds_removes_the_test_executables_each_group_listed() {
 }
 
 #[test]
-fn without_free_builds_a_check_removes_nothing() {
-    let catalog = Catalog::new();
-    let output = catalog.run(&["check", "free", "--keep-going"]);
-    assert_exit(&output, 1);
-    assert!(!stdout(&output).contains("freed"), "{}", stdout(&output));
-    let target = catalog.root().join("state/target");
-    for kept in [
-        "debug/deps/first-0123",
-        "debug/deps/second-0123",
-        "debug/deps/stale-0123",
-        "folder",
-    ] {
-        assert!(target.join(kept).exists(), "{kept} is gone");
-    }
-    assert_eq!(catalog.state("order").as_deref(), Some("lane\n"));
-}
-
-#[test]
-fn free_builds_is_an_option_of_check_only() {
-    let output = Catalog::new().run(&["plan", "free", "--free-builds"]);
-    assert_exit(&output, 2);
-    assert!(
-        stderr(&output).starts_with("usage: run-steps <justfile> check <tier>..."),
-        "{}",
-        stderr(&output)
-    );
-}
-
-#[test]
 fn a_signal_stops_the_list_of_a_group_being_freed_and_then_the_runner() {
     let catalog = Catalog::new();
-    let child = catalog
-        .command(&["check", "free-hang", "--free-builds"])
-        .spawn()
-        .unwrap();
+    let child = catalog.command(&["check", "free-hang"]).spawn().unwrap();
     let deadline = Instant::now() + Duration::from_secs(30);
     while catalog.state("list.pid").is_none() && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(50));
