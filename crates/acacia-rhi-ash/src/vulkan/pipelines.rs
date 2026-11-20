@@ -103,9 +103,16 @@ impl VulkanDevice {
             .stage(vk::ShaderStageFlags::COMPUTE)
             .module(module)
             .name(&entry_name);
-        let create_infos = [vk::ComputePipelineCreateInfo::default()
+        let mut feedback = vk::PipelineCreationFeedback::default();
+        let mut feedback_info = vk::PipelineCreationFeedbackCreateInfo::default()
+            .pipeline_creation_feedback(&mut feedback);
+        let mut create_info = vk::ComputePipelineCreateInfo::default()
             .stage(stage)
-            .layout(layout.value)];
+            .layout(layout.value);
+        if self.owner.pipeline_feedback {
+            create_info = create_info.push_next(&mut feedback_info);
+        }
+        let create_infos = [create_info];
         // SAFETY: the shader module, pipeline layout, and name remain valid for this call.
         let value = match unsafe {
             self.owner.raw().create_compute_pipelines(
@@ -131,6 +138,9 @@ impl VulkanDevice {
                 ));
             }
         };
+        if self.owner.pipeline_feedback {
+            super::pipeline_feedback::record_compute(descriptor, &feedback);
+        }
         Ok(
             lock(&self.compute_pipelines).insert(Arc::new(NativeComputePipeline {
                 value,

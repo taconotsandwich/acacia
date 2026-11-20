@@ -89,7 +89,7 @@ macro_rules! volumetric_build {
                         return;
                     };
                     let Ok(pipeline) = cluster_params.get_or_try_build(
-                        PostPipelineKey::variant_only(device.supports_f16()),
+                        PostPipelineKey::variant_only(device.supports_f16(), device.id()),
                         || VolumetricClusterParamsPipeline::build(device, package),
                     ) else {
                         return;
@@ -254,7 +254,7 @@ macro_rules! volumetric_build {
                     &scatter
                 };
                 let Ok(pipeline) = scatter_cell.get_or_try_build(
-                    PostPipelineKey::variant_only(device.supports_f16()),
+                    PostPipelineKey::variant_only(device.supports_f16(), device.id()),
                     || VolumetricScatterPipeline::build(device, scatter_package, clustered_active),
                 ) else {
                     return;

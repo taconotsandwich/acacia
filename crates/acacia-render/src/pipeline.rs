@@ -1,5 +1,7 @@
+mod warmup;
 use std::collections::HashMap;
 use std::sync::Arc;
+pub use warmup::{CurrentPipelineWarmTarget, PipelineWarmPass};
 
 use acacia_core::AssetId;
 use acacia_ecs::{Resource, World};
@@ -51,7 +53,7 @@ impl std::fmt::Display for PipelineValidationError {
 /// instances it does not reconfigure.
 #[derive(Clone)]
 pub(crate) struct FeatureEntry {
-    feature: Arc<dyn RenderFeature>,
+    pub(crate) feature: Arc<dyn RenderFeature>,
     enabled: bool,
 }
 
@@ -301,6 +303,21 @@ impl RenderPipeline {
         once_per_frame: bool,
         capture: bool,
     ) {
+        self.build_output_graph_observed(graph, world, once_per_frame, capture, |_, _, _| {});
+    }
+
+    pub(crate) fn build_output_graph_observed(
+        &self,
+        graph: &mut RenderGraph,
+        world: &World,
+        once_per_frame: bool,
+        capture: bool,
+        mut observe: impl FnMut(
+            &FeatureEntry,
+            Option<crate::resource::VirtualResourceId>,
+            std::ops::Range<usize>,
+        ),
+    ) {
         let mut available = vec![PipelineSlot::Buffer("light_buffer".into())];
         if let Some(id) = graph.output {
             available.push(PipelineSlot::Color(
@@ -328,7 +345,10 @@ impl RenderPipeline {
         }
         graph.scheduled_features = scheduled.iter().map(|entry| entry.id()).collect();
         for entry in scheduled {
+            let scene = graph.resource_id(graph.scene_color());
+            let start = graph.passes.len();
             entry.feature.build(graph, world);
+            observe(entry, scene, start..graph.passes.len());
         }
     }
 

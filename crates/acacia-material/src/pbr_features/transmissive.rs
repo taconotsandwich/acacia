@@ -1,4 +1,5 @@
 use super::*;
+use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// Forward transmissive PBR pass (KHR_materials_transmission / _volume /
 /// _ior). Draws opaque PBR materials whose transmission lobe is active, after
@@ -37,6 +38,19 @@ impl RenderFeature for ForwardTransmissiveFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        use crate::warmup::WarmPass;
+        crate::warmup::warm_pass(
+            world,
+            WarmPass::Pbr(crate::PbrPass::ForwardTransmissive),
+            path,
+        )
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -113,7 +127,12 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     .iter()
                     .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
                 draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.forward_transmissive_pipeline(cmd.crossfade, cmd.double_sided)
+                    pipeline_res.lookup(PbrVariantKey {
+                        pass: PbrPass::ForwardTransmissive,
+                        crossfade: cmd.crossfade && cmd.instances.is_none(),
+                        double_sided: cmd.double_sided,
+                        instances: false,
+                    })
                 });
             });
         });

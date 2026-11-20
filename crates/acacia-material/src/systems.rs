@@ -59,6 +59,34 @@ pub use camera_preparation::upload_output_camera_uniforms;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
 
+pub(crate) fn warm_outputs(
+    world: &acacia_ecs::World,
+) -> Vec<acacia_render::RenderOutputDescriptor> {
+    let mut outputs = Vec::new();
+    world.query_each::<(Entity, &Camera3D), acacia_ecs::IncludeInactive, ()>(
+        |(_, (entity, camera))| {
+            let transform = world
+                .get_component::<GlobalTransform3D>(entity)
+                .map(|transform| *transform)
+                .unwrap_or_default();
+            let view =
+                acacia_render3d::current_render_view_from_camera3d(entity, camera, &transform);
+            let job = CameraRenderJob {
+                entity,
+                camera: camera.clone(),
+                transform,
+                settings: camera_settings(world, entity, camera),
+                is_main: true,
+            };
+            outputs.push(job.render_output(Some(view)));
+        },
+    );
+    if outputs.is_empty() {
+        outputs.push(active_camera_settings(world).render_output(None, true, None));
+    }
+    outputs
+}
+
 /// `Render` system for compositions with 3D: renders each Camera3D job, and
 /// the jobs of the camera kind [`acacia_render::InterleavedCameraJobs`]
 /// renders among them, or the pipeline once with the active camera's

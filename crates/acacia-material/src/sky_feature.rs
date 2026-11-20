@@ -89,6 +89,14 @@ impl RenderFeature for SkyFeature {
         }
     }
 
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        acacia_post::atmosphere_apply::warm_atmosphere_apply(world)
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let draws_sky = world
             .get_resource::<CurrentRenderCameraOutput>()

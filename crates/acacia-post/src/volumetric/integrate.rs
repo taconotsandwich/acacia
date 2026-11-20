@@ -62,7 +62,7 @@ fn add_volumetric_integrate_pass(
                 return;
             };
             let Ok(pipeline) = pipeline
-                .get_or_try_build(PostPipelineKey::variant_only(gpu.supports_f16()), || {
+                .get_or_try_build(PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()), || {
                     VolumetricIntegratePipeline::build(gpu, package)
                 })
             else {

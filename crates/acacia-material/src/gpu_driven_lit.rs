@@ -339,7 +339,7 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
     // bindless-only). Absent any of them, stay on the legacy path.
     let has_bindless_pipeline = world
         .get_resource::<crate::lit::LitPipelineRes>()
-        .map(|p| p.bindless_pipeline.is_some())
+        .map(|p| p.supports_bindless())
         .unwrap_or(false);
     let has_all = has_bindless_pipeline
         && world.get_resource::<GpuDevice>().is_some()

@@ -255,7 +255,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     let project = temp.path().join("hero-project");
     let session = project_session(&project, &PACKAGES);
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
-    let services = crate::startup::tests::services_without_gpu(session);
+    let services = crate::startup::tests::services_for_session(session);
 
     // The brain, through the real generator. The palette holds the leaves of the build it reads.
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();

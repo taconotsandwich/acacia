@@ -1,23 +1,25 @@
 use super::*;
 use crate::lighting_group::LightingLayouts;
 use crate::retarget::PipelineTarget;
+use acacia_gpu::pipeline_cache::RenderPipelineRequest;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-/// ECS resource holding forward lit render pipeline variants.
+/// ECS resource holding forward lit pipeline requests and their layouts.
 ///
-/// Each alpha mode compiles a baseline variant and an `LOD_CROSSFADE`-enabled
-/// variant. Per-draw selection chooses between them from the instance
+/// Each alpha mode has a baseline recipe and an `LOD_CROSSFADE`-enabled
+/// recipe. Per-draw selection chooses between them from the instance
 /// crossfade state.
 pub struct LitPipelineRes {
-    pub opaque_pipeline: acacia_gpu::api::RenderPipeline,
-    pub cutoff_pipeline: acacia_gpu::api::RenderPipeline,
-    pub blend_pipeline: acacia_gpu::api::RenderPipeline,
+    gpu: GpuDevice,
+    opaque_pipeline: RenderPipelineRequest,
+    cutoff_pipeline: RenderPipelineRequest,
+    blend_pipeline: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
-    pub opaque_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    opaque_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::cutoff_pipeline`].
-    pub cutoff_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    cutoff_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
-    pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    blend_pipeline_crossfade: RenderPipelineRequest,
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub media_camera_bg_layout: BindGroupLayoutHandle,
     /// Every lit pipeline binds the lights variant of the lighting group and
@@ -40,14 +42,14 @@ pub struct LitPipelineRes {
     /// `BindlessTextures` are present. `None` when the adapter lacks the bindless
     /// features, so the lit GPU-driven path is simply never taken there (the
     /// producer also gates on it). Bindless materials occupy group 3.
-    pub bindless_pipeline: Option<acacia_gpu::api::RenderPipeline>,
+    bindless_pipeline: Option<RenderPipelineRequest>,
     /// Group-3 layout the lit bindless pipeline was built with (capacity
     /// `DEFAULT_BINDLESS_CAPACITY`). A `BindlessTextures` of the same capacity is
     /// layout-compatible. `None` mirrors `bindless_pipeline`.
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
-    static_pipelines: [acacia_gpu::api::RenderPipeline; 2],
+    static_pipelines: [RenderPipelineRequest; 2],
 }
 
 impl Resource for LitPipelineRes {}
@@ -154,61 +156,60 @@ impl LitPipelineRes {
 
         let vertex_layout = SurfaceVertex::layout();
 
-        let make_pipeline =
-            |label: &str,
-             module: &acacia_gpu::api::ShaderModule,
-             layout: &acacia_gpu::api::PipelineLayout,
-             blend: Option<acacia_gpu::api::BlendState>,
-             depth_write: bool|
-             -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(if blend.is_some() {
-                        &media_layout
+        let make_pipeline = |label: &str,
+                             module: &acacia_gpu::api::ShaderModule,
+                             layout: &acacia_gpu::api::PipelineLayout,
+                             blend: Option<acacia_gpu::api::BlendState>,
+                             depth_write: bool|
+         -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
+            RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(if blend.is_some() {
+                    &media_layout
+                } else {
+                    layout
+                }),
+                vertex: acacia_gpu::api::VertexState {
+                    module,
+                    entry_point: Some(if blend.is_some() {
+                        "vs_media"
                     } else {
-                        layout
+                        "vs_main"
                     }),
-                    vertex: acacia_gpu::api::VertexState {
-                        module,
-                        entry_point: Some(if blend.is_some() {
-                            "vs_media"
-                        } else {
-                            "vs_main"
-                        }),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(acacia_gpu::api::FragmentState {
-                        module,
-                        entry_point: Some("fs_main"),
-                        targets: &[Some(acacia_gpu::api::ColorTargetState {
-                            format: hdr_format,
-                            blend,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode: Some(acacia_gpu::api::Face::Back),
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: depth_format,
-                        depth_write_enabled: Some(depth_write),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState::default(),
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState {
-                        count: sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
+                    buffers: std::slice::from_ref(&vertex_layout),
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(acacia_gpu::api::FragmentState {
+                    module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                        format: hdr_format,
+                        blend,
+                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: acacia_gpu::api::PrimitiveState {
+                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                    front_face: acacia_gpu::api::FrontFace::Ccw,
+                    cull_mode: Some(acacia_gpu::api::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                    format: depth_format,
+                    depth_write_enabled: Some(depth_write),
+                    depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                    stencil: acacia_gpu::api::StencilState::default(),
+                    bias: acacia_gpu::api::DepthBiasState::default(),
+                }),
+                multisample: acacia_gpu::api::MultisampleState {
+                    count: sample_count,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
 
         let opaque_pipeline =
             make_pipeline("lit_opaque", &shader_module, &pipeline_layout, None, true)?;
@@ -316,7 +317,7 @@ impl LitPipelineRes {
                 .create(gpu, "lit_pipeline_bindless")?;
 
                 let pipeline =
-                    gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+                    RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
                         label: Some("lit_bindless"),
                         layout: Some(&bindless_pipeline_layout),
                         vertex: acacia_gpu::api::VertexState {
@@ -362,6 +363,7 @@ impl LitPipelineRes {
             };
 
         Ok(Self {
+            gpu: gpu.clone(),
             static_pipelines,
             opaque_pipeline,
             cutoff_pipeline,
@@ -384,35 +386,50 @@ impl LitPipelineRes {
     pub(crate) fn static_pipeline_for(
         &self,
         alpha_mode: AlphaMode,
-    ) -> Option<&acacia_gpu::api::RenderPipeline> {
+    ) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
         let alpha = match alpha_mode {
             AlphaMode::Opaque => 0,
             AlphaMode::Cutoff(_) => 1,
-            AlphaMode::Blend => return None,
+            AlphaMode::Blend => return Ok(None),
         };
-        Some(&self.static_pipelines[alpha])
+        self.static_pipelines[alpha].resolve(&self.gpu).map(Some)
     }
 
-    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &acacia_gpu::api::RenderPipeline {
+    pub fn pipeline_for(
+        &self,
+        alpha_mode: AlphaMode,
+    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         self.pipeline_for_with_crossfade(alpha_mode, false)
     }
 
-    /// Pick the pipeline matching the given `alpha_mode` and `crossfade`
-    /// flag. Pass `crossfade = true` to select the `LOD_CROSSFADE`-enabled
-    /// variant.
+    /// Pick the pipeline matching the alpha mode and LOD crossfade state.
     pub fn pipeline_for_with_crossfade(
         &self,
         alpha_mode: AlphaMode,
         crossfade: bool,
-    ) -> &acacia_gpu::api::RenderPipeline {
-        match (alpha_mode, crossfade) {
+    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+        let request = match (alpha_mode, crossfade) {
             (AlphaMode::Opaque, true) => &self.opaque_pipeline_crossfade,
             (AlphaMode::Cutoff(_), true) => &self.cutoff_pipeline_crossfade,
             (AlphaMode::Blend, true) => &self.blend_pipeline_crossfade,
             (AlphaMode::Opaque, false) => &self.opaque_pipeline,
             (AlphaMode::Cutoff(_), false) => &self.cutoff_pipeline,
             (AlphaMode::Blend, false) => &self.blend_pipeline,
-        }
+        };
+        request.resolve(&self.gpu)
+    }
+
+    pub fn bindless_pipeline(
+        &self,
+    ) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
+        self.bindless_pipeline
+            .as_ref()
+            .map(|request| request.resolve(&self.gpu))
+            .transpose()
+    }
+
+    pub fn supports_bindless(&self) -> bool {
+        self.bindless_pipeline.is_some()
     }
 }
 

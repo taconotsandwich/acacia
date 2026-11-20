@@ -80,7 +80,7 @@ pub use immediate::{
     prepare_immediate_draw_gpu,
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
-pub use pipeline::{CameraRenderers, RenderPipeline};
+pub use pipeline::{CameraRenderers, CurrentPipelineWarmTarget, PipelineWarmPass, RenderPipeline};
 pub use plugin::RenderCorePlugin;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;

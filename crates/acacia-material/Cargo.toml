@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+profiler-tracy = ["dep:acacia-profiler", "acacia-gpu/profiler-tracy"]
 default = []
 shader-authoring = ["acacia-shader/authoring"]
 # Emit per-pass GPU timestamps from the render graph into the profiler's
@@ -13,6 +14,7 @@ shader-authoring = ["acacia-shader/authoring"]
 profiler-gpu = ["acacia-render/profiler-gpu"]
 
 [dependencies]
+acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-tracy"], optional = true }
 half.workspace = true
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-3d"] }
 acacia-binary = { path = "../acacia-binary" }

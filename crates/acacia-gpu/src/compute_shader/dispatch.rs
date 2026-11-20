@@ -166,7 +166,7 @@ fn execute_single_dispatch(
                 label: Some("compute_dispatch"),
                 timestamp_writes: None,
             });
-            pass.set_pipeline(pipeline_ref);
+            pass.set_pipeline(&pipeline_ref);
             if let Some(bind_group) = bind_group {
                 let bind_group_ref = context.bind_groups.get_group(bind_group)?;
                 pass.set_bind_group(0, bind_group_ref, &[]);

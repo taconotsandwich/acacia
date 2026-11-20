@@ -1,4 +1,5 @@
 use super::*;
+use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// Forward-extended opaque PBR pass. Draws opaque metallic-roughness materials
 /// whose shading-extension lobes the G-buffer cannot hold: a specular lobe,
@@ -40,6 +41,15 @@ impl RenderFeature for ForwardOpaquePbrFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        use crate::warmup::WarmPass;
+        crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::ForwardOpaque), path)
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -125,13 +135,12 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                             .map(|cmd| (cmd, MaterialPassMask::GBUFFER)),
                     );
                 let encoded = draw_pbr(pass, world, res, draws, |cmd| {
-                    if cmd.instances.is_some() {
-                        pipeline_res
-                            .static_pipeline_for(cmd.alpha_mode, true, cmd.double_sided)
-                            .expect("opaque static instance draw")
-                    } else {
-                        pipeline_res.forward_opaque_pipeline(cmd.crossfade, cmd.double_sided)
-                    }
+                    pipeline_res.lookup(PbrVariantKey {
+                        pass: PbrPass::ForwardOpaque,
+                        crossfade: cmd.crossfade && cmd.instances.is_none(),
+                        double_sided: cmd.double_sided,
+                        instances: cmd.instances.is_some(),
+                    })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {
                     attempt

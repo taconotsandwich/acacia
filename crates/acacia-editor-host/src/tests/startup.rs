@@ -499,3 +499,40 @@ fn the_scene_view_draws_with_the_authored_renderer() {
         );
     }
 }
+
+#[test]
+fn four_renderer_startup_reaches_first_frame() {
+    use crate::{render_coordinator::VisibleRenderers, viewport_contract::ViewportRenderer};
+    use acacia_editor::viewport::ViewportSurfaceKind;
+    let started = std::time::Instant::now();
+    let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
+        return;
+    };
+    let state = tempfile::tempdir().unwrap();
+    let paths = acacia_paths::AcaciaPaths::from_root(state.path());
+    let project = tempfile::tempdir().unwrap();
+    write_render_project(project.path(), "\"acacia-rendering3d\"");
+    let prepared = prepare_editor(project.path(), true, None).unwrap();
+    assert!(prepared.failure.is_none());
+    let mut session = prepared.session;
+    let mut visible = VisibleRenderers {
+        viewport: ViewportRenderer::new_with_gpu(64, 64, gpu.clone()),
+        asset_preview: ViewportRenderer::new_with_gpu(1, 1, gpu.clone()),
+        game_view: ViewportRenderer::new_with_gpu(1, 1, gpu.clone()),
+    };
+    let mut thumbnails = ViewportRenderer::new_with_gpu(1, 1, gpu);
+    renderers::initialize_renderers(&mut session, &mut visible, &mut thumbnails, Some(&paths));
+    let initialized = started.elapsed().as_secs_f64();
+    let pixels = visible
+        .viewport
+        .capture_frame(
+            ViewportSurfaceKind::EditorWorld,
+            crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
+        )
+        .expect("the initialized scene viewport reaches its first frame");
+    assert!(!pixels.is_empty());
+    println!(
+        "pipeline_editor_metrics={{\"initialize_seconds\":{initialized},\"first_frame_seconds\":{}}}",
+        started.elapsed().as_secs_f64()
+    );
+}

@@ -21,7 +21,9 @@ use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, keep_view_history};
 
 mod output;
+mod warmup;
 pub use output::RenderOutputDescriptor;
+pub use warmup::warm_output_pipeline;
 
 /// Prepares what an output draws, such as the buffers holding what its camera
 /// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
@@ -221,24 +223,7 @@ impl RenderPipelineFrame<'_> {
             self.drawn_targets.push(output.target_texture);
         }
 
-        world.insert_resource(CurrentRenderCamera {
-            entity: output.camera_entity,
-            is_main: output.is_main_camera,
-            target_texture: output.target_texture,
-            kind: output.kind,
-            culling_mask: output.culling_mask,
-        });
-        match output.view {
-            Some(view) => world.insert_resource(view),
-            None => {
-                if world
-                    .get_resource::<CurrentRenderView>()
-                    .is_some_and(|view| view.space == RenderViewSpace::World3D)
-                {
-                    world.remove_resource::<CurrentRenderView>();
-                }
-            }
-        }
+        warmup::install_output_context(world, &output);
 
         self.graph.clear();
         let viewport = output
@@ -264,18 +249,6 @@ impl RenderPipelineFrame<'_> {
         self.graph
             .import_texture(self.frame_target.output_resource(), output_texture);
         self.graph.set_output(self.frame_target.output_resource());
-        world.insert_resource(CurrentRenderCameraOutput {
-            clear_mode: output.clear_mode,
-            clears_color: output.color_clear.is_some(),
-            clears_depth: output.clear_depth,
-            draws_sky: output.draws_sky,
-            environment_effects: output.environment_effects,
-            pre_exposure: output.pre_exposure,
-            capture: output.capture,
-            motion_vectors: false,
-            jitters: false,
-        });
-
         let multiview_view_count = world
             .get_resource::<GpuDevice>()
             .filter(|gpu| gpu.supports_multiview())
@@ -350,9 +323,15 @@ impl RenderPipelineFrame<'_> {
         };
         let graph = &mut *self.graph;
         let world_ref: &World = world;
-        with_output_pipeline(world_ref, output.renderer, output.kind, |pipeline| {
-            pipeline.build_output_graph(graph, world_ref, once_per_frame, output.capture);
-        });
+        let pipeline = with_output_pipeline(world_ref, output.renderer, output.kind, Clone::clone);
+        let mut warm_plans = Vec::new();
+        pipeline.build_output_graph_observed(
+            graph,
+            world_ref,
+            once_per_frame,
+            output.capture,
+            |entry, scene, passes| warm_plans.push((entry.feature.clone(), scene, passes)),
+        );
         if self.graph.pass_count() == 0 {
             let target = self.frame_target.output_resource();
             let format =
@@ -370,6 +349,9 @@ impl RenderPipelineFrame<'_> {
         let capture_source = output
             .capture
             .then(|| crate::capture::keep_capture_source(self.graph));
+        if let Err(error) = pipeline.warm_built(world, self.graph, warm_plans) {
+            tracing::warn!(%error, "render graph pipeline preparation failed");
+        }
         let mut succeeded = true;
         match execute::graph(self.graph, world) {
             Ok(()) if writes_frame => self.frame_target.record_rendered(),

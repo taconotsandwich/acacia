@@ -35,7 +35,7 @@ mod subsurface;
 mod uniforms;
 
 pub use deferred::DeferredLightingPipelineRes;
-pub use pipeline::PbrPipelineRes;
+pub use pipeline::{PbrPass, PbrPipelineRes, PbrVariantKey};
 pub use uniforms::PbrMaterialUniforms;
 
 /// Physically based rendering material using metallic-roughness workflow.

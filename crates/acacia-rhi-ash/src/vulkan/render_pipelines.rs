@@ -161,7 +161,10 @@ impl VulkanDevice {
             .color_attachment_formats(&color_formats)
             .depth_attachment_format(depth_format)
             .stencil_attachment_format(stencil_format);
-        let create_infos = [vk::GraphicsPipelineCreateInfo::default()
+        let mut feedback = vk::PipelineCreationFeedback::default();
+        let mut feedback_info = vk::PipelineCreationFeedbackCreateInfo::default()
+            .pipeline_creation_feedback(&mut feedback);
+        let mut create_info = vk::GraphicsPipelineCreateInfo::default()
             .stages(&stages)
             .vertex_input_state(&vertex_input)
             .input_assembly_state(&input_assembly)
@@ -173,7 +176,11 @@ impl VulkanDevice {
             .dynamic_state(&dynamic)
             .layout(layout.value)
             .render_pass(vk::RenderPass::null())
-            .push_next(&mut rendering)];
+            .push_next(&mut rendering);
+        if self.owner.pipeline_feedback {
+            create_info = create_info.push_next(&mut feedback_info);
+        }
+        let create_infos = [create_info];
         // SAFETY: all referenced state, modules, formats, and the layout remain live for this call.
         let value = match unsafe {
             self.owner.raw().create_graphics_pipelines(
@@ -199,6 +206,9 @@ impl VulkanDevice {
                 ));
             }
         };
+        if self.owner.pipeline_feedback {
+            super::pipeline_feedback::record_render(descriptor, &feedback);
+        }
         Ok(
             lock(&self.render_pipelines).insert(Arc::new(NativeRenderPipeline {
                 value,

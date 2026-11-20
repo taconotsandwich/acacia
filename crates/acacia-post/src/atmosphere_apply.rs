@@ -28,10 +28,63 @@ struct Media {
     fog: bool,
 }
 
+impl Media {
+    fn from_inputs(has: impl Fn(&str) -> bool) -> Self {
+        Self {
+            atmosphere: has(LUMINANCE) && has(TRANSMITTANCE),
+            fog: has(FOG),
+        }
+    }
+}
+
 #[derive(Default)]
 struct ApplyCache {
     device: Option<GpuDeviceId>,
     pipelines: Vec<Arc<ApplyGpu>>,
+}
+
+pub fn warm_atmosphere_apply(world: &World) -> Result<(), String> {
+    let Some(plan) = world.get_resource::<acacia_render::CurrentPipelineWarmTarget>() else {
+        return Ok(());
+    };
+    let Some(pass) = plan.pass("atmosphere_apply") else {
+        return Ok(());
+    };
+    let media = Media::from_inputs(|name| pass.reads.iter().any(|read| read == name));
+    if !media.atmosphere && !media.fog {
+        return Ok(());
+    }
+    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        return Ok(());
+    };
+    if world.get_resource::<SceneCameraBuffer>().is_none() {
+        return Ok(());
+    }
+    let Some(cache) = world.get_resource::<AtmosphereApplyPipelines>() else {
+        return Ok(());
+    };
+    let shaders = world
+        .get_resource::<ShaderVariantCache>()
+        .ok_or_else(|| "baked atmosphere-apply shader packages missing".to_string())?;
+    let settings = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    let &(color, samples) = pass
+        .colors
+        .first()
+        .ok_or_else(|| "atmosphere-apply warm pass has no color target".to_string())?;
+    let target = ApplyTarget {
+        color,
+        depth: pass
+            .depth
+            .map_or(settings.depth_format, |(format, _)| format),
+        samples,
+    };
+    cache
+        .get(&gpu, shaders.library(), target, media)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 /// Device-owned compositor pipelines, shared by sky and standalone fog.
@@ -86,10 +139,7 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
     if !graph.has_resource(&scene) || !graph.has_resource("depth") {
         return;
     }
-    let media = Media {
-        atmosphere: graph.has_resource(LUMINANCE) && graph.has_resource(TRANSMITTANCE),
-        fog: graph.has_resource(FOG),
-    };
+    let media = Media::from_inputs(|name| graph.has_resource(name));
     if !media.atmosphere && !media.fog {
         return;
     }

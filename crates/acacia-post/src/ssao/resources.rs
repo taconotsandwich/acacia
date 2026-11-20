@@ -172,6 +172,129 @@ impl SsaoPipelines {
     }
 }
 
+fn ssao_pipelines(
+    cell: &PostPipelineCell<SsaoPipelines>,
+    gpu: &GpuDevice,
+    packages: &SsaoShaderPackages,
+) -> Result<Arc<SsaoPipelines>, String> {
+    let main = packages
+        .main(gpu.supports_f16())
+        .ok_or_else(|| "baked SSAO shader package is missing".to_string())?;
+    let blur = packages
+        .blur
+        .as_ref()
+        .ok_or_else(|| "baked SSAO blur shader package is missing".to_string())?;
+    cell.get_or_try_build(
+        PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()),
+        || SsaoPipelines::build(gpu, main, blur),
+    )
+    .map_err(|error| error.to_string())
+}
+
+struct SsaoComputePipeline {
+    layout: BindGroupLayout,
+    pipeline: ComputePipeline,
+}
+
+impl SsaoComputePipeline {
+    fn build(
+        gpu: &GpuDevice,
+        layout: BindGroupLayout,
+        package: &ShaderArtifactPackage,
+        label: &str,
+    ) -> Result<Self, GpuError> {
+        let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some(&format!("{label}_layout")),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        })?;
+        let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
+            label: Some(&format!("{label}_shader")),
+            package,
+        })?;
+        let pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
+            label: Some(&format!("{label}_pipeline")),
+            layout: Some(&pipeline_layout),
+            module: &shader_module,
+            entry_point: Some("cs_main"),
+            compilation_options: PipelineCompilationOptions::default(),
+            cache: None,
+        })?;
+        Ok(Self { layout, pipeline })
+    }
+}
+
+fn ssao_temporal_pipeline(
+    cell: &PostPipelineCell<SsaoComputePipeline>,
+    gpu: &GpuDevice,
+    package: &ShaderArtifactPackage,
+) -> Result<Arc<SsaoComputePipeline>, GpuError> {
+    cell.get_or_try_build(
+        PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()),
+        || {
+            let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("ssao_temporal_bgl"),
+                entries: &[
+                    sampled_tex_entry(0),
+                    sampled_tex_entry(1),
+                    sampled_tex_entry(2),
+                    sampled_tex_entry(3),
+                    BindGroupLayoutEntry {
+                        binding: 4,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::StorageTexture {
+                            access: StorageTextureAccess::WriteOnly,
+                            format: acacia_gpu::TextureFormat::R32Float,
+                            view_dimension: TextureViewDimension::D2,
+                        },
+                        count: None,
+                    },
+                    BindGroupLayoutEntry {
+                        binding: 5,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::Buffer {
+                            ty: BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ],
+            })?;
+            SsaoComputePipeline::build(gpu, layout, package, "ssao_temporal")
+        },
+    )
+}
+
+fn ssao_history_copy_pipeline(
+    cell: &PostPipelineCell<SsaoComputePipeline>,
+    gpu: &GpuDevice,
+    package: &ShaderArtifactPackage,
+) -> Result<Arc<SsaoComputePipeline>, GpuError> {
+    cell.get_or_try_build(
+        PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id()),
+        || {
+            let layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("ssao_history_copy_bgl"),
+                entries: &[
+                    sampled_tex_entry(0),
+                    BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: ShaderStages::COMPUTE,
+                        ty: BindingType::StorageTexture {
+                            access: StorageTextureAccess::WriteOnly,
+                            format: acacia_gpu::TextureFormat::R32Float,
+                            view_dimension: TextureViewDimension::D2,
+                        },
+                        count: None,
+                    },
+                ],
+            })?;
+            SsaoComputePipeline::build(gpu, layout, package, "ssao_history_copy")
+        },
+    )
+}
+
 fn active_camera_projection(world: &World) -> (Mat4, Mat4, Mat4) {
     let (proj, view) = render_camera3d(world)
         .map(|(_, camera, transform)| (camera.projection_matrix(), camera.view_matrix(&transform)))
@@ -209,28 +332,11 @@ fn run_r32_copy(
     dst: &TextureView,
     width: u32,
     height: u32,
-    shader_package: &ShaderArtifactPackage,
+    pipeline: &SsaoComputePipeline,
 ) -> Result<(), GpuError> {
-    let bind_group_layout = gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("ssao_history_copy_bgl"),
-        entries: &[
-            sampled_tex_entry(0),
-            BindGroupLayoutEntry {
-                binding: 1,
-                visibility: ShaderStages::COMPUTE,
-                ty: BindingType::StorageTexture {
-                    access: StorageTextureAccess::WriteOnly,
-                    format: acacia_gpu::TextureFormat::R32Float,
-                    view_dimension: TextureViewDimension::D2,
-                },
-                count: None,
-            },
-        ],
-    })?;
-
     let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
         label: Some("ssao_history_copy_bg"),
-        layout: &bind_group_layout,
+        layout: &pipeline.layout,
         entries: &[
             BindGroupEntry {
                 binding: 0,
@@ -243,27 +349,7 @@ fn run_r32_copy(
         ],
     })?;
 
-    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some("ssao_history_copy_layout"),
-        bind_group_layouts: &[Some(&bind_group_layout)],
-        immediate_size: 0,
-    })?;
-
-    let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
-        label: Some("ssao_history_copy_shader"),
-        package: shader_package,
-    })?;
-
-    let pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
-        label: Some("ssao_history_copy_pipeline"),
-        layout: Some(&pipeline_layout),
-        module: &shader_module,
-        entry_point: Some("cs_main"),
-        compilation_options: PipelineCompilationOptions::default(),
-        cache: None,
-    })?;
-
-    pass.set_pipeline(&pipeline);
+    pass.set_pipeline(&pipeline.pipeline);
     pass.set_bind_group(0, &bind_group, &[]);
     pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
     Ok(())

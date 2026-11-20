@@ -49,6 +49,7 @@ pub fn load_node_into_world(
         load_node(world, registry, toml_str)
     })?;
     mark_node_entities(world, &result.all_entities);
+    prepare_loaded(world, &result)?;
     Ok(result)
 }
 
@@ -67,6 +68,7 @@ pub fn load_node_file_into_world(
         load_node_file(world, registry, node_file)
     })?;
     mark_node_entities(world, &result.all_entities);
+    prepare_loaded(world, &result)?;
     Ok(result)
 }
 
@@ -91,6 +93,7 @@ pub fn load_node_file_into_world_with_sources(
         load_node_file(world, registry, node_file)
     })?;
     mark_node_entities(world, &load.all_entities);
+    prepare_loaded(world, &load)?;
     let source_entities = source_ids
         .into_iter()
         .filter_map(|id| world.lookup_by_id(id).map(|entity| (id, entity)))
@@ -99,4 +102,14 @@ pub fn load_node_file_into_world_with_sources(
         load,
         source_entities,
     })
+}
+
+fn prepare_loaded(world: &mut World, loaded: &NodeLoadResult) -> Result<(), NodeError> {
+    if let Err(error) = super::preparation::ScenePreparers::prepare(world) {
+        for &entity in loaded.all_entities.iter().rev() {
+            world.despawn(entity);
+        }
+        return Err(error);
+    }
+    Ok(())
 }

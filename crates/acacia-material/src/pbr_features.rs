@@ -29,12 +29,12 @@ pub use transmissive::ForwardTransmissiveFeature;
 /// picks for it, once the groups before the model's are bound. The pipeline
 /// is rebound only where the pick changes: across a crossfade or cull-mode
 /// boundary.
-fn draw_pbr<'a, 'p>(
+fn draw_pbr<'a>(
     pass: &mut RenderPass<'_>,
     world: &World,
     res: &RenderResources<'_>,
     draws: impl Iterator<Item = (&'a DrawCommand, MaterialPassMask)>,
-    pipeline_for: impl Fn(&DrawCommand) -> &'p RenderPipeline,
+    pipeline_for: impl Fn(&DrawCommand) -> Result<RenderPipeline, acacia_gpu::GpuError>,
 ) -> bool {
     let indirect_args = if res.gpu.supports_multi_draw_indirect() {
         world
@@ -49,16 +49,23 @@ fn draw_pbr<'a, 'p>(
         .map(|draws| draws.instance_indices())
         .unwrap_or_default();
     let mut encoded = true;
-    let mut current_pipeline: Option<*const RenderPipeline> = None;
+    let mut current_pipeline: Option<RenderPipeline> = None;
     for (cmd, pass_mask) in draws {
         if !cmd.material_passes.contains(pass_mask) {
             continue;
         }
 
-        let pipeline = pipeline_for(cmd);
-        if current_pipeline != Some(pipeline as *const RenderPipeline) {
-            pass.set_pipeline(pipeline);
-            current_pipeline = Some(pipeline as *const RenderPipeline);
+        let pipeline = match pipeline_for(cmd) {
+            Ok(pipeline) => pipeline,
+            Err(error) => {
+                tracing::warn!("pbr: pipeline lookup failed: {error}");
+                encoded = false;
+                continue;
+            }
+        };
+        if current_pipeline.as_ref() != Some(&pipeline) {
+            pass.set_pipeline(&pipeline);
+            current_pipeline = Some(pipeline);
         }
 
         let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {

@@ -2,6 +2,7 @@ use super::*;
 
 mod on_demand;
 mod rendering_path;
+mod warmup;
 
 struct TestFeature {
     id: &'static str,

@@ -10,6 +10,7 @@
 //! moves with the surface it shows.
 
 mod packed;
+mod warmup;
 use packed::PackedResolveGpu;
 
 use std::collections::HashMap;

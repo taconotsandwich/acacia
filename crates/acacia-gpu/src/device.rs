@@ -44,11 +44,12 @@ pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
 /// Identifies a device while it lives. Every object created on a device keeps
 /// it alive, so an id taken alongside a live object names only that device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GpuDeviceId(usize);
 
 #[derive(Clone)]
 pub struct GpuDevice {
+    pub(crate) pipelines: crate::PipelineCache,
     raw: Arc<dyn RhiDevice>,
     adapter: Arc<AdapterInfo>,
     backend: LinkedBackend,
@@ -62,6 +63,9 @@ pub struct GpuDevice {
 impl Resource for GpuDevice {}
 
 impl GpuDevice {
+    pub fn pipeline_cache(&self) -> crate::PipelineCache {
+        self.pipelines.for_device(self.id())
+    }
     /// The same for every clone of this device.
     #[must_use]
     pub fn id(&self) -> GpuDeviceId {
@@ -258,15 +262,24 @@ impl GpuDevice {
             .iter()
             .map(|value| (value.name.clone(), (value.id, value.ty)))
             .collect::<BTreeMap<_, _>>();
-        Ok(ShaderModule::new(raw, self.raw.clone(), entries, overrides))
+        Ok(ShaderModule::new(
+            raw,
+            self.raw.clone(),
+            entries,
+            overrides,
+            (
+                artifact.package_digest,
+                artifact.artifact_digest,
+                artifact.interface_digest,
+            ),
+        ))
     }
 
     pub fn create_bind_group_layout(
         &self,
         descriptor: &BindGroupLayoutDescriptor<'_>,
     ) -> Result<BindGroupLayout, GpuError> {
-        let raw = self.checked(self.raw.create_bind_group_layout(&descriptor.to_rhi()))?;
-        Ok(BindGroupLayout::new(raw, self.raw.clone()))
+        self.pipelines.create_layout(self, descriptor)
     }
 
     pub fn create_bind_group(
@@ -293,18 +306,14 @@ impl GpuDevice {
         &self,
         descriptor: &RenderPipelineDescriptor<'_>,
     ) -> Result<RenderPipeline, GpuError> {
-        let descriptor = descriptor.to_rhi().map_err(GpuError::Command)?;
-        let raw = self.checked(self.raw.create_render_pipeline(&descriptor))?;
-        Ok(RenderPipeline::new(raw, self.raw.clone()))
+        crate::pipeline_cache::RenderPipelineRequest::new(descriptor)?.resolve(self)
     }
 
     pub fn create_compute_pipeline(
         &self,
         descriptor: &ComputePipelineDescriptor<'_>,
     ) -> Result<ComputePipeline, GpuError> {
-        let descriptor = descriptor.to_rhi().map_err(GpuError::Command)?;
-        let raw = self.checked(self.raw.create_compute_pipeline(&descriptor))?;
-        Ok(ComputePipeline::new(raw, self.raw.clone()))
+        self.pipelines.resolve_compute(self, descriptor)
     }
 
     pub fn create_query_set(

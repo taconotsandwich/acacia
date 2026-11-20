@@ -180,6 +180,11 @@ pub(super) fn device_extensions(
         }
         extensions.push(ash::khr::dynamic_rendering::NAME);
     }
+    if api_version < vk::API_VERSION_1_3
+        && has_extension(available, ash::ext::pipeline_creation_feedback::NAME)
+    {
+        extensions.push(ash::ext::pipeline_creation_feedback::NAME);
+    }
     if api_version < vk::API_VERSION_1_2
         && separate_depth_stencil_layouts_available(api_version, available)
     {

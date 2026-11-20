@@ -19,7 +19,7 @@ use acacia_gpu::{
     PrimitiveState, PrimitiveTopology, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
     TextureFormat,
 };
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
@@ -173,6 +173,28 @@ impl RenderFeature for ColorGradingFeature {
         vec![PipelineSlot::Color("color_graded_hdr".into())]
     }
 
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        if !self.is_active()
+            || !self.draws_in_output(world)
+            || self.view_config(world).mode == ColorGradingMode::Off
+        {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
+        let shader_package = crate::shader_package::fixed(world, "color_grading")
+            .ok_or_else(|| "baked color-grading shader package is missing".to_string())?;
+        color_grading_pipeline(&self.pipeline, &gpu, hdr_format, &shader_package)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         if !self.is_active() {
             return;
@@ -211,22 +233,13 @@ impl RenderFeature for ColorGradingFeature {
                 };
 
                 let device = res.gpu;
-                // Build (once) or fetch the cached color-grading pipeline. The
-                // HDR target format is the only pipeline determinant.
                 let Some(shader_package) = shader_package.as_ref() else {
                     tracing::warn!("color_grading: baked shader package missing");
                     return;
                 };
-                let Ok(pipeline) = cell.get_or_try_build(
-                    PostPipelineKey {
-                        supports_f16: res.gpu.supports_f16(),
-                        target_format: hdr_format,
-                        // Its target is its own, which no pass tests the
-                        // depth into.
-                        sample_count: 1,
-                    },
-                    || ColorGradingPipeline::build(device, shader_package, hdr_format),
-                ) else {
+                let Ok(pipeline) =
+                    color_grading_pipeline(&cell, device, hdr_format, shader_package)
+                else {
                     return;
                 };
                 let Ok(sampler) = linear_sampler(device, "color_grading_sampler") else {
@@ -271,6 +284,23 @@ impl RenderFeature for ColorGradingFeature {
     fn is_active(&self) -> bool {
         self.config.mode != ColorGradingMode::Off
     }
+}
+
+fn color_grading_pipeline(
+    cell: &PostPipelineCell<ColorGradingPipeline>,
+    gpu: &GpuDevice,
+    hdr_format: TextureFormat,
+    shader_package: &ShaderArtifactPackage,
+) -> Result<Arc<ColorGradingPipeline>, GpuError> {
+    cell.get_or_try_build(
+        PostPipelineKey {
+            device: gpu.id(),
+            supports_f16: gpu.supports_f16(),
+            target_format: hdr_format,
+            sample_count: 1,
+        },
+        || ColorGradingPipeline::build(gpu, shader_package, hdr_format),
+    )
 }
 
 fn linear_sampler(gpu: &GpuDevice, label: &'static str) -> Result<Sampler, GpuError> {

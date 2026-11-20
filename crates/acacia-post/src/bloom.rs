@@ -10,8 +10,8 @@
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{BufferUsages, StreamedBuffer};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_gpu::{BufferUsages, GpuDevice, StreamedBuffer};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
 use crate::pipeline_cache::{PostPipelineCell, PostPipelineKey};
@@ -141,6 +141,24 @@ impl RenderFeature for BloomFeature {
         ]
     }
 
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        if !self.is_active() || !self.draws_in_output(world) || !self.view_config(world).enabled {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let hdr_format = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default()
+            .hdr_format;
+        let shader_packages = BloomShaderPackages::from_world(world);
+        bloom_pipelines(&self.pipelines, &gpu, hdr_format, &shader_packages)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         if !self.is_active() {
             return;
@@ -180,7 +198,7 @@ impl RenderFeature for BloomFeature {
 
                 let device = res.gpu;
                 let Ok(pipelines) =
-                    bloom_pipelines(&prefilter_cell, res, hdr_format, &prefilter_shaders)
+                    bloom_pipelines(&prefilter_cell, device, hdr_format, &prefilter_shaders)
                 else {
                     return;
                 };
@@ -238,7 +256,7 @@ impl RenderFeature for BloomFeature {
                 };
 
                 let device = res.gpu;
-                let Ok(pipelines) = bloom_pipelines(&blur_cell, res, hdr_format, &blur_shaders)
+                let Ok(pipelines) = bloom_pipelines(&blur_cell, device, hdr_format, &blur_shaders)
                 else {
                     return;
                 };
@@ -312,7 +330,7 @@ impl RenderFeature for BloomFeature {
 
                 let device = res.gpu;
                 let Ok(pipelines) =
-                    bloom_pipelines(&combine_cell, res, hdr_format, &combine_shaders)
+                    bloom_pipelines(&combine_cell, device, hdr_format, &combine_shaders)
                 else {
                     return;
                 };
@@ -356,17 +374,13 @@ impl RenderFeature for BloomFeature {
     }
 }
 
-/// Fetch the build-once bloom pipelines for `res`'s device, building them on the
-/// first call. Keyed on the device's `f16` support and the HDR target format, so
-/// the cached pipelines are always identical to what an inline build would
-/// produce for the current device and target.
 fn bloom_pipelines(
     cell: &PostPipelineCell<BloomPipelines>,
-    res: &acacia_render::RenderResources,
+    gpu: &GpuDevice,
     hdr_format: acacia_gpu::TextureFormat,
     shader_packages: &BloomShaderPackages,
 ) -> Result<Arc<BloomPipelines>, acacia_gpu::GpuError> {
-    let supports_f16 = res.gpu.supports_f16();
+    let supports_f16 = gpu.supports_f16();
     let Some(shader_package) = shader_packages.select(supports_f16) else {
         return Err(acacia_gpu::GpuError::ShaderCompilation(
             "baked bloom shader package is missing".to_string(),
@@ -374,13 +388,14 @@ fn bloom_pipelines(
     };
     cell.get_or_try_build(
         PostPipelineKey {
+            device: gpu.id(),
             supports_f16,
             target_format: hdr_format,
             // Bloom writes only its own targets, which no pass tests the
             // depth into.
             sample_count: 1,
         },
-        || BloomPipelines::build(res.gpu, shader_package, hdr_format),
+        || BloomPipelines::build(gpu, shader_package, hdr_format),
     )
 }
 

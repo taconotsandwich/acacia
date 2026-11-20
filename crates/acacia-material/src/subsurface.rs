@@ -7,9 +7,11 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use acacia_ecs::World;
+use acacia_gpu::api::BindGroupLayout;
+use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuError, ShaderArtifactPackage};
 use acacia_post::pipeline_cache::{PostPipelineCell, PostPipelineKey};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
-use acacia_render::{RenderGraph, RenderTargetSettings};
+use acacia_render::{CurrentPipelineWarmTarget, RenderGraph, RenderTargetSettings};
 use acacia_shader::ShaderVariantCache;
 
 use crate::{DiffusionProfileTable, DrawLists, MaterialStore, PbrMaterial};
@@ -92,6 +94,64 @@ impl RenderFeature for SubsurfaceFeature {
             PipelineSlot::Depth("depth".into()),
         ]
     }
+    fn warm(&self, world: &World, path: RenderingPath) -> Result<(), String> {
+        if path != RenderingPath::Deferred
+            || !self.is_active()
+            || !self.draws_in_output(world)
+            || !profile_usage(world).diffuse
+        {
+            return Ok(());
+        }
+        let plan = world.get_resource::<CurrentPipelineWarmTarget>();
+        let pass = plan.as_ref().and_then(|plan| plan.pass("subsurface"));
+        if plan.is_some() && pass.is_none() {
+            return Ok(());
+        }
+        let (Some(gpu), Some(groups), Some(buffers), Some(profiles), Some(camera), Some(deferred)) = (
+            world.get_resource::<GpuDevice>(),
+            world.get_resource::<BindGroupStore>(),
+            world.get_resource::<BufferStore>(),
+            world.get_resource::<crate::diffusion_profile::DiffusionProfileGpu>(),
+            world.get_resource::<crate::CameraUniformBuffer>(),
+            world.get_resource::<crate::DeferredLightingPipelineRes>(),
+        ) else {
+            return Ok(());
+        };
+        if buffers.get(profiles.buffer).is_err() || groups.get_group(camera.bind_group).is_err() {
+            return Ok(());
+        }
+        let settings = world
+            .get_resource::<RenderTargetSettings>()
+            .map(|settings| *settings)
+            .unwrap_or_default();
+        let target = match pass {
+            Some(pass) => {
+                let (format, samples) = pass
+                    .colors
+                    .first()
+                    .copied()
+                    .unwrap_or((settings.hdr_format, settings.sample_count()));
+                gpu::Target {
+                    format,
+                    samples,
+                    depth_format: pass.depth.map(|(format, _)| format),
+                }
+            }
+            None => gpu::Target {
+                format: settings.hdr_format,
+                samples: settings.sample_count(),
+                depth_format: (settings.sample_count() > 1).then_some(deferred.target.depth_format),
+            },
+        };
+        let package = shader_package(world, target.samples)?;
+        let camera_layout = groups
+            .get_layout(deferred.layouts.camera_bg_layout)
+            .map_err(|error| error.to_string())?;
+        subsurface_pipeline(&self.pipeline, &gpu, camera_layout, &package, target)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         if !enabled(graph, world) {
             return;
@@ -111,16 +171,7 @@ impl RenderFeature for SubsurfaceFeature {
             .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
-        let defines = if samples > 1 {
-            BTreeSet::from(["MULTISAMPLED".to_owned()])
-        } else {
-            BTreeSet::new()
-        };
-        let package = world
-            .get_resource::<ShaderVariantCache>()
-            .and_then(|cache| {
-                crate::shader_package::variant(cache.library(), "subsurface", defines).ok()
-            });
+        let package = shader_package(world, samples).ok();
         let cell = Arc::clone(&self.pipeline);
         graph.add_pass("subsurface", move |builder| {
             if samples > 1 {
@@ -143,14 +194,24 @@ impl RenderFeature for SubsurfaceFeature {
                 let Some(package) = package.as_ref() else {
                     return;
                 };
-                let key = PostPipelineKey {
-                    supports_f16: resources.gpu.supports_f16(),
-                    target_format: format,
-                    sample_count: samples,
+                let Some(deferred) = world.get_resource::<crate::DeferredLightingPipelineRes>()
+                else {
+                    return;
                 };
-                let Ok(pipeline) = cell.get_or_try_build(key, || {
-                    gpu::Pipeline::build(resources, world, package, format, samples)
-                }) else {
+                let Ok(camera_layout) = resources
+                    .bind_groups
+                    .get_layout(deferred.layouts.camera_bg_layout)
+                else {
+                    return;
+                };
+                let target = gpu::Target {
+                    format,
+                    samples,
+                    depth_format: (samples > 1).then_some(deferred.target.depth_format),
+                };
+                let Ok(pipeline) =
+                    subsurface_pipeline(&cell, resources.gpu, camera_layout, package, target)
+                else {
                     return;
                 };
                 let Some(group) = gpu::bind(resources, world, &pipeline.layout, &source, samples)
@@ -174,6 +235,37 @@ impl RenderFeature for SubsurfaceFeature {
             });
         });
     }
+}
+
+fn shader_package(world: &World, samples: u32) -> Result<ShaderArtifactPackage, String> {
+    let defines = if samples > 1 {
+        BTreeSet::from(["MULTISAMPLED".to_owned()])
+    } else {
+        BTreeSet::new()
+    };
+    let cache = world
+        .get_resource::<ShaderVariantCache>()
+        .ok_or_else(|| "baked subsurface shader library is missing".to_string())?;
+    crate::shader_package::variant(cache.library(), "subsurface", defines)
+        .map_err(|error| error.to_string())
+}
+
+fn subsurface_pipeline(
+    cell: &PostPipelineCell<gpu::Pipeline>,
+    gpu: &GpuDevice,
+    camera_layout: &BindGroupLayout,
+    package: &ShaderArtifactPackage,
+    target: gpu::Target,
+) -> Result<Arc<gpu::Pipeline>, GpuError> {
+    cell.get_or_try_build(
+        PostPipelineKey {
+            device: gpu.id(),
+            supports_f16: gpu.supports_f16(),
+            target_format: target.format,
+            sample_count: target.samples,
+        },
+        || gpu::Pipeline::build(gpu, camera_layout, package, target),
+    )
 }
 
 #[cfg(test)]

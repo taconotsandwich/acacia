@@ -1,4 +1,5 @@
 use super::*;
+use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// Forward transparent pass for blend materials.
 pub struct TransparentFeature;
@@ -25,6 +26,15 @@ impl RenderFeature for TransparentFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        use crate::warmup::WarmPass;
+        crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: true }, path)
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -80,12 +90,12 @@ impl RenderFeature for TransparentFeature {
                 let instance_indices = draw_lists.instance_indices();
                 let pass = ctx.pass();
                 // Track both the active kind (so we know whether to rebind the
-                // per-kind bind groups) and the exact pipeline pointer (so we
+                // per-kind bind groups) and the exact pipeline (so we
                 // pick the LOD_CROSSFADE variant when a draw asks for it
                 // without redundantly rebinding for a same-kind same-variant
                 // run).
                 let mut current_kind: Option<MaterialPipelineKind> = None;
-                let mut current_pipeline_ptr: Option<*const acacia_gpu::api::RenderPipeline> = None;
+                let mut current_pipeline: Option<acacia_gpu::api::RenderPipeline> = None;
                 let mut builtin_index = draw_lists.transparent.len();
                 let mut authored_index = draw_lists.authored_transparent.len();
                 while builtin_index > 0 || authored_index > 0 {
@@ -100,7 +110,7 @@ impl RenderFeature for TransparentFeature {
                     if authored_next {
                         authored_index -= 1;
                         current_kind = None;
-                        current_pipeline_ptr = None;
+                        current_pipeline = None;
                         if let (Some(light_bg), Ok(authored_camera)) = (
                             lit_light_bg.as_ref(),
                             res.bind_groups.get_group(camera_ub.bind_group),
@@ -123,79 +133,67 @@ impl RenderFeature for TransparentFeature {
                         continue;
                     }
 
-                    match cmd.pipeline_kind {
-                        MaterialPipelineKind::Unlit => {
-                            // Unlit has no crossfade variant.
-                            let target =
-                                unlit_pipeline.pipeline_for(AlphaMode::Blend, cmd.double_sided);
-                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
-                            if current_pipeline_ptr != Some(target_ptr) {
-                                pass.set_pipeline(target);
-                                current_pipeline_ptr = Some(target_ptr);
-                            }
-                            if current_kind != Some(MaterialPipelineKind::Unlit) {
-                                pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, &unlit_pipeline.empty_bg, &[]);
-                                current_kind = Some(MaterialPipelineKind::Unlit);
-                            }
-                        }
+                    let (target, scene_bg) = match cmd.pipeline_kind {
+                        MaterialPipelineKind::Unlit => (
+                            unlit_pipeline.pipeline_for(AlphaMode::Blend, cmd.double_sided),
+                            &unlit_pipeline.empty_bg,
+                        ),
                         MaterialPipelineKind::Lit => {
-                            let (Some(lit_pipeline), Some(light_bg)) =
+                            let (Some(pipeline), Some(light_bg)) =
                                 (lit_pipeline.as_deref(), lit_light_bg.as_ref())
                             else {
                                 continue;
                             };
-                            let target = lit_pipeline
-                                .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade);
-                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
-                            if current_pipeline_ptr != Some(target_ptr) {
-                                pass.set_pipeline(target);
-                                current_pipeline_ptr = Some(target_ptr);
-                            }
-                            if current_kind != Some(MaterialPipelineKind::Lit) {
-                                pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, light_bg, &[]);
-                                current_kind = Some(MaterialPipelineKind::Lit);
-                            }
+                            (
+                                pipeline
+                                    .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade),
+                                light_bg,
+                            )
                         }
                         MaterialPipelineKind::Pbr => {
-                            let (Some(pbr_pipeline), Some(light_bg)) =
+                            let (Some(pipeline), Some(light_bg)) =
                                 (pbr_pipeline.as_deref(), pbr_light_bg.as_ref())
                             else {
                                 continue;
                             };
-                            let target =
-                                pbr_pipeline.transparent_pipeline(cmd.crossfade, cmd.double_sided);
-                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
-                            if current_pipeline_ptr != Some(target_ptr) {
-                                pass.set_pipeline(target);
-                                current_pipeline_ptr = Some(target_ptr);
-                            }
-                            if current_kind != Some(MaterialPipelineKind::Pbr) {
-                                pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, light_bg, &[]);
-                                current_kind = Some(MaterialPipelineKind::Pbr);
-                            }
+                            (
+                                pipeline.lookup(PbrVariantKey {
+                                    pass: PbrPass::Transparent,
+                                    crossfade: cmd.crossfade,
+                                    double_sided: cmd.double_sided,
+                                    instances: false,
+                                }),
+                                light_bg,
+                            )
                         }
                         MaterialPipelineKind::Stylized => {
-                            let (Some(stylized_pipeline), Some(light_bg)) =
+                            let (Some(pipeline), Some(light_bg)) =
                                 (stylized_pipeline.as_deref(), lit_light_bg.as_ref())
                             else {
                                 continue;
                             };
-                            let target = stylized_pipeline
-                                .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade);
-                            let target_ptr = target as *const acacia_gpu::api::RenderPipeline;
-                            if current_pipeline_ptr != Some(target_ptr) {
-                                pass.set_pipeline(target);
-                                current_pipeline_ptr = Some(target_ptr);
-                            }
-                            if current_kind != Some(MaterialPipelineKind::Stylized) {
-                                pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, light_bg, &[]);
-                                current_kind = Some(MaterialPipelineKind::Stylized);
-                            }
+                            (
+                                pipeline
+                                    .pipeline_for_with_crossfade(AlphaMode::Blend, cmd.crossfade),
+                                light_bg,
+                            )
                         }
+                    };
+                    let target = match target {
+                        Ok(target) => target,
+                        Err(error) => {
+                            tracing::warn!("transparent: pipeline lookup failed: {error}");
+                            continue;
+                        }
+                    };
+                    if current_pipeline.as_ref() != Some(&target) {
+                        pass.set_pipeline(&target);
+                        current_pipeline = Some(target);
+                    }
+                    if current_kind != Some(cmd.pipeline_kind) {
+                        pass.set_bind_group(0, camera_bg, &[]);
+                        pass.set_bind_group(1, scene_bg, &[]);
+                        current_kind = Some(cmd.pipeline_kind);
                     }
 
                     let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {

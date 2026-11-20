@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
+profiler-tracy = ["dep:acacia-profiler"]
 default = ["submit-validation"]
 compute = []
 # Editor renderers and their Play children select the same backend set.
@@ -26,6 +27,7 @@ wgpu = ["wgpu-alternative"]
 server = []
 
 [dependencies]
+acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-tracy"], optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-rhi = { path = "../acacia-rhi" }

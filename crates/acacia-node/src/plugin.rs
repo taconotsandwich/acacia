@@ -12,6 +12,7 @@ mod descriptors;
 mod initialize;
 #[path = "plugin/lifecycle.rs"]
 mod lifecycle;
+pub(crate) mod preparation;
 #[cfg(feature = "std")]
 pub(crate) mod readiness;
 #[path = "plugin/registry.rs"]

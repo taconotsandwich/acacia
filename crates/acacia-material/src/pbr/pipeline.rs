@@ -1,9 +1,27 @@
 use super::*;
 use crate::lighting_group::{LightingLayouts, LightingVariant};
 use crate::retarget::PipelineTarget;
+use acacia_gpu::pipeline_cache::RenderPipelineRequest;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
-/// ECS resource holding the PBR gbuffer render pipeline and its bind group layouts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PbrPass {
+    GBuffer,
+    Transparent,
+    ForwardOpaque,
+    ForwardTransmissive,
+    DepthNormal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PbrVariantKey {
+    pub pass: PbrPass,
+    pub crossfade: bool,
+    pub double_sided: bool,
+    pub instances: bool,
+}
+
+/// ECS resource holding PBR pipeline requests and their bind group layouts.
 ///
 /// Each pipeline is compiled across two orthogonal axes: an `LOD_CROSSFADE`
 /// axis (baseline vs. crossfade shader variant) and a cull axis (back-face
@@ -12,51 +30,52 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 /// `DrawCommand::double_sided`. All variants reuse the same pipeline layout
 /// (bind group layouts are identical between variants).
 pub struct PbrPipelineRes {
-    pub opaque_pipeline: acacia_gpu::api::RenderPipeline,
-    pub transparent_pipeline: acacia_gpu::api::RenderPipeline,
+    gpu: GpuDevice,
+    opaque_pipeline: RenderPipelineRequest,
+    transparent_pipeline: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
-    pub opaque_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    opaque_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::transparent_pipeline`].
-    pub transparent_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    transparent_pipeline_crossfade: RenderPipelineRequest,
     /// Double-sided (cull-disabled) variant of [`Self::opaque_pipeline`].
-    pub opaque_pipeline_double_sided: acacia_gpu::api::RenderPipeline,
+    opaque_pipeline_double_sided: RenderPipelineRequest,
     /// Double-sided variant of [`Self::opaque_pipeline_crossfade`].
-    pub opaque_pipeline_crossfade_double_sided: acacia_gpu::api::RenderPipeline,
+    opaque_pipeline_crossfade_double_sided: RenderPipelineRequest,
     /// Double-sided variant of [`Self::transparent_pipeline`].
-    pub transparent_pipeline_double_sided: acacia_gpu::api::RenderPipeline,
+    transparent_pipeline_double_sided: RenderPipelineRequest,
     /// Double-sided variant of [`Self::transparent_pipeline_crossfade`].
-    pub transparent_pipeline_crossfade_double_sided: acacia_gpu::api::RenderPipeline,
+    transparent_pipeline_crossfade_double_sided: RenderPipelineRequest,
     /// Forward-opaque pipeline for extension-lobe PBR materials. Shares the
     /// forward (lit) pipeline layout and `fs_forward_main`, but writes only the
     /// `hdr` target with depth-test + depth-write on and no blending, so it
     /// composites opaque geometry over the deferred lighting result. Routed to
     /// only when a material declares extension lobe flags; plain
     /// metallic-roughness PBR still takes the byte-identical G-buffer path.
-    pub forward_opaque_pipeline: acacia_gpu::api::RenderPipeline,
+    forward_opaque_pipeline: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::forward_opaque_pipeline`].
-    pub forward_opaque_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    forward_opaque_pipeline_crossfade: RenderPipelineRequest,
     /// Double-sided variant of [`Self::forward_opaque_pipeline`].
-    pub forward_opaque_pipeline_double_sided: acacia_gpu::api::RenderPipeline,
+    forward_opaque_pipeline_double_sided: RenderPipelineRequest,
     /// Double-sided variant of [`Self::forward_opaque_pipeline_crossfade`].
-    pub forward_opaque_pipeline_crossfade_double_sided: acacia_gpu::api::RenderPipeline,
+    forward_opaque_pipeline_crossfade_double_sided: RenderPipelineRequest,
     /// Forward-transmissive pipeline for PBR materials with the transmission
     /// lobe (KHR_materials_transmission / _volume / _ior). Same opaque depth
     /// semantics as the forward-opaque family (depth-test + depth-write on,
     /// no blending: transmission is glass, not alpha blending) but renders
     /// with `fs_transmissive` after the scene-color snapshot, which group 0
     /// binds beside the camera.
-    pub forward_transmissive_pipeline: acacia_gpu::api::RenderPipeline,
+    forward_transmissive_pipeline: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::forward_transmissive_pipeline`].
-    pub forward_transmissive_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    forward_transmissive_pipeline_crossfade: RenderPipelineRequest,
     /// Double-sided variant of [`Self::forward_transmissive_pipeline`].
-    pub forward_transmissive_pipeline_double_sided: acacia_gpu::api::RenderPipeline,
+    forward_transmissive_pipeline_double_sided: RenderPipelineRequest,
     /// Double-sided variant of [`Self::forward_transmissive_pipeline_crossfade`].
-    pub forward_transmissive_pipeline_crossfade_double_sided: acacia_gpu::api::RenderPipeline,
+    forward_transmissive_pipeline_crossfade_double_sided: RenderPipelineRequest,
     /// The depth-normal prepass of the forward paths, with the G-buffer
     /// pipeline layout and `fs_depth_normal`, writing the depth, normal and
     /// metallic-roughness: back-face culled, then crossfade, double-sided,
     /// and crossfade double-sided.
-    depth_normal_pipelines: [acacia_gpu::api::RenderPipeline; 4],
+    depth_normal_pipelines: [RenderPipelineRequest; 4],
     pub camera_bg_layout: BindGroupLayoutHandle,
     pub media_camera_bg_layout: BindGroupLayoutHandle,
     pub lighting: LightingLayouts,
@@ -76,7 +95,7 @@ pub struct PbrPipelineRes {
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
-    static_pipelines: [acacia_gpu::api::RenderPipeline; 6],
+    static_pipelines: [RenderPipelineRequest; 6],
 }
 
 impl Resource for PbrPipelineRes {}
@@ -328,7 +347,7 @@ impl PbrPipelineRes {
                     targets: &[Option<acacia_gpu::api::ColorTargetState>],
                     depth: (bool, acacia_gpu::api::CompareFunction),
                     cull_mode: Option<acacia_gpu::api::Face>| {
-            gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
+            RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(layout),
                 vertex: acacia_gpu::api::VertexState {
@@ -550,6 +569,7 @@ impl PbrPipelineRes {
         ];
 
         Ok(Self {
+            gpu: gpu.clone(),
             static_pipelines,
             opaque_pipeline: gbuffer,
             transparent_pipeline: blend,

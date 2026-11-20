@@ -64,6 +64,7 @@ pub(super) struct DeviceOwner {
     allocator: Option<vk_mem::Allocator>,
     physical_device: vk::PhysicalDevice,
     api_version: u32,
+    pub(super) pipeline_feedback: bool,
     memory_properties: vk::PhysicalDeviceMemoryProperties,
     physical_limits: vk::PhysicalDeviceLimits,
     max_sampler_allocation_count: u32,
@@ -299,6 +300,8 @@ impl VulkanDevice {
             allocator: Some(allocator),
             physical_device,
             api_version,
+            pipeline_feedback: api_version >= vk::API_VERSION_1_3
+                || extension_names.contains(&ash::ext::pipeline_creation_feedback::NAME),
             memory_properties,
             physical_limits: properties.limits,
             max_sampler_allocation_count: properties.limits.max_sampler_allocation_count,

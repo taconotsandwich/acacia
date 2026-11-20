@@ -9,9 +9,6 @@ impl OpaqueUnlitFeature {
         let hdr_format = target_settings.hdr_format;
         let depth_format = target_settings.depth_format;
 
-        // Opt-in to the homogeneous GPU-driven instanced draw path. Active only
-        // when the GpuDrivenDraw resource is present and enabled AND the graph
-        // exposes the buffers GpuCullFeature produces. Absent the resource (the
         // default), this stays false and the legacy loop runs unchanged.
         let gpu_driven_enabled = world
             .get_resource::<GpuDrivenDraw>()
@@ -134,8 +131,6 @@ impl OpaqueUnlitFeature {
                         .and_then(|g| g.batches.clone());
                     let representative_mbg = shared
                         .and_then(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD));
-                    // The homogeneous (#4) index-count patch still needs the
-                    // shared command's index count; multi-batch (#5) does not.
                     let homogeneous_index_count = shared.map(|cmd| cmd.gpu_mesh.index_count);
                     let bindless_registry =
                         world.get_resource::<crate::bindless::BindlessTextures>();
@@ -146,7 +141,7 @@ impl OpaqueUnlitFeature {
                         .then(|| {
                             let registry = bindless_registry.as_deref()?;
                             let bind_group = registry.bind_group()?;
-                            let pipeline = pipeline_res.bindless_pipeline.as_ref()?;
+                            let pipeline = pipeline_res.bindless_pipeline().ok()??;
                             Some((pipeline, bind_group))
                         })
                         .flatten();
@@ -155,14 +150,11 @@ impl OpaqueUnlitFeature {
                         resolve("visible_instances"),
                         resolve("indirect_args"),
                     ) {
-                        let material_ok = bindless.map(|(_, group)| group).or_else(|| {
-                            representative_mbg
-                                .and_then(|handle| res.bind_groups.get_group(handle).ok())
-                        });
-                        // Vertex/index buffers: the unified pair for multi-batch,
-                        // else the shared mesh's own buffers (homogeneous #4). The
-                        // homogeneous path has no unified buffers, so it sources
-                        // geometry from the shared unlit command directly.
+                        let material_ok =
+                            bindless.as_ref().map(|(_, group)| *group).or_else(|| {
+                                representative_mbg
+                                    .and_then(|handle| res.bind_groups.get_group(handle).ok())
+                            });
                         let (vb, ib) = match &batches {
                             Some(mb) => (
                                 res.buffers.get(mb.vertex_buffer).ok(),
@@ -206,9 +198,14 @@ impl OpaqueUnlitFeature {
                             let pass = ctx.pass();
                             match bindless {
                                 Some((bindless_pipeline, _)) => {
-                                    pass.set_pipeline(bindless_pipeline)
+                                    pass.set_pipeline(&bindless_pipeline)
                                 }
-                                None => pass.set_pipeline(&pipeline_res.gpu_driven_pipeline),
+                                None => {
+                                    let Ok(pipeline) = pipeline_res.gpu_driven_pipeline() else {
+                                        return;
+                                    };
+                                    pass.set_pipeline(&pipeline);
+                                }
                             }
                             pass.set_bind_group(0, camera_bg, &[]);
                             // Unlit shaders reserve the empty scene group.
@@ -263,7 +260,7 @@ impl OpaqueUnlitFeature {
                 // Either way it re-sets its own pipeline (`current_pipeline` starts
                 // `None`) and re-binds groups 0/1/4 here plus per-command 2/3, so
                 // any bind state left by the GPU-driven draw is fully overwritten.
-                let mut current_pipeline: Option<&acacia_gpu::api::RenderPipeline> = None;
+                let mut current_pipeline: Option<acacia_gpu::api::RenderPipeline> = None;
                 {
                     let pass = ctx.pass();
                     pass.set_bind_group(0, camera_bg, &[]);
@@ -282,7 +279,7 @@ impl OpaqueUnlitFeature {
                             continue;
                         }
                         let target_pipeline = if cmd.instances.is_some() {
-                            let Some(pipeline) =
+                            let Ok(Some(pipeline)) =
                                 pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided)
                             else {
                                 all_draws_encoded = false;
@@ -290,14 +287,20 @@ impl OpaqueUnlitFeature {
                             };
                             pipeline
                         } else {
-                            pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided)
+                            match pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided) {
+                                Ok(pipeline) => pipeline,
+                                Err(error) => {
+                                    tracing::warn!(%error, "unlit pipeline unavailable");
+                                    all_draws_encoded = false;
+                                    continue;
+                                }
+                            }
                         };
-                        let target_ptr = target_pipeline as *const acacia_gpu::api::RenderPipeline;
                         let need_switch = current_pipeline
-                            .map(|p| !std::ptr::eq(p, target_ptr))
-                            .unwrap_or(true);
+                            .as_ref()
+                            .is_none_or(|p| p != &target_pipeline);
                         if need_switch {
-                            pass.set_pipeline(target_pipeline);
+                            pass.set_pipeline(&target_pipeline);
                             current_pipeline = Some(target_pipeline);
                         }
 
@@ -388,7 +391,7 @@ impl OpaqueUnlitFeature {
                                 Some(visible_instances),
                                 Some(indirect_buffer),
                             ) = (
-                                lit_pipeline.bindless_pipeline.as_ref(),
+                                lit_pipeline.bindless_pipeline().ok().flatten(),
                                 bindless,
                                 lit_batches,
                                 resolve("instance_data"),
@@ -420,7 +423,7 @@ impl OpaqueUnlitFeature {
                                     return;
                                 };
                                 let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
-                                pass.set_pipeline(bindless_pipeline);
+                                pass.set_pipeline(&bindless_pipeline);
                                 pass.set_bind_group(0, camera_bg, &[]);
                                 pass.set_bind_group(1, light_bg, &[]);
                                 pass.set_bind_group(2, &draw_group, &[]);
@@ -450,7 +453,7 @@ impl OpaqueUnlitFeature {
                                 continue;
                             }
                             let target_pipeline = if cmd.instances.is_some() {
-                                let Some(pipeline) =
+                                let Ok(Some(pipeline)) =
                                     lit_pipeline.static_pipeline_for(cmd.alpha_mode)
                                 else {
                                     all_draws_encoded = false;
@@ -458,16 +461,22 @@ impl OpaqueUnlitFeature {
                                 };
                                 pipeline
                             } else {
-                                lit_pipeline
+                                match lit_pipeline
                                     .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade)
+                                {
+                                    Ok(pipeline) => pipeline,
+                                    Err(error) => {
+                                        tracing::warn!(%error, "lit pipeline unavailable");
+                                        all_draws_encoded = false;
+                                        continue;
+                                    }
+                                }
                             };
-                            let target_ptr =
-                                target_pipeline as *const acacia_gpu::api::RenderPipeline;
                             let need_switch = current_pipeline
-                                .map(|p| !std::ptr::eq(p, target_ptr))
-                                .unwrap_or(true);
+                                .as_ref()
+                                .is_none_or(|p| p != &target_pipeline);
                             if need_switch {
-                                pass.set_pipeline(target_pipeline);
+                                pass.set_pipeline(&target_pipeline);
                                 current_pipeline = Some(target_pipeline);
                             }
 
@@ -537,15 +546,17 @@ impl OpaqueUnlitFeature {
                             if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
                                 continue;
                             }
-                            let target_pipeline = stylized_pipeline
-                                .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade);
-                            let target_ptr =
-                                target_pipeline as *const acacia_gpu::api::RenderPipeline;
+                            let Ok(target_pipeline) = stylized_pipeline
+                                .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade)
+                            else {
+                                all_draws_encoded = false;
+                                continue;
+                            };
                             let need_switch = current_pipeline
-                                .map(|p| !std::ptr::eq(p, target_ptr))
-                                .unwrap_or(true);
+                                .as_ref()
+                                .is_none_or(|p| p != &target_pipeline);
                             if need_switch {
-                                pass.set_pipeline(target_pipeline);
+                                pass.set_pipeline(&target_pipeline);
                                 current_pipeline = Some(target_pipeline);
                             }
 

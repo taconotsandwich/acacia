@@ -1,4 +1,5 @@
 use super::*;
+use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// The depth, normals and metallic-roughness of the opaque PBR geometry, laid
 /// out as the G-buffer lays them out, for the screen-space effects of the
@@ -38,6 +39,15 @@ impl RenderFeature for DepthNormalPrepassFeature {
             PipelineSlot::Color("metallic_roughness".into()),
             PipelineSlot::Depth("depth".into()),
         ]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        use crate::warmup::WarmPass;
+        crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::DepthNormal), path)
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -110,11 +120,12 @@ impl RenderFeature for DepthNormalPrepassFeature {
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
                     );
                 let encoded = draw_pbr(pass, world, res, draws, |cmd| {
-                    if cmd.instances.is_some() {
-                        pipeline_res.static_depth_normal_pipeline(cmd.double_sided)
-                    } else {
-                        pipeline_res.depth_normal_pipeline(cmd.crossfade, cmd.double_sided)
-                    }
+                    pipeline_res.lookup(PbrVariantKey {
+                        pass: PbrPass::DepthNormal,
+                        crossfade: cmd.crossfade && cmd.instances.is_none(),
+                        double_sided: cmd.double_sided,
+                        instances: cmd.instances.is_some(),
+                    })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {
                     attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::Active;
+use acacia_ecs::IncludeInactive;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
 use acacia_render3d::MaterialId;
@@ -20,7 +20,7 @@ use crate::{MaterialInstance, MaterialShader};
 
 /// Loads referenced material assets into `MaterialStore` before draw collection.
 pub fn sync_referenced_material_assets(
-    renderers: Query<'_, &MeshRenderer3D, Active>,
+    renderers: Query<'_, &MeshRenderer3D, IncludeInactive>,
     server: Option<Res<'_, AssetServer>>,
     static_batches: Option<Res<'_, acacia_render3d::StaticInstanceBatches>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
@@ -37,7 +37,7 @@ pub fn sync_referenced_material_assets(
         .flat_map(|batches| batches.batches().map(|batch| batch.material));
     for material in renderers
         .iter()
-        .map(|renderer| renderer.material)
+        .map(|(_, renderer)| renderer.material)
         .chain(static_materials)
     {
         if material.0 == acacia_core::AssetId::NIL {

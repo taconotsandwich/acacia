@@ -1,4 +1,5 @@
 use super::*;
+use acacia_material::{AlphaMode, PbrPass, PbrVariantKey};
 use geometry::{SIZE, Target};
 
 pub fn sampled_texture(gpu: &GpuDevice, rgba: [u8; 4]) -> api::Texture {
@@ -77,13 +78,13 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
             .get_group(fixture.init.default_lit_material_bg)
             .unwrap(),
     ];
-    gpu.submit(fixture.encode(
-        &target,
-        &fixture.init.lit_pipeline.opaque_pipeline,
-        groups,
-        0..1,
-    ))
-    .unwrap();
+    let lit_pipeline = fixture
+        .init
+        .lit_pipeline
+        .pipeline_for(AlphaMode::Opaque)
+        .expect("opaque lit pipeline must build for scene-group binding pixels");
+    gpu.submit(fixture.encode(&target, &lit_pipeline, groups, 0..1))
+        .unwrap();
     let baseline = target.center(gpu);
     assert!(baseline[0] > 0);
     let clusters = clusters::Clusters::listing(gpu, &[]);
@@ -96,7 +97,7 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
     );
     gpu.submit(fixture.encode(
         &target,
-        &fixture.init.lit_pipeline.opaque_pipeline,
+        &lit_pipeline,
         [groups[0], &scene, groups[2], groups[3]],
         0..1,
     ))
@@ -137,6 +138,16 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
         fixture.init.pbr_pipeline.transmissive_lighting,
         &fixture.light_sources(),
     );
+    let transmissive_pipeline = fixture
+        .init
+        .pbr_pipeline
+        .lookup(PbrVariantKey {
+            pass: PbrPass::ForwardTransmissive,
+            crossfade: false,
+            double_sided: false,
+            instances: false,
+        })
+        .expect("transmissive PBR pipeline must build for scene-group binding pixels");
     for color in [[255, 0, 0, 255], [0, 0, 255, 255]] {
         let source = sampled_texture(gpu, color);
         let source_view = source.create_view(&Default::default());
@@ -148,22 +159,17 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
             pyramid.record_build(gpu, &mut pass, &source_view).unwrap();
         }
         gpu.submit(encoder.finish()).unwrap();
-        gpu.submit(
-            fixture.encode(
-                &target,
-                fixture
-                    .init
-                    .pbr_pipeline
-                    .forward_transmissive_pipeline(false, false),
-                [
-                    &scene,
-                    &lighting,
-                    fixture.groups.get_group(model).unwrap(),
-                    fixture.groups.get_group(material).unwrap(),
-                ],
-                0..1,
-            ),
-        )
+        gpu.submit(fixture.encode(
+            &target,
+            &transmissive_pipeline,
+            [
+                &scene,
+                &lighting,
+                fixture.groups.get_group(model).unwrap(),
+                fixture.groups.get_group(material).unwrap(),
+            ],
+            0..1,
+        ))
         .unwrap();
         let pixel = target.center(gpu);
         let dominant = if color[0] > 0 { 0 } else { 2 };
@@ -339,23 +345,28 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         &fixture.light_sources(),
     );
     let target = Target::new(gpu);
+    let transmissive_pipeline = fixture
+        .init
+        .pbr_pipeline
+        .lookup(PbrVariantKey {
+            pass: PbrPass::ForwardTransmissive,
+            crossfade: false,
+            double_sided: false,
+            instances: false,
+        })
+        .expect("transmissive PBR pipeline must build for texture/scalar reference pixels");
     let render = |group| {
-        gpu.submit(
-            fixture.encode(
-                &target,
-                fixture
-                    .init
-                    .pbr_pipeline
-                    .forward_transmissive_pipeline(false, false),
-                [
-                    &scene,
-                    &lighting,
-                    fixture.groups.get_group(model).unwrap(),
-                    fixture.groups.get_group(group).unwrap(),
-                ],
-                0..1,
-            ),
-        )
+        gpu.submit(fixture.encode(
+            &target,
+            &transmissive_pipeline,
+            [
+                &scene,
+                &lighting,
+                fixture.groups.get_group(model).unwrap(),
+                fixture.groups.get_group(group).unwrap(),
+            ],
+            0..1,
+        ))
         .unwrap();
         pollster::block_on(acacia_gpu::read_texture_rgba8(
             gpu,

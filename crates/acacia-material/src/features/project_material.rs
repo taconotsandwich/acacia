@@ -37,7 +37,7 @@ pub(super) fn draw_authored_command(
             encoded = false;
             continue;
         };
-        pass.set_pipeline(pipeline);
+        pass.set_pipeline(&pipeline);
         if let (Some(indirect), Some(offset)) = (indirect, command.indirect_args_offset) {
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect);
             dispatch_indirect_draws(

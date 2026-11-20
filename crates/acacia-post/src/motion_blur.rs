@@ -5,9 +5,9 @@ mod gpu;
 use std::sync::Arc;
 
 use acacia_ecs::World;
-use acacia_gpu::{ShaderArtifactPackage, TextureFormat};
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, TextureFormat};
 use acacia_render::camera::{CurrentRenderCamera, CurrentRenderView};
-use acacia_render::feature::PipelineSlot;
+use acacia_render::feature::{PipelineSlot, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{
@@ -85,7 +85,16 @@ enum Pass {
     Reconstruct,
 }
 
+const PASSES: [Pass; 3] = [Pass::Tile, Pass::Neighbour, Pass::Reconstruct];
+
 impl Pass {
+    fn target_format(self, hdr_format: TextureFormat) -> TextureFormat {
+        match self {
+            Self::Tile | Self::Neighbour => TextureFormat::Rg16Float,
+            Self::Reconstruct => hdr_format,
+        }
+    }
+
     fn output(self) -> &'static str {
         match self {
             Self::Tile => TILES,
@@ -109,18 +118,8 @@ pub(crate) fn current_params(
     config: MotionBlurConfig,
 ) -> Option<MotionBlurParamsGpu> {
     let camera = world.get_resource::<CurrentRenderCamera>()?.entity?;
-    if !crate::camera_effect_availability::available_in_view(world) {
-        return None;
-    }
     let camera = world.get_component::<Camera3D>(camera)?;
-    let config = crate::zone::in_view(
-        world,
-        crate::MotionBlurOverride::inherit(
-            camera.effects.contains(CameraEffects::MOTION_BLUR),
-            config,
-        ),
-    )
-    .applied_to(config)?;
+    let config = config_in_view(world, &camera, config)?;
     let history = world.get_resource::<CurrentViewHistory>()?;
     let view = world.get_resource::<CurrentRenderView>()?;
     let convergence = history
@@ -156,6 +155,47 @@ pub(crate) fn current_params(
     })
 }
 
+fn config_in_view(
+    world: &World,
+    camera: &Camera3D,
+    config: MotionBlurConfig,
+) -> Option<MotionBlurConfig> {
+    if !crate::camera_effect_availability::available_in_view(world) {
+        return None;
+    }
+    crate::zone::in_view(
+        world,
+        crate::MotionBlurOverride::inherit(
+            camera.effects.contains(CameraEffects::MOTION_BLUR),
+            config,
+        ),
+    )
+    .applied_to(config)
+}
+
+fn hdr_format(world: &World) -> TextureFormat {
+    world
+        .get_resource::<RenderTargetSettings>()
+        .map_or(TextureFormat::Rgba16Float, |settings| settings.hdr_format)
+}
+
+fn motion_pipeline(
+    cell: &PostPipelineCell<gpu::Pipeline>,
+    gpu: &GpuDevice,
+    package: &ShaderArtifactPackage,
+    kind: Pass,
+    target_format: TextureFormat,
+    sample_count: u32,
+) -> Result<Arc<gpu::Pipeline>, GpuError> {
+    let key = PostPipelineKey {
+        device: gpu.id(),
+        supports_f16: gpu.supports_f16(),
+        target_format,
+        sample_count,
+    };
+    cell.get_or_try_build(key, || gpu::Pipeline::build(gpu, package, kind, key))
+}
+
 impl RenderFeature for MotionBlurFeature {
     fn draws_in_output(&self, world: &World) -> bool {
         crate::camera_effect_availability::available_in_view(world)
@@ -183,6 +223,39 @@ impl RenderFeature for MotionBlurFeature {
         ]
     }
 
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        let Some(camera) = world
+            .get_resource::<CurrentRenderCamera>()
+            .and_then(|camera| camera.entity)
+        else {
+            return Ok(());
+        };
+        let Some(camera) = world.get_component::<Camera3D>(camera) else {
+            return Ok(());
+        };
+        if config_in_view(world, &camera, self.config).is_none() {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let package = crate::shader_package::fixed(world, "motion_blur")
+            .ok_or_else(|| "motion blur: baked shader package is missing".to_owned())?;
+        let hdr_format = hdr_format(world);
+        for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
+            motion_pipeline(
+                cell,
+                &gpu,
+                &package,
+                kind,
+                kind.target_format(hdr_format),
+                1,
+            )
+            .map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         if !graph.has_resource(graph.scene_color()) || !graph.has_resource(DEPTH) {
             return;
@@ -191,19 +264,14 @@ impl RenderFeature for MotionBlurFeature {
             return;
         };
         let package = crate::shader_package::fixed(world, "motion_blur").map(Arc::new);
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map_or(TextureFormat::Rgba16Float, |settings| settings.hdr_format);
-        for (index, kind) in [Pass::Tile, Pass::Neighbour, Pass::Reconstruct]
-            .into_iter()
-            .enumerate()
-        {
+        let hdr_format = hdr_format(world);
+        for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
             add_pass(
                 graph,
                 kind,
                 params,
                 hdr_format,
-                Arc::clone(&self.pipelines[index]),
+                Arc::clone(cell),
                 package.clone(),
             );
         }
@@ -218,6 +286,7 @@ fn add_pass(
     cache: Arc<PostPipelineCell<gpu::Pipeline>>,
     package: Option<Arc<ShaderArtifactPackage>>,
 ) {
+    let target_format = kind.target_format(hdr_format);
     let tiles = (
         graph.viewport_width().div_ceil(params.tile_size),
         graph.viewport_height().div_ceil(params.tile_size),
@@ -237,7 +306,7 @@ fn add_pass(
             Pass::Tile => {
                 builder.write_color_sized(
                     TILES,
-                    TextureFormat::Rg16Float,
+                    target_format,
                     ResourceSizing::Fixed {
                         width: tiles.0,
                         height: tiles.1,
@@ -246,11 +315,11 @@ fn add_pass(
             }
             Pass::Neighbour => {
                 builder.read(TILES);
-                builder.write_color_matching(NEIGHBOURS, TextureFormat::Rg16Float, TILES);
+                builder.write_color_matching(NEIGHBOURS, target_format, TILES);
             }
             Pass::Reconstruct => {
                 builder.read(NEIGHBOURS);
-                builder.write_color_matching(COLOR, hdr_format, &scene);
+                builder.write_color_matching(COLOR, target_format, &scene);
                 builder.publish_scene_color(COLOR);
             }
         }
@@ -272,14 +341,14 @@ fn add_pass(
             ) else {
                 return;
             };
-            let key = PostPipelineKey {
-                supports_f16: resources.gpu.supports_f16(),
+            let Ok(pipeline) = motion_pipeline(
+                &cache,
+                resources.gpu,
+                package,
+                kind,
                 target_format,
                 sample_count,
-            };
-            let Ok(pipeline) = cache.get_or_try_build(key, || {
-                gpu::Pipeline::build(resources.gpu, package, kind, key)
-            }) else {
+            ) else {
                 return;
             };
             let Some(group) = gpu::bind_group(resources, &pipeline.layout, kind, &scene, &params)

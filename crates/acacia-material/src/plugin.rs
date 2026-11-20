@@ -59,6 +59,7 @@ pub struct UnlitPlugin;
 impl Plugin for UnlitPlugin {
     fn build(&self, app: &mut App) {
         acacia_zone::register_zone_override::<crate::ContactShadowOverride>(&mut app.world);
+        acacia_node::ScenePreparers::register(&mut app.world, crate::warm_scene);
         // Register shared resources (infrastructure from 6g)
         app.add_resource(MaterialStore::new());
         app.add_resource(AuthoredMaterialStore::new());

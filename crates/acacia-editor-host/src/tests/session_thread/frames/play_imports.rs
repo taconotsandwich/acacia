@@ -115,6 +115,7 @@ fn a_file_written_while_play_runs_reaches_the_running_game() {
     let root = temp.path().join("play-imports");
     std::fs::create_dir_all(root.join("assets/ui")).unwrap();
     std::fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
+    acacia_gpu_test_support::play_project_on_linked_gpu(&root);
     std::fs::write(root.join(HUD), hud("first")).unwrap();
     let recents = temp.path().join("recent-projects.toml");
     let opened = root.clone();

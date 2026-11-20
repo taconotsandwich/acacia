@@ -21,7 +21,7 @@ use acacia_gpu::{
     BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
     StreamedBuffers, TextureFormat,
 };
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use glam::Mat4;
 use std::sync::Arc;
@@ -90,6 +90,56 @@ impl RenderFeature for SsrFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ssr_result".into())]
+    }
+
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        if !self.is_active()
+            || !self.draws_in_output(world)
+            || world
+                .get_resource::<acacia_render::CurrentRenderView>()
+                .is_none_or(|view| view.space != acacia_render::RenderViewSpace::World3D)
+        {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let shaders = SsrShaderPackages::from_world(world);
+        let supports_f16 = gpu.supports_f16();
+        let trace = shaders
+            .trace(supports_f16)
+            .ok_or_else(|| "baked SSR trace package missing".to_string())?;
+        let temporal = shaders
+            .temporal
+            .as_ref()
+            .ok_or_else(|| "baked SSR temporal package missing".to_string())?;
+        let hiz = shaders
+            .hiz
+            .as_ref()
+            .ok_or_else(|| "baked SSR Hi-Z package missing".to_string())?;
+        let history_copy = shaders
+            .history_copy
+            .as_ref()
+            .ok_or_else(|| "baked SSR history-copy package missing".to_string())?;
+        let depth_copy = shaders
+            .depth_copy
+            .as_ref()
+            .ok_or_else(|| "baked depth history-copy package missing".to_string())?;
+        self.pipelines
+            .get_or_try_build(
+                PostPipelineKey::variant_only(supports_f16, gpu.id()),
+                || SsrPipelines::build(&gpu, trace),
+            )
+            .map_err(|error| error.to_string())?;
+        build_ssr_hiz_pipelines(&gpu, hiz).map_err(|error| error.to_string())?;
+        build_ssr_temporal_pipeline(&gpu, temporal).map_err(|error| error.to_string())?;
+        for (package, format) in [
+            (history_copy, TextureFormat::Rgba16Float),
+            (depth_copy, TextureFormat::R32Float),
+        ] {
+            build_ssr_copy_pipeline(&gpu, package, format).map_err(|error| error.to_string())?;
+        }
+        Ok(())
     }
 
     ssr_build!();

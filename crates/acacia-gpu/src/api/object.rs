@@ -387,11 +387,59 @@ impl std::fmt::Debug for TextureView {
 }
 
 simple_object!(Sampler, acacia_rhi::SamplerHandle, ObjectHandle::Sampler);
-simple_object!(
-    BindGroupLayout,
-    acacia_rhi::BindGroupLayoutHandle,
-    ObjectHandle::BindGroupLayout
-);
+#[derive(Clone)]
+pub struct BindGroupLayout {
+    inner: Arc<ObjectRef<acacia_rhi::BindGroupLayoutHandle>>,
+    destroyed: Arc<AtomicBool>,
+    pub(crate) entries: Arc<[super::BindGroupLayoutEntry]>,
+}
+
+impl BindGroupLayout {
+    pub(crate) fn new(
+        raw: acacia_rhi::BindGroupLayoutHandle,
+        owner: Arc<dyn RhiDevice>,
+        entries: &[super::BindGroupLayoutEntry],
+    ) -> Self {
+        let mut entries = entries.to_vec();
+        entries.sort_by_key(|entry| entry.binding);
+        Self {
+            inner: ObjectRef::new(raw, owner, ObjectHandle::BindGroupLayout, true),
+            destroyed: Arc::new(AtomicBool::new(false)),
+            entries: entries.into(),
+        }
+    }
+    pub(crate) fn alias(&self) -> Self {
+        Self {
+            inner: self.inner.clone(),
+            destroyed: Arc::new(AtomicBool::new(false)),
+            entries: self.entries.clone(),
+        }
+    }
+    pub(crate) fn raw(&self) -> acacia_rhi::BindGroupLayoutHandle {
+        if self.is_destroyed() {
+            acacia_rhi::BindGroupLayoutHandle::PLACEHOLDER
+        } else {
+            self.inner.raw
+        }
+    }
+    pub fn destroy(&self) {
+        self.destroyed.store(true, Ordering::Release);
+    }
+}
+
+impl std::fmt::Debug for BindGroupLayout {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("BindGroupLayout")
+            .field(&self.inner.raw)
+            .finish()
+    }
+}
+impl PartialEq for BindGroupLayout {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.destroyed, &other.destroyed)
+    }
+}
+impl Eq for BindGroupLayout {}
 
 pub(crate) enum BindGroupResource {
     Buffer { _buffer: Buffer },
@@ -446,22 +494,20 @@ impl PartialEq for BindGroup {
 
 impl Eq for BindGroup {}
 
-simple_object!(
-    RenderPipeline,
-    acacia_rhi::RenderPipelineHandle,
-    ObjectHandle::RenderPipeline
-);
-simple_object!(
-    ComputePipeline,
-    acacia_rhi::ComputePipelineHandle,
-    ObjectHandle::ComputePipeline
-);
+mod cached;
+pub use cached::{ComputePipeline, RenderPipeline};
 simple_object!(QuerySet, acacia_rhi::QuerySetHandle, ObjectHandle::QuerySet);
+impl BindGroupLayout {
+    pub(crate) fn is_destroyed(&self) -> bool {
+        self.destroyed.load(Ordering::Acquire)
+    }
+}
 
 #[derive(Clone)]
 pub struct PipelineLayout {
     pub(crate) bind_group_layouts: Vec<acacia_rhi::BindGroupLayoutHandle>,
     pub(crate) immediate_size: u32,
+    pub(crate) retained: Vec<BindGroupLayout>,
 }
 
 impl std::fmt::Debug for PipelineLayout {
@@ -476,6 +522,7 @@ impl std::fmt::Debug for PipelineLayout {
 
 #[derive(Clone)]
 pub struct ShaderModule {
+    pub(crate) identity: ([u8; 32], [u8; 32], [u8; 32]),
     inner: Arc<ObjectRef<acacia_rhi::ShaderHandle>>,
     pub(crate) entries: Arc<BTreeMap<(ShaderStage, String), ShaderEntryPointId>>,
     pub(crate) overrides: Arc<BTreeMap<String, (u32, PipelineConstantType)>>,
@@ -487,9 +534,11 @@ impl ShaderModule {
         owner: Arc<dyn RhiDevice>,
         entries: BTreeMap<(ShaderStage, String), ShaderEntryPointId>,
         overrides: BTreeMap<String, (u32, PipelineConstantType)>,
+        identity: ([u8; 32], [u8; 32], [u8; 32]),
     ) -> Self {
         Self {
             inner: ObjectRef::new(raw, owner, ObjectHandle::Shader, true),
+            identity,
             entries: Arc::new(entries),
             overrides: Arc::new(overrides),
         }
@@ -540,5 +589,17 @@ impl std::fmt::Debug for ShaderModule {
             .field("entries", &self.entries)
             .field("overrides", &self.overrides)
             .finish()
+    }
+}
+
+impl ShaderModule {
+    pub(crate) fn on_device(&self, gpu: &crate::GpuDevice) -> bool {
+        !self.inner.destroyed.load(Ordering::Acquire)
+            && Arc::ptr_eq(&self.inner.owner, gpu.raw_device())
+    }
+}
+impl BindGroupLayout {
+    pub(crate) fn on_device(&self, gpu: &crate::GpuDevice) -> bool {
+        !self.is_destroyed() && Arc::ptr_eq(&self.inner.owner, gpu.raw_device())
     }
 }

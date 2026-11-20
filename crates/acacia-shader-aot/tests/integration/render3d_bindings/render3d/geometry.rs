@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::Entity;
 use acacia_gpu::FrameUploadBatch;
 use acacia_material::draw::ModelBindGroupUpdateResources;
-use acacia_material::{InstanceGpuBuffer, ModelBindGroupStore};
+use acacia_material::{AlphaMode, InstanceGpuBuffer, ModelBindGroupStore};
 use acacia_render3d::{InstanceBuffer, InstanceData};
 use bytemuck::Zeroable;
 use glam::Mat4;
@@ -140,9 +140,14 @@ impl Fixture {
         index: u32,
         lighting: &api::BindGroup,
     ) -> api::CommandBuffer {
+        let pipeline = self
+            .init
+            .lit_pipeline
+            .pipeline_for_with_crossfade(AlphaMode::Opaque, true)
+            .expect("lit crossfade pipeline must build for geometry binding pixels");
         self.encode(
             target,
-            &self.init.lit_pipeline.opaque_pipeline_crossfade,
+            &pipeline,
             [
                 self.groups
                     .get_group(self.init.camera_ub.bind_group)

@@ -176,6 +176,37 @@ impl RenderFeature for LightClustersFeature {
         ]
     }
 
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        let (Some(gpu), Some(groups), Some(camera), Some(lights)) = (
+            world.get_resource::<GpuDevice>(),
+            world.get_resource::<acacia_gpu::BindGroupStore>(),
+            world.get_resource::<CameraUniformBuffer>(),
+            world.get_resource::<LightBuffer3D>(),
+        ) else {
+            return Ok(());
+        };
+        let key = ClusterPipelineKey {
+            device: gpu.id(),
+            scene_layouts: [camera.layout, lights.bind_group_layout],
+        };
+        let layouts = [
+            groups
+                .get_layout(camera.layout)
+                .map_err(|error| error.to_string())?,
+            groups
+                .get_layout(lights.bind_group_layout)
+                .map_err(|error| error.to_string())?,
+        ];
+        self.pipeline
+            .for_world(world, &gpu, key, layouts)
+            .ok_or_else(|| "light clustering pipeline preparation failed".to_owned())?;
+        Ok(())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let params = self.cluster_params(graph.viewport_width(), graph.viewport_height(), world);
         let cluster_count = params
@@ -261,23 +292,9 @@ impl RenderFeature for LightClustersFeature {
                     device: res.gpu.id(),
                     scene_layouts: [camera_ub.layout, light_buffer.bind_group_layout],
                 };
-                let Some(cluster) = pipeline_cache.get_or_build(key, || {
-                    let Some(shader_package) = world
-                        .get_resource::<acacia_shader::ShaderVariantCache>()
-                        .and_then(|cache| {
-                            crate::shader_package::fixed(cache.library(), "light_clusters").ok()
-                        })
-                    else {
-                        tracing::warn!("light_clusters: baked shader package missing");
-                        return None;
-                    };
-                    build_cluster_pipeline(
-                        res.gpu,
-                        key,
-                        [camera_layout, light_layout],
-                        &shader_package,
-                    )
-                }) else {
+                let Some(cluster) =
+                    pipeline_cache.for_world(world, res.gpu, key, [camera_layout, light_layout])
+                else {
                     return;
                 };
 
@@ -340,6 +357,26 @@ struct ClusterPipeline {
 }
 
 impl ClusterPipelineCache {
+    fn for_world(
+        &self,
+        world: &World,
+        gpu: &GpuDevice,
+        key: ClusterPipelineKey,
+        layouts: [&BindGroupLayout; 2],
+    ) -> Option<Arc<ClusterPipeline>> {
+        self.get_or_build(key, || {
+            let Some(shader_package) = world
+                .get_resource::<acacia_shader::ShaderVariantCache>()
+                .and_then(|cache| {
+                    crate::shader_package::fixed(cache.library(), "light_clusters").ok()
+                })
+            else {
+                tracing::warn!("light_clusters: baked shader package missing");
+                return None;
+            };
+            build_cluster_pipeline(gpu, key, layouts, &shader_package)
+        })
+    }
     /// The pipeline built for `key`, building it with `build` when there is
     /// none yet or the key changed. A failed build is retried on the next
     /// frame.

@@ -25,9 +25,9 @@ pub(crate) mod gpu;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
-use acacia_gpu::{ShaderArtifactPackage, TextureFormat, TextureHandle};
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage, TextureFormat, TextureHandle};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings};
@@ -267,6 +267,20 @@ impl RenderFeature for TemporalAaFeature {
         true
     }
 
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        if !self.draws_in_output(world) {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let package = crate::shader_package::fixed(world, "temporal_aa")
+            .ok_or_else(|| "temporal_resolve: baked shader package is missing".to_owned())?;
+        resolve_pipeline(&self.pipeline, &gpu, &package, hdr_format(world), 1)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let scene = graph.scene_color().to_owned();
         if !graph.has_resource(&scene) || !graph.has_resource(DEPTH) {
@@ -334,11 +348,7 @@ impl RenderFeature for TemporalAaFeature {
             graph.has_resource(REACTIVE),
         );
         let package = crate::shader_package::fixed(world, "temporal_aa").map(Arc::new);
-        let hdr_format = world
-            .get_resource::<RenderTargetSettings>()
-            .map(|settings| *settings)
-            .unwrap_or_default()
-            .hdr_format;
+        let hdr_format = hdr_format(world);
         add_resolve_pass(
             graph,
             hdr_format,
@@ -349,6 +359,31 @@ impl RenderFeature for TemporalAaFeature {
         );
         graph.keep_texture(TEMPORAL_HDR);
     }
+}
+
+fn hdr_format(world: &World) -> TextureFormat {
+    world.get_resource::<RenderTargetSettings>().map_or_else(
+        || RenderTargetSettings::default().hdr_format,
+        |settings| settings.hdr_format,
+    )
+}
+
+fn resolve_pipeline(
+    cell: &PostPipelineCell<ResolvePipeline>,
+    gpu: &GpuDevice,
+    package: &ShaderArtifactPackage,
+    target_format: TextureFormat,
+    sample_count: u32,
+) -> Result<Arc<ResolvePipeline>, GpuError> {
+    cell.get_or_try_build(
+        PostPipelineKey {
+            device: gpu.id(),
+            supports_f16: gpu.supports_f16(),
+            target_format,
+            sample_count,
+        },
+        || ResolvePipeline::build(gpu, package, target_format, sample_count),
+    )
 }
 
 /// Add `temporal_resolve`, which resolves the latest scene colour into
@@ -397,14 +432,7 @@ fn add_resolve_pass(
                 return;
             };
             let gpu = resources.gpu;
-            let Ok(pipeline) = cell.get_or_try_build(
-                PostPipelineKey {
-                    supports_f16: gpu.supports_f16(),
-                    target_format: format,
-                    sample_count,
-                },
-                || ResolvePipeline::build(gpu, package, format, sample_count),
-            ) else {
+            let Ok(pipeline) = resolve_pipeline(&cell, gpu, package, format, sample_count) else {
                 return;
             };
             let Some((scene_view, (width, height))) = texture_view(resources, &scene) else {

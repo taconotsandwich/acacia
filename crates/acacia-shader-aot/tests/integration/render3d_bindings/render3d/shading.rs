@@ -4,7 +4,9 @@
 use super::*;
 use acacia_gpu::BindGroupHandle;
 use acacia_material::material::MATERIAL_FLAG_TRANSMISSION;
-use acacia_material::{Environment, GpuLight3D, PbrMaterial, SceneColorTarget};
+use acacia_material::{
+    Environment, GpuLight3D, PbrMaterial, PbrPass, PbrVariantKey, SceneColorTarget,
+};
 use geometry::{SIZE, Target};
 
 /// The model and material groups drawing `material` on the fixture triangle.
@@ -91,7 +93,16 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
     let (camera, lighting) = forward_scene(fixture, &sources);
     let blended = draw_pbr(
         fixture,
-        fixture.init.pbr_pipeline.transparent_pipeline(false, false),
+        &fixture
+            .init
+            .pbr_pipeline
+            .lookup(PbrVariantKey {
+                pass: PbrPass::Transparent,
+                crossfade: false,
+                double_sided: false,
+                instances: false,
+            })
+            .expect("blended glass pipeline"),
         [&camera, &lighting],
         groups,
     );
@@ -120,10 +131,16 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
     let lighting = fixture.lighting(fixture.init.pbr_pipeline.transmissive_lighting, &sources);
     let transmissive = draw_pbr(
         fixture,
-        fixture
+        &fixture
             .init
             .pbr_pipeline
-            .forward_transmissive_pipeline(false, false),
+            .lookup(PbrVariantKey {
+                pass: PbrPass::ForwardTransmissive,
+                crossfade: false,
+                double_sided: false,
+                instances: false,
+            })
+            .expect("transmissive glass pipeline"),
         [&scene, &lighting],
         groups,
     );
@@ -215,7 +232,14 @@ fn shade(
     let lighting = fixture.lighting(pipelines.opaque_lighting, sources);
     let forward = draw_pbr(
         fixture,
-        pipelines.forward_opaque_pipeline(false, false),
+        &pipelines
+            .lookup(PbrVariantKey {
+                pass: PbrPass::ForwardOpaque,
+                crossfade: false,
+                double_sided: false,
+                instances: false,
+            })
+            .expect("forward opaque shading pipeline"),
         [camera, &lighting],
         groups,
     );

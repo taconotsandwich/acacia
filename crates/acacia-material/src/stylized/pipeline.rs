@@ -1,6 +1,7 @@
 use super::*;
 use crate::material::ForwardPipelineLayouts;
 use crate::retarget::PipelineTarget;
+use acacia_gpu::pipeline_cache::RenderPipelineRequest;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 /// ECS resource holding stylized render pipeline variants.
@@ -9,19 +10,20 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 /// `LOD_CROSSFADE`-enabled variant. Per-draw selection chooses between them
 /// from the instance crossfade state.
 pub struct StylizedPipelineRes {
-    pub opaque_pipeline: acacia_gpu::api::RenderPipeline,
-    pub cutoff_pipeline: acacia_gpu::api::RenderPipeline,
-    pub blend_pipeline: acacia_gpu::api::RenderPipeline,
+    opaque_pipeline: RenderPipelineRequest,
+    cutoff_pipeline: RenderPipelineRequest,
+    blend_pipeline: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::opaque_pipeline`].
-    pub opaque_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    opaque_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::cutoff_pipeline`].
-    pub cutoff_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    cutoff_pipeline_crossfade: RenderPipelineRequest,
     /// Crossfade-enabled variant of [`Self::blend_pipeline`].
-    pub blend_pipeline_crossfade: acacia_gpu::api::RenderPipeline,
+    blend_pipeline_crossfade: RenderPipelineRequest,
     pub material_bg_layout: BindGroupLayoutHandle,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
     layouts: ForwardPipelineLayouts,
+    gpu: GpuDevice,
 }
 
 impl Resource for StylizedPipelineRes {}
@@ -116,60 +118,59 @@ impl StylizedPipelineRes {
 
         let vertex_layout = SurfaceVertex::layout();
 
-        let make_pipeline =
-            |label: &str,
-             module: &acacia_gpu::api::ShaderModule,
-             blend: Option<acacia_gpu::api::BlendState>,
-             depth_write: bool|
-             -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-                gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(if blend.is_some() {
-                        &media_layout
+        let make_pipeline = |label: &str,
+                             module: &acacia_gpu::api::ShaderModule,
+                             blend: Option<acacia_gpu::api::BlendState>,
+                             depth_write: bool|
+         -> Result<RenderPipelineRequest, acacia_gpu::GpuError> {
+            RenderPipelineRequest::new(&acacia_gpu::api::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(if blend.is_some() {
+                    &media_layout
+                } else {
+                    &pipeline_layout
+                }),
+                vertex: acacia_gpu::api::VertexState {
+                    module,
+                    entry_point: Some(if blend.is_some() {
+                        "vs_media"
                     } else {
-                        &pipeline_layout
+                        "vs_main"
                     }),
-                    vertex: acacia_gpu::api::VertexState {
-                        module,
-                        entry_point: Some(if blend.is_some() {
-                            "vs_media"
-                        } else {
-                            "vs_main"
-                        }),
-                        buffers: std::slice::from_ref(&vertex_layout),
-                        compilation_options: Default::default(),
-                    },
-                    fragment: Some(acacia_gpu::api::FragmentState {
-                        module,
-                        entry_point: Some("fs_main"),
-                        targets: &[Some(acacia_gpu::api::ColorTargetState {
-                            format: target_settings.hdr_format,
-                            blend,
-                            write_mask: acacia_gpu::api::ColorWrites::ALL,
-                        })],
-                        compilation_options: Default::default(),
-                    }),
-                    primitive: acacia_gpu::api::PrimitiveState {
-                        topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
-                        front_face: acacia_gpu::api::FrontFace::Ccw,
-                        cull_mode: None,
-                        ..Default::default()
-                    },
-                    depth_stencil: Some(acacia_gpu::api::DepthStencilState {
-                        format: target_settings.depth_format,
-                        depth_write_enabled: Some(depth_write),
-                        depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
-                        stencil: acacia_gpu::api::StencilState::default(),
-                        bias: acacia_gpu::api::DepthBiasState::default(),
-                    }),
-                    multisample: acacia_gpu::api::MultisampleState {
-                        count: target_settings.sample_count,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
-            };
+                    buffers: std::slice::from_ref(&vertex_layout),
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(acacia_gpu::api::FragmentState {
+                    module,
+                    entry_point: Some("fs_main"),
+                    targets: &[Some(acacia_gpu::api::ColorTargetState {
+                        format: target_settings.hdr_format,
+                        blend,
+                        write_mask: acacia_gpu::api::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: acacia_gpu::api::PrimitiveState {
+                    topology: acacia_gpu::api::PrimitiveTopology::TriangleList,
+                    front_face: acacia_gpu::api::FrontFace::Ccw,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(acacia_gpu::api::DepthStencilState {
+                    format: target_settings.depth_format,
+                    depth_write_enabled: Some(depth_write),
+                    depth_compare: Some(acacia_gpu::api::CompareFunction::Less),
+                    stencil: acacia_gpu::api::StencilState::default(),
+                    bias: acacia_gpu::api::DepthBiasState::default(),
+                }),
+                multisample: acacia_gpu::api::MultisampleState {
+                    count: target_settings.sample_count,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
 
         Ok(Self {
             opaque_pipeline: make_pipeline("stylized_opaque", &shader_module, None, true)?,
@@ -201,10 +202,14 @@ impl StylizedPipelineRes {
             material_bg_layout,
             target: PipelineTarget::of(target_settings),
             layouts,
+            gpu: gpu.clone(),
         })
     }
 
-    pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &acacia_gpu::api::RenderPipeline {
+    pub fn pipeline_for(
+        &self,
+        alpha_mode: AlphaMode,
+    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         self.pipeline_for_with_crossfade(alpha_mode, false)
     }
 
@@ -214,15 +219,16 @@ impl StylizedPipelineRes {
         &self,
         alpha_mode: AlphaMode,
         crossfade: bool,
-    ) -> &acacia_gpu::api::RenderPipeline {
-        match (alpha_mode, crossfade) {
+    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
+        let request = match (alpha_mode, crossfade) {
             (AlphaMode::Opaque, false) => &self.opaque_pipeline,
             (AlphaMode::Cutoff(_), false) => &self.cutoff_pipeline,
             (AlphaMode::Blend, false) => &self.blend_pipeline,
             (AlphaMode::Opaque, true) => &self.opaque_pipeline_crossfade,
             (AlphaMode::Cutoff(_), true) => &self.cutoff_pipeline_crossfade,
             (AlphaMode::Blend, true) => &self.blend_pipeline_crossfade,
-        }
+        };
+        request.resolve(&self.gpu)
     }
 }
 

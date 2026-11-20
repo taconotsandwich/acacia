@@ -54,14 +54,23 @@ impl PipelineLayoutDescriptor<'_> {
             .iter()
             .enumerate()
             .map(|(index, layout)| {
-                layout
-                    .map(BindGroupLayout::raw)
-                    .ok_or_else(|| format!("pipeline bind group layout {index} is absent"))
+                let layout = layout
+                    .ok_or_else(|| format!("pipeline bind group layout {index} is absent"))?;
+                if layout.is_destroyed() {
+                    return Err(format!("pipeline bind group layout {index} is destroyed"));
+                }
+                Ok(layout.raw())
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(PipelineLayout {
             bind_group_layouts,
             immediate_size: self.immediate_size,
+            retained: self
+                .bind_group_layouts
+                .iter()
+                .flatten()
+                .map(|layout| (*layout).clone())
+                .collect(),
         })
     }
 }

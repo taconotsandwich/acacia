@@ -17,6 +17,7 @@ use crate::compute_shader::{
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::frame_upload_batch::FrameUploadBatch;
+#[cfg(any(feature = "compute", test))]
 use crate::pipeline_cache::PipelineCache;
 #[cfg(feature = "compute")]
 use crate::readback::ReadbackRegistry;
@@ -68,7 +69,8 @@ impl GpuPlugin {
         app.add_resource(SamplerCache::new());
         app.add_resource(ShaderModuleStore::new());
         app.add_resource(BindGroupStore::new());
-        app.add_resource(PipelineCache::new());
+        let pipelines = app.world.resource::<GpuDevice>().pipeline_cache();
+        app.add_resource(pipelines);
         app.add_resource(Tex2DRegistry::new());
         app.add_resource(RenderTextureRegistry::new());
         app.add_system(Phase::PreRender, texture_pool_evict_system);

@@ -10,6 +10,15 @@ pub(super) struct PackedResolveGpu {
 }
 
 impl PackedResolveGpu {
+    fn index(kind: PackedColorKind, normal: bool) -> usize {
+        match (kind, normal) {
+            (PackedColorKind::Albedo, _) => 0,
+            (PackedColorKind::Normal, false) => 1,
+            (PackedColorKind::MetallicRoughness, _) => 2,
+            (PackedColorKind::Normal, true) => 3,
+        }
+    }
+
     pub(super) fn new(
         gpu: &GpuDevice,
         library: &acacia_shader::ShaderLibrary,
@@ -63,25 +72,14 @@ impl PackedResolveGpu {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn record(
+    pub(super) fn pipeline(
         &self,
         gpu: &GpuDevice,
-        encoder: &mut CommandEncoder,
-        depth: &Texture,
-        source: &Texture,
-        target: &Texture,
         format: TextureFormat,
         kind: PackedColorKind,
-        normal: Option<&Texture>,
-        layers: u32,
-    ) -> Result<(), GpuError> {
-        let index = match (kind, normal.is_some()) {
-            (PackedColorKind::Albedo, _) => 0,
-            (PackedColorKind::Normal, false) => 1,
-            (PackedColorKind::MetallicRoughness, _) => 2,
-            (PackedColorKind::Normal, true) => 3,
-        };
+        normal: bool,
+    ) -> Result<RenderPipeline, GpuError> {
+        let index = Self::index(kind, normal);
         let shader = &self.shaders[index];
         let pipeline = {
             let mut pipelines = self.pipelines.lock().unwrap();
@@ -117,6 +115,25 @@ impl PackedResolveGpu {
                 pipeline
             }
         };
+        Ok(pipeline)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn record(
+        &self,
+        gpu: &GpuDevice,
+        encoder: &mut CommandEncoder,
+        depth: &Texture,
+        source: &Texture,
+        target: &Texture,
+        format: TextureFormat,
+        kind: PackedColorKind,
+        normal: Option<&Texture>,
+        layers: u32,
+    ) -> Result<(), GpuError> {
+        let pipeline = self.pipeline(gpu, format, kind, normal.is_some())?;
+        let index = Self::index(kind, normal.is_some());
+        let shader = &self.shaders[index];
         for layer in 0..layers {
             let view = |texture: &Texture, aspect| {
                 texture.create_view(&TextureViewDescriptor {

@@ -7,6 +7,9 @@ use crate::node_instance::OVERRIDE_SCHEMA;
 
 #[derive(Debug, Error)]
 pub enum NodeError {
+    #[error("scene preparation failed: {0}")]
+    Preparation(String),
+
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML parse error: {0}")]
     TomlParse(#[from] toml::de::Error),

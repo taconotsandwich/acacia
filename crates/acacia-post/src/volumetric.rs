@@ -85,6 +85,7 @@ include!("volumetric/resources.rs");
 include!("volumetric/pipelines.rs");
 include!("volumetric/integrate.rs");
 include!("volumetric/build.rs");
+include!("volumetric/warmup.rs");
 
 impl RenderFeature for VolumetricFeature {
     fn in_capture(&self) -> bool {
@@ -113,6 +114,14 @@ impl RenderFeature for VolumetricFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into())]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        self.warm_pipelines(world)
     }
 
     volumetric_build!();

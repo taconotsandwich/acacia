@@ -303,7 +303,7 @@ macro_rules! ssr_build {
                         return;
                     };
                     let Ok(pipelines) = ssr_cell
-                        .get_or_try_build(PostPipelineKey::variant_only(supports_f16), || {
+                        .get_or_try_build(PostPipelineKey::variant_only(supports_f16, device.id()), || {
                             SsrPipelines::build(device, trace_package)
                         })
                     else {
@@ -487,36 +487,11 @@ macro_rules! ssr_build {
                         let Ok(uniform_buffer) = written else {
                             return;
                         };
-                        let Ok(bind_group_layout) =
-                            device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                                label: Some("ssr_temporal_bgl"),
-                                entries: &[
-                                    sampled_tex_entry(0),
-                                    sampled_tex_entry(1),
-                                    sampled_tex_entry(2),
-                                    sampled_tex_entry(3),
-                                    BindGroupLayoutEntry {
-                                        binding: 4,
-                                        visibility: ShaderStages::COMPUTE,
-                                        ty: BindingType::StorageTexture {
-                                            access: StorageTextureAccess::WriteOnly,
-                                            format: acacia_gpu::TextureFormat::Rgba16Float,
-                                            view_dimension: TextureViewDimension::D2,
-                                        },
-                                        count: None,
-                                    },
-                                    BindGroupLayoutEntry {
-                                        binding: 5,
-                                        visibility: ShaderStages::COMPUTE,
-                                        ty: BindingType::Buffer {
-                                            ty: BufferBindingType::Uniform,
-                                            has_dynamic_offset: false,
-                                            min_binding_size: None,
-                                        },
-                                        count: None,
-                                    },
-                                ],
-                            })
+                        let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
+                            return;
+                        };
+                        let Ok((bind_group_layout, pipeline)) =
+                            build_ssr_temporal_pipeline(device, temporal_package)
                         else {
                             return;
                         };
@@ -550,38 +525,6 @@ macro_rules! ssr_build {
                                 },
                             ],
                         }) else {
-                            return;
-                        };
-                        let Ok(pipeline_layout) =
-                            device.create_pipeline_layout(&PipelineLayoutDescriptor {
-                                label: Some("ssr_temporal_layout"),
-                                bind_group_layouts: &[Some(&bind_group_layout)],
-                                immediate_size: 0,
-                            })
-                        else {
-                            return;
-                        };
-                        let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
-                            return;
-                        };
-                        let Ok(shader_module) =
-                            device.create_shader_module(&ShaderModuleDescriptor {
-                                label: Some("ssr_temporal_shader"),
-                                package: temporal_package,
-                            })
-                        else {
-                            return;
-                        };
-                        let Ok(pipeline) =
-                            device.create_compute_pipeline(&ComputePipelineDescriptor {
-                                label: Some("ssr_temporal_pipeline"),
-                                layout: Some(&pipeline_layout),
-                                module: &shader_module,
-                                entry_point: Some("cs_main"),
-                                compilation_options: PipelineCompilationOptions::default(),
-                                cache: None,
-                            })
-                        else {
                             return;
                         };
                         let wg_x = vp_width.div_ceil(8);

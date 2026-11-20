@@ -44,6 +44,7 @@ pub static BUILD_COUNT: AtomicU64 = AtomicU64::new(0);
 /// them keeps the result correct if any changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PostPipelineKey {
+    pub device: acacia_gpu::GpuDeviceId,
     pub supports_f16: bool,
     pub target_format: TextureFormat,
     pub sample_count: u32,
@@ -52,8 +53,9 @@ pub struct PostPipelineKey {
 impl PostPipelineKey {
     /// Key for a feature whose pipelines depend only on the `f16` variant
     /// (e.g. SSAO/SSR compute, whose storage formats are fixed in the shader).
-    pub fn variant_only(supports_f16: bool) -> Self {
+    pub fn variant_only(supports_f16: bool, device: acacia_gpu::GpuDeviceId) -> Self {
         Self {
+            device,
             supports_f16,
             // Fixed placeholder: these features write to shader-fixed storage
             // formats, not a variable color attachment, so the format never

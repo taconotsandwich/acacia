@@ -26,11 +26,16 @@
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::FrameTarget;
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
+mod pipelines;
+
+use pipelines::SceneColorPipelines;
+
 use crate::draw::DrawLists;
+use crate::material::{MaterialPassMask, MaterialStore};
 use crate::pbr::PbrPipelineRes;
 
 /// Mip cap for the scene-color pyramid. Six levels mirror the IBL prefilter
@@ -166,65 +171,11 @@ impl SceneColorTarget {
             ..Default::default()
         })?;
 
-        let build_bg_layout =
-            device.create_bind_group_layout(&acacia_gpu::api::BindGroupLayoutDescriptor {
-                label: Some("scene_color_build_bgl"),
-                entries: &[
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-                        ty: acacia_gpu::api::BindingType::Texture {
-                            sample_type: acacia_gpu::api::TextureSampleType::Float {
-                                filterable: false,
-                            },
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                            multisampled: false,
-                        },
-                        count: None,
-                    },
-                    acacia_gpu::api::BindGroupLayoutEntry {
-                        binding: 1,
-                        visibility: acacia_gpu::api::ShaderStages::COMPUTE,
-                        ty: acacia_gpu::api::BindingType::StorageTexture {
-                            access: acacia_gpu::api::StorageTextureAccess::WriteOnly,
-                            format: SCENE_COLOR_FORMAT,
-                            view_dimension: acacia_gpu::api::TextureViewDimension::D2,
-                        },
-                        count: None,
-                    },
-                ],
-            })?;
-
-        let pipeline_layout =
-            device.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-                label: Some("scene_color_build_layout"),
-                bind_group_layouts: &[Some(&build_bg_layout)],
-                immediate_size: 0,
-            })?;
-        let shader_package = crate::shader_package::fixed(shaders, "scene_color")?;
-        let shader_module =
-            device.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-                label: Some("scene_color_build_shader"),
-                package: &shader_package,
-            })?;
-        let copy_pipeline =
-            device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
-                label: Some("scene_color_copy"),
-                layout: Some(&pipeline_layout),
-                module: &shader_module,
-                entry_point: Some("cs_copy"),
-                compilation_options: Default::default(),
-                cache: None,
-            })?;
-        let down_pipeline =
-            device.create_compute_pipeline(&acacia_gpu::api::ComputePipelineDescriptor {
-                label: Some("scene_color_down"),
-                layout: Some(&pipeline_layout),
-                module: &shader_module,
-                entry_point: Some("cs_down"),
-                compilation_options: Default::default(),
-                cache: None,
-            })?;
+        let SceneColorPipelines {
+            build_bg_layout,
+            copy_pipeline,
+            down_pipeline,
+        } = SceneColorPipelines::new(gpu, shaders)?;
 
         let down_bind_groups: Vec<acacia_gpu::api::BindGroup> = (1..mip_count as usize)
             .map(|mip| {
@@ -435,6 +386,30 @@ impl RenderFeature for SceneColorCopyFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Buffer(SCENE_COLOR_READY.into())]
+    }
+
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        acacia_post::atmosphere_apply::warm_atmosphere_apply(world)?;
+        let has_transmissive = world.get_resource::<MaterialStore>().is_some_and(|store| {
+            store.iter().any(|(_, material)| {
+                material
+                    .pass_info()
+                    .passes
+                    .contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
+            })
+        });
+        if !has_transmissive {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let shaders = world
+            .get_resource::<ShaderVariantCache>()
+            .ok_or_else(|| "baked scene-color shader packages missing".to_owned())?;
+        SceneColorPipelines::new(&gpu, shaders.library())
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

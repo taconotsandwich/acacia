@@ -11,6 +11,7 @@ mod mixed_camera_ui;
 mod motion_blur;
 mod motion_vectors;
 mod msaa_depth;
+mod pipeline_cache;
 mod render2d_camera_jobs;
 mod render2d_frame;
 mod render3d_bindings;

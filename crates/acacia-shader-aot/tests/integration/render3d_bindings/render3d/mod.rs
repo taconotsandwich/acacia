@@ -34,6 +34,46 @@ pub fn portable_gpu() -> Option<GpuDevice> {
     })
 }
 
+pub(crate) fn shader_library(gpu: &GpuDevice) -> acacia_shader::ShaderLibrary {
+    let backend = match gpu.backend().id {
+        acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
+        acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
+        acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
+        backend => panic!("unsupported renderer backend: {backend:?}"),
+    };
+    build_shader_library(
+        &[
+            (
+                "acacia-material",
+                acacia_material::shader_registry::SHADER_VARIANT_SETS,
+            ),
+            (
+                "acacia-light3d",
+                acacia_light3d::shader_registry::VARIANT_SETS,
+            ),
+            (
+                "acacia-render3d",
+                acacia_render3d::shader_registry::VARIANT_SETS,
+            ),
+            (
+                "acacia-render",
+                acacia_render::shader_registry::VARIANT_SETS,
+            ),
+            (
+                "acacia-post",
+                acacia_post::shader_registry::SHARED_VARIANT_SETS,
+            ),
+            (
+                "acacia-post/post3d",
+                acacia_post::shader_registry::POST3D_VARIANT_SETS,
+            ),
+            ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
+        ],
+        &[backend],
+    )
+    .expect("bake all production material shader variants")
+}
+
 pub struct Fixture {
     pub gpu: GpuDevice,
     pub buffers: BufferStore,
@@ -48,43 +88,7 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn new(gpu: &GpuDevice) -> Self {
-        let backend = match gpu.backend().id {
-            acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
-            acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
-            acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
-            backend => panic!("unsupported renderer backend: {backend:?}"),
-        };
-        let shaders = build_shader_library(
-            &[
-                (
-                    "acacia-material",
-                    acacia_material::shader_registry::SHADER_VARIANT_SETS,
-                ),
-                (
-                    "acacia-light3d",
-                    acacia_light3d::shader_registry::VARIANT_SETS,
-                ),
-                (
-                    "acacia-render3d",
-                    acacia_render3d::shader_registry::VARIANT_SETS,
-                ),
-                (
-                    "acacia-render",
-                    acacia_render::shader_registry::VARIANT_SETS,
-                ),
-                (
-                    "acacia-post",
-                    acacia_post::shader_registry::SHARED_VARIANT_SETS,
-                ),
-                (
-                    "acacia-post/post3d",
-                    acacia_post::shader_registry::POST3D_VARIANT_SETS,
-                ),
-                ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-            ],
-            &[backend],
-        )
-        .expect("bake all production material shader variants");
+        let shaders = shader_library(gpu);
         let mut buffers = BufferStore::new();
         let mut textures = TextureStore::new();
         let mut groups = BindGroupStore::new();

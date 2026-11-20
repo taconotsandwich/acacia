@@ -1,7 +1,14 @@
 use acacia_ecs::World;
 use acacia_gpu::api::*;
-use acacia_gpu::{GpuError, ShaderArtifactPackage};
+use acacia_gpu::{GpuDevice, GpuError, ShaderArtifactPackage};
 use acacia_render::RenderResources;
+
+#[derive(Clone, Copy)]
+pub(super) struct Target {
+    pub(super) format: TextureFormat,
+    pub(super) samples: u32,
+    pub(super) depth_format: Option<TextureFormat>,
+}
 
 pub(super) struct Pipeline {
     pub(super) layout: BindGroupLayout,
@@ -10,13 +17,11 @@ pub(super) struct Pipeline {
 
 impl Pipeline {
     pub(super) fn build(
-        resources: &RenderResources<'_>,
-        world: &World,
+        gpu: &GpuDevice,
+        camera_layout: &BindGroupLayout,
         package: &ShaderArtifactPackage,
-        format: TextureFormat,
-        samples: u32,
+        target: Target,
     ) -> Result<Self, GpuError> {
-        let gpu = resources.gpu;
         let texture = |binding, sample_type, multisampled| BindGroupLayoutEntry {
             binding,
             visibility: ShaderStages::FRAGMENT,
@@ -29,8 +34,8 @@ impl Pipeline {
         };
         let float = TextureSampleType::Float { filterable: false };
         let mut entries = vec![
-            texture(0, float, samples > 1),
-            texture(1, float, samples > 1),
+            texture(0, float, target.samples > 1),
+            texture(1, float, target.samples > 1),
             texture(2, float, false),
             texture(3, TextureSampleType::Uint, false),
             texture(4, TextureSampleType::Uint, false),
@@ -51,10 +56,6 @@ impl Pipeline {
             label: Some("subsurface"),
             entries: &entries,
         })?;
-        let deferred = world.resource::<crate::DeferredLightingPipelineRes>();
-        let camera_layout = resources
-            .bind_groups
-            .get_layout(deferred.layouts.camera_bg_layout)?;
         let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("subsurface"),
             bind_group_layouts: &[Some(camera_layout), Some(&layout)],
@@ -77,22 +78,22 @@ impl Pipeline {
                 module: &module,
                 entry_point: Some("fs_main"),
                 targets: &[Some(ColorTargetState {
-                    format,
+                    format: target.format,
                     blend: None,
                     write_mask: ColorWrites::ALL,
                 })],
                 compilation_options: Default::default(),
             }),
             primitive: PrimitiveState::default(),
-            depth_stencil: (samples > 1).then_some(DepthStencilState {
-                format: deferred.target.depth_format,
+            depth_stencil: target.depth_format.map(|format| DepthStencilState {
+                format,
                 depth_write_enabled: Some(false),
                 depth_compare: Some(CompareFunction::Always),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
             multisample: MultisampleState {
-                count: samples,
+                count: target.samples,
                 ..Default::default()
             },
             multiview_mask: None,

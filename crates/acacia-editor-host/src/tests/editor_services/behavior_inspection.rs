@@ -242,7 +242,7 @@ fn a_running_session_answers_for_the_authored_parallel_graph() {
         &["acacia-graph", "acacia-behavior", "acacia-script-cs"],
     );
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
-    let services = crate::startup::tests::services_without_gpu(session);
+    let services = crate::startup::tests::services_for_session(session);
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
         project.join("assets/scripts/csharp/InspectedBrain.cs"),

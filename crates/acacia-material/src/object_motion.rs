@@ -4,6 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 mod instances;
+mod warmup;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{self, TextureFormat};
@@ -61,6 +62,14 @@ impl RenderFeature for ObjectMotionFeature {
         writes_motion(world)
     }
 
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        warmup::warm(world)
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         if !writes_motion(world) || !graph.has_resource("depth") {
             return;
@@ -102,8 +111,8 @@ impl RenderFeature for ObjectMotionFeature {
                     return;
                 };
 
-                if instanced {
-                    instances::draw(ctx, world, res, &motion, &pipelines[2], camera_bg);
+                if instanced && let Ok(pipeline) = pipelines[2].resolve(res.gpu) {
+                    instances::draw(ctx, world, res, &motion, &pipeline, camera_bg);
                 }
                 let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
@@ -137,7 +146,15 @@ impl RenderFeature for ObjectMotionFeature {
                         continue;
                     };
                     if double_sided != Some(cmd.double_sided) {
-                        pass.set_pipeline(&pipelines[usize::from(cmd.double_sided)]);
+                        let pipeline =
+                            match pipelines[usize::from(cmd.double_sided)].resolve(res.gpu) {
+                                Ok(pipeline) => pipeline,
+                                Err(error) => {
+                                    tracing::warn!(%error, "object motion pipeline unavailable");
+                                    continue;
+                                }
+                            };
+                        pass.set_pipeline(&pipeline);
                         double_sided = Some(cmd.double_sided);
                     }
                     pass.set_bind_group(1, model_bg, &[]);
@@ -193,7 +210,7 @@ pub struct ObjectMotionGpu {
     modules: [api::ShaderModule; 2],
     layouts: [api::PipelineLayout; 2],
     instance_layout: api::BindGroupLayout,
-    pipelines: HashMap<PipelineKey, [api::RenderPipeline; 3]>,
+    pipelines: HashMap<PipelineKey, [acacia_gpu::pipeline_cache::RenderPipelineRequest; 3]>,
 }
 
 impl Resource for ObjectMotionGpu {}
@@ -269,9 +286,8 @@ impl ObjectMotionGpu {
 
     fn create_pipelines(
         &self,
-        gpu: &GpuDevice,
         key: PipelineKey,
-    ) -> Result<[api::RenderPipeline; 3], GpuError> {
+    ) -> Result<[acacia_gpu::pipeline_cache::RenderPipelineRequest; 3], GpuError> {
         let vertex_layout = SurfaceVertex::position_only_layout();
         let previous_layout = api::VertexBufferLayout {
             array_stride: vertex_layout.array_stride,
@@ -284,7 +300,7 @@ impl ObjectMotionGpu {
         };
         let vertex_layouts = [vertex_layout, previous_layout];
         let pipeline = |label, cull_mode, variant: usize| {
-            gpu.create_render_pipeline(&api::RenderPipelineDescriptor {
+            acacia_gpu::pipeline_cache::RenderPipelineRequest::new(&api::RenderPipelineDescriptor {
                 label: Some(label),
                 layout: Some(&self.layouts[variant]),
                 vertex: api::VertexState {
@@ -376,7 +392,7 @@ fn add_pipelines(
     let Some(motion) = motion.as_mut() else {
         return Ok(());
     };
-    let pipelines = motion.create_pipelines(&gpu, key)?;
+    let pipelines = motion.create_pipelines(key)?;
     motion.pipelines.insert(key, pipelines);
     Ok(())
 }

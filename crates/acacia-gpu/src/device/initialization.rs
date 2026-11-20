@@ -102,6 +102,7 @@ impl GpuDevice {
 
     fn from_selected(selected: SelectedDevice) -> Self {
         Self {
+            pipelines: crate::PipelineCache::new(),
             raw: selected.opened.device,
             adapter: Arc::new(selected.opened.adapter),
             backend: selected.backend,

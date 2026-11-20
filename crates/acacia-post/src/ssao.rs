@@ -20,7 +20,7 @@ use acacia_gpu::api::{
 use acacia_gpu::{
     BufferUsages, GpuDevice, GpuError, ShaderArtifactPackage, ShaderStages, StreamedBuffer,
 };
-use acacia_render::feature::{PipelineSlot, RenderFeature};
+use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::render_camera3d;
 use glam::Mat4;
@@ -42,6 +42,8 @@ pub struct SsaoFeature {
     /// Build-once cache for the SSAO + blur compute pipelines, shared by both
     /// per-frame execute closures. Keyed on the `f16`/`f32` shader variant.
     pipelines: Arc<PostPipelineCell<SsaoPipelines>>,
+    temporal_pipeline: Arc<PostPipelineCell<SsaoComputePipeline>>,
+    history_copy_pipeline: Arc<PostPipelineCell<SsaoComputePipeline>>,
     params: StreamedBuffer,
     temporal_params: StreamedBuffer,
 }
@@ -55,6 +57,8 @@ impl SsaoFeature {
         Self {
             config,
             pipelines: PostPipelineCell::new(),
+            temporal_pipeline: PostPipelineCell::new(),
+            history_copy_pipeline: PostPipelineCell::new(),
             params: StreamedBuffer::new("ssao_params_buf", BufferUsages::UNIFORM),
             temporal_params: StreamedBuffer::new("ssao_temporal_params_buf", BufferUsages::UNIFORM),
         }
@@ -93,6 +97,30 @@ impl RenderFeature for SsaoFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("ao_blurred".into())]
+    }
+
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        if !self.is_active() || !self.draws_in_output(world) {
+            return Ok(());
+        }
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let packages = SsaoShaderPackages::from_world(world);
+        ssao_pipelines(&self.pipelines, &gpu, &packages)?;
+        let temporal = packages
+            .temporal
+            .as_ref()
+            .ok_or_else(|| "baked SSAO temporal shader package is missing".to_string())?;
+        ssao_temporal_pipeline(&self.temporal_pipeline, &gpu, temporal)
+            .map_err(|error| error.to_string())?;
+        let history_copy = packages
+            .history_copy
+            .as_ref()
+            .ok_or_else(|| "baked SSAO history-copy shader package is missing".to_string())?;
+        ssao_history_copy_pipeline(&self.history_copy_pipeline, &gpu, history_copy)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -182,17 +210,7 @@ impl RenderFeature for SsaoFeature {
                 // Build (once) or fetch the cached SSAO pipelines. The kernel
                 // variant is the only pipeline determinant, so the bundle is
                 // keyed on the device's f16 support.
-                let supports_f16 = res.gpu.supports_f16();
-                let (Some(main_package), Some(blur_package)) =
-                    (main_shaders.main(supports_f16), main_shaders.blur.as_ref())
-                else {
-                    tracing::warn!("ssao: baked shader package missing");
-                    return;
-                };
-                let Ok(pipelines) = main_cell.get_or_try_build(
-                    PostPipelineKey::variant_only(res.gpu.supports_f16()),
-                    || SsaoPipelines::build(device, main_package, blur_package),
-                ) else {
+                let Ok(pipelines) = ssao_pipelines(&main_cell, device, &main_shaders) else {
                     return;
                 };
 
@@ -261,6 +279,7 @@ impl RenderFeature for SsaoFeature {
         // --- Pass 2: Temporal resolve (only with valid prior-frame history) ---
         if let Some(state) = temporal_state.clone().filter(|_| use_temporal) {
             let temporal_shaders = Arc::clone(&shader_packages);
+            let temporal_cell = Arc::clone(&self.temporal_pipeline);
             let temporal_stream = self.temporal_params.clone();
             graph.add_compute_pass("ssao_temporal", |b| {
                 b.read("ao");
@@ -337,43 +356,18 @@ impl RenderFeature for SsaoFeature {
                         return;
                     };
 
-                    let Ok(bind_group_layout) =
-                        device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                            label: Some("ssao_temporal_bgl"),
-                            entries: &[
-                                sampled_tex_entry(0),
-                                sampled_tex_entry(1),
-                                sampled_tex_entry(2),
-                                sampled_tex_entry(3),
-                                BindGroupLayoutEntry {
-                                    binding: 4,
-                                    visibility: ShaderStages::COMPUTE,
-                                    ty: BindingType::StorageTexture {
-                                        access: StorageTextureAccess::WriteOnly,
-                                        format: acacia_gpu::TextureFormat::R32Float,
-                                        view_dimension: TextureViewDimension::D2,
-                                    },
-                                    count: None,
-                                },
-                                BindGroupLayoutEntry {
-                                    binding: 5,
-                                    visibility: ShaderStages::COMPUTE,
-                                    ty: BindingType::Buffer {
-                                        ty: BufferBindingType::Uniform,
-                                        has_dynamic_offset: false,
-                                        min_binding_size: None,
-                                    },
-                                    count: None,
-                                },
-                            ],
-                        })
+                    let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
+                        return;
+                    };
+                    let Ok(pipeline) =
+                        ssao_temporal_pipeline(&temporal_cell, device, temporal_package)
                     else {
                         return;
                     };
 
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
                         label: Some("ssao_temporal_bg"),
-                        layout: &bind_group_layout,
+                        layout: &pipeline.layout,
                         entries: &[
                             BindGroupEntry {
                                 binding: 0,
@@ -404,42 +398,11 @@ impl RenderFeature for SsaoFeature {
                         return;
                     };
 
-                    let Ok(pipeline_layout) =
-                        device.create_pipeline_layout(&PipelineLayoutDescriptor {
-                            label: Some("ssao_temporal_layout"),
-                            bind_group_layouts: &[Some(&bind_group_layout)],
-                            immediate_size: 0,
-                        })
-                    else {
-                        return;
-                    };
-
-                    let Some(temporal_package) = temporal_shaders.temporal.as_ref() else {
-                        return;
-                    };
-                    let Ok(shader_module) = device.create_shader_module(&ShaderModuleDescriptor {
-                        label: Some("ssao_temporal_shader"),
-                        package: temporal_package,
-                    }) else {
-                        return;
-                    };
-
-                    let Ok(pipeline) = device.create_compute_pipeline(&ComputePipelineDescriptor {
-                        label: Some("ssao_temporal_pipeline"),
-                        layout: Some(&pipeline_layout),
-                        module: &shader_module,
-                        entry_point: Some("cs_main"),
-                        compilation_options: PipelineCompilationOptions::default(),
-                        cache: None,
-                    }) else {
-                        return;
-                    };
-
                     let wg_x = half_width.div_ceil(8);
                     let wg_y = half_height.div_ceil(8);
 
                     let pass = ctx.pass();
-                    pass.set_pipeline(&pipeline);
+                    pass.set_pipeline(&pipeline.pipeline);
                     pass.set_bind_group(0, &bind_group, &[]);
                     pass.dispatch_workgroups(wg_x, wg_y, 1);
 
@@ -459,6 +422,7 @@ impl RenderFeature for SsaoFeature {
         // otherwise `ao`) and produces the final `ao_blurred`. The blur shader
         // and its output are shared by both paths.
         let blur_cell = Arc::clone(&self.pipelines);
+        let history_copy_cell = Arc::clone(&self.history_copy_pipeline);
         let blur_shaders = Arc::clone(&shader_packages);
         graph.add_compute_pass("ssao_blur", move |b| {
             b.read(resolved_name);
@@ -502,17 +466,7 @@ impl RenderFeature for SsaoFeature {
                 // Reuse the cached bundle (built by the ssao pass, which runs
                 // first in graph order). The blur pipeline has no variable
                 // determinant, but it shares this feature's key.
-                let supports_f16 = res.gpu.supports_f16();
-                let (Some(main_package), Some(blur_package)) =
-                    (blur_shaders.main(supports_f16), blur_shaders.blur.as_ref())
-                else {
-                    return;
-                };
-                let Ok(pipelines) = blur_cell
-                    .get_or_try_build(PostPipelineKey::variant_only(supports_f16), || {
-                        SsaoPipelines::build(device, main_package, blur_package)
-                    })
-                else {
+                let Ok(pipelines) = ssao_pipelines(&blur_cell, device, &blur_shaders) else {
                     return;
                 };
 
@@ -567,6 +521,13 @@ impl RenderFeature for SsaoFeature {
                     let Some(history_copy_package) = blur_shaders.history_copy.as_ref() else {
                         return;
                     };
+                    let Ok(copy_pipeline) = ssao_history_copy_pipeline(
+                        &history_copy_cell,
+                        device,
+                        history_copy_package,
+                    ) else {
+                        return;
+                    };
                     if run_r32_copy(
                         device,
                         ctx.pass(),
@@ -574,7 +535,7 @@ impl RenderFeature for SsaoFeature {
                         &history_view,
                         half_width,
                         half_height,
-                        history_copy_package,
+                        &copy_pipeline,
                     )
                     .is_err()
                     {
@@ -595,7 +556,7 @@ impl RenderFeature for SsaoFeature {
                             &prev_depth_view,
                             vp_width,
                             vp_height,
-                            history_copy_package,
+                            &copy_pipeline,
                         )
                         .is_err()
                         {

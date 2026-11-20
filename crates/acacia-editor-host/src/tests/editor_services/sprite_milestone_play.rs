@@ -116,7 +116,7 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
 fn editor_on(project: &Path) -> Rc<EditorServices> {
     crate::managed_editor::fixture::install_harness_overrides();
     let (_, session) = crate::project_init::open_project(project).unwrap();
-    crate::startup::tests::services_without_gpu(session)
+    crate::startup::tests::services_for_session(session)
 }
 
 fn short(asset: &str) -> String {

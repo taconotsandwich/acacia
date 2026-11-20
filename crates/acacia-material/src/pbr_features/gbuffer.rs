@@ -1,4 +1,5 @@
 use super::*;
+use crate::pbr::{PbrPass, PbrVariantKey};
 
 /// Deferred geometry pass writing albedo, normals, and metallic/roughness to
 /// the gbuffer for later lighting.
@@ -35,6 +36,15 @@ impl RenderFeature for GBufferFeature {
             PipelineSlot::Color("model".into()),
             PipelineSlot::Depth("depth".into()),
         ]
+    }
+
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), String> {
+        use crate::warmup::WarmPass;
+        crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::GBuffer), path)
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -113,13 +123,12 @@ impl RenderFeature for GBufferFeature {
                     .iter()
                     .map(|cmd| (cmd, MaterialPassMask::GBUFFER));
                 let encoded = draw_pbr(pass, world, res, draws, |cmd| {
-                    if cmd.instances.is_some() {
-                        pipeline_res
-                            .static_pipeline_for(cmd.alpha_mode, false, cmd.double_sided)
-                            .expect("opaque static instance draw")
-                    } else {
-                        pipeline_res.opaque_pipeline(cmd.crossfade, cmd.double_sided)
-                    }
+                    pipeline_res.lookup(PbrVariantKey {
+                        pass: PbrPass::GBuffer,
+                        crossfade: cmd.crossfade && cmd.instances.is_none(),
+                        double_sided: cmd.double_sided,
+                        instances: cmd.instances.is_some(),
+                    })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {
                     attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::GBuffer);

@@ -103,6 +103,10 @@ pub trait RenderFeature: Send + Sync + 'static {
     /// Add passes to the render graph.
     fn build(&self, graph: &mut RenderGraph, world: &World);
 
+    fn warm(&self, _world: &World, _path: RenderingPath) -> Result<(), String> {
+        Ok(())
+    }
+
     /// Add passes to the frame graph, which runs once each frame before
     /// any of its outputs, for work the outputs share: shadow maps, probe
     /// captures, lookup tables and uploads. The frame graph has no output

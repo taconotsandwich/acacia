@@ -4,7 +4,7 @@ use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_bytes,
 };
-use acacia_ecs::{IntoSystem, System, World};
+use acacia_ecs::{Active, IntoSystem, System, World};
 use acacia_loader::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, MemoryProvider};
 use acacia_model_import::{
     MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings, ModelMaterial,

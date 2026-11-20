@@ -359,6 +359,15 @@ gpu-terrain2d:
 gpu-render3d-bindings:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- render3d_bindings::
 
+# Pipeline ownership, device reuse and scene warm-up
+[group("gpu"), group("host")]
+[metadata("id=gpu.pipeline-cache", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-pipeline-cache:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- pipeline_cache::
+
 # 3D scene lights uploaded with and without shadows
 [group("gpu"), group("dev-only-host")]
 [metadata("id=gpu.render3d-lights", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
