@@ -23,6 +23,7 @@ acacia-validation = { path = "../acacia-validation" }
 
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-import = { path = "../acacia-import" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 image.workspace = true

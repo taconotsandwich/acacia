@@ -15,6 +15,7 @@ fn packaged_video_renders_streams_and_releases_its_output() {
     );
     let project = &directory.project;
     write_project(project);
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     let runner = project_support::runner();
     let cases = runner
         .discover(project, Default::default())

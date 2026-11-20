@@ -62,7 +62,7 @@ fn a_browser_step_without_the_probe_is_named() {
         Some("libtest"),
         &["cargo", "test", "managed_web_project::managed_cases"],
     );
-    managed.probes = vec!["gpu-adapter-hardware".to_owned()];
+    managed.probes = vec!["gpu-adapter-any".to_owned()];
     let mut server = catalog_step(
         "net.server-images",
         Some("libtest"),

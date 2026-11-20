@@ -24,6 +24,7 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
         ),
     )
     .unwrap();
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     eprintln!("Managed browser qualification: {}", project.display());
     let runner = project_support::runner();
     managed_project::discover(&runner, project);
@@ -70,6 +71,7 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, source).unwrap();
     }
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     eprintln!(
         "Managed browser scheme qualification: {}",
         project.display()
@@ -172,6 +174,7 @@ fn capture_camera_frames(two_dimensional: bool) {
         };
         std::fs::write(path, source).unwrap();
     }
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     eprintln!("Managed browser GPU qualification: {}", project.display());
     let runner = project_support::runner();
     let cases = runner

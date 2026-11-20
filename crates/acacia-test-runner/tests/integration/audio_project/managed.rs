@@ -52,6 +52,7 @@ fn managed_timeline_audio_renders_through_the_real_binder() {
     super::write_project(project);
     add_to_project(project);
     add_timeline_to_project(project);
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     let runner = super::project_support::runner();
     let discovered = runner
         .discover(project, Default::default())
@@ -85,6 +86,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
     let project = &directory.project;
     super::write_project(project);
     add_to_project(project);
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     let runner = super::project_support::runner();
     let discovered = runner
         .discover(project, Default::default())

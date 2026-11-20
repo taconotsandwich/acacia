@@ -124,10 +124,11 @@ async fn build_web_app(
     #[cfg(not(feature = "scripting"))]
     reject_script_metadata_without_scripting(script_metadata.is_some())?;
     let target = std::sync::Arc::new(CanvasSurfaceTarget::attach(canvas)?);
-    let (gpu, primary_surface) = acacia_gpu::GpuDevice::new_async_with_surface(
+    let (gpu, primary_surface) = acacia_gpu::GpuDevice::new_async_with_surface_config(
         target,
         canvas.width().max(1),
         canvas.height().max(1),
+        &config.graphics.to_gpu_config(),
     )
     .await?;
     let (app, ()) = run_owned_web_boot(App::new(), |app| {

@@ -32,6 +32,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
         manifest.replace("\"acacia-input\"", "\"acacia-input\", \"acacia-ui\""),
     )
     .unwrap();
+    acacia_gpu_test_support::play_project_on_linked_gpu(project);
     fs::write(
         project.join("assets/scripts/csharp/Tests/ManagedCases.cs"),
         include_str!("managed_editor_project/ManagedEditorCases.cs"),
