@@ -1,6 +1,6 @@
 # managed packed browser Player conformance
 [group("test-framework"), group("web")]
-[metadata("id=web.project-tests-managed", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=web.project-tests-managed", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -10,7 +10,7 @@ web-project-tests-managed:
 
 # managed browser scheme changes drained through the emitted bridge
 [group("test-framework"), group("web")]
-[metadata("id=web.project-tests-managed-schemes", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=web.project-tests-managed-schemes", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -20,7 +20,7 @@ web-project-tests-managed-schemes:
 
 # managed browser camera readback and retained PNG evidence
 [group("test-framework"), group("web")]
-[metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

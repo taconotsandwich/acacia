@@ -1,61 +1,38 @@
 use std::{
     io,
-    os::unix::process::CommandExt,
-    process::{Child, Command},
     sync::{
         Once,
-        atomic::{AtomicI32, Ordering},
+        atomic::{AtomicI32, AtomicUsize, Ordering},
     },
 };
 
-const PROCESS_REGISTRY_CAPACITY: usize = 512;
-const SPAWNING: i32 = -1;
-const FREE: i32 = 0;
-
-static ACTIVE_PROCESS_GROUPS: [AtomicI32; PROCESS_REGISTRY_CAPACITY] =
-    [const { AtomicI32::new(FREE) }; PROCESS_REGISTRY_CAPACITY];
+static ACTIVE_HELPERS: AtomicUsize = AtomicUsize::new(0);
 static PENDING_SIGNAL: AtomicI32 = AtomicI32::new(0);
 static INSTALL_HANDLERS: Once = Once::new();
 static INSTALL_ERROR: AtomicI32 = AtomicI32::new(0);
 
-/// Records the first termination signal and kills every registered helper
-/// group. With no helper running there is nothing to clean, so the verifier
+/// Records cancellation for each helper's supervisor to clean up. With no
+/// helper running there is nothing to clean, so the verifier
 /// exits the way the default action would have reported it.
 extern "C" fn record_termination_signal(signal: libc::c_int) {
     let _ = PENDING_SIGNAL.compare_exchange(0, signal, Ordering::SeqCst, Ordering::SeqCst);
-    let mut active = false;
-    for slot in &ACTIVE_PROCESS_GROUPS {
-        let process_group = slot.load(Ordering::SeqCst);
-        if process_group != FREE {
-            active = true;
-        }
-        if process_group > 0 {
-            // SAFETY: This runs in a signal handler, and `kill` is async-signal-safe and takes
-            // integers only. A positive slot holds a child PID stored by `register` for a command
-            // that `prepare` gave `process_group(0)`, so `-process_group` targets that helper's own
-            // group and never the `-1` broadcast.
-            unsafe {
-                libc::kill(-process_group, libc::SIGKILL);
-            }
-        }
-    }
-    if !active {
+    if ACTIVE_HELPERS.load(Ordering::SeqCst) == 0 {
         // SAFETY: `_exit` is async-signal-safe and skips Rust destructors and atexit handlers,
-        // which must not run inside a signal handler; it is reached only when no helper slot is in
-        // use, so no registered group is left behind.
+        // which must not run inside a signal handler; it is reached only when no helper is active,
+        // so no contained process is left behind.
         unsafe {
             libc::_exit(128 + signal);
         }
     }
 }
 
-pub(super) fn prepare(command: &mut Command) -> io::Result<ProcessGroupReservation> {
+pub(super) fn prepare() -> io::Result<HelperReservation> {
     install_handlers()?;
-    let reservation = ProcessGroupReservation::reserve()?;
+    ACTIVE_HELPERS.fetch_add(1, Ordering::SeqCst);
+    let reservation = HelperReservation;
     if let Some(signal) = pending_signal() {
         return Err(super::unix_interrupted_error(signal));
     }
-    command.process_group(0);
     Ok(reservation)
 }
 
@@ -90,83 +67,12 @@ fn install_handlers() -> io::Result<()> {
     }
 }
 
-/// A registry slot held while the helper spawns, so a signal arriving in
-/// that window keeps the verifier alive until the group can be killed.
-pub(super) struct ProcessGroupReservation {
-    index: usize,
-    reserved: bool,
-}
+/// Keeps signal cancellation deferred until the helper has been cleaned.
+pub(super) struct HelperReservation;
 
-impl ProcessGroupReservation {
-    fn reserve() -> io::Result<Self> {
-        for (index, slot) in ACTIVE_PROCESS_GROUPS.iter().enumerate() {
-            if slot
-                .compare_exchange(FREE, SPAWNING, Ordering::SeqCst, Ordering::SeqCst)
-                .is_ok()
-            {
-                return Ok(Self {
-                    index,
-                    reserved: true,
-                });
-            }
-        }
-        Err(io::Error::other(
-            "verifier process-group registry exhausted",
-        ))
-    }
-
-    pub(super) fn register(mut self, child: &Child) -> ProcessGroup {
-        let process_group = i32::try_from(child.id()).expect("OS child PID must fit in i32");
-        ACTIVE_PROCESS_GROUPS[self.index]
-            .compare_exchange(SPAWNING, process_group, Ordering::SeqCst, Ordering::SeqCst)
-            .expect("verifier process-group reservation changed before registration");
-        self.reserved = false;
-        let group = ProcessGroup {
-            index: self.index,
-            process_group,
-        };
-        if pending_signal().is_some() {
-            group.kill();
-        }
-        group
-    }
-}
-
-impl Drop for ProcessGroupReservation {
+impl Drop for HelperReservation {
     fn drop(&mut self) {
-        if !self.reserved {
-            return;
-        }
-        ACTIVE_PROCESS_GROUPS[self.index]
-            .compare_exchange(SPAWNING, FREE, Ordering::SeqCst, Ordering::SeqCst)
-            .expect("verifier process-group reservation changed before abort");
-    }
-}
-
-/// A helper's registered process group.
-pub(super) struct ProcessGroup {
-    index: usize,
-    process_group: i32,
-}
-
-impl ProcessGroup {
-    /// Kills every process left in the group. An empty group (ESRCH) or one
-    /// whose number now belongs to somebody else (EPERM) has nothing of ours
-    /// left to kill.
-    pub(super) fn kill(&self) {
-        // SAFETY: `kill` takes integers only. `self.process_group` is the positive child PID
-        // `register` stored for a child spawned with `process_group(0)`, so this signals that one
-        // group; if it is already empty or its number was reused, `kill` fails with `ESRCH` or
-        // `EPERM`, which is ignored.
-        unsafe {
-            libc::kill(-self.process_group, libc::SIGKILL);
-        }
-    }
-
-    pub(super) fn release(self) {
-        ACTIVE_PROCESS_GROUPS[self.index]
-            .compare_exchange(self.process_group, FREE, Ordering::SeqCst, Ordering::SeqCst)
-            .expect("active verifier process group changed before release");
+        ACTIVE_HELPERS.fetch_sub(1, Ordering::SeqCst);
     }
 }
 

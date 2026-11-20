@@ -32,7 +32,6 @@ const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-g
 pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-acceptance", "acacia-acceptance-bin"),
     ("acacia-bindgen", "acacia-bindgen-bin"),
-    ("acacia-build", "acacia-play-child-bin"),
     ("acacia-cli", "acacia-cli-bin"),
     ("acacia-dev-bench", "acacia-dev-test-bin"),
     ("acacia-dev-bundle", "acacia-play-child-bin"),

@@ -854,6 +854,7 @@ name = "acacia-dev-support"
 version = "0.1.0"
 dependencies = [
  "acacia-fs",
+ "acacia-process-supervisor",
  "cargo_metadata",
  "clap",
  "libc",
@@ -861,6 +862,7 @@ dependencies = [
  "tempfile",
  "toml",
  "wait-timeout",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

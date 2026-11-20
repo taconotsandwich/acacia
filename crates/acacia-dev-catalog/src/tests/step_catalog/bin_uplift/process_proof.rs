@@ -46,6 +46,14 @@ impl Program {
                     &["CommandExt".to_owned()],
                     &["std", "os", "unix", "process", "CommandExt"],
                 ))
+            || (uses.creation_flags
+                && !["CommandExt", "_"].iter().any(|name| {
+                    self.standard_api(
+                        id,
+                        &[(*name).to_owned()],
+                        &["std", "os", "windows", "process", "CommandExt"],
+                    )
+                }))
         {
             return false;
         }

@@ -40,6 +40,11 @@ fn readonly_source_inspection_does_not_execute_nearby_model_data() {
     for library in [
         INSPECTOR.to_owned(),
         INSPECTOR.replace("format!", "std::format!"),
+        INSPECTOR.replace("Sink::prepare(command);", "#[cfg(unix)] Sink::prepare(command); #[cfg(windows)] Sink::prepare(command); let _ = command;"),
+        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
+            + "use std::os::windows::process::CommandExt;",
+        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
+            + "use std::os::windows::process::CommandExt as _;",
     ] {
         let fixture = fixture(
             &library,
@@ -100,6 +105,14 @@ fn leak(command: &mut Command) -> &mut Command { command.stdin(Stdio::null()) }
         ),
         // An unresolved consumer can replace or mutate the command.
         INSPECTOR.replace("Sink::prepare(command);", "unknown(command);"),
+        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
+            + "use opaque::CommandExt;",
+        INSPECTOR.replace("Sink::prepare(command);", "command.creation_flags(4);")
+            + "use opaque::CommandExt as _;",
+        INSPECTOR.replace(
+            "Sink::prepare(command);",
+            "#[opaque] command.stdin(Stdio::null());",
+        ),
         // Replacing it with a target process remains a real read.
         INSPECTOR.replace(
             "Sink::prepare(command);",
@@ -260,6 +273,7 @@ fn actual_catalog_inspector_preserves_commands_across_its_real_module_tree() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let compiled = unit(&root.join("crates/acacia-dev-catalog/src/lib.rs")).unwrap();
     let support = unit(&root.join("crates/acacia-dev-support/src/lib.rs")).unwrap();
+    let supervisor = unit(&root.join("crates/acacia-process-supervisor/src/lib.rs")).unwrap();
     // Retain the real model type: it participates in dynamic reachability,
     // while its unrelated module must not shadow the inspector's std import.
     assert!(compiled.types.contains_key("Command"));
@@ -278,6 +292,15 @@ fn actual_catalog_inspector_preserves_commands_across_its_real_module_tree() {
             target: "acacia_dev_support".to_owned(),
             kind: "lib".to_owned(),
             unit: support,
+            external_dependencies: BTreeMap::new(),
+            deps: BTreeMap::from([("acacia_process_supervisor".to_owned(), 2)]),
+            normal: BTreeSet::from([2]),
+        },
+        Crate {
+            package: "acacia-process-supervisor".to_owned(),
+            target: "acacia_process_supervisor".to_owned(),
+            kind: "lib".to_owned(),
+            unit: supervisor,
             external_dependencies: BTreeMap::new(),
             deps: BTreeMap::new(),
             normal: BTreeSet::new(),

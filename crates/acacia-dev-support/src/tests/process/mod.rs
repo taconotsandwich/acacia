@@ -1,12 +1,13 @@
+use std::time::Instant;
 #[cfg(unix)]
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
-    time::Instant,
 };
 
-#[cfg(unix)]
 use super::*;
+#[cfg(unix)]
+use wait_timeout::ChildExt;
 
 #[cfg(unix)]
 fn assert_recorded_process_is_gone(pid_file: &Path) {
@@ -404,10 +405,8 @@ fn termination_signal_cleans_all_concurrent_process_groups() {
     assert_recorded_process_is_gone(&second_pid);
 }
 
-#[cfg(unix)]
 const CAPTURE_OUTPUT_MODE_ENV: &str = "ACACIA_TEST_CAPTURE_OUTPUT_MODE";
 
-#[cfg(unix)]
 fn capture_output_test_command(mode: &str) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
@@ -420,7 +419,6 @@ fn capture_output_test_command(mode: &str) -> Command {
     command
 }
 
-#[cfg(unix)]
 #[test]
 fn captured_output_is_bounded_and_drains_both_streams() {
     match std::env::var(CAPTURE_OUTPUT_MODE_ENV).as_deref() {
@@ -434,6 +432,21 @@ fn captured_output_is_bounded_and_drains_both_streams() {
         Ok("hang") => {
             std::thread::sleep(Duration::from_secs(60));
             panic!("captured-output timeout helper was not terminated");
+        }
+        #[cfg(windows)]
+        Ok("tree-exit" | "tree-hang") => {
+            let mut descendant = capture_output_test_command("hang").spawn().unwrap();
+            std::fs::write(
+                std::env::var_os("ACACIA_TEST_DESCENDANT_PID").unwrap(),
+                descendant.id().to_string(),
+            )
+            .unwrap();
+            if std::env::var(CAPTURE_OUTPUT_MODE_ENV).unwrap() == "tree-hang" {
+                std::thread::sleep(Duration::from_secs(60));
+            } else {
+                std::process::exit(0);
+            }
+            descendant.wait().unwrap();
         }
         Ok(mode) => panic!("unexpected captured-output helper mode {mode:?}"),
         Err(_) => {}
@@ -459,6 +472,40 @@ fn captured_output_is_bounded_and_drains_both_streams() {
         started.elapsed() < Duration::from_secs(3),
         "captured-output timeout exceeded its cleanup bound"
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_job_cleans_descendants_after_exit_and_timeout() {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, WAIT_OBJECT_0},
+        System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
+    };
+
+    let temp = tempfile::tempdir().unwrap();
+    let pid_file = temp.path().join("descendant.pid");
+    for mode in ["tree-exit", "tree-hang"] {
+        let result = run_captured_command(
+            capture_output_test_command(mode).env("ACACIA_TEST_DESCENDANT_PID", &pid_file),
+            Duration::from_secs(2),
+        );
+        if mode == "tree-exit" {
+            assert!(result.unwrap().status.success());
+        } else {
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
+        }
+        let pid = std::fs::read_to_string(&pid_file).unwrap().parse().unwrap();
+        // SAFETY: OpenProcess opens only a wait handle to the fixture's recorded PID.
+        // A non-null handle is waited on and then closed exactly once.
+        unsafe {
+            let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if !handle.is_null() {
+                let result = WaitForSingleObject(handle, 5000);
+                CloseHandle(handle);
+                assert_eq!(result, WAIT_OBJECT_0, "descendant remained alive");
+            }
+        }
+    }
 }
 
 #[cfg(unix)]

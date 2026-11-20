@@ -6,6 +6,7 @@ use syn::{Expr, FnArg, Lit, Pat, PathArguments, Stmt, Type};
 pub(in super::super) struct Uses {
     pub(in super::super) calls: Vec<(Vec<String>, usize)>,
     pub(in super::super) process_group: bool,
+    pub(in super::super) creation_flags: bool,
     references: usize,
     handled: usize,
     unsupported: bool,
@@ -84,6 +85,13 @@ struct Audit<'a> {
 
 impl<'ast> Visit<'ast> for Audit<'_> {
     fn visit_stmt(&mut self, statement: &'ast Stmt) {
+        if let Stmt::Local(local) = statement
+            && matches!(local.pat, Pat::Wild(_))
+            && let Some(init) = &local.init
+            && named(&init.expr, self.name)
+        {
+            self.uses.handled += 1;
+        }
         let saved = self.discarded;
         self.discarded = matches!(statement, Stmt::Expr(Expr::MethodCall(_), Some(_)));
         visit::visit_stmt(self, statement);
@@ -106,8 +114,9 @@ impl<'ast> Visit<'ast> for Audit<'_> {
         visit::visit_expr_path(self, value);
     }
 
-    fn visit_attribute(&mut self, _: &'ast syn::Attribute) {
-        self.uses.unsupported = true;
+    fn visit_attribute(&mut self, attribute: &'ast syn::Attribute) {
+        // cfg only removes syntax; every retained branch is still audited.
+        self.uses.unsupported |= !attribute.path().is_ident("cfg");
     }
 
     fn visit_item(&mut self, _: &'ast syn::Item) {
@@ -182,6 +191,10 @@ impl<'ast> Visit<'ast> for Audit<'_> {
                         "stdin" | "stdout" | "stderr" => call.args.len() == 1,
                         "process_group" => {
                             self.uses.process_group = true;
+                            call.args.len() == 1
+                        }
+                        "creation_flags" => {
+                            self.uses.creation_flags = true;
                             call.args.len() == 1
                         }
                         "spawn" | "status" | "output" => {

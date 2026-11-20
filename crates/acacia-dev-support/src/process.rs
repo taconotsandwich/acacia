@@ -3,31 +3,27 @@ use std::{
     process::{Command, Output},
     time::Duration,
 };
-#[cfg(unix)]
 use std::{
     io::{Read, Seek},
     process::{ExitStatus, Stdio},
     time::Instant,
 };
 
-#[cfg(unix)]
+use acacia_process_supervisor::ProcessContainment;
 use wait_timeout::ChildExt;
 
 #[cfg(unix)]
 #[path = "process_unix.rs"]
 mod unix;
 
-#[cfg(unix)]
 const PROCESS_WAIT_POLL_INTERVAL: Duration = Duration::from_millis(20);
 pub const VERIFIER_HELPER_TIMEOUT: Duration = Duration::from_secs(120);
 
-#[cfg(unix)]
 struct CaptureFiles {
     stdout: std::fs::File,
     stderr: std::fs::File,
 }
 
-#[cfg(unix)]
 impl CaptureFiles {
     fn prepare(command: &mut Command) -> io::Result<Self> {
         let stdout = tempfile::tempfile()?;
@@ -53,23 +49,24 @@ impl CaptureFiles {
     }
 }
 
-/// Runs a helper in its own process group with its output captured and its
+/// Runs a contained helper with its output captured and its
 /// stdin closed. When this returns, nothing the helper started is left
-/// running: its process group is killed on every path, including a normal
+/// running: its descendants are killed on every path, including a normal
 /// exit that left background descendants behind.
-#[cfg(unix)]
 pub fn run_captured_command(command: &mut Command, timeout: Duration) -> io::Result<Output> {
     let deadline = Instant::now() + timeout;
     let capture = CaptureFiles::prepare(command)?;
-    let reservation = unix::prepare(command)?;
-    let mut child = command
-        .spawn()
-        .map_err(|error| match unix::pending_signal() {
-            Some(signal) => unix_interrupted_error(signal),
-            None => error,
-        })?;
-    let group = reservation.register(&child);
+    #[cfg(unix)]
+    let _reservation = unix::prepare()?;
+    let (mut child, containment) = ProcessContainment::spawn(command).map_err(|error| {
+        #[cfg(unix)]
+        if let Some(signal) = unix::pending_signal() {
+            return unix_interrupted_error(signal);
+        }
+        error.into_source()
+    })?;
     let outcome = loop {
+        #[cfg(unix)]
         if let Some(signal) = unix::pending_signal() {
             break Err(unix_interrupted_error(signal));
         }
@@ -86,25 +83,18 @@ pub fn run_captured_command(command: &mut Command, timeout: Duration) -> io::Res
             Err(error) => break Err(error),
         }
     };
-    group.kill();
+    let cleanup = containment.terminate();
     if outcome.is_err() {
         let _ = child.kill();
         let _ = child.wait();
     }
-    group.release();
     let status = outcome?;
+    cleanup?;
+    #[cfg(unix)]
     if let Some(signal) = unix::pending_signal() {
         return Err(unix_interrupted_error(signal));
     }
     capture.output(status)
-}
-
-#[cfg(not(unix))]
-pub fn run_captured_command(_command: &mut Command, _timeout: Duration) -> io::Result<Output> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "verifier helpers need process groups to contain their descendants",
-    ))
 }
 
 #[cfg(unix)]

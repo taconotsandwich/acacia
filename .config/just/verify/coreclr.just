@@ -100,14 +100,14 @@ coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -117,7 +117,7 @@ coreclr-project-tests-managed-editor:
 
 # managed CoreCLR audio parity with the native acceptance probes
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -127,7 +127,7 @@ coreclr-project-tests-audio-managed:
 
 # managed timeline audio through the engine's own TimelinePlayer and the real binder
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-audio-timeline", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=coreclr.project-tests-audio-timeline", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

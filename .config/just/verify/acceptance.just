@@ -148,14 +148,14 @@ acceptance-fixture-target-device-runner:
 
 # acceptance iOS target-runtime probe fixture
 [group("acceptance"), group("ios")]
-[metadata("id=acceptance.fixture-target-runtime-ios", "timeout=3600", "host=ios", "resource=acacia-play-child-bin")]
+[metadata("id=acceptance.fixture-target-runtime-ios", "timeout=3600", "host=ios")]
 acceptance-fixture-target-runtime-ios: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe.zip target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe
     cargo run -p acacia-dev-fixtures -- acceptance-target-runtime-probe ios target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
 
 # acceptance Android target-runtime probe fixture
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.fixture-target-runtime-android", "timeout=3600", "host=dev-only-host", "resource=acacia-play-child-bin")]
+[metadata("id=acceptance.fixture-target-runtime-android", "timeout=3600", "host=dev-only-host")]
 acceptance-fixture-target-runtime-android: import-fixture-worker acceptance-fixture-acacia-cli
     rm -f target/acacia-dev/acceptance-target-runtime/android/app-debug.apk target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so
     cargo run -p acacia-dev-fixtures -- acceptance-target-runtime-probe android target/acacia-dev/acceptance-cli/debug/acacia target/acacia-dev/import-fixture-worker/debug/acacia-import-worker
