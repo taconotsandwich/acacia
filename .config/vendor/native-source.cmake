@@ -136,7 +136,7 @@ function(acacia_native_source name)
     file(REMOVE_RECURSE "${staging}")
     file(MAKE_DIRECTORY "${staging}")
     set(archive "${staging}/source.tar")
-    execute_process(COMMAND "${GIT_EXECUTABLE}" --git-dir "${repository}"
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -c core.autocrlf=false -c core.eol=lf --git-dir "${repository}"
         archive --format=tar "--output=${archive}" "${SOURCE_REVISION}" "${SOURCE_SOURCE_DIR}" LICENSE
         COMMAND_ERROR_IS_FATAL ANY)
     set(source "${staging}/source")
@@ -146,7 +146,8 @@ function(acacia_native_source name)
         message(FATAL_ERROR "${name}: pinned commit is missing the declared header or license")
     endif()
     if(SOURCE_PATCHES)
-        execute_process(COMMAND "${GIT_EXECUTABLE}" apply --whitespace=nowarn ${SOURCE_PATCHES}
+        execute_process(COMMAND "${GIT_EXECUTABLE}" -c core.autocrlf=false -c core.eol=lf
+            apply --whitespace=nowarn ${SOURCE_PATCHES}
             WORKING_DIRECTORY "${source}" RESULT_VARIABLE result ERROR_VARIABLE error)
         if(NOT result EQUAL 0)
             message(FATAL_ERROR "${name}: cannot apply declared patches: ${error}")

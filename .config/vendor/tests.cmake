@@ -6,6 +6,15 @@ endif()
 include("${CMAKE_CURRENT_LIST_DIR}/native-source.cmake")
 find_program(GIT_EXECUTABLE git REQUIRED)
 
+# A Windows Git installation commonly defaults to CRLF, including archives
+# exported from the bare cache. Setup must keep the pinned patch inputs LF.
+if(NOT DEFINED CHILD AND NOT DEFINED COMMIT_CHILD)
+    file(MAKE_DIRECTORY "${TEST_ROOT}")
+    set(archive_config "${TEST_ROOT}/archive.gitconfig")
+    file(WRITE "${archive_config}" "[core]\n\tautocrlf = true\n\teol = crlf\n")
+    set(ENV{GIT_CONFIG_GLOBAL} "${archive_config}")
+endif()
+
 if(DEFINED NATIVE_CASE OR DEFINED COMMIT_CHILD)
     include("${CMAKE_CURRENT_LIST_DIR}/commit-tests.cmake")
     return()
@@ -24,6 +33,7 @@ endif()
 
 if(EXISTS "${TEST_ROOT}")
     file(GLOB contents "${TEST_ROOT}/*")
+    list(REMOVE_ITEM contents "${TEST_ROOT}/archive.gitconfig")
     if(contents)
         message(FATAL_ERROR "Tests need an empty temporary directory: ${TEST_ROOT}")
     endif()
@@ -59,8 +69,8 @@ fixture_git(rev-parse HEAD)
 set(second_revision "${git_output}")
 fixture_git(tag v1.1.0)
 
-file(WRITE "${TEST_ROOT}/fix.patch"
-    "--- a/includes/fixture/value.h\n+++ b/includes/fixture/value.h\n@@ -1 +1 @@\n-before\n+after\n")
+file(CONFIGURE OUTPUT "${TEST_ROOT}/fix.patch" CONTENT
+    "--- a/includes/fixture/value.h\n+++ b/includes/fixture/value.h\n@@ -1 +1 @@\n-before\n+after\n" NEWLINE_STYLE UNIX)
 
 function(run_case expected)
     execute_process(COMMAND "${CMAKE_COMMAND}" "-DTEST_ROOT=${TEST_ROOT}"
@@ -124,8 +134,8 @@ fixture_git(tag -f -a v1.0.0 "${first_revision}" -m "Restore annotated release")
 run_case(pass)
 
 # Changed patches regenerate against the pinned Git object, even offline.
-file(WRITE "${TEST_ROOT}/fix.patch"
-    "--- a/includes/fixture/value.h\n+++ b/includes/fixture/value.h\n@@ -1 +1 @@\n-before\n+updated\n")
+file(CONFIGURE OUTPUT "${TEST_ROOT}/fix.patch" CONTENT
+    "--- a/includes/fixture/value.h\n+++ b/includes/fixture/value.h\n@@ -1 +1 @@\n-before\n+updated\n" NEWLINE_STYLE UNIX)
 run_case("source missing or stale" -DACACIA_VENDOR_CHECK_ONLY=ON)
 run_case(pass -DACACIA_VENDOR_OFFLINE=ON)
 file(READ "${TEST_ROOT}/vendor/fixture/includes/fixture/value.h" value)
@@ -134,8 +144,8 @@ if(NOT value STREQUAL "updated\n")
 endif()
 
 # Changing to a different, lightweight tag requires the matching commit.
-file(WRITE "${TEST_ROOT}/fix.patch"
-    "--- a/includes/fixture/value.h\n+++ b/includes/fixture/value.h\n@@ -1 +1 @@\n-latest\n+release\n")
+file(CONFIGURE OUTPUT "${TEST_ROOT}/fix.patch" CONTENT
+    "--- a/includes/fixture/value.h\n+++ b/includes/fixture/value.h\n@@ -1 +1 @@\n-latest\n+release\n" NEWLINE_STYLE UNIX)
 run_case("refusing changed or missing tag" -DPIN_TAG=v1.1.0
     "-DPIN_REVISION=${second_revision}" -DACACIA_VENDOR_OFFLINE=ON)
 run_case(pass -DPIN_TAG=v1.1.0 "-DPIN_REVISION=${second_revision}")
