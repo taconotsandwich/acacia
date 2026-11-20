@@ -109,13 +109,6 @@ pub(super) struct Program {
 }
 
 impl Program {
-    pub(super) fn clear_run_cache(&self) {
-        self.callees.borrow_mut().clear();
-        self.argument_cache
-            .borrow_mut()
-            .retain(|(_, test), _| test.is_none());
-    }
-
     pub(super) fn new(crates: Vec<Crate>) -> Program {
         let mut declared = vec![BTreeMap::<String, Vec<usize>>::new(); crates.len()];
         let mut associated = BTreeMap::<String, Vec<Id>>::new();

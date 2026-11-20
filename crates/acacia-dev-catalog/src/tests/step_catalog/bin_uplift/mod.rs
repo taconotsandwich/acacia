@@ -231,22 +231,16 @@ fn idle(
     idle
 }
 
-static LIVE_WORKSPACE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 /// What the guard reads the live workspace with.
 struct Live {
     root: std::path::PathBuf,
     inventory: CargoInventory,
     dump: crate::step_catalog::dump::Dump,
     analysis: Analysis,
-    _workspace_guard: std::sync::MutexGuard<'static, ()>,
 }
 
 impl Live {
     fn load() -> Live {
-        let guard = LIVE_WORKSPACE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let root = acacia_dev_support::workspace_root().unwrap();
         let inventory = CargoInventory::workspace(&root).unwrap();
         let dump = crate::step_catalog::dump::read(&root).unwrap();
@@ -256,7 +250,6 @@ impl Live {
             inventory,
             dump,
             analysis,
-            _workspace_guard: guard,
         }
     }
 
