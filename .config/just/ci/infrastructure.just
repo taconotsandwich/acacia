@@ -1,6 +1,8 @@
 # Options: --workers N, --cpus N, --memory-mib N and --disk-mib N size the workers: how many
 # run side by side, and the CPUs, memory and disk each one gets. They start at 2 workers of
 # 8 CPUs, 4096 MiB and 16384 MiB of disk, are saved, and any later up changes them.
+# --gpu-shares N allows N workers to share the render nodes (default 8).
+# Existing nodes without /dev/dri require down then up after current runs finish.
 # --cluster NAME, --registry-port PORT and --node-image DIGEST are fixed at the first up.
 # ACACIA_KIND selects the Kind executable.
 # Start the dedicated Kind cluster, registry and Kvrocks cache, sized for the saved workers.
@@ -20,11 +22,22 @@ up *args:
         settings=$(jq --arg owner "$(tr -d - </proc/sys/kernel/random/uuid)" --arg state "$CI_STATE" --arg kind "$(realpath "$binary")" \
             '. + {owner:$owner, state:$state, kind:$kind, kubeconfig:($state + "/kubeconfig")}' <<<"$settings")
     fi
+    render_nodes=()
+    for path in /dev/dri/renderD*; do [[ ! -c $path ]] || render_nodes+=("$path"); done
+    settings=$(jq --argjson nodes "$(jq -cn --args '$ARGS.positional' -- "${render_nodes[@]}")" '.gpu_render_nodes=$nodes' <<<"$settings")
+    # Check the existing node before publishing settings the coordinator will read.
+    if [[ -f $CI_STATE/config.json ]] && ((${#render_nodes[@]})); then
+        config
+        if node_owned; then
+            engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/dri" and .Destination == "/dev/dri")' >/dev/null ||
+                die "GPU passthrough needs a recreated node: after current runs finish, run just ci down then just ci up"
+        fi
+    fi
     printf '%s\n' "$settings" | atomic "$CI_STATE/config.json"
     config
     for name in $(jq -r 'keys[]' <<<"$CI_DOWNLOAD_CACHES"); do mkdir -p "$CI_STATE/caches/$name"; done
     if ! node_owned; then
-        jq '{kind:"Cluster", apiVersion:"kind.x-k8s.io/v1alpha4", nodes:[{role:"control-plane", image:.node_image, extraMounts:[{hostPath:.state, containerPath:"/acacia-ci"}]}]}' <<<"$CI_CONFIG" | atomic "$CI_STATE/kind.json"
+        ci _kind-config | atomic "$CI_STATE/kind.json"
         kind create cluster --name "$CI_CLUSTER" --config "$CI_STATE/kind.json" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" --wait 180s >&2
     fi
     # Docker changes a memory limit only with its swap limit; twice the memory is either engine's default for a new container.
@@ -35,6 +48,7 @@ up *args:
     # builds exhaust them and rustc and git fail to start threads. CPUs, memory and the deadline
     # bound each worker instead, as containers/fedora/run bounds the dev container.
     engine update --cpus "$cpus" --memory "${memory}m" --memory-swap "$((2*memory))m" --pids-limit -1 "$CI_CLUSTER-control-plane" >&2
+    ci _gpu-setup
     port=$(jq -r .registry_port <<<"$CI_CONFIG")
     ci _service registry docker.io/library/registry@sha256:21078ecfcba8a0cd7e1a384f75b3509899661dd21823bf1da21b5a4674aaceb9 "$CI_STATE/registry:/var/lib/registry" --publish "127.0.0.1:$port:5000" -- >/dev/null
     # Kvrocks keeps the compiled crates on disk, so the cache outgrows memory. The block cache fits the
@@ -72,17 +86,17 @@ _settings *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     initialized=false
-    settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6","workers":2,"worker_cpus":8,"worker_memory_mib":4096,"worker_disk_mib":16384}'
-    if [[ -f $CI_STATE/config.json ]]; then settings=$(cat "$CI_STATE/config.json"); initialized=true; fi
+    settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6","workers":2,"worker_cpus":8,"worker_memory_mib":4096,"worker_disk_mib":16384,"gpu_shares":8}'
+    if [[ -f $CI_STATE/config.json ]]; then settings=$(jq '.gpu_shares //= 8' "$CI_STATE/config.json"); initialized=true; fi
     while (($#)); do
         case $1 in
             --cluster|--node-image)
                 ! $initialized || die "$1 is fixed once the CI is up"
                 key=${1#--}; key=${key//-/_}; settings=$(jq -c --arg key "$key" --arg value "${2:?}" '.[$key]=$value' <<<"$settings"); shift 2 ;;
-            --registry-port|--workers|--cpus|--memory-mib|--disk-mib)
+            --registry-port|--workers|--cpus|--memory-mib|--disk-mib|--gpu-shares)
                 [[ $1 != --registry-port ]] || ! $initialized || die "$1 is fixed once the CI is up"
                 positive "$1" "${2:?}"; key=${1#--}; key=${key//-/_}
-                [[ $key == registry_port || $key == workers ]] || key=worker_$key
+                [[ $key == registry_port || $key == workers || $key == gpu_shares ]] || key=worker_$key
                 settings=$(jq -c --arg key "$key" --argjson value "$2" '.[$key]=$value' <<<"$settings"); shift 2 ;;
             *) die "unknown up option: $1" ;;
         esac

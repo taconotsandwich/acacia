@@ -12,6 +12,8 @@ CI_STATE=$ACACIA_CI_STATE
 CI_DEFAULT_TIERS='["any","host","dev-only-host","linux","web","no-std"]'
 # Seconds a compiled crate stays in the shared cache after sccache writes it.
 CI_CACHE_TTL=86400
+CI_GPU_RESOURCE=acacia.ci/gpu
+CI_GPU_PLUGIN_IMAGE=docker.io/squat/generic-device-plugin@sha256:8dc84958301f054bf72d9753a7a2c9af3d6642a9844b34d1171b3f2cdb4a15f6
 # What builds download, kept between runs under $CI_STATE/caches and mounted where each worker
 # looks for it, as containers/fedora/run does. Nothing compiled is kept, so every run builds clean.
 CI_DOWNLOAD_CACHES='{"cargo-registry":"/root/.cargo/registry","cargo-git":"/root/.cargo/git","nuget":"/root/.nuget/packages"}'
