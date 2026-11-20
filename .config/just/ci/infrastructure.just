@@ -1,5 +1,5 @@
 # Options: --workers N, --cpus N, --memory-mib N and --disk-mib N size the workers: how many
-# run side by side, and the CPUs, memory and disk each one gets. They start at 2 workers of
+# run side by side, and the CPUs, memory and disk each one gets. They start at 4 workers of
 # 8 CPUs, 4096 MiB and 16384 MiB of disk, are saved, and any later up changes them.
 # --gpu-shares N allows N workers to share the render nodes (default 8).
 # Existing nodes without /dev/dri require down then up after current runs finish.
@@ -95,7 +95,7 @@ _settings *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     initialized=false
-    settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6","workers":2,"worker_cpus":8,"worker_memory_mib":4096,"worker_disk_mib":16384,"gpu_shares":8}'
+    settings='{"schema":1,"cluster":"acacia-ci","namespace":"acacia-ci","registry_port":5055,"node_image":"docker.io/kindest/node@sha256:1aac8018c42eb5d48fae5be507caaee789fc6d9b9b3f560359dd4157ac00d4f6","workers":4,"worker_cpus":8,"worker_memory_mib":4096,"worker_disk_mib":16384,"gpu_shares":8}'
     if [[ -f $CI_STATE/config.json ]]; then settings=$(jq '.gpu_shares //= 8' "$CI_STATE/config.json"); initialized=true; fi
     while (($#)); do
         case $1 in
