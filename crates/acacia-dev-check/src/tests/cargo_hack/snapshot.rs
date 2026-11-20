@@ -81,6 +81,26 @@ fn snapshot(root: &Path) -> SourceSnapshot {
     SourceSnapshot::prepare(root, Command::output).unwrap()
 }
 
+#[test]
+fn a_snapshot_copy_preserves_the_source_modification_time() {
+    let root = fixture(false);
+    let relative = Path::new("subject/src/lib.rs");
+    let source = root.path().join(relative);
+    let modified = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+    fs::OpenOptions::new()
+        .write(true)
+        .open(&source)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let expected = fs::metadata(&source).unwrap().modified().unwrap();
+
+    let snapshot = snapshot(root.path());
+    let copied = fs::metadata(snapshot.source.join(relative)).unwrap();
+    assert_eq!(copied.modified().unwrap(), expected);
+    snapshot.finish(true).unwrap();
+}
+
 fn hack(snapshot: &SourceSnapshot) -> Output {
     let mut command = Command::new("cargo");
     command

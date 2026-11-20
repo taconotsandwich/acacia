@@ -184,10 +184,15 @@ impl SourceSnapshot {
             .map_err(|error| format!("copy {}: {error}", path.display()))?;
         // Cargo compares source mtimes with its cached build. A new snapshot
         // must not make unchanged inputs appear newer than that build.
-        fs::File::open(&destination)
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&destination)
             .and_then(|file| file.set_modified(modified))
             .map_err(|error| {
-                format!("preserve modification time for {}: {error}", path.display())
+                format!(
+                    "preserve modification time for {}: {error}",
+                    destination.display()
+                )
             })?;
         Ok(())
     }
