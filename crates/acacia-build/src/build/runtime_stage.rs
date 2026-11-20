@@ -332,6 +332,12 @@ pub(super) fn prune_non_runtime_script_artifacts(
 }
 
 fn make_executable(path: &Path) -> Result<(), CliError> {
+    if !std::fs::metadata(path)?.is_file() {
+        return Err(CliError::Other(format!(
+            "runtime executable is not a regular file: {}",
+            path.display()
+        )));
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -339,3 +345,7 @@ fn make_executable(path: &Path) -> Result<(), CliError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/build/runtime_stage.rs"]
+mod tests;
