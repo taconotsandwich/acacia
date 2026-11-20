@@ -4,10 +4,14 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import tarfile
 import time
 
 root = Path(__file__).resolve().parent
-bundle = root / "bundle"
+payload = root / "unpacked"
+with tarfile.open(root / "bundle.tar.gz") as archive:
+    archive.extractall(payload, filter="data")
+bundle = payload / "bundle"
 project = Path.cwd() / "target/ui-project"
 shutil.copytree(bundle / "resources/samples/sample-3d-minimal", project, dirs_exist_ok=True)
 endpoint = Path(os.environ["XDG_RUNTIME_DIR"]) / "acacia-ui.sock"
