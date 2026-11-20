@@ -25,7 +25,7 @@ pub(super) fn source_modules(
 // test-layout guard runs. Wiring the walk cannot place is an error.
 pub(super) fn declared_modules(
     roots: &[PathBuf],
-    read: impl Fn(&Path) -> Option<String>,
+    read: impl Fn(&Path) -> Option<String> + Sync,
 ) -> Result<DeclaredModules, String> {
     let tree = acacia_dev_catalog::source_modules::walk(roots, read);
     if !tree.errors.is_empty() {

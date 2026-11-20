@@ -220,3 +220,37 @@ fn each_root_places_a_file_at_the_module_path_it_reaches_it_by() {
         ]
     );
 }
+
+#[test]
+fn parallel_roots_match_the_serial_walk_including_errors() {
+    let roots = [
+        "c/src/lib.rs",
+        "c/src/main.rs",
+        "c/src/broken.rs",
+        "c/src/missing.rs",
+    ]
+    .map(PathBuf::from);
+    let sources = [
+        ("c/src/lib.rs", "#[path = \"shared.rs\"] mod shared;"),
+        (
+            "c/src/main.rs",
+            "#[cfg(test)] #[path = \"shared.rs\"] mod shared;",
+        ),
+        (
+            "c/src/shared.rs",
+            "#[test] fn shared() {} include!(\"shared.rs\");",
+        ),
+        ("c/src/broken.rs", "fn {"),
+    ]
+    .into_iter()
+    .map(|(path, source)| (PathBuf::from(path), source))
+    .collect::<std::collections::BTreeMap<_, _>>();
+    let read = |path: &Path| sources.get(path).map(|source| source.to_string());
+    let serial = walk_serial(&roots, &read);
+    let parallel = walk(&roots, read);
+    assert_eq!(parallel.wiring, serial.wiring);
+    assert_eq!(parallel.tests, serial.tests);
+    assert_eq!(parallel.reached, serial.reached);
+    assert_eq!(parallel.placements, serial.placements);
+    assert_eq!(parallel.errors, serial.errors);
+}

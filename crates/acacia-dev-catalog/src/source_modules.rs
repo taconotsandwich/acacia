@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_module_files::{
     DeclaredModule, ModuleContext, aliases_include, hidden_wiring, included_file, is_ident,
@@ -55,6 +56,16 @@ pub struct ModuleTree {
     pub errors: BTreeSet<String>,
 }
 
+impl ModuleTree {
+    fn merge(&mut self, other: Self) {
+        self.wiring.extend(other.wiring);
+        self.tests.extend(other.tests);
+        self.reached.extend(other.reached);
+        self.placements.extend(other.placements);
+        self.errors.extend(other.errors);
+    }
+}
+
 /// The module tree of every workspace member target, read from `root`.
 pub fn workspace_tree(root: &Path) -> Result<ModuleTree, String> {
     let roots = workspace_roots(root)?;
@@ -85,7 +96,36 @@ pub fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
 // Walks every module file the crate roots load, following `mod`, `#[path]`
 // and `include!` the way rustc's expander does, with every cfg taken. A file
 // two modules load is walked once for each, at each one's module path.
-pub fn walk(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> ModuleTree {
+pub fn walk(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String> + Sync) -> ModuleTree {
+    let threads = std::thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(roots.len());
+    if threads <= 1 {
+        return walk_serial(roots, read);
+    }
+    // Parsing dominates the walk, and each root can be walked independently.
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let workers = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut tree = ModuleTree::default();
+                    while let Some(root) = roots.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        tree.merge(walk_serial(std::slice::from_ref(root), &read));
+                    }
+                    tree
+                })
+            })
+            .collect::<Vec<_>>();
+        let mut tree = ModuleTree::default();
+        for worker in workers {
+            tree.merge(worker.join().expect("module walk thread panicked"));
+        }
+        tree
+    })
+}
+
+fn walk_serial(roots: &[PathBuf], read: impl Fn(&Path) -> Option<String>) -> ModuleTree {
     let mut tree = ModuleTree::default();
     let mut pending = roots
         .iter()
