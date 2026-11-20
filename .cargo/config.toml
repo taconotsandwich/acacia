@@ -1,13 +1,16 @@
 # Every rustc runs through sccache, on every platform: incremental compilation
 # is off, so sccache is what carries compiled crates across branches,
 # worktrees and cleaned builds. An empty RUSTC_WRAPPER turns it off for one
-# command, as tools that cannot run under a wrapper do.
+# command, as tools that cannot run under a wrapper do. Builds run 8 jobs and
+# the parallel frontend on 8 threads.
 [build]
 rustc-wrapper = "sccache"
+jobs = 8
+rustflags = ["-Zthreads=8"]
 
 # Linker flags, target defaults
 [target.x86_64-unknown-linux-gnu]
-rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+rustflags = ["-Zthreads=8", "-C", "link-arg=-fuse-ld=mold"]
 
 # Cargo on macOS replaces a bin on every build; its runner execs a copy that
 # another build cannot remove (see the script).
