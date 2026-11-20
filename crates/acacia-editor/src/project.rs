@@ -190,6 +190,7 @@ pub use asset_create::{create_data_asset, create_material_asset, create_primitiv
 pub use asset_field_dispatch::set_project_asset_field_journaled;
 pub use asset_field_edit::{DataFieldEdit, edit_project_data_fields_journaled};
 use asset_import::import_project_asset_sources;
+pub(crate) use asset_import::preserve_independent_imports;
 pub use asset_import::{
     ProjectImportOptions, apply_background_import_outcome, import_project_asset,
     import_project_asset_with_options, reimport_project_asset, reimport_stale_project_assets,

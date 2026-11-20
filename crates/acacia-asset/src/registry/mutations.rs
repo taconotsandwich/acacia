@@ -7,6 +7,39 @@ use super::{
 };
 
 impl AssetRegistry {
+    pub(crate) fn apply_independent_changes(&self, before: &Self, after: &Self) -> Option<Self> {
+        let mut merged = self.clone();
+        let changed: std::collections::HashSet<_> = before
+            .entries
+            .iter()
+            .chain(&after.entries)
+            .filter(|entry| before.lookup(entry.id) != after.lookup(entry.id))
+            .map(|entry| entry.id)
+            .collect();
+        for id in &changed {
+            if self.lookup(*id) != before.lookup(*id) {
+                return None;
+            }
+            merged.remove(*id);
+        }
+        for entry in after
+            .entries
+            .iter()
+            .filter(|entry| changed.contains(&entry.id))
+        {
+            if merged.lookup_by_path(&entry.path).is_some()
+                || merged.lookup_by_key(&entry.key).is_some()
+            {
+                return None;
+            }
+            merged.entries.push(entry.clone());
+        }
+        merged.rebuild_indexes();
+        merged.validate_generated_subassets().ok()?;
+        merged.validate_package_identities().ok()?;
+        Some(merged)
+    }
+
     pub fn retarget_project_source(
         &mut self,
         id: AssetId,

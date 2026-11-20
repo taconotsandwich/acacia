@@ -33,6 +33,7 @@ mod commit;
 #[cfg(test)]
 #[path = "../tests/project_import_store/transaction/durability_tests/mod.rs"]
 mod durability_tests;
+mod rebase;
 #[cfg(test)]
 #[path = "../tests/project_import_store/transaction/recovery_tests/mod.rs"]
 mod recovery_tests;

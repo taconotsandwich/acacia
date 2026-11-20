@@ -253,6 +253,60 @@ impl WorkspaceDomain {
             .cloned()
     }
 
+    pub(super) fn preserve_independent_imports(&mut self) -> Result<(), EditorProjectError> {
+        let Some(before) = self.asset_replays_from() else {
+            return Ok(());
+        };
+        let Some(service) = self.import_service.as_ref() else {
+            return Ok(());
+        };
+        let held = self.state.history_transaction_ids();
+        let operations: Vec<_> = self
+            .history
+            .asset_undo
+            .iter_mut()
+            .chain(&mut self.history.asset_redo)
+            .filter(|operation| held.contains(&operation.transaction_id))
+            .collect();
+        let generations = operations
+            .iter()
+            .flat_map(|operation| {
+                [
+                    operation.before_generation_sha256.clone(),
+                    operation.after_generation_sha256.clone(),
+                ]
+            })
+            .collect();
+        let project_dir = std::path::Path::new(self.state.project_path());
+        let protected_sources = operations
+            .iter()
+            .flat_map(|operation| operation.touched().1)
+            .filter_map(|path| {
+                path.strip_prefix(project_dir)
+                    .ok()
+                    .map(std::path::Path::to_path_buf)
+            })
+            .filter_map(|path| {
+                acacia_asset::AssetKey::project(path.to_string_lossy().replace('\\', "/")).ok()
+            })
+            .collect();
+        if let Some(rebased) = project::preserve_independent_imports(
+            service,
+            &mut self.state,
+            &before,
+            &generations,
+            &protected_sources,
+        )? {
+            for operation in operations {
+                operation.before_generation_sha256 =
+                    rebased[&operation.before_generation_sha256].clone();
+                operation.after_generation_sha256 =
+                    rebased[&operation.after_generation_sha256].clone();
+            }
+        }
+        Ok(())
+    }
+
     /// Undo the filesystem operations of `transaction_ids`, in that order.
     pub(super) fn undo_operation(
         &mut self,

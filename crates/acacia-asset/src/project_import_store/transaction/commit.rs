@@ -74,7 +74,9 @@ impl ProjectImportWrite {
         }
     }
 
-    fn generation_plan(&self) -> Result<ProjectImportGenerationPlan, AssetRegistryError> {
+    pub(super) fn generation_plan(
+        &self,
+    ) -> Result<ProjectImportGenerationPlan, AssetRegistryError> {
         let registry_source = self.registry.to_toml()?;
         let registry_sha256 = hash_bytes(registry_source.as_bytes());
         let mut manifest_sources = Vec::with_capacity(self.manifests.len());
@@ -236,7 +238,7 @@ impl ProjectImportWrite {
         Ok(())
     }
 
-    fn stage_generation(
+    pub(super) fn stage_generation(
         &self,
         generation_sha256: &Sha256Digest,
         descriptor: &GenerationFile,
@@ -265,7 +267,7 @@ impl ProjectImportWrite {
         Ok(generation)
     }
 
-    fn publish_generation(
+    pub(super) fn publish_generation(
         &mut self,
         generation_sha256: &Sha256Digest,
         staged_generation: &Path,

@@ -236,6 +236,9 @@ impl EditorSession {
                 );
             }
         };
+        if let Err(error) = self.workspace.preserve_independent_imports() {
+            return self.report_project_error("Background history refresh failed", "assets", error);
+        }
         let replays_from = self.workspace.asset_replays_from();
         match project::apply_background_import_outcome(
             &service,

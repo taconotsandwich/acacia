@@ -39,6 +39,16 @@ fn rows(assets: &[AssetEntry]) -> HashMap<&str, &AssetEntry> {
         .collect()
 }
 
+fn imported_changes(before: &[AssetEntry], after: &[AssetEntry]) -> HashSet<String> {
+    let (before_rows, after_rows) = (rows(before), rows(after));
+    before
+        .iter()
+        .chain(after)
+        .filter(|row| before_rows.get(row.id.as_str()) != after_rows.get(row.id.as_str()))
+        .map(|row| row.id.clone())
+        .collect()
+}
+
 impl EditorCommand {
     /// Whether undoing or redoing this step would put back what `refresh`
     /// replaced. An asset step restores every row and replays its file
@@ -93,6 +103,86 @@ impl EditorState {
         self.history
             .forget_stale(|command| command.restores_replaced(&refresh));
         self.install_assets(assets);
+    }
+
+    pub(crate) fn can_preserve_imported_assets(&self, assets: &[AssetEntry]) -> bool {
+        let changes = imported_changes(&self.assets, assets);
+        let paths = AssetRefresh::between(&self.assets, assets, false).changed_paths;
+        fn compatible(
+            command: &EditorCommand,
+            changes: &HashSet<String>,
+            current: &[AssetEntry],
+            paths: &HashSet<String>,
+        ) -> bool {
+            match command {
+                EditorCommand::Assets { before, after, .. } => {
+                    [before, after].iter().all(|snapshot| {
+                        changes.iter().all(|id| {
+                            snapshot.assets.iter().find(|row| row.id == *id)
+                                == current.iter().find(|row| row.id == *id)
+                        })
+                    })
+                }
+                EditorCommand::Group { commands, .. } => commands
+                    .iter()
+                    .all(|command| compatible(command, changes, current, paths)),
+                EditorCommand::TagRename {
+                    sources_before,
+                    sources_after,
+                    ..
+                } => !sources_before
+                    .keys()
+                    .chain(sources_after.keys())
+                    .any(|path| paths.contains(path)),
+                _ => true,
+            }
+        }
+        self.history
+            .undo_stack
+            .iter()
+            .chain(&self.history.redo_stack)
+            .chain(self.history.scopes.recorded_commands())
+            .all(|command| compatible(command, &changes, &self.assets, &paths))
+    }
+
+    /// Carry unrelated imported rows through both sides of every asset step.
+    pub(crate) fn preserve_imported_assets(&mut self, assets: &[AssetEntry]) {
+        let changes = imported_changes(&self.assets, assets);
+        fn extend(command: &mut EditorCommand, changes: &HashSet<String>, current: &[AssetEntry]) {
+            match command {
+                EditorCommand::Assets { before, after, .. } => {
+                    for snapshot in [before, after] {
+                        snapshot.assets.retain(|row| !changes.contains(&row.id));
+                        for added in current.iter().filter(|row| changes.contains(&row.id)) {
+                            let position =
+                                current.iter().position(|row| row.id == added.id).unwrap();
+                            let anchor = current[..position].iter().rev().find_map(|row| {
+                                snapshot.assets.iter().position(|old| old.id == row.id)
+                            });
+                            snapshot
+                                .assets
+                                .insert(anchor.map_or(0, |index| index + 1), added.clone());
+                        }
+                    }
+                }
+                EditorCommand::Group { commands, .. } => {
+                    for command in commands {
+                        extend(command, changes, current);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for command in self
+            .history
+            .undo_stack
+            .iter_mut()
+            .chain(&mut self.history.redo_stack)
+            .chain(self.history.scopes.recorded_commands_mut())
+        {
+            extend(command, &changes, assets);
+        }
+        self.install_assets(assets.to_vec());
     }
 
     /// The transactions the history can still undo or redo, with those the

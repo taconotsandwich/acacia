@@ -13,8 +13,8 @@ pub struct AssetFilesystemOperation {
     pub transaction_id: EditorTransactionId,
     pub label: String,
     pub(super) project_dir: PathBuf,
-    pub(super) before_generation_sha256: acacia_asset::Sha256Digest,
-    pub(super) after_generation_sha256: acacia_asset::Sha256Digest,
+    pub(crate) before_generation_sha256: acacia_asset::Sha256Digest,
+    pub(crate) after_generation_sha256: acacia_asset::Sha256Digest,
     pub(super) moves: Vec<AssetFileMove>,
     /// In-place file rewrites snapshotted with their before/after bytes. Used by
     /// `set_asset_field` to journal a material source edit; empty for the

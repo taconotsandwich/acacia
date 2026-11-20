@@ -273,3 +273,35 @@ fn published_selected_asset_id(
         })
         .map(|record| record.action.primary().asset_id())
 }
+
+pub(crate) fn preserve_independent_imports(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    before: &Sha256Digest,
+    generations: &BTreeSet<Sha256Digest>,
+    protected_sources: &BTreeSet<AssetKey>,
+) -> Result<Option<BTreeMap<Sha256Digest, Sha256Digest>>, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let store = ProjectImportStore::open(&project_dir)?;
+    let Some(current) = store.generation_sha256() else {
+        return Ok(None);
+    };
+    if current == before {
+        return Ok(None);
+    }
+    let assets = asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?;
+    if !state.can_preserve_imported_assets(&assets) {
+        return Ok(None);
+    }
+    let rebased = ProjectImportStore::rebase_independent_history(
+        &project_dir,
+        before,
+        current,
+        generations,
+        protected_sources,
+    )?;
+    if rebased.is_some() {
+        state.preserve_imported_assets(&assets);
+    }
+    Ok(rebased)
+}
