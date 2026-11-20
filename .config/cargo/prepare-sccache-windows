@@ -4,7 +4,6 @@ set -euo pipefail
 local_dir=$1
 upstream=$(cygpath -ma "$2")
 source_dir=$(cd "$(dirname "$0")" && pwd)
-test "${CARGO_BUILD_JOBS:-}" = 8
 test -f "$upstream"
 output="$local_dir/sccache-guard"
 mkdir -p "$output"
