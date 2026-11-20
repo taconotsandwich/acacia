@@ -105,11 +105,6 @@ impl Runtime {
         self.definitions.insert(path.to_owned(), handle);
     }
 
-    /// The definition `path` loads, the one the runtime nests under that name.
-    pub(super) fn definition(&self, path: &str) -> Arc<AudioEventDefinition> {
-        self.definitions[path].get().unwrap()
-    }
-
     pub(super) fn tick(&mut self) {
         let clips = &self.clips;
         let definitions = &self.definitions;

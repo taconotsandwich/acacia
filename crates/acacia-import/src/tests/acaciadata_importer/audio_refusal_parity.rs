@@ -4,6 +4,14 @@
 //! here each must fail to import and fail to load. A refusal that lives only in
 //! the editor, or a data type that bakes without its runtime type's validation,
 //! fails here.
+//!
+//! A folder there holds a document whose refusal needs the documents it names,
+//! named after the folder, beside those documents: the assets of one project.
+//! It must fail to import in that project once the others have imported. The
+//! runtime refuses it only at Play, when it starts what it names, so no loader
+//! is held to it.
+
+use std::path::PathBuf;
 
 use acacia_asset::ImporterSettings;
 use acacia_audio::{
@@ -14,11 +22,12 @@ use acacia_core::{Asset, AssetId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use super::audio_project::Project;
 use super::*;
 
 #[test]
 fn import_and_the_runtime_refuse_what_the_audio_editor_refuses() {
-    let fixtures = refused_fixtures();
+    let fixtures = refused_documents();
     assert!(!fixtures.is_empty(), "no refused audio fixtures were found");
     let dir = tempfile::tempdir().unwrap();
     let mut accepted = Vec::new();
@@ -52,19 +61,72 @@ fn import_and_the_runtime_refuse_what_the_audio_editor_refuses() {
     );
 }
 
-/// The fixtures, by file name.
-fn refused_fixtures() -> Vec<(String, String)> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/audio-refused");
-    let mut fixtures = fs::read_dir(&dir)
+#[test]
+fn import_refuses_what_the_audio_editor_refuses_for_the_documents_it_names() {
+    let projects = refused_projects();
+    assert!(!projects.is_empty(), "no refused audio projects were found");
+    let mut accepted = Vec::new();
+    for (name, documents) in &projects {
+        let refused = format!("{name}.acaciadata");
+        assert!(
+            documents.iter().any(|(document, _)| *document == refused),
+            "{name} holds no {refused}"
+        );
+        let mut project = Project::new(
+            documents
+                .iter()
+                .map(|(document, text)| (document.as_str(), text.as_str())),
+        );
+        project.import_all_but(&refused);
+        if project.import(&refused).is_ok() {
+            accepted.push(format!("{name}: imported"));
+        }
+    }
+    assert!(
+        accepted.is_empty(),
+        "documents the audio editor refuses got through:\n{}",
+        accepted.join("\n")
+    );
+}
+
+fn refused_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/audio-refused")
+}
+
+/// The texts of the files of `dir`, by file name.
+fn read_files(dir: &Path) -> Vec<(String, String)> {
+    let mut files = fs::read_dir(dir)
         .unwrap()
-        .map(|entry| {
-            let path = entry.unwrap().path();
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_file())
+        .map(|path| {
             let name = path.file_name().unwrap().to_str().unwrap().to_owned();
             (name, fs::read_to_string(&path).unwrap())
         })
         .collect::<Vec<_>>();
-    fixtures.sort();
-    fixtures
+    files.sort();
+    files
+}
+
+/// The fixtures refused on their own, by file name.
+fn refused_documents() -> Vec<(String, String)> {
+    read_files(&refused_dir())
+}
+
+/// The fixtures refused for the documents they name, by folder name, with the
+/// documents of each.
+fn refused_projects() -> Vec<(String, Vec<(String, String)>)> {
+    let mut projects = fs::read_dir(refused_dir())
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .map(|path| {
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            (name, read_files(&path))
+        })
+        .collect::<Vec<_>>();
+    projects.sort();
+    projects
 }
 
 /// What the runtime loader makes of the document, had it baked unchecked: the

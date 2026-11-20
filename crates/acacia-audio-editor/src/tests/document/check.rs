@@ -2,19 +2,24 @@
 //! refuse. acacia-import's tests hold import and the runtime loader to the same
 //! documents, so a refusal that lives only in the editor fails there, and a
 //! data type checked here without a document there fails here.
+//!
+//! A folder there holds a document refused for the documents it names, which
+//! its checks read from the open project; with none open here, they cannot run.
+//! The rules they run are acacia-audio's, held there to the runtime.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{DOCUMENT_CHECKS, diagnose};
 
-/// Each fixture's file name, data type and text.
+/// Each fixture document's file name, data type and text.
 fn refused_fixtures() -> Vec<(String, String, String)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/audio-refused");
     let mut fixtures = std::fs::read_dir(&dir)
         .unwrap()
-        .map(|entry| {
-            let path = entry.unwrap().path();
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_file())
+        .map(|path| {
             let text = std::fs::read_to_string(&path).unwrap();
             let header = toml::from_str::<toml::Table>(&text).unwrap();
             let data_type = header["type"].as_str().unwrap().to_owned();

@@ -85,6 +85,7 @@ pub use parameters::{
     AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET,
 };
 pub use playlist::{MusicPlaylist, PlaylistItem};
+pub use reference::MAX_EVENT_NESTING;
 pub use sequence::{SequenceMode, SequenceSettings};
 pub use snapshot::{
     ActiveSnapshot, AudioSnapshotLoader, BlendedMix, BusVolumeMix, EffectParamMix, SnapshotData,

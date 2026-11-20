@@ -134,7 +134,7 @@ pub(super) fn field_error(
 
 /// `analysis` with `references` resolved and recorded as dependencies. A
 /// reference that names no asset fails on its field.
-fn resolve_references(
+pub(super) fn resolve_references(
     request: &ImportAnalyzeRequest,
     analysis: ImportAnalysis,
     references: Vec<FieldReference>,

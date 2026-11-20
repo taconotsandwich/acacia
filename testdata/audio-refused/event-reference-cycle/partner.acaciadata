@@ -1,0 +1,12 @@
+type = "acacia.audio.audioevent"
+name = "partner"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "multi"
+selection = "random"
+clips = []
+events = ["project://assets/event-reference-cycle.acaciadata"]

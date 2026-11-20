@@ -1,0 +1,10 @@
+type = "acacia.audio.audioevent"
+name = "level-07"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "nested"
+event = "project://assets/level-08.acaciadata"

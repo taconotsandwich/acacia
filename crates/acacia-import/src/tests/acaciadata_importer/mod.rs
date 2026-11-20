@@ -568,4 +568,8 @@ mod audio_children;
 #[path = "audio.rs"]
 mod audio_documents;
 #[cfg(feature = "acacia-audio")]
+mod audio_nesting;
+#[cfg(feature = "acacia-audio")]
+mod audio_project;
+#[cfg(feature = "acacia-audio")]
 mod audio_refusal_parity;

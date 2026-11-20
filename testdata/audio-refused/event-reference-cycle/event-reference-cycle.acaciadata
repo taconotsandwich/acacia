@@ -1,0 +1,10 @@
+type = "acacia.audio.audioevent"
+name = "ambience"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "nested"
+event = "project://assets/partner.acaciadata"

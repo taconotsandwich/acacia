@@ -1,0 +1,10 @@
+type = "acacia.audio.audioevent"
+name = "event-nesting-past-sixteen"
+bus = "Master"
+priority = 128
+max_instances = 4
+stealing = "none"
+
+[instrument]
+type = "nested"
+event = "project://assets/level-02.acaciadata"

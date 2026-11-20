@@ -6,6 +6,8 @@ mod blend;
 mod dialogue;
 #[path = "container/nesting.rs"]
 mod nesting;
+#[path = "container/nesting_rule.rs"]
+mod nesting_rule;
 #[path = "container/sequence.rs"]
 mod sequence;
 #[path = "container/switch.rs"]

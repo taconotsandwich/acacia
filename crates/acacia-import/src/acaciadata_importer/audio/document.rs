@@ -1,11 +1,15 @@
 //! Parses, validates, and bakes an audio document with its runtime type, so
 //! authored sources and the binary loaders share one schema.
 
+use std::fs;
 use std::marker::PhantomData;
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
+use acacia_asset::{
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
+};
 use acacia_audio::{
     AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
     AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, MidiSamplerDocument, SnapshotData,
@@ -15,7 +19,10 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use toml::de::{DeTable, DeValue};
 
-use super::super::registry::{FieldReference, TypedDataImporter, field_error, resolved_reference};
+use super::super::registry::{
+    FieldReference, TypedDataImporter, field_error, import_analysis, resolve_references,
+    resolved_reference,
+};
 use super::super::source::AcaciaDataSource;
 use super::super::typed::write_typed_acaciadata;
 
@@ -36,6 +43,16 @@ pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
 trait AudioDocument: Asset + Serialize + DeserializeOwned {
     fn check(&self) -> Result<(), AudioError>;
 
+    /// Check what it nests by the rule the runtime starts events by. `own` is
+    /// its key, and `load` reads the event a reference names, with its key.
+    fn check_nesting(
+        &self,
+        _own: &str,
+        _load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
+    ) -> Result<(), AudioError> {
+        Ok(())
+    }
+
     /// Check it against the events it starts, as they imported. `load` finds
     /// the event a reference names.
     fn check_started(
@@ -54,6 +71,14 @@ trait AudioDocument: Asset + Serialize + DeserializeOwned {
 impl AudioDocument for AudioEventDefinition {
     fn check(&self) -> Result<(), AudioError> {
         self.validate()
+    }
+
+    fn check_nesting(
+        &self,
+        own: &str,
+        load: impl FnMut(&str) -> Option<(String, AudioEventDefinition)>,
+    ) -> Result<(), AudioError> {
+        self.validate_nesting(own, load)
     }
 
     fn check_started(
@@ -140,12 +165,34 @@ impl<T: AudioDocument> TypedDataImporter for DocumentImporter<T> {
         source: AcaciaDataSource<'_>,
     ) -> Result<Vec<FieldReference>, AssetRegistryError> {
         let mut document = read_document::<T>(&source)?;
-        let fields = named_references(source.text());
-        Ok(document
-            .references_mut()
-            .into_iter()
-            .map(|reference| FieldReference::new(field_of(&fields, reference), reference.as_str()))
-            .collect())
+        Ok(field_references(&mut document, source.text()))
+    }
+
+    /// Its references as dependencies, held to the nesting rule. The sources
+    /// of the events it nests are what the rule reads, so they are inputs: an
+    /// edit to any of them imports it again.
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        source: AcaciaDataSource<'_>,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let mut document = read_document::<T>(&source)?;
+        let analysis = resolve_references(
+            request,
+            import_analysis(&self.action())?,
+            field_references(&mut document, source.text()),
+        )?;
+        let mut nested = Vec::new();
+        document
+            .check_nesting(&request.source_key().to_string(), |reference| {
+                let (key, path, event) = project_event(request, reference)?;
+                nested.push(path);
+                Some((key, event))
+            })
+            .map_err(|error| validation_error(source.path(), error))?;
+        nested.sort();
+        nested.dedup();
+        Ok(analysis.with_source_inputs(nested)?)
     }
 
     fn execute(
@@ -178,6 +225,43 @@ fn read_document<T: AudioDocument>(source: &AcaciaDataSource<'_>) -> Result<T, A
         .check()
         .map_err(|error| validation_error(source.path(), error))?;
     Ok(document)
+}
+
+/// Each asset reference of `document`, with the source field that names it.
+fn field_references<T: AudioDocument>(document: &mut T, text: &str) -> Vec<FieldReference> {
+    let fields = named_references(text);
+    document
+        .references_mut()
+        .into_iter()
+        .map(|reference| FieldReference::new(field_of(&fields, reference), reference.as_str()))
+        .collect()
+}
+
+/// The event document of the project `reference` names, as its source stands:
+/// the key that identifies it however it is named, its path, and the event.
+/// Anything else, or a source that does not read as an event, nests nothing
+/// here and is its own import's to judge.
+fn project_event(
+    request: &ImportAnalyzeRequest,
+    reference: &str,
+) -> Option<(String, PathBuf, AudioEventDefinition)> {
+    let id = request.resolve_asset_reference(reference)?;
+    let key = request
+        .asset_ids_by_key()
+        .iter()
+        .find_map(|(key, known)| (*known == id).then_some(key))?;
+    if key.scheme() != "project" || key.fragment().is_some() {
+        return None;
+    }
+    let path =
+        Path::new(request.asset_root()).join(key.path_without_scheme().strip_prefix("assets/")?);
+    let text = fs::read_to_string(&path).ok()?;
+    let source = AcaciaDataSource::parse(path.to_str()?, &text).ok()?;
+    if source.type_name().ok()? != AudioEventDefinition::TYPE_NAME {
+        return None;
+    }
+    let event = source.deserialize().ok()?;
+    Some((key.to_string(), path, event))
 }
 
 /// The event `reference` names, as it imported. One not imported yet, or that

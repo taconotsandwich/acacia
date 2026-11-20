@@ -1,16 +1,15 @@
-//! The instruments that hold no voices, what plays nothing without an answer,
-//! and the references a save refuses because the runtime would.
+//! The instruments that hold no voices, and what plays nothing without an
+//! answer. The nesting a save refuses is acacia-audio's rule, held there to
+//! the runtime.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use acacia_audio::event::{ChildOptions, SwitchCase, SwitchContainer};
 use acacia_audio::{
-    AudioConfig, AudioEventDefinition, EventCommand, EventLayer, Fade, FadeShape, Instrument,
-    SelectionMode, TimelineAction,
+    AudioConfig, AudioEventDefinition, EventCommand, Fade, FadeShape, Instrument, TimelineAction,
 };
 
 use super::super::instrument_edit::{
@@ -18,12 +17,9 @@ use super::super::instrument_edit::{
     apply_click, apply_text, dependency_rows, instrument_kind,
 };
 use super::super::programmer::{Audition, AuditionPlan, AuditionState, AuditionWorker};
-use super::super::references::{reference_problem, started_references};
 use super::super::variants::*;
-use super::{EVENT, Runtime, SEED, authored, parse, wav};
+use super::{EVENT, authored, parse, wav};
 use crate::preview::PreviewOutput;
-
-const CYCLE: &str = "event reference cycle";
 
 fn with(instrument: Instrument) -> AudioEventDefinition {
     let mut event = parse(EVENT);
@@ -247,224 +243,6 @@ fn dependencies_name_nested_events_command_targets_and_snapshots() {
         },
     });
     assert_eq!(dependency_rows(&global, known), "");
-}
-
-/// What the walk finds in a project of `project` and the document at `own`.
-fn walk(
-    own: &str,
-    event: &AudioEventDefinition,
-    project: &[(&str, AudioEventDefinition)],
-) -> Option<String> {
-    let mut documents: HashMap<&str, &AudioEventDefinition> =
-        project.iter().map(|(path, event)| (*path, event)).collect();
-    documents.insert(own, event);
-    reference_problem(own, event, &|reference: &str| {
-        documents
-            .get(reference)
-            .map(|event| (reference.to_owned(), AudioEventDefinition::clone(event)))
-    })
-}
-
-#[test]
-fn an_event_that_nests_itself_is_refused_as_the_runtime_refuses_it() {
-    let own = nested("a");
-    let problem = walk("a", &own, &[]);
-    assert_eq!(
-        problem.as_deref(),
-        Some("event reference cycle: a starts a")
-    );
-
-    let mut runtime = Runtime::new(SEED);
-    runtime.event("a", own);
-    let definition = runtime.definition("a");
-    let id = runtime.start(&definition);
-    runtime.tick();
-    let error = runtime
-        .events
-        .instance(id)
-        .unwrap()
-        .error()
-        .unwrap()
-        .to_owned();
-    assert!(error.contains(CYCLE), "{error}");
-}
-
-#[test]
-fn an_event_that_comes_back_through_another_is_refused_as_the_runtime_refuses_it() {
-    let (a, b) = (nested("b"), nested("a"));
-    let problem = walk("a", &a, &[("b", b.clone())]);
-    assert_eq!(
-        problem.as_deref(),
-        Some("event reference cycle: a starts b starts a")
-    );
-
-    let mut runtime = Runtime::new(SEED);
-    runtime.event("a", a);
-    runtime.event("b", b);
-    let definition = runtime.definition("a");
-    let id = runtime.start(&definition);
-    for _ in 0..8 {
-        runtime.tick();
-    }
-    let error = runtime
-        .events
-        .instance(id)
-        .unwrap()
-        .error()
-        .unwrap()
-        .to_owned();
-    assert!(error.contains(CYCLE), "{error}");
-}
-
-#[test]
-fn every_way_of_starting_an_event_counts_toward_a_cycle() {
-    let layered = with(Instrument::Layered {
-        layers: vec![EventLayer {
-            event: Some("a".to_owned()),
-            ..EventLayer::default()
-        }],
-    });
-    let multi = with(Instrument::Multi {
-        clips: Vec::new(),
-        selection: SelectionMode::Random,
-        events: vec!["a".to_owned()],
-        sequence: None,
-    });
-    let command = with(Instrument::Command {
-        command: EventCommand::StartEvent {
-            event: "a".to_owned(),
-            parameters: BTreeMap::new(),
-        },
-    });
-    let switch = |cases: Vec<SwitchCase>, default_event: Option<String>| {
-        with(Instrument::Switch(SwitchContainer {
-            parameter: "surface".to_owned(),
-            cases,
-            default_event,
-            crossfade: Fade::NONE,
-            child: ChildOptions::default(),
-        }))
-    };
-    let case = switch(
-        vec![SwitchCase {
-            label: "grass".to_owned(),
-            event: "a".to_owned(),
-        }],
-        None,
-    );
-    let default = switch(Vec::new(), Some("a".to_owned()));
-    let mut acted = parse(EVENT);
-    acted.timeline.actions.push(TimelineAction {
-        position_seconds: 1.0,
-        command: EventCommand::StartEvent {
-            event: "a".to_owned(),
-            parameters: BTreeMap::new(),
-        },
-    });
-    for event in [nested("a"), layered, multi, command, case, default, acted] {
-        let problem = walk("a", &event, &[]);
-        assert!(
-            problem.as_deref().is_some_and(|text| text.contains(CYCLE)),
-            "{:?} starts itself",
-            event.instrument
-        );
-    }
-}
-
-#[test]
-fn stopping_or_setting_an_event_starts_nothing() {
-    for command in [
-        EventCommand::StopEvent {
-            event: "a".to_owned(),
-            fade: Fade::NONE,
-        },
-        EventCommand::SetParameter {
-            event: "a".to_owned(),
-            parameter: "gain".to_owned(),
-            value: 1.0,
-        },
-    ] {
-        let as_instrument = with(Instrument::Command {
-            command: command.clone(),
-        });
-        assert_eq!(started_references(&as_instrument), Vec::<String>::new());
-        assert_eq!(walk("a", &as_instrument, &[]), None);
-
-        let mut as_action = parse(EVENT);
-        as_action.timeline.actions.push(TimelineAction {
-            position_seconds: 1.0,
-            command,
-        });
-        assert_eq!(walk("a", &as_action, &[]), None);
-    }
-}
-
-#[test]
-fn a_transition_back_to_its_own_event_is_no_cycle() {
-    let text = format!(
-        "{EVENT}\n[[timeline.transitions]]\nname = \"again\"\n\n[timeline.transitions.destination]\ntype = \"event\"\nevent = \"a\"\n"
-    );
-    let event = parse(&text);
-    assert_eq!(event.asset_references().collect::<Vec<_>>(), ["one", "a"]);
-    assert_eq!(walk("a", &event, &[]), None);
-}
-
-#[test]
-fn an_event_two_others_share_is_no_cycle() {
-    let top = with(Instrument::Multi {
-        clips: Vec::new(),
-        selection: SelectionMode::Random,
-        events: vec!["b".to_owned(), "c".to_owned()],
-        sequence: None,
-    });
-    let project = [("b", nested("d")), ("c", nested("d")), ("d", parse(EVENT))];
-    assert_eq!(walk("a", &top, &project), None);
-}
-
-/// `levels` events, each nesting the next, the last with a clip of its own.
-fn chain(levels: usize) -> Vec<(String, AudioEventDefinition)> {
-    (0..levels)
-        .map(|level| {
-            let event = if level + 1 == levels {
-                parse(EVENT)
-            } else {
-                nested(&format!("e{}", level + 1))
-            };
-            (format!("e{level}"), event)
-        })
-        .collect()
-}
-
-/// Whether the runtime reaches the clip at the bottom of `levels` levels.
-fn plays(levels: usize) -> bool {
-    let mut runtime = Runtime::new(SEED);
-    runtime.clip("one", 4);
-    for (path, event) in chain(levels) {
-        runtime.event(&path, event);
-    }
-    let definition = runtime.definition("e0");
-    runtime.start(&definition);
-    for _ in 0..levels * 2 {
-        runtime.tick();
-    }
-    !runtime.voices().is_empty()
-}
-
-fn refused(levels: usize) -> bool {
-    let events = chain(levels);
-    let project: Vec<(&str, AudioEventDefinition)> = events
-        .iter()
-        .map(|(path, event)| (path.as_str(), event.clone()))
-        .collect();
-    walk("e0", &events[0].1, &project).is_some()
-}
-
-#[test]
-fn the_deepest_nesting_saved_is_the_deepest_the_runtime_plays() {
-    assert!(plays(16));
-    assert!(!refused(16));
-    assert!(!plays(17));
-    assert!(refused(17));
 }
 
 fn programmer() -> AudioEventDefinition {
