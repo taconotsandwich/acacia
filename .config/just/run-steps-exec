@@ -34,6 +34,7 @@ size() {
 # to 12 columns: `cargo run` prints Running before the program's own lines.
 last_line() {
     tail -c +"$(($1 + 1))" "$log" | awk '
+        { sub(/\r$/, "") }
         /^error: recipe `[^`]*` failed/ { next }
         match($0, /^ +[A-Z][a-z]+ /) && RLENGTH == 13 { next }
         NF { line = $0 }
@@ -51,7 +52,7 @@ test_counts() {
             sub(/^[^0-9]*/, "", text)
             return text + 0
         }
-        { gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
+        { sub(/\r$/, ""); gsub(/\033\[[0-9;]*[A-Za-z]/, "") }
         kind == "libtest" && /^test result: / {
             for (i = 2; i <= NF; i++) if ($i == "passed;" || $i == "failed;") total += $(i - 1)
         }
@@ -441,7 +442,7 @@ free() {
         status=$?
         lister=
         [ "$status" = 0 ] || printf 'exit %s\n' "$status" >>"$log"
-        jq -R -r 'fromjson? | select(.reason == "compiler-artifact" and .profile.test) | .filenames[]' \
+        jq --binary -R -r 'fromjson? | select(.reason == "compiler-artifact" and .profile.test) | .filenames[]' \
             "$tmp/list-$i.json" >>"$found"
     done
     sort -u "$found" >"$found.sorted"
@@ -555,7 +556,7 @@ passed=0 failed=0 timed_out=0 unavailable=0 failing=0
 running=0 begun=0 stopping= forwarded= busy=' ' exclusive_running=0
 steps=steps
 [ "$count" != 1 ] || steps=step
-tier_label=$(jq -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
+tier_label=$(jq --binary -r "$jq_defs"' tiers_label' <<<"$tiers") || die "cannot read the tiers"
 mkfifo "$tmp/done" && exec 3<>"$tmp/done" || die "cannot create the fifo in $tmp"
 mkdir "$tmp/probes" || die "cannot create the probe folder in $tmp"
 # Each build group's steps, the steps of it not yet ended, the resources its

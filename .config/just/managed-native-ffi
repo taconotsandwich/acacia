@@ -44,7 +44,7 @@ stage() {
     shift
     env -u CARGO_BUILD_TARGET cargo build --locked "$@" --lib \
         --message-format=json-render-diagnostics >"$messages" || status=$?
-    jq -R -j '(try fromjson catch null) as $message
+    jq --binary -R -j '(try fromjson catch null) as $message
         | if ($message | type) == "object" then
             if $message.reason == "compiler-message" then $message.message.rendered // "" else "" end
           elif test("^\\s*$") then ""
@@ -53,13 +53,13 @@ stage() {
         echo "managed-native-ffi: $target build failed with exit status $status" >&2
         exit 1
     fi
-    finished=$(jq -R -r '(try fromjson catch null)
+    finished=$(jq --binary -R -r '(try fromjson catch null)
         | select(type == "object" and .reason == "build-finished") | .success' "$messages")
     if [ "$finished" != true ]; then
         echo "managed-native-ffi: $target build did not report exactly one successful build-finished message" >&2
         exit 1
     fi
-    built=$(jq -R -r --arg target "$target" --arg extension ".$extension" '(try fromjson catch null)
+    built=$(jq --binary -R -r --arg target "$target" --arg extension ".$extension" '(try fromjson catch null)
         | select(type == "object" and .reason == "compiler-artifact"
             and .target.name == $target and any(.target.kind[]?; . == "cdylib")
             and .profile.test == false)

@@ -382,7 +382,7 @@ tiers='[]'
 case "$mode" in
 check | plan)
     while [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; do
-        tiers=$(jq -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$tiers") || die "cannot read the tiers"
+        tiers=$(jq --binary -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$tiers") || die "cannot read the tiers"
         shift
     done
     [ "$tiers" != '[]' ] || usage
@@ -400,10 +400,10 @@ json=0
 log_dir=
 timeout=
 add_filter() {
-    only=$(jq -c --arg filter "$1" '. + [$filter]' <<<"$only") || die "cannot read the step filters"
+    only=$(jq --binary -c --arg filter "$1" '. + [$filter]' <<<"$only") || die "cannot read the step filters"
 }
 add_skip() {
-    skip=$(jq -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$skip") ||
+    skip=$(jq --binary -c --arg tier "$1" 'if any(.[]; . == $tier) then . else . + [$tier] end' <<<"$skip") ||
         die "cannot read the skipped tiers"
 }
 while [ $# -gt 0 ]; do
@@ -472,53 +472,53 @@ trap cleanup EXIT
 # recipe's steps in its place and each groups recipe's build groups on them.
 just --justfile "$justfile" --dump --dump-format json >"$tmp/dump.json" || die "cannot read $justfile"
 just --justfile "$justfile" --summary --unsorted >"$tmp/summary.txt" || die "cannot list the recipes of $justfile"
-generators=$(jq -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | generators($dump; $summary)' \
+generators=$(jq --binary -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | generators($dump; $summary)' \
     "$tmp/dump.json") || die "cannot read the rows and groups recipes of $justfile"
 : >"$tmp/rows.jsonl"
 for generator in $generators; do
     just --justfile "$justfile" "$generator" >"$tmp/generator.txt" || die "recipe \`$generator\` failed"
-    jq -R -c --arg recipe "$generator" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/generator.txt" \
+    jq --binary -R -c --arg recipe "$generator" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/generator.txt" \
         >>"$tmp/rows.jsonl" || die "cannot read the output of recipe \`$generator\`"
 done
-jq -n --slurpfile dump "$tmp/dump.json" --rawfile summary "$tmp/summary.txt" --slurpfile rows "$tmp/rows.jsonl" \
+jq --binary -n --slurpfile dump "$tmp/dump.json" --rawfile summary "$tmp/summary.txt" --slurpfile rows "$tmp/rows.jsonl" \
     "$jq_defs"' catalog($dump[0]; $summary; $rows)' >"$tmp/catalog.json" || die "cannot build the step catalog"
-if ! jq -e '.errors == []' "$tmp/catalog.json" >/dev/null; then
-    jq -r '.errors[] | "run-steps: \(.)"' "$tmp/catalog.json" >&2
+if ! jq --binary -e '.errors == []' "$tmp/catalog.json" >/dev/null; then
+    jq --binary -r '.errors[] | "run-steps: \(.)"' "$tmp/catalog.json" >&2
     exit 2
 fi
 
 if [ "$mode" = tiers ]; then
-    jq -r "$jq_defs"' .steps | tier_counts' "$tmp/catalog.json"
+    jq --binary -r "$jq_defs"' .steps | tier_counts' "$tmp/catalog.json"
     exit 0
 fi
 
 holds=
-for gate in $(jq -nr "$jq_defs"' gates[]'); do
+for gate in $(jq --binary -nr "$jq_defs"' gates[]'); do
     gate_holds "$gate" && holds="$holds $gate"
 done
-jq -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
+jq --binary -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
     --arg holds "$holds" --arg here "$host_os $host_arch" \
     "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; [$holds | splits(" ") | select(. != "")]; $here)' \
     >"$tmp/selection.json" || die "cannot select steps"
-error=$(jq -r '.error // empty' "$tmp/selection.json")
+error=$(jq --binary -r '.error // empty' "$tmp/selection.json")
 [ -z "$error" ] || die "$error"
 
 if [ "$mode" = plan ]; then
     if [ "$json" = 1 ]; then
-        jq --argjson tiers "$tiers" --argjson only "$only" '{tiers: $tiers, only: $only, steps, left_out}' \
+        jq --binary --argjson tiers "$tiers" --argjson only "$only" '{tiers: $tiers, only: $only, steps, left_out}' \
             "$tmp/selection.json"
     else
-        jq -r --argjson tiers "$tiers" "$jq_defs"' plan_text($tiers)' "$tmp/selection.json"
+        jq --binary -r --argjson tiers "$tiers" "$jq_defs"' plan_text($tiers)' "$tmp/selection.json"
     fi
     exit 0
 fi
 
-jq -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" \
+jq --binary -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" \
     "$jq_defs"' .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)
       | bash_arrays($justfile; $root)' \
     "$tmp/selection.json" >"$tmp/steps.sh" || die "cannot read the selected steps"
 . "$tmp/steps.sh"
-left_out=$(jq '.left_out | length' "$tmp/selection.json") || die "cannot read the selected steps"
+left_out=$(jq --binary '.left_out | length' "$tmp/selection.json") || die "cannot read the selected steps"
 
 if [ -z "$log_dir" ]; then
     log_dir=$root/target/acacia-dev/run-steps/$(date +%Y%m%d-%H%M%S)-$$
