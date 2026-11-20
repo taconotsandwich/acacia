@@ -1,25 +1,4 @@
 #[test]
-#[ignore = "requires a live Linux KDE graphical session"]
-fn linux_ui_preflight() {
-    if let Some(message) = linux_kde_session_unavailable() {
-        panic!("{message}");
-    }
-    for program in [
-        "dbus-run-session",
-        "gdbus",
-        "busctl",
-        "spectacle",
-        "import",
-        "xdotool",
-    ] {
-        assert!(
-            program_exists(program),
-            "missing Linux UI validation helper on PATH: {program}"
-        );
-    }
-}
-
-#[test]
 #[ignore = "requires a logged-in macOS GUI session"]
 fn mac_ui_preflight() {
     if let Some(message) = macos_gui_session_unavailable() {

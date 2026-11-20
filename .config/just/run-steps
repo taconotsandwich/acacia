@@ -23,7 +23,8 @@
 # gates say where it runs, and every one must hold: any, per-host (both hold
 # everywhere; a per-host step's result depends on the host), dev-only-host and
 # web (macos-aarch64 or linux-x86_64), no-std (macOS or Linux), net
-# (linux-x86_64, for steps that drive a container engine), macos,
+# (linux-x86_64, for steps that drive a container engine), ui
+# (linux-x86_64, for packaged-bundle desktop tests), macos,
 # macos-aarch64, linux, linux-aarch64, linux-x86_64, windows, android
 # (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is set) or ios (macOS). Its
 # [group("<tier>")] attributes are its tiers and its doc comment is its name.
@@ -62,7 +63,7 @@
 set -uo pipefail
 
 IFS= read -r -d '' jq_defs <<'JQ' || true
-def gates: ["any", "per-host", "dev-only-host", "web", "no-std", "net", "macos", "macos-aarch64", "linux",
+def gates: ["any", "per-host", "dev-only-host", "web", "no-std", "net", "ui", "macos", "macos-aarch64", "linux",
   "linux-aarch64", "linux-x86_64", "windows", "android", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
 def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
@@ -369,7 +370,7 @@ gate_holds() {
     dev-only-host) gate_holds macos-aarch64 || gate_holds linux-x86_64 ;;
     web) gate_holds dev-only-host ;;
     no-std) gate_holds macos || gate_holds linux ;;
-    net) gate_holds linux-x86_64 ;;
+    net|ui) gate_holds linux-x86_64 ;;
     windows) case "$host_os" in MINGW* | MSYS* | CYGWIN*) ;; *) return 1 ;; esac ;;
     android) [ -n "${ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID-}" ] ;;
     *) return 1 ;;

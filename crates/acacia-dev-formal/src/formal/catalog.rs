@@ -98,10 +98,6 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "UI document contracts",
     },
     DomainDefinition {
-        id: "ui-linux",
-        subject: "Linux graphical-session contracts",
-    },
-    DomainDefinition {
         id: "ui-mac",
         subject: "macOS graphical-session contracts",
     },

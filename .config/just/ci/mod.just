@@ -37,3 +37,5 @@ import "tests.just"
 import "catalog-tests.just"
 import "state-tests.just"
 import "acceptance.just"
+
+import "ui.just"

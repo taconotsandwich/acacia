@@ -60,6 +60,32 @@ _test-evidence:
     fixture_result worker
     ci collect worker >/dev/null
     check jq -e '.outcome=="passed"' "$directory/retained.json"
+    fixture artifact-handoff
+    mkdir "$temporary/products" "$temporary/control"
+    printf 'built bundle input\n' >"$temporary/products/product"
+    artifact=$(ci _artifacts "$temporary/products" "$directory/results/attempt/artifacts.tar" 65536 '["product"]')
+    atomic "$directory/results/attempt/result.json" jq --argjson artifact "$artifact" '.artifacts=$artifact' "$directory/results/attempt/result.json"
+    ci collect worker >/dev/null
+    jq -n '{reference:("worker@sha256:"+("a"*64)),kde:{reference:("kde@sha256:"+("b"*64))}}' >"$CI_STATE/worker-image.json"
+    captured=$(ci _capture --tier ui --artifacts-from worker)
+    input=$CI_STATE/runs/$(jq -r .id <<<"$captured")/input
+    check jq -e '.image == ("kde@sha256:"+("b"*64)) and .artifacts_from.run=="worker" and .command[-1]=="_ui-test"' <<<"$captured"
+    check cmp "$CI_RECIPES/../../../containers/kde/session" "$input/bootstrap"
+    check jq -e '.spec.template.spec.volumes | all(.hostPath.path // "" | startswith("/acacia-ci/caches/") | not)' <<<"$(ci _job "$(jq -r .id <<<"$captured")")"
+    spec=$captured; output_control=$temporary/control
+    extract_artifacts "$input" "$temporary/consumed"
+    check cmp "$temporary/products/product" "$temporary/consumed/product"
+    if ci _capture --tier ui --artifacts-from worker --snapshot-of foreign >"$temporary/error" 2>&1; then die 'foreign snapshot was accepted'; fi
+    printf changed >>"$directory/results/attempt/artifacts.tar"
+    extract_artifacts "$input" "$temporary/consumed-again"
+    check cmp "$temporary/products/product" "$temporary/consumed-again/product"
+    if ci _capture --tier ui --artifacts-from worker >"$temporary/error" 2>&1; then die 'changed producer archive was accepted'; fi
+    check cmp "$temporary/products/product" "$temporary/consumed/product"
+    atomic "$directory/retained.json" jq '.outcome="failed"' "$directory/retained.json"
+    if ci _capture --tier ui --artifacts-from worker >"$temporary/error" 2>&1; then die 'failed producer was accepted'; fi
+    tar -cf "$input/artifacts.tar" --transform 's,^product,../escape,' -C "$temporary/products" product
+    spec=$(jq --arg hash "$(digest "$input/artifacts.tar")" '.artifacts_from.sha256=$hash' <<<"$captured")
+    if (extract_artifacts "$input" "$temporary/unsafe") >"$temporary/error" 2>&1; then die 'artifact traversal was accepted'; fi
     fixture controller-in-progress
     mkdir "$directory/results/controller"
     mkfifo "$directory/results/controller/pending"

@@ -78,6 +78,7 @@ const HOSTS: &[&str] = &[
     "web",
     "no-std",
     "net",
+    "ui",
     "macos",
     "macos-aarch64",
     "linux",

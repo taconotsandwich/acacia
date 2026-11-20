@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export ACACIA_CI_RECIPES="${ACACIA_INPUT:-/input}/recipes"
+case ${1:-} in
+    _worker|_worker-attempt|_capture-output|_artifacts|_ui-test) recipe=$1; shift ;;
+    *) printf 'unknown worker recipe\n' >&2; exit 2 ;;
+esac
+exec bash "$ACACIA_CI_RECIPES/runtime/$recipe" "$@"

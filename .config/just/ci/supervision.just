@@ -24,7 +24,7 @@ _worker:
     }
     trap cleanup EXIT
     trap 'interrupted=true; [[ -z $supervisor ]] || kill -TERM -- "-$supervisor" 2>/dev/null || true' TERM INT
-    setsid timeout --kill-after=2 "$deadline" just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _worker-attempt &
+    setsid timeout --kill-after=2 "$deadline" bash "$CI_RECIPES/worker-runtime" _worker-attempt &
     supervisor=$!
     code=0
     wait "$supervisor" || code=$?

@@ -1,5 +1,5 @@
 # Options: --source commit|worktree, --revision REF, --root PATH, --image DIGEST,
-# --backend kubernetes|container, --tier NAME, --only FILTER, --artifact PATH,
+# --backend kubernetes|container, --tier NAME, --only FILTER, --artifact PATH, --artifacts-from RUN,
 # --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --deadline SECONDS,
 # --submission-deadline SECONDS, --iterations N, --cache-prefix PREFIX, --command ARGV...
 # --cpus, --memory-mib and --disk-mib default to the worker size saved by up.
@@ -41,11 +41,10 @@ _capture *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
-    root=$PWD; mode=commit; revision=HEAD; snapshot_of=
+    root=$PWD; mode=commit; revision=HEAD; snapshot_of=; artifacts_from=
     spec=$(jq -c '{schema:1,backend:"kubernetes",cpus:.worker_cpus,memory_mib:.worker_memory_mib,disk_mib:.worker_disk_mib,output_mib:64,deadline:1800,iterations:1,
         cache_prefix:"acacia-ci",tiers:[],skip_tiers:[],only:[],artifacts:[],command:null}' <<<"$CI_CONFIG")
     image=
-    [[ ! -f $CI_STATE/worker-image.json ]] || image=$(jq -r .reference "$CI_STATE/worker-image.json")
     name=$(identity)
     while (($#)); do
         case $1 in
@@ -53,6 +52,7 @@ _capture *args:
             --source) mode=${2:?}; shift 2 ;;
             --revision) revision=${2:?}; shift 2 ;;
             --image) image=${2:?}; shift 2 ;;
+            --artifacts-from) artifacts_from=${2:?}; shift 2 ;;
             --name) name=${2:?}; shift 2 ;;
             # Another run of the same submission, whose snapshot this one shares.
             --snapshot-of) snapshot_of=${2:?}; shift 2 ;;
@@ -68,6 +68,26 @@ _capture *args:
             *) die "unknown submit option: $1" ;;
         esac
     done
+    if [[ -z $image ]]; then
+        variant=reference
+        if jq -e --argjson defaults "$CI_DEFAULT_TIERS" '.command == null and
+            ((if .tiers == [] then $defaults else .tiers end) | index("ui") != null)' <<<"$spec" >/dev/null; then
+            variant=kde.reference
+        fi
+        [[ -f $CI_STATE/worker-image.json ]] || die "publish worker images with just ci image first"
+        image=$(jq -er ".$variant" "$CI_STATE/worker-image.json") || die "publish the $variant worker image with just ci image first"
+    fi
+    ui=false
+    if jq -e '.tiers | index("ui") != null' <<<"$spec" >/dev/null; then
+        jq -e '.tiers == ["ui"] and .command == null and .only == [] and .skip_tiers == []' <<<"$spec" >/dev/null || die "UI requires its own unfiltered artifact run"
+        [[ -n $artifacts_from ]] || die "UI requires --artifacts-from a retained build run"
+        ui=true
+        spec=$(jq '.command=["bash","/input/recipes/worker-runtime","_ui-test"]' <<<"$spec")
+    fi
+    if [[ -n $artifacts_from ]]; then
+        [[ -z $snapshot_of || $snapshot_of == "$artifacts_from" ]] || die "artifacts and source must share a producer"
+        snapshot_of=$artifacts_from
+    fi
     image_check "$image"; name_check "$name"
     [[ $mode == commit || $mode == worktree ]] || die "source must be commit or worktree"
     jq -e --argjson config "$CI_CONFIG" '.backend == "kubernetes" or .backend == "container"' <<<"$spec" >/dev/null || die "unknown backend"
@@ -90,8 +110,24 @@ _capture *args:
     fi
     spec=$(jq --arg id "$name" --arg image "$image" --argjson source "$source" --argjson defaults "$CI_DEFAULT_TIERS" \
         '. + {id:$id, image:$image, source:$source} | if .tiers == [] then .tiers=$defaults else . end' <<<"$spec")
+    source "$CI_RECIPES/inputs.sh"
+    if [[ -n $artifacts_from ]]; then
+        handoff=$(freeze_artifacts "$artifacts_from" "$directory/input")
+        jq -e --argjson source "$source" '.source == $source' <<<"$handoff" >/dev/null || die "artifact source differs from snapshot"
+        spec=$(jq --argjson handoff "$handoff" '.artifacts_from=$handoff' <<<"$spec")
+    fi
     cp -a "$CI_RECIPES" "$directory/input/recipes"
-    cp "$CI_RECIPES/../../../containers/fedora/worker" "$directory/input/bootstrap"
+    # Export the canonical Bash bodies, so runtime images need no build runner.
+    just --justfile "$CI_RECIPES/mod.just" --dump --dump-format json >"$directory/recipes.json"
+    mkdir "$directory/input/recipes/runtime"
+    for recipe in _worker _worker-attempt _capture-output _artifacts _ui-test; do
+        jq -er --arg name "$recipe" '.recipes[$name] | select(.shebang) | .body | map(join("")) | join("\n")' \
+            "$directory/recipes.json" >"$directory/input/recipes/runtime/$recipe"
+    done
+    rm "$directory/recipes.json"
+    bootstrap=containers/fedora/worker
+    if $ui; then bootstrap=containers/kde/session; fi
+    cp "$CI_RECIPES/../../../$bootstrap" "$directory/input/bootstrap"
     printf '%s\n' "$spec" | atomic "$directory/input/spec.json"
     source "$CI_RECIPES/inputs.sh"
     seal_input "$directory/input"

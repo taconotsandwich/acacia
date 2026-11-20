@@ -25,6 +25,8 @@ _test-catalog:
       all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and
       all($steps[] | select(.metadata.id and in_tier("macos")); list("host") - ["macos","macos-aarch64"] == []) and
       all($steps[] | select(list("host") | any(IN("macos","macos-aarch64"))); in_tier("macos")) and
+      all($steps[] | select(.metadata.id and in_tier("ui")); list("host") == ["ui"]) and
+      all($steps[] | select(list("host") | index("ui")); in_tier("ui")) and
       all($steps[] | select(.metadata.id and in_tier("linux")); list("host") - ["linux","linux-aarch64","linux-x86_64"] == []) and
       all($steps[] | select(list("host") | any(IN("linux","linux-aarch64","linux-x86_64"))); in_tier("linux")) and
       all($steps[] | select(.metadata.id and in_tier("host")); list("host") == ["per-host"]) and

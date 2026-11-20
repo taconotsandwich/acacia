@@ -8,7 +8,8 @@ ACACIA_CI_STATE=$(realpath -m "${ACACIA_CI_STATE:-${XDG_STATE_HOME:-$HOME/.local
 CI_STATE=$ACACIA_CI_STATE
 # Every tier a Linux x86_64 worker can run, in the order a submission
 # without --tier gives them their own workers. The net tier is not one: its
-# steps drive a container engine, which workers do not have.
+# steps drive a container engine, which workers do not have. The ui tier
+# consumes retained bundles in the separate KDE runtime through ci ui.
 CI_DEFAULT_TIERS='["any","host","dev-only-host","linux","web","no-std"]'
 # Seconds a compiled crate stays in the shared cache after sccache writes it.
 CI_CACHE_TTL=86400

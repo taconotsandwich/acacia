@@ -96,7 +96,7 @@ session-replay	dispatch malformed JSON and bad route requests	action.session-rep
 session-replay	persist mutations across session lines	action.session-replay.persist-mutations-across-session-lines	covered	formal.replay.route-inventory-snapshot
 session-replay	record and replay session logs	action.session-replay.record-and-replay-session-logs	covered	formal.replay.cli-session-log;formal.replay.route-inventory-snapshot
 session-replay	enforce max steps payload and project-root bounds	action.session-replay.enforce-max-steps-payload-and-project-root-bounds	covered	formal.fast.editor-tests
-linux-ui	detect KDE graphical session	action.linux-ui.detect-kde-graphical-session	deferred	formal.ui-linux.preflight
+linux-ui	detect KDE graphical session	action.linux-ui.detect-kde-graphical-session	deferred	-
 linux-ui	reject SSH-only session without DISPLAY or WAYLAND_DISPLAY	action.linux-ui.reject-ssh-only-session-without-display-or-wayland-display	deferred	formal.fast.dev-tests
 linux-ui	reject missing XDG_RUNTIME_DIR session bus	action.linux-ui.reject-missing-xdg-runtime-dir-session-bus	deferred	formal.fast.dev-tests
 linux-ui	reject non-KDE desktop for strict KDE coverage	action.linux-ui.reject-non-kde-desktop-for-strict-kde-coverage	deferred	formal.fast.dev-tests

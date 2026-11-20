@@ -19,8 +19,8 @@ mod ui_session;
 
 #[cfg(test)]
 use self::ui_session::{
-    linux_kde_session_unavailable, linux_kde_session_unavailable_from,
-    macos_gui_session_unavailable, macos_gui_session_unavailable_from,
+    linux_kde_session_unavailable_from, macos_gui_session_unavailable,
+    macos_gui_session_unavailable_from,
 };
 
 // A probe reports unavailable apart from failed, which needs its own exit

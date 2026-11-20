@@ -60,13 +60,14 @@ _job run:
     # finished command's process group alive.
     jq -n --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --arg ttl "$CI_CACHE_TTL" --argjson caches "$CI_DOWNLOAD_CACHES" \
         --arg gpu "$CI_GPU_RESOURCE" --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
+      (if $s.tiers == ["ui"] then {} else $caches end) as $caches |
       {"acacia.ci.owner":$c.owner,"acacia.ci.run":$s.id} as $labels |
       {cpu:($s.cpus|tostring),memory:"\($s.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
       ([{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
         {name:"workspace",mountPath:"/workspace"},{name:"home",mountPath:"/root"},
         {name:"runtime",mountPath:"/run"},{name:"tmp",mountPath:"/tmp"},{name:"vartmp",mountPath:"/var/tmp"},
         {name:"output",mountPath:"/output"}] + ($caches|to_entries|map({name:.key,mountPath:.value}))) as $mounts |
-      ($resources + (if (($c.gpu_render_nodes // []) | length) > 0 then {($gpu):"1"} else {} end)) as $worker_resources |
+      ($resources + (if (($c.gpu_render_nodes // []) | length) > 0 or $c.gpu_udmabuf == true then {($gpu):"1"} else {} end)) as $worker_resources |
       {readOnlyRootFilesystem:true,allowPrivilegeEscalation:false} as $security |
       {apiVersion:"batch/v1",kind:"Job",metadata:{name:$s.id,namespace:$c.namespace,labels:$labels},
        spec:{backoffLimit:0,activeDeadlineSeconds:($s.deadline+60),template:{metadata:{labels:$labels},spec:{
@@ -74,11 +75,11 @@ _job run:
         initContainers:[{name:"seed-home",image:$s.image,imagePullPolicy:"IfNotPresent",command:["sh","-c","cp -a /root/. /worker-home/"],
           volumeMounts:[{name:"home",mountPath:"/worker-home"}],resources:{requests:$resources,limits:$resources},securityContext:$security}],
         containers:[{name:"worker",image:$s.image,imagePullPolicy:"IfNotPresent",workingDir:"/input",volumeMounts:$mounts,
-          command:["bash","/input/bootstrap","just","--tempdir","/tmp","--justfile","/input/recipes/mod.just","_worker"],
+          command:["bash","/input/bootstrap","bash","/input/recipes/worker-runtime","_worker"],
           resources:{requests:$worker_resources,limits:$worker_resources},securityContext:$security,
-          env:({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output",RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
+          env:(({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output"} + (if $s.tiers == ["ui"] then {} else {RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
             SCCACHE_REDIS_KEY_PREFIX:$s.cache_prefix,SCCACHE_REDIS_EXPIRATION:$ttl,CARGO_INCREMENTAL:"0",CARGO_PROFILE_DEV_DEBUG:"0",CARGO_BUILD_JOBS:($s.cpus|tostring),
-            RUST_TEST_THREADS:($s.cpus|tostring),NEXTEST_TEST_THREADS:($s.cpus|tostring)} | to_entries | map({name:.key,value:.value})) +
+            RUST_TEST_THREADS:($s.cpus|tostring),NEXTEST_TEST_THREADS:($s.cpus|tostring)} end)) | to_entries | map({name:.key,value:.value})) +
             [{name:"ACACIA_ATTEMPT",valueFrom:{fieldRef:{fieldPath:"metadata.uid"}}}]}],
         volumes:(["input","results"]|map({name:.,hostPath:{path:"/acacia-ci/runs/\($s.id)/\(.)",type:"Directory"}})) +
           ($caches|to_entries|map({name:.key,hostPath:{path:"/acacia-ci/caches/\(.key)",type:"Directory"}})) +
@@ -93,8 +94,19 @@ _container run:
     cpus=$(jq -r .cpus <<<"$CI_SPEC")
     devices=()
     [[ ! -d /dev/dri ]] || devices+=(--device /dev/dri --annotation run.oci.keep_original_groups=1)
+    [[ ! -c /dev/udmabuf ]] || devices+=(--device /dev/udmabuf --annotation run.oci.keep_original_groups=1)
     caches=()
-    while IFS=$'\t' read -r name path; do caches+=(--volume "$CI_STATE/caches/$name:$path"); done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$CI_DOWNLOAD_CACHES")
+    if ! jq -e '.tiers == ["ui"]' <<<"$CI_SPEC" >/dev/null; then
+        while IFS=$'\t' read -r name path; do caches+=(--volume "$CI_STATE/caches/$name:$path"); done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<"$CI_DOWNLOAD_CACHES")
+    fi
+    build_env=()
+    if ! jq -e '.tiers == ["ui"]' <<<"$CI_SPEC" >/dev/null; then
+        build_env=(
+            --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")"
+            --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env "SCCACHE_REDIS_EXPIRATION=$CI_CACHE_TTL" --env CARGO_INCREMENTAL=0 --env CARGO_PROFILE_DEV_DEBUG=0
+            --env "CARGO_BUILD_JOBS=$cpus" --env "RUST_TEST_THREADS=$cpus" --env "NEXTEST_TEST_THREADS=$cpus"
+        )
+    fi
     # timeout kills the worker a minute past the deadline, and the container
     # ends with it. just runs shebang recipes from XDG_RUNTIME_DIR under /run,
     # which docker would mount noexec. Podman's default 2048 pids count threads,
@@ -104,10 +116,8 @@ _container run:
         --read-only --security-opt no-new-privileges --security-opt label=disable "${devices[@]}" --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run:rw,nosuid,nodev,exec \
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
         --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" "${caches[@]}" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
-        --env RUSTC_WRAPPER=sccache --env SCCACHE_IDLE_TIMEOUT=0 --env "SCCACHE_REDIS_ENDPOINT=$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")" \
-        --env "SCCACHE_REDIS_KEY_PREFIX=$(jq -r .cache_prefix <<<"$CI_SPEC")" --env "SCCACHE_REDIS_EXPIRATION=$CI_CACHE_TTL" --env CARGO_INCREMENTAL=0 --env CARGO_PROFILE_DEV_DEBUG=0 \
-        --env "CARGO_BUILD_JOBS=$cpus" --env "RUST_TEST_THREADS=$cpus" --env "NEXTEST_TEST_THREADS=$cpus" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \
-        timeout --signal=KILL "$(jq '.deadline+60' <<<"$CI_SPEC")" bash /input/bootstrap just --tempdir /tmp --justfile /input/recipes/mod.just _worker
+        "${build_env[@]}" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \
+        timeout --signal=KILL "$(jq '.deadline+60' <<<"$CI_SPEC")" bash /input/bootstrap bash /input/recipes/worker-runtime _worker
 
 [private]
 _start:

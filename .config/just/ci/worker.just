@@ -55,7 +55,7 @@ _worker-attempt:
                 while IFS= read -r -d '' path; do paths=$(jq -c --arg path "${path#"$root"/}" '. + [$path]' <<<"$paths"); done < <(find "$root/dotnet" -type d -name TestResults -print0)
             fi
             if [[ $paths != '[]' ]]; then
-                if ((archive_limit <= 0)) || ! artifacts=$(ci _artifacts "$root" "$directory/artifacts.tar" "$archive_limit" "$paths" 2> >(capture_output "$directory/artifacts.log")); then
+                if ((archive_limit <= 0)) || ! artifacts=$(bash "$CI_RECIPES/worker-runtime" _artifacts "$root" "$directory/artifacts.tar" "$archive_limit" "$paths" 2> >(capture_output "$directory/artifacts.log")); then
                     artifacts=null; outcome=infrastructure-failed; error='"artifact collection failed"'
                 elif [[ $(jq '.missing | length' <<<"$artifacts") != 0 && $outcome == passed ]]; then
                     outcome=infrastructure-failed; error='"required artifacts were not produced"'
@@ -95,7 +95,13 @@ _worker-attempt:
     done <"$output_control/archive-members"
     rm "$output_control/archive-members"
     tar -xf "$inputs/source.tar" -C "$workspace" --no-same-owner --no-same-permissions
-    git config --global --add safe.directory "$root"
+    if jq -e '.artifacts_from != null' <<<"$spec" >/dev/null; then
+        export ACACIA_ARTIFACTS=$workspace/artifacts
+        extract_artifacts "$inputs" "$ACACIA_ARTIFACTS"
+    fi
+    if ! jq -e '.tiers == ["ui"]' <<<"$spec" >/dev/null; then
+        git config --global --add safe.directory "$root"
+    fi
     cd "$root"
     execute() {
         local output=$1 errors=$2 beginning code reason=null remaining command_outcome forced=false drain_until
@@ -106,13 +112,13 @@ _worker-attempt:
         if ((remaining <= 0)); then outcome=timed-out; return; fi
         # timeout owns a process group; cancellation and disk limits signal it.
         mkfifo "$output_control/stdout" "$output_control/stderr"
-        setsid just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _capture-output "$output" "$output_control" "$log_limit" <"$output_control/stdout" &
+        setsid bash "$CI_RECIPES/worker-runtime" _capture-output "$output" "$output_control" "$log_limit" <"$output_control/stdout" &
         readers=("$!")
         printf '%s\n' "$!" >"$ACACIA_WORKER_CONTROL/group-stdout"
         if [[ $errors == - ]]; then
             setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>&1 &
         else
-            setsid just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _capture-output "$errors" "$output_control" "$log_limit" <"$output_control/stderr" &
+            setsid bash "$CI_RECIPES/worker-runtime" _capture-output "$errors" "$output_control" "$log_limit" <"$output_control/stderr" &
             readers+=("$!")
             printf '%s\n' "$!" >"$ACACIA_WORKER_CONTROL/group-stderr"
             setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>"$output_control/stderr" &
@@ -200,7 +206,9 @@ _worker-attempt:
         # group's test executables go once the group's steps have ended.
         if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --free-builds --log-dir "$scratch/steps-$index"); fi
         execute "$directory/workload-$index.log" - "${workload[@]}"
-        timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true
+        if command -v sccache >/dev/null; then
+            timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true
+        fi
         [[ $outcome == passed ]] || exit 1
     done
 
