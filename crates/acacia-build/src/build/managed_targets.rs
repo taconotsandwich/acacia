@@ -1,5 +1,5 @@
 use std::{
-    fs::{File, Metadata, OpenOptions},
+    fs::{File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
 };
@@ -8,6 +8,10 @@ use acacia_asset::{Sha256Digest, hash_bytes, hash_file};
 use acacia_file_lock::{FileLock, TryLockError};
 
 use super::{CliError, existing_targets_error};
+
+#[path = "managed_targets/identity.rs"]
+mod identity;
+use identity::Identity;
 
 /// A durable content receipt and OS lease distinguish interrupted Acacia builds
 /// from user files and other live builds. Dropping releases the lease; explicit
@@ -35,13 +39,13 @@ impl InjectedTargets {
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error.into()),
         }
-        let state_identity = std::fs::symlink_metadata(&state)?;
-        if !state_identity.file_type().is_dir() {
+        if !std::fs::symlink_metadata(&state)?.file_type().is_dir() {
             return Err(CliError::Other(format!(
                 "script build state {} must be a directory, not a link",
                 state.display()
             )));
         }
+        let state_identity = Identity::at(&state)?;
         let lease_path = state.join("managed-targets.lock");
         let lease = match FileLock::try_lock(open_lease(&lease_path)?) {
             Ok(lease) => lease,
@@ -130,12 +134,12 @@ fn open_lease(path: &Path) -> Result<File, CliError> {
 
 fn validate_lease(
     state: &Path,
-    state_identity: &Metadata,
+    state_identity: &Identity,
     path: &Path,
     file: &File,
 ) -> Result<(), CliError> {
     let named_state = std::fs::symlink_metadata(state)?;
-    if !named_state.file_type().is_dir() || !same_identity(state_identity, &named_state) {
+    if !named_state.file_type().is_dir() || !state_identity.same_file(&Identity::at(state)?) {
         return Err(CliError::Other(format!(
             "script build state {} changed while acquiring its lease",
             state.display()
@@ -143,11 +147,13 @@ fn validate_lease(
     }
     let opened = file.metadata()?;
     let named = std::fs::symlink_metadata(path)?;
+    let opened_identity = Identity::of(file)?;
+    let named_identity = Identity::at(path)?;
     if !opened.file_type().is_file()
         || !named.file_type().is_file()
-        || !same_identity(&opened, &named)
-        || !has_single_link(&opened)
-        || !has_single_link(&named)
+        || !opened_identity.same_file(&named_identity)
+        || !opened_identity.has_single_link()
+        || !named_identity.has_single_link()
     {
         return Err(invalid_lease_error(path));
     }
@@ -159,50 +165,6 @@ fn invalid_lease_error(path: &Path) -> CliError {
         "script build receipt {} must be one unchanged regular file without links",
         path.display()
     ))
-}
-
-#[cfg(unix)]
-fn same_identity(first: &Metadata, second: &Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    first.dev() == second.dev() && first.ino() == second.ino()
-}
-
-#[cfg(unix)]
-fn has_single_link(metadata: &Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    metadata.nlink() == 1
-}
-
-#[cfg(windows)]
-fn same_identity(first: &Metadata, second: &Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    match (
-        first.volume_serial_number(),
-        first.file_index(),
-        second.volume_serial_number(),
-        second.file_index(),
-    ) {
-        (Some(first_volume), Some(first_index), Some(second_volume), Some(second_index)) => {
-            first_volume == second_volume && first_index == second_index
-        }
-        _ => false,
-    }
-}
-
-#[cfg(windows)]
-fn has_single_link(metadata: &Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    metadata.number_of_links() == Some(1)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn same_identity(_first: &Metadata, _second: &Metadata) -> bool {
-    false
-}
-
-#[cfg(not(any(unix, windows)))]
-fn has_single_link(_metadata: &Metadata) -> bool {
-    false
 }
 
 #[cfg(test)]
