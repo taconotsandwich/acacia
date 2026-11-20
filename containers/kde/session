@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+mkdir -p "$XDG_RUNTIME_DIR"
+chmod 0700 "$XDG_RUNTIME_DIR"
+if [[ ${1:-} != --session ]]; then
+    exec dbus-run-session -- bash "$0" --session "$@"
+fi
+shift
+logs=$XDG_RUNTIME_DIR/acacia-kde
+mkdir -p "$logs"
+pids=()
+cleanup() {
+    for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+    for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+}
+trap cleanup EXIT
+wait_for() {
+    local service=$1 pid=$2 deadline=$((SECONDS+30))
+    shift 2
+    until "$@" >/dev/null 2>&1; do
+        if ! kill -0 "$pid" 2>/dev/null || ((SECONDS >= deadline)); then
+            printf 'acacia-kde: %s failed to become ready\n' "$service" >&2
+            tail -n 40 "$logs/$service.log" >&2
+            exit 1
+        fi
+        sleep 0.1
+    done
+}
+export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland QT_FORCE_STDERR_LOGGING=1
+unset DISPLAY WAYLAND_DISPLAY
+mkdir -p "$HOME/.config/pipewire/pipewire.conf.d"
+printf '%s\n' 'context.objects = [{ factory = adapter args = { factory.name = support.null-audio-sink node.name = acacia-null-sink media.class = Audio/Sink audio.position = [ FL FR ] } }]' >"$HOME/.config/pipewire/pipewire.conf.d/acacia.conf"
+pipewire >"$logs/pipewire.log" 2>&1 &
+pids+=("$!")
+wait_for pipewire "$!" test -S "$XDG_RUNTIME_DIR/pipewire-0"
+wireplumber >"$logs/wireplumber.log" 2>&1 &
+pids+=("$!")
+wait_for wireplumber "$!" wpctl inspect @DEFAULT_AUDIO_SINK@
+mkdir -p -m 1777 /tmp/.X11-unix
+python3 -c '
+import os, socket, sys
+with open("/tmp/.X0-lock", "x") as lock:
+    lock.write(f"{os.getpid():10}\n")
+x11 = socket.socket(socket.AF_UNIX)
+x11.bind("/tmp/.X11-unix/X0")
+x11.listen()
+x11.set_inheritable(True)
+os.execvp(sys.argv[1], sys.argv[1:] + ["--xwayland-fd", str(x11.fileno())])
+' kwin_wayland --virtual --xwayland --xwayland-display :0 --socket wayland-0 \
+    --width 1920 --height 1080 --no-lockscreen --no-global-shortcuts >"$logs/kwin.log" 2>&1 &
+pids+=("$!")
+wait_for kwin "$!" acacia-kde-check compositor
+export DISPLAY=:0 WAYLAND_DISPLAY=wayland-0
+/usr/libexec/kactivitymanagerd >"$logs/activities.log" 2>&1 &
+pids+=("$!")
+wait_for activities "$!" gdbus wait --session --timeout 1 org.kde.ActivityManager
+plasmashell --no-respawn >"$logs/plasma.log" 2>&1 &
+pids+=("$!")
+wait_for plasma "$!" acacia-kde-check desktop
+acacia-kde-check >"$logs/preflight.log" 2>&1
+if (($# == 0)); then set -- bash; fi
+"$@"

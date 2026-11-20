@@ -24,13 +24,22 @@ up *args:
     fi
     render_nodes=()
     for path in /dev/dri/renderD*; do [[ ! -c $path ]] || render_nodes+=("$path"); done
+    udmabuf=false
+    [[ ! -c /dev/udmabuf ]] || udmabuf=true
+    settings=$(jq --argjson udmabuf "$udmabuf" '.gpu_udmabuf=$udmabuf' <<<"$settings")
     settings=$(jq --argjson nodes "$(jq -cn --args '$ARGS.positional' -- "${render_nodes[@]}")" '.gpu_render_nodes=$nodes' <<<"$settings")
     # Check the existing node before publishing settings the coordinator will read.
-    if [[ -f $CI_STATE/config.json ]] && ((${#render_nodes[@]})); then
+    if [[ -f $CI_STATE/config.json ]]; then
         config
         if node_owned; then
-            engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/dri" and .Destination == "/dev/dri")' >/dev/null ||
-                die "GPU passthrough needs a recreated node: after current runs finish, run just ci down then just ci up"
+            if ((${#render_nodes[@]})); then
+                engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/dri" and .Destination == "/dev/dri")' >/dev/null ||
+                    die "GPU passthrough needs a recreated node: after current runs finish, run just ci down then just ci up"
+            fi
+            if $udmabuf; then
+                engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/udmabuf" and .Destination == "/dev/udmabuf")' >/dev/null ||
+                    die "KDE software rendering needs a recreated node: after current runs finish, run just ci down then just ci up"
+            fi
         fi
     fi
     printf '%s\n' "$settings" | atomic "$CI_STATE/config.json"
@@ -134,33 +143,48 @@ _service suffix image mount +args:
         --security-opt label=disable --cpus 1 --memory 1g --volume "$mount" "${extra[@]}" "$image" "$@" >&2
     engine container inspect "$name"
 
-# Publish an existing host-built worker image and record its immutable digest.
-# Worker images no unfinished run uses leave the registry, the node and the host.
+# Publish the worker and a standalone bundle-only KDE image by digest.
 image local-image:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     exec 9>"$CI_STATE/.infrastructure.lock"
     flock 9
+    port=$(jq -r .registry_port <<<"$CI_CONFIG")
+    repository=localhost:$port/acacia-worker
+    # Podman needs explicit HTTP registry configuration; Docker trusts localhost.
+    printf '[[registry]]\nlocation = "localhost:%s"\ninsecure = true\n' "$port" >"$CI_STATE/registries.conf"
+    export CONTAINERS_REGISTRIES_CONF=$CI_STATE/registries.conf
+    base=$(ci _publish-image "$1" "$repository")
+    # The runtime image contains no worker toolchains. Its build can outlast
+    # the short host-operation deadline.
+    iid=$(mktemp "$CI_STATE/kde-image.XXXXXX")
+    trap 'rm -f "$iid"' EXIT
+    ACACIA_CI_HOST_TIMEOUT=1800 engine build --iidfile "$iid" \
+        --file "$CI_RECIPES/../../../containers/kde/Containerfile" "$CI_RECIPES/../../.." >&2
+    kde=$(ci _publish-image "$(cat "$iid")" "$repository")
+    atomic "$CI_STATE/worker-image.json" jq -n --argjson base "$base" --argjson kde "$kde" '$base + {kde:$kde}'
+    ci _prune-images
+    cat "$CI_STATE/worker-image.json"
+
+[private]
+_publish-image local-image repository:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    config
     info=$(engine image inspect "$1")
     jq -e '.[0] | .Os == "linux" and .Architecture == "amd64"' <<<"$info" >/dev/null || die "worker must be Linux amd64"
     image_id=$(jq -r '.[0].Id | sub("^sha256:"; "")' <<<"$info")
-    port=$(jq -r .registry_port <<<"$CI_CONFIG")
-    repository=localhost:$port/acacia-worker
-    # Podman speaks plain HTTP only to a registry registries.conf marks insecure; docker trusts 127.0.0.0/8 itself.
-    printf '[[registry]]\nlocation = "localhost:%s"\ninsecure = true\n' "$port" >"$CI_STATE/registries.conf"
-    export CONTAINERS_REGISTRIES_CONF=$CI_STATE/registries.conf
+    repository=$2
     engine tag "$image_id" "$repository:$image_id"
-    engine push "$repository:$image_id" >&2
-    digest=$(curl -fsSI --max-time 30 -H "Accept: $CI_MANIFEST_TYPES" "http://localhost:$port/v2/acacia-worker/manifests/$image_id" | tr -d '\r' | sed -n 's/^docker-content-digest:[[:space:]]*//Ip')
+    ACACIA_CI_HOST_TIMEOUT=1800 engine push "$repository:$image_id" >&2
+    digest=$(curl -fsSI --max-time 30 -H "Accept: $CI_MANIFEST_TYPES" "http://localhost:$(jq -r .registry_port <<<"$CI_CONFIG")/v2/acacia-worker/manifests/$image_id" | tr -d '\r' | sed -n 's/^docker-content-digest:[[:space:]]*//Ip')
     reference=$repository@$digest
     image_check "$reference"
-    engine pull "$reference" >&2
+    ACACIA_CI_HOST_TIMEOUT=1800 engine pull "$reference" >&2
     actual=$(engine image inspect "$reference" | jq -r '.[0].Id | sub("^sha256:"; "")')
     [[ $actual == "$image_id" ]] || die "published image differs from selected image"
-    jq -n --arg id "sha256:$image_id" --arg reference "$reference" '{image_id:$id,reference:$reference}' | atomic "$CI_STATE/worker-image.json"
-    ci _prune-images
-    cat "$CI_STATE/worker-image.json"
+    jq -n --arg id "sha256:$image_id" --arg reference "$reference" '{image_id:$id,reference:$reference}'
 
 # Runs name their image by digest, and a queued run pulls it only at launch, so the
 # registry keeps every image an unfinished run names. The registry's garbage collection
@@ -177,7 +201,7 @@ _prune-images:
     for spec in "$CI_STATE"/runs/*/input/spec.json; do
         [[ -f ${spec%/input/spec.json}/cleaned.json ]] || unfinished+=("$spec")
     done
-    keep=$(jq -n -c --slurpfile current "$CI_STATE/worker-image.json" '[$current[0].reference] + [inputs.image]' "${unfinished[@]}" </dev/null)
+    keep=$(jq -n -c --slurpfile current "$CI_STATE/worker-image.json" '[$current[0].reference, $current[0].kde.reference] + [inputs.image]' "${unfinished[@]}" </dev/null)
     # image tags each published image with its image ID.
     tags=$(curl -fsS --max-time 30 "$registry/tags/list" | jq -r '.tags // [] | .[]')
     kept_ids=
@@ -196,6 +220,8 @@ _prune-images:
     ids=$(engine image ls --quiet --no-trunc --filter "reference=$repository" | sort -u)
     for id in $ids; do
         grep -qxF "${id#sha256:}" <<<"$kept_ids" && continue
+        containers=$(engine container ls --all --filter "ancestor=$id" --quiet)
+        [[ -z $containers ]] || continue
         names=$(engine image inspect --format '{{{{range .RepoTags}}{{{{println .}}{{{{end}}{{{{range .RepoDigests}}{{{{println .}}{{{{end}}' "$id")
         for name in $names; do
             [[ $name == "$repository"[:@]* ]] || continue

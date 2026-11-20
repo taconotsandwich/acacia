@@ -9,6 +9,9 @@
 !crates/acacia-build/src/bundle/android/gradle-wrapper/gradle-wrapper.properties
 !containers/fedora/fetch
 !containers/fedora/packages.txt
+!containers/kde/packages.txt
+!containers/kde/session
+!containers/kde/check
 !containers/fedora/image-smoke-test
 !containers/fedora/session
 !containers/fedora/worker

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+compositor() {
+    [[ "$(gdbus call --session --dest org.kde.KWin --object-path /Compositor \
+        --method org.freedesktop.DBus.Properties.Get org.kde.kwin.Compositing active)" == '(<true>,)' ]]
+}
+desktop() {
+    local reply
+    reply=$(gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+        --method org.kde.PlasmaShell.evaluateScript 'print(desktops().length)')
+    [[ $reply == "('"[1-9]* ]]
+}
+case ${1:-all} in
+    compositor) compositor ;;
+    desktop) desktop ;;
+    all)
+        [[ ${XDG_CURRENT_DESKTOP:-} == KDE && ${XDG_SESSION_TYPE:-} == wayland ]]
+        [[ -S $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]]
+        for helper in dbus-run-session gdbus busctl spectacle import xdotool; do command -v "$helper" >/dev/null; done
+        compositor
+        desktop
+        gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.supportInformation
+        printf 'KDE compositor, Plasma desktop and UI helpers are ready\n' ;;
+    *) exit 2 ;;
+esac

@@ -1,0 +1,17 @@
+FROM docker.io/library/fedora:45
+
+# The Fedora release pins the package stream, as in the worker image.
+COPY containers/kde/packages.txt /tmp/acacia-kde-packages.txt
+RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
+    set -euo pipefail \
+    && dnf -y install --refresh --setopt=keepcache=True --setopt=install_weak_deps=False \
+        $(sed -E 's/#.*//; /^[[:space:]]*$/d' /tmp/acacia-kde-packages.txt) \
+    && setcap -r "$(command -v kwin_wayland)" \
+    && chmod 0700 /root \
+    && rm -f /tmp/acacia-kde-packages.txt
+
+ENV LANG=en_US.UTF-8 HOME=/root
+COPY --chmod=0755 containers/kde/session /usr/local/bin/acacia-kde-session
+COPY --chmod=0755 containers/kde/check /usr/local/bin/acacia-kde-check
+WORKDIR /workspace
+CMD ["acacia-kde-session", "bash"]

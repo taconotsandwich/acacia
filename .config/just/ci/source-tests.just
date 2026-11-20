@@ -25,3 +25,69 @@ _test-source-layouts:
     done
     ci _snapshot "$temporary/root" "$temporary/historical.tar" commit "$ordinary" >/dev/null
     [[ $(tar -xOf "$temporary/historical.tar" source/file) == source ]]
+
+[private]
+_test-worker-images:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    source "$CI_RECIPES/fixture.sh"
+    temporary=$(mktemp -d)
+    trap 'rm -rf "$temporary"' EXIT
+    export ACACIA_CI_STATE=$temporary/state CI_IMAGE_FIXTURE=$temporary
+    CI_STATE=$ACACIA_CI_STATE
+    mkdir -p "$temporary/bin" "$CI_STATE/runs/queued/input" "$CI_STATE/runs/cleaned/input"
+    jq -n '{owner:"fixture",cluster:"fixture",registry_port:15066,workers:1,worker_cpus:8,worker_memory_mib:4096}' >"$CI_STATE/config.json"
+    jq -n '{image:("localhost:15066/acacia-worker@sha256:"+("4"*64))}' >"$CI_STATE/runs/queued/input/spec.json"
+    jq -n '{image:("localhost:15066/acacia-worker@sha256:"+("3"*64))}' >"$CI_STATE/runs/cleaned/input/spec.json"
+    touch "$CI_STATE/runs/cleaned/cleaned.json"
+    cat >"$temporary/bin/engine-stub" <<'SH'
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$1 $2" in
+        'image inspect')
+            if [[ $3 == base-local || $3 == *sha256:1* ]]; then id=a
+            elif [[ $3 == *sha256:b* || $3 == *sha256:2* ]]; then id=b
+            else exit 1; fi
+            jq -n --arg id "$(printf "$id%.0s" {1..64})" '[{Os:"linux",Architecture:"amd64",Id:("sha256:"+$id)}]' ;;
+        'build --iidfile')
+            [[ ${CI_IMAGE_FIXTURE_FAIL:-0} == 0 ]] || exit 1
+            [[ $4 == --file && $5 == */containers/kde/Containerfile ]]
+            printf 'sha256:%s\n' "$(printf 'b%.0s' {1..64})" >"$3" ;;
+        'tag '*|'push '*|'pull '*) printf '%s\n' "$*" >>"$CI_IMAGE_FIXTURE/engine-calls" ;;
+        'image ls') printf 'sha256:%s\n' "$(printf 'c%.0s' {1..64})" ;;
+        'container ls') [[ " $* " != *"ancestor=sha256:c"* ]] || printf 'in-use\n' ;;
+        'exec fixture-registry') ;;
+        *) printf 'unexpected engine call: %s\n' "$*" >&2; exit 1 ;;
+    esac
+    SH
+    engine_stub "$temporary/bin/engine-stub"
+    cat >"$temporary/bin/curl" <<'SH'
+    #!/usr/bin/env bash
+    set -euo pipefail
+    url=${*: -1}
+    case $url in
+        */tags/list) jq -n '["a","b","c","d"] | {tags:map(. * 64)}' ;;
+        */manifests/*)
+            tag=${url##*/}
+            if [[ " $* " == *' DELETE '* ]]; then
+                printf '%s\n' "$tag" >>"$CI_IMAGE_FIXTURE/deleted"
+            else
+                declare -A digits=([a]=1 [b]=2 [c]=3 [d]=4)
+                digit=${digits[${tag:0:1}]:?}
+                printf 'Docker-Content-Digest: sha256:%s\r\n' "$(printf "$digit%.0s" {1..64})"
+            fi ;;
+        *) exit 1 ;;
+    esac
+    SH
+    chmod +x "$temporary/bin/curl"
+    export PATH="$temporary/bin:$PATH"
+    ci image base-local >"$temporary/published.json"
+    jq -e '.reference == ("localhost:15066/acacia-worker@sha256:"+("1"*64)) and
+        .image_id == ("sha256:"+("a"*64)) and
+        .kde.reference == ("localhost:15066/acacia-worker@sha256:"+("2"*64)) and
+        .kde.image_id == ("sha256:"+("b"*64))' "$temporary/published.json" >/dev/null
+    [[ $(cat "$temporary/deleted") == "sha256:$(printf '3%.0s' {1..64})" ]] || die 'pruning removed a current or queued image'
+    [[ $(grep -c '^push ' "$temporary/engine-calls") == 2 ]] || die 'both images must be pushed'
+    [[ $(grep -c '^pull ' "$temporary/engine-calls") == 2 ]] || die 'both published digests must be verified'
+    if CI_IMAGE_FIXTURE_FAIL=1 ci image base-local >"$temporary/failed.log" 2>&1; then die 'failed layer build succeeded'; fi
+    cmp "$temporary/published.json" "$CI_STATE/worker-image.json" || die 'failed build changed the published image pair'

@@ -1,0 +1,42 @@
+# Plasma and its virtual Wayland compositor. No compiler or SDK.
+kwin-wayland
+plasma-workspace
+plasma-desktop
+kactivitymanagerd
+xorg-x11-server-Xwayland
+mesa-libGLES
+mesa-libEGL
+mesa-libGL
+mesa-dri-drivers
+mesa-vulkan-drivers
+libcap
+# Session and UI helpers.
+dbus-daemon
+dbus-tools
+dbus-x11
+glib2
+systemd
+spectacle
+ImageMagick
+xdotool
+python3
+pipewire
+wireplumber
+pipewire-utils
+pipewire-alsa
+# The CI runner and packaged bundle's runtime libraries.
+bash
+coreutils
+findutils
+procps-ng
+util-linux
+tar
+gzip
+jq
+socat
+glibc-langpack-en
+alsa-lib
+jack-audio-connection-kit
+ffmpeg-free
+libicu
+krb5-libs
