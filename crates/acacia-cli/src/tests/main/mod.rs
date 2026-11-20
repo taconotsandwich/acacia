@@ -234,3 +234,17 @@ fn build_managed_mode_help_names_both_runtimes() {
         "help should name nativeaot: {help}"
     );
 }
+#[test]
+fn help_uses_the_canonical_command_name_for_windows_executable_paths() {
+    for executable in [r"C:\portable\acacia.exe", "acacia.exe"] {
+        let help = Cli::try_parse_from([executable, "--help"])
+            .err()
+            .expect("help stops parsing");
+        assert_eq!(help.kind(), clap::error::ErrorKind::DisplayHelp);
+        assert!(help.to_string().contains("Usage: acacia <COMMAND>"));
+        let help = Cli::try_parse_from([executable, "pkg", "--help"])
+            .err()
+            .expect("subcommand help stops parsing");
+        assert!(help.to_string().contains("Usage: acacia pkg <COMMAND>"));
+    }
+}
