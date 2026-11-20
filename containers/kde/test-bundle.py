@@ -24,7 +24,7 @@ with log_path.open("wb") as log:
             if app.poll() is not None:
                 raise RuntimeError(f"packaged editor exited {app.returncode}: {log_path.read_text(errors='replace')}")
             if time.monotonic() >= deadline:
-                raise TimeoutError("packaged editor did not open its control endpoint")
+                raise TimeoutError(f"packaged editor did not open its control endpoint: {log_path.read_text(errors='replace')}")
             time.sleep(0.1)
         with socket.socket(socket.AF_UNIX) as client:
             client.settimeout(30)
