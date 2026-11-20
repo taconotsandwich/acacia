@@ -23,12 +23,13 @@ use acacia_graph_editor::{BehaviorInspection, InspectorRow, RowSelection};
 use super::behavior_graph_tests::{
     connect, enter, errors, imported, named, property_key, set_text,
 };
-use super::graph_schema_tests::{GRAPH_EDITOR, create, install, services};
+use super::graph_schema_tests::{GRAPH_EDITOR, create, install, project_session, services};
 
 const WINDOW: &str = "acacia.behavior.inspector";
 const DOCUMENT: &str = "package://acacia-graph/behavior-inspector.html";
 const MENU: &str = "menu:Window/Behavior Inspector";
 const PLAY_INSPECT: &str = "Acacia.Editor.Inspection.Play.Inspect";
+const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 
 const BRAIN: &str = r#"using Acacia.Engine;
 using Acacia.Engine.Behavior;
@@ -236,10 +237,12 @@ fn assert_inspector_assigns_the_graph(session: &mut EditorSession, asset: &str) 
 fn a_running_session_answers_for_the_authored_parallel_graph() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("inspected-project");
-    let services = services(
+    let session = project_session(
         &project,
         &["acacia-graph", "acacia-behavior", "acacia-script-cs"],
     );
+    acacia_gpu_test_support::play_project_on_linked_gpu(&project);
+    let services = crate::startup::tests::services_without_gpu(session);
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
         project.join("assets/scripts/csharp/InspectedBrain.cs"),
@@ -282,7 +285,9 @@ _graph = "{}"
         assert!(opened.is_success(), "{}", opened.message);
         assert_inspector_assigns_the_graph(&mut session, &authored.asset);
         session
-            .install_play_backend(IpcPlayBackend::spawn(&play_child()).unwrap())
+            .install_play_backend(
+                IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).unwrap(),
+            )
             .unwrap();
         enter_paused(&mut session);
         authored

@@ -43,7 +43,9 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 
 # An imported character's blend, behavior and interrupted montage, inspected in CoreCLR Play
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -52,7 +54,9 @@ coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker e
 
 # Behavior inspection in a running CoreCLR Play session
 [group("behavior"), group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
@@ -60,10 +64,13 @@ coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker 
 
 # Sprite behavior workflow in a running CoreCLR Play session
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
-coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
+[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
+coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture editor-managed-declarations
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection

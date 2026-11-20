@@ -27,7 +27,7 @@ use acacia_graph_editor::{AnimationInspection, AnimationRow, BehaviorInspection,
 
 use super::super::EditorServices;
 use super::super::behavior_graph_tests::{errors, field, imported, set_text};
-use super::super::graph_schema_tests::{GRAPH_EDITOR, install, services};
+use super::super::graph_schema_tests::{GRAPH_EDITOR, install, project_session};
 use super::{
     Machine, add_clip_key_edit, author_clip, author_machine, import_sprites, pick_asset,
     preview_clip,
@@ -114,8 +114,9 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
 
 /// The project opened as the editor opens it, with its component manifest.
 fn editor_on(project: &Path) -> Rc<EditorServices> {
+    crate::managed_editor::fixture::install_harness_overrides();
     let (_, session) = crate::project_init::open_project(project).unwrap();
-    crate::startup::tests::services_for_session(session)
+    crate::startup::tests::services_without_gpu(session)
 }
 
 fn short(asset: &str) -> String {
@@ -372,7 +373,8 @@ fn attack(services: &Rc<EditorServices>, seen: &mut Inspectors, clip: &str) -> A
 fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("hero");
-    services(&project, &PACKAGES).shutdown_with_host();
+    drop(project_session(&project, &PACKAGES));
+    acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let scripts = project.join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();
     std::fs::write(scripts.join("HeroBrain.cs"), BRAIN).unwrap();
