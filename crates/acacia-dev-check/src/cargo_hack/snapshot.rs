@@ -184,6 +184,29 @@ impl SourceSnapshot {
         // Copy bytes, never hard-link manifests that cargo-hack will rewrite.
         fs::copy(&path, &destination)
             .map_err(|error| format!("copy {}: {error}", path.display()))?;
+        // The disposable copy must be writable for cargo-hack and timestamp
+        // updates, even when the caller keeps its inputs read-only.
+        let mut permissions = fs::metadata(&destination)
+            .map_err(|error| format!("inspect copy {}: {error}", destination.display()))?
+            .permissions();
+        if permissions.readonly() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                permissions.set_mode(permissions.mode() | 0o200);
+            }
+            #[cfg(not(unix))]
+            {
+                #[allow(
+                    clippy::permissions_set_readonly_false,
+                    reason = "non-Unix permissions have no Unix world-write bits"
+                )]
+                permissions.set_readonly(false);
+            }
+            fs::set_permissions(&destination, permissions).map_err(|error| {
+                format!("make copy {} writable: {error}", destination.display())
+            })?;
+        }
         // Cargo compares source mtimes with its cached build. A new snapshot
         // must not make unchanged inputs appear newer than that build.
         fs::OpenOptions::new()

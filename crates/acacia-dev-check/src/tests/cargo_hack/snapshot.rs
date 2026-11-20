@@ -94,11 +94,20 @@ fn a_snapshot_copy_preserves_the_source_modification_time() {
         .set_modified(modified)
         .unwrap();
     let expected = fs::metadata(&source).unwrap().modified().unwrap();
+    let original_permissions = fs::metadata(&source).unwrap().permissions();
+    let mut readonly = original_permissions.clone();
+    readonly.set_readonly(true);
+    fs::set_permissions(&source, readonly).unwrap();
 
     let snapshot = snapshot(root.path());
     let copied = fs::metadata(snapshot.source.join(relative)).unwrap();
     assert_eq!(copied.modified().unwrap(), expected);
+    assert!(!copied.permissions().readonly());
+    assert!(fs::metadata(&source).unwrap().permissions().readonly());
+    fs::write(snapshot.source.join(relative), "pub fn rewritten() {}\n").unwrap();
+    assert_eq!(fs::read_to_string(&source).unwrap(), "pub fn check() {}\n");
     snapshot.finish(true).unwrap();
+    fs::set_permissions(&source, original_permissions).unwrap();
 }
 
 #[test]
