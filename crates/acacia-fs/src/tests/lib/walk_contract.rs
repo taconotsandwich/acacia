@@ -92,7 +92,7 @@ fn file_roots_keep_read_dir_errors_even_with_missing_empty() -> io::Result<()> {
     let temp = tempfile::tempdir()?;
     let file = temp.path().join("file");
     write_file(&file, b"file")?;
-    for root in [&file, &file.join("child")] {
+    for root in [&file, &file.join("child"), &file.join("missing/child")] {
         let expected = fs::read_dir(root).unwrap_err();
         for options in [
             WalkOptions::default(),
@@ -102,6 +102,18 @@ fn file_roots_keep_read_dir_errors_even_with_missing_empty() -> io::Result<()> {
             assert_eq!(error.kind(), expected.kind());
             assert_eq!(error.raw_os_error(), expected.raw_os_error());
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn genuinely_missing_nested_roots_are_empty_with_every_worker_budget() -> io::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let absolute = temp.path().join("missing/child");
+    let relative = Path::new(temp.path().file_name().unwrap()).join("missing/child");
+    assert!(!relative.try_exists()?);
+    for root in [&absolute, &relative] {
+        assert!(walk_with_budgets(root, WalkOptions::default().missing_dir_empty())?.is_empty());
     }
     Ok(())
 }

@@ -151,7 +151,8 @@ pub fn walk_files_pruned(
         Ok(_) => {}
         Err(error)
             if error.kind() == io::ErrorKind::NotFound
-                && options.missing_dir == MissingDir::Empty =>
+                && options.missing_dir == MissingDir::Empty
+                && missing_directory(dir) =>
         {
             return Ok(Vec::new());
         }
@@ -207,6 +208,24 @@ pub fn walk_files_pruned(
         files.sort();
     }
     Ok(files)
+}
+
+fn missing_directory(path: &Path) -> bool {
+    // Windows also reports NotFound when an ancestor is a regular file.
+    // Stop at the first existing ancestor so that error remains an error.
+    for ancestor in path.ancestors() {
+        let ancestor = if ancestor.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            ancestor
+        };
+        match fs::metadata(ancestor) {
+            Ok(metadata) => return metadata.is_dir(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 struct FileVisitor<'a> {
