@@ -143,11 +143,11 @@ impl VulkanDevice {
         // retained owner keeps the logical device alive for the module's full lifetime.
         let value = unsafe { self.owner.raw().create_shader_module(&create_info, None) }
             .map_err(|error| shader_error("failed to create a Vulkan shader module", error))?;
-        Ok(lock(&self.shaders).insert(NativeShader {
+        Ok(lock(&self.shaders).insert(Arc::new(NativeShader {
             value,
             entry_points: Arc::from(entry_points),
             owner: Arc::clone(&self.owner),
-        }))
+        })))
     }
 }
 

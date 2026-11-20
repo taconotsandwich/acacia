@@ -35,7 +35,7 @@ pub(crate) struct VulkanDevice {
     pub(super) render_pipelines: Mutex<Table<Arc<NativeRenderPipeline>>>,
     pub(super) compute_pipelines: Mutex<Table<Arc<NativeComputePipeline>>>,
     pub(super) bind_groups: Mutex<Table<Arc<NativeBindGroup>>>,
-    pub(super) shaders: Mutex<Table<NativeShader>>,
+    pub(super) shaders: Mutex<Table<Arc<NativeShader>>>,
     pub(super) bind_group_layouts: Mutex<Table<NativeBindGroupLayout>>,
     // Views precede textures so ordinary field destruction preserves Vulkan's
     // parent-child order even when the caller drops the whole device at once.

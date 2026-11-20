@@ -181,6 +181,7 @@ impl RenderFeature for TransparentFeature {
                     };
                     let target = match target {
                         Ok(target) => target,
+                        Err(acacia_gpu::GpuError::PipelineNotReady) => continue,
                         Err(error) => {
                             tracing::warn!("transparent: pipeline lookup failed: {error}");
                             continue;

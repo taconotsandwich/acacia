@@ -75,7 +75,7 @@ impl VulkanDevice {
                 ShaderStage::Compute,
                 &descriptor.constants,
             )?;
-            (shader.value, entry)
+            (shader.clone(), entry)
         };
         let workgroup_size = entry
             .abi
@@ -101,7 +101,7 @@ impl VulkanDevice {
         })?;
         let stage = vk::PipelineShaderStageCreateInfo::default()
             .stage(vk::ShaderStageFlags::COMPUTE)
-            .module(module)
+            .module(module.value)
             .name(&entry_name);
         let mut feedback = vk::PipelineCreationFeedback::default();
         let mut feedback_info = vk::PipelineCreationFeedbackCreateInfo::default()

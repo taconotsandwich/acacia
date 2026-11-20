@@ -197,6 +197,7 @@ impl RenderPipelineFrame<'_> {
 
     /// Render and copy this output, returning whether both submissions succeeded.
     pub fn render_output(&mut self, world: &mut World, output: RenderOutputDescriptor) -> bool {
+        let _pipelines = acacia_gpu::PipelineCache::rendering();
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
             pipeline.validate_for_output(self.frame_target.output_resource())
         }) {

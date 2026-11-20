@@ -51,10 +51,10 @@ impl VulkanDevice {
                         ShaderStage::Fragment,
                         &state.constants,
                     )?;
-                    Ok::<_, RhiError>((shader.value, entry))
+                    Ok::<_, RhiError>((shader.clone(), entry))
                 })
                 .transpose()?;
-            (vertex_shader.value, vertex, fragment)
+            (vertex_shader.clone(), vertex, fragment)
         };
         validate_render_shader_interfaces(
             descriptor,
@@ -92,14 +92,14 @@ impl VulkanDevice {
         let mut stages = vec![
             vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::VERTEX)
-                .module(vertex_module)
+                .module(vertex_module.value)
                 .name(&vertex_name),
         ];
         if let Some(((module, _), name)) = fragment.as_ref().zip(fragment_name.as_ref()) {
             stages.push(
                 vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::FRAGMENT)
-                    .module(*module)
+                    .module(module.value)
                     .name(name),
             );
         }

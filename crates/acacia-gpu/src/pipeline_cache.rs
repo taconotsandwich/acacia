@@ -1,6 +1,8 @@
 mod request;
+mod worker;
 pub use request::RenderPipelineRequest;
 use request::{ComputeKey, ComputeRequest, RenderKey};
+use worker::Compilation;
 
 use crate::api::{
     self, ColorTargetState, ComputePipeline, ComputePipelineDescriptor as DeviceComputeDescriptor,
@@ -57,14 +59,24 @@ pub struct ComputePipelineEntry {
 
 struct NativeRenderEntry {
     key: RenderKey,
-    pipeline: RenderPipeline,
+    pipeline: Arc<Compilation<RenderPipeline>>,
 }
 struct NativeComputeEntry {
     key: ComputeKey,
-    pipeline: ComputePipeline,
+    pipeline: Arc<Compilation<ComputePipeline>>,
 }
 
-thread_local! { static WARMING: Cell<bool> = const { Cell::new(false) }; }
+thread_local! {
+    static WARMING: Cell<bool> = const { Cell::new(false) };
+    static RENDERING: Cell<bool> = const { Cell::new(false) };
+}
+
+pub struct PipelineRenderScope(bool, std::marker::PhantomData<std::rc::Rc<()>>);
+impl Drop for PipelineRenderScope {
+    fn drop(&mut self) {
+        RENDERING.with(|value| value.set(self.0));
+    }
+}
 
 struct WarmupScope(bool);
 impl Drop for WarmupScope {
@@ -81,6 +93,8 @@ pub struct PipelineStatistics {
     pub draw_misses: u64,
     pub draw_stall_nanoseconds: u128,
     pub compile_nanoseconds: u128,
+    pub queued: u64,
+    pub pending_lookups: u64,
 }
 
 #[derive(Default)]
@@ -89,16 +103,6 @@ struct Core {
     render: Vec<NativeRenderEntry>,
     compute: Vec<NativeComputeEntry>,
     statistics: PipelineStatistics,
-}
-
-impl Core {
-    fn record_build(&mut self, lookup_start: Instant, compile_start: Instant) {
-        if !WARMING.with(Cell::get) {
-            self.statistics.draw_misses += 1;
-            self.statistics.draw_stall_nanoseconds += lookup_start.elapsed().as_nanos();
-        }
-        self.statistics.compile_nanoseconds += compile_start.elapsed().as_nanos();
-    }
 }
 
 type Dependencies = (Vec<ShaderModuleHandle>, Vec<BindGroupLayoutHandle>);
@@ -185,6 +189,22 @@ impl PipelineCache {
         let alias = layout.alias();
         data.layouts.push(layout);
         Ok(alias)
+    }
+
+    /// Keep first-use creation nonblocking while recording a frame.
+    pub fn rendering() -> PipelineRenderScope {
+        PipelineRenderScope(
+            RENDERING.with(|value| value.replace(true)),
+            std::marker::PhantomData,
+        )
+    }
+
+    pub(crate) fn initialize<T>(&self, operation: impl FnOnce() -> T) -> T {
+        if RENDERING.with(Cell::get) {
+            operation()
+        } else {
+            self.warmup(operation)
+        }
     }
 
     pub fn warmup<T>(&self, operation: impl FnOnce() -> T) -> T {
@@ -279,29 +299,65 @@ impl PipelineCache {
         request: &RenderPipelineRequest,
     ) -> Result<RenderPipeline, GpuError> {
         request.check_device(gpu)?;
-        let lookup_start = Instant::now();
         let mut data = core.lock().expect("pipeline cache poisoned");
-        if let Some(pipeline) = data
-            .render
-            .iter()
-            .find(|entry| entry.key == request.key && !entry.pipeline.is_destroyed())
-            .map(|entry| entry.pipeline.alias())
-        {
-            data.statistics.hits += 1;
-            return Ok(pipeline);
-        }
-        #[cfg(feature = "profiler-tracy")]
-        let _span = acacia_profiler::tracy::scope("pipeline cache miss stall");
+        data.render
+            .retain(|entry| entry.key != request.key || !entry.pipeline.failed());
+        let mut miss = false;
+        let compilation =
+            if let Some(entry) = data.render.iter().find(|entry| entry.key == request.key) {
+                let pipeline = entry.pipeline.clone();
+                data.statistics.hits += 1;
+                pipeline
+            } else {
+                miss = true;
+                let compilation = Arc::new(Compilation::new());
+                data.render.push(NativeRenderEntry {
+                    key: request.key.clone(),
+                    pipeline: compilation.clone(),
+                });
+                data.statistics.queued += 1;
+                let request = request.clone();
+                let gpu = gpu.clone();
+                let core = Arc::downgrade(core);
+                compilation.enqueue(move || {
+                    let start = Instant::now();
+                    let result = gpu
+                        .checked(gpu.raw_device().create_render_pipeline(&request.descriptor))
+                        .map(|raw| api::RenderPipeline::new(raw, gpu.raw_device().clone()));
+                    if let Some(core) = core.upgrade() {
+                        let mut data = core.lock().expect("pipeline cache poisoned");
+                        data.statistics.queued -= 1;
+                        data.statistics.render_builds += u64::from(result.is_ok());
+                        data.statistics.compile_nanoseconds += start.elapsed().as_nanos();
+                    }
+                    result
+                });
+                compilation
+            };
+        drop(data);
+        Self::ready(core, gpu, &compilation, miss).map(|pipeline| pipeline.alias())
+    }
+
+    fn ready<T: Clone>(
+        core: &Arc<Mutex<Core>>,
+        gpu: &GpuDevice,
+        compilation: &Compilation<T>,
+        miss: bool,
+    ) -> Result<T, GpuError> {
+        let wait = gpu.wait_for_pipelines || WARMING.with(Cell::get);
         let start = Instant::now();
-        let raw = gpu.checked(gpu.raw_device().create_render_pipeline(&request.descriptor))?;
-        let pipeline = api::RenderPipeline::new(raw, gpu.raw_device().clone());
-        data.statistics.render_builds += 1;
-        data.record_build(lookup_start, start);
-        data.render.push(NativeRenderEntry {
-            key: request.key.clone(),
-            pipeline: pipeline.clone(),
-        });
-        Ok(pipeline.alias())
+        #[cfg(feature = "profiler-tracy")]
+        let _span = acacia_profiler::tracy::scope("pipeline readiness lookup");
+        let result = compilation.get(wait);
+        let mut data = core.lock().expect("pipeline cache poisoned");
+        if matches!(result, Err(GpuError::PipelineNotReady)) {
+            data.statistics.pending_lookups += 1;
+        }
+        if miss && RENDERING.with(Cell::get) {
+            data.statistics.draw_misses += 1;
+            data.statistics.draw_stall_nanoseconds += start.elapsed().as_nanos();
+        }
+        result
     }
 
     pub(super) fn resolve_render(
@@ -369,32 +425,45 @@ impl PipelineCache {
         request: ComputeRequest,
     ) -> Result<ComputePipeline, GpuError> {
         request.check_device(gpu)?;
-        let lookup_start = Instant::now();
         let mut data = core.lock().expect("pipeline cache poisoned");
-        if let Some(pipeline) = data
-            .compute
-            .iter()
-            .find(|entry| entry.key == request.key && !entry.pipeline.is_destroyed())
-            .map(|entry| entry.pipeline.alias())
-        {
-            data.statistics.hits += 1;
-            return Ok(pipeline);
-        }
-        #[cfg(feature = "profiler-tracy")]
-        let _span = acacia_profiler::tracy::scope("pipeline cache miss stall");
-        let start = Instant::now();
-        let raw = gpu.checked(
-            gpu.raw_device()
-                .create_compute_pipeline(&request.descriptor),
-        )?;
-        let pipeline = api::ComputePipeline::new(raw, gpu.raw_device().clone());
-        data.statistics.compute_builds += 1;
-        data.record_build(lookup_start, start);
-        data.compute.push(NativeComputeEntry {
-            key: request.key.clone(),
-            pipeline: pipeline.clone(),
-        });
-        Ok(pipeline.alias())
+        data.compute
+            .retain(|entry| entry.key != request.key || !entry.pipeline.failed());
+        let mut miss = false;
+        let compilation =
+            if let Some(entry) = data.compute.iter().find(|entry| entry.key == request.key) {
+                let pipeline = entry.pipeline.clone();
+                data.statistics.hits += 1;
+                pipeline
+            } else {
+                miss = true;
+                let compilation = Arc::new(Compilation::new());
+                data.compute.push(NativeComputeEntry {
+                    key: request.key.clone(),
+                    pipeline: compilation.clone(),
+                });
+                data.statistics.queued += 1;
+                let gpu = gpu.clone();
+                let core = Arc::downgrade(core);
+                compilation.enqueue(move || {
+                    let start = Instant::now();
+                    let result = gpu
+                        .checked(
+                            gpu.raw_device()
+                                .create_compute_pipeline(&request.descriptor),
+                        )
+                        .map(|raw| api::ComputePipeline::new(raw, gpu.raw_device().clone()));
+                    if let Some(core) = core.upgrade() {
+                        let mut data = core.lock().expect("pipeline cache poisoned");
+                        data.statistics.queued -= 1;
+                        data.statistics.compute_builds += u64::from(result.is_ok());
+                        data.statistics.compile_nanoseconds += start.elapsed().as_nanos();
+                    }
+                    result
+                });
+                compilation
+            };
+        drop(data);
+        Self::ready(core, gpu, &compilation, miss).map(|pipeline| pipeline.alias())
     }
 
     pub(crate) fn resolve_compute(

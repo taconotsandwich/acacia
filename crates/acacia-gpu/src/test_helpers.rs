@@ -285,6 +285,7 @@ pub fn try_init_gpu() -> Option<GpuDevice> {
     let result = GPU.get_or_init(|| {
         GpuDevice::new_with_config(&gpu_test_graphics_config())
             .and_then(validate_gpu_test_adapter)
+            .map(|device| device.with_pipeline_waiting(true))
             .map(|device| {
                 let available = AvailableGpu {
                     facts: GpuFacts::from_device(&device),

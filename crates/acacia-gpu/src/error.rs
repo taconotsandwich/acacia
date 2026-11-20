@@ -1,6 +1,9 @@
 /// Errors that can occur during GPU resource operations.
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {
+    #[error("pipeline compilation is pending")]
+    PipelineNotReady,
+
     #[error("no linked graphics backend exposed a suitable adapter: {0}")]
     NoAdapter(crate::selection::SelectionFailure),
 

@@ -310,13 +310,13 @@ impl RhiDevice for WgpuDevice {
         &self,
         d: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        self.serialized(|| self.create_render_pipeline_impl(d))
+        self.create_render_pipeline_impl(d)
     }
     fn create_compute_pipeline(
         &self,
         d: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
-        self.serialized(|| self.create_compute_pipeline_impl(d))
+        self.create_compute_pipeline_impl(d)
     }
     fn create_query_set(&self, d: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
         self.serialized(|| self.create_query_set_impl(d))

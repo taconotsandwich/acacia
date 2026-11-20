@@ -57,6 +57,10 @@ fn draw_pbr<'a>(
 
         let pipeline = match pipeline_for(cmd) {
             Ok(pipeline) => pipeline,
+            Err(acacia_gpu::GpuError::PipelineNotReady) => {
+                encoded = false;
+                continue;
+            }
             Err(error) => {
                 tracing::warn!("pbr: pipeline lookup failed: {error}");
                 encoded = false;

@@ -91,14 +91,14 @@ impl RhiDevice for VulkanDevice {
         &self,
         descriptor: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        self.serialized(|| self.create_render_pipeline_impl(descriptor))
+        self.create_render_pipeline_impl(descriptor)
     }
 
     fn create_compute_pipeline(
         &self,
         descriptor: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
-        self.serialized(|| self.create_compute_pipeline_impl(descriptor))
+        self.create_compute_pipeline_impl(descriptor)
     }
 
     fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {

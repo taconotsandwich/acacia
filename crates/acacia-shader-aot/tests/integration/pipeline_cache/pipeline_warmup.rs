@@ -72,7 +72,17 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
     let first = Fixture::new(&gpu);
     let second = Fixture::new(&gpu);
     let before = gpu.pipeline_cache().statistics();
-    let baseline = first.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap();
+    let baseline = std::thread::scope(|scope| {
+        let left = scope.spawn(|| first.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap());
+        let right = scope.spawn(|| second.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap());
+        let baseline = left.join().unwrap();
+        assert_eq!(
+            right.join().unwrap(),
+            baseline,
+            "concurrent requests coalesce"
+        );
+        baseline
+    });
     assert_eq!(
         second.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap(),
         baseline,
@@ -154,6 +164,7 @@ fn warming_a_pbr_scene_prepares_its_first_rendered_frames() {
     let Some(gpu) = gpu_or_skip(GpuDevice::new_with_config(&gpu_test_graphics_config())) else {
         return;
     };
+    let gpu = gpu.with_pipeline_waiting(false);
     let shaders = Arc::new(super::shader_library(&gpu));
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
@@ -323,16 +334,32 @@ fn warming_a_pbr_scene_prepares_its_first_rendered_frames() {
         .render_result()
         .expect("a cold variant renders through first-use creation");
     let missed = gpu.pipeline_cache().statistics();
-    assert_eq!(
-        missed.draw_misses,
-        warmed.draw_misses + 2,
-        "late culling changes require geometry and motion variants"
+    assert!(
+        missed.draw_misses > warmed.draw_misses,
+        "the late variant is queued without waiting"
     );
-    assert_eq!(missed.render_builds, warmed.render_builds + 2);
     frame_ms.push(miss_start.elapsed().as_secs_f64() * 1000.0);
+    acacia_material::warm_scene(&mut app.world).expect("wait for the missed scene variants");
+    let ready = gpu.pipeline_cache().statistics();
+    assert_eq!(ready.render_builds, warmed.render_builds + 2);
+    assert_eq!(ready.queued, 0);
     for _ in 0..4 {
         app.run_frame(FrameExecution::UpdateAndRender);
     }
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        app.world
+            .resource::<TextureStore>()
+            .texture(target.texture)
+            .unwrap(),
+        SIZE,
+        SIZE,
+    ));
+    let center = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
+    assert!(
+        pixels[center] > 128 && pixels[center] > pixels[center + 1].saturating_add(32),
+        "the skipped geometry recovers once its pipeline is ready"
+    );
     #[cfg(feature = "gpu-timings")]
     let frames = &app.world.resource::<acacia_app::ProfilerStateRes>().0;
     #[cfg(feature = "gpu-timings")]

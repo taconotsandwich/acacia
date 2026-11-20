@@ -49,6 +49,7 @@ pub struct GpuDeviceId(usize);
 
 #[derive(Clone)]
 pub struct GpuDevice {
+    pub(crate) wait_for_pipelines: bool,
     pub(crate) pipelines: crate::PipelineCache,
     raw: Arc<dyn RhiDevice>,
     adapter: Arc<AdapterInfo>,
@@ -63,6 +64,14 @@ pub struct GpuDevice {
 impl Resource for GpuDevice {}
 
 impl GpuDevice {
+    /// Select deterministic pipeline readiness for this device clone and its resources.
+    /// Compilation still runs on the compiler worker; waiting is intended for loading and tests.
+    #[must_use]
+    pub fn with_pipeline_waiting(mut self, wait: bool) -> Self {
+        self.wait_for_pipelines = wait;
+        self
+    }
+
     pub fn pipeline_cache(&self) -> crate::PipelineCache {
         self.pipelines.for_device(self.id())
     }
@@ -306,14 +315,17 @@ impl GpuDevice {
         &self,
         descriptor: &RenderPipelineDescriptor<'_>,
     ) -> Result<RenderPipeline, GpuError> {
-        crate::pipeline_cache::RenderPipelineRequest::new(descriptor)?.resolve(self)
+        self.pipelines.initialize(|| {
+            crate::pipeline_cache::RenderPipelineRequest::new(descriptor)?.resolve(self)
+        })
     }
 
     pub fn create_compute_pipeline(
         &self,
         descriptor: &ComputePipelineDescriptor<'_>,
     ) -> Result<ComputePipeline, GpuError> {
-        self.pipelines.resolve_compute(self, descriptor)
+        self.pipelines
+            .initialize(|| self.pipelines.resolve_compute(self, descriptor))
     }
 
     pub fn create_query_set(

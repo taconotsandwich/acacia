@@ -45,6 +45,7 @@ impl GpuTestHarness {
         let result = self.probe.get_or_init(|| {
             probe()
                 .and_then(validate_gpu_test_adapter)
+                .map(|device| device.with_pipeline_waiting(true))
                 .map(|device| AvailableGpu {
                     facts: GpuFacts::from_device(&device),
                     device: Mutex::new(Some(device)),
@@ -160,6 +161,7 @@ pub fn linked_gpu_evidence() -> Option<GpuProbeEvidence<'static>> {
 pub fn gpu_or_skip(result: Result<GpuDevice, GpuError>) -> Option<GpuDevice> {
     let result = result
         .and_then(validate_gpu_test_adapter)
+        .map(|device| device.with_pipeline_waiting(true))
         .inspect(|device| eprintln!("{}", GpuFacts::from_device(device).evidence_line()))
         .map_err(|error| GpuProbeFailure::from_gpu_error(&error));
     resolve_probe(result)
