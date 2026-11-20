@@ -131,6 +131,9 @@ fi
 if [[ -n "${ACACIA_CONTAINER_CPUS:-}" ]]; then
     args+=(--cpus "$ACACIA_CONTAINER_CPUS")
 fi
+if [[ -n "${ACACIA_CONTAINER_MEMORY:-}" ]]; then
+    args+=(--memory "$ACACIA_CONTAINER_MEMORY" --memory-swap "$ACACIA_CONTAINER_MEMORY")
+fi
 dirs=("$top")
 case "$common/" in
     "$top"/*) ;;
@@ -150,7 +153,7 @@ for i in "${!dirs[@]}"; do
     args+=(--env "GIT_CONFIG_KEY_$i=safe.directory" --env "GIT_CONFIG_VALUE_$i=${dirs[i]}")
 done
 
-if [[ -e /dev/dri ]]; then
+if [[ -e /dev/dri && "${ACACIA_CONTAINER_GPU:-1}" == 1 ]]; then
     args+=(--device /dev/dri --annotation run.oci.keep_original_groups=1)
 fi
 
