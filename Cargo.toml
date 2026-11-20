@@ -345,41 +345,8 @@ not_unsafe_ptr_arg_deref = "deny"
 
 [profile.dev]
 debug = 1
-opt-level = 1
+opt-level = 0
 incremental = false
-
-[profile.dev.package."*"]
-opt-level = 2
-
-# Hot-path crates: full optimization even in dev
-[profile.dev.package.acacia-ecs]
-opt-level = 3
-[profile.dev.package.acacia-audio]
-opt-level = 3
-[profile.dev.package.acacia-render]
-opt-level = 3
-[profile.dev.package.acacia-gpu]
-opt-level = 3
-[profile.dev.package.acacia-physics3d]
-opt-level = 3
-[profile.dev.package.acacia-physics3d-rapier]
-opt-level = 3
-[profile.dev.package.acacia-material]
-opt-level = 3
-[profile.dev.package.rapier3d]
-opt-level = 3
-[profile.dev.package.rapier2d]
-opt-level = 3
-[profile.dev.package.acacia-physics2d]
-opt-level = 3
-[profile.dev.package.acacia-physics2d-rapier]
-opt-level = 3
-[profile.dev.package.acacia-render2d]
-opt-level = 3
-[profile.dev.package.acacia-animation3d]
-opt-level = 3
-[profile.dev.package.acacia-animation2d]
-opt-level = 3
 
 # Release: the single size-tuned shipping profile. `opt-level = "s"`, fat LTO,
 # a single codegen unit and stripped symbols squeeze the shipped executable;
