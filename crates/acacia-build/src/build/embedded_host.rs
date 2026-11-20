@@ -160,10 +160,10 @@ pub(super) fn compile_embedded_host_runtime(
     super::cargo_graph::validate_generated_host_graph(ctx, &host_dir.join("Cargo.toml"))
         .map_err(|error| explain_host_error(plugins, error))?;
 
-    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
+    let profile_dir = if ctx.runtime_cargo_profile() == "dev" {
         "debug"
     } else {
-        ctx.profile.cargo_profile()
+        ctx.runtime_cargo_profile()
     };
     let uses_host_default_layout = cargo_uses_host_default_layout(
         runtime_uses_host_target(ctx.target, ctx.is_server()),
@@ -316,11 +316,14 @@ fn render_host_cargo_toml(
     // of truth), so the two graphs can never drift. The size knobs (`lto`,
     // `opt-level`, `strip`) apply to the complete graph without hidden
     // per-package optimization exceptions.
-    let profiles = if host_kind.is_no_std() {
+    let mut profiles = if host_kind.is_no_std() {
         host_profile_tables_toml(release, host_kind)
     } else {
         release_profile_tables_toml(release)
     };
+    if target == TargetPlatform::Web {
+        profiles.push_str("\n[profile.web-release]\ninherits = \"release\"\nopt-level = \"s\"\nlto = \"fat\"\ncodegen-units = 1\n");
+    }
     let plugin_dependencies = plugins
         .iter()
         .enumerate()
@@ -534,7 +537,7 @@ fn host_command(
     }
     command
         .arg("--profile")
-        .arg(ctx.profile.cargo_profile())
+        .arg(ctx.runtime_cargo_profile())
         .arg("--target-dir")
         .arg(host_target_dir);
     apply_cargo_build_settings(&mut command);

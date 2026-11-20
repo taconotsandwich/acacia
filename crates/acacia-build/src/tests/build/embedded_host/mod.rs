@@ -58,6 +58,15 @@ fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
         assert_eq!(manifest["lib"]["path"].as_str(), Some("src/lib.rs"));
         assert_eq!(manifest["package"]["autobins"].as_bool(), Some(false));
         assert!(manifest.get("bin").is_none());
+        if target == TargetPlatform::Web {
+            let profile = &manifest["profile"]["web-release"];
+            assert_eq!(profile["inherits"].as_str(), Some("release"));
+            assert_eq!(profile["opt-level"].as_str(), Some("s"));
+            assert_eq!(profile["lto"].as_str(), Some("fat"));
+            assert_eq!(profile["codegen-units"].as_integer(), Some(1));
+        } else {
+            assert!(manifest["profile"].get("web-release").is_none());
+        }
         let deps = &manifest["dependencies"];
         let host = deps["acacia-test-host"]["features"].as_array().unwrap();
         assert_eq!(host.contains(&"web".into()), target == TargetPlatform::Web);

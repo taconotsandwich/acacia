@@ -83,7 +83,7 @@ fn catalog_pins_the_artifact_reset_steps() {
         .collect::<std::collections::BTreeMap<_, _>>();
     let wasm = vec![
         "-f",
-        "target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm",
+        "target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm",
     ];
     assert_eq!(
         resets,

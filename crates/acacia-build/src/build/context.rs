@@ -286,6 +286,13 @@ impl BuildContext {
             && self.engine_packages.contains("acacia-audio")
     }
 
+    pub(super) fn runtime_cargo_profile(&self) -> &'static str {
+        match (self.profile, self.target) {
+            (BuildProfile::Release, TargetPlatform::Web) => "web-release",
+            _ => self.profile.cargo_profile(),
+        }
+    }
+
     pub fn rust_target(&self) -> &str {
         &self.resolved_target.triple
     }

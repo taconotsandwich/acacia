@@ -220,41 +220,41 @@ isolation-engine-no-std-desktop-probe:
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-web-reset", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-reset:
-    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 web-entry build
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-web-build", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-build:
-    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
-    cargo build -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-window
-    .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
+    cargo build --profile web-release -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-window
+    .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 web-entry export tripwire
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-web-tripwire", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-tripwire: isolation-runtime-wasm-web-build
-    grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web artifact reset
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-scaffold-reset", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-reset:
-    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web build
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-scaffold-build", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-build:
-    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
-    cargo build -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-window
-    .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
+    cargo build --profile web-release -p acacia-runtime-cdylib -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-window
+    .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web export tripwire
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-scaffold-tripwire", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-tripwire: isolation-runtime-wasm-scaffold-build
-    grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/debug/acacia_runtime.wasm
+    grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # no_std desktop host probe reset
 [group("feature-isolation"), group("no-std")]

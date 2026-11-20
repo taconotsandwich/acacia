@@ -83,10 +83,10 @@ pub(super) fn step_compile_runtime(
     let is_host = runtime_uses_host_target(ctx.target, ctx.is_server());
     let uses_host_default_layout =
         cargo_uses_host_default_layout(is_host, ctx.profile, &ctx.manifest.build.release);
-    let profile_dir = if ctx.profile.cargo_profile() == "dev" {
+    let profile_dir = if ctx.runtime_cargo_profile() == "dev" {
         "debug"
     } else {
-        ctx.profile.cargo_profile()
+        ctx.runtime_cargo_profile()
     };
 
     // Ordinary host-platform builds reuse the engine workspace's target
@@ -569,7 +569,7 @@ fn runtime_command(
     }
     command
         .arg("--profile")
-        .arg(ctx.profile.cargo_profile())
+        .arg(ctx.runtime_cargo_profile())
         .arg("--target-dir")
         .arg(target_dir);
     apply_cargo_build_settings(&mut command);
@@ -608,10 +608,7 @@ fn runtime_command(
     }
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     super::audio_toolchain::configure(ctx, &mut command)?;
-    // Release cargo profile knobs from the project's `[build.release]`,
-    // injected as `CARGO_PROFILE_RELEASE_*` overrides: a configured project
-    // reshapes the profile without touching the engine workspace manifest,
-    // and default knobs (equal to the manifest values) change nothing.
+    // Apply project release knobs to the selected native or web profile.
     apply_runtime_build_config(ctx, &mut command);
     if ctx.profile == BuildProfile::Release {
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);

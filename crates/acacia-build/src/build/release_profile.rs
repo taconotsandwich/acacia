@@ -1,12 +1,7 @@
-//! Single source of truth for the release cargo profile a game build uses.
+//! Release profile overrides and build-std settings for game builds.
 //!
-//! The engine workspace's `[profile.release]` carries the same size-tuned
-//! defaults, so an unconfigured `[build.release]` changes nothing; when a
-//! project overrides a knob, the override is injected into the cargo
-//! invocation through cargo's `CARGO_PROFILE_RELEASE_*` environment
-//! configuration, which merges over the workspace manifest. The generated
-//! embedded-host workspace (see `embedded_host`) emits its own `[profile.*]`
-//! tables from the same knobs so the two graphs can never drift.
+//! Project knobs apply to the selected Cargo profile. Generated embedded
+//! hosts emit their own profile tables until projects own their workspaces.
 
 use std::{ffi::OsStr, process::Command};
 
@@ -40,6 +35,11 @@ pub(super) fn apply_runtime_build_config(ctx: &BuildContext, command: &mut Comma
     let config = runtime_build_config(ctx);
     if ctx.profile == BuildProfile::Release {
         for (key, value) in release_profile_cargo_env(&config, ctx.host_kind()) {
+            let key = if ctx.target == TargetPlatform::Web {
+                key.replace("CARGO_PROFILE_RELEASE_", "CARGO_PROFILE_WEB_RELEASE_")
+            } else {
+                key.to_string()
+            };
             command.env(key, value);
         }
     }
@@ -59,8 +59,7 @@ pub(super) fn apply_runtime_build_config(ctx: &BuildContext, command: &mut Comma
 /// Cargo profile environment overrides for a release build, derived from the
 /// project's `[build.release]` knobs. Applied to every release cargo
 /// invocation that compiles the game runtime; cargo merges them over the
-/// workspace manifest's `[profile.release]`, so default knobs (which equal
-/// the manifest values) leave the build byte-identical.
+/// selected workspace profile.
 pub(super) fn release_profile_cargo_env(
     release: &BuildReleaseSection,
     host_kind: BuildHostKind,
@@ -371,7 +370,7 @@ fn build_std_toolchain_error(
 
 /// The complete `[profile.release]` table for a generated single-crate
 /// workspace, rendered from the `[build.release]` knobs and the fixed
-/// `codegen-units = 1`. Mirrors the engine workspace's release table.
+/// `codegen-units = 1`.
 pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> String {
     host_profile_tables_toml(release, BuildHostKind::Std)
 }
