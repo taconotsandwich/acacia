@@ -28,6 +28,33 @@ fn uses(effects: &Effects, path: &str) -> bool {
 }
 
 #[test]
+fn context_independent_edges_are_shared_without_sharing_test_admission() {
+    let fixture = fixture(BUILDERS, "fn main() { fixture::launch(); }", &[], None);
+    let program = &fixture.analysis.workspace.program;
+    let launch = (
+        0,
+        program.crates[0]
+            .unit
+            .items
+            .iter()
+            .position(|item| item.name == "launch")
+            .unwrap(),
+    );
+    let ordinary = program.callees(launch, &[], None, None);
+    assert!(!ordinary.is_empty());
+    for root in 0..program.crates.len() {
+        let testing = program.callees(launch, &[], Some(root), None);
+        assert_eq!(ordinary, testing);
+        assert!(std::rc::Rc::ptr_eq(&ordinary, &testing));
+    }
+    let run = |test| program.reach([launch], &[], program.links(0), test, None, usize::MAX);
+    let runtime = run(None);
+    let testing = run(Some(0));
+    assert!(runtime.keys().all(|&id| !program.item(id).test_only));
+    assert!(testing.keys().any(|&id| program.item(id).test_only));
+}
+
+#[test]
 fn runtime_and_integration_dependencies_do_not_compile_test_trait_stubs() {
     let directory = tempfile::tempdir().unwrap();
     let (production, test_only) = BUILDERS.split_once("#[cfg(test)]\nmod tests {\n").unwrap();

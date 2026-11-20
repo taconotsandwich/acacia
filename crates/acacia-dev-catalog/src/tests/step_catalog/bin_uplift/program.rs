@@ -341,7 +341,11 @@ impl Program {
         features: Option<&Features>,
     ) -> Rc<BTreeSet<Id>> {
         let features = features.filter(|facts| facts.package == self.crates[id.0].package);
-        let key = (id, self.choosing(id, words), test, features.cloned());
+        let words = self.choosing(id, words);
+        // Test admission affects argument proofs only when an argument selects
+        // an arm. The conservative union has the same edges for every root.
+        let test = test.filter(|_| !words.is_empty());
+        let key = (id, words, test, features.cloned());
         if let Some(found) = self.callees.borrow().get(&key) {
             return Rc::clone(found);
         }
