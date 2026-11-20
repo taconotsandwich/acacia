@@ -251,6 +251,7 @@ pub struct ViewportRenderer {
     pub(crate) last_frame: Vec<u8>,
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
+    pipeline_frame_pending: bool,
     painted_overlay: presentation::PaintedOverlay,
     /// The segments and points edit-mode gizmo drawers drew for the current
     /// world.

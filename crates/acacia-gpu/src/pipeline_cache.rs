@@ -70,6 +70,7 @@ struct NativeComputeEntry {
 thread_local! {
     static WARMING: Cell<bool> = const { Cell::new(false) };
     static RENDERING: Cell<bool> = const { Cell::new(false) };
+    static PENDING_LOOKUPS: Cell<u64> = const { Cell::new(0) };
 }
 
 pub struct PipelineRenderScope(bool, std::marker::PhantomData<std::rc::Rc<()>>);
@@ -250,6 +251,10 @@ impl PipelineCache {
         operation()
     }
 
+    pub fn pending_lookups_on_thread() -> u64 {
+        PENDING_LOOKUPS.with(Cell::get)
+    }
+
     pub fn statistics(&self) -> PipelineStatistics {
         let core = self.core();
         let (mut statistics, shaders) = {
@@ -348,8 +353,6 @@ impl PipelineCache {
     ) -> Result<RenderPipeline, GpuError> {
         request.check_device(gpu)?;
         let mut data = core.lock().expect("pipeline cache poisoned");
-        data.render
-            .retain(|entry| entry.key != request.key || !entry.pipeline.failed());
         let mut miss = false;
         let compilation =
             if let Some(entry) = data.render.iter().find(|entry| entry.key == request.key) {
@@ -395,6 +398,7 @@ impl PipelineCache {
         let mut data = core.lock().expect("pipeline cache poisoned");
         if matches!(result, Err(GpuError::PipelineNotReady)) {
             data.statistics.pending_lookups += 1;
+            PENDING_LOOKUPS.with(|count| count.set(count.get().wrapping_add(1)));
         }
         if miss && RENDERING.with(Cell::get) {
             data.statistics.draw_misses += 1;
@@ -469,8 +473,6 @@ impl PipelineCache {
     ) -> Result<ComputePipeline, GpuError> {
         request.check_device(gpu)?;
         let mut data = core.lock().expect("pipeline cache poisoned");
-        data.compute
-            .retain(|entry| entry.key != request.key || !entry.pipeline.failed());
         let mut miss = false;
         let compilation =
             if let Some(entry) = data.compute.iter().find(|entry| entry.key == request.key) {

@@ -32,6 +32,13 @@ fn failure_and_panics_wake_waiters_and_leave_worker_usable() {
             .to_string()
             .contains("bad shader")
     );
+    assert!(
+        failed
+            .get(false)
+            .unwrap_err()
+            .to_string()
+            .contains("bad shader")
+    );
     let panicked = Arc::new(Compilation::<u32>::new());
     let core = Arc::new(Mutex::new(crate::pipeline_cache::Core::default()));
     core.lock().unwrap().statistics.queued = 1;

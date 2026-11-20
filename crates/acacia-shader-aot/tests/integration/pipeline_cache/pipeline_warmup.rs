@@ -282,7 +282,13 @@ fn warming_a_pbr_scene_prepares_its_first_rendered_frames() {
     let mut first_frame_seconds = 0.0;
     for frame in 0..2 {
         let frame_start = std::time::Instant::now();
+        let pending_before = acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
         app.run_frame(FrameExecution::UpdateAndRender);
+        assert_eq!(
+            acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread(),
+            pending_before,
+            "a warmed frame must not skip a draw for a pending pipeline"
+        );
         target.render_result().expect("the warmed scene renders");
         frame_ms.push(frame_start.elapsed().as_secs_f64() * 1000.0);
         let rendered = gpu.pipeline_cache().statistics();

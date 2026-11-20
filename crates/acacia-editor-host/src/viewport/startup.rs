@@ -141,6 +141,7 @@ impl ViewportRenderer {
             last_frame: opaque_black(width, height),
             pending_readback: None,
             completed_readbacks: 0,
+            pipeline_frame_pending: false,
             painted_overlay: Default::default(),
             extension_gizmos: Vec::new(),
             extension_gizmo_points: Vec::new(),

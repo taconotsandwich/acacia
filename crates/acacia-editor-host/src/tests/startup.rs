@@ -508,6 +508,7 @@ fn four_renderer_startup_reaches_first_frame() {
     let Some(gpu) = crate::viewport_world::shared_test_gpu() else {
         return;
     };
+    let gpu = gpu.with_pipeline_waiting(false);
     let state = tempfile::tempdir().unwrap();
     let paths = acacia_paths::AcaciaPaths::from_root(state.path());
     let project = tempfile::tempdir().unwrap();

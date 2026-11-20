@@ -337,6 +337,10 @@ impl ViewportRenderer {
         ViewportDebugStats::default()
     }
 
+    pub(crate) fn pipelines_need_frame(&self) -> bool {
+        false
+    }
+
     pub fn startup_stats(&self) -> ViewportDebugStats {
         ViewportDebugStats::default()
     }

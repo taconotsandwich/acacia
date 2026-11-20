@@ -19,6 +19,10 @@ enum SurfaceUpdate {
 }
 
 impl ViewportRenderer {
+    pub(crate) fn pipelines_need_frame(&self) -> bool {
+        self.pipeline_frame_pending
+    }
+
     /// Render one frame of `surface` into `target`, a texture of this
     /// renderer's store, without reading it back. The renderer's own target
     /// is the world's frame target again afterwards.
@@ -97,7 +101,11 @@ impl ViewportRenderer {
                 }
             }
             let ready_after_render = self.capture_assets_ready()?;
-            if ready_before_render && ready_after_render && !self.needs_more_convergence_frames() {
+            if ready_before_render
+                && ready_after_render
+                && !self.needs_more_convergence_frames()
+                && !self.pipelines_need_frame()
+            {
                 break;
             }
             // A load can finish after frame preparation. Render again with the
@@ -249,7 +257,13 @@ impl ViewportRenderer {
         self.app.world.insert_resource(target);
         {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
-            if let Err(panic) = self.app.update_guarded() {
+            let pending_before =
+                acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
+            let update = self.app.update_guarded();
+            self.pipeline_frame_pending =
+                acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread()
+                    != pending_before;
+            if let Err(panic) = update {
                 if self.detect_device_loss() {
                     return SurfaceUpdate::FrozenAfterDeviceLoss;
                 }

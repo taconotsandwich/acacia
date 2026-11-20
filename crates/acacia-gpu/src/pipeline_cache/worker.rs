@@ -54,14 +54,6 @@ impl<T: Clone + Send + 'static> Compilation<T> {
 }
 
 impl<T: Clone> Compilation<T> {
-    pub fn failed(&self) -> bool {
-        self.result
-            .lock()
-            .expect("pipeline result poisoned")
-            .as_ref()
-            .is_some_and(Result::is_err)
-    }
-
     pub fn get(&self, wait: bool) -> Result<T, GpuError> {
         let mut result = self.result.lock().expect("pipeline result poisoned");
         while wait && result.is_none() {
