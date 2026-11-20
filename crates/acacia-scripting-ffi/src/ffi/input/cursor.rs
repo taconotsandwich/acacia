@@ -24,6 +24,7 @@ fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> &mut acacia_inpu
 
 /// Set a custom cursor texture. Pass `texture_handle = 0` to restore the
 /// default OS cursor.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cursor_set_custom(
     texture_handle: u64,

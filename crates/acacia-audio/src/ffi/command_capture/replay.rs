@@ -24,6 +24,7 @@ pub(super) fn with_replay<T>(
 
 /// Creates independent offline replay. The log may be released afterward;
 /// playback assets and a world are not required. Incomplete logs are rejected.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_create(
     memory: u64,
@@ -47,6 +48,7 @@ pub extern "C" fn acacia_audio_command_replay_create(
 }
 
 /// Writes the replay's position, length and format to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_progress(
     handle: u64,
@@ -71,6 +73,7 @@ pub extern "C" fn acacia_audio_command_replay_get_progress(
 /// # Safety
 /// Samples must hold sample_count writable floats (null is allowed for zero),
 /// disjoint from frames.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_replay_render(
     handle: u64,
@@ -93,6 +96,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_render(
     value::write(frames, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_release(handle: u64) -> StatusCode {
     release(&REPLAYS, handle)

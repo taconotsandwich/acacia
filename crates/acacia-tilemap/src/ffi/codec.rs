@@ -19,6 +19,7 @@ static TILE_DATA: TileDataTable<TileData> = TileDataTable::new();
 /// Allocate an empty `TileData`: empty cell bounds at the origin. Returns
 /// its handle, or `0` with the reason as the last error. Dispose with
 /// [`acacia_tilemap_tile_data_dispose`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_new() -> u64 {
     TILE_DATA.insert(TileData::default())
@@ -32,6 +33,7 @@ pub extern "C" fn acacia_tilemap_tile_data_new() -> u64 {
 ///
 /// `bytes_ptr` must point to `bytes_len` readable bytes; it may be null only
 /// when `bytes_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(
     bytes_ptr: *const u8,
@@ -58,6 +60,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_decode(
 /// Free a handle from [`acacia_tilemap_tile_data_new`] or
 /// [`acacia_tilemap_tile_data_decode`]. A handle that is not live, `0`
 /// included, is a no-op.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_dispose(data: u64) {
     TILE_DATA.remove(data);
@@ -72,6 +75,7 @@ pub extern "C" fn acacia_tilemap_tile_data_dispose(data: u64) {
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes (it may be null
 /// only when `buf_len` is 0).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
     data: u64,
@@ -109,6 +113,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_data_encode(
 }
 
 /// Read the cell bounds: the min cell and the size.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_get_cell_bounds(
     data: u64,
@@ -129,6 +134,7 @@ pub extern "C" fn acacia_tilemap_tile_data_get_cell_bounds(
 
 /// Read the tile id at a cell (`-1` = empty, which every cell outside the
 /// bounds is).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_get_tile(
     data: u64,
@@ -151,6 +157,7 @@ pub extern "C" fn acacia_tilemap_tile_data_get_tile(
 /// Write the tile id at a cell (`-1` clears) as an untransformed cell. A
 /// tile outside the bounds grows them to hold the cell. The id is not
 /// checked against a tileset: the data names none.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_set_tile(
     data: u64,
@@ -175,6 +182,7 @@ pub extern "C" fn acacia_tilemap_tile_data_set_tile(
 
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
 /// inside both the old and the new bounds and dropping the rest.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_resize_bounds(
     data: u64,
@@ -198,6 +206,7 @@ pub extern "C" fn acacia_tilemap_tile_data_resize_bounds(
 
 /// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
 /// at the origin when none does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_data_compress_bounds(data: u64) -> StatusCode {
     match TILE_DATA.with(data, TileData::compress_bounds) {

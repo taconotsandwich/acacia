@@ -10,6 +10,7 @@ use crate::ffi::types::{FfiRigidbody2D, rigidbody_from_ffi, rigidbody_to_ffi};
 use crate::resources::PhysicsWorlds2D;
 
 /// Copy the entity's `Rigidbody2D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_get(
     entity: FfiEntity,
@@ -75,6 +76,7 @@ fn replace_rigidbody(world: &mut acacia_ecs::World, e: Entity, new_rb: Rigidbody
 }
 
 /// Write the entity's `Rigidbody2D`. Adds the component if missing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_set(
     entity: FfiEntity,

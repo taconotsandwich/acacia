@@ -81,6 +81,7 @@ fn encode(value: ParameterValue) -> FfiParticleParameterValue {
 /// # Safety
 ///
 /// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set_parameter(
     entity: FfiEntity,
@@ -115,6 +116,7 @@ pub unsafe extern "C" fn acacia_particle_system_set_parameter(
 /// # Safety
 ///
 /// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_parameter(
     entity: FfiEntity,
@@ -150,6 +152,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_parameter(
 /// # Safety
 ///
 /// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_has_parameter(
     entity: FfiEntity,
@@ -178,6 +181,7 @@ pub unsafe extern "C" fn acacia_particle_system_has_parameter(
 /// # Safety
 ///
 /// `name` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_reset_parameter(
     entity: FfiEntity,

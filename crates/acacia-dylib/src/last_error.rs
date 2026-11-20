@@ -63,6 +63,7 @@ pub fn get_last_error() -> *const u8 {
 
 /// The engine's export of [`get_last_error`], read by C#'s `PluginError`.
 #[cfg(any(feature = "loader", feature = "host-symbol"))]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_plugin_last_error() -> *const u8 {
     get_last_error()

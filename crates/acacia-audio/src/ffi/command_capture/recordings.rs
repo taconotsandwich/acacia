@@ -8,6 +8,7 @@ use acacia_scripting_core::{
 use super::{replay::with_replay, value};
 
 /// Returns 1 for a PCM tap, 0 if absent, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_pcm_format(
     id: u64,
@@ -26,6 +27,7 @@ pub extern "C" fn acacia_audio_command_replay_get_pcm_format(
 }
 
 /// Returns 1 for a PCM tap, 0 if absent, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_pcm_status(
     id: u64,
@@ -48,6 +50,7 @@ pub extern "C" fn acacia_audio_command_replay_get_pcm_status(
 /// consume samples; replayed overflow decisions are independent of read timing.
 /// # Safety
 /// `samples` must be null or point to `sample_count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_replay_read_pcm(
     id: u64,
@@ -72,6 +75,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_pcm(
 }
 
 /// Returns 1 for a recording, 0 if absent or taken, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_recording_status(
     id: u64,
@@ -92,6 +96,7 @@ pub extern "C" fn acacia_audio_command_replay_get_recording_status(
 /// The clip contains only frames admitted during the captured interval. Release
 /// the asset handle with acacia_handle_release; it outlives this replay. Null
 /// outputs are rejected before consuming the recording.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_take_recording(
     id: u64,
@@ -125,6 +130,7 @@ pub extern "C" fn acacia_audio_command_replay_take_recording(
 /// failure leaves retained samples available for another destination.
 /// # Safety
 /// `path` must be null or point to `length` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_replay_export_capture(
     id: u64,

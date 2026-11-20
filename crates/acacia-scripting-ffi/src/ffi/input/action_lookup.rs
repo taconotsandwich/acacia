@@ -14,6 +14,7 @@ use acacia_scripting_core::report;
 ///
 /// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_find_action(
     user_index: i32,
@@ -37,6 +38,7 @@ pub unsafe extern "C" fn acacia_input_find_action(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_action_value_kind(user_index: i32, action_id: u64) -> u8 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
@@ -50,6 +52,7 @@ pub extern "C" fn acacia_input_action_value_kind(user_index: i32, action_id: u64
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_action_value_type_id(user_index: i32, action_id: u64) -> u64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
@@ -63,6 +66,7 @@ pub extern "C" fn acacia_input_action_value_type_id(user_index: i32, action_id: 
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_action_value_schema_hash(user_index: i32, action_id: u64) -> u64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {

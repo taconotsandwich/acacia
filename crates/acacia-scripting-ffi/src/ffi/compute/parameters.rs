@@ -10,6 +10,7 @@ use acacia_scripting_core::{StatusCode, report};
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_float(
     handle: u64,
@@ -50,6 +51,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_int(
     handle: u64,
@@ -85,6 +87,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_vector(
     handle: u64,
@@ -128,6 +131,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
     handle: u64,
@@ -164,6 +168,7 @@ pub unsafe extern "C" fn acacia_compute_shader_set_buffer(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_set_texture(
     handle: u64,

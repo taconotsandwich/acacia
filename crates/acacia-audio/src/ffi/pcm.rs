@@ -48,6 +48,7 @@ pub(super) fn encode_read(read: AudioPcmRead) -> FfiAudioPcmRead {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_subscribe_pcm(
     bus: u32,
@@ -59,6 +60,7 @@ pub extern "C" fn acacia_audio_mixer_subscribe_pcm(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_subscribe_pcm(
     voice: u32,
@@ -70,6 +72,7 @@ pub extern "C" fn acacia_audio_voice_subscribe_pcm(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_subscribe_pcm(
     session: u64,
@@ -113,6 +116,7 @@ pub(super) fn register<R: acacia_ecs::Resource, T>(
 
 /// # Safety
 /// `samples` must be null or point to `len` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_pcm_read(
     id: u64,
@@ -134,6 +138,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_read(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_get_format(
     id: u64,
@@ -149,6 +154,7 @@ pub extern "C" fn acacia_audio_pcm_get_format(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_get_status(
     id: u64,
@@ -165,6 +171,7 @@ pub extern "C" fn acacia_audio_pcm_get_status(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stop(id: u64) -> StatusCode {
     change(id, |subscription| {
@@ -175,6 +182,7 @@ pub extern "C" fn acacia_audio_pcm_stop(id: u64) -> StatusCode {
     .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_release(id: u64) -> StatusCode {
     write_resource_optional::<ManagedSubscriptions, _>(|registry| {

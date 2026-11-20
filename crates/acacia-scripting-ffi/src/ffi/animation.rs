@@ -78,6 +78,7 @@ pub use lod::{
 // ===========================================================================
 
 /// Get the playback speed multiplier of the Animator3D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     if out.is_null() {
@@ -90,6 +91,7 @@ pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f3
 }
 
 /// Set the playback speed multiplier of the Animator3D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -112,6 +114,7 @@ pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> 
 ///
 /// # Safety
 /// `out` must be writable and a valid world context must be set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_update_mode(
     entity: FfiEntity,
@@ -137,6 +140,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_update_mode(
 ///
 /// # Safety
 /// Caller must ensure a valid world context is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_update_mode(
     entity: FfiEntity,
@@ -167,6 +171,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_update_mode(
     })
 }
 /// Get the root motion mode as a RootMotionMode enum value.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_root_motion_mode(
     entity: FfiEntity,
@@ -182,6 +187,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(
 }
 
 /// Set the root motion mode from a RootMotionMode enum value.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_root_motion_mode(
     entity: FfiEntity,
@@ -206,6 +212,7 @@ pub extern "C" fn acacia_animator3d_set_root_motion_mode(
 }
 
 /// Read the root motion delta (translation + rotation) from the current frame.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
@@ -254,6 +261,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_delta(
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0. Writes
 /// 0 or 1 to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     entity: FfiEntity,

@@ -13,6 +13,7 @@ pub(crate) fn pin_lod_level(animator: &mut Animator3D, level: u8) {
 ///
 /// # Safety
 /// `out` must be writable and a valid world context must be set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(
     entity: FfiEntity,
@@ -38,6 +39,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(
 ///
 /// # Safety
 /// Caller must ensure a valid world context is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode: u8) -> StatusCode {
     let mode = match mode {
@@ -67,6 +69,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode:
 ///
 /// # Safety
 /// `out` must be writable and a valid world context must be set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_lod_level(
     entity: FfiEntity,
@@ -87,6 +90,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_level(
 ///
 /// # Safety
 /// Caller must ensure a valid world context is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_lod_level(
     entity: FfiEntity,

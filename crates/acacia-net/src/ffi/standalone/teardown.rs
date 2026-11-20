@@ -135,6 +135,7 @@ pub fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(),
 /// Teardown succeeds only on the creator thread. Unknown, stale, random, and
 /// foreign-thread IDs are rejected; a foreign-thread call cannot free the
 /// owning App.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_destroy(inout_handle: Option<&mut u64>) -> u32 {
     let Some(inout_handle) = inout_handle else {

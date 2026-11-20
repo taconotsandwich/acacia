@@ -28,6 +28,7 @@ fn retain(id: u64) -> Result<u64, StatusCode> {
 }
 
 /// Writes a lease identity to `out`. Release it exactly once.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_retain(id: u64, out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
@@ -38,6 +39,7 @@ pub extern "C" fn acacia_audio_bank_retain(id: u64, out: Out<'_, u64>) -> Status
 }
 
 /// Releasing an owned lease does not require its original runtime world.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_release_lease(identity: u64) -> StatusCode {
     let lease = match LEASES.get_or_init(Mutex::default).lock() {

@@ -15,6 +15,7 @@ pub(super) static LOGS: Registry<JsonStorage> = OnceLock::new();
 /// and the recorded runtime state. No playback world is required.
 /// # Safety
 /// Data must hold length readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_log_import(
     memory: u64,
@@ -46,6 +47,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_import(
 }
 
 /// Writes the log's byte count to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_log_size(handle: u64, out: Out<'_, u64>) -> StatusCode {
     value::write(
@@ -59,6 +61,7 @@ pub extern "C" fn acacia_audio_command_log_size(handle: u64, out: Out<'_, u64>) 
 /// # Safety
 /// Out must hold capacity writable bytes (or be null when capacity is zero),
 /// disjoint from read.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_log_read(
     handle: u64,
@@ -86,6 +89,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_read(
     value::write(read, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_log_release(handle: u64) -> StatusCode {
     release(&LOGS, handle)

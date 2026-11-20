@@ -13,6 +13,7 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 ///
 /// A negative `button_len`, or a null `button_ptr` with a nonzero `button_len`,
 /// is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_down(
     button_ptr: *const u8,
@@ -42,6 +43,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(
 ///
 /// A negative `button_len`, or a null `button_ptr` with a nonzero `button_len`,
 /// is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_held(
     button_ptr: *const u8,
@@ -71,6 +73,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(
 ///
 /// A negative `button_len`, or a null `button_ptr` with a nonzero `button_len`,
 /// is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_up(
     button_ptr: *const u8,
@@ -95,6 +98,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCode {
     if out.is_null() {
@@ -106,6 +110,7 @@ pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCo
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode {
     if out.is_null() {
@@ -117,6 +122,7 @@ pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode 
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> StatusCode {
     if out.is_null() {
@@ -134,6 +140,7 @@ pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> Stat
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
     with_world(|world| {
@@ -143,6 +150,7 @@ pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_visible() -> FfiBool {
     with_world(|world| {

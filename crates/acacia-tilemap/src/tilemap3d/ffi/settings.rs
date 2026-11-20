@@ -74,6 +74,7 @@ fn read_vec3(
 }
 
 /// Read the size of one cell in tilemap-local units.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_cell_size(
     entity: FfiEntity,
@@ -87,6 +88,7 @@ pub extern "C" fn acacia_tilemap3d_get_cell_size(
 
 /// Set the size of one cell; every component must be finite and above
 /// zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_cell_size(
     entity: FfiEntity,
@@ -100,6 +102,7 @@ pub extern "C" fn acacia_tilemap3d_set_cell_size(
 }
 
 /// Read where a tile sits in its cell, as a fraction of the cell size.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_tile_anchor(
     entity: FfiEntity,
@@ -112,6 +115,7 @@ pub extern "C" fn acacia_tilemap3d_get_tile_anchor(
 }
 
 /// Set where a tile sits in its cell; every component must be finite.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
     entity: FfiEntity,
@@ -125,6 +129,7 @@ pub extern "C" fn acacia_tilemap3d_set_tile_anchor(
 }
 
 /// Read whether the tiles cast shadows: 1 or 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_cast_shadows(
     entity: FfiEntity,
@@ -141,6 +146,7 @@ pub extern "C" fn acacia_tilemap3d_get_cast_shadows(
 }
 
 /// Set whether the tiles cast shadows: any non-zero value turns them on.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_cast_shadows(
     entity: FfiEntity,

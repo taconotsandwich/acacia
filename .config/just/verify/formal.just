@@ -47,20 +47,20 @@ formal-reachability-net-smoke-example:
     cargo check -p acacia-net --example smoke --features insecure-skip-verify
 
 # compile the reviewed managed script command benchmark configuration
-[group("quality"), group("any")]
-[metadata("id=formal.reachability.scripting-command-queue", "timeout=740", "host=any")]
+[group("quality"), group("host")]
+[metadata("id=formal.reachability.scripting-command-queue", "timeout=740", "host=per-host")]
 formal-reachability-scripting-command-queue:
     cargo check -p acacia-scripting-core --bench script_command_queue --features dimension-2d,dimension-3d,managed
 
 # compile the reviewed terrain authoring benchmark configuration
-[group("quality"), group("any")]
-[metadata("id=formal.reachability.terrain-hot-paths", "timeout=740", "host=any")]
+[group("quality"), group("host")]
+[metadata("id=formal.reachability.terrain-hot-paths", "timeout=740", "host=per-host")]
 formal-reachability-terrain-hot-paths:
     cargo check -p acacia-terrain --bench terrain_hot_paths --no-default-features --features authoring,terrain3d
 
 # compile the reviewed tilemap collision benchmark configuration
-[group("quality"), group("any")]
-[metadata("id=formal.reachability.tilemap-collision-regeneration", "timeout=740", "host=any")]
+[group("quality"), group("host")]
+[metadata("id=formal.reachability.tilemap-collision-regeneration", "timeout=740", "host=per-host")]
 formal-reachability-tilemap-collision-regeneration:
     cargo check -p acacia-tilemap --bench collision_regeneration --no-default-features --features physics-2d
 

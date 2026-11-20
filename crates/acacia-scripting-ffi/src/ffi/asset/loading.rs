@@ -9,6 +9,7 @@ use super::{asset_op, asset_status, non_blank, required_asset_id};
 /// # Safety
 ///
 /// `key_ptr` points to `key_len` readable UTF-8 bytes, or `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load(
     key_ptr: *const u8,
@@ -37,6 +38,7 @@ pub unsafe extern "C" fn acacia_asset_load(
 }
 
 /// Load an asset by stable asset ID. Returns a handle via `out_handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_load_ref(
     asset_id_ptr: IdIn<'_>,
@@ -64,6 +66,7 @@ pub extern "C" fn acacia_asset_load_ref(
 /// # Safety
 ///
 /// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_reload_ref(
     asset_id_ptr: IdIn<'_>,

@@ -4,6 +4,7 @@ use acacia_scripting_core::{FfiAudioBusCpuCost, StatusCode};
 use crate::{AudioError, BusId};
 
 /// Bus wall time per processing block, exclusive and inclusive of upstream work.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_cost(
     bus: u32,
@@ -29,6 +30,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_cost(
 }
 
 /// Start a new cost window for every bus and effect in the mixer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_costs() -> StatusCode {
     super::mixer::read(|mixer| {
@@ -39,6 +41,7 @@ pub extern "C" fn acacia_audio_mixer_reset_costs() -> StatusCode {
 }
 
 /// Start a new cost window for one bus.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_bus_cost(bus: u32) -> StatusCode {
     super::mixer::read(|mixer| {

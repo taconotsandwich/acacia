@@ -4,17 +4,20 @@ use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioDspParam, StatusCode};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_count(event: u32) -> i32 {
     super::read(|events| events.effect_count(AudioEventId(event))).map_or(-1, |count| count as i32)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_type(event: u32, slot: u32) -> i32 {
     super::read(|events| events.effect_kind(AudioEventId(event), slot as usize))
         .map_or(-1, |kind| kind as i32)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, index: u32) -> f32 {
     super::read(|events| {
@@ -29,6 +32,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param(event: u32, slot: u32, ind
     .unwrap_or(f32::NAN)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_effect_param(
     event: u32,
@@ -41,12 +45,14 @@ pub extern "C" fn acacia_audio_event_set_effect_param(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_bypass(event: u32, slot: u32) -> u8 {
     super::read(|events| events.effect_bypass(AudioEventId(event), slot as usize))
         .map_or(255, u8::from)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_effect_bypass(
     event: u32,
@@ -68,12 +74,14 @@ fn invalid_parameter() -> crate::AudioError {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param_count(event: u32, slot: u32) -> i32 {
     super::read(|events| events.effect_param_count(AudioEventId(event), slot as usize))
         .map_or(-1, |count| count as i32)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param_info(
     event: u32,
@@ -91,6 +99,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_info(
 
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_effect_param_name(
     event: u32,
@@ -110,6 +119,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_name(
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_effect_param_int(
     event: u32,
@@ -122,6 +132,7 @@ pub extern "C" fn acacia_audio_event_set_effect_param_int(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param_int(
     event: u32,
@@ -138,6 +149,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_int(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_effect_param_bool(
     event: u32,
@@ -158,6 +170,7 @@ pub extern "C" fn acacia_audio_event_set_effect_param_bool(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effect_param_bool(
     event: u32,
@@ -176,6 +189,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_bool(
 
 /// # Safety
 /// `data` must be readable for `len` bytes, or null when `len` is zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
     event: u32,
@@ -203,6 +217,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes and must not alias engine storage.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_effect_param_data(
     event: u32,

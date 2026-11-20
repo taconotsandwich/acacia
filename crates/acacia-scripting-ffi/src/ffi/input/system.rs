@@ -2,21 +2,25 @@ use acacia_input::{InputProvider, InputResource};
 use acacia_scripting_core::FfiBool;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_has_keyboard() -> FfiBool {
     has_device("Keyboard")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_has_mouse() -> FfiBool {
     has_device("Mouse")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_frame_number() -> u64 {
     with_world(|world| world.resource::<InputResource>().frame).unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_frame_delta() -> f64 {
     with_world(|world| world.resource::<InputResource>().frame_delta).unwrap_or(0.0)

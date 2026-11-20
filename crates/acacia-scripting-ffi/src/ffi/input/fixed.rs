@@ -7,6 +7,7 @@ use acacia_scripting_core::ffi::access::{write_resource, write_world};
 use acacia_scripting_core::ffi::time::fixed_tick_count;
 use acacia_scripting_core::{FfiBool, FfiFixedActionSample, report};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64) -> u64 {
     write_user(user_index, |input, user| {
@@ -20,6 +21,7 @@ pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64)
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
     write_resource::<InputResource, _>(|input| FfiBool::from(input.release_fixed_reader(reader)))
@@ -33,6 +35,7 @@ pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
 /// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
 /// with a nonzero `out_capacity`, is refused with the last error set; a null
 /// `out_ptr` or `payload_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     reader: u64,

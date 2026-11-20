@@ -158,6 +158,7 @@ fn checked<F, C: From<F>, E: Display>(
 }
 
 /// Read the entity's [`Atmosphere`] into `out_data`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_get(
     entity: FfiEntity,
@@ -168,6 +169,7 @@ pub extern "C" fn acacia_environment_atmosphere_get(
 
 /// Replace the entity's [`Atmosphere`] with `data`, after checking it the
 /// way a scene load does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_set(
     entity: FfiEntity,
@@ -177,6 +179,7 @@ pub extern "C" fn acacia_environment_atmosphere_set(
 }
 
 /// Read the entity's [`SkyCubemap`] into `out_data`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_sky_cubemap_get(
     entity: FfiEntity,
@@ -187,6 +190,7 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
 
 /// Replace the entity's [`SkyCubemap`] with `data`, after checking it the
 /// way a scene load does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_sky_cubemap_set(
     entity: FfiEntity,

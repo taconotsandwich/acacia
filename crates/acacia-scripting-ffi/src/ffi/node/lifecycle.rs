@@ -45,6 +45,7 @@ fn destroy_runtime_node(world: &mut acacia_ecs::World, entity: acacia_core::Enti
 }
 
 /// Destroy a runtime node and its descendants.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
     CommandStatusScope::capture(|| {
@@ -80,6 +81,7 @@ pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
 ///
 /// `entities` points to `count` readable [`FfiEntity`] values, or `count` is 0.
 /// `statuses` is null or points to `count` writable [`StatusCode`] slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_destroy_batch(
     entities: *const FfiEntity,
@@ -140,6 +142,7 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
 ///
 /// Inside a deferred scope the subtree is collected when the queued command
 /// applies at the flush, not at this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_destroy_deferred(
     entity: FfiEntity,

@@ -27,6 +27,7 @@ fn monitor(handle: u64) -> Result<VoiceMonitor, StatusCode> {
         .ok_or_else(|| value::invalid("audio monitor handle is invalid"))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_monitor_acquire(
     voice_id: u32,
@@ -55,6 +56,7 @@ pub extern "C" fn acacia_audio_voice_monitor_acquire(
     value::write(out, Ok(handle))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_monitor_release(handle: u64) -> StatusCode {
     let removed = match monitors() {
@@ -68,6 +70,7 @@ pub extern "C" fn acacia_audio_voice_monitor_release(handle: u64) -> StatusCode 
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_monitor_read(
     handle: u64,
@@ -88,6 +91,7 @@ pub extern "C" fn acacia_audio_voice_monitor_read(
 }
 
 /// Returns 1 for a marker, 0 for an empty queue, and -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_monitor_poll_marker(
     handle: u64,

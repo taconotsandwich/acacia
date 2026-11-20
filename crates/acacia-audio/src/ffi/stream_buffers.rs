@@ -6,6 +6,7 @@ use acacia_scripting_core::{FfiAudioStreamBufferOptions, FfiAudioStreamBufferSta
 use super::value;
 use crate::{AudioState, StreamBufferOptions};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_stream_buffers(
     out: Out<'_, FfiAudioStreamBufferOptions>,
@@ -30,6 +31,7 @@ pub extern "C" fn acacia_audio_get_stream_buffers(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_stream_buffers(
     options: In<'_, FfiAudioStreamBufferOptions>,
@@ -48,6 +50,7 @@ pub extern "C" fn acacia_audio_set_stream_buffers(
     super::voice::with_audio_state_mut(|audio| audio.set_stream_buffers(options))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_stream_buffer_status(
     out: Out<'_, FfiAudioStreamBufferStatus>,

@@ -78,6 +78,7 @@ struct TestEvent {
 ///
 /// A negative `json_len`, or a null `json_ptr` with a nonzero `json_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_device_frame(
     json_ptr: *const u8,

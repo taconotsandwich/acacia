@@ -166,6 +166,7 @@ fn no_world() -> StatusCode {
 }
 
 /// Read the entity's [`WaterSurface`] into `out_data`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_surface_get(
     entity: FfiEntity,
@@ -176,6 +177,7 @@ pub extern "C" fn acacia_water_surface_get(
 
 /// Replace the entity's [`WaterSurface`] with `data`, after checking it
 /// the way a scene load does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_surface_set(
     entity: FfiEntity,
@@ -185,6 +187,7 @@ pub extern "C" fn acacia_water_surface_set(
 }
 
 /// Read the entity's [`Buoyancy`] into `out_data`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_buoyancy_get(
     entity: FfiEntity,
@@ -195,6 +198,7 @@ pub extern "C" fn acacia_water_buoyancy_get(
 
 /// Replace the entity's [`Buoyancy`] with `data`, after checking it the
 /// way a scene load does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_buoyancy_set(
     entity: FfiEntity,
@@ -213,6 +217,7 @@ pub extern "C" fn acacia_water_buoyancy_set(
 /// For a non-zero `count`, `positions` must be valid for `count` reads and
 /// `out_samples` and `out_found` for `count` writes. The buffers must not
 /// overlap one another.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_water_sample(
     positions: *const FfiVec3,

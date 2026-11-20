@@ -74,6 +74,7 @@ unsafe fn processor_name<'a>(name: *const u8, name_len: i32) -> Result<&'a str, 
 /// `name` must be readable for `name_len` bytes and the descriptor's pointers
 /// readable. Callbacks must satisfy the processor SDK's thread, lifetime and
 /// no-unwind contract.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_register_dsp(
     name: *const u8,
@@ -110,6 +111,7 @@ pub unsafe extern "C" fn acacia_audio_processor_register_dsp(
 /// `name` must be readable for `name_len` bytes and the descriptor's pointers
 /// readable. Callbacks must satisfy the processor SDK's thread, lifetime and
 /// no-unwind contract.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_register_spatializer(
     name: *const u8,
@@ -139,6 +141,7 @@ pub unsafe extern "C" fn acacia_audio_processor_register_spatializer(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_unregister(id: u64) -> StatusCode {
     // Release the removed lease after the world/resource guards are gone.
@@ -165,12 +168,14 @@ fn info(id: AudioProcessorId, processor: &AudioProcessor) -> FfiAudioProcessorIn
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_count() -> i32 {
     read(|registry| Ok(registry.iter().len() as i32)).unwrap_or(-1)
 }
 
 /// Failed queries leave `out` untouched.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_info(
     id: u64,
@@ -184,6 +189,7 @@ pub extern "C" fn acacia_audio_processor_get_info(
 }
 
 /// `index` is in registration order.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_at(
     index: u32,
@@ -206,6 +212,7 @@ pub extern "C" fn acacia_audio_processor_get_at(
 ///
 /// # Safety
 /// `name` must be readable for `name_len` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_find(
     name: *const u8,
@@ -224,6 +231,7 @@ pub unsafe extern "C" fn acacia_audio_processor_find(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_get_name(
     id: u64,
@@ -240,6 +248,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_name(
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_add_processor(
     bus: u32,
@@ -271,6 +280,7 @@ pub extern "C" fn acacia_audio_bus_add_processor(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_add_processor(
     voice: u32,

@@ -34,6 +34,7 @@ fn read_pause_policy(policy: u8) -> Result<PausePolicy, StatusCode> {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_step(
     entity: FfiEntity,
@@ -60,6 +61,7 @@ pub extern "C" fn acacia_behavior_step(
 }
 
 /// The phase comes from the owner, so one instance always ticks on the same steps.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_configure_clock(
     entity: FfiEntity,
@@ -87,6 +89,7 @@ pub extern "C" fn acacia_behavior_configure_clock(
 
 /// Reports through `out_result` whether the outcome was queued: refusing an outcome is an expected
 /// answer for a sender that raced an activation's end, not a failed call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_post_feedback(
     entity: FfiEntity,

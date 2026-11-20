@@ -11,6 +11,7 @@ use super::{
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_raycast(
     origin: FfiVec3,
@@ -67,6 +68,7 @@ pub extern "C" fn acacia_physics_raycast(
 ///
 /// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
 /// writable `FfiRaycastHit` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_raycast_all(
     origin: FfiVec3,

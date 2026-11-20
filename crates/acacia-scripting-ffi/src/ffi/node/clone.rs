@@ -16,6 +16,7 @@ use acacia_scripting_core::script_commands;
 /// `rot_x`, `rot_y`, `rot_z`, `rot_w`: 3D rotation override (ignored if `has_transform_3d == 0`).
 /// `has_transform_3d`: non-zero to apply the 3D position/rotation override.
 /// `out_entity`: receives the cloned root entity on success.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_clone(
     source_entity: acacia_scripting_core::FfiEntity,

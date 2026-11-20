@@ -31,6 +31,7 @@ fn build_primitive(kind: u8, param0: u32, param1: u32) -> Option<Mesh> {
 /// `param0`/`param1` are subdivision counts for sphere (sectors, rings) and
 /// capsule (sectors, half_stacks); they are ignored for cube and plane.
 /// `asset_id_ptr` holds the mesh UUID (big-endian, matching `uuid::Uuid::as_bytes`).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_create_primitive(
     kind: u8,

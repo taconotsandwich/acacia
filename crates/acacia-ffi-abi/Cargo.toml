@@ -6,3 +6,6 @@ publish = false
 
 [lints]
 workspace = true
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-derive = { path = "../acacia-derive" }

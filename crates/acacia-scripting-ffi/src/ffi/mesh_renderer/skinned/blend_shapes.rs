@@ -242,6 +242,7 @@ fn set_blend_shape_weight_on_world(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
     entity: FfiEntity,
@@ -269,6 +270,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     entity: FfiEntity,
@@ -302,6 +304,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
     entity: FfiEntity,
@@ -324,6 +327,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     entity: FfiEntity,
@@ -349,6 +353,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_state(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
     entity: FfiEntity,
@@ -377,6 +382,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
 /// # Safety
 ///
 /// `out_buf` points to `out_len` writable bytes, or is null for a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
     entity: FfiEntity,
@@ -419,6 +425,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     entity: FfiEntity,
@@ -457,6 +464,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
     entity: FfiEntity,
@@ -484,6 +492,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
     entity: FfiEntity,

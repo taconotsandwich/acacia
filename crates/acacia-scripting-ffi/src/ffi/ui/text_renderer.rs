@@ -103,6 +103,7 @@ impl FfiTextRenderer {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_get(
     entity: FfiEntity,
@@ -132,6 +133,7 @@ pub extern "C" fn acacia_ui_text_renderer_get(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_set(
     entity: FfiEntity,
@@ -168,6 +170,7 @@ fn text_too_long() -> StatusCode {
 
 /// # Safety
 /// `text` points to `text_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     entity: FfiEntity,
@@ -199,6 +202,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCode {
     let entity = Entity::from(entity);
@@ -210,6 +214,7 @@ pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCod
 
 /// # Safety
 /// `out_text` is null or points to `out_capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
     entity: FfiEntity,
@@ -233,6 +238,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
 
 /// # Safety
 /// `text` points to `text_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
     entity: FfiEntity,

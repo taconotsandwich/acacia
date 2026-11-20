@@ -7,6 +7,7 @@ use acacia_scripting_core::{FfiAudioMusicTriggerStatus, StatusCode};
 
 /// # Safety
 /// `trigger` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_music_post_trigger(
     event: u32,
@@ -33,6 +34,7 @@ fn encode(status: &TriggerStatus) -> FfiAudioMusicTriggerStatus {
 
 /// # Safety
 /// `trigger` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_music_get_trigger_status(
     event: u32,
@@ -56,6 +58,7 @@ pub unsafe extern "C" fn acacia_audio_music_get_trigger_status(
 /// # Safety
 /// `trigger` must be null or point to `len` readable bytes. Non-null `out`
 /// holds `capacity` bytes. Returns required UTF-8 bytes or -1.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_music_get_trigger_error(
     event: u32,

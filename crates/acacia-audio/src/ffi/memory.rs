@@ -35,6 +35,7 @@ fn insert(memory: AudioMemory) -> u64 {
 
 /// Creates an independent budget for offline audio work. A null `out` is
 /// refused without creating one.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_create(out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
@@ -47,6 +48,7 @@ pub extern "C" fn acacia_audio_memory_create(out: Out<'_, u64>) -> StatusCode {
 /// Retains the current runtime's budget for use on other threads and after
 /// runtime replacement. Releasing the handle leaves its admitted owners valid.
 /// A null `out` is refused without retaining the budget.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
@@ -59,6 +61,7 @@ pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusC
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_release(handle: u64) -> StatusCode {
     let removed = handles()
@@ -96,6 +99,7 @@ fn category(raw: i32) -> Result<Option<AudioMemoryCategory>, StatusCode> {
 }
 
 /// Category -1 selects the total.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_usage(
     handle: u64,
@@ -107,6 +111,7 @@ pub extern "C" fn acacia_audio_memory_usage(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_memory_limit(
     handle: u64,
@@ -122,6 +127,7 @@ pub extern "C" fn acacia_audio_set_memory_limit(
         .map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sample_memory(
     handle: u64,

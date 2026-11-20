@@ -39,6 +39,7 @@ fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 }
 
 /// Copy the entity's `LocalTransform2D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_transform_2d(
     entity: FfiEntity,
@@ -52,6 +53,7 @@ pub extern "C" fn acacia_entity_get_transform_2d(
 }
 
 /// Overwrite the entity's `LocalTransform2D`. Adds the component if absent.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_transform_2d(
     entity: FfiEntity,
@@ -110,6 +112,7 @@ fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
 /// `FfiEntity` values and `transforms` must point to `count` readable
 /// `FfiTransform2D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
     entities: *const FfiEntity,
@@ -139,6 +142,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
 }
 
 /// Read the position component of the entity's `LocalTransform2D`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_position_2d(
     entity: FfiEntity,
@@ -152,6 +156,7 @@ pub extern "C" fn acacia_entity_get_position_2d(
 
 /// Write the position component of the entity's `LocalTransform2D`. The entity
 /// must already have a `LocalTransform2D` component.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_position_2d(
     entity: FfiEntity,
@@ -214,6 +219,7 @@ fn set_position_2d(entity: FfiEntity, position: FfiVec2) -> StatusCode {
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec2`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
     entities: *const FfiEntity,
@@ -255,6 +261,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
 /// `FfiEntity` values and `positions` must point to `count` readable `FfiVec2`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
     entities: *const FfiEntity,
@@ -284,6 +291,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
 }
 
 /// Read the entity's local 2D rotation (radians).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_rotation_2d(
     entity: FfiEntity,
@@ -296,6 +304,7 @@ pub extern "C" fn acacia_entity_get_rotation_2d(
 }
 
 /// Write the entity's local 2D rotation (radians).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_rotation_2d(
     entity: FfiEntity,
@@ -344,6 +353,7 @@ fn set_rotation_2d(entity: FfiEntity, new_rot: f32) -> StatusCode {
 /// `FfiEntity` values and `out` must point to `count` writable `f32` values.
 /// `statuses`, when non-null, must point to `count` writable `StatusCode`
 /// values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
     entities: *const FfiEntity,
@@ -385,6 +395,7 @@ pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
 /// `FfiEntity` values and `rotations` must point to `count` readable `f32`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_rotation_2d_batch(
     entities: *const FfiEntity,

@@ -5,6 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_filter_get(
     entity: FfiEntity,
@@ -45,6 +46,7 @@ pub extern "C" fn acacia_mesh_filter_get(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_filter_set(
     entity: FfiEntity,

@@ -32,6 +32,7 @@ pub struct FfiServerListener {
 /// mutation for this call. Empty arrays may be null. Inputs are copied, not
 /// retained. The callback and nonzero context remain live until the returned
 /// lease is revoked after stopping the session.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_server_start(
     listeners: *const FfiServerListener,

@@ -187,6 +187,7 @@ pub(super) fn build_mesh_from_channels(channels: MeshChannels) -> Result<Mesh, S
 /// is 0: `vertex_count` `[f32; 3]` at `positions_ptr`, `normal_count` `[f32; 3]`
 /// at `normals_ptr`, `uv_count` `[f32; 2]` at `uvs_ptr`, `color_count`
 /// `[f32; 4]` at `colors_ptr` and `index_count` `u32` at `indices_ptr`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_create_from_data(
     asset_id_ptr: IdIn<'_>,
@@ -255,6 +256,7 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
 /// # Safety
 ///
 /// Identical buffer contract to [`acacia_mesh_create_from_data`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_mesh_update_from_data(
     asset_id_ptr: IdIn<'_>,
@@ -321,6 +323,7 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
 /// `Removed` event the GPU mesh cache evicts on. The caller must detach the mesh
 /// from any renderer first. After release the id is no longer registered, so a
 /// later [`acacia_mesh_update_from_data`] on it fails loudly.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_release(asset_id_ptr: IdIn<'_>) -> StatusCode {
     let asset_id = match required(asset_id_ptr) {

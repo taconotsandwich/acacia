@@ -37,6 +37,7 @@ fn with_state_and_mixer(
 /// # Safety
 /// `name`, `bus`, and `device` must each point to their length of readable
 /// UTF-8 bytes; `device` may be null with a zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_output_open_secondary(
@@ -80,6 +81,7 @@ pub unsafe extern "C" fn acacia_audio_output_open_secondary(
 
 /// # Safety
 /// `name` must point to `name_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_close_secondary(
     name: *const u8,
@@ -105,6 +107,7 @@ pub unsafe extern "C" fn acacia_audio_output_close_secondary(
 
 /// # Safety
 /// `name` must point to `name_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
     name: *const u8,
@@ -126,6 +129,7 @@ pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
 /// # Safety
 ///
 /// `bus` must point to `bus_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_set_objects(
     bus: *const u8,
@@ -153,6 +157,7 @@ pub unsafe extern "C" fn acacia_audio_output_set_objects(
 }
 
 /// Stop ranking. The next update returns every folded voice.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_clear_objects() -> StatusCode {
     with_audio_state_mut(|state| {
@@ -162,6 +167,7 @@ pub extern "C" fn acacia_audio_output_clear_objects() -> StatusCode {
 }
 
 /// The voices kept as objects and folded by the last update.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_object_counts(
     objects: Out<'_, u32>,
@@ -195,6 +201,7 @@ pub extern "C" fn acacia_audio_output_object_counts(
 /// # Safety
 ///
 /// `bus` must point to `bus_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_start_haptic(
     bus: *const u8,
@@ -226,6 +233,7 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
 /// # Safety
 ///
 /// `bus` must point to `bus_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_stop_haptic(
     bus: *const u8,
@@ -282,6 +290,7 @@ unsafe fn write_soundfield_matrix(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
     order: u8,
@@ -302,6 +311,7 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(

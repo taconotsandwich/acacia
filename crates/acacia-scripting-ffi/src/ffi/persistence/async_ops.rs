@@ -68,6 +68,7 @@ fn start_save_async_op(work: impl FnOnce() -> SaveAsyncResult + Send + 'static) 
 /// `data` is null or points to `data_len` readable bytes. `metadata_keys` and
 /// `metadata_values` are each null or point to `metadata_count` pointers, each
 /// to a NUL-terminated UTF-8 string.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_write_async(
     slot_index: u32,
@@ -126,6 +127,7 @@ pub unsafe extern "C" fn acacia_save_write_async(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
@@ -141,6 +143,7 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
     start_save_async_op(move || SaveAsyncResult::Read(manager.read_save(slot_index)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     let manager = match async_manager() {
@@ -156,6 +159,7 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
     start_save_async_op(move || SaveAsyncResult::List(manager.list_save_slots()))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
@@ -171,6 +175,7 @@ pub extern "C" fn acacia_save_delete_async(slot_index: u32) -> u64 {
     start_save_async_op(move || SaveAsyncResult::Delete(manager.delete_save(slot_index)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
     let manager = match async_manager() {
@@ -186,6 +191,7 @@ pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
     start_save_async_op(move || SaveAsyncResult::Exists(manager.save_exists(slot_index)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
     if handle == 0 {
@@ -201,6 +207,7 @@ pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
         .into()
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
     if save_async_ops()
@@ -219,6 +226,7 @@ pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_async_take(
     handle: u64,

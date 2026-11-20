@@ -104,6 +104,7 @@ fn query<T>(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_earth(out: Out<'_, FfiAtmosphereMedium>) -> StatusCode {
     if out.is_null() {
@@ -113,6 +114,7 @@ pub extern "C" fn acacia_environment_medium_earth(out: Out<'_, FfiAtmosphereMedi
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_medium(
     data: In<'_, FfiAtmosphere>,
@@ -134,16 +136,19 @@ pub extern "C" fn acacia_environment_atmosphere_medium(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_rayleigh_phase(cos_theta: f32) -> f32 {
     rayleigh_phase(cos_theta)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_mie_phase(cos_theta: f32, g: f32) -> f32 {
     mie_phase(cos_theta, g)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_thickness(
     data: In<'_, FfiAtmosphereMedium>,
@@ -152,6 +157,7 @@ pub extern "C" fn acacia_environment_medium_thickness(
     query(data, out, |medium| medium.thickness())
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_rayleigh_density(
     data: In<'_, FfiAtmosphereMedium>,
@@ -161,6 +167,7 @@ pub extern "C" fn acacia_environment_medium_rayleigh_density(
     query(data, out, |medium| medium.rayleigh_density(altitude))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_mie_density(
     data: In<'_, FfiAtmosphereMedium>,
@@ -170,6 +177,7 @@ pub extern "C" fn acacia_environment_medium_mie_density(
     query(data, out, |medium| medium.mie_density(altitude))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_ozone_density(
     data: In<'_, FfiAtmosphereMedium>,
@@ -179,6 +187,7 @@ pub extern "C" fn acacia_environment_medium_ozone_density(
     query(data, out, |medium| medium.ozone_density(altitude))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_sample(
     data: In<'_, FfiAtmosphereMedium>,
@@ -190,6 +199,7 @@ pub extern "C" fn acacia_environment_medium_sample(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_ray_hits_ground(
     data: In<'_, FfiAtmosphereMedium>,
@@ -200,6 +210,7 @@ pub extern "C" fn acacia_environment_medium_ray_hits_ground(
     query(data, out, |medium| u8::from(medium.ray_hits_ground(r, mu)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_distance_to_top(
     data: In<'_, FfiAtmosphereMedium>,
@@ -210,6 +221,7 @@ pub extern "C" fn acacia_environment_medium_distance_to_top(
     query(data, out, |medium| medium.distance_to_top(r, mu))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_distance_to_ground(
     data: In<'_, FfiAtmosphereMedium>,
@@ -220,6 +232,7 @@ pub extern "C" fn acacia_environment_medium_distance_to_ground(
     query(data, out, |medium| medium.distance_to_ground(r, mu))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_optical_depth(
     data: In<'_, FfiAtmosphereMedium>,
@@ -233,6 +246,7 @@ pub extern "C" fn acacia_environment_medium_optical_depth(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_transmittance(
     data: In<'_, FfiAtmosphereMedium>,
@@ -246,6 +260,7 @@ pub extern "C" fn acacia_environment_medium_transmittance(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_transmittance_to_top(
     data: In<'_, FfiAtmosphereMedium>,

@@ -7,6 +7,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::report;
 
 /// Set a single pixel on a runtime Texture2D (CPU buffer).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_pixel(
     handle: u64,
@@ -40,6 +41,7 @@ pub extern "C" fn acacia_texture2d_set_pixel(
 }
 
 /// Get a single pixel from a runtime Texture2D (CPU buffer).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_get_pixel(
     handle: u64,
@@ -97,6 +99,7 @@ pub extern "C" fn acacia_texture2d_get_pixel(
 /// # Safety
 ///
 /// `data` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_set_pixels(
     handle: u64,
@@ -132,6 +135,7 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(
 /// # Safety
 ///
 /// `out_data` points to `buf_len` writable bytes, or `buf_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture2d_get_pixels(
     handle: u64,

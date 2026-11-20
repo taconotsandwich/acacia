@@ -18,6 +18,7 @@ fn playback<T>(
 
 /// Starts playing the timeline at `time` and writes the playback handle to
 /// `out`. Requires the current world's AudioState.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_create(
     id: u64,
@@ -41,6 +42,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_create(
 }
 
 /// Writes a handle to an independent copy of the playback's timeline to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_timeline(
     id: u64,
@@ -55,6 +57,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_timeline(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_status(
     id: u64,
@@ -69,6 +72,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_status(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_seek(id: u64, frame: u64) -> StatusCode {
     playback(id, |player| {
@@ -78,6 +82,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_seek(id: u64, frame: u64) -> S
     .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_pause(id: u64, paused: u8) -> StatusCode {
     if paused > 1 {
@@ -92,6 +97,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_pause(id: u64, paused: u8) -> 
     .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_loop(id: u64, looping: u8) -> StatusCode {
     if looping > 1 {
@@ -106,6 +112,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_loop(id: u64, looping: u8) -> 
     .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_stop(id: u64) -> StatusCode {
     playback(id, |player| {
@@ -118,6 +125,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_stop(id: u64) -> StatusCode {
 
 /// Return 1 when an event is due, 0 otherwise, -1 on error. Never consumes it.
 /// `info` is untouched when nothing is due.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_peek(
     id: u64,
@@ -147,6 +155,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_peek(
 ///
 /// # Safety
 /// `out` must hold `capacity` writable bytes, or be null for zero capacity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_file_playback_read(
     id: u64,

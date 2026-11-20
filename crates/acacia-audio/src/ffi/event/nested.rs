@@ -1,6 +1,7 @@
 use super::*;
 
 /// Reads nested bus inheritance (0/1), or 255 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_inherit_bus(id: u32) -> u8 {
     read(|events| events.inherit_bus(AudioEventId(id)).map(u8::from))
@@ -9,6 +10,7 @@ pub extern "C" fn acacia_audio_event_get_inherit_bus(id: u32) -> u8 {
 
 /// Selects parent bus inheritance before starting or after stopping a nested
 /// instrument.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_inherit_bus(id: u32, enabled: u8) -> StatusCode {
     if enabled > 1 {
@@ -19,6 +21,7 @@ pub extern "C" fn acacia_audio_event_set_inherit_bus(id: u32, enabled: u8) -> St
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_bus(id: u32, out: *mut u8, capacity: i32) -> i32 {
     read(|events| {
@@ -32,6 +35,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_bus(id: u32, out: *mut u8, capac
 }
 
 /// Reads nested parameter inheritance (0/1), or 255 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_inherit_parameters(id: u32) -> u8 {
     read(|events| events.inherit_parameters(AudioEventId(id)).map(u8::from))
@@ -39,6 +43,7 @@ pub extern "C" fn acacia_audio_event_get_inherit_parameters(id: u32) -> u8 {
 }
 
 /// Enables or disables nested parameter inheritance on the next event update.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_inherit_parameters(id: u32, enabled: u8) -> StatusCode {
     if enabled > 1 {
@@ -48,6 +53,7 @@ pub extern "C" fn acacia_audio_event_set_inherit_parameters(id: u32, enabled: u8
 }
 
 /// Writes the event's nested child id to `out`, or 0 when it has none.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_child(id: u32, out: Out<'_, u32>) -> StatusCode {
     value::write(
@@ -57,6 +63,7 @@ pub extern "C" fn acacia_audio_event_get_child(id: u32, out: Out<'_, u32>) -> St
 }
 
 /// Writes the id of the event that owns this nested event to `out`, or 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_parent(id: u32, out: Out<'_, u32>) -> StatusCode {
     value::write(
@@ -67,6 +74,7 @@ pub extern "C" fn acacia_audio_event_get_parent(id: u32, out: Out<'_, u32>) -> S
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_asset_reference(
     id: u32,

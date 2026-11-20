@@ -154,6 +154,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
 /// Initialize the tween resources in the active World. No-op when they are
 /// already present, so this is safe to call multiple times.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
     let result = with_world_mut(|world| {
@@ -193,6 +194,7 @@ where
 
 /// Jump the tween to `t = 1.0`, fire OnComplete if registered, and free the
 /// slot.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCode {
     let result = with_world_mut(|world| {
@@ -255,6 +257,7 @@ pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCo
 ///
 /// Unless `buffer_capacity` is zero, `out_buffer` must point to
 /// `buffer_capacity` writable entries.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_debug_list(
     out_buffer: *mut TweenDebugInfoFfi,

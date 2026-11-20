@@ -4,6 +4,7 @@ use crate::processor::AudioPluginId;
 /// # Safety
 /// `path` must contain `path_len` readable UTF-8 bytes. The explicitly
 /// selected library and its callbacks must satisfy the SDK contract.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_load(
     path: *const u8,
@@ -28,6 +29,7 @@ pub unsafe extern "C" fn acacia_audio_plugin_load(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_unload(id: u64) -> StatusCode {
     change(|registry, audio| registry.take_plugin(audio, AudioPluginId(id)))
@@ -36,12 +38,14 @@ pub extern "C" fn acacia_audio_plugin_unload(id: u64) -> StatusCode {
         .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_count() -> i32 {
     read(|registry| Ok(registry.plugins().len() as i32)).unwrap_or(-1)
 }
 
 /// Failed queries leave `out` untouched.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_at(index: u32, out: Out<'_, u64>) -> StatusCode {
     let result = read(|registry| {
@@ -61,6 +65,7 @@ pub extern "C" fn acacia_audio_plugin_get_at(index: u32, out: Out<'_, u64>) -> S
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_get_name(id: u64, out: *mut u8, capacity: i32) -> i32 {
     read(|registry| {
@@ -77,6 +82,7 @@ pub unsafe extern "C" fn acacia_audio_plugin_get_name(id: u64, out: *mut u8, cap
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_get_path(id: u64, out: *mut u8, capacity: i32) -> i32 {
     read(|registry| {
@@ -94,6 +100,7 @@ pub unsafe extern "C" fn acacia_audio_plugin_get_path(id: u64, out: *mut u8, cap
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_processor_count(id: u64) -> i32 {
     read(|registry| {
@@ -106,6 +113,7 @@ pub extern "C" fn acacia_audio_plugin_get_processor_count(id: u64) -> i32 {
 
 /// The processor may have been explicitly unregistered. Failed queries leave
 /// `out` untouched.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_processor_at(
     id: u64,

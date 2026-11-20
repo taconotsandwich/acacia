@@ -18,6 +18,7 @@ fn registry() -> &'static Mutex<BTreeMap<u64, Vec<u8>>> {
 /// Captures an owned UTF-8 JSON snapshot on the control thread. The caller
 /// releases it with acacia_audio_inspection_release. At most 16 snapshots and
 /// 64 MiB can be retained; each snapshot is bounded to 16 MiB.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCode {
     if out.is_null() {
@@ -63,6 +64,7 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
 /// An undersized destination is left untouched. Repeated reads are identical.
 /// # Safety
 /// A nonnull output must hold capacity writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_inspection_read(
     handle: u64,
@@ -89,6 +91,7 @@ pub unsafe extern "C" fn acacia_audio_inspection_read(
     abi::copy_exact(out, bytes).required as i32
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_release(handle: u64) -> StatusCode {
     match registry().lock() {

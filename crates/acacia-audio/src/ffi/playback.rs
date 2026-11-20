@@ -32,6 +32,7 @@ use super::{
 /// `gain_count` readable floats.
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play(
@@ -196,6 +197,7 @@ fn play_spatial_audio_at(
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_at(
@@ -278,6 +280,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(

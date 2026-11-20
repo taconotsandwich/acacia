@@ -33,6 +33,7 @@ use acacia_scripting_core::report;
 use super::asset_failed;
 
 /// Get the byte length of a loaded `BinaryAsset`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
     match binary_asset_len(handle) {
@@ -52,6 +53,7 @@ pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` is null or points to `out_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_binary_asset_bytes(
     handle: u64,
@@ -83,6 +85,7 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
 /// # Safety
 ///
 /// `out_ptr` is null or points to `out_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_text_asset_text(
     handle: u64,
@@ -110,6 +113,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(
 
 /// Width of a loaded `TextureAsset`.
 #[cfg(feature = "acacia-rendering")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
@@ -122,6 +126,7 @@ pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
 
 /// Height of a loaded `TextureAsset`.
 #[cfg(feature = "acacia-rendering")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
@@ -134,6 +139,7 @@ pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
 
 /// Format of a loaded `TextureAsset`: 0=Rgba8, 1=Bc7, 2=Astc4x4, 3=Etc2.
 #[cfg(feature = "acacia-rendering")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
@@ -151,6 +157,7 @@ pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
 
 /// Mip count of a loaded `TextureAsset`.
 #[cfg(feature = "acacia-rendering")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
     loaded_asset::<Texture>(handle)
@@ -163,6 +170,7 @@ pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
 
 /// Vertex count of a loaded `MeshAsset`.
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
@@ -175,6 +183,7 @@ pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
 
 /// Index count of a loaded `MeshAsset`.
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
@@ -187,6 +196,7 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 
 /// Copy loaded `MeshAsset` bounds as min xyz followed by max xyz.
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6]>) -> StatusCode {
     if out_ptr.is_null() {
@@ -210,6 +220,7 @@ pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6
 }
 
 #[cfg(feature = "acacia-audio")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
     loaded_asset::<AudioClip>(handle)
@@ -221,6 +232,7 @@ pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
 }
 
 #[cfg(feature = "acacia-audio")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
@@ -232,6 +244,7 @@ pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
 }
 
 #[cfg(feature = "acacia-audio")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
@@ -243,6 +256,7 @@ pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
 }
 
 #[cfg(feature = "acacia-audio")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
@@ -258,6 +272,7 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
 
 /// Copy loaded material base color as rgba floats.
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_base_color(
     handle: u64,
@@ -286,6 +301,7 @@ pub extern "C" fn acacia_material_asset_base_color(
 }
 
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
     match loaded_asset::<PbrMaterial>(handle) {
@@ -304,6 +320,7 @@ pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
 }
 
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
     match loaded_asset::<PbrMaterial>(handle) {
@@ -326,6 +343,7 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 /// tint's red, green and blue, the index of refraction, then the thickness
 /// range's min and max.
 #[cfg(feature = "acacia-rendering3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_diffusion_profile_values(
     handle: u64,
@@ -356,6 +374,7 @@ pub extern "C" fn acacia_material_diffusion_profile_values(
 }
 
 #[cfg(feature = "acacia-animation3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -367,6 +386,7 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
 }
 
 #[cfg(feature = "acacia-animation3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -378,6 +398,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
 }
 
 #[cfg(feature = "acacia-animation3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
     loaded_asset::<AnimationClip3D>(handle)

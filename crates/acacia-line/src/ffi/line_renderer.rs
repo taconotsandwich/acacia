@@ -103,6 +103,7 @@ pub use points::{
     acacia_line_renderer3d_set_position, acacia_line_renderer3d_set_positions,
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_start_width(
     entity: FfiEntity,
@@ -119,6 +120,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_width(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_end_width(
     entity: FfiEntity,
@@ -135,6 +137,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_width(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_start_color(
     entity: FfiEntity,
@@ -166,6 +169,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_color(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_end_color(
     entity: FfiEntity,
@@ -197,6 +201,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_color(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(
     entity: FfiEntity,
@@ -214,6 +219,7 @@ pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(
     entity: FfiEntity,
@@ -231,6 +237,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_use_world_space(
     entity: FfiEntity,
@@ -247,6 +254,7 @@ pub extern "C" fn acacia_line_renderer3d_set_use_world_space(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_alignment(
     entity: FfiEntity,
@@ -263,6 +271,7 @@ pub extern "C" fn acacia_line_renderer3d_set_alignment(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_texture_mode(
     entity: FfiEntity,

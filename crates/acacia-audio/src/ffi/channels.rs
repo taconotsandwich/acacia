@@ -92,6 +92,7 @@ fn overlaps(ptr: *const f32, len: u32, other: &[f32]) -> bool {
 }
 
 /// Check that a speaker layout is valid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_layout_validate(input: In<'_, FfiAudioSpeakerLayout>) -> StatusCode {
     match layout("input", input) {
@@ -101,6 +102,7 @@ pub extern "C" fn acacia_audio_layout_validate(input: In<'_, FfiAudioSpeakerLayo
 }
 
 /// Build a speaker layout from a WAVE channel mask.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_layout_from_wave_mask(
     mask: u32,
@@ -120,6 +122,7 @@ pub extern "C" fn acacia_audio_layout_from_wave_mask(
 }
 
 /// Read the WAVE channel mask of a speaker layout, if it has one.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_layout_get_wave_mask(
     input: In<'_, FfiAudioSpeakerLayout>,
@@ -145,6 +148,7 @@ pub extern "C" fn acacia_audio_layout_get_wave_mask(
 /// # Safety
 ///
 /// `gains` is null or points to `capacity` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mix_matrix_default(
     input: In<'_, FfiAudioSpeakerLayout>,
@@ -181,6 +185,7 @@ pub unsafe extern "C" fn acacia_audio_mix_matrix_default(
 /// The matrix gains hold `gain_count` readable floats, `input` holds
 /// `input_samples` readable floats and `output` holds `output_samples`
 /// writable floats. `output` overlaps neither `input` nor the gains.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mix_matrix_process(
     matrix: In<'_, FfiAudioMixMatrix>,

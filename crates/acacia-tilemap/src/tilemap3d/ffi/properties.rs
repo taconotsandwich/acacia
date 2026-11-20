@@ -16,6 +16,7 @@ fn has_collision(tile: &TileDef3D) -> bool {
 /// Whether the cell holds a tile whose tileset definition carries a
 /// collision shape. Sees the calling script's pending writes during
 /// deferred dispatch.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_cell_has_collision(
     entity: FfiEntity,
@@ -42,6 +43,7 @@ pub extern "C" fn acacia_tilemap3d_cell_has_collision(
 }
 
 /// Whether a tileset tile definition carries a collision shape.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_has_collision(
     entity: FfiEntity,
@@ -94,6 +96,7 @@ fn tile_property(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; it may be null only
 /// when `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_bool(
     entity: FfiEntity,
@@ -131,6 +134,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_bool(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; it may be null only
 /// when `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_i64(
     entity: FfiEntity,
@@ -168,6 +172,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_i64(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; it may be null only
 /// when `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_f64(
     entity: FfiEntity,
@@ -209,6 +214,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_f64(
 /// `key_ptr` must point to `key_len` readable bytes and `out_buf` to at
 /// least `buf_len` writable bytes; either may be null only when its length
 /// is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_property_string(

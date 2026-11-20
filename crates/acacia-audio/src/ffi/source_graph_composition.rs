@@ -84,6 +84,7 @@ unsafe fn transform<T: DeserializeOwned, R: Serialize>(
 /// # Safety
 /// `data` must be readable for `length` bytes; `out` must be null or writable
 /// for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_compose(
     data: *const u8,
@@ -122,6 +123,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_compose(
 /// # Safety
 /// `data` must be readable for `length` bytes; `out` must be null or writable
 /// for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_preset(
     data: *const u8,

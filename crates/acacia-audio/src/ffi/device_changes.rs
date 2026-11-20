@@ -33,6 +33,7 @@ fn device(change_index: u32, side: u8, index: u32) -> Result<AudioDeviceInfo, St
     })?
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_device_change_get(
     index: u32,
@@ -47,6 +48,7 @@ pub extern "C" fn acacia_audio_device_change_get(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_device_change_get_device(
     change: u32,
@@ -62,6 +64,7 @@ pub extern "C" fn acacia_audio_device_change_get_device(
 ///
 /// # Safety
 /// `out` must be null or point to `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_device_change_get_device_text(
     change: u32,

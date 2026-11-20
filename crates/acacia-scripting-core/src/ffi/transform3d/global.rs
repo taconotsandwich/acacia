@@ -30,6 +30,7 @@ fn ffi_global_transform_3d(gt: GlobalTransform3D) -> FfiTransform3D {
 }
 
 /// Copy the entity's `GlobalTransform3D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_global_transform_3d(
     entity: FfiEntity,
@@ -58,6 +59,7 @@ pub extern "C" fn acacia_entity_get_global_transform_3d(
 /// `FfiEntity` values and `out` must point to `count` writable
 /// `FfiTransform3D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
     entities: *const FfiEntity,
@@ -90,6 +92,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
 }
 
 /// Copy the entity's world-space position (from its `GlobalTransform3D`) into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_global_position_3d(
     entity: FfiEntity,
@@ -105,6 +108,7 @@ pub extern "C" fn acacia_entity_get_global_position_3d(
 }
 
 /// Copy the entity's world-space rotation (from its `GlobalTransform3D`) into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_global_rotation_3d(
     entity: FfiEntity,
@@ -133,6 +137,7 @@ pub extern "C" fn acacia_entity_get_global_rotation_3d(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec3`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_position_3d_batch(
     entities: *const FfiEntity,
@@ -178,6 +183,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_3d_batch(
 /// `FfiEntity` values and `out` must point to `count` writable `FfiQuat`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d_batch(
     entities: *const FfiEntity,

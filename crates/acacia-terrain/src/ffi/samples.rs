@@ -19,6 +19,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 /// - `EntityDead` when the entity is dead.
 /// - `ComponentNotFound` when the entity has no `Terrain3D` component.
 /// - `InternalError` when no world pointer is installed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_try_sample_height(
     entity: FfiEntity,
@@ -84,6 +85,7 @@ pub extern "C" fn acacia_terrain_try_sample_height(
 /// Returns `1` if the world-space `(x, z)` position falls on a
 /// terrain hole, `0` if the position is solid terrain, and `-1`
 /// on any error (entity dead, no `Terrain3D`, tile not loaded, OOB).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
     with_world(|world| {
@@ -131,6 +133,7 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
 /// position, writing the three components into the provided out-
 /// pointers. Returns [`StatusCode::Ok`] on success and a non-`Ok`
 /// status when there is no terrain height at the requested position.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_sample_normal(
     entity: FfiEntity,
@@ -234,6 +237,7 @@ pub extern "C" fn acacia_terrain_sample_normal(
 ///
 /// `out_weights` must point to at least `max_weights` writable
 /// `f32` slots when `max_weights > 0`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain_sample_splat(
     entity: FfiEntity,

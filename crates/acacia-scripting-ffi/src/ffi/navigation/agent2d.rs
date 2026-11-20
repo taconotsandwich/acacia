@@ -30,6 +30,7 @@ fn write_path2d_into_buffer(
 
 /// Set the destination for an entity's NavMeshAgent2D. Returns true if the
 /// destination changed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: FfiVec2) -> u8 {
     let e = entity_or_default(entity);
@@ -40,6 +41,7 @@ pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: 
 }
 
 /// Cancel the active path on the entity's NavMeshAgent2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
@@ -51,6 +53,7 @@ pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode
 }
 
 /// Move the entity by a relative 2D offset without touching destination state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) -> StatusCode {
     let e = entity_or_default(entity);
@@ -84,6 +87,7 @@ pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) ->
 }
 
 /// Teleport the entity's NavMeshAgent2D and invalidate its cached path.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) -> StatusCode {
     let e = entity_or_default(entity);
@@ -95,6 +99,7 @@ pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) 
 }
 
 /// Read the current velocity of the entity's NavMeshAgent2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec2>) -> u8 {
     if out.is_null() {
@@ -123,6 +128,7 @@ pub extern "C" fn acacia_nav_agent2d_get_velocity(entity: FfiEntity, out: Out<'_
 }
 
 /// Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(
     entity: FfiEntity,
@@ -154,6 +160,7 @@ pub extern "C" fn acacia_nav_agent2d_get_desired_velocity(
 }
 
 /// Whether the entity's NavMeshAgent2D currently has a computed path.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -175,6 +182,7 @@ pub extern "C" fn acacia_nav_agent2d_has_path(entity: FfiEntity) -> u8 {
 }
 
 /// Whether NavMeshAgent2D has a destination but no computed path yet.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_path_pending(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -198,6 +206,7 @@ pub extern "C" fn acacia_nav_agent2d_path_pending(entity: FfiEntity) -> u8 {
 }
 
 /// Whether the entity's NavMeshAgent2D has reached its destination.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -219,6 +228,7 @@ pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
 }
 
 /// Read the destination of the entity's NavMeshAgent2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_get_destination(
     entity: FfiEntity,
@@ -257,6 +267,7 @@ pub extern "C" fn acacia_nav_agent2d_get_destination(
 }
 
 /// Distance from the next waypoint through the remaining path.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f32 {
     let e = entity_or_default(entity);
@@ -283,6 +294,7 @@ pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f3
 ///
 /// `out_waypoints` points to `out_capacity` writable `FfiVec2` slots, or is
 /// null to ask only for the counts.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent2d_get_path(
     entity: FfiEntity,

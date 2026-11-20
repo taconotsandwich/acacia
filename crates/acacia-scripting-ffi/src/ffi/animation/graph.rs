@@ -25,6 +25,7 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
 /// not need to pre-load the graph to keep it alive. When no `AssetServer`
 /// resource is installed (e.g. unit-test contexts), it falls back to a bare
 /// handle. `asset_id_ptr` holds the UUID bytes in RFC 4122 byte order.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_graph(
     entity: FfiEntity,
@@ -85,6 +86,7 @@ pub extern "C" fn acacia_animator3d_set_graph(
 
 /// Write the asset id of the `AnimationGraph` bound to an entity's `Animator3D`.
 /// An animator with no graph bound writes the nil asset id.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_graph(
     entity: FfiEntity,

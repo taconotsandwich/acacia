@@ -8,6 +8,7 @@ use super::{ensure_manager, map_error, write_output};
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_load(
     type_id: u64,
@@ -45,6 +46,7 @@ pub unsafe extern "C" fn acacia_options_load(
 /// # Safety
 ///
 /// `data` is null or points to `data_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_save(
     type_id: u64,
@@ -72,6 +74,7 @@ pub unsafe extern "C" fn acacia_options_save(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_options_reset(type_id: u64) -> StatusCode {
     with_world_mut(|world| {

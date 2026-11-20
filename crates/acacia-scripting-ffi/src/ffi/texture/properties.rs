@@ -7,6 +7,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::report;
 
 /// Get the width of a Texture2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {
@@ -35,6 +36,7 @@ pub extern "C" fn acacia_texture2d_get_width(handle: u64, out: Out<'_, u32>) -> 
 }
 
 /// Get the height of a Texture2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {
@@ -63,6 +65,7 @@ pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) ->
 }
 
 /// Set the filter mode of a Texture2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> StatusCode {
     let filter = match FilterMode::from_u8(mode) {
@@ -95,6 +98,7 @@ pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> Sta
 }
 
 /// Set the wrap mode of a Texture2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> StatusCode {
     let wrap = match TextureWrapMode::from_u8(mode) {

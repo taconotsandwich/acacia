@@ -8,6 +8,7 @@ use super::super::{analysis::ffi_loudness, analysis_read as read};
 use super::{replay::with_replay, value};
 
 /// Returns 1 when published, 0 when absent, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_loudness(
     id: u64,
@@ -21,6 +22,7 @@ pub extern "C" fn acacia_audio_command_replay_get_loudness(
 }
 
 /// Returns 1 when published, 0 when absent, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_envelope(
     id: u64,
@@ -36,6 +38,7 @@ pub extern "C" fn acacia_audio_command_replay_get_envelope(
 }
 
 /// Returns 1 when published, 0 when absent, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_get_onset(
     id: u64,
@@ -61,6 +64,7 @@ pub extern "C" fn acacia_audio_command_replay_get_onset(
 
 /// Returns 1 when published, 0 when absent, or -1 on failure. A null `out`
 /// is rejected without consuming.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_poll_onset(
     id: u64,
@@ -91,6 +95,7 @@ pub extern "C" fn acacia_audio_command_replay_poll_onset(
 /// # Safety
 /// `counts` must be null or point to at least `capacity` writable `u64`
 /// values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_replay_read_loudness_histogram(
     id: u64,
@@ -115,6 +120,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_loudness_histogram(
 /// `magnitudes` must be null or point to at least `capacity` writable floats,
 /// and `phases` must be null or point to at least `capacity` writable floats
 /// apart from `magnitudes`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_replay_read_spectrum(
     id: u64,
@@ -153,6 +159,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_spectrum(
 /// `magnitudes` must be null or point to at least `capacity` writable floats,
 /// and `phases` must be null or point to at least `capacity` writable floats
 /// apart from `magnitudes`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_command_replay_read_constant_q(
     id: u64,

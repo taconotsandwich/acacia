@@ -45,6 +45,7 @@ fn decode<V: FfiVector>(particle: &FfiParticle) -> Particle<V> {
 /// # Safety
 ///
 /// `out_particles` points to `capacity` writable records, or `capacity` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_get_particles(
     entity: FfiEntity,
@@ -80,6 +81,7 @@ pub unsafe extern "C" fn acacia_particle_system_get_particles(
 /// # Safety
 ///
 /// `particles` points to `count` readable records, or `count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_system_set_particles(
     entity: FfiEntity,

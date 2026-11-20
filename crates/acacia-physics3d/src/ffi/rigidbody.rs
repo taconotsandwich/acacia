@@ -30,6 +30,7 @@ pub(super) fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::
 }
 
 /// Copy the entity's `Rigidbody3D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get(
     entity: FfiEntity,
@@ -75,6 +76,7 @@ pub extern "C" fn acacia_rigidbody3d_get(
 
 /// Overwrite the entity's `Rigidbody3D` with the value at `data`.
 /// If the entity does not have a `Rigidbody3D`, one is added.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set(
     entity: FfiEntity,
@@ -146,6 +148,7 @@ pub use motion::{
 
 /// Get the mass of the rigidbody. Returns `mass_override` if set, else 1.0
 /// (Rapier's default mass for a unit-density body).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
     with_world(|world| {
@@ -168,6 +171,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
 }
 
 /// Read the center of mass for the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(
     entity: FfiEntity,
@@ -218,6 +222,7 @@ pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(
 /// Query whether the rigidbody is sleeping.
 ///
 /// Returns 1 if sleeping, 0 if awake or if no physics body exists.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
     with_world(|world| {
@@ -235,6 +240,7 @@ pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
 }
 
 /// Wake the rigidbody from sleep.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
@@ -267,6 +273,7 @@ pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
 }
 
 /// Put the rigidbody to sleep.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {

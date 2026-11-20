@@ -4,7 +4,24 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, LitStr, parse_macro_input};
 
+mod native_export;
 mod node_component;
+
+/// Export an Acacia C entry point from an MSVC executable or DLL.
+#[proc_macro_attribute]
+pub fn native_export(args: TokenStream, input: TokenStream) -> TokenStream {
+    if !args.is_empty() {
+        return syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "native_export takes no arguments",
+        )
+        .to_compile_error()
+        .into();
+    }
+    native_export::expand(input.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
 
 /// Derive the `Component` trait for a struct or enum.
 ///

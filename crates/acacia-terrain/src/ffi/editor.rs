@@ -26,6 +26,7 @@ use glam::{UVec2, Vec3};
 /// `InvalidArgument` (non-finite parameters or `TerrainData` not
 /// loaded), `InternalError` (no world pointer set or the asset
 /// reload races a concurrent loader).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_editor_set_height(
     entity: FfiEntity,
@@ -65,6 +66,7 @@ pub extern "C" fn acacia_terrain_editor_set_height(
 /// into a logical stroke. Matches the spec signature
 /// `AddHeight(Vector2 worldPos, float brushRadius, float
 /// deltaHeight, float falloff)`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_editor_add_height(
     entity: FfiEntity,
@@ -114,6 +116,7 @@ pub extern "C" fn acacia_terrain_editor_add_height(
 /// `strength` is the per-step blend factor in `[0, 1]`. Matches
 /// `Smooth(Vector2 worldPos, float brushRadius, float strength,
 /// float falloff)`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_editor_smooth(
     entity: FfiEntity,
@@ -154,6 +157,7 @@ pub extern "C" fn acacia_terrain_editor_smooth(
 /// float falloff)`. The spec C# API has no separate strength
 /// parameter — `falloff` doubles as the blend curve and the call
 /// runs at full strength.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_editor_flatten(
     entity: FfiEntity,
@@ -201,6 +205,7 @@ pub extern "C" fn acacia_terrain_editor_flatten(
 /// the underlying tool silently no-op'd when the requested splatmap
 /// chunk didn't exist, leaving C# callers unable to distinguish a
 /// successful paint from a wasted call against a non-existent layer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_editor_paint(
     entity: FfiEntity,
@@ -251,6 +256,7 @@ pub extern "C" fn acacia_terrain_editor_paint(
 /// at constant falloff because the underlying mask is binary — soft
 /// falloff produces noisy rasterised circle edges instead of a clean
 /// circular hole.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_editor_set_hole(
     entity: FfiEntity,

@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_sidechain(
     effect: FfiAudioEffectHandle,
@@ -17,6 +18,7 @@ pub extern "C" fn acacia_audio_effect_set_sidechain(
 
 /// Returns 1 with the detector bus written to `out`, 0 for an internal
 /// detector, or -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_sidechain(
     effect: FfiAudioEffectHandle,

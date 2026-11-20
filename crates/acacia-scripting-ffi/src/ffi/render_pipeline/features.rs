@@ -8,6 +8,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::{StatusCode, report};
 
 /// Get the number of features in the render pipeline.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
     with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0)
@@ -45,6 +46,7 @@ fn copy_feature_text(
 /// # Safety
 ///
 /// `out_buf` points to `buf_len` writable bytes, or is null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(
     index: i32,
@@ -69,6 +71,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(
 /// # Safety
 ///
 /// `out_buf` points to `buf_len` writable bytes, or is null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(
     index: i32,
@@ -87,6 +90,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(
 }
 
 /// Get whether the feature at `index` is enabled (1) or disabled (0).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
     with_world(|world| {
@@ -106,6 +110,7 @@ pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
 /// # Safety
 ///
 /// `id_ptr` points to `id_len` readable bytes, or `id_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
     id_ptr: *const u8,

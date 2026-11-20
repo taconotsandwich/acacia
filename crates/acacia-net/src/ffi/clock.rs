@@ -18,6 +18,7 @@ pub struct FfiNetworkTime {
 }
 
 /// Read the current authority clock; valid is zero until a fresh sample is available.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_time(peer: u64, out_time: Out<'_, FfiNetworkTime>) -> u32 {
     if out_time.is_null() {

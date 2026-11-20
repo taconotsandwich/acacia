@@ -58,6 +58,7 @@ fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::
 }
 
 /// Get the number of overlay cameras assigned to a base camera.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
     with_world(|world| {
@@ -73,6 +74,7 @@ pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
     .unwrap_or_default()
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_overlay(
     entity: FfiEntity,
@@ -116,6 +118,7 @@ pub extern "C" fn acacia_camera3d_get_overlay(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
     let base = acacia_core::Entity::from(entity);
@@ -173,6 +176,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_remove_overlay(
     entity: FfiEntity,
@@ -217,6 +221,7 @@ pub extern "C" fn acacia_camera3d_remove_overlay(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCode {
     let base = acacia_core::Entity::from(entity);

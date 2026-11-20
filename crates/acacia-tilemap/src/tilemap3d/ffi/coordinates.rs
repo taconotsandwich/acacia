@@ -12,6 +12,7 @@ use super::common::{HitOutputs, ffi_vec3, finite, global_transform, with_tilemap
 /// global transform and cell size. Pure math: cells outside the bounds are
 /// returned, not clamped. `InvalidArgument` when the position is not
 /// finite or the transform has no inverse.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_world_to_tile(
     entity: FfiEntity,
@@ -42,6 +43,7 @@ pub extern "C" fn acacia_tilemap3d_world_to_tile(
 /// Convert a cell to its world-space centre under the tilemap's global
 /// transform and cell size. Pure math: cells outside the bounds are
 /// accepted.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_to_world(
     entity: FfiEntity,
@@ -66,6 +68,7 @@ pub extern "C" fn acacia_tilemap3d_tile_to_world(
 
 /// Convert a tilemap-local position to the cell that holds it.
 /// `InvalidArgument` when the position is not finite.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_local_to_tile(
     entity: FfiEntity,
@@ -86,6 +89,7 @@ pub extern "C" fn acacia_tilemap3d_local_to_tile(
 }
 
 /// Convert a cell to its tilemap-local centre.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_to_local(
     entity: FfiEntity,
@@ -109,6 +113,7 @@ pub extern "C" fn acacia_tilemap3d_tile_to_local(
 /// the cell, the face normal (three `i32`s each), the world distance, the
 /// cell value and `out_found = 1`; a miss writes `out_found = 0` only, as
 /// does a zero direction or a transform with no inverse.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn acacia_tilemap3d_raycast(

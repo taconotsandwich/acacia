@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_create_pbr(
     id_lo: u64,
@@ -40,6 +41,7 @@ pub extern "C" fn acacia_material_create_pbr(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_base_texture(
     id_lo: u64,
@@ -73,6 +75,7 @@ pub extern "C" fn acacia_material_get_base_texture(
 }
 
 /// An all-zero `asset_id_ptr` clears the texture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_base_texture(
     id_lo: u64,

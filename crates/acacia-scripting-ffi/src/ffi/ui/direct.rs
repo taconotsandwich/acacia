@@ -15,6 +15,7 @@ use acacia_ui::script::{UiPresentationProxy, UiProxyError};
 ///
 /// A negative `input_len`, or a null `input` with a nonzero `input_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_execute(
     input: *const u8,
@@ -72,6 +73,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
 /// # Safety
 /// Pointer and length must be the unchanged pair from one successful call,
 /// released exactly once, after all readers have finished.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_result_release(message: *mut u8, len: i32) {
     if !message.is_null() && len > 0 {

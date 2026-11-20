@@ -130,6 +130,7 @@ impl From<ConcurrencySettings> for FfiAudioConcurrencySettings {
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_configure_concurrency(
     name: *const u8,
@@ -157,6 +158,7 @@ pub unsafe extern "C" fn acacia_audio_configure_concurrency(
 ///
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_concurrency(
     name: *const u8,
@@ -177,6 +179,7 @@ pub unsafe extern "C" fn acacia_audio_get_concurrency(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_remove_concurrency(name: *const u8, len: i32) -> StatusCode {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
@@ -188,12 +191,14 @@ pub unsafe extern "C" fn acacia_audio_remove_concurrency(name: *const u8, len: i
     change(|audio| audio.remove_concurrency(name))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_concurrency_owner(id: u32, owner: u64) -> StatusCode {
     mutate(|events| events.set_concurrency_owner(AudioEventId(id), owner))
 }
 
 /// Writes the event's concurrency owner to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_concurrency_owner(
     id: u32,

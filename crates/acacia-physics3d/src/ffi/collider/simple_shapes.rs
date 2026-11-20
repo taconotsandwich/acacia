@@ -17,6 +17,7 @@ use super::{
 
 /// Copy the entity's `Collider3D::Box` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_box_collider_get(
     entity: FfiEntity,
@@ -72,6 +73,7 @@ pub extern "C" fn acacia_box_collider_get(
 }
 
 /// Replace the entity's `Collider3D` with `Collider3D::Box`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_box_collider_set(
     entity: FfiEntity,
@@ -142,6 +144,7 @@ pub extern "C" fn acacia_box_collider_set(
 
 /// Copy the entity's `Collider3D::Sphere` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sphere_collider_get(
     entity: FfiEntity,
@@ -191,6 +194,7 @@ pub extern "C" fn acacia_sphere_collider_get(
 }
 
 /// Replace the entity's `Collider3D` with `Collider3D::Sphere`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sphere_collider_set(
     entity: FfiEntity,
@@ -246,6 +250,7 @@ pub extern "C" fn acacia_sphere_collider_set(
 
 /// Copy the entity's `Collider3D::Capsule` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_capsule_collider_get(
     entity: FfiEntity,
@@ -301,6 +306,7 @@ pub extern "C" fn acacia_capsule_collider_get(
 }
 
 /// Replace the entity's `Collider3D` with `Collider3D::Capsule`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_capsule_collider_set(
     entity: FfiEntity,
@@ -365,6 +371,7 @@ pub extern "C" fn acacia_capsule_collider_set(
 
 /// Copy the entity's `Collider3D::Cylinder` data into `out`.
 /// Returns `ComponentNotFound` if the collider is a different variant.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cylinder_collider_get(
     entity: FfiEntity,
@@ -420,6 +427,7 @@ pub extern "C" fn acacia_cylinder_collider_get(
 }
 
 /// Replace the entity's `Collider3D` with `Collider3D::Cylinder`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cylinder_collider_set(
     entity: FfiEntity,

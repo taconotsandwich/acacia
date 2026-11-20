@@ -4,6 +4,7 @@ use acacia_scripting_core::ffi::access::read_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 /// Read whether this camera's rendered outputs need further temporal frames.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_convergence(
     entity: FfiEntity,

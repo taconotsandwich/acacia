@@ -134,6 +134,7 @@ unsafe fn play(
 /// `gain_count` readable floats.
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_oscillator(
@@ -173,6 +174,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
 /// # Safety
 ///
 /// The contract of [`acacia_audio_play_oscillator`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
@@ -250,6 +252,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_at(
 /// # Safety
 ///
 /// The contract of [`acacia_audio_play_oscillator`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
@@ -314,6 +317,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator_attached(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_oscillator(
     voice: u32,
@@ -327,11 +331,13 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f64) -> StatusCode {
     super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(VoiceId(voice), phase))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_oscillator(
     voice: u32,

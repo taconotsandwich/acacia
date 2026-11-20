@@ -154,6 +154,7 @@ pub(crate) fn write_light2d(
 // ---------------------------------------------------------------------------
 
 /// Read whichever 2D light component the entity carries into `*out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_light2d_get(entity: FfiEntity, out: Out<'_, FfiLight2D>) -> StatusCode {
     if out.is_null() {
@@ -198,6 +199,7 @@ pub extern "C" fn acacia_light2d_get(entity: FfiEntity, out: Out<'_, FfiLight2D>
 ///
 /// If the entity is in a deferred-write context the command is buffered and
 /// applied at flush time.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>) -> StatusCode {
     let ffi_light = match required(data) {

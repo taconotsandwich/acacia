@@ -18,12 +18,14 @@ fn user_error(error: InputUserError) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_count() -> i32 {
     read_resource::<InputResource, _>(|input| i32::try_from(input.users().count()).unwrap_or(0))
         .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_is_valid(user_index: i32) -> FfiBool {
     FfiBool::from(read_user(user_index, |_, _| ()).is_ok())
@@ -35,6 +37,7 @@ pub extern "C" fn acacia_input_user_is_valid(user_index: i32) -> FfiBool {
 /// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
 /// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable indices, or null to query the count.
@@ -61,6 +64,7 @@ pub unsafe extern "C" fn acacia_input_user_indices(out_ptr: *mut i32, out_capaci
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_add_user() -> i32 {
     write_resource::<InputResource, _>(|input| {
@@ -78,6 +82,7 @@ pub extern "C" fn acacia_input_add_user() -> i32 {
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
     write_user(user_index, |input, user| {
@@ -88,6 +93,7 @@ pub extern "C" fn acacia_input_remove_user(user_index: i32) -> StatusCode {
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> StatusCode {
     write_user(user_index, |input, user| {
@@ -98,6 +104,7 @@ pub extern "C" fn acacia_input_pair_device(user_index: i32, device_id: u32) -> S
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) -> StatusCode {
     write_user(user_index, |input, user| {
@@ -114,6 +121,7 @@ pub extern "C" fn acacia_input_unpair_device(user_index: i32, device_id: u32) ->
 /// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
 /// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_paired_devices(
     user_index: i32,

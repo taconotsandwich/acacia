@@ -12,6 +12,7 @@ use crate::NavigationWorld;
 ///
 /// Returns `true` on success, `false` if the handle is invalid or no
 /// `NavigationWorld` resource is available in the world.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
     if tiled_handle == 0 {
@@ -44,6 +45,7 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
 /// via [`acacia_nav_world_register_tiled`]. Returns `true` if an entry was
 /// removed, `false` if no tiled navmesh was registered for that agent type
 /// or no `NavigationWorld` is available.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> u8 {
     match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {

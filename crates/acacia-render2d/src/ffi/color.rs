@@ -44,6 +44,7 @@ fn write_rgba(
 }
 
 /// Set a sprite's sRGB tint and alpha multiplier.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_color(
     entity: FfiEntity,
@@ -61,6 +62,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_color(
 }
 
 /// Read a sprite's sRGB tint and alpha multiplier, including this script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_color(
     entity: FfiEntity,
@@ -70,6 +72,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_color(
 }
 
 /// Set a sprite's sRGB fill colour; alpha is the fill amount.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_fill(
     entity: FfiEntity,
@@ -87,6 +90,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_fill(
 }
 
 /// Read a sprite's sRGB fill colour and amount, including this script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_fill(
     entity: FfiEntity,

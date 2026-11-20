@@ -17,6 +17,7 @@ use acacia_scripting_core::report;
 /// A negative length, or a null pointer with a nonzero length, is refused with
 /// the last error set and nothing is logged. Only a registered log collector
 /// reads `file_ptr`, so without one that pair is not checked.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_debug_log(
     level: u8,

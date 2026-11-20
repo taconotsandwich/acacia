@@ -72,6 +72,7 @@ fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) -> StatusCode {
     if out.is_null() {
@@ -109,6 +110,7 @@ pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) ->
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_decal_set(entity: FfiEntity, data: In<'_, FfiDecal>) -> StatusCode {
     let ffi_decal = match required(data) {

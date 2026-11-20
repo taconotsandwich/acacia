@@ -44,6 +44,7 @@ fn encode(zone: &Zone2D) -> FfiZone2D {
 }
 
 /// Read a 2D zone's authored fields.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) -> StatusCode {
     read_zone::<Zone2D, _>(entity, out, MISSING, encode)
@@ -51,6 +52,7 @@ pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) 
 
 /// Update a 2D zone's authored fields in place. Never inserts the
 /// component: a missing zone is reported.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone2d_set(entity: FfiEntity, data: In<'_, FfiZone2D>) -> StatusCode {
     let data = match required(data) {

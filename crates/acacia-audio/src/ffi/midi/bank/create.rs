@@ -10,6 +10,7 @@ use super::*;
 /// # Safety
 /// Each array must hold its count of readable items, or be null for a zero
 /// count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_bank_create(
     memory: u64,

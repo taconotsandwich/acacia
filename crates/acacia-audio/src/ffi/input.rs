@@ -94,11 +94,13 @@ fn copy_input_text(
 
 /// Undetermined 0, Pending 1, Granted 2, Denied 3, as of this frame; 255
 /// when the input cannot be read.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_permission() -> u8 {
     read_manager(|input| permission_code(input.permission())).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
     command(change_manager(AudioInput::request_permission))
@@ -111,6 +113,7 @@ pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
 ///
 /// # Safety
 /// `device` must be null or point to `device_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_open(
     memory: u64,
@@ -170,6 +173,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_stop(session: u64) -> StatusCode {
     command(change(session, |input| {
@@ -178,11 +182,13 @@ pub extern "C" fn acacia_audio_input_stop(session: u64) -> StatusCode {
     }))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_is_capturing(session: u64) -> u8 {
     read(session, |input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_is_suspended(session: u64) -> u8 {
     read(session, |input| u8::from(input.is_suspended())).unwrap_or(FFI_ERROR_BOOL)
@@ -190,6 +196,7 @@ pub extern "C" fn acacia_audio_input_is_suspended(session: u64) -> u8 {
 
 /// Returns 1 with `out` written while capturing, 0 when idle, and -1 when
 /// the session cannot be read.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_format(
     session: u64,
@@ -213,6 +220,7 @@ pub extern "C" fn acacia_audio_input_get_format(
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_device_id(
     session: u64,
@@ -237,6 +245,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_device_id(
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_device_name(
     session: u64,
@@ -259,6 +268,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_device_name(
 
 /// Frames waiting in the ring at the stable capture rate, saturating at `i32::MAX`;
 /// -1 when the session cannot be read.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_available_frames(session: u64) -> i32 {
     read(session, |input| {
@@ -273,6 +283,7 @@ pub extern "C" fn acacia_audio_input_available_frames(session: u64) -> i32 {
 ///
 /// # Safety
 /// `out` must be null or point to `len` writable `f32` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_read(
     session: u64,
@@ -293,6 +304,7 @@ pub unsafe extern "C" fn acacia_audio_input_read(
     value::write(info, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_position(
     session: u64,
@@ -309,6 +321,7 @@ pub extern "C" fn acacia_audio_input_get_position(
     value::write(out, position)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_diagnostics(
     session: u64,
@@ -331,6 +344,7 @@ pub extern "C" fn acacia_audio_input_get_diagnostics(
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_error(
     session: u64,
@@ -350,6 +364,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_error(
 ///
 /// A non-null `concurrency` has a group array that is null or points to
 /// `group_count` readable groups, each naming `length` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_monitor(
     session: u64,
@@ -403,6 +418,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
 }
 
 /// Stop the monitor voice behind the fade; the capture keeps running.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_stop_monitor(
     session: u64,
@@ -422,12 +438,14 @@ pub extern "C" fn acacia_audio_input_stop_monitor(
 
 /// Returns 1 with the monitor voice in `out` while one plays, 0 when none
 /// does, and -1 when the session cannot be read.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_, u32>) -> i32 {
     let voice = read(session, |input| input.monitor_voice().map(|voice| voice.0));
     value::write_optional(out, voice)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
     command(change_manager(|input| {
@@ -435,6 +453,7 @@ pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
     }))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_close_all() -> StatusCode {
     command(change_manager(|input| {
@@ -448,6 +467,7 @@ pub extern "C" fn acacia_audio_input_close_all() -> StatusCode {
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_permission_error(
     out: *mut u8,
@@ -460,6 +480,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_permission_error(
 }
 
 /// Return 1 with drift status, 0 without adaptive monitoring, or -1 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_monitor_drift(
     session: u64,

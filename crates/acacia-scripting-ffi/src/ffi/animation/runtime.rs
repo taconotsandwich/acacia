@@ -22,6 +22,7 @@ fn unavailable() -> StatusCode {
 
 /// # Safety
 /// `out` must be aligned writable storage for one budget.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_get_streaming_budget(
     out: *mut FfiClipStreamingBudget,
@@ -49,6 +50,7 @@ pub unsafe extern "C" fn acacia_animation_get_streaming_budget(
 
 /// # Safety
 /// Caller must establish a valid scripting world context.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_set_streaming_budget(
     seconds: f32,
@@ -84,6 +86,7 @@ pub unsafe extern "C" fn acacia_animation_set_streaming_budget(
 
 /// # Safety
 /// `out` must be aligned writable storage for one statistics value.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_streaming_stats(
     out: *mut FfiClipStreamingStats,
@@ -116,6 +119,7 @@ pub unsafe extern "C" fn acacia_animation_streaming_stats(
 /// # Safety
 /// `out` must address `capacity` writable bytes (or null for a probe), and
 /// `count` one writable i32. Output regions must not overlap.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_get_cadence(
     out: *mut u8,
@@ -158,6 +162,7 @@ pub unsafe extern "C" fn acacia_animation_get_cadence(
 
 /// # Safety
 /// `values` must address `count` readable bytes; null is accepted only for zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: i32) -> StatusCode {
     guarded(|| {
@@ -222,6 +227,7 @@ pub(crate) fn configure_diagnostics(
 /// Enable bounded evaluation diagnostics; -1 disables them entirely.
 /// # Safety
 /// Caller must establish a valid scripting world context.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(
     entity: FfiEntity,
@@ -251,6 +257,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(
 /// evaluation, negative required size means insufficient capacity, MIN means error.
 /// # Safety
 /// Non-null `out` must address `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_diagnostics(
     entity: FfiEntity,

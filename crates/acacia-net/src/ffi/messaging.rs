@@ -25,6 +25,7 @@ fn payload_len(len: i32) -> Result<usize, u32> {
 /// `MessageTypeId` on the given channel kind. Idempotent; safe to call
 /// repeatedly. Returns `net_status::Conflict` if the same id was
 /// already registered with a different channel kind.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
     let Some(channel) = FfiChannelKind::from_u8(channel) else {
@@ -43,6 +44,7 @@ pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
 /// `MessageTypeId` on the given channel kind. Idempotent; safe to call
 /// repeatedly. The receive path is materialised lazily — frames received
 /// before this call are dropped with a warning.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
     let Some(channel) = FfiChannelKind::from_u8(channel) else {
@@ -78,6 +80,7 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 /// `path_ptr` must be non-null, even when `path_len` is zero, and point to
 /// `path_len` initialized bytes that stay unmutated for this call. The input
 /// is not retained.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     path_ptr: *const u8,
@@ -125,6 +128,7 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
 /// When `bytes_len` is above zero, `bytes_ptr` must point to that many
 /// initialized bytes that stay unmutated for this call. A zero `bytes_len`
 /// ignores `bytes_ptr`. The pointer is not retained.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_send_bytes(
     conn: u64,
@@ -167,6 +171,7 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
 /// # Safety
 ///
 /// Same as [`acacia_net_send_bytes`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     type_id: u64,
@@ -217,6 +222,7 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
 /// `payload_buf` must point to that many writable bytes. The slots may be
 /// uninitialized, nothing else may touch them for this call, and neither
 /// pointer is retained.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_inbox_drain(
     type_id: u64,
@@ -292,6 +298,7 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
 /// Returns the current pending-message count for the raw inbox keyed by
 /// `type_id`, or 0 if no inbox is registered. Useful as a cheap
 /// "should I bother allocating drain buffers?" probe.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
     if out_len.is_null() {
@@ -322,6 +329,7 @@ pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u
 /// `type_id`, or 0 when the inbox is empty or not registered. Callers can use
 /// this before [`acacia_net_inbox_drain`] to size the shared payload buffer
 /// without removing the record.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'_, i32>) -> u32 {
     if out_len.is_null() {
@@ -384,6 +392,7 @@ pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'
 /// When `bytes_len` is above zero, `bytes_ptr` must point to that many
 /// initialized bytes that stay unmutated for this call. A zero `bytes_len`
 /// ignores `bytes_ptr`. The pointer is not retained.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_rpc_send(
     type_id: u64,

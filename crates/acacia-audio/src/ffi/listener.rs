@@ -150,6 +150,7 @@ fn audio_listener_set<T: AudioListenerFields>(
 
 /// Get the AudioListener3D volume for an entity.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
     audio_listener_get::<AudioListener3D>(entity, Field::Volume)
@@ -157,6 +158,7 @@ pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
 
 /// Set the AudioListener3D volume for an entity.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
     audio_listener_set::<AudioListener3D>(entity, Field::Volume, volume)
@@ -164,6 +166,7 @@ pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: 
 
 /// Get the listener slot an entity's AudioListener3D drives, or -1.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_index(entity: FfiEntity) -> i32 {
     audio_listener_get_index::<AudioListener3D>(entity)
@@ -171,6 +174,7 @@ pub extern "C" fn acacia_audio_listener3d_get_index(entity: FfiEntity) -> i32 {
 
 /// Set the listener slot an entity's AudioListener3D drives.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_index(entity: FfiEntity, index: u8) -> StatusCode {
     audio_listener_set::<AudioListener3D>(entity, Field::Index, f32::from(index))
@@ -178,6 +182,7 @@ pub extern "C" fn acacia_audio_listener3d_set_index(entity: FfiEntity, index: u8
 
 /// Get the AudioListener3D blend weight for an entity.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_weight(entity: FfiEntity) -> f32 {
     audio_listener_get::<AudioListener3D>(entity, Field::Weight)
@@ -185,6 +190,7 @@ pub extern "C" fn acacia_audio_listener3d_get_weight(entity: FfiEntity) -> f32 {
 
 /// Set the AudioListener3D blend weight for an entity.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
     audio_listener_set::<AudioListener3D>(entity, Field::Weight, weight)
@@ -192,6 +198,7 @@ pub extern "C" fn acacia_audio_listener3d_set_weight(entity: FfiEntity, weight: 
 
 /// Get the AudioListener2D volume for an entity.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
     audio_listener_get::<AudioListener2D>(entity, Field::Volume)
@@ -199,6 +206,7 @@ pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
 
 /// Set the AudioListener2D volume for an entity.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
     audio_listener_set::<AudioListener2D>(entity, Field::Volume, volume)
@@ -206,6 +214,7 @@ pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: 
 
 /// Get the listener slot an entity's AudioListener2D drives, or -1.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_index(entity: FfiEntity) -> i32 {
     audio_listener_get_index::<AudioListener2D>(entity)
@@ -213,6 +222,7 @@ pub extern "C" fn acacia_audio_listener2d_get_index(entity: FfiEntity) -> i32 {
 
 /// Set the listener slot an entity's AudioListener2D drives.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_index(entity: FfiEntity, index: u8) -> StatusCode {
     audio_listener_set::<AudioListener2D>(entity, Field::Index, f32::from(index))
@@ -220,6 +230,7 @@ pub extern "C" fn acacia_audio_listener2d_set_index(entity: FfiEntity, index: u8
 
 /// Get the AudioListener2D blend weight for an entity.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_weight(entity: FfiEntity) -> f32 {
     audio_listener_get::<AudioListener2D>(entity, Field::Weight)
@@ -227,6 +238,7 @@ pub extern "C" fn acacia_audio_listener2d_get_weight(entity: FfiEntity) -> f32 {
 
 /// Set the AudioListener2D blend weight for an entity.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
     audio_listener_set::<AudioListener2D>(entity, Field::Weight, weight)

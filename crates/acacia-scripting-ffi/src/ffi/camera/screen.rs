@@ -48,6 +48,7 @@ fn pixel_ray(
 /// The result's `z` is the view-space depth in world units: the distance along
 /// the camera's forward axis, positive in front of the camera. Mirrors the `z`
 /// that `acacia_camera3d_screen_to_world` accepts, so the two round-trip.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_world_to_screen(
     entity: FfiEntity,
@@ -122,6 +123,7 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
 /// returned point lies on the ray through the pixel, at that distance along the
 /// camera's forward axis (`z = 0` is the camera plane). Round-trips with
 /// `acacia_camera3d_world_to_screen`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_screen_to_world(
     entity: FfiEntity,
@@ -191,6 +193,7 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
 /// Build a world-space picking ray through a screen point (pixels, top-left
 /// origin). The ray origin lies on the near plane; the direction is normalized
 /// and points into the scene.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_screen_point_to_ray(
     entity: FfiEntity,

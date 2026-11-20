@@ -14,6 +14,7 @@ use super::{
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_spherecast(
     origin: FfiVec3,
@@ -76,6 +77,7 @@ pub extern "C" fn acacia_physics_spherecast(
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_boxcast(
     center: FfiVec3,
@@ -138,6 +140,7 @@ pub extern "C" fn acacia_physics_boxcast(
 ///
 /// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_capsulecast(
     point_a: FfiVec3,

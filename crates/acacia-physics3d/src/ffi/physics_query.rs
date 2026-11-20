@@ -154,6 +154,7 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 }
 
 /// Get the current physics gravity vector.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
     if out_gravity.is_null() {
@@ -174,6 +175,7 @@ pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> S
 }
 
 /// Set the current physics gravity vector.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
     let gravity = match vec3_from_ffi_checked(gravity, "gravity") {

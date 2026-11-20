@@ -40,6 +40,10 @@ pub use out::{Out, out_value};
 pub use read::{c_str, out_slice, query_out_slice, slice, slice_mut, utf8};
 pub use write::{Copied, copy_exact, copy_truncating};
 
+/// Export an Acacia C entry point from an MSVC host image.
+#[cfg(all(windows, target_env = "msvc"))]
+pub use acacia_derive::native_export;
+
 /// A single-value input parameter, ABI-identical to `*const T`.
 ///
 /// `None` is a null pointer. Otherwise the caller passes an aligned pointer to

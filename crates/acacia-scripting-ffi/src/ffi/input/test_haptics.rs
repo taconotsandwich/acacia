@@ -45,6 +45,7 @@ impl HapticLog {
 ///
 /// A negative `capacity` is refused with the last error set; a null `out_ptr`
 /// is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_haptics(out_ptr: *mut u8, capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `capacity` writable bytes, or null to query the length.

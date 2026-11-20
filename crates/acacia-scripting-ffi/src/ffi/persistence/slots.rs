@@ -10,6 +10,7 @@ use super::{ensure_manager, map_error, read_metadata, write_output};
 /// `data` is null or points to `data_len` readable bytes. `metadata_keys` and
 /// `metadata_values` are each null or point to `metadata_count` pointers, each
 /// to a NUL-terminated UTF-8 string.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_write(
     slot_index: u32,
@@ -62,6 +63,7 @@ pub unsafe extern "C" fn acacia_save_write(
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_read(
     slot_index: u32,
@@ -106,6 +108,7 @@ pub unsafe extern "C" fn acacia_save_read(
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_save_list_slots(
     out_buf: *mut u8,
@@ -142,6 +145,7 @@ pub unsafe extern "C" fn acacia_save_list_slots(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
     with_world_mut(|world| {
@@ -160,6 +164,7 @@ pub extern "C" fn acacia_save_delete(slot_index: u32) -> StatusCode {
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists(slot_index: u32, out_exists: Out<'_, u8>) -> StatusCode {
     if out_exists.is_null() {

@@ -15,6 +15,7 @@ use super::types::{COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_TRIMESH};
 /// `vertices_ptr` must point to `vertex_count * 3` readable `f32` values (3
 /// floats per vertex), and `indices_ptr` to `triangle_count * 3` readable `u32`
 /// values (3 indices per triangle).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_trimesh_collider_set(
     entity: FfiEntity,
@@ -94,6 +95,7 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
 ///
 /// `heights_ptr` must point to `rows * cols` readable `f32` values in row-major
 /// order.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_heightfield_collider_set(
     entity: FfiEntity,

@@ -168,6 +168,7 @@ pub(crate) fn retire<'a>(
 /// # Safety
 /// Each pointer must address its length in readable bytes, unless the length is 0.
 #[cfg(any(feature = "loader", feature = "host-symbol"))]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_plugin_check_export(
     plugin: *const u8,

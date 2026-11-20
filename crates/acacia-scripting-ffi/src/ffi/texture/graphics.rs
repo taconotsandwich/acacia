@@ -10,6 +10,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use super::gpu_resources::RemovedTextureGpuResources;
 
 /// Blit (copy) a source runtime texture to a destination render texture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_blit(src: u64, dst: u64) -> StatusCode {
     match with_world_mut(|world| blit_texture_to_render_texture(world, src, dst)) {

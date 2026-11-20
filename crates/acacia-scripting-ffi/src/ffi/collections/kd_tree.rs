@@ -26,6 +26,7 @@ fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
 ///
 /// `points` is null or points to `count` readable `Vec3` values, and `values`
 /// is null or points to `count` readable `u64` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_build(
     points: *const Vec3,
@@ -59,12 +60,14 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(
 /// Free a `KdTree<u64>` previously returned by
 /// [`acacia_collections_kd_tree_build`]. A handle that is not live, `0`
 /// included, is a no-op.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
     TREES.remove(tree);
 }
 
 /// Number of points stored in the tree. Returns `0` when `tree` is not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
     TREES
@@ -75,6 +78,7 @@ pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
 /// Find the nearest point to `query`. Returns `true` if a result was written
 /// to `out_result`; `false` if `tree` is not live, `out_result` is null or
 /// the tree is empty.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_nearest(
     tree: u64,
@@ -111,6 +115,7 @@ pub extern "C" fn acacia_collections_kd_tree_nearest(
 ///
 /// `out_buf` is null or points to `buf_len` writable `FfiNearestResult`
 /// slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     tree: u64,
@@ -156,6 +161,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
 ///
 /// `out_buf` is null or points to `buf_len` writable `FfiNearestResult`
 /// slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     tree: u64,

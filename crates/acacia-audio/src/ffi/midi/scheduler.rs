@@ -30,6 +30,7 @@ pub(super) fn queue_status(value: crate::MidiQueueStatus) -> FfiMidiQueueStatus 
 
 /// Writes a new scheduler handle to `out`. Requires the current world's
 /// AudioState.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_create(
     capacity: u32,
@@ -58,6 +59,7 @@ pub extern "C" fn acacia_audio_midi_scheduler_create(
 ///
 /// # Safety
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
     id: u64,
@@ -86,6 +88,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_cancel(id: u64, schedule: u64) -> u8 {
     scheduler(id, |scheduler| {
@@ -95,12 +98,14 @@ pub extern "C" fn acacia_audio_midi_scheduler_cancel(id: u64, schedule: u64) -> 
 }
 
 /// Returns the count removed, or -1 on an invalid handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_clear(id: u64) -> i32 {
     scheduler(id, |scheduler| Ok(scheduler.clear() as i32)).unwrap_or(-1)
 }
 
 /// Writes the queue's counters to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_status(
     id: u64,
@@ -119,6 +124,7 @@ pub extern "C" fn acacia_audio_midi_scheduler_status(
 ///
 /// # Safety
 /// A non-null `out` must hold `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_scheduler_read(
     id: u64,

@@ -38,6 +38,7 @@ use self::transaction::PreparedTransactionRegistry;
 ///
 /// When non-null, `packet_ptr` must point to `packet_len` readable and writable
 /// bytes; the buffer is overwritten in place with the response.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     let capacity = packet_len as usize;

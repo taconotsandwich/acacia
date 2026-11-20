@@ -7,6 +7,7 @@ use acacia_scripting_core::report;
 // System queries
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_count() -> i32 {
     with_world(|world| {
@@ -16,6 +17,7 @@ pub extern "C" fn acacia_input_device_count() -> i32 {
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
     if index < 0 {
@@ -38,6 +40,7 @@ pub extern "C" fn acacia_input_device_id(index: i32) -> u32 {
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_type(
     device_id: u32,
@@ -72,6 +75,7 @@ pub unsafe extern "C" fn acacia_input_device_type(
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_name(
     device_id: u32,
@@ -101,6 +105,7 @@ pub unsafe extern "C" fn acacia_input_device_name(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
     with_world(|world| {
@@ -121,6 +126,7 @@ pub extern "C" fn acacia_input_device_control_count(device_id: u32) -> i32 {
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_name(
     device_id: u32,
@@ -157,6 +163,7 @@ pub unsafe extern "C" fn acacia_input_device_control_name(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control_index: i32) -> u8 {
     if control_index < 0 {
@@ -181,6 +188,7 @@ pub extern "C" fn acacia_input_device_control_value_kind(device_id: u32, control
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_binding_kind(
     device_id: u32,
@@ -208,6 +216,7 @@ pub extern "C" fn acacia_input_device_control_binding_kind(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_value_type_id(
     device_id: u32,
@@ -235,6 +244,7 @@ pub extern "C" fn acacia_input_device_control_value_type_id(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_value_schema_hash(
     device_id: u32,

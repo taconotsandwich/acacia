@@ -76,6 +76,7 @@ fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
 
 /// # Safety
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_message_validate(
     data: *const u8,
@@ -90,6 +91,7 @@ pub unsafe extern "C" fn acacia_audio_midi_message_validate(
 
 /// Release an owned MIDI handle other than a device connection. Timelines and
 /// file playback retain their own references to the parsed file data.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_release(id: u64) -> StatusCode {
     let removed = handles()

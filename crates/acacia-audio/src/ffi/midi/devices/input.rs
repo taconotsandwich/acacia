@@ -6,6 +6,7 @@ use acacia_scripting_core::{FfiMidiDecoderStatus, FfiMidiInputInfo, FfiMidiInput
 ///
 /// # Safety
 /// `port` must hold `length` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_input_open(
     port: *const u8,
@@ -39,6 +40,7 @@ pub unsafe extern "C" fn acacia_audio_midi_input_open(
 
 /// Writes the input's status to `out` and retains the same sample's error for
 /// midi_device_text field 2.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_input_status(
     id: u64,
@@ -72,6 +74,7 @@ pub extern "C" fn acacia_audio_midi_input_status(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_input_next_bytes(id: u64) -> i32 {
     device(id, |device| {
@@ -89,6 +92,7 @@ pub extern "C" fn acacia_audio_midi_input_next_bytes(id: u64) -> i32 {
 ///
 /// # Safety
 /// A non-null `out` must hold `capacity` initialized, writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_input_read(
     id: u64,

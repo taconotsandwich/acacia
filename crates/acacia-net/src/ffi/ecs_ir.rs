@@ -8,11 +8,13 @@ use super::support::{
 };
 use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
     crate::replication::native_transport::message_type_id().raw()
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
     let Some(role) = crate::replication::ReplicationBridgeRole::from_u8(role) else {
@@ -29,6 +31,7 @@ pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64, local_client: u64) -> u32 {
     match with_replication_bridge(|bridge| {
@@ -45,6 +48,7 @@ pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64, local_client: u64)
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
     match with_replication_bridge(|bridge| {
@@ -56,6 +60,7 @@ pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// Lease one terminal ECS IR peer-disconnect request. A zero request id means
 /// no request is currently queued.
@@ -84,6 +89,7 @@ pub extern "C" fn acacia_net_ecs_ir_disconnect_lease(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepted: u8) -> u32 {
     let accepted = match accepted {
@@ -101,6 +107,7 @@ pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepte
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// Push one opaque ECS IR batch received by the active managed transport.
 ///
@@ -128,6 +135,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// Read the next outbound ECS IR payload length, or `-1` when idle.
 pub extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: Out<'_, i32>) -> u32 {
@@ -150,6 +158,7 @@ pub extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: Out<'_, i32>) -> 
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// Copy and lease the next outbound ECS IR payload for transport delivery.
 ///
@@ -196,6 +205,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_outbound_complete(lease_id: u64, accepted: u8) -> u32 {
     let accepted = match accepted {

@@ -20,6 +20,7 @@ pub fn take() -> Option<String> {
 /// # Safety
 ///
 /// `message` must point to `len` readable bytes, or be null with `len` 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_managed_report_play_load_error(message: *const u8, len: i32) {
     // SAFETY: the managed reload bridge passes its UTF-8 message pinned, as

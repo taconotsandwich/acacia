@@ -307,6 +307,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-graph",
  "acacia-loader",
  "acacia-node",
@@ -481,6 +482,7 @@ name = "acacia-boot-linkcheck"
 version = "0.1.0"
 dependencies = [
  "acacia-boot",
+ "acacia-ffi-abi",
  "acacia-file-lock",
  "acacia-script-rs",
  "tempfile",
@@ -620,6 +622,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-loader",
@@ -873,6 +876,7 @@ name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-ffi-abi",
  "acacia-fs",
  "acacia-import-protocol",
  "insta",
@@ -929,6 +933,7 @@ dependencies = [
  "acacia-editor-theme",
  "acacia-engine-identity",
  "acacia-engine-packages",
+ "acacia-ffi-abi",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-graph",
@@ -1228,6 +1233,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-editor-protocol",
+ "acacia-ffi-abi",
  "acacia-graph",
  "acacia-script-manifest",
  "acacia-script-rs",
@@ -1415,6 +1421,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -1461,6 +1468,9 @@ dependencies = [
 [[package]]
 name = "acacia-ffi-abi"
 version = "0.1.0"
+dependencies = [
+ "acacia-derive",
+]
 
 [[package]]
 name = "acacia-file-lock"
@@ -1629,6 +1639,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-node",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
@@ -1966,6 +1977,7 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-material",
  "acacia-render",
@@ -2112,6 +2124,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-scripting-core",
  "bitflags 2.13.2",
  "criterion",
@@ -2176,6 +2189,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
  "acacia-net-derive",
  "acacia-node",
@@ -2301,6 +2315,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.2",
@@ -2344,6 +2359,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.2",
@@ -2552,6 +2568,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-image",
  "acacia-light2d",
@@ -2691,6 +2708,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-engine-identity",
  "acacia-environment",
+ "acacia-ffi-abi",
  "acacia-fs",
  "acacia-gpu",
  "acacia-graph-view-ui",
@@ -2913,6 +2931,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-environment",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -3083,6 +3102,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-image",
  "acacia-light3d",
@@ -3222,6 +3242,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-image",
@@ -3279,6 +3300,7 @@ dependencies = [
  "acacia-core",
  "acacia-derive",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-profiler",
  "acacia-scripting-core",
  "glam 0.34.2",
@@ -3593,6 +3615,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-light3d",
@@ -3681,6 +3704,7 @@ dependencies = [
 name = "acacia-xatlas"
 version = "0.1.0"
 dependencies = [
+ "acacia-ffi-abi",
  "cc",
  "libm",
  "thiserror 2.0.21",

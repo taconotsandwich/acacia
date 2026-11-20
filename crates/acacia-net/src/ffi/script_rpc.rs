@@ -33,6 +33,7 @@ pub struct FfiScriptRpcRequest {
 /// A non-null `request` must point to one readable record; it need not be
 /// aligned. When `length` is above zero, `payload` must point to that many
 /// initialized bytes that stay unmutated for this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_script_rpc_send(
     request: *const FfiScriptRpcRequest,

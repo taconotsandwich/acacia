@@ -34,6 +34,7 @@ pub use client::{
 /// every native invocation until the returned validator lease is revoked after
 /// network stop.
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
     addr_ptr: *const u8,
@@ -82,6 +83,7 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
 /// every native invocation until the returned validator lease is revoked after
 /// network stop.
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
     addr_ptr: *const u8,
@@ -132,6 +134,7 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
 /// call reports insufficient output space after writing the required lengths.
 /// No pointer is retained.
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     server_name_ptr: *const u8,

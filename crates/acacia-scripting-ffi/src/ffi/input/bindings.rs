@@ -87,6 +87,7 @@ pub(super) fn status(result: Result<(), BindingError>) -> StatusCode {
 ///
 /// A negative `scheme_len`, or a null `scheme_ptr` with a nonzero `scheme_len`,
 /// is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_count(
     user_index: i32,
@@ -121,6 +122,7 @@ pub unsafe extern "C" fn acacia_input_binding_count(
 ///
 /// A negative `scheme_len`, or a null `scheme_ptr` with a nonzero `scheme_len`,
 /// is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_resolve(
     user_index: i32,
@@ -154,6 +156,7 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_get_state(
     key: In<'_, FfiInputBindingKey>,
@@ -200,6 +203,7 @@ pub extern "C" fn acacia_input_binding_get_state(
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_override(
     key: In<'_, FfiInputBindingKey>,
@@ -222,6 +226,7 @@ pub extern "C" fn acacia_input_binding_override(
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) -> StatusCode {
     let key = match required(key) {
@@ -237,6 +242,7 @@ pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) ->
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
     super::user_access::write_user(user_index, |input, user| {
@@ -245,6 +251,7 @@ pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_conflict(
     key: In<'_, FfiInputBindingKey>,

@@ -2,6 +2,7 @@ use acacia_material::StylizedMaterial;
 
 use super::*;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_stylized_texture(
     id_lo: u64,
@@ -42,6 +43,7 @@ pub extern "C" fn acacia_material_get_stylized_texture(
 }
 
 /// An all-zero `asset_id_ptr` clears the texture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_texture(
     id_lo: u64,
@@ -78,6 +80,7 @@ pub extern "C" fn acacia_material_set_stylized_texture(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_stylized_color(
     id_lo: u64,
@@ -129,6 +132,7 @@ pub extern "C" fn acacia_material_get_stylized_color(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_color(
     id_lo: u64,
@@ -164,6 +168,7 @@ pub extern "C" fn acacia_material_set_stylized_color(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_stylized_scalar(
     id_lo: u64,
@@ -200,6 +205,7 @@ pub extern "C" fn acacia_material_get_stylized_scalar(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_scalar(
     id_lo: u64,
@@ -232,6 +238,7 @@ pub extern "C" fn acacia_material_set_stylized_scalar(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_stylized_double_sided(
     id_lo: u64,
@@ -263,6 +270,7 @@ pub extern "C" fn acacia_material_get_stylized_double_sided(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_double_sided(
     id_lo: u64,

@@ -33,6 +33,7 @@ pub(super) fn read<T>(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_add_effect(
     voice: u32,
@@ -50,6 +51,7 @@ pub extern "C" fn acacia_audio_voice_add_effect(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect(
     voice: u32,
@@ -65,6 +67,7 @@ pub extern "C" fn acacia_audio_voice_get_effect(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect_count(voice: u32) -> i32 {
     read(|state| state.effect_count(VoiceId(voice)).map(|count| count as i32)).unwrap_or(-1)

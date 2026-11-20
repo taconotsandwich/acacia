@@ -66,6 +66,7 @@ impl Drop for RemovedComputeBufferGpuResources<'_> {
 // ---------------------------------------------------------------------------
 
 /// Create a new compute buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_create(
     count: i32,
@@ -114,6 +115,7 @@ pub extern "C" fn acacia_compute_buffer_create(
 /// # Safety
 ///
 /// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_set_data(
     handle: u64,
@@ -149,6 +151,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_set_data(
 /// # Safety
 ///
 /// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_buffer_get_data(
     handle: u64,
@@ -188,6 +191,7 @@ pub unsafe extern "C" fn acacia_compute_buffer_get_data(
 }
 
 /// Get the element count of a compute buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_get_count(
     handle: u64,
@@ -220,6 +224,7 @@ pub extern "C" fn acacia_compute_buffer_get_count(
 }
 
 /// Get the stride of a compute buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_get_stride(
     handle: u64,
@@ -252,6 +257,7 @@ pub extern "C" fn acacia_compute_buffer_get_stride(
 }
 
 /// Destroy a compute buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
@@ -286,6 +292,7 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
 // ---------------------------------------------------------------------------
 
 /// Request a readback from a compute buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_request_buffer(
     buffer_handle: u64,
@@ -348,6 +355,7 @@ pub extern "C" fn acacia_readback_request_buffer(
 }
 
 /// Poll the status of a readback request.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> StatusCode {
     if out_status.is_null() {
@@ -384,6 +392,7 @@ pub extern "C" fn acacia_readback_poll(handle: u64, out_status: Out<'_, u8>) -> 
 /// # Safety
 ///
 /// `out_ptr` points to `buf_len` writable bytes, or `buf_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_readback_get_data(
     handle: u64,
@@ -419,6 +428,7 @@ pub unsafe extern "C" fn acacia_readback_get_data(
 }
 
 /// Release a readback request, freeing its data.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
     match with_world_mut(|world| {

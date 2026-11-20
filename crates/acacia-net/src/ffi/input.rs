@@ -12,6 +12,7 @@ pub struct FfiNetworkInputAck {
 }
 
 /// Acknowledge the current owner-only server RPC's input after its callback commits.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_acknowledge_input() -> u32 {
     let result = read_world(|world| {
@@ -28,6 +29,7 @@ pub extern "C" fn acacia_net_acknowledge_input() -> u32 {
 }
 
 /// Read the processed input bound to a live managed script's current authoritative state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_input_ack(
     entity: FfiEntity,

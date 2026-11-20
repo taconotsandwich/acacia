@@ -12,11 +12,13 @@ pub(super) fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, Sta
         })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_web_autoplay_resumed() -> u8 {
     read(|state| u8::from(state.web_autoplay_resumed())).unwrap_or(super::FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>) -> StatusCode {
     let out = match super::value::output(out) {
@@ -54,6 +56,7 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
 }
 
 /// Start new render and stream cost windows; lifetime counters keep counting.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reset_costs() -> StatusCode {
     read(AudioState::reset_costs).map_or_else(|status| status, |()| StatusCode::Ok)

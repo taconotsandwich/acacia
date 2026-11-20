@@ -31,6 +31,7 @@ fn local_transform_3d(entity: FfiEntity) -> Result<LocalTransform3D, StatusCode>
 }
 
 /// Copy the entity's `LocalTransform3D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_transform_3d(
     entity: FfiEntity,
@@ -45,6 +46,7 @@ pub extern "C" fn acacia_entity_get_transform_3d(
 
 /// Overwrite the entity's `LocalTransform3D` with the value at `transform`.
 /// If the entity does not have a `LocalTransform3D`, one is added.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_transform_3d(
     entity: FfiEntity,
@@ -91,6 +93,7 @@ fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
 }
 
 /// Set the entity's local pose without its jump contributing object motion.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_teleport_transform_3d(
     entity: FfiEntity,
@@ -145,6 +148,7 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
 /// `FfiEntity` values and `transforms` must point to `count` readable
 /// `FfiTransform3D` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
     entities: *const FfiEntity,
@@ -174,6 +178,7 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
 }
 
 /// Copy the entity's position (from its `LocalTransform3D`) into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_position_3d(
     entity: FfiEntity,
@@ -191,6 +196,7 @@ pub extern "C" fn acacia_entity_get_position_3d(
 
 /// Set only the position field of the entity's `LocalTransform3D`.
 /// The entity must already have a `LocalTransform3D` component.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_position_3d(
     entity: FfiEntity,
@@ -248,6 +254,7 @@ fn set_position_3d(entity: FfiEntity, pos: FfiVec3) -> StatusCode {
 /// `FfiEntity` values and `out` must point to `count` writable `FfiVec3`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
     entities: *const FfiEntity,
@@ -292,6 +299,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
 /// `FfiEntity` values and `positions` must point to `count` readable `FfiVec3`
 /// values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_position_3d_batch(
     entities: *const FfiEntity,

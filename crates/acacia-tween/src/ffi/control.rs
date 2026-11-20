@@ -7,6 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use super::with_tween_mut;
 
 /// Pause a running tween. Already-paused tweens are left alone.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_pause(index: u32, generation: u32) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
@@ -17,6 +18,7 @@ pub extern "C" fn acacia_tween_pause(index: u32, generation: u32) -> StatusCode 
 
 /// Resume a paused tween. Tweens still in their delay phase return to
 /// `Active` and let the system re-flag them as `Delayed` on the next tick.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_resume(index: u32, generation: u32) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
@@ -27,6 +29,7 @@ pub extern "C" fn acacia_tween_resume(index: u32, generation: u32) -> StatusCode
 
 /// Free a tween slot immediately. Does not write the target component and
 /// does not fire OnComplete.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
     let result = with_world_mut(|world| {
@@ -44,6 +47,7 @@ pub extern "C" fn acacia_tween_kill(index: u32, generation: u32) -> StatusCode {
 
 /// Return whether a slot is currently allocated, regardless of paused or
 /// delayed state. A `0` write means the slot is free or the handle is stale.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_is_active(
     index: u32,
@@ -66,6 +70,7 @@ pub extern "C" fn acacia_tween_is_active(
 
 /// Kill every live tween targeting `entity`. Returns `Ok` regardless of how
 /// many slots were freed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusCode {
     let target = Entity::from(entity);
@@ -86,6 +91,7 @@ pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusC
 }
 
 /// Write the number of currently-live tweens into `out_count`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_active_count(out_count: Out<'_, u32>) -> StatusCode {
     if out_count.is_null() {

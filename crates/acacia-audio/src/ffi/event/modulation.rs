@@ -7,6 +7,7 @@ use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCo
 /// Configures the event's modulator in `slot` for current and future voices;
 /// a null `modulator` clears it. Writes the new installation handle to `out`,
 /// id zero when cleared. A null `out` is refused without mutation.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_modulator(
     event: u32,
@@ -31,6 +32,7 @@ pub extern "C" fn acacia_audio_event_set_modulator(
 
 /// Writes the event's installation handle in `slot` to `out`. Id zero means
 /// an empty slot.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_modulator(
     event: u32,

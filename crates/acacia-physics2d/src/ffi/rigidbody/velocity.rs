@@ -9,6 +9,7 @@ use crate::ffi::types::vec2_to_ffi;
 use crate::resources::PhysicsWorlds2D;
 
 /// Read the linear velocity from the live rapier body.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(
     entity: FfiEntity,
@@ -52,6 +53,7 @@ pub extern "C" fn acacia_rigidbody2d_get_linear_velocity(
 }
 
 /// Set the linear velocity on the live rapier body.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(
     entity: FfiEntity,
@@ -102,6 +104,7 @@ pub extern "C" fn acacia_rigidbody2d_set_linear_velocity(
 }
 
 /// Read the angular velocity (scalar in 2D) from the live rapier body.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(
     entity: FfiEntity,
@@ -145,6 +148,7 @@ pub extern "C" fn acacia_rigidbody2d_get_angular_velocity(
 }
 
 /// Set the angular velocity (scalar in 2D) on the live rapier body.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_set_angular_velocity(
     entity: FfiEntity,

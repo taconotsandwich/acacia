@@ -56,6 +56,7 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(
 /// `mode` is one of:
 /// * 0 - `ForceMode2D::Force` (continuous force).
 /// * 1 - `ForceMode2D::Impulse` (instant impulse).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_force(
     entity: FfiEntity,
@@ -85,6 +86,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_force(
 }
 
 /// Queue an instant impulse. Equivalent to `apply_force` with mode = Impulse.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_impulse(
     entity: FfiEntity,
@@ -109,6 +111,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_impulse(
 }
 
 /// Queue a continuous torque (scalar in 2D).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
     let torque = match finite_scalar(torque, "torque") {
@@ -125,6 +128,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
 }
 
 /// Queue an instant torque impulse (scalar in 2D).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
     entity: FfiEntity,
@@ -144,6 +148,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(
 }
 
 /// Apply a continuous force at a world-space point on the 2D rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_force_at_point(
     entity: FfiEntity,
@@ -178,6 +183,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_force_at_point(
 }
 
 /// Apply an instant impulse at a world-space point on the 2D rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
     entity: FfiEntity,

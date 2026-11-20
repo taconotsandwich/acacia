@@ -43,6 +43,7 @@ fn streaming_runtime() -> &'static tokio::runtime::Runtime {
 /// default retry behaviour. The policy is consulted on each
 /// [`acacia_tiled_nav_tick_streaming`] call. Returns `false` on invalid
 /// handle or non-finite arguments.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
     handle: u64,
@@ -68,6 +69,7 @@ pub extern "C" fn acacia_tiled_nav_set_streaming_policy(
 /// so host code can opt into exponential-backoff retries on transient
 /// [`crate::TileSource`] failures. Returns `false` on invalid
 /// handle, non-finite arguments, or `backoff_multiplier < 1.0`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_set_streaming_policy_with_retry(
     handle: u64,
@@ -134,6 +136,7 @@ fn set_streaming_policy_impl(
 /// # Safety
 ///
 /// `tile_dir` must point to a NUL-terminated UTF-8 string.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
     handle: u64,
@@ -176,6 +179,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
 /// `max_loaded_tiles`; a non-zero value means the eviction pass cannot get
 /// the loaded set under budget without dropping tiles inside the prefetch
 /// sphere.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_tick_streaming(
     handle: u64,

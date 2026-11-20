@@ -19,6 +19,7 @@ use super::{
 };
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
     audio_source_add::<AudioSource3DDomain>(entity)
@@ -37,6 +38,7 @@ pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_source3d_play(
@@ -105,6 +107,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_set_sound(
     entity: FfiEntity,
@@ -114,18 +117,21 @@ pub extern "C" fn acacia_audio_source3d_set_sound(
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_clear_sound(entity: FfiEntity) -> StatusCode {
     audio_source_clear_sound::<AudioSource3DDomain>(entity)
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_has_sound(entity: FfiEntity) -> u8 {
     audio_source_has_sound::<AudioSource3DDomain>(entity)
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCode {
     update_all_source_voices::<AudioSource3DDomain>(
@@ -141,6 +147,7 @@ pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCo
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusCode {
     update_all_source_voices::<AudioSource3DDomain>(
@@ -151,6 +158,7 @@ pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusC
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_get(
     entity: FfiEntity,
@@ -160,6 +168,7 @@ pub extern "C" fn acacia_audio_source3d_get(
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_set(
     entity: FfiEntity,
@@ -169,12 +178,14 @@ pub extern "C" fn acacia_audio_source3d_set(
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_stop_all(entity: FfiEntity, fade_ms: u32) -> StatusCode {
     audio_source_stop_all::<AudioSource3DDomain>(entity, fade_ms)
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
     audio_source_add::<AudioSource2DDomain>(entity)
@@ -193,6 +204,7 @@ pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_source2d_play(
@@ -261,6 +273,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_set_sound(
     entity: FfiEntity,
@@ -270,18 +283,21 @@ pub extern "C" fn acacia_audio_source2d_set_sound(
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_clear_sound(entity: FfiEntity) -> StatusCode {
     audio_source_clear_sound::<AudioSource2DDomain>(entity)
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_has_sound(entity: FfiEntity) -> u8 {
     audio_source_has_sound::<AudioSource2DDomain>(entity)
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCode {
     update_all_source_voices::<AudioSource2DDomain>(
@@ -297,6 +313,7 @@ pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCo
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusCode {
     update_all_source_voices::<AudioSource2DDomain>(
@@ -307,6 +324,7 @@ pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusC
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_get(
     entity: FfiEntity,
@@ -316,6 +334,7 @@ pub extern "C" fn acacia_audio_source2d_get(
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_set(
     entity: FfiEntity,
@@ -325,6 +344,7 @@ pub extern "C" fn acacia_audio_source2d_set(
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_stop_all(entity: FfiEntity, fade_ms: u32) -> StatusCode {
     audio_source_stop_all::<AudioSource2DDomain>(entity, fade_ms)

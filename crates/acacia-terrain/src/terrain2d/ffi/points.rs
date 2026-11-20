@@ -4,6 +4,7 @@ use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 use super::access::{mutate, read};
 use super::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
     read(entity)
@@ -12,6 +13,7 @@ pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
         .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point(
     entity: FfiEntity,
@@ -35,6 +37,7 @@ pub extern "C" fn acacia_terrain2d_get_point(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_point(
     entity: FfiEntity,
@@ -57,6 +60,7 @@ pub extern "C" fn acacia_terrain2d_set_point(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_insert_point(
     entity: FfiEntity,
@@ -79,6 +83,7 @@ pub extern "C" fn acacia_terrain2d_insert_point(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_remove_point(entity: FfiEntity, index: i32) -> StatusCode {
     if index < 0 {
@@ -90,6 +95,7 @@ pub extern "C" fn acacia_terrain2d_remove_point(entity: FfiEntity, index: i32) -
 /// Returns the required point count, copying only if the buffer is large enough.
 /// # Safety
 /// Non-null `out_points` must be writable for `capacity` FfiShapePoints.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_points(
     entity: FfiEntity,
@@ -119,6 +125,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_points(
 
 /// # Safety
 /// `points` must be readable for `count` FfiShapePoints, or null when empty.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_set_points(
     entity: FfiEntity,
@@ -141,6 +148,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_points(
 /// Returns the required vector count; output vectors are packed (x, y) pairs.
 /// # Safety
 /// Non-null `out_xy` must be writable for twice `capacity` floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_outline(
     entity: FfiEntity,
@@ -165,6 +173,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(
     copy_outline(&outline, out_xy)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_local_bounds(
     entity: FfiEntity,

@@ -7,6 +7,7 @@ use acacia_scripting_core::{StatusCode, report};
 use super::{asset_failed, asset_status};
 
 /// Get the loading state of an asset handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
     match handle_state(handle) {
@@ -19,6 +20,7 @@ pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
 }
 
 /// Get the loading progress of an asset or group handle (0.0 to 1.0).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
     match handle_progress(handle) {
@@ -39,6 +41,7 @@ pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
 /// # Safety
 ///
 /// `out_ptr` is null or points to `out_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
@@ -61,6 +64,7 @@ pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_
 }
 
 /// Release an asset handle, decrementing its reference count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_release(handle: u64) -> StatusCode {
     match release_asset_handle(handle) {
@@ -70,6 +74,7 @@ pub extern "C" fn acacia_handle_release(handle: u64) -> StatusCode {
 }
 
 /// Add a reference to an asset handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_handle_add_ref(handle: u64) -> StatusCode {
     match add_asset_ref(handle) {

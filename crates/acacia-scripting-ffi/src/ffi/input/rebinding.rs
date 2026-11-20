@@ -7,6 +7,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{FfiInputBindingKey, FfiInputRebindState, report};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_rebind_start(
     key: In<'_, FfiInputBindingKey>,
@@ -62,6 +63,7 @@ pub extern "C" fn acacia_input_rebind_start(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_rebind_get_state(
     user_index: i32,
@@ -99,6 +101,7 @@ pub extern "C" fn acacia_input_rebind_get_state(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_rebind_cancel(user_index: i32, handle: u64) -> u8 {
     super::user_access::write_user(user_index, |input, user| {

@@ -21,6 +21,7 @@ fn parameter<T>(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_param_info(
     id: u64,
@@ -39,6 +40,7 @@ pub extern "C" fn acacia_audio_processor_get_param_info(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_get_param_name(
     id: u64,
@@ -60,6 +62,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_name(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_get_param_data_default(
     id: u64,

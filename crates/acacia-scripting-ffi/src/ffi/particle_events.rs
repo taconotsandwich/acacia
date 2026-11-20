@@ -120,6 +120,7 @@ fn drain<E: acacia_ecs::Event, F>(
 ///
 /// `out_events` points to `out_capacity` writable records, or `out_capacity`
 /// is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_death_events_read(
     out_events: *mut FfiParticleDeathEvent,
@@ -144,6 +145,7 @@ pub unsafe extern "C" fn acacia_particle_death_events_read(
 ///
 /// `out_events` points to `out_capacity` writable records, or `out_capacity`
 /// is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_collision_events_read(
     out_events: *mut FfiParticleCollisionEvent,
@@ -168,6 +170,7 @@ pub unsafe extern "C" fn acacia_particle_collision_events_read(
 ///
 /// `out_events` points to `out_capacity` writable records, or `out_capacity`
 /// is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_particle_finished_events_read(
     out_events: *mut FfiParticleSystemFinishedEvent,

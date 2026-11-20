@@ -9,6 +9,7 @@ pub(in super::super) enum Snapshot {
 
 /// Writes the access status to `out` and a stable snapshot handle of it to
 /// `snapshot`, independent of any audio world.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_access_snapshot(
     out: Out<'_, FfiMidiAccessStatus>,
@@ -48,6 +49,7 @@ pub extern "C" fn acacia_audio_midi_access_snapshot(
 ///
 /// # Safety
 /// A non-null `out` must hold `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_access_error(
     snapshot: u64,
@@ -69,6 +71,7 @@ pub unsafe extern "C" fn acacia_audio_midi_access_error(
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_request_access(sysex: u8) -> StatusCode {
     if sysex > 1 {
@@ -81,6 +84,7 @@ pub extern "C" fn acacia_audio_midi_request_access(sysex: u8) -> StatusCode {
 /// Freeze the current input (0) or output (1) list, writing its handle to
 /// `out` and its length to `count`. Enumeration does not prompt. Release the
 /// handle with midi_release.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_ports_snapshot(
     direction: u8,
@@ -121,6 +125,7 @@ pub extern "C" fn acacia_audio_midi_ports_snapshot(
 ///
 /// # Safety
 /// A non-null `out` must hold `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_port_text(
     snapshot: u64,

@@ -11,6 +11,7 @@ use super::types::{
 };
 
 /// Write the discriminant of the entity's `Collider3D` enum variant to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     if out.is_null() {

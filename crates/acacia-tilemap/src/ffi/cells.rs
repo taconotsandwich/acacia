@@ -17,6 +17,7 @@ use super::common::{
 /// Read the cell bounds of an entity's `Tilemap2D`: the min cell and the
 /// size. During deferred dispatch this reads the committed bounds; growth
 /// from the calling script's pending writes lands when they flush.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_get_cell_bounds(
     entity: FfiEntity,
@@ -35,6 +36,7 @@ pub extern "C" fn acacia_tilemap_get_cell_bounds(
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
 /// inside both the old and the new bounds and dropping the rest. The resize
 /// defers like `acacia_tilemap_set_tile` during script dispatch.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_resize_bounds(
     entity: FfiEntity,
@@ -56,6 +58,7 @@ pub extern "C" fn acacia_tilemap_resize_bounds(
 /// at the origin when none does. The compress defers like
 /// `acacia_tilemap_set_tile` during script dispatch and then sees the
 /// script's earlier writes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_compress_bounds(entity: FfiEntity) -> StatusCode {
     edit_bounds(entity, Tilemap2D::compress_bounds)
@@ -103,6 +106,7 @@ where
 }
 
 /// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_get_projection(
     entity: FfiEntity,
@@ -123,6 +127,7 @@ pub extern "C" fn acacia_tilemap_get_projection(
 /// Read the tile id at a cell (`-1` = empty, which every cell outside the
 /// bounds is). During deferred dispatch the calling script's own pending
 /// `set_tile` writes are visible.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_get_tile(
     entity: FfiEntity,
@@ -143,6 +148,7 @@ pub extern "C" fn acacia_tilemap_get_tile(
 /// them to hold the cell. Real ids are validated against the loaded tileset;
 /// the write defers like every other component setter during script
 /// dispatch, with read-through via `acacia_tilemap_get_tile`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_set_tile(
     entity: FfiEntity,
@@ -223,6 +229,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
 
 /// Whether the cell holds a tile whose tileset definition carries a collision
 /// shape. Sees the calling script's pending writes during deferred dispatch.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_cell_has_collision(
     entity: FfiEntity,
@@ -249,6 +256,7 @@ pub extern "C" fn acacia_tilemap_cell_has_collision(
 }
 
 /// Whether a tileset tile definition carries a collision shape.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_has_collision(
     entity: FfiEntity,

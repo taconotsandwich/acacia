@@ -175,6 +175,7 @@ unsafe fn uart_write_raw(bytes: *const u8, len: usize) {
 /// # Safety
 ///
 /// A non-null `msg_ptr` must name `msg_len` readable bytes for the call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
     // SAFETY: acacia-boot passes its own message slice, which this hook's
@@ -188,6 +189,7 @@ unsafe extern "C" fn acacia_host_on_panic(msg_ptr: *const u8, msg_len: usize) {
 /// # Safety
 ///
 /// A non-null `msg_ptr` must name `msg_len` readable bytes for the call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 unsafe extern "C" fn acacia_host_log(_level: u8, msg_ptr: *const u8, msg_len: usize) {
     // SAFETY: acacia-boot passes its own message slice, which this hook's

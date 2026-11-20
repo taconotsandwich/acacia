@@ -261,6 +261,7 @@ fn copy_snapshot(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> i32 {
 ///
 /// # Safety
 /// `out_buf` is null or points to `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.

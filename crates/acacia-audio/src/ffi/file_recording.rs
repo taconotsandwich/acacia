@@ -67,6 +67,7 @@ fn encode(value: &AudioFileRecordingStatus) -> FfiAudioFileRecordingStatus {
 ///
 /// # Safety
 /// `path` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
     session: u64,
@@ -112,6 +113,7 @@ pub unsafe extern "C" fn acacia_audio_input_start_file_recording(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_file_recording_get_format(
     id: u64,
@@ -135,6 +137,7 @@ pub extern "C" fn acacia_audio_file_recording_get_format(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_file_recording_get_status(
     id: u64,
@@ -156,6 +159,7 @@ pub extern "C" fn acacia_audio_file_recording_get_status(
 
 /// # Safety
 /// Non-null `out` holds `capacity` bytes. Returns required UTF-8 bytes or -1.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_file_recording_get_error(
     id: u64,
@@ -180,6 +184,7 @@ pub unsafe extern "C" fn acacia_audio_file_recording_get_error(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_file_recording_stop(id: u64) -> StatusCode {
     #[cfg(feature = "wav")]
@@ -198,6 +203,7 @@ pub extern "C" fn acacia_audio_file_recording_stop(id: u64) -> StatusCode {
 /// Consume the handle after draining and closing both files. Disk failure is
 /// returned in `has_error` and the last-error buffer. A null output preserves
 /// the handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_file_recording_finish(
     id: u64,
@@ -235,6 +241,7 @@ pub extern "C" fn acacia_audio_file_recording_finish(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_file_recording_release(id: u64) -> StatusCode {
     #[cfg(feature = "wav")]

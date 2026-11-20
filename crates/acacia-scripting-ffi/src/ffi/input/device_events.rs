@@ -62,6 +62,7 @@ fn events(input: &InputResource) -> Vec<DeviceEvent> {
 /// A negative `out_capacity` or `utf8_capacity`, or a misaligned `out_ptr` with
 /// a nonzero `out_capacity`, is refused with the last error set; a null
 /// `out_ptr` or `utf8_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_drain_device_events(
     out_ptr: *mut FfiInputDeviceEvent,

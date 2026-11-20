@@ -19,6 +19,7 @@ use super::*;
 ///
 /// A negative `out_capacity`, or a null `out_message` with a nonzero
 /// `out_capacity`, is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
     canvas_entity: FfiEntity,
@@ -78,6 +79,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_actions_read(
 /// Whether presentation calls can reach `canvas_entity` from this thread: it
 /// is alive in the world entered here, or, on a thread that enters none, the
 /// bound presentation proxy presents it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_presentation_canvas_alive(
     canvas_entity: FfiEntity,

@@ -42,6 +42,7 @@ fn options(limits: In<'_, FfiMidiBankOptions>) -> Result<MidiBankOptions, Status
 ///
 /// # Safety
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
     memory: u64,
@@ -69,6 +70,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_info(
     id: u64,
@@ -84,6 +86,7 @@ pub extern "C" fn acacia_audio_midi_bank_info(
 
 /// Publishes an independently owned AudioClip asset sharing the bank's PCM
 /// and writes its ID and handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_sample(
     id: u64,
@@ -111,6 +114,7 @@ pub extern "C" fn acacia_audio_midi_bank_sample(
 
 /// Writes the instrument's info to `out`. Read its name and regions with
 /// their getters.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_instrument(
     id: u64,
@@ -128,6 +132,7 @@ pub extern "C" fn acacia_audio_midi_bank_instrument(
 
 /// Writes the index of the instrument at the locale to `out`, or -1 when the
 /// bank has none there.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_find(
     id: u64,
@@ -157,6 +162,7 @@ pub extern "C" fn acacia_audio_midi_bank_find(
 ///
 /// # Safety
 /// A non-null `out` must hold `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_bank_instrument_name(
     id: u64,
@@ -178,6 +184,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_instrument_name(
         .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_region(
     id: u64,

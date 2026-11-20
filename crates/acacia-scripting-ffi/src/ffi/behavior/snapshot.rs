@@ -94,6 +94,7 @@ fn capture_snapshot(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_snapshot_len(
     entity: FfiEntity,
@@ -119,6 +120,7 @@ pub extern "C" fn acacia_behavior_snapshot_len(
 /// # Safety
 ///
 /// `buffer` points to `buffer_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     entity: FfiEntity,

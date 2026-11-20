@@ -41,6 +41,7 @@ unsafe fn required<'a>(preset: In<'a, FfiAudioPreset>) -> Result<PresetInput<'a>
 ///
 /// The preset's nested arrays are null or point to readable storage for their
 /// declared counts, which stays valid for this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
     voice: u32,
@@ -58,6 +59,7 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
     load_code(crate::EffectTarget::Voice(VoiceId(voice)))
@@ -76,6 +78,7 @@ fn load_code(target: crate::EffectTarget) -> i32 {
 
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(
     voice: u32,
@@ -134,6 +137,7 @@ fn read_load<T>(
 ///
 /// The preset's nested arrays are null or point to readable storage for their
 /// declared counts, which stays valid for this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_apply_preset(
     bus: u32,
@@ -151,6 +155,7 @@ pub unsafe extern "C" fn acacia_audio_bus_apply_preset(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
     load_code(crate::EffectTarget::Bus(crate::BusId(bus)))
@@ -158,6 +163,7 @@ pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
 
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_get_preset_error(
     bus: u32,

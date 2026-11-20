@@ -17,6 +17,7 @@ const EMIT_APPLY_SHAPE: u32 = 128;
 const EMIT_KNOWN: u32 = 255;
 
 /// Start or resume playing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, system_kind: u8) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
@@ -26,6 +27,7 @@ pub extern "C" fn acacia_particle_system_play(entity: FfiEntity, system_kind: u8
 }
 
 /// Freeze the system, keeping its particles.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, system_kind: u8) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
@@ -36,6 +38,7 @@ pub extern "C" fn acacia_particle_system_pause(entity: FfiEntity, system_kind: u
 
 /// Stop emitting: `behavior` 0 lets the live particles finish, 1 clears
 /// them.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_stop(
     entity: FfiEntity,
@@ -58,6 +61,7 @@ pub extern "C" fn acacia_particle_system_stop(
 
 /// Clear the particles and play from the start, with the same seed when
 /// `keep_seed` is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_restart(
     entity: FfiEntity,
@@ -72,6 +76,7 @@ pub extern "C" fn acacia_particle_system_restart(
 }
 
 /// Remove every live particle without changing the playback state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, system_kind: u8) -> StatusCode {
     with_particle_system!(write_component_or_report, entity, system_kind, |system| {
@@ -82,6 +87,7 @@ pub extern "C" fn acacia_particle_system_clear(entity: FfiEntity, system_kind: u
 
 /// Advance the system by `seconds` now (from the start when `restart` is
 /// set) and leave it paused.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_simulate(
     entity: FfiEntity,
@@ -101,6 +107,7 @@ pub extern "C" fn acacia_particle_system_simulate(
 }
 
 /// Emit `count` particles on the next step.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_emit(
     entity: FfiEntity,
@@ -133,6 +140,7 @@ fn emit_params<V: FfiVector>(params: &FfiParticleEmitParams) -> EmitParams<V> {
 
 /// Emit `count` particles on the next step with the overrides `params`
 /// selects.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_emit_with(
     entity: FfiEntity,

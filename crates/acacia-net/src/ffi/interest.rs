@@ -36,6 +36,7 @@ fn modify(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_view(
     peer: u64,
@@ -56,6 +57,7 @@ pub extern "C" fn acacia_net_interest_view(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_track(
     entity: FfiEntity,
@@ -75,6 +77,7 @@ pub extern "C" fn acacia_net_interest_track(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_untrack(entity: FfiEntity) -> u32 {
     modify(None, |tracker| {
@@ -83,6 +86,7 @@ pub extern "C" fn acacia_net_interest_untrack(entity: FfiEntity) -> u32 {
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_interest_subscribe(
     peer: u64,

@@ -88,6 +88,7 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_get(
     entity: FfiEntity,
@@ -119,6 +120,7 @@ pub extern "C" fn acacia_reflection_probe_get(
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_set(
     entity: FfiEntity,
@@ -159,6 +161,7 @@ pub extern "C" fn acacia_reflection_probe_set(
 }
 
 /// Queue one complete realtime probe capture through the existing reflection owner.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
     let entity = entity.into();
@@ -205,6 +208,7 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
 
 /// # Safety
 /// `out_ptr` is null for a size query, or points to `out_len` writable u16 slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_reflection_probe_data_values(
     handle: u64,

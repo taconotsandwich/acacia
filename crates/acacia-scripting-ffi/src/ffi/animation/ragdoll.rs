@@ -167,6 +167,7 @@ pub(crate) fn transition(
 
 /// # Safety
 /// `bones` must reference `count` initialized records for the duration of this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
     entity: FfiEntity,
@@ -231,6 +232,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
 
 /// # Safety
 /// The caller must have an active script world context.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_ragdoll_transition(
     entity: FfiEntity,
@@ -267,6 +269,7 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_transition(
 
 /// # Safety
 /// All three output pointers must be writable for their declared type.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
     entity: FfiEntity,

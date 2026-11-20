@@ -17,6 +17,7 @@ use super::{parse_node_id, require_non_blank};
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_by_name(
     name_ptr: *const u8,
@@ -61,6 +62,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(
 }
 
 /// Find a live user-facing Node by stable UUID.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_find_by_id(
     node_id_ptr: IdIn<'_>,
@@ -100,6 +102,7 @@ pub extern "C" fn acacia_node_find_by_id(
 }
 
 /// Get the number of live root Nodes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_root_count() -> i32 {
     with_world(|world| {
@@ -122,6 +125,7 @@ pub extern "C" fn acacia_node_get_root_count() -> i32 {
 /// # Safety
 ///
 /// `out_buf` points to `buf_len` writable entity slots, or is null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_roots(out_buf: *mut FfiEntity, buf_len: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_len` writable entity slots, or null to count roots.

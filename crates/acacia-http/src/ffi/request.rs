@@ -8,6 +8,7 @@ use crate::{HttpError, HttpResponse};
 use super::support::{bad_arg, bounded_len, invalid, map_error, ok, with_server};
 use super::{FfiHttpRequestAborted, FfiHttpRequestProbe};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_request_probe(out_probe: Out<'_, FfiHttpRequestProbe>) -> u32 {
     if out_probe.is_null() {
@@ -26,6 +27,7 @@ pub extern "C" fn acacia_http_server_request_probe(out_probe: Out<'_, FfiHttpReq
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// # Safety
 ///
@@ -62,6 +64,7 @@ pub unsafe extern "C" fn acacia_http_server_request_copy(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// Drains up to `output_capacity` claimed-request cancellation records.
 ///
@@ -93,6 +96,7 @@ pub unsafe extern "C" fn acacia_http_server_aborted_drain(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// # Safety
 ///

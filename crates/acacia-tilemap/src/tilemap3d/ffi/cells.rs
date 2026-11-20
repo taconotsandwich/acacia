@@ -45,6 +45,7 @@ fn edit<V: Copy + Send + Sync + 'static>(
 /// size, six `i32`s. During deferred dispatch this reads the committed
 /// bounds; growth from the calling script's pending writes lands when they
 /// flush.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_cell_bounds(
     entity: FfiEntity,
@@ -62,6 +63,7 @@ pub extern "C" fn acacia_tilemap3d_get_cell_bounds(
 /// Resize the cell bounds to the box at `(x, y, z)` of size `(width,
 /// height, depth)`, keeping the tiles inside both the old and the new
 /// bounds and dropping the rest. Defers during script dispatch.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_resize_bounds(
     entity: FfiEntity,
@@ -90,6 +92,7 @@ pub extern "C" fn acacia_tilemap3d_resize_bounds(
 /// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
 /// at the origin when none does. Defers during script dispatch and then
 /// sees the script's earlier writes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_compress_bounds(entity: FfiEntity) -> StatusCode {
     edit(
@@ -106,6 +109,7 @@ pub extern "C" fn acacia_tilemap3d_compress_bounds(entity: FfiEntity) -> StatusC
 /// Read the cell value at `(x, y, z)`: the tile id (`-1` = empty, which
 /// every cell outside the bounds is) and the orientation index. During
 /// deferred dispatch the calling script's own pending writes are visible.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_tile(
     entity: FfiEntity,
@@ -133,6 +137,7 @@ pub extern "C" fn acacia_tilemap3d_get_tile(
 /// them to hold the cell. A real id is validated against the loaded
 /// tileset; the write defers during script dispatch, with read-through via
 /// `acacia_tilemap3d_get_tile`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_set_tile(
     entity: FfiEntity,
@@ -161,6 +166,7 @@ pub extern "C" fn acacia_tilemap3d_set_tile(
 /// z)` of size `(width, height, depth)`. A tile grows the bounds to hold
 /// the box; `tile_id = -1` clears the box's cells inside the bounds.
 /// Validated and deferred like `acacia_tilemap3d_set_tile`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn acacia_tilemap3d_box_fill(
@@ -193,6 +199,7 @@ pub extern "C" fn acacia_tilemap3d_box_fill(
 }
 
 /// Empty every cell, keeping the bounds. Defers during script dispatch.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_clear_all_cells(entity: FfiEntity) -> StatusCode {
     edit(
@@ -208,6 +215,7 @@ pub extern "C" fn acacia_tilemap3d_clear_all_cells(entity: FfiEntity) -> StatusC
 
 /// Read how many cells hold a tile. During deferred dispatch this reads
 /// the committed cells.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_used_cell_count(
     entity: FfiEntity,
@@ -236,6 +244,7 @@ pub extern "C" fn acacia_tilemap3d_get_used_cell_count(
 ///
 /// `out_cells` must point to `capacity * 3` writable `i32`s; it may be null
 /// only when `capacity` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
     entity: FfiEntity,
@@ -267,6 +276,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
 /// # Safety
 ///
 /// The same contract as `acacia_tilemap3d_get_used_cells`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells_by_tile(
     entity: FfiEntity,

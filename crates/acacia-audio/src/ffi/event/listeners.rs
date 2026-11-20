@@ -5,6 +5,7 @@ use acacia_scripting_core::error_buffer::report;
 use super::{instance, mutate, read, value};
 use crate::AudioEventId;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_listeners(
     id: u32,
@@ -23,6 +24,7 @@ pub extern "C" fn acacia_audio_event_set_listeners(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_listeners(
     id: u32,
@@ -50,6 +52,7 @@ pub extern "C" fn acacia_audio_event_get_listeners(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_effective_listeners(
     id: u32,

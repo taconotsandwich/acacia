@@ -11,6 +11,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 
 /// Allocate a new tiled navmesh and return its opaque handle. Returns 0 if
 /// `tile_size` is not strictly positive.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) -> u64 {
     if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
@@ -22,6 +23,7 @@ pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) ->
 
 /// Release the tiled navmesh identified by `handle`. No-op when the handle
 /// is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
     if handle == 0 {
@@ -38,6 +40,7 @@ pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
 /// # Safety
 ///
 /// Unless `len` is zero, `bytes` must point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
     handle: u64,
@@ -72,6 +75,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
 /// Unload the tile at `(x, z)` from the tiled navmesh. Returns 1 if the tile
 /// was loaded and is now removed, 0 if it was not present, and 255 if the
 /// handle is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u8 {
     if handle == 0 {
@@ -98,6 +102,7 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u
 /// Unless `out_capacity` is zero, `out_waypoints` must point to
 /// `out_capacity` writable `FfiVec3` elements. The other out parameters may
 /// be null (skipped).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_find_path(
     handle: u64,

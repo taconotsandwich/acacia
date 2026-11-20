@@ -184,3 +184,7 @@ mod inspector_edge_tests;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/field_drawer_diagnostics.rs"]
 mod field_drawer_diagnostics;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/native_exports.rs"]
+mod native_export_tests;

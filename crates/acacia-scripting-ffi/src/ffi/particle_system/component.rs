@@ -105,6 +105,7 @@ macro_rules! encode_system {
 }
 
 /// Read a particle system's authored fields.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_get(
     entity: FfiEntity,
@@ -123,6 +124,7 @@ pub extern "C" fn acacia_particle_system_get(
 /// Update a particle system's authored fields in place, keeping its live
 /// particles and playback. Never inserts the component: a missing system is
 /// reported.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_set(
     entity: FfiEntity,
@@ -151,6 +153,7 @@ pub extern "C" fn acacia_particle_system_set(
 }
 
 /// Read a particle system's state, live particle count and playback time.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_particle_system_get_status(
     entity: FfiEntity,

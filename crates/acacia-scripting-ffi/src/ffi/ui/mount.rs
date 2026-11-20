@@ -11,6 +11,7 @@ const UNMOUNTED: FfiUiCanvasMount = FfiUiCanvasMount {
     element_generation: 0,
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_mount_get(
     entity: FfiEntity,
@@ -48,6 +49,7 @@ pub extern "C" fn acacia_ui_canvas_mount_get(
 /// canvas, a mount that names no element, and a host that is the canvas or is
 /// drawn inside it are refused with `InvalidArgument`, leaving the canvas as it
 /// was.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_mount_set(
     entity: FfiEntity,

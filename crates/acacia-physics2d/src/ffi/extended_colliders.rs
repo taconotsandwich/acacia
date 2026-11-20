@@ -31,6 +31,7 @@ fn write_pairs(out: &mut [MaybeUninit<[f32; 2]>], points: &[Vec2]) -> usize {
 
 /// Read the entity's `Collider2D::Capsule` data into `out`. The capsule axis
 /// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_capsule_collider_2d_get(
     entity: FfiEntity,
@@ -85,6 +86,7 @@ pub extern "C" fn acacia_capsule_collider_2d_get(
 }
 
 /// Replace the entity's `Collider2D` with `Capsule`. The capsule axis is local Y.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_capsule_collider_2d_set(
     entity: FfiEntity,
@@ -156,6 +158,7 @@ pub extern "C" fn acacia_capsule_collider_2d_set(
 ///
 /// Unless `vertex_count` is zero, `vertices_ptr` must point to
 /// `vertex_count * 2` readable `f32` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
     entity: FfiEntity,
@@ -215,6 +218,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
 
 /// Write the number of vertices on the entity's polygon collider to
 /// `out_count`. If the collider is not a polygon, writes 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
     entity: FfiEntity,
@@ -274,6 +278,7 @@ pub extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
 ///
 /// Unless `max_vertex_count` is zero, `out_buf` must point to
 /// `max_vertex_count * 2` writable `f32` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
     entity: FfiEntity,
@@ -323,6 +328,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
 ///
 /// Unless `point_count` is zero, `points_ptr` must point to
 /// `point_count * 2` readable `f32` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
     entity: FfiEntity,
@@ -386,6 +392,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
 
 /// Write the number of points on the entity's edge collider to `out_count`.
 /// If the collider is not an edge, writes 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_edge_collider_2d_get_point_count(
     entity: FfiEntity,
@@ -445,6 +452,7 @@ pub extern "C" fn acacia_edge_collider_2d_get_point_count(
 ///
 /// Unless `max_point_count` is zero, `out_buf` must point to
 /// `max_point_count * 2` writable `f32` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_edge_collider_2d_get_points(
     entity: FfiEntity,

@@ -4,6 +4,7 @@ use acacia_scripting_core::report;
 
 /// # Safety
 /// `out_ptr` is null for a size query, or points to `out_len` writable u16 slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_lightmap_data_values(
     handle: u64,

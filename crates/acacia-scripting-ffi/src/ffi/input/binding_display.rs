@@ -18,6 +18,7 @@ pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &st
         )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) -> u32 {
     write_resource::<InputResource, _>(|input| {
@@ -38,6 +39,7 @@ fn glyph(input: &InputResource, device: DeviceId, path: &str, out: Out<'_, [u8; 
     1
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph: IdOut<'_>) -> u8 {
     if out_glyph.is_null() {
@@ -50,6 +52,7 @@ pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_glyph(
     key: In<'_, FfiInputBindingKey>,

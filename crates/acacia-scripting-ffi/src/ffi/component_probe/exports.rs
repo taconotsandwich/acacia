@@ -13,6 +13,7 @@ use super::{
 /// This is intentionally a probe rather than a data getter. It lets C# wrapper
 /// construction fail closed instead of fabricating a component object for an
 /// entity that does not actually carry that native component.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> StatusCode {
     match with_world(|world| {
@@ -49,6 +50,7 @@ pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> Statu
 ///
 /// Category IDs are generated from managed component metadata:
 /// 0 = Component, followed by generated base categories such as Renderer, Collider, and Joint.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_first(
     entity: FfiEntity,
@@ -88,6 +90,7 @@ pub extern "C" fn acacia_component_first(
 }
 
 /// Count native managed-component wrapper kinds on an entity within a category.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_count(
     entity: FfiEntity,
@@ -123,6 +126,7 @@ pub extern "C" fn acacia_component_count(
 }
 
 /// Return one native managed-component wrapper kind by category-local index.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_at(
     entity: FfiEntity,

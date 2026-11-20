@@ -14,6 +14,7 @@ use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 ///
 /// For a custom value, a negative `payload_len`, or a null `payload` with a
 /// nonzero `payload_len`, is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_write_action(
     context: u64,
@@ -142,6 +143,7 @@ pub(super) fn decode_value(value: &FfiControlValue, payload: &[u8]) -> Option<Ac
 /// When `out_user` is non-null, a negative `capacity`, or a misaligned
 /// `out_maps` with a nonzero `capacity`, is refused with the last error set; a
 /// null `out_maps` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_take_maps(
     context: u64,
@@ -193,6 +195,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
 ///
 /// A negative `capacity` is refused with the last error set; a null `buffer` is
 /// a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_map_name(
     map: u64,
@@ -221,6 +224,7 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(
 }
 
 /// The panel opens after releasing the world borrow.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_open_binding_panel(
     user: i32,

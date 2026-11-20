@@ -111,6 +111,7 @@ fn settle(world: &mut World) {
 /// handle, or zero with the last error set. `has_area` is 1 when `x`, `y`,
 /// `width` and `height` give where it composes, in the primary window's
 /// physical pixels, and 0 to let the platform place its candidates.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_begin(
     generation: u64,
@@ -149,6 +150,7 @@ pub extern "C" fn acacia_input_text_session_begin(
 
 /// Moves where the text session `handle` composes; `has_area` as for
 /// [`acacia_input_text_session_begin`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_set_candidate_area(
     handle: u64,
@@ -182,6 +184,7 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
 }
 
 /// Ends the text session `handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
     with_sessions(|sessions| {
@@ -197,6 +200,7 @@ pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
 }
 
 /// Ends every text session the script session `generation` opened.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode {
     with_sessions(|sessions| {
@@ -218,6 +222,7 @@ pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode 
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_text_composition(
     out_ptr: *mut u8,

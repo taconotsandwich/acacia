@@ -5,6 +5,7 @@ use acacia_scripting_core::ffi::access::write_resource_optional;
 
 use super::helpers::material_id_from_halves;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_create_unlit(
     id_lo: u64,
@@ -41,6 +42,7 @@ pub extern "C" fn acacia_material_create_unlit(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_create_lit(
     id_lo: u64,
@@ -79,6 +81,7 @@ pub extern "C" fn acacia_material_create_lit(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_create_stylized(
     id_lo: u64,

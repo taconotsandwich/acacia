@@ -24,6 +24,7 @@ use super::types::{
 // ---------------------------------------------------------------------------
 
 /// Write the variant discriminant of the entity's `Collider2D` to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_2d_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
     if out.is_null() {
@@ -75,6 +76,7 @@ pub extern "C" fn acacia_collider_2d_get_type(entity: FfiEntity, out: Out<'_, u8
 }
 
 /// Copy the entity's `ColliderProps2D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props_2d_get(
     entity: FfiEntity,
@@ -113,6 +115,7 @@ pub extern "C" fn acacia_collider_props_2d_get(
 }
 
 /// Write the entity's `ColliderProps2D` (added if missing).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props_2d_set(
     entity: FfiEntity,
@@ -172,6 +175,7 @@ pub extern "C" fn acacia_collider_props_2d_set(
 
 /// Read the entity's `Collider2D::Circle` data into `out`.
 /// Returns `ComponentNotFound` if the collider is not a Circle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_circle_collider_2d_get(
     entity: FfiEntity,
@@ -220,6 +224,7 @@ pub extern "C" fn acacia_circle_collider_2d_get(
 }
 
 /// Replace the entity's `Collider2D` with `Circle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_circle_collider_2d_set(
     entity: FfiEntity,
@@ -272,6 +277,7 @@ pub extern "C" fn acacia_circle_collider_2d_set(
 
 /// Read the entity's `Collider2D::Box` data into `out`.
 /// Returns `ComponentNotFound` if the collider is not a Box.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_box_collider_2d_get(
     entity: FfiEntity,
@@ -322,6 +328,7 @@ pub extern "C" fn acacia_box_collider_2d_get(
 }
 
 /// Replace the entity's `Collider2D` with `Box`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_box_collider_2d_set(
     entity: FfiEntity,

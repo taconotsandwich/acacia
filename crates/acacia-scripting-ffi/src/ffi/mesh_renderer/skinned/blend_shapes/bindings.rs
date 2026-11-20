@@ -27,6 +27,7 @@ fn require_matching_binding(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
     entity: FfiEntity,
@@ -58,6 +59,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
     entity: FfiEntity,

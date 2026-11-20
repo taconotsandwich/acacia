@@ -35,6 +35,7 @@ fn control(
     Some((shared, path, kind))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_write(
     context: u64,
@@ -86,6 +87,7 @@ pub extern "C" fn acacia_input_provider_write(
 ///
 /// A negative `label_len`, or a null `label` with a nonzero `label_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_display(
     context: u64,
@@ -124,6 +126,7 @@ pub unsafe extern "C" fn acacia_input_provider_display(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_usage(
     context: u64,

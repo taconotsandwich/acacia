@@ -111,6 +111,7 @@ fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
 }
 
 /// Read the entity's Camera2D component.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2D>) -> StatusCode {
     if out.is_null() {
@@ -120,6 +121,7 @@ pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2
 }
 
 /// Write the entity's Camera2D component.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_set(entity: FfiEntity, data: In<'_, FfiCamera2D>) -> StatusCode {
     match required(data) {

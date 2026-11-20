@@ -10,6 +10,7 @@ use acacia_scripting_core::{StatusCode, report};
 ///
 /// A negative `length`, or a null `data` with a nonzero `length`, is refused
 /// with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_layouts(data: *const u8, length: i32) -> StatusCode {
     // SAFETY: C# passes `data` as `length` readable UTF-8 bytes.

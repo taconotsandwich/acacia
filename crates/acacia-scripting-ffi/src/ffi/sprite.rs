@@ -22,6 +22,7 @@ use acacia_scripting_core::assets::loaded_asset;
 ///
 /// Returns `-1` and sets the FFI last-error if `handle` does not resolve to a
 /// loaded `TextureAtlas`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
     loaded_asset::<TextureAtlas>(handle)
@@ -41,6 +42,7 @@ pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` points to `out_len` writable bytes, or is null for a sizing request.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
     handle: u64,
@@ -71,6 +73,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
 }
 
 /// Copy the `sprite_id` of the entry at `index` as a 16-byte big-endian UUID.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_sprite_id_at(
     handle: u64,
@@ -103,6 +106,7 @@ pub extern "C" fn acacia_texture_atlas_sprite_id_at(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
     handle: u64,
@@ -140,6 +144,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
 /// 16-byte big-endian UUID buffer. Returns [`StatusCode::InvalidArgument`]
 /// when the atlas has no `texture` (e.g. a renderer test that uploaded
 /// directly).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_image_id(
     handle: u64,
@@ -166,6 +171,7 @@ pub extern "C" fn acacia_texture_atlas_image_id(
 
 /// Copy the parent atlas asset id of a loaded `Sprite` into a 16-byte
 /// big-endian UUID buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
     if out_asset_id_ptr.is_null() {
@@ -181,6 +187,7 @@ pub extern "C" fn acacia_render2d_atlas_id(handle: u64, out_asset_id_ptr: IdOut<
 
 /// Pixels-per-unit baked into a loaded `Sprite`. Returns a negative value and
 /// sets the FFI last-error when the handle is invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_pixels_per_unit(handle: u64) -> f32 {
     match loaded_asset::<Sprite>(handle) {

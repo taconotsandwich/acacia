@@ -23,6 +23,7 @@ use super::{
 /// `credentials_from_ffi`: each must be readable for its declared length
 /// during the call. None of them is retained.
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
     addr_ptr: *const u8,
@@ -64,6 +65,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
 /// `credentials_from_ffi`: each must be readable for its declared length
 /// during the call. None of them is retained.
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
     addr_ptr: *const u8,
@@ -114,6 +116,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
 /// each must be readable for its declared length during the call. None of
 /// them is retained.
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticated_v1(
     addr_ptr: *const u8,

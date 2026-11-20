@@ -9,6 +9,7 @@ use acacia_scripting_core::{
     types::{FfiColor, FfiEntity},
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_is_open_ended(
     entity: FfiEntity,
@@ -17,6 +18,7 @@ pub extern "C" fn acacia_terrain2d_get_is_open_ended(
     get_property(entity, out_value, |terrain| u8::from(terrain.is_open_ended))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
@@ -28,6 +30,7 @@ pub extern "C" fn acacia_terrain2d_set_is_open_ended(entity: FfiEntity, value: u
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_spline_detail(
     entity: FfiEntity,
@@ -36,6 +39,7 @@ pub extern "C" fn acacia_terrain2d_get_spline_detail(
     get_property(entity, out_value, |terrain| terrain.spline_detail as i32)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_spline_detail(entity: FfiEntity, value: i32) -> StatusCode {
     mutate(entity, move |terrain| {
@@ -44,6 +48,7 @@ pub extern "C" fn acacia_terrain2d_set_spline_detail(entity: FfiEntity, value: i
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
     entity: FfiEntity,
@@ -52,6 +57,7 @@ pub extern "C" fn acacia_terrain2d_get_corner_angle_threshold(
     get_property(entity, out_value, |terrain| terrain.corner_angle_threshold)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
     entity: FfiEntity,
@@ -63,6 +69,7 @@ pub extern "C" fn acacia_terrain2d_set_corner_angle_threshold(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
     entity: FfiEntity,
@@ -71,6 +78,7 @@ pub extern "C" fn acacia_terrain2d_get_fill_pixels_per_unit(
     get_property(entity, out_value, |terrain| terrain.fill_pixels_per_unit)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
     entity: FfiEntity,
@@ -82,6 +90,7 @@ pub extern "C" fn acacia_terrain2d_set_fill_pixels_per_unit(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_world_space_uv(
     entity: FfiEntity,
@@ -92,6 +101,7 @@ pub extern "C" fn acacia_terrain2d_get_world_space_uv(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_world_space_uv(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
@@ -103,6 +113,7 @@ pub extern "C" fn acacia_terrain2d_set_world_space_uv(entity: FfiEntity, value: 
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_stretch_uv(
     entity: FfiEntity,
@@ -111,6 +122,7 @@ pub extern "C" fn acacia_terrain2d_get_stretch_uv(
     get_property(entity, out_value, |terrain| u8::from(terrain.stretch_uv))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
@@ -122,6 +134,7 @@ pub extern "C" fn acacia_terrain2d_set_stretch_uv(entity: FfiEntity, value: u8) 
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_sort_layer(
     entity: FfiEntity,
@@ -130,6 +143,7 @@ pub extern "C" fn acacia_terrain2d_get_sort_layer(
     get_property(entity, out_value, |terrain| terrain.sort_layer)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) -> StatusCode {
     mutate(entity, move |terrain| {
@@ -138,6 +152,7 @@ pub extern "C" fn acacia_terrain2d_set_sort_layer(entity: FfiEntity, value: u8) 
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_sort_order(
     entity: FfiEntity,
@@ -146,6 +161,7 @@ pub extern "C" fn acacia_terrain2d_get_sort_order(
     get_property(entity, out_value, |terrain| i32::from(terrain.sort_order))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32) -> StatusCode {
     let Ok(value) = i16::try_from(value) else {
@@ -157,6 +173,7 @@ pub extern "C" fn acacia_terrain2d_set_sort_order(entity: FfiEntity, value: i32)
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_update_collider(
     entity: FfiEntity,
@@ -167,6 +184,7 @@ pub extern "C" fn acacia_terrain2d_get_update_collider(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_update_collider(entity: FfiEntity, value: u8) -> StatusCode {
     if value > 1 {
@@ -178,6 +196,7 @@ pub extern "C" fn acacia_terrain2d_set_update_collider(entity: FfiEntity, value:
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_collider_detail(
     entity: FfiEntity,
@@ -186,6 +205,7 @@ pub extern "C" fn acacia_terrain2d_get_collider_detail(
     get_property(entity, out_value, |terrain| terrain.collider_detail as i32)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_collider_detail(
     entity: FfiEntity,
@@ -197,6 +217,7 @@ pub extern "C" fn acacia_terrain2d_set_collider_detail(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_collider_offset(
     entity: FfiEntity,
@@ -205,6 +226,7 @@ pub extern "C" fn acacia_terrain2d_get_collider_offset(
     get_property(entity, out_value, |terrain| terrain.collider_offset)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_collider_offset(
     entity: FfiEntity,
@@ -216,6 +238,7 @@ pub extern "C" fn acacia_terrain2d_set_collider_offset(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_profile(
     entity: FfiEntity,
@@ -227,6 +250,7 @@ pub extern "C" fn acacia_terrain2d_get_profile(
 }
 
 /// A nil UUID removes the profile.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_>) -> StatusCode {
     let bytes = match required(value) {
@@ -240,6 +264,7 @@ pub extern "C" fn acacia_terrain2d_set_profile(entity: FfiEntity, value: IdIn<'_
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_color(
     entity: FfiEntity,
@@ -251,6 +276,7 @@ pub extern "C" fn acacia_terrain2d_get_color(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_set_color(
     entity: FfiEntity,

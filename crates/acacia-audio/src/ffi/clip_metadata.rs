@@ -6,6 +6,7 @@ use super::{clip::resolve_audio_clip_handle, status_from_audio_error, value};
 
 /// Read the clip's first-order soundfield format: 0 Ambix, 1 FuMa. `present`
 /// is zero for ordinary PCM. Failures leave both outputs unchanged.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_ambisonic_format(
     handle: u64,
@@ -32,6 +33,7 @@ pub extern "C" fn acacia_audio_clip_get_ambisonic_format(
 /// Publishes a copy of the clip carrying soundfield metadata and sharing its
 /// PCM: format -1 clears the tag, 0 is Ambix and 1 FuMa. The returned asset
 /// handle owns the copy until released with `acacia_handle_release`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
     handle: u64,
@@ -69,6 +71,7 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
 
 /// Read the clip's speaker layout, the default for its channel count when the
 /// source declared none. Failures leave `out` unchanged.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_speaker_layout(
     handle: u64,
@@ -84,6 +87,7 @@ pub extern "C" fn acacia_audio_clip_get_speaker_layout(
 
 /// Publishes a copy of the clip carrying `layout` and sharing its PCM. The
 /// returned asset handle owns the copy until released with `acacia_handle_release`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_with_speaker_layout(
     handle: u64,
@@ -114,12 +118,14 @@ pub extern "C" fn acacia_audio_clip_with_speaker_layout(
 }
 
 /// Number of cues, or -1 on invalid handle or an unrepresentable count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_cue_count(handle: u64) -> i32 {
     count(handle, false)
 }
 
 /// Number of sampler loops, or -1 on invalid handle or an unrepresentable count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_loop_count(handle: u64) -> i32 {
     count(handle, true)
@@ -141,6 +147,7 @@ fn count(handle: u64, loops: bool) -> i32 {
 }
 
 /// Read one cue. Failures leave `out` unchanged.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_cue(
     handle: u64,
@@ -168,6 +175,7 @@ pub extern "C" fn acacia_audio_clip_get_cue(
 /// # Safety
 ///
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
     handle: u64,
@@ -198,6 +206,7 @@ pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
 }
 
 /// Read one sampler loop. Failures leave `out` unchanged.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_loop(
     handle: u64,

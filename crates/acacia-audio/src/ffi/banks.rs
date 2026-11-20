@@ -32,6 +32,7 @@ impl From<AudioSampleMemory> for FfiAudioSampleMemory {
 
 /// # Safety
 /// Name holds `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_create(
     name: *const u8,
@@ -48,11 +49,13 @@ pub unsafe extern "C" fn acacia_audio_bank_create(
     value::write(id, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_unload(id: u64) -> StatusCode {
     read(|banks| banks.unload(AudioBankId(id))).map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_set_pinned(id: u64, pinned: u8) -> StatusCode {
     if pinned > 1 {
@@ -62,6 +65,7 @@ pub extern "C" fn acacia_audio_bank_set_pinned(id: u64, pinned: u8) -> StatusCod
         .map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_get_info(
     id: u64,
@@ -83,6 +87,7 @@ pub extern "C" fn acacia_audio_bank_get_info(
 
 /// # Safety
 /// Non-null `out` holds `capacity` bytes. Returns required UTF-8 bytes or -1.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_get_name(id: u64, out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -94,6 +99,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_name(id: u64, out: *mut u8, capac
 /// Newline-separated names; bank names cannot contain control characters.
 /// # Safety
 /// Non-null `out` holds `capacity` bytes. Returns required UTF-8 bytes or -1.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_get_asset_names(
     id: u64,
@@ -117,6 +123,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset_names(
 ///
 /// # Safety
 /// With nonzero `capacity`, `ids` points to that many writable IDs.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_list(
     ids: *mut u64,
@@ -144,6 +151,7 @@ pub unsafe extern "C" fn acacia_audio_bank_list(
 
 /// # Safety
 /// Name holds `len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_insert_asset(
     id: u64,
@@ -169,6 +177,7 @@ pub unsafe extern "C" fn acacia_audio_bank_insert_asset(
 ///
 /// # Safety
 /// Name holds `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_get_asset(
     id: u64,
@@ -207,6 +216,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset(
 
 /// # Safety
 /// Name holds `len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_remove_asset(
     id: u64,
@@ -222,6 +232,7 @@ pub unsafe extern "C" fn acacia_audio_bank_remove_asset(
 
 /// # Safety
 /// Name holds `len` readable bytes and non-null output holds `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_asset_reference(
     id: u64,
@@ -272,6 +283,7 @@ fn options(codec: u8, load_type: u8, max_frames: u64) -> Result<AudioBankLoadOpt
 /// # Safety
 /// Name and path hold their declared number of readable UTF-8 bytes.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_load_file(
     id: u64,
@@ -305,6 +317,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_file(
 /// # Safety
 /// Name and encoded data hold their declared readable byte counts.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_load_bytes(
     id: u64,
@@ -333,6 +346,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_bytes(
 }
 
 /// A null `out` is refused without trimming.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_trim(
     target_bytes: u64,
@@ -344,6 +358,7 @@ pub extern "C" fn acacia_audio_bank_trim(
     value::write(out, read(|banks| Ok(banks.trim(target_bytes).into())))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_sample_bytes(handle: u64, out: Out<'_, u64>) -> StatusCode {
     value::write(
@@ -354,6 +369,7 @@ pub extern "C" fn acacia_audio_clip_sample_bytes(handle: u64, out: Out<'_, u64>)
 
 /// # Safety
 /// Name holds `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bank_get_asset_kind(
     id: u64,

@@ -5,6 +5,7 @@ use acacia_scripting_core::{
     script_rpc::{ScriptRpcDirection, ScriptRpcMethod},
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_register_network_contract(
     script_type: FfiScriptTypeId,
@@ -26,6 +27,7 @@ pub extern "C" fn acacia_script_register_network_contract(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_register_rpc(
     script_type: FfiScriptTypeId,

@@ -11,6 +11,7 @@ pub(super) fn invalid_parameter() -> crate::AudioError {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |owner| {
@@ -22,6 +23,7 @@ pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHand
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_info(
     effect: FfiAudioEffectHandle,
@@ -42,6 +44,7 @@ pub extern "C" fn acacia_audio_effect_get_param_info(
 
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
     effect: FfiAudioEffectHandle,
@@ -64,6 +67,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_param_int(
     effect: FfiAudioEffectHandle,
@@ -77,6 +81,7 @@ pub extern "C" fn acacia_audio_effect_set_param_int(
     ))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_int(
     effect: FfiAudioEffectHandle,
@@ -92,6 +97,7 @@ pub extern "C" fn acacia_audio_effect_get_param_int(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_param_bool(
     effect: FfiAudioEffectHandle,
@@ -108,6 +114,7 @@ pub extern "C" fn acacia_audio_effect_set_param_bool(
     ))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_bool(
     effect: FfiAudioEffectHandle,
@@ -125,6 +132,7 @@ pub extern "C" fn acacia_audio_effect_get_param_bool(
 
 /// # Safety
 /// `data` must be readable for `len` bytes, or null when `len` is zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
     effect: FfiAudioEffectHandle,
@@ -153,6 +161,7 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
     effect: FfiAudioEffectHandle,

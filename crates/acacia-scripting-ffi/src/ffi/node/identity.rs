@@ -10,6 +10,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 /// `dimension` is the [`acacia_node::NodeDimension`] wire code: `0` general,
 /// `1` 2D, `2` 3D. An out-of-range value sets the last error and returns a null
 /// entity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity {
     let Some(dimension) = acacia_node::NodeDimension::from_u8(dimension) else {
@@ -31,6 +32,7 @@ pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity 
 /// Writes the [`acacia_node::NodeDimension`] code (`0` general, `1` 2D, `2` 3D)
 /// to `out_dimension`. Fails if the entity is dead or carries no node-dimension
 /// marker.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_dimension(
     entity: FfiEntity,
@@ -67,6 +69,7 @@ pub extern "C" fn acacia_node_get_dimension(
 }
 
 /// Return whether an entity is a valid user-facing Node.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
@@ -79,6 +82,7 @@ pub extern "C" fn acacia_node_is_node(entity: FfiEntity) -> FfiBool {
 }
 
 /// Return whether an entity is the root of a loaded node graph.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
@@ -91,6 +95,7 @@ pub extern "C" fn acacia_node_is_loaded_root(entity: FfiEntity) -> FfiBool {
 }
 
 /// Get the loaded node UUID for a loaded root entity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_loaded_root_id(
     entity: FfiEntity,
@@ -128,6 +133,7 @@ pub extern "C" fn acacia_node_get_loaded_root_id(
 /// Assigns a UUID lazily if the node does not already have one. A node root
 /// spawned earlier in the same script callback has no id until the spawn
 /// applies at the flush, so it returns `NotReady` instead.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_id(entity: FfiEntity, out_node_id: IdOut<'_>) -> StatusCode {
     if out_node_id.is_null() {

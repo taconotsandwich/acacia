@@ -73,6 +73,7 @@ fn playback_error(kind: &VideoEventKind) -> Option<&PlaybackError> {
 ///
 /// A negative `out_capacity`, or a null or misaligned `out_events` with a
 /// nonzero `out_capacity`, is refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_events_read(
     abi_version: u32,
@@ -157,6 +158,7 @@ pub unsafe extern "C" fn acacia_video_events_read(
 ///
 /// A negative `buf_len` is refused with the last error set; a null `buf` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
@@ -195,6 +197,7 @@ pub unsafe extern "C" fn acacia_video_event_message(index: i32, buf: *mut u8, bu
 ///
 /// A negative `id_len`, or a null `id` with a nonzero `id_len`, is refused with
 /// the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_surface_token(
     entity: u64,

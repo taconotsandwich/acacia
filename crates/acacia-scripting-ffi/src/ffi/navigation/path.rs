@@ -58,6 +58,7 @@ fn lock_registry() -> std::sync::MutexGuard<'static, HandleRegistry> {
 ///
 /// `out_waypoints` points to `out_capacity` writable `FfiVec3` slots, or is
 /// null to ask only for the counts.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_find_path(
     start: FfiVec3,
@@ -110,6 +111,7 @@ pub unsafe extern "C" fn acacia_nav_find_path(
 /// # Safety
 ///
 /// Safe to call from any thread that has the world pointer set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_find_path_async(
     start: FfiVec3,
@@ -141,6 +143,7 @@ pub extern "C" fn acacia_nav_find_path_async(
 /// # Safety
 ///
 /// Safe to call from any thread.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
     if handle == 0 {
@@ -165,6 +168,7 @@ pub extern "C" fn acacia_nav_path_handle_is_complete(handle: u64) -> bool {
 ///
 /// `out_waypoints` points to `out_capacity` writable `FfiVec3` slots, or is
 /// null to ask only for the counts.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
     handle: u64,
@@ -214,6 +218,7 @@ pub unsafe extern "C" fn acacia_nav_path_handle_try_take(
 }
 
 /// Release an async pathfind handle. No-op for handle 0 or unknown ids.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
     if handle == 0 {
@@ -225,6 +230,7 @@ pub extern "C" fn acacia_nav_path_handle_destroy(handle: u64) {
 
 /// Find the nearest point on the navmesh within `max_distance` of `world_pos`.
 /// Returns true and fills `out_hit` if a point was found.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_sample_position(
     world_pos: FfiVec3,
@@ -266,6 +272,7 @@ pub extern "C" fn acacia_nav_sample_position(
 
 /// Trace a ray across the navmesh surface. Returns true if the ray exited
 /// the mesh (hit an edge); the exit point is written into `out_hit`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_raycast(
     start: FfiVec3,
@@ -313,6 +320,7 @@ pub extern "C" fn acacia_nav_raycast(
 /// # Safety
 ///
 /// Safe to call from any thread that has the world pointer set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
     match read_resource_optional::<NavigationWorld, _>(|nav| {
@@ -331,6 +339,7 @@ pub extern "C" fn acacia_nav_is_reachable(start: FfiVec3, goal: FfiVec3, agent_t
 }
 
 /// Set the traversal cost for an area on the given agent type's query engine.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_set_area_cost(
     agent_type_id: u32,
@@ -362,6 +371,7 @@ pub extern "C" fn acacia_nav_set_area_cost(
 /// Read the traversal cost for an area on the given agent type's query engine.
 /// Returns NaN when no navmesh is loaded for the agent type, the area index is
 /// out of range, or no world pointer is installed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) -> f32 {
     if area_index > u8::MAX as u32 {

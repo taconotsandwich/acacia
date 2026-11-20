@@ -12,6 +12,7 @@ use acacia_scripting_core::{FfiScriptTypeId, StatusCode};
 use super::fields::{commit_registration_with_installed_field_map, register_field_blob_layout};
 
 /// Begin one fresh transactional managed script registration set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
     match with_world_mut(|world| {
@@ -37,6 +38,7 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
     match with_world_mut(|world| {
@@ -69,6 +71,7 @@ pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
 /// `read_keys` and `write_keys` must each point to `read_key_count * 2` and
 /// `write_key_count * 2` readable `u64` values respectively, or be null when
 /// the paired count is zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
     type_id: FfiScriptTypeId,
@@ -211,6 +214,7 @@ mod tests;
 ///
 /// A null `name_ptr` or a `name_len` of 0 or less is refused with the last
 /// error set, and so is a name that is not UTF-8.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_register_type(
     type_id: FfiScriptTypeId,
@@ -331,6 +335,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
 ///
 /// Lower values execute first. Types with equal order use registration order.
 /// If the type has not been registered, this is a no-op.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_set_execution_order(
     type_id: FfiScriptTypeId,
@@ -367,6 +372,7 @@ pub extern "C" fn acacia_script_set_execution_order(
 ///
 /// `keys_ptr` must point to `keys_len` readable bytes, or be null if
 /// `keys_len` is zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_set_required_native_components(
     type_id: FfiScriptTypeId,
@@ -441,6 +447,7 @@ pub unsafe extern "C" fn acacia_script_set_required_native_components(
 ///
 /// `component_ids` must point to `count` valid `u64` values, or be null if
 /// `count` is zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_set_required_components(
     type_id: FfiScriptTypeId,

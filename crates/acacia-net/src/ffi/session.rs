@@ -9,6 +9,7 @@ use super::{
     FfiSessionStatus, net_status,
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
     AUTHENTICATED_ABI_V1
@@ -16,6 +17,7 @@ pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
 /// On success the same world session can be restarted immediately.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_stop() -> u32 {
     match with_net(|net| {
@@ -29,6 +31,7 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 
 /// Copy the current role/state/generation and generation-scoped lifecycle
 /// queue overflow counters into `out_status`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus>) -> u32 {
     if out_status.is_null() {
@@ -55,6 +58,7 @@ pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus
 }
 
 /// Copy the current runtime network counters into `out_stats`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u32 {
     if out_stats.is_null() {
@@ -72,6 +76,7 @@ pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u
 /// Copy the authenticated ACJT principal bound to a public engine connection
 /// id. The fixed-size record keeps claims bounded and makes the snapshot
 /// atomic from managed code's perspective.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_identity_v1(
     conn: u64,
@@ -110,6 +115,7 @@ pub extern "C" fn acacia_net_authenticated_identity_v1(
 }
 
 /// Close a connection. `NetEvent::Disconnected` follows.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
     match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
@@ -129,6 +135,7 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 /// count must point to `buf_capacity` writable `u64` slots; they may be
 /// uninitialized. A null buffer, or one whose capacity is smaller than the
 /// connection count, is not accessed. The pointer is not retained.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_connections(
     buf: *mut u64,
@@ -176,6 +183,7 @@ pub unsafe extern "C" fn acacia_net_connections(
 ///   deliberately not the client's endpoint-local upstream connection handle.
 /// - Before that assignment arrives, and after disconnect/stop, this returns
 ///   `0`. Callers should retry on a later tick.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
     if out_conn.is_null() {

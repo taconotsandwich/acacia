@@ -11,6 +11,7 @@ use super::{
 use crate::{FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 
 /// Change horizontal UV orientation without moving the sprite's world anchor.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(
     entity: FfiEntity,
@@ -28,6 +29,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(
 }
 
 /// Return horizontal flip, or the error sentinel for an absent/dead renderer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
@@ -36,6 +38,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) 
 }
 
 /// Change vertical UV orientation without moving the sprite's world anchor.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(
     entity: FfiEntity,
@@ -53,6 +56,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(
 }
 
 /// Return vertical flip, or the error sentinel for an absent/dead renderer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
@@ -61,6 +65,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) 
 }
 
 /// Control sprite emission without disabling the entity or its other components.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(
     entity: FfiEntity,
@@ -78,6 +83,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(
 }
 
 /// Return visibility, or the error sentinel for an absent/dead renderer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
@@ -86,6 +92,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity)
 }
 
 /// Set sorting order within the sprite's layer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(
     entity: FfiEntity,
@@ -103,6 +110,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(
 }
 
 /// Return sorting order, or the error sentinel for an absent/dead renderer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
     read_sprite_renderer(entity)

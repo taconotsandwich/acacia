@@ -7,6 +7,7 @@ use acacia_scripting_core::{FfiEntity, FfiTerrainPhysics, StatusCode, report};
 /// Returns the cached `(min, max)` height range from the loaded
 /// `TerrainData`, written into the two `f32` out-pointers. Returns
 /// [`StatusCode::Ok`] on success.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_height_range(
     entity: FfiEntity,
@@ -45,6 +46,7 @@ pub extern "C" fn acacia_terrain_get_height_range(
 
 /// Returns the terrain's grid size `(width, height)` into the two
 /// `u32` out-pointers. Returns [`StatusCode::Ok`] on success.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_grid_size(
     entity: FfiEntity,
@@ -80,6 +82,7 @@ pub extern "C" fn acacia_terrain_get_grid_size(
 /// Returns the number of layers configured on the loaded
 /// `TerrainData`, or `-1` on error (entity dead, no Terrain3D, data
 /// not loaded).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
     with_world(|world| {
@@ -100,6 +103,7 @@ pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
 
 /// Returns the terrain's `tile_world_size` (metres per tile edge),
 /// or `0.0` on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
     with_world(|world| {
@@ -118,6 +122,7 @@ pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
 /// Returns the loaded `TerrainData`'s heightmap and splatmap
 /// resolutions (texels per tile edge) into the two `u32` out-pointers.
 /// Returns [`StatusCode::Ok`] on success.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_resolutions(
     entity: FfiEntity,
@@ -157,6 +162,7 @@ pub extern "C" fn acacia_terrain_get_resolutions(
 /// Returns the loaded `TerrainData`'s collider material and collision
 /// groups, the values the physics sync writes onto every tile collider.
 /// Returns [`StatusCode::Ok`] on success.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_physics(
     entity: FfiEntity,

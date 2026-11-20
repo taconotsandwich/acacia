@@ -72,6 +72,7 @@ fn change<T>(
 /// Replaces the voice modulator in `slot`; a null `modulator` clears it.
 /// Writes the new installation handle to `out`, id zero when cleared. A null
 /// `out` or any failure preserves the slot and output.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_modulator(
     voice: u32,
@@ -95,6 +96,7 @@ pub extern "C" fn acacia_audio_voice_set_modulator(
 
 /// Writes the installation handle in `slot` to `out`. Id zero means an empty
 /// slot.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_modulator(
     voice: u32,
@@ -110,6 +112,7 @@ pub extern "C" fn acacia_audio_voice_get_modulator(
 /// Replaces the bus modulator in `slot`; a null `modulator` clears it.
 /// Writes the new installation handle to `out`, id zero when cleared. A null
 /// `out` or any failure preserves the slot and output.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_modulator(
     bus: u32,
@@ -134,6 +137,7 @@ pub extern "C" fn acacia_audio_bus_set_modulator(
 
 /// Writes the bus installation handle in `slot` to `out`. Id zero means an
 /// empty slot.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_modulator(
     bus: u32,
@@ -147,6 +151,7 @@ pub extern "C" fn acacia_audio_bus_get_modulator(
 }
 
 /// Writes the accepted definition behind a live handle to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_get(
     handle: In<'_, FfiAudioModulatorHandle>,
@@ -166,6 +171,7 @@ pub extern "C" fn acacia_audio_modulator_get(
 
 /// Removes the installation behind a live handle. Stale handles leave the
 /// current slot intact.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_remove(
     handle: In<'_, FfiAudioModulatorHandle>,
@@ -216,6 +222,7 @@ fn control(handle: In<'_, FfiAudioModulatorHandle>, release: bool) -> StatusCode
 
 /// Reset phase/seed/history and retrigger AHDSR, preserving handle and transport.
 /// Event controls affect current voices and retry delivery under queue pressure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_restart(
     handle: In<'_, FfiAudioModulatorHandle>,
@@ -225,6 +232,7 @@ pub extern "C" fn acacia_audio_modulator_restart(
 
 /// Release AHDSR from its current level. Other kinds reject release. Preserves
 /// transport; event controls affect current voices, not future starts.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_release(
     handle: In<'_, FfiAudioModulatorHandle>,

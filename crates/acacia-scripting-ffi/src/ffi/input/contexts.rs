@@ -12,6 +12,7 @@ use acacia_scripting_core::{FfiBool, StatusCode, report};
 /// A negative `name_len` or `map_len`, a null `name_ptr` with a nonzero
 /// `name_len`, or a null `map_ptr` with a nonzero `map_len`, is refused with
 /// the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_push_context(
     user_index: i32,
@@ -71,6 +72,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
     .unwrap_or(u32::MAX)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> StatusCode {
     write_user(user_index, |input, user| {
@@ -92,6 +94,7 @@ pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> 
 
 /// Whether `context_id` is still on the stack of user `user_index`; false for
 /// a popped context and for a user that does not exist.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u32) -> FfiBool {
     FfiBool::from(
@@ -105,6 +108,7 @@ pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u3
 }
 
 /// Pops every context the script session `session` pushed, for every user.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode {
     write_resource::<InputResource, _>(|input| {

@@ -14,6 +14,7 @@ fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
 }
 
 /// Copy the entity's `Joint3D` into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint_get(entity: FfiEntity, out: Out<'_, FfiJoint>) -> StatusCode {
     if out.is_null() {
@@ -61,6 +62,7 @@ pub extern "C" fn acacia_joint_get(entity: FfiEntity, out: Out<'_, FfiJoint>) ->
 
 /// Overwrite the entity's `Joint3D` with the value at `data`.
 /// If the entity does not have a `Joint3D`, one is added.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint_set(entity: FfiEntity, data: In<'_, FfiJoint>) -> StatusCode {
     let data = match required(data) {
@@ -110,6 +112,7 @@ pub extern "C" fn acacia_joint_set(entity: FfiEntity, data: In<'_, FfiJoint>) ->
 }
 
 /// Remove the `Joint3D` component from an entity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
     if script_commands::is_deferred() {

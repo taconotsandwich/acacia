@@ -34,6 +34,7 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
 /// # Safety
 ///
 /// `buf` is null for a size query, or points to `cap` writable `FfiVec2` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_get(
     entity: FfiEntity,
@@ -84,6 +85,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(
 /// # Safety
 ///
 /// `verts` points to `len` readable `FfiVec2` values, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster2d_set(
     entity: FfiEntity,
@@ -139,6 +141,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 
 /// Clear (empty) the polygon of a `ShadowCaster2D` component without removing
 /// the component from the entity. An empty shape disables shadow casting.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {

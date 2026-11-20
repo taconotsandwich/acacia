@@ -10,6 +10,7 @@ use super::input::parse_graph;
 /// # Safety
 ///
 /// `graph_ptr` points to `graph_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_create(
     entity: FfiEntity,
@@ -62,6 +63,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_destroy(
     entity: FfiEntity,

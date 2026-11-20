@@ -65,20 +65,20 @@ isolation-post-featureless-build:
     cargo build -p acacia-post --no-default-features
 
 # terrain no-default-features build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=per-host")]
 isolation-terrain-featureless-build:
     cargo build -p acacia-terrain --no-default-features
 
 # terrain runtime-only build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=per-host")]
 isolation-terrain-runtime-build:
     cargo build -p acacia-terrain --no-default-features --features terrain3d
 
 # cloth runtime-only build
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.cloth-runtime-build", "timeout=300", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.cloth-runtime-build", "timeout=300", "host=per-host")]
 isolation-cloth-runtime-build:
     cargo build -p acacia-cloth --no-default-features --features runtime
 
@@ -107,8 +107,8 @@ isolation-runtime-featureless-build:
     cargo build -p acacia-runtime --no-default-features
 
 # tween FFI test compile
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.tween-ffi-test-compile", "timeout=180", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.tween-ffi-test-compile", "timeout=180", "host=per-host")]
 isolation-tween-ffi-test-compile:
     cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test integration --no-run
 
@@ -367,8 +367,8 @@ isolation-editor-host-ui-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support -- -D warnings
 
 # scripting core default-feature lint
-[group("feature-isolation"), group("any")]
-[metadata("id=isolation.scripting-core-default-lint", "timeout=600", "host=any")]
+[group("feature-isolation"), group("host")]
+[metadata("id=isolation.scripting-core-default-lint", "timeout=600", "host=per-host")]
 isolation-scripting-core-default-lint:
     cargo clippy --no-deps -p acacia-scripting-core --all-targets -- -D warnings
 

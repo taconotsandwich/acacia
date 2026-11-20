@@ -48,6 +48,7 @@ fn copy(
 /// A negative `capacity`, or a misaligned `out_issues` with a nonzero
 /// `capacity`, is refused with the last error set; a null `out_issues` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_save(
     user_index: i32,
@@ -73,6 +74,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
 /// A negative `text_len` or `capacity`, a null `text_ptr` with a nonzero
 /// `text_len`, or a misaligned `out_issues` with a nonzero `capacity`, is
 /// refused with the last error set; a null `out_issues` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
     text_ptr: *const u8,
@@ -100,6 +102,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
 ///
 /// A negative `text_len`, or a null `text_ptr` with a nonzero `text_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_binding_overrides_load(
     user_index: i32,

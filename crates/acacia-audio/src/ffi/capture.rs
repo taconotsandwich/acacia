@@ -19,6 +19,7 @@ fn disabled() -> StatusCode {
     value::invalid("bus capture requires the audio_wav build feature")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_capture_paused(bus: u32, paused: u8) -> StatusCode {
     #[cfg(feature = "wav")]
@@ -40,6 +41,7 @@ pub extern "C" fn acacia_audio_mixer_set_capture_paused(bus: u32, paused: u8) ->
 ///
 /// # Safety
 /// `path` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
     bus: u32,
@@ -75,6 +77,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
 /// written, 0 when no capture ran on the bus, -1 on failure. When the
 /// writer failed, `has_error` is set and its message waits in the last
 /// error, since the mixer no longer holds it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_capture(
     bus: u32,
@@ -105,6 +108,7 @@ pub extern "C" fn acacia_audio_mixer_stop_capture(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
     #[cfg(feature = "wav")]
@@ -123,6 +127,7 @@ pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
 /// Where the bus's capture stands: 1 written, 0 without a capture, -1 on
 /// failure. The error of a failed writer reads through
 /// `acacia_audio_mixer_get_capture_error`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_capture_status(
     bus: u32,
@@ -146,6 +151,7 @@ pub extern "C" fn acacia_audio_mixer_get_capture_status(
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(
     bus: u32,

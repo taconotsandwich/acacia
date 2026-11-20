@@ -22,6 +22,7 @@ pub struct FfiNetworkIdentity {
     pub owner: u64,
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
     read_world(|world| {
@@ -41,6 +42,7 @@ pub extern "C" fn acacia_net_peer_ready(peer: u64) -> u8 {
 }
 
 /// Resolve a live replicated entity; a zero result means no unambiguous active mapping exists.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_entity_find(id: u64, out_entity: Out<'_, FfiEntity>) -> u32 {
     if out_entity.is_null() {
@@ -58,6 +60,7 @@ pub extern "C" fn acacia_net_entity_find(id: u64, out_entity: Out<'_, FfiEntity>
 }
 
 /// Read the current world identity. A zero network id means the live entity is not replicated.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_entity_identity(
     entity: FfiEntity,
@@ -94,6 +97,7 @@ pub extern "C" fn acacia_net_entity_identity(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> u32 {
     let owner = (owner != 0).then_some(ConnectionId(owner));
@@ -118,6 +122,7 @@ pub extern "C" fn acacia_net_entity_set_owner(entity: FfiEntity, owner: u64) -> 
 /// Disconnect one client on the authority. Inside a script callback the disconnect is queued and
 /// applies only when the callback commits; otherwise it applies immediately. A peer that is not
 /// connected is ignored.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_peer_disconnect(peer: u64) -> u32 {
     if peer == 0 {

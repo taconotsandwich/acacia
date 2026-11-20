@@ -26,6 +26,7 @@ use super::{
 /// unwind: foreign callbacks contain language-level exceptions and report them
 /// through the returned status code, and a panic in a Rust callback aborts the
 /// process.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_register_pump_callback(
     callback: Option<HttpPumpCallback>,
@@ -45,6 +46,7 @@ pub extern "C" fn acacia_http_server_register_pump_callback(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// # Safety
 ///
@@ -97,6 +99,7 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_clear_routes() -> u32 {
     match with_server(HttpServer::clear_routes) {
@@ -105,6 +108,7 @@ pub extern "C" fn acacia_http_server_clear_routes() -> u32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// # Safety
 ///
@@ -156,6 +160,7 @@ pub unsafe extern "C" fn acacia_http_server_start(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stop() -> u32 {
     match with_server(HttpServer::stop) {
@@ -164,6 +169,7 @@ pub extern "C" fn acacia_http_server_stop() -> u32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
     match with_server(HttpServer::begin_stop) {
@@ -172,6 +178,7 @@ pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// # Safety
 ///
@@ -199,6 +206,7 @@ pub unsafe extern "C" fn acacia_http_server_report_fatal_error(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
     let ready = match ready {
@@ -212,6 +220,7 @@ pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_status(out_status: Out<'_, FfiHttpServerStatus>) -> u32 {
     if out_status.is_null() {
@@ -236,6 +245,7 @@ pub extern "C" fn acacia_http_server_status(out_status: Out<'_, FfiHttpServerSta
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 /// # Safety
 ///
@@ -275,6 +285,7 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
     ok()
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stats(out_stats: Out<'_, FfiHttpStats>) -> u32 {
     if out_stats.is_null() {

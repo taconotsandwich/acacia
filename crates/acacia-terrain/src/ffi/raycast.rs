@@ -20,6 +20,7 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 /// `tile_world_size / heightmap_resolution` for the spec default.
 ///
 /// Every `out_*` is optional: pass null for outputs you don't need.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn acacia_terrain_raycast(

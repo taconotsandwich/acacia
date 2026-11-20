@@ -8,6 +8,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
 
 /// Create a new runtime Texture2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_create(
     width: u32,
@@ -48,6 +49,7 @@ pub extern "C" fn acacia_texture2d_create(
 }
 
 /// Destroy a runtime Texture2D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
@@ -78,6 +80,7 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 }
 
 /// Upload the texture to the GPU when GPU resources are available.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
     match with_world_mut(|world| {

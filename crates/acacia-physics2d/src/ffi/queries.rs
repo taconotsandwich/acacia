@@ -89,6 +89,7 @@ fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) 
 
 /// Cast a 2D ray in `world_id` and return the closest hit. A null `out_hit`
 /// is reported and answers `FALSE`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_2d_raycast(
     world_id: u32,
@@ -138,6 +139,7 @@ pub extern "C" fn acacia_physics_2d_raycast(
 ///
 /// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
 /// `FfiRaycastHit2D` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
     world_id: u32,
@@ -188,6 +190,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
 }
 
 /// Cast a 2D circle along a direction.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_2d_shapecast_circle(
     world_id: u32,
@@ -249,6 +252,7 @@ pub extern "C" fn acacia_physics_2d_shapecast_circle(
 }
 
 /// Cast a 2D (rotated) box along a direction.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_2d_shapecast_box(
     world_id: u32,
@@ -315,6 +319,7 @@ pub extern "C" fn acacia_physics_2d_shapecast_box(
 ///
 /// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
 /// `FfiEntity` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
     world_id: u32,
@@ -365,6 +370,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
 ///
 /// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
 /// `FfiEntity` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
     world_id: u32,
@@ -420,6 +426,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
 ///
 /// Unless `buf_len` is zero, `out_buf` must point to `buf_len` writable
 /// `FfiEntity` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_2d_point_inside(
     world_id: u32,

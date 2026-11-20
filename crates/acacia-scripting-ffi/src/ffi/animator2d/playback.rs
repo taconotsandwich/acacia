@@ -74,6 +74,7 @@ fn defer_player_command(
 /// loaded through the catalog. When no `AssetServer` resource is installed
 /// (e.g. unit-test contexts) it falls back to a bare handle. `asset_id_ptr`
 /// holds the UUID bytes in RFC 4122 byte order.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
     let id = match required(asset_id_ptr) {
@@ -124,6 +125,7 @@ pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'
 /// Pause playback on an entity's `Animator2D`. Playhead time is
 /// preserved. Returns [`StatusCode::ComponentNotFound`] when the entity has
 /// no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -159,6 +161,7 @@ pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
 /// Resume playback on an entity's `Animator2D` from the current
 /// playhead time. Returns [`StatusCode::ComponentNotFound`] when the entity
 /// has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
@@ -194,6 +197,7 @@ pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
 /// Set playback speed on an entity's `Animator2D`. `1.0` = forward
 /// normal, `< 0` = reverse, `0.0` = freeze on current frame. Returns
 /// [`StatusCode::ComponentNotFound`] when the entity has no player.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {

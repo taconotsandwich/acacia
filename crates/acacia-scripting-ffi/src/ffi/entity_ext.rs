@@ -9,6 +9,7 @@ use acacia_scripting_core::script_commands;
 const RENDER_LAYERS_KEY: &str = "acacia.entity.render_layers";
 
 /// Read every render membership bit; absent membership uses the default layer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
     let entity = entity.into();
@@ -17,6 +18,7 @@ pub extern "C" fn acacia_entity_get_render_layers(entity: FfiEntity) -> u32 {
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) -> StatusCode {
     with_world_mut(|world| {
@@ -49,6 +51,7 @@ pub extern "C" fn acacia_entity_set_render_layers(entity: FfiEntity, mask: u32) 
 /// delayed destruction and will be despawned after the timer expires (using
 /// real/unscaled time).  A delay of zero or less falls back to an immediate
 /// deferred despawn via the command buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_destroy_deferred(
     entity: FfiEntity,

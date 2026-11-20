@@ -4,6 +4,7 @@ use crate::AudioReflectSettings;
 use crate::ffi::voice::with_audio_state_mut;
 
 /// `enabled` zero turns reflections off and the other values still validate.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reflect_set_settings(
     enabled: u8,

@@ -68,6 +68,7 @@ fn missing_effect() -> AudioError {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_add_effect(
     bus: u32,
@@ -85,6 +86,7 @@ pub extern "C" fn acacia_audio_bus_add_effect(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect(
     bus: u32,
@@ -100,6 +102,7 @@ pub extern "C" fn acacia_audio_bus_get_effect(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |owner| owner
@@ -109,6 +112,7 @@ pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle)
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_move(
     effect: FfiAudioEffectHandle,
@@ -118,12 +122,14 @@ pub extern "C" fn acacia_audio_effect_move(
         .move_effect(effect.try_into()?, position as usize))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
     with_effect!(effect, mutate, |mixer| mixer
         .remove_effect(effect.try_into()?))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_param(
     effect: FfiAudioEffectHandle,
@@ -137,6 +143,7 @@ pub extern "C" fn acacia_audio_effect_set_param(
     ))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, index: u32) -> f32 {
     with_effect!(effect, read, |mixer| {
@@ -148,6 +155,7 @@ pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, in
     .unwrap_or(f32::NAN)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_bypass(
     effect: FfiAudioEffectHandle,
@@ -160,6 +168,7 @@ pub extern "C" fn acacia_audio_effect_set_bypass(
         .set_effect_bypass(effect.try_into()?, bypass != 0))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -> u8 {
     with_effect!(effect, read, |mixer| {
@@ -171,11 +180,13 @@ pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -
     .unwrap_or(super::FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
     mixer::read(|mixer| mixer.effect_count(BusId(bus)).map(|count| count as i32)).unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_type(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |mixer| {
@@ -187,6 +198,7 @@ pub extern "C" fn acacia_audio_effect_get_type(effect: FfiAudioEffectHandle) -> 
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_impulse_response(
     effect: FfiAudioEffectHandle,
@@ -200,6 +212,7 @@ pub extern "C" fn acacia_audio_effect_set_impulse_response(
         .set_impulse_response(effect.try_into()?, &clip))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |mixer| {
@@ -218,6 +231,7 @@ pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandl
 
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_effect_get_error(
     effect: FfiAudioEffectHandle,
@@ -241,6 +255,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
 }
 
 /// Start a new cost window for the effect.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_reset_cost(effect: FfiAudioEffectHandle) -> StatusCode {
     with_effect!(effect, read, |owner| owner
@@ -249,6 +264,7 @@ pub extern "C" fn acacia_audio_effect_reset_cost(effect: FfiAudioEffectHandle) -
 }
 
 /// What the effect costs the render thread per block.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_cost(
     effect: FfiAudioEffectHandle,
@@ -269,6 +285,7 @@ pub extern "C" fn acacia_audio_effect_get_cost(
 }
 
 /// The effect's intrinsic processing delay in output frames.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_latency_frames(
     effect: FfiAudioEffectHandle,
@@ -282,6 +299,7 @@ pub extern "C" fn acacia_audio_effect_get_latency_frames(
 }
 
 /// The summed intrinsic delay of every effect on `bus`, in output frames.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_latency_frames(
     bus: u32,
@@ -297,6 +315,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_latency_frames(
 }
 
 /// The summed intrinsic delay of every effect on `voice`, in output frames.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect_latency_frames(
     voice: u32,

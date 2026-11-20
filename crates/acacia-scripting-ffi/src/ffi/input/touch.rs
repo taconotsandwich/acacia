@@ -17,11 +17,13 @@ fn state(input: &InputResource) -> Option<&TouchState> {
     Some(&input.device_raw_state(device(input)?.id)?.touch)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touchscreen_available() -> u8 {
     read_resource::<InputResource, _>(|input| u8::from(device(input).is_some())).unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touch_count() -> i32 {
     read_resource::<InputResource, _>(|input| {
@@ -30,6 +32,7 @@ pub extern "C" fn acacia_input_touch_count() -> i32 {
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_touch(index: i32, out_touch: Out<'_, FfiInputTouch>) -> u8 {
     let Ok(index) = usize::try_from(index) else {

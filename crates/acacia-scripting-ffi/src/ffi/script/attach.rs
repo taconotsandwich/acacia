@@ -309,6 +309,7 @@ pub fn acacia_script_attach_to_world(
 /// `StatusCode::MissingRequiredComponent` if any required script or native
 /// component (declared via `acacia_script_set_required_components` and
 /// `acacia_script_set_required_native_components`) is absent.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_attach(
     entity: FfiEntity,

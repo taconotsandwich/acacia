@@ -160,6 +160,7 @@ fn restore_pending(world: &mut World) {
 /// must be released, including after a failed capture.
 /// # Safety
 /// `out` must point to writable, aligned u64 storage in a valid script context.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(
     entity: FfiEntity,
@@ -217,6 +218,7 @@ fn access(id: u64, action: impl FnOnce(&mut Entry) -> StatusCode) -> StatusCode 
 }
 
 /// Poll completion: NotReady is pending; errors remain available until retried.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
     guarded(|| {
@@ -235,6 +237,7 @@ pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
 
 /// Request restore before the next simulation update. Revision/binding validation
 /// happens at that boundary, before the Rust snapshot changes animation state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
     guarded(|| {
@@ -260,6 +263,7 @@ pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
 
 /// Release pins or cancel a pending request. Safe from a finalizer without a world
 /// context; repeated release is harmless. No native address crosses the ABI.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_release(id: u64) -> StatusCode {
     guarded(|| {

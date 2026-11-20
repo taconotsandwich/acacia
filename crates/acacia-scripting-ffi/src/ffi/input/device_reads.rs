@@ -5,6 +5,7 @@ use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     read_resource::<InputResource, _>(|input| {
@@ -19,6 +20,7 @@ pub extern "C" fn acacia_input_device_connected(device: u32) -> u8 {
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
     read_resource::<InputResource, _>(|input| {
@@ -35,6 +37,7 @@ pub extern "C" fn acacia_input_device_user(device: u32) -> i32 {
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_layout(device: u32) -> u32 {
     write_resource::<InputResource, _>(|input| {
@@ -51,6 +54,7 @@ pub extern "C" fn acacia_input_device_layout(device: u32) -> u32 {
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u32 {
     if index < 0 {
@@ -81,6 +85,7 @@ pub extern "C" fn acacia_input_device_control_path(device: u32, index: i32) -> u
 /// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
 /// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_device_control_usages(
     device: u32,
@@ -128,6 +133,7 @@ pub unsafe extern "C" fn acacia_input_device_control_usages(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, started: u8) -> u8 {
     let Some(control) = control.checked_sub(1).map(ControlId) else {
@@ -142,6 +148,7 @@ pub extern "C" fn acacia_input_device_control_edge(device: u32, control: u32, st
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_read_device_control(
     device: u32,

@@ -27,6 +27,7 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
 ///
 /// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_by_name(
     domain: u8,
@@ -63,6 +64,7 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(
 ///
 /// A negative `buf_len` is refused with the last error set; a null `out_buf` is
 /// a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_name(
     domain: u8,
@@ -109,6 +111,7 @@ mod tests;
 ///
 /// A negative `len`, or a null `ptr` with a nonzero `len`, is refused with the
 /// last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collision_preset_get(
     ptr: *const u8,

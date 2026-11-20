@@ -284,6 +284,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
 ///
 /// A returned non-zero handle may subsequently be used only on the thread that
 /// made this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_create(out_handle: Out<'_, u64>) -> u32 {
     if out_handle.is_null() {
@@ -384,6 +385,7 @@ pub struct FfiStandaloneQuicServer {
 /// All pointers, lengths, the validator callback, and its context follow
 /// [`acacia_net_quic_listen_authenticated_v1`].
 #[cfg(feature = "quic")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_v1(
     addr_ptr: *const u8,
@@ -467,6 +469,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
 /// thread, provided it has not been destroyed. No raw pointer is dereferenced.
 /// Unknown, stale, random, and foreign-thread registry IDs are rejected with
 /// `InvalidArgument`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
     let mut session = match take_standalone_session(handle) {

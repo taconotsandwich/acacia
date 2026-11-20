@@ -10,6 +10,7 @@ use super::common::{
 };
 
 /// Set the stretch stiffness of the cloth (0..1).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("stretch stiffness", value) {
@@ -22,6 +23,7 @@ pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f
 }
 
 /// Set the bend stiffness of the cloth (0..1).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("bend stiffness", value) {
@@ -34,6 +36,7 @@ pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32)
 }
 
 /// Set the damping factor of the cloth (0..1).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("damping", value) {
@@ -46,6 +49,7 @@ pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> Sta
 }
 
 /// Set the external acceleration vector applied to the cloth.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_external_acceleration(
     entity: FfiEntity,
@@ -63,6 +67,7 @@ pub extern "C" fn acacia_cloth_set_external_acceleration(
 }
 
 /// Set whether gravity is applied to the cloth.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u8) -> StatusCode {
     with_cloth_mut(entity, |cloth| {
@@ -72,6 +77,7 @@ pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u
 }
 
 /// Set the friction coefficient of the cloth (0..1).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
     if !require_unit_interval("friction", value) {
@@ -84,6 +90,7 @@ pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> St
 }
 
 /// Set the self-collision distance. 0 disables self-collision.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_self_collision_distance(
     entity: FfiEntity,
@@ -99,6 +106,7 @@ pub extern "C" fn acacia_cloth_set_self_collision_distance(
 }
 
 /// Set the world collision skin thickness.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_world_collision_distance(
     entity: FfiEntity,
@@ -114,6 +122,7 @@ pub extern "C" fn acacia_cloth_set_world_collision_distance(
 }
 
 /// Set the solver frequency (number of substeps per simulation tick).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32) -> StatusCode {
     if freq == 0 {
@@ -137,6 +146,7 @@ pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32
 ///
 /// Unless `count` is zero, `data_ptr` must point to `count * 2` readable f32
 /// values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_cloth_set_coefficients(
     entity: FfiEntity,

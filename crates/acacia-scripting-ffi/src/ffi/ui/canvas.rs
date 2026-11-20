@@ -4,6 +4,7 @@ use super::*;
 // UICanvas CRUD
 // ---------------------------------------------------------------------------
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_get(
     entity: FfiEntity,
@@ -39,6 +40,7 @@ pub extern "C" fn acacia_ui_canvas_get(
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanvas>) -> StatusCode {
     let data = match required(data) {
@@ -129,6 +131,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanv
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanvas>) -> StatusCode {
     let data = match required(data) {
@@ -217,6 +220,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {

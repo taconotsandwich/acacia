@@ -14,9 +14,11 @@ use acacia_boot::ffi::{
 #[global_allocator]
 static HEAP: ArenaAllocator<262_144> = ArenaAllocator::new();
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 extern "C" fn acacia_host_on_panic(_msg_ptr: *const u8, _msg_len: usize) {}
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 extern "C" fn acacia_host_log(_level: u8, _msg_ptr: *const u8, _msg_len: usize) {}
 

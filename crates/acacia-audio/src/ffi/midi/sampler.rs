@@ -141,6 +141,7 @@ unsafe fn play(
 /// `gain_count` readable floats.
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_midi(
@@ -182,6 +183,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
 /// # Safety
 ///
 /// The contract of [`acacia_audio_play_midi`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_midi_at(
@@ -263,6 +265,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi_at(
 /// # Safety
 ///
 /// The contract of [`acacia_audio_play_midi`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_midi_attached(
@@ -332,6 +335,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi_attached(
 }
 
 /// Write a MIDI voice's accepted sampler configuration to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_midi_sampler(
     voice: u32,
@@ -348,6 +352,7 @@ pub extern "C" fn acacia_audio_voice_get_midi_sampler(
 
 /// Write a monitor handle for a MIDI voice to `out`. Release it with
 /// `acacia_audio_midi_release`; it remains readable after the voice ends.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_midi_monitor_create(
     voice: u32,
@@ -364,6 +369,7 @@ pub extern "C" fn acacia_audio_voice_midi_monitor_create(
 }
 
 /// Write the latest status a sampler monitor observed to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_monitor_read(
     id: u64,
@@ -383,6 +389,7 @@ pub extern "C" fn acacia_audio_midi_monitor_read(
 /// # Safety
 ///
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_send_midi(
     voice: u32,
@@ -404,11 +411,13 @@ pub unsafe extern "C" fn acacia_audio_voice_send_midi(
     with_audio_state_mut(|audio| audio.send_midi_bytes(VoiceId(voice), bytes, at))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_clear_midi_messages(voice: u32) -> StatusCode {
     with_audio_state_mut(|audio| audio.clear_midi_messages(VoiceId(voice)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_midi_looping(voice: u32, looping: u8) -> StatusCode {
     if looping > 1 {
@@ -417,6 +426,7 @@ pub extern "C" fn acacia_audio_voice_set_midi_looping(voice: u32, looping: u8) -
     with_audio_state_mut(|audio| audio.set_midi_looping(VoiceId(voice), looping != 0))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_midi(voice: u32, frame: u64) -> StatusCode {
     with_audio_state_mut(|audio| audio.seek_midi(VoiceId(voice), frame))

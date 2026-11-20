@@ -7,6 +7,7 @@ use super::*;
 
 /// Set the destination for an entity's NavMeshAgent3D. Returns true if the
 /// destination changed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: FfiVec3) -> u8 {
     let e = entity_or_default(entity);
@@ -17,6 +18,7 @@ pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: Ff
 }
 
 /// Cancel the active path on the entity's NavMeshAgent3D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
@@ -31,6 +33,7 @@ pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
 /// `NavMeshAgent3D` destination or cached path. Used by gameplay code that
 /// wants to nudge the agent (e.g. knockback, dodge) while preserving the
 /// pathfinding state. Updates `LocalTransform3D.position` in place.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
@@ -64,6 +67,7 @@ pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> S
 }
 
 /// Teleport the entity's NavMeshAgent3D and invalidate its cached path.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
@@ -76,6 +80,7 @@ pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) ->
 
 /// Mark the active off-mesh link traversal complete on the entity's
 /// NavMeshAgent3D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
@@ -87,6 +92,7 @@ pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> 
 }
 
 /// Read the current velocity of the entity's NavMeshAgent3D.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
     if out.is_null() {
@@ -118,6 +124,7 @@ pub extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: Out<'_, 
 /// Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Differs
 /// from [`acacia_nav_agent_get_velocity`] only when RVO avoidance has
 /// adjusted the velocity to avoid collisions.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_get_desired_velocity(
     entity: FfiEntity,
@@ -150,6 +157,7 @@ pub extern "C" fn acacia_nav_agent_get_desired_velocity(
 }
 
 /// Whether the entity's NavMeshAgent3D currently has a computed path.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -172,6 +180,7 @@ pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
 
 /// Whether the entity's NavMeshAgent3D has an active destination but no path
 /// computed yet.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -193,6 +202,7 @@ pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
 }
 
 /// Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -217,6 +227,7 @@ pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> u8 
 /// `true` and fills `out_data` when the agent is paused at a link;
 /// `false` otherwise. The tag bytes are exposed separately via
 /// [`acacia_nav_agent_get_current_off_mesh_link_tag`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
     entity: FfiEntity,
@@ -273,6 +284,7 @@ pub extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
 ///
 /// `out_tag` points to `out_capacity` writable bytes, or is null to ask only
 /// for the tag length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
     entity: FfiEntity,
@@ -316,6 +328,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
 }
 
 /// Whether the entity's NavMeshAgent3D has reached its destination.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
@@ -338,6 +351,7 @@ pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
 
 /// Read the destination of the entity's NavMeshAgent3D. Returns true and fills
 /// `out` if a destination is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_get_destination(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
     if out.is_null() {
@@ -374,6 +388,7 @@ pub extern "C" fn acacia_nav_agent_get_destination(entity: FfiEntity, out: Out<'
 
 /// Distance from the next waypoint through the remaining path on the entity's
 /// NavMeshAgent3D. Returns 0.0 for an idle agent and NaN on invalid runtime state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 {
     let e = entity_or_default(entity);
@@ -401,6 +416,7 @@ pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 
 ///
 /// `out_waypoints` points to `out_capacity` writable `FfiVec3` slots, or is
 /// null to ask only for the counts.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_agent_get_path(
     entity: FfiEntity,

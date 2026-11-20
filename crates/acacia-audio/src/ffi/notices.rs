@@ -14,6 +14,7 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_
 ///
 /// # Safety
 /// `out` must point to `capacity` writable notices. A zero capacity drains nothing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` writable for `capacity` notices, as
@@ -177,6 +178,7 @@ pub(super) fn permission_code(state: AudioInputPermission) -> u8 {
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
     id: u32,

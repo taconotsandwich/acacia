@@ -32,6 +32,7 @@ pub(super) fn advance(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_tick(
     entity: FfiEntity,
@@ -51,6 +52,7 @@ pub extern "C" fn acacia_behavior_tick(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_resume_condition(
     entity: FfiEntity,
@@ -70,6 +72,7 @@ pub extern "C" fn acacia_behavior_resume_condition(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_resume_task(
     entity: FfiEntity,
@@ -98,6 +101,7 @@ pub extern "C" fn acacia_behavior_resume_task(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_resume_action(
     entity: FfiEntity,
@@ -116,6 +120,7 @@ pub extern "C" fn acacia_behavior_resume_action(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_continue_event(
     entity: FfiEntity,
@@ -134,6 +139,7 @@ pub extern "C" fn acacia_behavior_continue_event(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_cancel(
     entity: FfiEntity,
@@ -150,6 +156,7 @@ pub extern "C" fn acacia_behavior_cancel(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_reset(
     entity: FfiEntity,
@@ -168,6 +175,7 @@ pub extern "C" fn acacia_behavior_reset(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_stop(
     entity: FfiEntity,
@@ -195,6 +203,7 @@ pub extern "C" fn acacia_behavior_stop(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_behavior_set_paused(
     entity: FfiEntity,
@@ -216,6 +225,7 @@ pub extern "C" fn acacia_behavior_set_paused(
 ///
 /// `region_ptr` and `state_ptr` point to `region_len` and `state_len` readable
 /// bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_force_state(
     entity: FfiEntity,
@@ -251,6 +261,7 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
 /// # Safety
 ///
 /// `graph_ptr` points to `graph_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_behavior_swap(
     entity: FfiEntity,

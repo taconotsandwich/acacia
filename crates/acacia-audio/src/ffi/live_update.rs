@@ -118,6 +118,7 @@ fn copy(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> i32 {
 
 /// # Safety
 /// Token must contain length readable bytes; out must hold one writable handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_live_session_create(
     token: *const u8,
@@ -147,6 +148,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_create(
 /// process clears the previous response so callers cannot mistake it for success.
 /// # Safety
 /// Data must contain length readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_live_session_process(
     id: u64,
@@ -186,6 +188,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_process(
 /// Return retained response length, or -1. Undersized outputs are untouched.
 /// # Safety
 /// A nonnull output must hold capacity writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_live_session_read(
     id: u64,
@@ -213,6 +216,7 @@ pub unsafe extern "C" fn acacia_audio_live_session_read(
 
 /// Release either kind of handle. Dropping the owning world also closes all
 /// listeners/clients and releases sessions and their retained responses.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_live_release(id: u64) -> StatusCode {
     write_world(|world| {
@@ -228,6 +232,7 @@ pub extern "C" fn acacia_audio_live_release(id: u64) -> StatusCode {
 /// Bind an opt-in TCP server from UTF-8 JSON AudioLiveUpdateOptions.
 /// # Safety
 /// Data must contain length readable bytes; out must hold one writable handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_live_bind(
     data: *const u8,
@@ -261,6 +266,7 @@ pub unsafe extern "C" fn acacia_audio_live_bind(
 }
 
 /// Poll on the control thread. No background thread is created.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_live_poll(id: u64) -> StatusCode {
     dispatch::<()>(id, |entry, context| {
@@ -281,6 +287,7 @@ pub extern "C" fn acacia_audio_live_poll(id: u64) -> StatusCode {
 /// Return UTF-8 JSON status length, or -1. This does not poll or dispatch edits.
 /// # Safety
 /// A nonnull output must hold capacity writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_live_status(id: u64, out: *mut u8, capacity: u32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`

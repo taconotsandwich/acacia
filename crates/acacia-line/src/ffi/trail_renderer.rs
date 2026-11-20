@@ -88,6 +88,7 @@ where
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32) -> StatusCode {
     let time = match require_finite_nonnegative(time, "time") {
@@ -100,6 +101,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32)
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
     entity: FfiEntity,
@@ -115,6 +117,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_start_width(
     entity: FfiEntity,
@@ -130,6 +133,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_width(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_end_width(
     entity: FfiEntity,
@@ -145,6 +149,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_width(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_start_color(
     entity: FfiEntity,
@@ -175,6 +180,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_color(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_end_color(
     entity: FfiEntity,
@@ -205,6 +211,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_color(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
     entity: FfiEntity,
@@ -220,6 +227,7 @@ pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer3d_set_emitting(
     entity: FfiEntity,

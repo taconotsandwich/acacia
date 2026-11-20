@@ -19,6 +19,7 @@ const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 /// `asset_id_ptr` points to `asset_id_len` readable UTF-8 bytes and
 /// `payload_ptr` to `payload_len` readable bytes holding one binary `AVAL`
 /// value; either length may be 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_load(
     asset_id_ptr: *const u8,
@@ -40,6 +41,7 @@ pub unsafe extern "C" fn acacia_data_load(
 }
 
 /// Load a .acaciadata file by stable asset ID.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_data_load_ref(asset_id_ptr: IdIn<'_>) -> StatusCode {
     let bytes = match required(asset_id_ptr) {
@@ -162,6 +164,7 @@ fn call_managed(operation: &str, call: impl FnOnce() -> i32) -> Result<(), Statu
 ///
 /// `message_ptr` points to `message_len` readable UTF-8 bytes, or
 /// `message_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_report_load_error(
     message_ptr: *const u8,
@@ -183,6 +186,7 @@ pub unsafe extern "C" fn acacia_data_report_load_error(
 ///
 /// `asset_id_ptr` points to `asset_id_len` readable UTF-8 bytes, or
 /// `asset_id_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_evict(
     asset_id_ptr: *const u8,
@@ -240,6 +244,7 @@ pub unsafe extern "C" fn acacia_data_evict(
 /// `asset_id_ptr` points to `asset_id_len` readable UTF-8 bytes and
 /// `payload_ptr` to `payload_len` readable bytes holding one binary `AVAL`
 /// value; either length may be 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_reload(
     asset_id_ptr: *const u8,

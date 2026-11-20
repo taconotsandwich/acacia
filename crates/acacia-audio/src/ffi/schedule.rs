@@ -39,6 +39,7 @@ pub(super) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError>
 
 /// Retain a position on the world's musical clock. Releasing the handle does
 /// not cancel a start or stop that already retained it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>) -> StatusCode {
     create_schedule(out, |_| Ok(beat))
@@ -46,6 +47,7 @@ pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>)
 
 /// Retain the next position on a musical grid, inclusive of the current sample.
 /// Immediate (kind 0) is not a grid and is rejected.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_quantized(
     kind: u8,
@@ -98,6 +100,7 @@ fn create_schedule(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
     match schedules().and_then(|mut registry| {
@@ -112,6 +115,7 @@ pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
 
 /// Last deadline accepted by the render thread; queued tempo changes may not
 /// yet be reflected. The first rendered use freezes this shared boundary.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_read(handle: u64, out: Out<'_, u64>) -> StatusCode {
     value::write(

@@ -3,6 +3,10 @@ use std::ptr;
 mod window_state;
 pub use window_state::SavedWindow;
 
+#[cfg(all(windows, target_env = "msvc"))]
+#[doc(hidden)]
+pub use acacia_ffi_abi::native_export;
+
 pub const ABI_VERSION: u32 = 1;
 
 use serde_json::Value;
@@ -85,6 +89,7 @@ pub use plugin::dispatch;
 #[macro_export]
 macro_rules! export_editor_plugin {
     () => {
+        #[cfg_attr(all(windows, target_env = "msvc"), $crate::native::native_export)]
         #[unsafe(no_mangle)]
         pub extern "C" fn acacia_editor_plugin_abi() -> u32 {
             $crate::native::ABI_VERSION
@@ -92,6 +97,7 @@ macro_rules! export_editor_plugin {
 
         /// # Safety
         /// Buffers must reference the number of bytes named by their lengths.
+        #[cfg_attr(all(windows, target_env = "msvc"), $crate::native::native_export)]
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn acacia_editor_plugin_dispatch(
             request: *const u8,

@@ -18,6 +18,7 @@ pub use self::request::{
 
 pub const ACACIA_HTTP_ABI_V1: u32 = 0x4143_4831;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_abi_v1() -> u32 {
     ACACIA_HTTP_ABI_V1

@@ -25,6 +25,7 @@ fn node_load_ops() -> &'static DashMap<u64, NodeLoadOperation> {
 /// # Safety
 ///
 /// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load(
     path_ptr: *const u8,
@@ -148,6 +149,7 @@ pub unsafe extern "C" fn acacia_node_load(
 /// # Safety
 ///
 /// `path_ptr` points to `path_len` readable bytes, or `path_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
     // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
@@ -173,6 +175,7 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
 }
 
 /// Unload a loaded node by its 16-byte UUID.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_unload(node_id_ptr: IdIn<'_>) -> StatusCode {
     let node_id_ptr = match required(node_id_ptr) {
@@ -201,6 +204,7 @@ pub extern "C" fn acacia_node_unload(node_id_ptr: IdIn<'_>) -> StatusCode {
 }
 
 /// Get the number of currently loaded nodes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
     with_world_mut(|world| {
@@ -217,6 +221,7 @@ pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
 /// # Safety
 ///
 /// `out_buf` points to `buf_capacity` writable bytes, or `buf_capacity` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_buf` as `buf_capacity` writable bytes.
@@ -248,6 +253,7 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 /// Get the node ID of a node load operation.
 /// Writes 16 bytes to `out` if the node ID is available.
 /// Returns `StatusCode::Ok` if written, `StatusCode::NotFound` if not yet available.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> StatusCode {
     if out.is_null() {
@@ -273,6 +279,7 @@ pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> S
 }
 
 /// Get the root entity for a loaded node.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_root(
     node_id_ptr: IdIn<'_>,
@@ -312,6 +319,7 @@ pub extern "C" fn acacia_node_load_get_root(
 }
 
 /// Get the progress (0.0 to 1.0) of a node load operation.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
     node_load_ops()
@@ -322,6 +330,7 @@ pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
 
 /// Check if a node load operation is ready for activation.
 /// Returns 1 if ready, 0 if not.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
     node_load_ops()
@@ -332,6 +341,7 @@ pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
 
 /// Check if a node load operation is complete.
 /// Returns 1 if complete, 0 if not.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
     node_load_ops()
@@ -342,6 +352,7 @@ pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
 
 /// Allow activation of a ready node load operation, queuing the node swap.
 /// Returns `StatusCode::Ok` if successfully queued, error otherwise.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
     match node_load_ops().get(&handle) {
@@ -362,6 +373,7 @@ pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
 
 /// Cancel a node load operation. Releases the handle.
 /// Returns `StatusCode::Ok` if cancelled, error if already complete.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
     match node_load_ops().remove(&handle) {
@@ -377,6 +389,7 @@ pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
 }
 
 /// Dispose a node load operation handle, removing it from tracking.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
     match node_load_ops().remove(&handle) {

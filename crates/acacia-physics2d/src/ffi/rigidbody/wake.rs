@@ -7,6 +7,7 @@ use super::{defer_body_write, entity_world_id};
 use crate::resources::PhysicsWorlds2D;
 
 /// Wake a sleeping rigid body.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_wake_up(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {

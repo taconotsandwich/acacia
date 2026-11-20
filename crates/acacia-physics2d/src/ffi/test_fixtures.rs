@@ -7,6 +7,7 @@ use crate::{
 };
 
 /// Register physics components in a world installed by the native test fixture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_2d_test_world_register_components() -> StatusCode {
     match with_world_mut(|world| {

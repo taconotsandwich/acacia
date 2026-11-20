@@ -31,6 +31,7 @@ fn error_at(handle: u64, index: i32) -> Result<(acacia_core::AssetId, String), A
 /// # Safety
 ///
 /// `label_ptr` points to `label_len` readable UTF-8 bytes, or `label_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load_label(
     label_ptr: *const u8,
@@ -59,42 +60,49 @@ pub unsafe extern "C" fn acacia_asset_load_label(
 }
 
 /// Check if all assets in a group are loaded. Returns 1 if complete.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_is_complete(handle: u64) -> i32 {
     group_count(group_is_complete(handle).map(usize::from))
 }
 
 /// Check if any asset in a group has failed. Returns 1 if failed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_has_failed(handle: u64) -> i32 {
     group_count(group_has_failed(handle).map(usize::from))
 }
 
 /// Number of assets in a group.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_total_count(handle: u64) -> i32 {
     group_count(group_total_count(handle))
 }
 
 /// Number of successfully loaded assets in a group.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_loaded_count(handle: u64) -> i32 {
     group_count(group_loaded_count(handle))
 }
 
 /// Number of failed assets in a group.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_failed_count(handle: u64) -> i32 {
     group_count(group_failed_count(handle))
 }
 
 /// Number of detailed errors currently available for a group.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
     group_count(group_error_count(handle))
 }
 
 /// Copy the failed asset ID for a group error into a 16-byte UUID buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_error_id(
     handle: u64,
@@ -123,6 +131,7 @@ pub extern "C" fn acacia_group_error_id(
 /// # Safety
 ///
 /// `out_ptr` is null or points to `out_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_group_error_message(
     handle: u64,
@@ -148,6 +157,7 @@ pub unsafe extern "C" fn acacia_group_error_message(
 }
 
 /// Dispose a group handle, releasing all asset references.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
     match dispose_group(handle) {
@@ -162,6 +172,7 @@ pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
 /// # Safety
 ///
 /// `label_ptr` points to `label_len` readable UTF-8 bytes, or `label_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_preload(
     label_ptr: *const u8,
@@ -191,6 +202,7 @@ pub unsafe extern "C" fn acacia_asset_preload(
 
 /// Load all assets in a content group by group ID.
 /// Returns a group handle via `out_handle`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_load_group(group_id: u32, out_handle: Out<'_, u64>) -> StatusCode {
     if out_handle.is_null() {

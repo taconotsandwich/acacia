@@ -5,6 +5,7 @@ use acacia_scripting_core::error_buffer::report;
 use super::{instance, mutate, read};
 use crate::{AudioEventId, TimeStretchOptions, TimeStretchQuality};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_time_stretch(
     id: u32,
@@ -24,6 +25,7 @@ pub extern "C" fn acacia_audio_event_set_time_stretch(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_time_stretch(
     id: u32,
@@ -51,11 +53,13 @@ pub extern "C" fn acacia_audio_event_get_time_stretch(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_tempo(id: u32, tempo: f32) -> StatusCode {
     mutate(|events| events.set_tempo(AudioEventId(id), tempo))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_transpose_semitones(
     id: u32,

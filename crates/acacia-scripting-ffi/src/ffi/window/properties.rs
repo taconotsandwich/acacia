@@ -8,17 +8,20 @@ use super::{
     fullscreen_from_u8, fullscreen_to_u8, update_state_and_queue_by_id, with_window_state_by_id,
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_width_by_id(window_id: u64) -> i32 {
     with_window_state_by_id(window_id, |state| state.width.min(i32::MAX as u32) as i32).unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_height_by_id(window_id: u64) -> i32 {
     with_window_state_by_id(window_id, |state| state.height.min(i32::MAX as u32) as i32)
         .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_size_by_id(
     window_id: u64,
@@ -56,6 +59,7 @@ pub extern "C" fn acacia_window_set_size_by_id(
 /// # Safety
 ///
 /// `out_buf` must be null or point to at least `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_get_title_by_id(
     window_id: u64,
@@ -84,6 +88,7 @@ pub unsafe extern "C" fn acacia_window_get_title_by_id(
 /// # Safety
 ///
 /// `ptr` must point to `len` readable bytes unless `len` is zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_set_title_by_id(
     window_id: u64,
@@ -110,43 +115,51 @@ pub unsafe extern "C" fn acacia_window_set_title_by_id(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_scale_factor_by_id(window_id: u64) -> f64 {
     with_window_state_by_id(window_id, |state| state.scale_factor).unwrap_or(f64::NAN)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_focused_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.focused)).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_minimized_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.minimized)).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_presentation_wait_seconds_by_id(window_id: u64) -> f64 {
     with_window_state_by_id(window_id, |state| state.presentation_wait_seconds).unwrap_or(f64::NAN)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_close_requested_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.close_requested))
         .unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_resized_this_frame_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.resized)).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_mode_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| fullscreen_to_u8(state.fullscreen))
         .unwrap_or(FFI_ERROR_ENUM)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_mode_by_id(window_id: u64, mode: u8) -> StatusCode {
     let Some(fullscreen) = fullscreen_from_u8(mode) else {
@@ -164,11 +177,13 @@ pub extern "C" fn acacia_window_set_mode_by_id(window_id: u64, mode: u8) -> Stat
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_resizable_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.resizable)).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_resizable_by_id(window_id: u64, resizable: u8) -> StatusCode {
     let resizable = match bool_from_u8(resizable, "resizable") {
@@ -185,11 +200,13 @@ pub extern "C" fn acacia_window_set_resizable_by_id(window_id: u64, resizable: u
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_vsync_enabled_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.vsync)).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_vsync_by_id(window_id: u64, vsync: u8) -> StatusCode {
     let vsync = match bool_from_u8(vsync, "vsync") {
@@ -206,12 +223,14 @@ pub extern "C" fn acacia_window_set_vsync_by_id(window_id: u64, vsync: u8) -> St
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_cursor_visible_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.cursor_visible))
         .unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_cursor_visible_by_id(
     window_id: u64,
@@ -231,12 +250,14 @@ pub extern "C" fn acacia_window_set_cursor_visible_by_id(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_get_cursor_lock_mode_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| cursor_lock_to_u8(state.cursor_grab))
         .unwrap_or(FFI_ERROR_ENUM)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode: u8) -> StatusCode {
     let Some(cursor_lock) = cursor_lock_from_u8(mode) else {
@@ -254,12 +275,14 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_is_text_input_enabled_by_id(window_id: u64) -> u8 {
     with_window_state_by_id(window_id, |state| u8::from(state.text_input_enabled))
         .unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCode {
     update_state_and_queue_by_id(

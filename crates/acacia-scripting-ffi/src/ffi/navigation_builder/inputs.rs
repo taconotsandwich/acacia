@@ -25,6 +25,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
 /// `vertices_ptr` points to `vertex_count` readable `FfiVec3` values, or
 /// `vertex_count` is 0. `indices_ptr` points to `index_count` readable `u32`
 /// values, or `index_count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_builder_add_surface(
     handle: u64,
@@ -77,6 +78,7 @@ pub unsafe extern "C" fn acacia_nav_builder_add_surface(
 
 /// Append a box obstacle to the builder. `rotation_y` is a rotation around
 /// the world Y axis (radians). Returns `false` on invalid handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_obstacle_box(
     handle: u64,
@@ -107,6 +109,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
 /// The cylinder is vertically oriented and `base` is the world-space origin
 /// of the cylinder's axis -- the carving pipeline interprets this as the
 /// center for cylinders, matching [`ObstacleShape3D::Cylinder`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
     handle: u64,
@@ -134,6 +137,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
 /// the world-space AABB corners of the modifier; the call computes the
 /// equivalent center + half-extents internally so the C# side passes
 /// intuitive bounds without juggling quaternions.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_area_modifier(
     handle: u64,
@@ -167,6 +171,7 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
 /// area (use [`acacia_navigation_core::area::AREA_JUMP`] = 2 for the default
 /// jump tag). The tag is left blank; callers needing tag metadata should
 /// stamp it via a future tag-aware export.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_add_off_mesh_link(
     handle: u64,

@@ -8,6 +8,7 @@ use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiControlValue, FfiVec2, StatusCode, report};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |_, user| {
@@ -18,6 +19,7 @@ pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> Ff
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |input, user| {
@@ -29,6 +31,7 @@ pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> F
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |input, user| {
@@ -40,6 +43,7 @@ pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> 
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |input, user| {
@@ -51,6 +55,7 @@ pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) ->
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value(
     user_index: i32,
@@ -71,6 +76,7 @@ pub extern "C" fn acacia_input_get_value(
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -> FfiBool {
     read_user(user_index, |_, user| {
@@ -82,6 +88,7 @@ pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value_vec2(
     user_index: i32,
@@ -103,6 +110,7 @@ pub extern "C" fn acacia_input_get_value_vec2(
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value_tagged(
     user_index: i32,
@@ -130,6 +138,7 @@ pub extern "C" fn acacia_input_get_value_tagged(
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_get_value_custom(
     user_index: i32,

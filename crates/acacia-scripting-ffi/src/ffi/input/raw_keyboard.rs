@@ -13,6 +13,7 @@ use acacia_scripting_core::{FfiBool, report};
 ///
 /// A negative `key_len`, or a null `key_ptr` with a nonzero `key_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_down(
     key_ptr: *const u8,
@@ -42,6 +43,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(
 ///
 /// A negative `key_len`, or a null `key_ptr` with a nonzero `key_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_held(
     key_ptr: *const u8,
@@ -71,6 +73,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(
 ///
 /// A negative `key_len`, or a null `key_ptr` with a nonzero `key_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len: i32) -> FfiBool {
     // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
@@ -97,6 +100,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capacity: i32) -> i32 {
     // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
@@ -123,6 +127,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
 ///
 /// A negative `out_capacity` is refused with the last error set; a null
 /// `out_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_key_name(
     index: i32,

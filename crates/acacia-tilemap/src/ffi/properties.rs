@@ -48,6 +48,7 @@ fn tile_property(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; it may be null only
 /// when `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
     entity: FfiEntity,
@@ -86,6 +87,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_bool(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; it may be null only
 /// when `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
     entity: FfiEntity,
@@ -124,6 +126,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_i64(
 ///
 /// `key_ptr` must point to `key_len` readable bytes; it may be null only
 /// when `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
     entity: FfiEntity,
@@ -165,6 +168,7 @@ pub unsafe extern "C" fn acacia_tilemap_tile_property_f64(
 /// `key_ptr` must point to `key_len` readable bytes and `out_buf` to at
 /// least `buf_len` writable bytes; either may be null only when its length
 /// is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap_tile_property_string(
     entity: FfiEntity,

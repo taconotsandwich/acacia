@@ -6,9 +6,8 @@
 // `EntryPointNotFoundException: Unable to find an entry point named
 // 'acacia_*' in shared library 'acacia_ffi'`.
 //
-// Windows uses the GNU target so the PE linker can export the complete FFI
-// surface, including arbitrary statically linked plugin symbols, without a
-// generated MSVC .def inventory.
+// Windows GNU uses automatic exports; MSVC entry points carry COFF export
+// directives from the shared native_export attribute.
 //
 // Keyed on `CARGO_CFG_TARGET_OS` (the build *target*), not `cfg!(target_os)`:
 // build scripts are compiled for the host, so a `cfg!` check would emit this
@@ -24,14 +23,12 @@ fn main() {
             );
             println!("cargo:rustc-link-arg=-Wl,--export-dynamic-symbol=acacia_*");
         }
-        Ok("windows") => {
-            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+        Ok("windows") if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") => {
             // GNU ld for PE has no root for a `linkme` element's section, so
             // `--gc-sections` empties every registration slice: linked plugins and
             // `#[script]` and `#[data]` records. Tests collect them too.
-            if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
-                println!("cargo:rustc-link-arg=-Wl,--no-gc-sections");
-            }
+            println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+            println!("cargo:rustc-link-arg=-Wl,--no-gc-sections");
         }
         _ => {}
     }

@@ -60,6 +60,7 @@ pub(super) fn articulation_info(value: crate::MidiArticulation) -> FfiMidiArticu
 }
 
 /// Checks that `value` is a valid articulation.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_articulation_validate(
     value: In<'_, FfiMidiArticulation>,

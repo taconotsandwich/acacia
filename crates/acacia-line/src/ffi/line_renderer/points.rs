@@ -39,6 +39,7 @@ fn overlay_points(entity: acacia_core::Entity) -> Option<Vec<glam::Vec3>> {
         .map(|bytes| decode_vec3_list(&bytes))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_point_count(
     entity: FfiEntity,
@@ -84,6 +85,7 @@ pub extern "C" fn acacia_line_renderer3d_set_point_count(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_set_position(
     entity: FfiEntity,
@@ -144,6 +146,7 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer3d_get_position(
     entity: FfiEntity,
@@ -209,6 +212,7 @@ pub extern "C" fn acacia_line_renderer3d_get_position(
 /// # Safety
 ///
 /// When `count` is above zero, `ptr` must point to `count * 3` readable `f32`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
     entity: FfiEntity,

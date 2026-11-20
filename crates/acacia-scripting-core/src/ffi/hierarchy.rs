@@ -72,6 +72,7 @@ fn batch_output_len(count: usize, per_item_capacity: usize) -> Result<usize, Sta
 
 /// Return the parent of `entity`, or `FfiEntity(0)` if it has no parent,
 /// is dead, or no World is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_parent(entity: FfiEntity) -> FfiEntity {
     with_world(|world| get_parent_from_world(world, entity)).unwrap_or(FfiEntity(0))
@@ -84,6 +85,7 @@ pub extern "C" fn acacia_entity_get_parent(entity: FfiEntity) -> FfiEntity {
 /// If `count` is greater than zero, `entities` must point to `count` readable
 /// `FfiEntity` values and `out_values` must point to `count` writable
 /// `FfiEntity` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_parent_batch(
     entities: *const FfiEntity,
@@ -107,6 +109,7 @@ pub unsafe extern "C" fn acacia_entity_get_parent_batch(
 ///
 /// Returns `StatusCode::Ok` on success, `StatusCode::EntityDead` if either
 /// entity is dead, or `StatusCode::InvalidArgument` for a self-parent or cycle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) -> StatusCode {
     set_parent(child, parent)
@@ -165,6 +168,7 @@ fn set_parent(child: FfiEntity, parent: FfiEntity) -> StatusCode {
 /// If `count` is greater than zero, `children` and `parents` must each point to
 /// `count` readable `FfiEntity` values. `statuses`, when non-null, must point
 /// to `count` writable `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_parent_batch(
     children: *const FfiEntity,
@@ -194,6 +198,7 @@ pub unsafe extern "C" fn acacia_entity_set_parent_batch(
 /// Remove the parent of `child`, making it a root entity.
 ///
 /// No-op (returns `Ok`) if the entity has no parent.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_remove_parent(child: FfiEntity) -> StatusCode {
     remove_parent(child)
@@ -243,6 +248,7 @@ fn remove_parent(child: FfiEntity) -> StatusCode {
 /// If `count` is greater than zero, `children` must point to `count` readable
 /// `FfiEntity` values. `statuses`, when non-null, must point to `count`
 /// writable `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_remove_parent_batch(
     children: *const FfiEntity,
@@ -264,6 +270,7 @@ pub unsafe extern "C" fn acacia_entity_remove_parent_batch(
 
 /// Return the number of children of `entity`, or 0 if it has none, is dead,
 /// or no World is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_child_count(entity: FfiEntity) -> i32 {
     with_world(|world| get_child_count_from_world(world, entity)).unwrap_or(0)
@@ -276,6 +283,7 @@ pub extern "C" fn acacia_entity_get_child_count(entity: FfiEntity) -> i32 {
 /// If `count` is greater than zero, `entities` must point to `count` readable
 /// `FfiEntity` values and `out_counts` must point to `count` writable `i32`
 /// values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_child_count_batch(
     entities: *const FfiEntity,
@@ -301,6 +309,7 @@ pub unsafe extern "C" fn acacia_entity_get_child_count_batch(
 
 /// Return the child at `index` under `entity`, or `FfiEntity(0)` if the index
 /// is out of range, the entity has no children, is dead, or no World is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_child(entity: FfiEntity, index: i32) -> FfiEntity {
     with_world(|world| get_child_from_world(world, entity, index)).unwrap_or(FfiEntity(0))
@@ -313,6 +322,7 @@ pub extern "C" fn acacia_entity_get_child(entity: FfiEntity, index: i32) -> FfiE
 /// If `count` is greater than zero, `entities` and `indices` must each point to
 /// `count` readable values and `out_values` must point to `count` writable
 /// `FfiEntity` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_child_batch(
     entities: *const FfiEntity,
@@ -353,6 +363,7 @@ pub unsafe extern "C" fn acacia_entity_get_child_batch(
 /// If `count` is greater than zero, `entities` and `out_counts` must point to
 /// arrays with at least `count` entries, and `out_children` must point to at
 /// least `count * children_per_entity` entries.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_children_batch(
     entities: *const FfiEntity,

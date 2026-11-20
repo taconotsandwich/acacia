@@ -12,6 +12,7 @@ use acacia_scripting_core::{FfiControlValue, StatusCode, report};
 /// A negative `out_capacity` or `path_len`, or a null `path_ptr` with a nonzero
 /// `path_len`, is refused with the last error set; a null `out_ptr` is a size
 /// query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control_custom(
     path_ptr: *const u8,
@@ -91,6 +92,7 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
 ///
 /// A negative `path_len`, or a null `path_ptr` with a nonzero `path_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_control(
     path_ptr: *const u8,

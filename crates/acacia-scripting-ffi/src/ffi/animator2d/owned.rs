@@ -68,6 +68,7 @@ fn with_animator_if_present(entity: FfiEntity, f: impl FnOnce(&mut Animator2D)) 
 /// running, 1 refuses the request while anything runs; the refused request
 /// still gets a handle, whose result reads `Rejected`. `asset_id_ptr` holds
 /// the UUID bytes in RFC 4122 byte order.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_play_owned(
     entity: FfiEntity,
@@ -130,6 +131,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
 /// End a playback: its result reads `Cancelled` from now on and the animator
 /// holds the frame it reached. A playback that has already ended keeps its
 /// result. A sprite has nothing to fade, so there is no stop mode to choose.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_stop_playback(
     entity: FfiEntity,
@@ -149,6 +151,7 @@ pub extern "C" fn acacia_animator2d_stop_playback(
 /// Read a playback's result and remaining contribution. A target that is gone
 /// reads `TargetLost`, and a handle with nothing behind it reads `Unknown`;
 /// neither is an error, so a waiter never has to tell them apart by status.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_query_playback(
     entity: FfiEntity,
@@ -185,6 +188,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
 /// still running keeps playing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback(
     entity: FfiEntity,
@@ -202,6 +206,7 @@ pub extern "C" fn acacia_animator2d_release_playback(
 }
 
 /// An owner has exited: stop what it still plays and reclaim its results.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback_owner(
     entity: FfiEntity,

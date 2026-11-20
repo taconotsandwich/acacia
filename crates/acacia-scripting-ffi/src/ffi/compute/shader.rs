@@ -73,6 +73,7 @@ impl Drop for RemovedComputeGpuResources<'_> {
 }
 
 /// Instantiate a mutable compute-shader binding state from a loaded baked shader asset.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_instantiate(
     asset_handle: u64,
@@ -176,6 +177,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
     handle: u64,
@@ -215,6 +217,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 }
 
 /// Queue a compute shader dispatch (executed later by the render system).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_dispatch(
     handle: u64,
@@ -262,6 +265,7 @@ pub extern "C" fn acacia_compute_shader_dispatch(
 }
 
 /// Destroy a compute shader.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
     match with_world_mut(

@@ -471,6 +471,7 @@ fn process_overrides() -> EnvOverrides {
     EnvOverrides::read(|name| std::env::var_os(name))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() -> i32 {
@@ -489,6 +490,7 @@ pub extern "C" fn acacia_runtime_entry() -> i32 {
     not(target_arch = "wasm32"),
     feature = "internal-window"
 ))]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_run_native() -> i32 {
     match run_native(AppBoot::default().overrides(process_overrides())) {

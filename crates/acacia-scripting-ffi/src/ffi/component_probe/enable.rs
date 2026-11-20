@@ -32,6 +32,7 @@ fn report_status(status: StatusCode) -> StatusCode {
 }
 
 /// Read the component's own enable bit, independently of node activity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[expect(
     clippy::disallowed_methods,
@@ -67,6 +68,7 @@ pub extern "C" fn acacia_component_get_enabled(
 }
 
 /// Set a component's own enable bit at the callback flush barrier.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[expect(
     clippy::disallowed_methods,

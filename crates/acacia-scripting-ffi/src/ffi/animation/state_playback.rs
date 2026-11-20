@@ -27,6 +27,7 @@ fn is_valid_seconds(seconds: f32) -> bool {
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_animator3d_play_state(
@@ -93,6 +94,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
 /// # Safety
 ///
 /// `out` must be a valid writable pointer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_animator3d_then_state(
@@ -153,6 +155,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
 
 /// Move the shown state's clips to `normalized` of their duration, when the
 /// channel next evaluates. A seek naming a state not shown by then does nothing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_seek_state(
     entity: FfiEntity,

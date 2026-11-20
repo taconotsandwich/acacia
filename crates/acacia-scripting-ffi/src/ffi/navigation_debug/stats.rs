@@ -16,6 +16,7 @@ use super::FfiNavMeshStats;
 ///
 /// `out_ids` points to `out_capacity` writable `u32` slots, or is null to ask
 /// only for the count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
     out_ids: *mut u32,
@@ -55,6 +56,7 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
 ///
 /// Returns `1` and fills `*out_stats` when the agent type has a loaded
 /// navmesh, `0` otherwise.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_stats(
     agent_type_id: u32,

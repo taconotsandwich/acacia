@@ -50,6 +50,7 @@ fn map_frame(
 /// Convert a world position to the containing cell using the tilemap's global
 /// transform, projection, and tile size. Pure math: out-of-range cells are
 /// returned, not clamped, so callers range-check against the grid size.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_world_to_tile(
     entity: FfiEntity,
@@ -81,6 +82,7 @@ pub extern "C" fn acacia_tilemap_world_to_tile(
 /// Convert a cell to its world-space centre using the tilemap's global
 /// transform, projection, and tile size. Pure math: out-of-range cells are
 /// accepted.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap_tile_to_world(
     entity: FfiEntity,

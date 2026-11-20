@@ -30,6 +30,7 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 /// free the returned pointer with [`acacia_tiled_nav_free_test_bytes`].
 /// Returns `null` (and sets `out_len` to 0) when `(x, z)` lies outside the
 /// supported range. `out_len` may be null (skipped).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     x: i32,
@@ -123,6 +124,7 @@ fn build_test_grid_navmesh() -> crate::navmesh::NavMesh3D {
 ///
 /// `ptr` must be the exact pointer returned by the bake helper and `len` the
 /// exact length reported. Passing anything else is undefined behavior.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32) {
     if ptr.is_null() || len == 0 {
@@ -142,6 +144,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32
 /// Intended only for cross-process test fixtures (the C# host-process
 /// integration suite). Production callers route through
 /// [`acacia_scripting_core::ffi::world_ptr::enter_world`] instead.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_install() -> u64 {
     use acacia_ecs::world::World;
@@ -160,6 +163,7 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
 /// pointer and frees the world. Returns `false`, and frees nothing, for any
 /// other value: zero, a handle that is not the world this thread pinned, or
 /// when no world is pinned.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
     acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle)

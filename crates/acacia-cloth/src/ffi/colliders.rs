@@ -11,6 +11,7 @@ use super::common::{
 /// The shape is given in that entity's local space and is placed into the
 /// world from its transform before every solver tick, so the capsule follows
 /// the body it belongs to.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_add_capsule_collider(
     entity: FfiEntity,
@@ -45,6 +46,7 @@ pub extern "C" fn acacia_cloth_add_capsule_collider(
 
 /// Skin the cloth against a sphere carried by another entity, the same way
 /// [`acacia_cloth_add_capsule_collider`] does for a capsule.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_add_sphere_collider(
     entity: FfiEntity,
@@ -77,6 +79,7 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
 /// that leaves is removed by naming it once. A reference whose entity has
 /// already been despawned is removable too -- refusing to let a script tidy up
 /// after a despawn would leave the list growing with nothing to show for it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_remove_collider(
     entity: FfiEntity,
@@ -95,6 +98,7 @@ pub extern "C" fn acacia_cloth_remove_collider(
 }
 
 /// Stop skinning the cloth against anything at all.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
     with_cloth_mut(entity, |cloth| {

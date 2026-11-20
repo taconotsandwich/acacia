@@ -100,6 +100,7 @@ fn material_request_matches(_catalog_type: &str) -> bool {
 /// # Safety
 ///
 /// `key_ptr` points to `key_len` readable UTF-8 bytes, or `key_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resolve_key(
     key_ptr: *const u8,
@@ -135,6 +136,7 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
 /// # Safety
 ///
 /// `out_ptr` is null or points to `out_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_name_ref(
     asset_id_ptr: IdIn<'_>,
@@ -169,6 +171,7 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
 ///
 /// `type_name_ptr` points to `type_name_len` readable UTF-8 bytes, or
 /// `type_name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
     asset_id_ptr: IdIn<'_>,
@@ -216,6 +219,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
 ///
 /// `type_name_ptr` points to `type_name_len` readable UTF-8 bytes, or
 /// `type_name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_resident_count(
     type_name_ptr: *const u8,
@@ -248,6 +252,7 @@ pub unsafe extern "C" fn acacia_asset_resident_count(
 /// # Safety
 ///
 /// `out_ptr` is null or points to `out_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_path_ref(
     asset_id_ptr: IdIn<'_>,
@@ -273,6 +278,7 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
 }
 
 /// Return the number of catalog dependencies declared for an asset ID.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: IdIn<'_>) -> i32 {
     let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
@@ -286,6 +292,7 @@ pub extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: IdIn<'_>) -> i
 }
 
 /// Copy one catalog dependency asset ID into a 16-byte UUID buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_dependency_ref(
     asset_id_ptr: IdIn<'_>,
@@ -313,6 +320,7 @@ pub extern "C" fn acacia_asset_dependency_ref(
 }
 
 /// Return the number of catalog assets that depend on an asset ID.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: IdIn<'_>) -> i32 {
     let Some(id) = required_asset_id(asset_id_ptr, "asset_id_ptr") else {
@@ -326,6 +334,7 @@ pub extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: IdIn<'_>) -> i3
 }
 
 /// Copy one dependent asset ID into a 16-byte UUID buffer.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_dependent_ref(
     asset_id_ptr: IdIn<'_>,
@@ -357,6 +366,7 @@ pub extern "C" fn acacia_asset_dependent_ref(
 /// # Safety
 ///
 /// `data_ptr` points to `data_len` readable bytes, or `data_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_add_catalog(
     data_ptr: *const u8,
@@ -392,6 +402,7 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(
 /// # Safety
 ///
 /// `label_ptr` points to `label_len` readable UTF-8 bytes, or `label_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_len: i32) -> i32 {
     // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.

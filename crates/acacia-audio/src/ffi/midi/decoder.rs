@@ -3,6 +3,7 @@ use acacia_scripting_core::{FfiMidiDecodeResult, FfiMidiDecoderStatus};
 
 /// Writes a new decoder handle to `out`. Storage is bounded by
 /// `max_message_bytes`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_create(
     max_message_bytes: u32,
@@ -31,6 +32,7 @@ pub extern "C" fn acacia_audio_midi_decoder_create(
 /// `data` must hold `length` readable bytes and `out` `capacity` writable
 /// bytes, disjoint from each other. Null is allowed only for a zero length or
 /// capacity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_decoder_read(
     id: u64,
@@ -82,6 +84,7 @@ pub unsafe extern "C" fn acacia_audio_midi_decoder_read(
 }
 
 /// Writes the decoder's counters to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_status(
     id: u64,
@@ -102,6 +105,7 @@ pub extern "C" fn acacia_audio_midi_decoder_status(
     value::write(out, status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_reset(id: u64) -> StatusCode {
     change(id, |entry| {

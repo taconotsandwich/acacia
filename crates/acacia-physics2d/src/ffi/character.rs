@@ -19,6 +19,7 @@ use super::types::vec2_to_ffi;
 /// Queue a 2D character movement for the current frame. The actual motion is
 /// resolved by `character_move_2d` in `Phase::Update` with slide / step /
 /// ground-detection logic.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_move(
     entity: FfiEntity,
@@ -51,6 +52,7 @@ pub extern "C" fn acacia_character_controller2d_move(
 }
 
 /// Read whether the 2D character controller is grounded.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_get_is_grounded(
     entity: FfiEntity,
@@ -85,6 +87,7 @@ pub extern "C" fn acacia_character_controller2d_get_is_grounded(
 }
 
 /// Read the 2D ground-surface normal under the character.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_get_ground_normal(
     entity: FfiEntity,
@@ -119,6 +122,7 @@ pub extern "C" fn acacia_character_controller2d_get_ground_normal(
 }
 
 /// Read the 2D character displacement from the last move resolution.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_get_velocity(
     entity: FfiEntity,
@@ -153,6 +157,7 @@ pub extern "C" fn acacia_character_controller2d_get_velocity(
 }
 
 /// Set the 2D character controller's skin width.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_set_skin_width(
     entity: FfiEntity,
@@ -210,6 +215,7 @@ pub extern "C" fn acacia_character_controller2d_set_skin_width(
 }
 
 /// Set the 2D character controller's slope limit (radians).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_set_slope_limit(
     entity: FfiEntity,
@@ -267,6 +273,7 @@ pub extern "C" fn acacia_character_controller2d_set_slope_limit(
 }
 
 /// Set the 2D character controller's step height.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller2d_set_step_height(
     entity: FfiEntity,

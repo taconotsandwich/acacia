@@ -6,6 +6,7 @@ use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
 use super::{quat_from_ffi_checked, vec3_from_ffi_checked};
 
 /// Read the linear velocity of the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_velocity(
     entity: FfiEntity,
@@ -46,6 +47,7 @@ pub extern "C" fn acacia_rigidbody3d_get_velocity(
 }
 
 /// Set the linear velocity of the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set_velocity(
     entity: FfiEntity,
@@ -98,6 +100,7 @@ pub extern "C" fn acacia_rigidbody3d_set_velocity(
 }
 
 /// Read the angular velocity of the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(
     entity: FfiEntity,
@@ -138,6 +141,7 @@ pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(
 }
 
 /// Set the angular velocity of the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(
     entity: FfiEntity,
@@ -190,6 +194,7 @@ pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(
 }
 
 /// Move a kinematic rigidbody to a target position on the next physics step.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_move_position(
     entity: FfiEntity,
@@ -246,6 +251,7 @@ pub extern "C" fn acacia_rigidbody3d_move_position(
 }
 
 /// Rotate a kinematic rigidbody to a target rotation on the next physics step.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_move_rotation(
     entity: FfiEntity,

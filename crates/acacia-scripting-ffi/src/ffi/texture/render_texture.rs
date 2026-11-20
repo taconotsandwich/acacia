@@ -9,6 +9,7 @@ use acacia_scripting_core::report;
 use super::gpu_resources::RemovedTextureGpuResources;
 
 /// Create a new RenderTexture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_create(
     width: u32,
@@ -59,6 +60,7 @@ pub extern "C" fn acacia_render_texture_create(
 }
 
 /// Destroy a RenderTexture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
@@ -87,6 +89,7 @@ pub extern "C" fn acacia_render_texture_destroy(handle: u64) -> StatusCode {
 }
 
 /// Get the width of a RenderTexture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {
@@ -115,6 +118,7 @@ pub extern "C" fn acacia_render_texture_get_width(handle: u64, out: Out<'_, u32>
 }
 
 /// Get the height of a RenderTexture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {

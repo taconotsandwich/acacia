@@ -6,6 +6,7 @@ use acacia_scripting_core::abi;
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_parameter(
     id: u32,
@@ -24,6 +25,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_parameter(
     id: u32,
@@ -48,6 +50,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_parameter(
 /// # Safety
 /// `name` and `label` must each be null or point to readable bytes of their
 /// respective lengths.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
     id: u32,
@@ -73,6 +76,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_parameter_label(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_set_global_parameter(
     name: *const u8,
@@ -90,6 +94,7 @@ pub unsafe extern "C" fn acacia_audio_set_global_parameter(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_global_parameter(name: *const u8, len: i32) -> f32 {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,

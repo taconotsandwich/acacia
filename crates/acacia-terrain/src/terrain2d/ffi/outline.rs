@@ -9,6 +9,7 @@ use super::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 /// # Safety
 /// Inputs must be readable for `count` points; non-null output must hold
 /// twice `capacity` floats. Empty buffers may be null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_compute(
     points: *const FfiShapePoint,
@@ -55,6 +56,7 @@ pub unsafe extern "C" fn acacia_shape_outline_compute(
 
 /// # Safety
 /// `points` must hold `count` points; an empty list may be null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_evaluate(
     points: *const FfiShapePoint,
@@ -89,6 +91,7 @@ pub unsafe extern "C" fn acacia_shape_outline_evaluate(
 
 /// # Safety
 /// `points` must hold `count` points; an empty list may be null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     points: *const FfiShapePoint,
@@ -143,6 +146,7 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     StatusCode::Ok
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_shape_outline_split(
     start: In<'_, FfiShapePoint>,
@@ -189,6 +193,7 @@ pub extern "C" fn acacia_shape_outline_split(
 
 /// # Safety
 /// `xy` must be readable for twice `count` floats, or null for an empty outline.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_is_clockwise(xy: *const f32, count: i32) -> u8 {
     // SAFETY: C# passes `xy` readable for `count` (x, y) pairs; an empty

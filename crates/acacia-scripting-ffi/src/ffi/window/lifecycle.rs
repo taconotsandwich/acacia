@@ -73,11 +73,13 @@ fn descriptor_from_ffi(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_primary_id() -> u64 {
     PRIMARY_WINDOW_ID.0
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
     let id = WindowId(window_id);
@@ -91,6 +93,7 @@ pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_windows_count() -> i32 {
     match read_resource_optional::<Windows, _>(|windows| {
@@ -109,6 +112,7 @@ pub extern "C" fn acacia_windows_count() -> i32 {
 ///
 /// When non-null, `out_ids` must point to at least `out_len` writable `u64`
 /// values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
     // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
@@ -142,6 +146,7 @@ pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32)
 /// # Safety
 ///
 /// `title_ptr` points to `title_len` readable bytes, or `title_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_create(
     title_ptr: *const u8,

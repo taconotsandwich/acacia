@@ -123,6 +123,7 @@ pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput3D) ->
 /// agent types by id rather than authoring full type records.
 /// Number of tiles produced by `handle`. Returns -1 when the handle is
 /// invalid.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
     if handle == 0 {
@@ -139,6 +140,7 @@ pub extern "C" fn acacia_nav_bake_tiled_count(handle: u64) -> i32 {
 /// at iterator slot `index`. Returns `true` on success; `false` when the
 /// handle is invalid or `index` is out of range. Each out may be null, which
 /// skips that value.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_bake_tiled_get_tile(
     handle: u64,
@@ -174,6 +176,7 @@ pub extern "C" fn acacia_nav_bake_tiled_get_tile(
 ///
 /// `out_buf` points to `buf_cap` writable bytes, or is null to ask only for
 /// the byte count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
     handle: u64,
@@ -209,6 +212,7 @@ pub unsafe extern "C" fn acacia_nav_bake_tiled_copy_bytes(
 
 /// Release the iterator slab entry identified by `handle`. Returns `true`
 /// when an entry was removed; `false` for handle 0 / unknown ids.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_bake_tiled_destroy(handle: u64) -> bool {
     if handle == 0 {

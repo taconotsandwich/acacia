@@ -12,6 +12,7 @@ use acacia_scripting_core::{StatusCode, report};
 ///
 /// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_register_type(
     type_id: u64,

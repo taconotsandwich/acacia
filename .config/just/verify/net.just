@@ -11,26 +11,26 @@ net-native-script-sdk:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-rs --lib
 
 # Rust callback reservations and rollback
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.script-commands-native", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.script-commands-native", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-commands-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-core --no-default-features --features std --lib script_commands::
 
 # managed callback reservations and rollback
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.script-commands-managed", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.script-commands-managed", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-commands-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-core --features managed,dimension-2d,dimension-3d --lib script_commands::
 
 # release-mode managed script insertion and retirement
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.managed-storage-release", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.managed-storage-release", "timeout=600", "host=per-host", "kind=libtest")]
 net-managed-storage-release:
     env -u CARGO_BUILD_TARGET cargo test --locked --release -p acacia-scripting-core --features managed,dimension-2d,dimension-3d --lib managed_script_store::
 
 # shared fixed simulation time for both scripting hosts
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.script-clock", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.script-clock", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-clock:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-core --lib --features host-time,managed,dimension-2d,dimension-3d time::
 
@@ -89,20 +89,20 @@ net-native-transport:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-net --no-default-features --features native-script-replication,interest,dimension-2d,dimension-3d --test native_script_rpc transport::
 
 # script method dispatch and callback transactions
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.script-dispatch", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.script-dispatch", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-dispatch:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-core --lib --features managed,dimension-2d,dimension-3d managed_dispatch
 
 # transactional script RPC registration
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.script-rpc-registry", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.script-rpc-registry", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-rpc-registry:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-core --lib --features managed,dimension-2d,dimension-3d rpc_registry_tests
 
 # reachable script reference contracts
-[group("network-integration"), group("network-fast"), group("any")]
-[metadata("id=net.script-network-schema", "timeout=600", "host=any", "kind=libtest")]
+[group("network-integration"), group("network-fast"), group("host")]
+[metadata("id=net.script-network-schema", "timeout=600", "host=per-host", "kind=libtest")]
 net-script-network-schema:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-core --lib --features managed,dimension-2d,dimension-3d reference_table::
 

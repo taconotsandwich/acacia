@@ -88,6 +88,7 @@ fn change_tags(world: &mut World, entity: acacia_core::Entity, changes: Tags, op
 /// Replace, add, or remove registered tags. Names are separated by newlines.
 /// # Safety
 /// `ptr` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_change(
     entity: FfiEntity,
@@ -131,6 +132,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
 /// Read canonical tag names separated by newlines. i32::MIN indicates an error.
 /// # Safety
 /// `out` points to `capacity` writable bytes, or is null for a sizing request.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_get(
     entity: FfiEntity,
@@ -188,6 +190,7 @@ pub unsafe extern "C" fn acacia_node_tags_get(
 /// Evaluate an explicit exact/descendant Any/All/None query; -1 indicates an error.
 /// # Safety
 /// `ptr` points to `len` readable bytes, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_match(
     entity: FfiEntity,
@@ -258,6 +261,7 @@ fn scan(
 /// # Safety
 /// `ptr` points to `len` readable bytes, or `len` is 0. `out` points to
 /// `capacity` writable entity slots, or is null to count matches only.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_tags(
     ptr: *const u8,
@@ -309,6 +313,7 @@ pub unsafe extern "C" fn acacia_node_find_tags(
 /// `lengths` point to `count` readable values and `counts` to `count` writable
 /// slots. `out` points to `count * stride` writable entity slots, or that
 /// product is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_find_tags_batch(
     bytes: *const u8,

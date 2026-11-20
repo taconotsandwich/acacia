@@ -91,6 +91,7 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
 }
 
 /// Reads the entity's `Terrain3D` settings into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_settings(
     entity: FfiEntity,
@@ -126,6 +127,7 @@ pub extern "C" fn acacia_terrain_get_settings(
 
 /// Writes `settings` onto the entity's `Terrain3D`. Out-of-range values
 /// return [`StatusCode::InvalidArgument`] and change nothing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_set_settings(
     entity: FfiEntity,

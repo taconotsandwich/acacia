@@ -3,6 +3,7 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {
     match with_world_mut(
@@ -25,6 +26,7 @@ pub extern "C" fn acacia_physics_debug_set_enabled(enabled: u8) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics_debug_set_flags(flags: u32) -> StatusCode {
     match with_world_mut(

@@ -11,6 +11,7 @@ use super::helpers::{
     set_material_base_color,
 };
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_color(
     id_lo: u64,
@@ -56,6 +57,7 @@ pub extern "C" fn acacia_material_get_color(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_color(
     id_lo: u64,
@@ -85,6 +87,7 @@ pub extern "C" fn acacia_material_set_color(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_alpha_mode(
     id_lo: u64,
@@ -125,6 +128,7 @@ pub extern "C" fn acacia_material_get_alpha_mode(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_alpha_mode(
     id_lo: u64,
@@ -161,6 +165,7 @@ pub extern "C" fn acacia_material_set_alpha_mode(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
     let mat_id = material_id_from_halves(id_lo, id_hi);
@@ -168,6 +173,7 @@ pub extern "C" fn acacia_material_exists(id_lo: u64, id_hi: u64) -> u8 {
         .unwrap_or_default()
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_pipeline_kind(
     id_lo: u64,
@@ -199,6 +205,7 @@ pub extern "C" fn acacia_material_get_pipeline_kind(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_destroy(id_lo: u64, id_hi: u64) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);

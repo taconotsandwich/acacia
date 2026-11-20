@@ -22,6 +22,7 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
 /// Allocate a new `SpatialMap<u64>` with the given root bounds and
 /// subdivision configuration. Returns its handle, or `0` with the reason as
 /// the last error; dispose with [`acacia_collections_spatial_map_dispose`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_new(
     bounds: FfiAabb3D,
@@ -46,6 +47,7 @@ pub extern "C" fn acacia_collections_spatial_map_new(
 /// Free a `SpatialMap<u64>` previously returned by
 /// [`acacia_collections_spatial_map_new`]. A handle that is not live, `0`
 /// included, is a no-op.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
     MAPS.remove(map);
@@ -54,6 +56,7 @@ pub extern "C" fn acacia_collections_spatial_map_dispose(map: u64) {
 /// Insert `value` with bounding box `aabb` into the map. Writes the resulting
 /// stable handle to `out_handle`. Returns `true` on success, `false` when
 /// `map` is not live or `out_handle` is null.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_insert(
     map: u64,
@@ -80,6 +83,7 @@ pub extern "C" fn acacia_collections_spatial_map_insert(
 /// removed; writes the removed value to `out_value` when true. Returns `false`
 /// for stale element handles, a `map` that is not live, or a null
 /// `out_value`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_remove(
     map: u64,
@@ -104,6 +108,7 @@ pub extern "C" fn acacia_collections_spatial_map_remove(
 
 /// Update the AABB of an existing element. No-op for stale element handles
 /// or a `map` that is not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_update(
     map: u64,
@@ -118,6 +123,7 @@ pub extern "C" fn acacia_collections_spatial_map_update(
 }
 
 /// Remove all elements from the map. No-op when `map` is not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
     MAPS.with(map, SpatialMap::clear);
@@ -125,6 +131,7 @@ pub extern "C" fn acacia_collections_spatial_map_clear(map: u64) {
 
 /// Rebuild the map from its current live element set. Invalidates all
 /// outstanding element handles. No-op when `map` is not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
     MAPS.with(map, SpatialMap::rebuild);
@@ -132,6 +139,7 @@ pub extern "C" fn acacia_collections_spatial_map_rebuild(map: u64) {
 
 /// Number of elements currently stored in the map. Returns `0` when `map` is
 /// not live. Result is clamped to `i32::MAX` for absurdly large collections.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
     MAPS.with(map, |map| map.len().min(i32::MAX as usize) as i32)
@@ -147,6 +155,7 @@ pub extern "C" fn acacia_collections_spatial_map_len(map: u64) -> i32 {
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     map: u64,
@@ -183,6 +192,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     map: u64,

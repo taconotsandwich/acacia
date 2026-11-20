@@ -15,6 +15,7 @@ use super::{material_id_from_halves, optional_asset_id};
 /// # Safety
 ///
 /// `words` points to `word_count` readable `u32` values, or `word_count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_set_uniform(
     id_lo: u64,
@@ -73,6 +74,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
 /// # Safety
 ///
 /// `out_words` points to `word_count` writable `u32` slots, or `word_count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_project_material_get_uniform(
     id_lo: u64,
@@ -145,6 +147,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
 }
 
 /// An all-zero `asset_id` clears the texture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_project_material_set_texture(
     id_lo: u64,
@@ -190,6 +193,7 @@ pub extern "C" fn acacia_project_material_set_texture(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_project_material_get_texture(
     id_lo: u64,
@@ -251,6 +255,7 @@ pub extern "C" fn acacia_project_material_get_texture(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_project_material_clear_overrides(
     id_lo: u64,

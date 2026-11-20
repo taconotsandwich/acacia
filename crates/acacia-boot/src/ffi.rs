@@ -68,6 +68,7 @@ fn report_error(error: &impl fmt::Display) {
 /// `content_len` readable bytes, and a non-null `seed_ptr` must name 16
 /// readable bytes. Both ranges must stay valid and unmodified for the whole
 /// call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_host_init(
     content_ptr: *const u8,
@@ -107,6 +108,7 @@ pub unsafe extern "C" fn acacia_host_init(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_tick(delta_ns: u64) -> i32 {
     let mut host = HOST.lock();
@@ -123,6 +125,7 @@ pub extern "C" fn acacia_host_tick(delta_ns: u64) -> i32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_shutdown() -> i32 {
     let Some(host) = HOST.lock().take() else {
@@ -137,6 +140,7 @@ pub extern "C" fn acacia_host_shutdown() -> i32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_exit_code() -> i32 {
     let host = HOST.lock();

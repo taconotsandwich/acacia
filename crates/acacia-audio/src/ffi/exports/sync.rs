@@ -6,6 +6,7 @@ use acacia_scripting_core::abi::{self, Out};
 
 /// Registers a game object and writes its id to `out`. Fails once the owner
 /// budget is reached. A null `out` is refused without registering one.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_register_owner(out: Out<'_, u64>) -> StatusCode {
     let out = match value::output(out) {
@@ -15,21 +16,25 @@ pub extern "C" fn acacia_audio_sync_register_owner(out: Out<'_, u64>) -> StatusC
     value::write(out, change(|events| Ok(events.register_audio_owner()?.0)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_release_owner(owner: u64) -> StatusCode {
     mutate(|events| events.release_audio_owner(AudioOwnerId(owner)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_owner_live(owner: u64) -> bool {
     read(|events| Ok(events.audio_owner_live(AudioOwnerId(owner)))).unwrap_or(false)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_set_owner_budget(budget: u32) -> StatusCode {
     mutate(|events| events.set_audio_owner_budget(budget as usize))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_set_event_owner(event: u32, owner: u64) -> StatusCode {
     mutate(|events| events.set_audio_owner(AudioEventId(event), AudioOwnerId(owner)))
@@ -37,6 +42,7 @@ pub extern "C" fn acacia_audio_sync_set_event_owner(event: u32, owner: u64) -> S
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_set_owner_parameter(
     owner: u64,
@@ -55,6 +61,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_owner_parameter(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(
     owner: u64,
@@ -77,6 +84,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(
     owner: u64,
@@ -96,6 +104,7 @@ pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(
 ///
 /// # Safety
 /// `document` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_register_state_group(
     document: *const u8,
@@ -116,6 +125,7 @@ pub unsafe extern "C" fn acacia_audio_sync_register_state_group(
 
 /// # Safety
 /// `group` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_unregister_state_group(
     group: *const u8,
@@ -133,6 +143,7 @@ pub unsafe extern "C" fn acacia_audio_sync_unregister_state_group(
 /// # Safety
 /// `group` and `state` must each be null or point to `group_len` and
 /// `state_len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_set_state(
     group: *const u8,
@@ -160,6 +171,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_state(
 /// # Safety
 /// `group` must be null or point to `len` readable bytes. `out` must be null or
 /// point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_state(
     group: *const u8,
@@ -190,6 +202,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_state(
 /// # Safety
 /// `group` must be null or point to `len` readable bytes. `out` must be null or
 /// point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
     group: *const u8,
@@ -219,6 +232,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
 ///
 /// # Safety
 /// `document` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(
     document: *const u8,
@@ -239,6 +253,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(
     index: u32,
@@ -259,6 +274,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_bus_meter_error(
     index: u32,

@@ -9,6 +9,7 @@ use super::TweenCompletedFfi;
 /// Register a completion callback by opaque id. The id is stored in the
 /// `CompletionTable` and surfaced on the [`CompletionQueueFfi`] when the tween
 /// finishes naturally or via [`acacia_tween_complete`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_set_on_complete(
     index: u32,
@@ -66,6 +67,7 @@ pub extern "C" fn acacia_tween_set_on_complete(
 ///
 /// Unless `buffer_capacity` is zero, `out_buffer` must point to
 /// `buffer_capacity` writable entries.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_drain_completions(
     out_buffer: *mut TweenCompletedFfi,

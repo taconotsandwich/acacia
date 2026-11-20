@@ -12,6 +12,7 @@ use crate::{AudioState, VoiceId};
 ///
 /// A non-null `matrix` has gains that are null or point to `gain_count`
 /// readable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_set_mix_matrix(
     voice: u32,
@@ -27,6 +28,7 @@ pub unsafe extern "C" fn acacia_audio_voice_set_mix_matrix(
 }
 
 /// Read the channel counts of a voice's mix matrix, if it has one.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_mix_matrix_info(
     voice: u32,
@@ -71,6 +73,7 @@ pub extern "C" fn acacia_audio_voice_get_mix_matrix_info(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_get_mix_matrix_gains(
     voice: u32,

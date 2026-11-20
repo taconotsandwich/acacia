@@ -14,6 +14,7 @@ use acacia_scripting_core::{FfiEntity, FfiNodeSpawnOptions, StatusCode, report};
 use acacia_node::script_spawn::{enqueue_node_asset, loaded_node_asset};
 /// Load a node asset by stable asset id. Returns a non-zero node asset handle
 /// on success, or 0 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: IdIn<'_>) -> u64 {
     let bytes = match required(asset_id_ptr) {
@@ -43,6 +44,7 @@ pub extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: IdIn<'_>) -> u64 {
 }
 
 /// Unload a node asset handle previously returned by `acacia_node_asset_load_ref`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
     if handle == 0 {
@@ -59,6 +61,7 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 /// Get the single reusable-node-asset root dimension.
 ///
 /// Writes the native `NodeDimension` wire code to `out_dimension`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_root_dimension(
     handle: u64,
@@ -90,6 +93,7 @@ pub extern "C" fn acacia_node_asset_root_dimension(
 /// A reserved root is pending until that flush: writes to it queue behind the
 /// spawn, reads see it unspawned, and `acacia_node_get_id` and
 /// `acacia_node_clone` (as source or parent) return `NotReady`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_instantiate(
     handle: u64,

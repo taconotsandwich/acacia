@@ -31,6 +31,7 @@ fn invalid_argument(message: &str) -> StatusCode {
 /// `montage_handle` is the asset handle (u64) for the Montage asset. The
 /// handle written to `out` is valid at once, for a deferred call too. A refused
 /// request still gets a handle, whose result reads `Rejected`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_play_montage(
     entity: FfiEntity,
@@ -69,6 +70,7 @@ pub extern "C" fn acacia_animator3d_play_montage(
 
 /// Play a montage on the entity's Animator3D under the interruption policy
 /// authored on it. Everything else matches `acacia_animator3d_play_montage`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_play_montage_authored(
     entity: FfiEntity,
@@ -132,6 +134,7 @@ fn play_montage(
 ///
 /// `slot_ptr` points to `slot_len` readable bytes, or `slot_len` is 0. Writes
 /// 0 or 1 to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     entity: FfiEntity,
@@ -160,6 +163,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
 /// # Safety
 ///
 /// `section_ptr` points to `section_len` readable bytes, or `section_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     entity: FfiEntity,

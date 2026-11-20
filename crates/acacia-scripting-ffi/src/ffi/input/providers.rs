@@ -39,6 +39,7 @@ pub(crate) fn has_open_provider_contexts(world: &acacia_ecs::world::World) -> bo
 /// Opens a provider context. A `panel` callback opens the binding panel for a
 /// user of this context; it is called only while the context is open and
 /// outside world borrows.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_create(
     resolution: u8,
@@ -77,6 +78,7 @@ pub extern "C" fn acacia_input_provider_create(
     .unwrap_or(0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
     write_world(|world| {
@@ -108,6 +110,7 @@ pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
 ///
 /// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_add_device(
     context: u64,
@@ -197,6 +200,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32) -> StatusCode {
     write_world(|world| {
@@ -221,6 +225,7 @@ pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32)
     .unwrap_or(StatusCode::InternalError)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_take_rumble(
     context: u64,
@@ -241,6 +246,7 @@ pub extern "C" fn acacia_input_provider_take_rumble(
     1
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
     acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {

@@ -108,6 +108,7 @@ fn ffi_from_pending_camera(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3D>) -> StatusCode {
     if out.is_null() {
@@ -146,6 +147,7 @@ pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3D>) -> StatusCode {
     let ffi_cam = match required(data) {
@@ -189,6 +191,7 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCode {
     if out.is_null() {
@@ -216,6 +219,7 @@ pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCod
 /// Read the EV100 the camera renders at this frame: in its own exposure mode,
 /// else in the project's default one, with the zones it is in blended in, as
 /// rendering resolves it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_exposure_ev100(
     entity: FfiEntity,
@@ -255,6 +259,7 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(
 ///
 /// Returns `u32::MAX` (all layers visible) as default if no Camera3D component
 /// is found or no world is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
     let e = acacia_core::Entity::from(entity);
@@ -263,6 +268,7 @@ pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
 }
 
 /// Set the camera's culling mask bitmask.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {

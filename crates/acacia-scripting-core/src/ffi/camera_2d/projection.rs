@@ -85,6 +85,7 @@ fn adapt<T>(
 }
 
 /// Convert a screen-space pixel point into world-space.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_screen_to_world(
     entity: FfiEntity,
@@ -102,6 +103,7 @@ pub extern "C" fn acacia_camera2d_screen_to_world(
 }
 
 /// Convert a world-space point into screen-space pixels.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_world_to_screen(
     entity: FfiEntity,
@@ -119,6 +121,7 @@ pub extern "C" fn acacia_camera2d_world_to_screen(
 }
 
 /// Calculate a zoom that fits a positive world-space extent into the camera viewport.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_fit_zoom(
     entity: FfiEntity,

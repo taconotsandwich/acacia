@@ -85,6 +85,7 @@ fn playback(value: ConcurrencyPlayback) -> (u8, u32) {
 }
 
 /// Writes decision `index` of the last notice batch to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_concurrency_decision_get(
     index: u32,
@@ -113,6 +114,7 @@ pub extern "C" fn acacia_audio_concurrency_decision_get(
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_concurrency_decision_get_name(
     index: u32,
@@ -130,6 +132,7 @@ pub unsafe extern "C" fn acacia_audio_concurrency_decision_get_name(
 
 /// Writes the concurrency rejection, stealing and dropped-notice counters to
 /// `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_concurrency_get_diagnostics(
     out: Out<'_, FfiAudioConcurrencyDiagnostics>,

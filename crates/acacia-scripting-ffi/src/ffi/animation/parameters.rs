@@ -15,6 +15,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_float(
     entity: FfiEntity,
@@ -55,6 +56,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_bool(
     entity: FfiEntity,
@@ -95,6 +97,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_int(
     entity: FfiEntity,
@@ -135,6 +138,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_trigger(
     entity: FfiEntity,
@@ -173,6 +177,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_vec3(
     entity: FfiEntity,
@@ -222,6 +227,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_float(
     entity: FfiEntity,
@@ -258,6 +264,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
 /// # Safety
 ///
 /// `name_ptr` must point to `name_len` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
     entity: FfiEntity,
@@ -313,6 +320,7 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0. Writes
 /// 0 or 1 to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_bool(
     entity: FfiEntity,
@@ -345,6 +353,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_int(
     entity: FfiEntity,
@@ -377,6 +386,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_vec3(
     entity: FfiEntity,

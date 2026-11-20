@@ -22,6 +22,7 @@ fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<OverlapHit3D>) ->
 ///
 /// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
 /// writable `FfiEntity` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     center: FfiVec3,
@@ -79,6 +80,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
 ///
 /// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
 /// writable `FfiEntity` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_box(
     center: FfiVec3,
@@ -142,6 +144,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
 ///
 /// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
 /// writable `FfiEntity` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     point_a: FfiVec3,
@@ -202,6 +205,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
 ///
 /// Unless `buf_len` is zero or negative, `out_buf` must point to `buf_len`
 /// writable `FfiEntity` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_physics_point_inside(
     point: FfiVec3,

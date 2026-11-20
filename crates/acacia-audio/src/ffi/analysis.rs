@@ -46,6 +46,7 @@ fn disabled() -> StatusCode {
 /// `window` is Rectangular 0, Hann 1, Hamming 2, Blackman 3, Triangle 4 or
 /// BlackmanHarris 5. A `hop_size` of 0 takes half the window; `max_hz` -1
 /// selects Nyquist. The selected range must contain an FFT bin center.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_spectrum(
     bus: u32,
@@ -77,6 +78,7 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
     #[cfg(feature = "analysis")]
@@ -90,6 +92,7 @@ pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
     #[cfg(feature = "analysis")]
@@ -115,6 +118,7 @@ pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
 /// `magnitudes` must be null or point to at least `capacity` writable `f32`
 /// values. `phases` may be null to skip phase output, otherwise writable for
 /// `capacity` floats and disjoint from all other output buffers.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
     bus: u32,
@@ -182,21 +186,25 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_loudness(bus: u32) -> StatusCode {
     mixer::mutate(|mixer| mixer.start_loudness(BusId(bus)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_loudness(bus: u32) -> StatusCode {
     mixer::mutate(|mixer| mixer.stop_loudness(BusId(bus)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
     mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
     mixer::read(|mixer| mixer.reset_loudness(BusId(bus)))
@@ -206,6 +214,7 @@ pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
 
 /// Returns 1 with the newest reading of the bus written to `out`, 0 while
 /// no tap runs or none has completed a block, and -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_loudness(
     bus: u32,
@@ -223,6 +232,7 @@ pub extern "C" fn acacia_audio_mixer_get_loudness(
 /// # Safety
 /// `counts` must be null or point to at least `capacity` writable `u64`
 /// values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
     bus: u32,

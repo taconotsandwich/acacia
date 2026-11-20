@@ -34,6 +34,7 @@ use glam::UVec2;
 /// `splats_ptr` must point to `splats_len` readable `u8`s (or be null
 /// when `splats_len == 0`). `holes_ptr` must point to `holes_len`
 /// readable `bool`s (or be null when `holes_len == 0`).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_create_tile(
@@ -72,6 +73,7 @@ pub unsafe extern "C" fn acacia_terrain_create_tile(
 /// # Safety
 ///
 /// See [`acacia_terrain_create_tile`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_update_tile(

@@ -5,6 +5,7 @@ use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
 /// Read whether the character is grounded.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_get_is_grounded(
     entity: FfiEntity,
@@ -39,6 +40,7 @@ pub extern "C" fn acacia_character_controller3d_get_is_grounded(
 }
 
 /// Read the ground normal of the character.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_get_ground_normal(
     entity: FfiEntity,
@@ -73,6 +75,7 @@ pub extern "C" fn acacia_character_controller3d_get_ground_normal(
 }
 
 /// Read the velocity of the character (displacement from last frame).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_character_controller3d_get_velocity(
     entity: FfiEntity,

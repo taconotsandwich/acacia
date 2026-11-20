@@ -37,6 +37,7 @@ impl From<FfiVolumetricFog> for VolumetricFog {
 }
 
 /// Read the entity's fog medium.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_fog_get(
     entity: FfiEntity,
@@ -46,6 +47,7 @@ pub extern "C" fn acacia_environment_fog_get(
 }
 
 /// Validate and atomically replace the entity's fog medium.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_fog_set(
     entity: FfiEntity,

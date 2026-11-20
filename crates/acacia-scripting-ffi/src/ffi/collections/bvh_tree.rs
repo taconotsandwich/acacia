@@ -27,6 +27,7 @@ fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
 ///
 /// `aabbs` is null or points to `count` readable `FfiAabb3D` values, and
 /// `values` is null or points to `count` readable `u64` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
     aabbs: *const FfiAabb3D,
@@ -62,6 +63,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
 /// Free a `BvhTree<u64>` previously returned by
 /// [`acacia_collections_bvh_tree_build`]. A handle that is not live, `0`
 /// included, is a no-op.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
     TREES.remove(tree);
@@ -69,6 +71,7 @@ pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
 
 /// Number of elements currently stored in the BVH. Returns `0` when `tree` is
 /// not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
     TREES
@@ -79,6 +82,7 @@ pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
 /// Insert an element. Writes the stable handle to `out_handle` and returns
 /// `true` on success, `false` when `tree` is not live. Triggers a BVH
 /// rebuild.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_insert(
     tree: u64,
@@ -105,6 +109,7 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
 /// Remove the element identified by `handle`. Returns `true` if an element
 /// was removed; writes the removed value to `out_value` when true. Returns
 /// `false` when `tree` is not live. Triggers a BVH rebuild.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_remove(
     tree: u64,
@@ -130,6 +135,7 @@ pub extern "C" fn acacia_collections_bvh_tree_remove(
 
 /// Update the AABB of an existing element. No-op for stale element handles
 /// or a `tree` that is not live. Triggers a BVH rebuild.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_update(
     tree: u64,
@@ -144,6 +150,7 @@ pub extern "C" fn acacia_collections_bvh_tree_update(
 }
 
 /// Remove all elements from the BVH. No-op when `tree` is not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
     TREES.with(tree, BvhTree::clear);
@@ -151,6 +158,7 @@ pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
 
 /// Rebuild the BVH from its current live element set. No-op when `tree` is
 /// not live.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
     TREES.with(tree, BvhTree::rebuild);
@@ -165,6 +173,7 @@ pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable `u64` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
     tree: u64,
@@ -202,6 +211,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
 /// # Safety
 ///
 /// `out_buf` is null or points to `buf_len` writable `FfiRayHit` slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
     tree: u64,

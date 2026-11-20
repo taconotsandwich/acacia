@@ -67,6 +67,7 @@ pub fn peek_last_error() -> String {
 /// `buf` must point to a writable buffer of at least `buf_len` bytes, or be
 /// null (in which case only the required size is returned).
 #[cfg(feature = "managed")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
@@ -86,6 +87,7 @@ pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i3
 
 /// Clear the thread-local error message.
 #[cfg(feature = "managed")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_clear_error() {
     with_last_error(|e| {

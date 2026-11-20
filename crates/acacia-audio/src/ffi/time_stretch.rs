@@ -10,6 +10,7 @@ use crate::{AudioState, TimeStretchOptions, TimeStretchQuality, VoiceId};
 #[path = "../tests/ffi_time_stretch.rs"]
 mod tests;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_time_stretch(
     voice_id: u32,
@@ -29,6 +30,7 @@ pub extern "C" fn acacia_audio_voice_set_time_stretch(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_time_stretch(
     voice_id: u32,
@@ -58,11 +60,13 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_tempo(voice_id: u32, tempo: f32) -> StatusCode {
     with_audio_state_mut(|state| state.set_tempo(VoiceId(voice_id), tempo))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_transpose_semitones(
     voice_id: u32,
@@ -71,6 +75,7 @@ pub extern "C" fn acacia_audio_voice_set_transpose_semitones(
     with_audio_state_mut(|state| state.set_transpose_semitones(VoiceId(voice_id), semitones))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_time_stretch_lookahead(
     voice_id: u32,

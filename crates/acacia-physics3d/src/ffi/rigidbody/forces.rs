@@ -6,6 +6,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use super::vec3_from_ffi_checked;
 
 /// Apply a continuous force to the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_force(
     entity: FfiEntity,
@@ -58,6 +59,7 @@ pub extern "C" fn acacia_rigidbody3d_add_force(
 }
 
 /// Apply an instant impulse to the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_impulse(
     entity: FfiEntity,
@@ -110,6 +112,7 @@ pub extern "C" fn acacia_rigidbody3d_add_impulse(
 }
 
 /// Apply a continuous torque to the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_torque(
     entity: FfiEntity,
@@ -162,6 +165,7 @@ pub extern "C" fn acacia_rigidbody3d_add_torque(
 }
 
 /// Apply an instant torque impulse to the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_torque_impulse(
     entity: FfiEntity,
@@ -214,6 +218,7 @@ pub extern "C" fn acacia_rigidbody3d_add_torque_impulse(
 }
 
 /// Apply a continuous force at a world-space point on the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_force_at_point(
     entity: FfiEntity,
@@ -276,6 +281,7 @@ pub extern "C" fn acacia_rigidbody3d_add_force_at_point(
 }
 
 /// Apply an instant impulse at a world-space point on the rigidbody.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_add_impulse_at_point(
     entity: FfiEntity,

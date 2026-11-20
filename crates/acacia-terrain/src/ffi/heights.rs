@@ -24,6 +24,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 /// # Safety
 ///
 /// `heights_ptr` must point to `region_w * region_h` readable `f32`s.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_write_heights(
@@ -113,6 +114,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
 ///
 /// `out_heights_ptr` must point to `region_w * region_h` writable
 /// `f32`s.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_terrain_read_heights(

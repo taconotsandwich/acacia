@@ -10,6 +10,7 @@ use super::registry;
 /// iterator handle (poll with the existing `acacia_nav_bake_tiled_count` /
 /// `_get_tile` / `_copy_bytes` exports) on success; 0 on error
 /// (last-error is set).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_builder_bake_tiled(
     handle: u64,

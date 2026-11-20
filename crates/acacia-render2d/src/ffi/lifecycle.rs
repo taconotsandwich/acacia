@@ -13,6 +13,7 @@ use crate::SpriteRenderer;
 /// Add a sprite renderer to a live entity. Deferred creation is immediately visible to this script.
 ///
 /// `asset_id_ptr` holds the UUID bytes in RFC 4122 order.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_add(
     entity: FfiEntity,
@@ -47,6 +48,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_add(
 }
 
 /// Remove only the sprite renderer. Deferred removal is immediately visible to this script.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render2d_sprite_renderer_remove(entity: FfiEntity) -> StatusCode {
     if let Err(status) = read_sprite_renderer(entity) {

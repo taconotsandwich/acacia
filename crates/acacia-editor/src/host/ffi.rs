@@ -37,6 +37,7 @@ impl AcaciaEditorHostBuffer {
 /// The response bytes handed out and not yet freed, by buffer id.
 static RESPONSES: Mutex<HandleTable<Box<[u8]>>> = Mutex::new(HandleTable::new());
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
     Box::into_raw(Box::new(AcaciaEditorHostHandle {
@@ -52,6 +53,7 @@ pub extern "C" fn acacia_editor_host_create() -> *mut AcaciaEditorHostHandle {
 /// `host` must be a pointer returned by `acacia_editor_host_create` that has
 /// not already been destroyed. Passing null is a no-op; any other invalid
 /// pointer is undefined behaviour. The pointer is dangling after this call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostHandle) {
     if host.is_null() {
@@ -71,6 +73,7 @@ pub unsafe extern "C" fn acacia_editor_host_destroy(host: *mut AcaciaEditorHostH
 /// `host` must be a live pointer from `acacia_editor_host_create`. When
 /// `request_len` is non-zero, `request_ptr` must point to at least
 /// `request_len` readable, initialized bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
     host: *mut AcaciaEditorHostHandle,
@@ -119,6 +122,7 @@ pub unsafe extern "C" fn acacia_editor_host_dispatch_json(
 /// Release the response bytes behind `id`, a buffer id from
 /// `acacia_editor_host_dispatch_json`. The buffer's `ptr` dangles afterwards.
 /// An id that is not live, `0` or one already freed included, is a no-op.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_editor_host_free_buffer(id: u64) {
     let freed = RESPONSES

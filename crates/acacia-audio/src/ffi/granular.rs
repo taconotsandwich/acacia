@@ -192,6 +192,7 @@ unsafe fn play(
 /// `gain_count` readable floats.
 /// `curve_ptr` points to `curve_len` readable attenuation points, or
 /// `curve_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_granular(
@@ -232,6 +233,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
 /// # Safety
 ///
 /// The contract of [`acacia_audio_play_granular`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_granular_at(
@@ -311,6 +313,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular_at(
 /// # Safety
 ///
 /// The contract of [`acacia_audio_play_granular`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn acacia_audio_play_granular_attached(
@@ -378,6 +381,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular_attached(
 }
 
 /// Replace a granular voice's configuration; future grains use it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_granular(
     voice: u32,
@@ -402,6 +406,7 @@ fn read<T>(f: impl FnOnce(&AudioState) -> Result<T, crate::AudioError>) -> Resul
 }
 
 /// Writes the last accepted grain configuration to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_granular(
     voice: u32,
@@ -413,6 +418,7 @@ pub extern "C" fn acacia_audio_voice_get_granular(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_granular(
     voice: u32,
@@ -426,6 +432,7 @@ pub extern "C" fn acacia_audio_voice_seek_granular(
 
 /// Writes the source playhead and grain pool state from the last render
 /// block to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_granular_status(
     voice: u32,

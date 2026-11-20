@@ -2,6 +2,7 @@ use super::user_access::write_user;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_rumble(
     user_index: i32,
@@ -25,6 +26,7 @@ pub extern "C" fn acacia_input_user_rumble(
     .unwrap_or_else(|status| status)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_user_stop_rumble(user_index: i32) -> StatusCode {
     write_user(user_index, |input, user| match input.stop_rumble(user) {

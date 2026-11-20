@@ -102,6 +102,7 @@ fn device<T>(
 ///
 /// # Safety
 /// A non-null `out` must hold `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_device_text(
     id: u64,
@@ -125,6 +126,7 @@ pub unsafe extern "C" fn acacia_audio_midi_device_text(
 }
 
 /// Close the port while retaining status and already buffered input messages.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_device_close(id: u64) -> StatusCode {
     device(id, |device| {
@@ -139,6 +141,7 @@ pub extern "C" fn acacia_audio_midi_device_close(id: u64) -> StatusCode {
 }
 
 /// Release a connection. Dropping its owning world also releases it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_device_release(id: u64) -> StatusCode {
     // Drop outside the world/resource borrow; native output joins its worker.

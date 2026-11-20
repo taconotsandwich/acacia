@@ -34,6 +34,7 @@ fn with_animator_if_present(entity: FfiEntity, f: impl FnOnce(&mut Animator3D)) 
 /// End a playback: its result reads `Cancelled` from now on. `stop` 0 fades it
 /// out by its own blend, 1 removes its pose at once; 1 also ends a fade that is
 /// already running. A playback that has already ended keeps its result.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_stop_playback(
     entity: FfiEntity,
@@ -59,6 +60,7 @@ pub extern "C" fn acacia_animator3d_stop_playback(
 /// Read a playback's result and remaining pose contribution. A target that is
 /// gone reads `TargetLost`, and a handle with nothing behind it reads `Unknown`;
 /// neither is an error, so a waiter never has to tell them apart by status.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_query_playback(
     entity: FfiEntity,
@@ -96,6 +98,7 @@ pub extern "C" fn acacia_animator3d_query_playback(
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
 /// still running keeps playing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback(
     entity: FfiEntity,
@@ -114,6 +117,7 @@ pub extern "C" fn acacia_animator3d_release_playback(
 
 /// An owner has exited: stop its active playbacks the way each was started,
 /// reclaim its results and withdraw its parameter overrides.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback_owner(
     entity: FfiEntity,
@@ -160,6 +164,7 @@ fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: ParameterValue) -
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_owned_float(
     entity: FfiEntity,
@@ -181,6 +186,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_float(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_owned_bool(
     entity: FfiEntity,
@@ -202,6 +208,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_bool(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_owned_int(
     entity: FfiEntity,
@@ -223,6 +230,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_int(
 /// # Safety
 ///
 /// `name_ptr` points to `name_len` readable bytes, or `name_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_owned_vec3(
     entity: FfiEntity,

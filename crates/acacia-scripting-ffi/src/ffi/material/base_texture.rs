@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_tiling(
     id_lo: u64,
@@ -35,6 +36,7 @@ pub extern "C" fn acacia_material_get_tiling(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_tiling(id_lo: u64, id_hi: u64, x: f32, y: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
@@ -57,6 +59,7 @@ pub extern "C" fn acacia_material_set_tiling(id_lo: u64, id_hi: u64, x: f32, y: 
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_offset(
     id_lo: u64,
@@ -92,6 +95,7 @@ pub extern "C" fn acacia_material_get_offset(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_offset(id_lo: u64, id_hi: u64, x: f32, y: f32) -> StatusCode {
     let mat_id = material_id_from_halves(id_lo, id_hi);
@@ -114,6 +118,7 @@ pub extern "C" fn acacia_material_set_offset(id_lo: u64, id_hi: u64, x: f32, y: 
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_get_base_runtime_texture(
     id_lo: u64,
@@ -146,6 +151,7 @@ pub extern "C" fn acacia_material_get_base_runtime_texture(
 }
 
 /// Passing zero clears the runtime texture.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_base_runtime_texture(
     id_lo: u64,

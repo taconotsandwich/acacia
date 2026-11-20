@@ -6,6 +6,7 @@ use acacia_scripting_core::FfiMidiOutputStatus;
 ///
 /// # Safety
 /// `port` must hold `length` readable UTF-8 bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_output_open(
     port: *const u8,
@@ -51,6 +52,7 @@ fn output<T>(
 
 /// Writes the output's status to `out` and retains the same sample's error
 /// for midi_device_text field 2.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_status(
     id: u64,
@@ -80,6 +82,7 @@ pub extern "C" fn acacia_audio_midi_output_status(
 ///
 /// # Safety
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_output_schedule(
     id: u64,
@@ -113,6 +116,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_schedule(
 ///
 /// # Safety
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_output_send(
     id: u64,
@@ -138,6 +142,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_send(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_cancel(id: u64, schedule: u64) -> u8 {
     output(id, |output| {
@@ -146,6 +151,7 @@ pub extern "C" fn acacia_audio_midi_output_cancel(id: u64, schedule: u64) -> u8 
     .unwrap_or(super::super::super::FFI_ERROR_BOOL)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_clear(id: u64) -> i32 {
     output(id, |output| Ok(output.clear() as i32)).unwrap_or(-1)

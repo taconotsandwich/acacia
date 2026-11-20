@@ -4,6 +4,7 @@ use acacia_scripting_core::abi::{Out, query_out_slice};
 use acacia_scripting_core::{FfiActionPhase, FfiBool, FfiIntentEntry, report};
 use std::mem::MaybeUninit;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> FfiActionPhase {
     let Some(action_id) = action_id_from_ffi(action_id) else {
@@ -33,6 +34,7 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
     .unwrap_or(FfiActionPhase::WAITING)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed_within(
     user_index: i32,
@@ -51,6 +53,7 @@ pub extern "C" fn acacia_input_was_performed_within(
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released_within(
     user_index: i32,
@@ -69,6 +72,7 @@ pub extern "C" fn acacia_input_was_released_within(
     .unwrap_or(FfiBool::FALSE)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -> f64 {
     let Some(action_id) = action_id_from_ffi(action_id) else {
@@ -80,6 +84,7 @@ pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -
     .unwrap_or(0.0)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_press_count(
     user_index: i32,
@@ -102,6 +107,7 @@ pub extern "C" fn acacia_input_press_count(
 /// A negative `out_capacity`, or a misaligned `out_ptr` with a nonzero
 /// `out_capacity`, is refused with the last error set; a null `out_ptr` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history(
     user_index: i32,
@@ -140,6 +146,7 @@ pub unsafe extern "C" fn acacia_input_read_history(
 /// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
 /// with a nonzero `out_capacity`, is refused with the last error set; a null
 /// `out_ptr` or `payload_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     user_index: i32,
@@ -187,6 +194,7 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
 /// A negative `out_capacity` or `payload_capacity`, or a misaligned `out_ptr`
 /// with a nonzero `out_capacity`, is refused with the last error set; a null
 /// `out_ptr` or `payload_ptr` is a size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     user_index: i32,

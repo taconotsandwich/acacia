@@ -10,6 +10,7 @@ fn snapshot(asset: u64) -> Result<Arc<SnapshotData>, StatusCode> {
         .ok_or_else(|| value::invalid("asset is not a loaded AudioSnapshotAsset"))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_register(asset: u64) -> StatusCode {
     let snapshot = match snapshot(asset) {
@@ -21,6 +22,7 @@ pub extern "C" fn acacia_audio_snapshot_register(asset: u64) -> StatusCode {
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_activate(
     name: *const u8,
@@ -41,6 +43,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
     name: *const u8,
@@ -61,6 +64,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i32) -> u8 {
     // SAFETY: the caller passes `name` as null or readable for `len` bytes,
@@ -74,6 +78,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i
 
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_get_name(
     asset: u64,
@@ -90,6 +95,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_get_name(
         .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_get_fade_in(asset: u64) -> f32 {
     snapshot(asset)
@@ -97,6 +103,7 @@ pub extern "C" fn acacia_audio_snapshot_get_fade_in(asset: u64) -> f32 {
         .unwrap_or(f32::NAN)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_get_fade_out(asset: u64) -> f32 {
     snapshot(asset)

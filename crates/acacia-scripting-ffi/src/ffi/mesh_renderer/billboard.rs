@@ -80,6 +80,7 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_get(
     entity: FfiEntity,
@@ -121,6 +122,7 @@ pub extern "C" fn acacia_billboard_renderer_get(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_set(
     entity: FfiEntity,

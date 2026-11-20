@@ -33,6 +33,7 @@ use acacia_scripting_core::{FfiEntity, ManagedScriptStore, StatusCode};
 /// `out_count` must be null or point to a writable `i32`. `out_handles` must be
 /// null, or point to at least `capacity` writable `u64` slots. Nothing is
 /// retained past the call.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_collect_handles(
     entity: FfiEntity,

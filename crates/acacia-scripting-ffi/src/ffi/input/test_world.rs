@@ -15,6 +15,7 @@ use acacia_scripting_core::{FfiActionPhase, StatusCode, report};
 ///
 /// For the managed test suite, which has no engine world of its own; pair
 /// every install with [`acacia_input_test_world_uninstall`].
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
     let mut world = Box::new(World::new());
@@ -30,6 +31,7 @@ pub extern "C" fn acacia_input_test_world_install() -> u64 {
 /// Unbinds the script world [`acacia_input_test_world_install`] returned
 /// `handle` for and frees it. Returns 0 when `handle` is not that world's
 /// handle or the world could not be unbound.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
     u8::from(uninstall_owned_world(handle))
@@ -39,6 +41,7 @@ pub extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
 /// id) enters `phase` for the user at `user_index`, and polls it, so the next
 /// event drain of that user reports it. Started and Performed leave the
 /// action actuated for that frame.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_inject_button(
     user_index: i32,
@@ -114,6 +117,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
 ///
 /// A negative `name_len`, or a null `name_ptr` with a nonzero `name_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
     name_ptr: *const u8,
@@ -141,6 +145,7 @@ pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(
 
 /// Advances the test world one input frame with no new input, so the changes
 /// made this frame become drainable.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
     write_resource::<InputResource, _>(|input| {
@@ -162,6 +167,7 @@ pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
 ///
 /// A negative `json_len`, or a null `json_ptr` with a nonzero `json_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_load_actions(
     json_ptr: *const u8,
@@ -206,6 +212,7 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(
 ///
 /// A negative `names_len`, or a null `names_ptr` with a nonzero `names_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
     names_ptr: *const u8,
@@ -231,6 +238,7 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(
 /// Enters the test world's next fixed step: its fixed clock's tick advances
 /// by one, as the scheduler's does before each fixed iteration. Input is not
 /// polled, so the step sees only the frames already resolved.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
     write_resource::<acacia_ecs::FixedTimestep, _>(|fixed| {
@@ -254,6 +262,7 @@ pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
 ///
 /// A negative `text_len`, or a null `text_ptr` with a nonzero `text_len`, is
 /// refused with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_text(
     kind: i32,

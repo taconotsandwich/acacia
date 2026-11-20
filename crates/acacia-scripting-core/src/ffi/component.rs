@@ -11,6 +11,7 @@ use crate::types::{FfiBool, FfiComponentTypeId, FfiEntity};
 ///
 /// Returns `FfiBool::FALSE` if the entity is dead, the component is absent,
 /// or no World pointer is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_has_component(
     entity: FfiEntity,
@@ -44,6 +45,7 @@ pub extern "C" fn acacia_entity_has_component(
 /// had its ownership relinquished, and it must not alias another owned value.
 /// The caller may reclaim ownership after a non-`Ok` return, but not after
 /// success or unwind.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_add_component(
     entity: FfiEntity,
@@ -135,6 +137,7 @@ fn add_component(e: acacia_core::Entity, cid: ComponentTypeId, bytes: &[u8]) -> 
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_component(
     entity: FfiEntity,
@@ -191,6 +194,7 @@ pub unsafe extern "C" fn acacia_entity_get_component(
 /// Returns `StatusCode::Ok` if the component was removed or was not present,
 /// `StatusCode::EntityDead` if the entity is not alive, or
 /// `StatusCode::InternalError` if no World is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_remove_component(
     entity: FfiEntity,
@@ -250,6 +254,7 @@ pub extern "C" fn acacia_entity_remove_component(
 /// [`std::mem::ManuallyDrop`] or have otherwise had its ownership relinquished,
 /// and it must not alias another owned value. The caller may reclaim ownership
 /// after a non-`Ok` return, but not after success or unwind.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_add_instance(
     entity: FfiEntity,
@@ -333,6 +338,7 @@ fn add_instance(
 
 /// Get the total number of instances of a component on an entity (base + extras).
 /// Returns 0 if the entity is dead, the component is absent, or no World is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_instance_count(
     entity: FfiEntity,
@@ -351,6 +357,7 @@ pub extern "C" fn acacia_entity_get_instance_count(
 /// # Safety
 ///
 /// `out_buf` must point to at least `buf_len` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_instance(
     entity: FfiEntity,
@@ -403,6 +410,7 @@ pub unsafe extern "C" fn acacia_entity_get_instance(
 
 /// Remove an extra instance of a component by its extra-index (0-based among
 /// extras, i.e. the 2nd overall instance is extra_index 0).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_remove_instance(
     entity: FfiEntity,

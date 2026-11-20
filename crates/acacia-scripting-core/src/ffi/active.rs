@@ -32,6 +32,7 @@ fn get_active_in_hierarchy_from_world(world: &acacia_ecs::World, entity: FfiEnti
 /// the `Disabled` marker component). Returns `FfiBool::FALSE` if the entity is
 /// dead or no World is set. A state set earlier in the same script callback,
 /// also on a node root spawned in it, reads back before the flush applies it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_active(entity: FfiEntity) -> FfiBool {
     with_world(|world| get_active_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
@@ -44,6 +45,7 @@ pub extern "C" fn acacia_entity_get_active(entity: FfiEntity) -> FfiBool {
 /// If `count` is greater than zero, `entities` must point to `count` readable
 /// `FfiEntity` values and `out_values` must point to `count` writable
 /// `FfiBool` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_active_batch(
     entities: *const FfiEntity,
@@ -68,6 +70,7 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
 ///
 /// On a node root spawned earlier in the same script callback, the state
 /// applies when the spawn does at the flush.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
     set_active(entity, active)
@@ -130,6 +133,7 @@ fn set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
 /// `FfiEntity` values and `active_values` must point to `count` readable
 /// `FfiBool` values. `statuses`, when non-null, must point to `count` writable
 /// `StatusCode` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_set_active_batch(
     entities: *const FfiEntity,
@@ -162,6 +166,7 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
 /// any ancestor is `Disabled`.
 ///
 /// Returns `FfiBool::FALSE` if the entity is dead or no World is set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_active_in_hierarchy(entity: FfiEntity) -> FfiBool {
     with_world(|world| get_active_in_hierarchy_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
@@ -174,6 +179,7 @@ pub extern "C" fn acacia_entity_get_active_in_hierarchy(entity: FfiEntity) -> Ff
 /// If `count` is greater than zero, `entities` must point to `count` readable
 /// `FfiEntity` values and `out_values` must point to `count` writable
 /// `FfiBool` values.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_get_active_in_hierarchy_batch(
     entities: *const FfiEntity,

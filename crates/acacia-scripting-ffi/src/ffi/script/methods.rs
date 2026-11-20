@@ -22,6 +22,7 @@ use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ScriptTypeId, StatusCode
 /// `type_ptr` points to `type_len` readable bytes and `method_ptr` to
 /// `method_len` readable bytes, or the length is 0. Each output is null or
 /// points to a writable slot of its type.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_native_script_method_lookup(
     type_ptr: *const u8,
@@ -67,6 +68,7 @@ pub unsafe extern "C" fn acacia_native_script_method_lookup(
 /// # Safety
 ///
 /// `method_ptr` points to `method_len` readable bytes, or `method_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_native_script_invoke_method(
     entity: FfiEntity,

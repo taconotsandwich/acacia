@@ -34,6 +34,7 @@ impl From<FfiSkinInfluence> for SkinInfluence {
 ///
 /// `matrices` points to `matrix_count * 16` readable `f32` values in column-major order, or
 /// `matrix_count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     entity: FfiEntity,
@@ -71,6 +72,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     entity: FfiEntity,
@@ -96,6 +98,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
 ///
 /// `influences` points to `influence_count` readable `FfiSkinInfluence` values, or
 /// `influence_count` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     entity: FfiEntity,
@@ -133,6 +136,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     entity: FfiEntity,

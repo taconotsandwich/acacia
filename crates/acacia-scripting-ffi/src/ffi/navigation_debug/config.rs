@@ -4,6 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::{StatusCode, report};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {
     match write_resource_optional::<NavDebugConfig, _>(|config| {
@@ -22,6 +23,7 @@ pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
     match write_resource_optional::<NavDebugConfig, _>(|config| {
@@ -40,6 +42,7 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusCode {
     if out_flags.is_null() {
@@ -61,6 +64,7 @@ pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusC
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
     if !alpha.is_finite() {
@@ -83,6 +87,7 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: Out<'_, f32>) -> StatusCode {
     if out_alpha.is_null() {

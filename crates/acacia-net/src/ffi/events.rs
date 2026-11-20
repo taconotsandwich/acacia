@@ -16,6 +16,7 @@ use super::{FFI_NET_EVENT_DETAIL_CAPACITY, FfiDisconnectReason, FfiNetEvent, Ffi
 /// When `capacity` is above zero, `out_events` must point to that many
 /// writable [`FfiNetEvent`] slots; they may be uninitialized, nothing else may
 /// touch them for this call, and the pointer is not retained.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_drain_events(
     out_events: *mut FfiNetEvent,

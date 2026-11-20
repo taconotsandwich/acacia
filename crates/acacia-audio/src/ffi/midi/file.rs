@@ -65,6 +65,7 @@ fn copy_payload(event: &MidiFileEvent, out: &mut [std::mem::MaybeUninit<u8>]) ->
 ///
 /// # Safety
 /// `data` must hold `length` readable bytes, or be null for zero length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_file_parse(
     memory: u64,
@@ -100,6 +101,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_info(
     id: u64,
@@ -108,6 +110,7 @@ pub extern "C" fn acacia_audio_midi_file_info(
     value::write(out, file(id, |file| Ok(file_info(file))))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_track_info(
     id: u64,
@@ -132,6 +135,7 @@ pub extern "C" fn acacia_audio_midi_file_track_info(
 ///
 /// # Safety
 /// `out` must hold `capacity` writable bytes, or be null for zero capacity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_file_event(
     id: u64,
@@ -164,6 +168,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_event(
 
 /// Builds a sample timeline of `sequence` and writes its handle to `out`. The
 /// timeline owns its file data.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_timeline_create(
     id: u64,
@@ -184,6 +189,7 @@ pub extern "C" fn acacia_audio_midi_file_timeline_create(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_timeline_info(
     id: u64,
@@ -196,6 +202,7 @@ pub extern "C" fn acacia_audio_midi_file_timeline_info(
 ///
 /// # Safety
 /// `out` must hold `capacity` writable bytes, or be null for zero capacity.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_file_timeline_event(
     id: u64,

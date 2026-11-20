@@ -15,6 +15,7 @@ use glam::UVec2;
 /// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
 /// `ComponentNotFound`, `InvalidArgument` (coord out of grid),
 /// `InvalidHandle` (no script-created tile at the cell), `InternalError`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
     with_world_mut(|world| {
@@ -77,6 +78,7 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
 /// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
 /// `ComponentNotFound`, `InvalidArgument` (coord out of grid or null
 /// out pointer), `InternalError`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain_get_tile_state(
     entity: FfiEntity,

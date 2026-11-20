@@ -107,6 +107,7 @@ fn with_surface(surface: u64, f: impl FnOnce(VideoSurface<'_>)) -> StatusCode {
 /// Each call replaces the message [`acacia_video_snapshot_message`] reads, so a
 /// caller wanting the text of a failure must fetch it before reading another
 /// surface.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_read_snapshot(
     abi_version: u32,
@@ -216,6 +217,7 @@ fn park_message(message: String) {
 ///
 /// A negative `buf_len` is refused with the last error set; a null `buf` is a
 /// size query.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
@@ -233,18 +235,21 @@ pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i3
 }
 
 /// Play the surface, restarting from zero when it had reached the end.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_play(surface: u64) -> StatusCode {
     with_surface(surface, |mut surface| surface.play())
 }
 
 /// Hold the surface on the frame it is showing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_pause(surface: u64) -> StatusCode {
     with_surface(surface, |mut surface| surface.pause())
 }
 
 /// Stop the surface and reset its position to zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_stop(surface: u64) -> StatusCode {
     with_surface(surface, |mut surface| surface.stop())
@@ -254,18 +259,21 @@ pub extern "C" fn acacia_video_stop(surface: u64) -> StatusCode {
 ///
 /// The move happens on the next update rather than here, and successive asks
 /// before then collapse to the last one.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_seek(surface: u64, seconds: f64) -> StatusCode {
     with_surface(surface, |mut surface| surface.seek(seconds))
 }
 
 /// Set whether the surface restarts when it reaches the end.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_looping(surface: u64, looping: u8) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_looping(looping != 0))
 }
 
 /// Set the rate the surface plays at.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_speed(speed))
@@ -273,6 +281,7 @@ pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode
 
 /// Set the surface's linear gain. One is the clip as authored, and it is not
 /// capped there; negative and non-finite values are refused.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_volume(volume))
@@ -283,12 +292,14 @@ pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCo
 /// A muted surface keeps a voice running at zero gain, so the sample cursor the
 /// video clock follows keeps running. `acacia_video_set_audio_enabled` is the
 /// one that gives the voice back.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_muted(surface: u64, muted: u8) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_muted(muted != 0))
 }
 
 /// Set whether the surface routes audio to the mixer at all.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> StatusCode {
     with_surface(surface, |mut surface| {
@@ -300,6 +311,7 @@ pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> S
 ///
 /// A bus is chosen when a voice starts, so this restarts a running one on the
 /// next update.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_audio_bus(bus))
@@ -307,6 +319,7 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 
 /// Set what the surface's voice is worth when the mixer runs out of them.
 /// Restarts a running voice the way the bus does.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_audio_priority(priority))
@@ -316,6 +329,7 @@ pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) ->
 ///
 /// Takes a `VideoFit` code; one naming no fit is refused rather than rounded to
 /// a fit nobody asked for.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
     let Some(fit) = VideoFit::from_code(fit) else {
@@ -327,6 +341,7 @@ pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
 
 /// Set where the picture sits on each axis when the fit leaves slack, from zero
 /// at the left and top edge to one at the right and bottom.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> StatusCode {
     with_surface(surface, |mut surface| surface.set_alignment(x, y))
@@ -334,6 +349,7 @@ pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> St
 
 /// Set whether stopping returns the surface to its poster rather than leaving a
 /// picture on it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_poster_when_stopped(
     surface: u64,
@@ -355,6 +371,7 @@ pub extern "C" fn acacia_video_set_poster_when_stopped(
 ///
 /// A negative `path_len` is refused with the last error set, and so is text
 /// that is not UTF-8; a null `path` names no still whatever its length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_poster(
     surface: u64,
@@ -378,6 +395,7 @@ pub unsafe extern "C" fn acacia_video_set_poster(
 ///
 /// A negative `path_len` is refused with the last error set, and so is text
 /// that is not UTF-8; a null `path` names no still whatever its length.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_error_poster(
     surface: u64,
@@ -419,6 +437,7 @@ fn poster_path(read: Result<&str, ArgError>) -> Result<Option<String>, StatusCod
 ///
 /// A negative `src_len`, or a null `src` with a nonzero `src_len`, is refused
 /// with the last error set.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_source(
     surface: u64,
@@ -441,6 +460,7 @@ pub unsafe extern "C" fn acacia_video_set_source(
 ///
 /// The surface stays addressable and keeps its history, so a game can hand it
 /// another source afterwards.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_clear_source(surface: u64) -> StatusCode {
     with_surface(surface, |mut surface| surface.clear_source())

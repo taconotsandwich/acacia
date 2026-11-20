@@ -4,6 +4,7 @@ use acacia_scripting_core::{StatusCode, types::FfiEntity};
 
 use super::super::Terrain2D;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_test_world_attach(entity: FfiEntity) -> StatusCode {
     let entity = Entity::from(entity);
