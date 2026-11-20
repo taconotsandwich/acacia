@@ -322,13 +322,29 @@ fn a_document_that_refuses_changes_nothing_and_makes_no_step() {
             "name = \"{name}\"\n{HEADER}{STEP}\n[[parameters]]\nname = \"shared\"\n{STOPPED}{rest}"
         )
     };
-    // Its own checks refuse this slot on any save, and importing it does not.
+    // A registered document can become invalid through an external edit.
     let accepts = declared("accepts", "");
     let refuses = declared(
         "refuses",
         "\n[[automation]]\nparameter = \"shared\"\ntarget = { effect_param = { slot = 8, index = 0 } }\npoints = [[0.0, 0.0], [1.0, 1.0]]\n",
     );
-    let mut manager = open(vec![(ACCEPTS, accepts.clone()), (REFUSES, refuses.clone())]);
+    let documents = [
+        (ACCEPTS, accepts.clone()),
+        (REFUSES, declared("refuses", "")),
+    ];
+    let invalid = refuses.clone();
+    let mut manager = EventDocument {
+        editor: Documents::package_window(WINDOW, move |session| {
+            for (path, text) in &documents {
+                let (result, _) = session.write_asset_bytes(path, text.as_bytes(), "Add document");
+                assert!(result.is_success(), "{path}: {result:?}");
+            }
+            // Import validation rejects slot 8, so damage the registered source
+            // afterwards to exercise the rename's atomic validation failure.
+            let source = std::path::Path::new(session.project_path()).join(REFUSES);
+            std::fs::write(source, &invalid).unwrap();
+        }),
+    };
     manager.settle_shown(LIST, "rtpc shared (instance), 3 uses");
     let untouched = [(ACCEPTS, accepts.as_str()), (REFUSES, refuses.as_str())];
 
