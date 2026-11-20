@@ -202,7 +202,7 @@ impl VulkanDecoder {
             .ok_or_else(|| {
                 VideoError::Decode("AV1 show_existing_frame has no Vulkan session".to_owned())
             })?
-            .read_existing(existing.slot, existing.refresh_frame_flags, &self.interrupt)
+            .read_existing(existing.slot, existing.refresh_frame_flags)
             .map_err(session_error)?;
         self.queue_frame(planes, extent, pts, duration)
     }
@@ -363,6 +363,7 @@ fn decode_submission<'a>(
         tile_sizes: standard.tile_sizes(),
         reference_frame_indices: picture.reference_frame_indices,
         coded_extent: extent,
+        showable: picture.showable_frame,
     }
 }
 

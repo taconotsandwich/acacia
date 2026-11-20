@@ -385,10 +385,11 @@ fn select_formats(
             physical_device,
             vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
         )?;
+        // Only the output is read back, so a distinct DPB needs no transfer.
         let references = query_formats(
             interop,
             physical_device,
-            vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
+            vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR,
         )?;
         reported.push(format!("output [{}]", format_report(&outputs)));
         reported.push(format!("reference [{}]", format_report(&references)));

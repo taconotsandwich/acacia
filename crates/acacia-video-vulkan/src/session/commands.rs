@@ -208,12 +208,6 @@ impl CommandRecorder<'_> {
         };
     }
 
-    pub(super) fn record_existing(&self, readback: ReadbackRecord<'_>) -> Result<(), SessionError> {
-        self.begin()?;
-        self.read_back_or_release(readback);
-        self.end()
-    }
-
     /// On the transfer family: acquires a picture the decode queue released,
     /// copies it, and releases it back for later decodes to reference.
     pub(super) fn record_handoff_copy(

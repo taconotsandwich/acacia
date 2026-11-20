@@ -8,6 +8,7 @@ use super::error::SessionError;
 /// exists because `acacia_video::FramePayload` cannot carry a GPU image handle;
 /// removing it requires a GPU payload variant with device ownership,
 /// synchronization, image layout, format, and lifetime represented explicitly.
+#[derive(Clone)]
 pub(crate) struct DecodedPlanes {
     /// Luma samples, one byte per coded pixel.
     pub(crate) y: Vec<u8>,

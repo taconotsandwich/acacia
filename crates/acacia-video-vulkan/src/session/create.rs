@@ -160,10 +160,11 @@ impl Session {
 
     /// Allocates the selected nine-slot DPB layout and any distinct output.
     pub(super) fn create_images(&mut self) -> Result<(), SessionError> {
+        // Pictures are read back from the decode output only. A distinct DPB
+        // is never copied, so it is not a transfer source; a coinciding one is
+        // the output.
         let dpb_usage = match self.support.output_mode {
-            OutputMode::Distinct => {
-                vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR | vk::ImageUsageFlags::TRANSFER_SRC
-            }
+            OutputMode::Distinct => vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR,
             OutputMode::Coincide => {
                 vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR
                     | vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR

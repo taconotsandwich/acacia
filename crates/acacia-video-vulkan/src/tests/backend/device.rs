@@ -170,10 +170,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
             &interop,
             vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
         )
-        && physical_profile_has_format(
-            &interop,
-            vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
-        );
+        && physical_profile_has_format(&interop, vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR);
     let coincide = capabilities
         .decode_flags
         .contains(vk::VideoDecodeCapabilityFlagsKHR::DPB_AND_OUTPUT_COINCIDE)

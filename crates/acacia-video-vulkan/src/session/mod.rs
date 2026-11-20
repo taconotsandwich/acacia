@@ -63,6 +63,8 @@ pub(crate) struct DecodeSubmission<'a> {
     pub(crate) reference_frame_indices: [u8; vk::MAX_VIDEO_AV1_REFERENCES_PER_FRAME_KHR],
     /// Coded size of this picture, which may be smaller than the sequence maximum.
     pub(crate) coded_extent: vk::Extent2D,
+    /// Whether a later show_existing_frame may display this picture.
+    pub(crate) showable: bool,
 }
 
 /// One AV1 Vulkan Video session and every Vulkan object it directly owns.
@@ -92,6 +94,10 @@ pub(crate) struct Session {
     fence: vk::Fence,
     reference_slots: ReferenceSlots<usize>,
     slot_states: [Option<StoredReference>; DPB_SLOT_COUNT],
+    // The decode output of each slot's picture while a show_existing_frame
+    // can still display it, so a shown existing frame is never read back from
+    // its DPB image.
+    showable_pictures: [Option<DecodedPlanes>; DPB_SLOT_COUNT],
     layouts_initialized: bool,
     needs_reset: bool,
     in_flight: bool,
@@ -141,6 +147,7 @@ impl Session {
             fence: vk::Fence::null(),
             reference_slots: ReferenceSlots::default(),
             slot_states: [None; DPB_SLOT_COUNT],
+            showable_pictures: std::array::from_fn(|_| None),
             layouts_initialized: false,
             needs_reset: true,
             in_flight: false,
@@ -284,20 +291,20 @@ impl Session {
             self.reference_slots
                 .refresh(refresh_frame_flags, setup_slot);
         }
-        self.read_planes(&layout)
+        let planes = self.read_planes(&layout)?;
+        self.showable_pictures[setup_slot] =
+            (submission.showable && refresh_frame_flags != 0).then(|| planes.clone());
+        self.release_unshowable_pictures();
+        Ok(planes)
     }
 
-    /// Reads a previously decoded AV1 reference selected by show_existing_frame.
+    /// The decode output of the AV1 reference a show_existing_frame displays.
     pub(crate) fn read_existing(
         &mut self,
         reference_name: u8,
         refresh_frame_flags: u8,
-        interrupt: &Arc<InterruptFlag>,
     ) -> Result<(DecodedPlanes, vk::Extent2D), SessionError> {
         self.ensure_idle()?;
-        if interrupt.is_set() {
-            return Err(SessionError::Interrupted);
-        }
         let slot = self.populated_slot(reference_name as usize)?;
         let stored_extent = self.slot_states[slot]
             .ok_or(SessionError::UnfilledDpbSlot {
@@ -305,34 +312,37 @@ impl Session {
                 slot,
             })?
             .extent;
-        let layout = PlaneCopyLayout::new(
-            self.support.reference_format.format,
-            self.image_extent,
-            stored_extent,
-            self.copy_offset_alignment,
-        )?;
-        self.ensure_readback_capacity(layout.byte_len as u64)?;
-        let readback_buffer = self
-            .readback
-            .as_ref()
-            .ok_or_else(|| SessionError::Unsupported("readback buffer is missing".to_owned()))?
-            .buffer;
-        let readback = ReadbackRecord {
-            resource: self.dpb_picture_resource(slot)?,
-            video_layout: vk::ImageLayout::VIDEO_DECODE_DPB_KHR,
-            buffer: readback_buffer,
-            layout: &layout,
-        };
-        self.prepare_command_buffer()?;
-        self.recorder().record_existing(readback)?;
-        self.record_handoff(readback)?;
-        self.submit_and_wait(interrupt)?;
-        let planes = self.read_planes(&layout)?;
+        // A shown key frame refreshes every name and cannot be shown again,
+        // so its picture moves out; any other may be shown once more.
+        let planes = if refresh_frame_flags == 0 {
+            self.showable_pictures[slot].clone()
+        } else {
+            self.showable_pictures[slot].take()
+        }
+        .ok_or_else(|| {
+            SessionError::ReferenceSlot(format!(
+                "AV1 reference name {reference_name} names DPB slot {slot}, whose picture is not showable"
+            ))
+        })?;
         // AV1 section 5.9.2 refreshes every logical reference when the shown
         // existing picture is a key frame. No new physical picture is decoded;
         // all refreshed names therefore alias the slot selected above.
         self.reference_slots.refresh(refresh_frame_flags, slot);
+        self.release_unshowable_pictures();
         Ok((planes, stored_extent))
+    }
+
+    /// Drops the kept picture of every slot no AV1 reference name holds any
+    /// more, since no show_existing_frame can reach it.
+    fn release_unshowable_pictures(&mut self) {
+        let named = (0_u8..REFERENCE_NAME_COUNT as u8)
+            .filter_map(|name| self.reference_slots.get(name).copied())
+            .collect::<Vec<_>>();
+        for (slot, picture) in self.showable_pictures.iter_mut().enumerate() {
+            if !named.contains(&slot) {
+                *picture = None;
+            }
+        }
     }
 
     /// Clears AV1 reference-name mappings; the next decode resets codec state.
@@ -340,6 +350,7 @@ impl Session {
         self.ensure_idle()?;
         self.reference_slots.clear();
         self.slot_states = [None; DPB_SLOT_COUNT];
+        self.showable_pictures = std::array::from_fn(|_| None);
         self.needs_reset = true;
         Ok(())
     }
