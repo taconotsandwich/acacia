@@ -22,8 +22,17 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
         assert!(!snapshot.source.join(".git").exists());
         assert_eq!(capture::from_source(&snapshot.source).unwrap(), expected);
         if root.join("vendor/xatlas/.acacia-source").is_file() {
+            // The receipt is regenerated text; native compiler inputs must
+            // retain their bytes regardless of the host's line endings.
+            let receipt = |base: &Path| {
+                fs::read_to_string(base.join("vendor/xatlas/.acacia-source"))
+                    .unwrap()
+                    .lines()
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(receipt(root), receipt(&snapshot.source));
             for relative in [
-                ".acacia-source",
                 "LICENSE",
                 "source/xatlas/xatlas.h",
                 "source/xatlas/xatlas.cpp",
