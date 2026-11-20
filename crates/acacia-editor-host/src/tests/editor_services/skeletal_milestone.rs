@@ -49,9 +49,9 @@ const PACKAGES: [&str; 5] = [
 ];
 const BRAIN_PATH: &str = "assets/scripts/csharp/HeroBrain.cs";
 const SLOT: &str = "FullBody";
-const WALK_KEY: &str = "W";
-const ATTACK_KEY: &str = "J";
-const HIT_KEY: &str = "K";
+const WALK_KEY: &str = "KeyW";
+const ATTACK_KEY: &str = "KeyJ";
+const HIT_KEY: &str = "KeyK";
 /// A child can take this long to load what its world names.
 const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
 

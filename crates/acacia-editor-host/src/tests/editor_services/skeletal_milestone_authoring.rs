@@ -72,16 +72,16 @@ public sealed partial class HeroBrain : AgentBrain, IAwake
     }
 
     [Condition]
-    public bool AttackPressed() => Keyboard.Current.IsPressed(Key.J);
+    public bool AttackPressed() => Keyboard.Current.IsPressed(Key.KeyJ);
 
     [Condition]
-    public bool HitPressed() => Keyboard.Current.IsPressed(Key.K);
+    public bool HitPressed() => Keyboard.Current.IsPressed(Key.KeyK);
 
     [Task]
     public LayerStatus Walk()
     {
         float pace = Pace == Gait.March ? 0.5f : 0.25f;
-        Animator3D.Of(Entity).Set(Speed, Keyboard.Current.IsPressed(Key.W) ? pace : 0f);
+        Animator3D.Of(Entity).Set(Speed, Keyboard.Current.IsPressed(Key.KeyW) ? pace : 0f);
         return LayerStatus.Running;
     }
 
