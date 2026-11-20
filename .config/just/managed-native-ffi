@@ -21,9 +21,11 @@ case "$*" in
 esac
 cd "$(dirname "$0")/../.."
 
+prefix=lib
 case $(uname -s) in
 Darwin) extension=dylib ;;
 Linux) extension=so ;;
+MINGW* | MSYS* | CYGWIN*) extension=dll; prefix= ;;
 *)
     echo "managed-native-ffi: unsupported host $(uname -s)" >&2
     exit 1
@@ -35,8 +37,8 @@ if [ "$profile" = network ]; then
     out=target/acacia-dev/managed-network-ffi
 fi
 mkdir -p "$out"
-rm -f "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
-    "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension"
+rm -f "$out/${prefix}acacia_http.$extension" "$out/${prefix}acacia_net.$extension" \
+    "$out/${prefix}acacia_runtime.$extension" "$out/${prefix}test_plugin.$extension"
 
 # stage <cargo target name> <cargo build arguments>...
 stage() {
@@ -70,8 +72,8 @@ stage() {
         exit 1
         ;;
     esac
-    cp "$built" "$out/.lib$target.$extension.tmp"
-    mv -f "$out/.lib$target.$extension.tmp" "$out/lib$target.$extension"
+    cp "$built" "$out/.$prefix$target.$extension.tmp"
+    mv -f "$out/.$prefix$target.$extension.tmp" "$out/$prefix$target.$extension"
     rm -f "$messages"
 }
 
@@ -90,11 +92,11 @@ if [ "$profile" = network ]; then
 else
     stage acacia_runtime -p acacia-runtime-cdylib --features "$runtime_features"
 fi
-.config/just/require-produced "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
-    "$out/libacacia_runtime.$extension"
+.config/just/require-produced "$out/${prefix}acacia_http.$extension" "$out/${prefix}acacia_net.$extension" \
+    "$out/${prefix}acacia_runtime.$extension"
 if [ "$profile" = network ]; then
     exit 0
 fi
 stage test_plugin --manifest-path crates/acacia-dylib/tests/fixtures/test-plugin/Cargo.toml
-.config/just/require-produced "$out/libacacia_http.$extension" "$out/libacacia_net.$extension" \
-    "$out/libacacia_runtime.$extension" "$out/libtest_plugin.$extension"
+.config/just/require-produced "$out/${prefix}acacia_http.$extension" "$out/${prefix}acacia_net.$extension" \
+    "$out/${prefix}acacia_runtime.$extension" "$out/${prefix}test_plugin.$extension"

@@ -53,15 +53,19 @@ jq() {
 
 fn runner_command(justfile: &Path) -> Command {
     let runner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/run-steps");
-    let bash = std::env::split_paths(&std::env::var_os("PATH").unwrap())
-        .map(|dir| dir.join(format!("bash{}", std::env::consts::EXE_SUFFIX)))
-        .find(|path| path.is_file())
-        .expect("Bash on PATH");
-    let mut command = Command::new(bash);
+    let mut command = bash_command();
     command
         .arg(runner.to_string_lossy().replace('\\', "/"))
         .arg(justfile.to_string_lossy().replace('\\', "/"));
     command
+}
+
+pub(super) fn bash_command() -> Command {
+    let bash = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|dir| dir.join(format!("bash{}", std::env::consts::EXE_SUFFIX)))
+        .find(|path| path.is_file())
+        .expect("Bash on PATH");
+    Command::new(bash)
 }
 
 #[test]
