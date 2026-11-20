@@ -50,7 +50,7 @@ fn build_bare_image() -> Result<Option<PathBuf>, String> {
             "--target",
             BARE_TARGET,
             "--release",
-            "-j4",
+            "-j8",
         ])
         .env("RUSTFLAGS", rustflags)
         .env("CARGO_PROFILE_RELEASE_STRIP", "none")
