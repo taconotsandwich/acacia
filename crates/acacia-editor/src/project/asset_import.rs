@@ -124,10 +124,10 @@ fn downstream_sources(index: &BTreeMap<String, Vec<String>>, source: &str) -> Ve
 /// that replay from `asset_replays_from` are stranded unless that is still the
 /// project's generation.
 ///
-/// The store reload happens here on the main thread with a `Fast` scan pinned to
-/// the generation published by the worker. `outcomes` is the batch the
-/// debounced worker reimported in one cycle; it is used only to phrase the
-/// console line.
+/// The store reload happens here on the main thread with a fast scan of
+/// current HEAD. A queued worker completion can arrive after a newer edit or
+/// undo, so its published generation must not replace the current asset rows.
+/// Replay validity and rows are read from the same store snapshot.
 pub fn apply_background_import_outcome(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -136,12 +136,15 @@ pub fn apply_background_import_outcome(
     asset_replays_from: Option<&Sha256Digest>,
 ) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let store = ProjectImportStore::open_generation(&project_dir, generation_sha256)?;
+    let store = ProjectImportStore::open(&project_dir)?;
+    if store.generation_sha256() != Some(generation_sha256) {
+        // Superseded completions still have to name a published generation.
+        ProjectImportStore::open_generation(&project_dir, generation_sha256)?;
+    }
     let assets = asset_entries_from_store(service, &project_dir, &store, AssetLifecycleScan::Fast)?;
-    let generation = super::import_generation(&project_dir)?;
     state.set_refreshed_assets(
         assets,
-        super::asset_replays_stranded(generation.as_ref(), asset_replays_from),
+        super::asset_replays_stranded(store.generation_sha256(), asset_replays_from),
     );
     state.clear_asset_import_diagnostics_for_outcomes(outcomes);
     match outcomes {

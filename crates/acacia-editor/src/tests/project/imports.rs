@@ -189,7 +189,7 @@ fn import_project_asset_uses_registry_catalog_owner() {
 }
 
 #[test]
-fn apply_background_import_outcome_loads_exact_generation_and_keeps_the_steps_it_leaves_valid() {
+fn apply_background_import_outcome_loads_current_generation_and_keeps_the_steps_it_leaves_valid() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
@@ -253,9 +253,9 @@ fn apply_background_import_outcome_loads_exact_generation_and_keeps_the_steps_it
     let nodes = state.snapshot().nodes.len();
 
     // A delayed shell tick applies generation one after generation two already
-    // became HEAD. The list is refreshed from generation one's registry (the
-    // second asset and phantom are gone); the node edit survives, the asset
-    // edit, which would put back the replaced rows, does not.
+    // became HEAD. The list keeps generation two's second asset and removes
+    // the phantom. The node edit survives; the asset edit, which would put
+    // back the replaced phantom row, does not.
     apply_background_import_outcome(
         &service,
         &mut state,
@@ -279,18 +279,18 @@ fn apply_background_import_outcome_loads_exact_generation_and_keeps_the_steps_it
         .iter()
         .any(|asset| asset.path == "assets/custom/model.txt"));
     assert!(
-        !snapshot
+        snapshot
             .assets
             .iter()
             .any(|asset| asset.path == "assets/custom/second.txt"),
-        "applying generation one must not load generation two's registry"
+        "a delayed completion must retain the current registry"
     );
     assert_eq!(
         acacia_asset::ProjectImportStore::open(&project_dir)
             .unwrap()
             .generation_sha256(),
         Some(&generation_two),
-        "reading generation one must not repoint project HEAD"
+        "a delayed completion must not repoint project HEAD"
     );
     assert!(
         snapshot

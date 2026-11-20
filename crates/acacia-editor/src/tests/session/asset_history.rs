@@ -436,3 +436,88 @@ fn undo_and_redo_with_nothing_to_replay_do_not_report_success() {
     assert!(response.is_success(), "{response:?}");
     assert_eq!(response.message, "Nothing to redo.");
 }
+
+#[test]
+fn a_delayed_background_completion_preserves_a_newer_asset_edit() {
+    delayed_background_completion(false);
+}
+
+#[test]
+fn a_delayed_background_completion_preserves_asset_redo() {
+    delayed_background_completion(true);
+}
+
+fn delayed_background_completion(undo_before_completion: bool) {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    const PATH: &str = "assets/custom/player.txt";
+    let source = project_dir.join(PATH);
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    std::fs::write(&source, "player").unwrap();
+    assert!(session.import_asset(PATH).is_success());
+    let (edited, _) = session.write_asset_bytes(PATH, b"hero", "First edit");
+    assert!(edited.is_success(), "{edited:?}");
+
+    let service = session.project_import_service().unwrap();
+    let expected = acacia_asset::ProjectImportStore::open(&project_dir)
+        .unwrap()
+        .generation_sha256()
+        .cloned()
+        .unwrap();
+    let acacia_import::ImportBatchCompletion::Published {
+        outcomes,
+        generation_sha256,
+    } = service
+        .import_files_with_progress(
+            std::slice::from_ref(&source),
+            acacia_import::ImportOptions::default(),
+            &acacia_import::ImportBatchCancellation::new(),
+            |_| {},
+        )
+        .unwrap()
+    else {
+        panic!("the background import publishes a generation");
+    };
+    assert_eq!(
+        generation_sha256, expected,
+        "an unchanged source import is a no-op"
+    );
+
+    // The worker has finished, but its completion waits in the UI queue while
+    // another command changes HEAD and the corresponding asset history.
+    if undo_before_completion {
+        let undone = session.undo();
+        assert!(undone.is_success(), "{undone:?}");
+    } else {
+        let (edited, _) = session.write_asset_bytes(PATH, b"champion", "Second edit");
+        assert!(edited.is_success(), "{edited:?}");
+    }
+    let assets = session.snapshot().assets;
+    assert!(
+        session
+            .apply_background_import(&outcomes, &generation_sha256)
+            .is_success()
+    );
+    assert_eq!(session.snapshot().assets, assets);
+
+    if undo_before_completion {
+        let redone = session.redo();
+        assert!(redone.is_success(), "{redone:?}");
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), "hero");
+        let undone = session.undo();
+        assert!(undone.is_success(), "{undone:?}");
+        assert_eq!(std::fs::read_to_string(&source).unwrap(), "player");
+    } else {
+        for expected in ["hero", "player"] {
+            let undone = session.undo();
+            assert!(undone.is_success(), "{undone:?}");
+            assert_eq!(std::fs::read_to_string(&source).unwrap(), expected);
+        }
+        for expected in ["hero", "champion"] {
+            let redone = session.redo();
+            assert!(redone.is_success(), "{redone:?}");
+            assert_eq!(std::fs::read_to_string(&source).unwrap(), expected);
+        }
+    }
+}
