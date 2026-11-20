@@ -1,5 +1,6 @@
 use std::{
     fs::{File, OpenOptions},
+    io::Read,
     path::Path,
     process::Command,
     sync::{
@@ -75,14 +76,17 @@ fn a_cross_process_lock_wait_uses_the_same_cancel_and_deadline_contract_as_comma
         let failure = child.join().unwrap().unwrap_err();
         assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
         assert!(failure.cleanup_complete, "{failure}");
-        let _lock = lock_file(
+        let lock = lock_file(
             open(&path),
             "publish after cleanup",
             Some(Instant::now() + Duration::from_secs(1)),
             &|| false,
         )
         .unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "holder data");
+        // Windows byte-range locks also exclude reads through another handle.
+        let mut contents = String::new();
+        lock.file().read_to_string(&mut contents).unwrap();
+        assert_eq!(contents, "holder data");
     });
 }
 
