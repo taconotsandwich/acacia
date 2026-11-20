@@ -158,6 +158,7 @@ fn spawn_clients(
                 profile.iterations,
                 profile.soak_seconds,
                 pong_timeout,
+                false,
             )
         })
         .collect()
@@ -175,6 +176,7 @@ fn spawn_client(
     iterations: usize,
     soak_seconds: u64,
     pong_timeout: Option<Duration>,
+    wait_for_server_close: bool,
 ) -> ProcessGuard {
     let mut variables = vec![
         ("ACACIA_CONFORMANCE_ROLE", "client".to_string()),
@@ -187,6 +189,10 @@ fn spawn_client(
         ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
         ("ACACIA_CONFORMANCE_ITERATIONS", iterations.to_string()),
         ("ACACIA_CONFORMANCE_SOAK_SECONDS", soak_seconds.to_string()),
+        (
+            "ACACIA_CONFORMANCE_WAIT_FOR_SERVER_CLOSE",
+            if wait_for_server_close { "1" } else { "0" }.to_string(),
+        ),
     ];
     if let Some(timeout) = pong_timeout {
         variables.push((
@@ -259,6 +265,7 @@ fn assert_higher_client_count(
                 SHUTDOWN_CLIENT_ITERATIONS,
                 0,
                 None,
+                false,
             )
         })
         .collect();
@@ -504,11 +511,12 @@ fn assert_remote_server_shutdown(
         SHUTDOWN_CLIENT_ITERATIONS,
         0,
         None,
+        true,
     );
     wait_for_connection_count(server, http_port, 1, STATE_TIMEOUT);
-    // The server counts this connection before the client publishes its local client id and sends
-    // ConformanceReady; terminating in that window reports a transport failure instead of a clean
-    // peer close.
+    // Wait until the client has published its identity and ConformanceReady.
+    // This probe then idles: sending while the server closes may legitimately
+    // fail before the peer-close event reaches the managed client.
     let client_ready = |state: &Value| state_u64(state, "ReadyClients") > ready_clients;
     wait_for_state(
         server,

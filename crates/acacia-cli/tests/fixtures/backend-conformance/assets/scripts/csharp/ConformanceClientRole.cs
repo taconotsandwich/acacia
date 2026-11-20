@@ -44,6 +44,7 @@ internal static partial class ConformanceClientRole
     private static bool s_broadcast;
     private static bool s_intentionalStop;
     private static bool s_primaryTrafficComplete;
+    private static bool s_waitForServerClose;
     private static bool s_replayProof;
     private static bool s_replayRejected;
     private static bool s_replayedTicketConnected;
@@ -57,6 +58,8 @@ internal static partial class ConformanceClientRole
         try
         {
             s_pongTimeout = ReadPongTimeout();
+            s_waitForServerClose = Environment.GetEnvironmentVariable(
+                "ACACIA_CONFORMANCE_WAIT_FOR_SERVER_CLOSE") == "1";
             s_iterations = RequiredInt("ACACIA_CONFORMANCE_ITERATIONS");
             if (s_iterations > MaxPings)
             {
@@ -247,6 +250,12 @@ internal static partial class ConformanceClientRole
         ThrowIfConnectionFailed("primary session");
         Stopwatch stopwatch = s_primaryStopwatch
             ?? throw new InvalidOperationException("Primary stopwatch is unavailable.");
+
+        if (s_waitForServerClose)
+        {
+            ThrowIfPhaseExpired(TimeSpan.FromSeconds(20), "Server did not close the connection.");
+            return;
+        }
 
         if (s_pendingPing is uint pending)
         {
@@ -601,6 +610,7 @@ internal static partial class ConformanceClientRole
         s_broadcast = false;
         s_intentionalStop = false;
         s_primaryTrafficComplete = false;
+        s_waitForServerClose = false;
         s_replayProof = false;
         s_replayRejected = false;
         s_replayedTicketConnected = false;

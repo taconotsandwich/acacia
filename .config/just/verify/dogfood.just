@@ -1,5 +1,8 @@
 # backend client/server conformance
 [group("network-extended"), group("dogfood"), group("linux")]
-[metadata("id=dogfood.backend-conformance", "timeout=1800", "host=linux-x86_64", "resource=dotnet-output,acacia-cli-bin", "kind=libtest")]
+[metadata("id=dogfood.backend-conformance", "timeout=1800", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 dogfood-backend-conformance:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test backend_conformance backend_conformance -- --ignored --exact --nocapture

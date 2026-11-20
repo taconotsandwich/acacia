@@ -34,6 +34,7 @@ toml.workspace = true
 [dev-dependencies]
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-file-lock = { path = "../acacia-file-lock" }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 serde_json.workspace = true

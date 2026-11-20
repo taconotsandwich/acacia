@@ -50,6 +50,7 @@ fn net_impairment() {
     let staged = support::staging_directory("net-impairment");
     let project = staged.path().join("project");
     copy_dir_recursive(&fixture_root("backend-conformance"), &project);
+    acacia_gpu_test_support::play_project_on_linked_gpu(&project);
 
     let cargo_lock = CargoLockSnapshot::capture(&workspace);
     build_cli(&workspace, &cargo_lock);

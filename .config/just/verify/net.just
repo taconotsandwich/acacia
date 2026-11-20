@@ -307,7 +307,10 @@ net-kubernetes:
 
 # network impairment conformance
 [group("network-extended"), group("linux")]
-[metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation", "resource=dotnet-output,acacia-cli-bin", "kind=libtest")]
+[metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation,gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 net-impairment:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test net_impairment net_impairment -- --ignored --exact --nocapture
 
