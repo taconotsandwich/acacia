@@ -101,143 +101,21 @@ impl OpaqueUnlitFeature {
                     .get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>()
                     .is_none();
 
-                // GPU-driven instanced draw: when enabled and the GPU culling
-                // buffers resolve, draw on the GPU-driven path. The compacted
-                // `visible_instances` list is consumed via a two-binding group-2
-                // bind group built inline from graph buffers. Two variants:
-                //   * homogeneous (#4): one shared mesh, ONE draw_indexed_indirect.
-                //   * multi-batch (#5): K distinct meshes concatenated into one
-                //     vertex+index buffer, ONE multi_draw_indexed_indirect.
                 if gpu_driven {
-                    let resolve = |name: &str| {
-                        res.resource_names
-                            .get(name)
-                            .and_then(|&id| res.allocations.buffer_handle(id))
-                            .and_then(|handle| res.buffers.get(handle).ok())
-                    };
                     // Live routing keeps ineligible commands for the legacy loop.
                     let coexist_state =
                         world.get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>();
-                    let shared = draw_lists.unlit.iter().find(|cmd| {
-                        cmd.instances.is_none()
-                            && !cmd.material_passes.contains(MaterialPassMask::TRANSPARENT)
-                    });
-                    // Multi-batch parameters, if the opt-in resource carries them.
-                    let batches = world
-                        .get_resource::<GpuDrivenDraw>()
-                        .and_then(|g| g.batches.clone());
-                    let representative_mbg = shared
-                        .and_then(|cmd| cmd.material_bind_group_for(MaterialPassMask::FORWARD));
-                    let homogeneous_index_count = shared.map(|cmd| cmd.gpu_mesh.index_count);
-                    let bindless_registry =
-                        world.get_resource::<crate::bindless::BindlessTextures>();
-                    let bindless = world
-                        .get_resource::<crate::draw::BindlessDraw>()
-                        .map(|b| b.enabled)
-                        .unwrap_or(false)
-                        .then(|| {
-                            let registry = bindless_registry.as_deref()?;
-                            let bind_group = registry.bind_group()?;
-                            let pipeline = pipeline_res.bindless_pipeline().ok()??;
-                            Some((pipeline, bind_group))
-                        })
-                        .flatten();
-                    if let (Some(instance_data), Some(visible_instances), Some(indirect_buffer)) = (
-                        resolve("instance_data"),
-                        resolve("visible_instances"),
-                        resolve("indirect_args"),
-                    ) {
-                        let material_ok =
-                            bindless.as_ref().map(|(_, group)| *group).or_else(|| {
-                                representative_mbg
-                                    .and_then(|handle| res.bind_groups.get_group(handle).ok())
-                            });
-                        let (vb, ib) = match &batches {
-                            Some(mb) => (
-                                res.buffers.get(mb.vertex_buffer).ok(),
-                                res.buffers.get(mb.index_buffer).ok(),
-                            ),
-                            None => shared
-                                .map(|cmd| {
-                                    (
-                                        res.buffers.get(cmd.vertex_buffer()).ok(),
-                                        res.buffers.get(cmd.gpu_mesh.index_buffer).ok(),
-                                    )
-                                })
-                                .unwrap_or((None, None)),
-                        };
-                        if let (Some(mat_bg), Some(vb), Some(ib)) = (material_ok, vb, ib) {
-                            // Only homogeneous culling needs its index count patched.
-                            if let (None, Some(index_count)) = (&batches, homogeneous_index_count) {
-                                ctx.write_buffer(indirect_buffer, 0, &index_count.to_le_bytes());
-                            }
-                            let Ok(draw_group) =
-                                res.gpu
-                                    .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-                                        label: Some("unlit_gpu_driven_instances"),
-                                        layout: &pipeline_res.gpu_driven_instance_bgl,
-                                        entries: &[
-                                            acacia_gpu::api::BindGroupEntry {
-                                                binding: 1,
-                                                resource: instance_data.as_entire_binding(),
-                                            },
-                                            acacia_gpu::api::BindGroupEntry {
-                                                binding: 2,
-                                                resource: visible_instances.as_entire_binding(),
-                                            },
-                                        ],
-                                    })
-                            else {
-                                tracing::warn!("unlit_forward: GPU-driven bind group failed");
-                                return;
-                            };
-                            let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
-                            let pass = ctx.pass();
-                            match bindless {
-                                Some((bindless_pipeline, _)) => {
-                                    pass.set_pipeline(&bindless_pipeline)
-                                }
-                                None => {
-                                    let Ok(pipeline) = pipeline_res.gpu_driven_pipeline() else {
-                                        return;
-                                    };
-                                    pass.set_pipeline(&pipeline);
-                                }
-                            }
-                            pass.set_bind_group(0, camera_bg, &[]);
-                            // Unlit shaders reserve the empty scene group.
-                            pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-                            pass.set_bind_group(3, mat_bg, &[]);
-                            pass.set_bind_group(2, &draw_group, &[]);
-                            pass.set_vertex_buffer(0, vb.slice(..));
-                            pass.set_index_buffer(
-                                ib.slice(..),
-                                acacia_gpu::api::IndexFormat::Uint32,
-                            );
-                            match &batches {
-                                Some(mb) => {
-                                    // ONE multi_draw_indexed_indirect over the K
-                                    // per-batch args. `dispatch_indirect_draws`
-                                    // collapses to a single GPU call when
-                                    // MULTI_DRAW_INDIRECT is present and falls back
-                                    // to K draw_indexed_indirect calls otherwise --
-                                    // both reference the same per-batch args range.
-                                    let mut dispatcher =
-                                        RenderPassDispatcher::new(pass, indirect_buffer);
-                                    dispatch_indirect_draws(
-                                        &mut dispatcher,
-                                        supports_multi_draw,
-                                        0,
-                                        mb.batch_count,
-                                    );
-                                }
-                                None => {
-                                    pass.draw_indexed_indirect(indirect_buffer, 0);
-                                }
-                            }
-                            gpu_encoded = true;
-                        }
-                    }
+                    let Ok(encoded) = super::gpu_driven::draw_gpu_driven_unlit(
+                        ctx,
+                        world,
+                        res,
+                        &pipeline_res,
+                        &draw_lists,
+                        camera_bg,
+                    ) else {
+                        return;
+                    };
+                    gpu_encoded = encoded;
                     // Standalone GPU-driven lists must not be drawn a second time.
                     if coexist_state.is_none()
                         && !draw_lists.unlit.iter().any(|cmd| cmd.instances.is_some())
@@ -257,95 +135,19 @@ impl OpaqueUnlitFeature {
                 // Either way it re-sets its own pipeline (`current_pipeline` starts
                 // `None`) and re-binds groups 0/1/4 here plus per-command 2/3, so
                 // any bind state left by the GPU-driven draw is fully overwritten.
-                let mut current_pipeline: Option<acacia_gpu::api::RenderPipeline> = None;
                 {
                     let pass = ctx.pass();
                     pass.set_bind_group(0, camera_bg, &[]);
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-
-                    for cmd in &draw_lists.unlit {
-                        if gpu_driven
-                            && world
-                                .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
-                                .is_none()
-                            && cmd.instances.is_none()
-                        {
-                            continue;
-                        }
-                        if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
-                            continue;
-                        }
-                        let target_pipeline = if cmd.instances.is_some() {
-                            let Ok(Some(pipeline)) =
-                                pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided)
-                            else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pipeline
-                        } else {
-                            match pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided) {
-                                Ok(pipeline) => pipeline,
-                                Err(error) => {
-                                    tracing::warn!(%error, "unlit pipeline unavailable");
-                                    all_draws_encoded = false;
-                                    continue;
-                                }
-                            }
-                        };
-                        let need_switch = current_pipeline
-                            .as_ref()
-                            .is_none_or(|p| p != &target_pipeline);
-                        if need_switch {
-                            pass.set_pipeline(&target_pipeline);
-                            current_pipeline = Some(target_pipeline);
-                        }
-
-                        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-                            all_draws_encoded = false;
-                            continue;
-                        };
-                        pass.set_bind_group(2, model_bg, &[]);
-
-                        let Some(material_bind_group) =
-                            cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-                        else {
-                            all_draws_encoded = false;
-                            continue;
-                        };
-                        let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
-                            all_draws_encoded = false;
-                            continue;
-                        };
-                        pass.set_bind_group(3, mat_bg, &[]);
-
-                        let vertex_buffer = cmd.vertex_buffer();
-                        let Ok(vb) = res.buffers.get(vertex_buffer) else {
-                            all_draws_encoded = false;
-                            continue;
-                        };
-                        pass.set_vertex_buffer(0, vb.slice(..));
-
-                        let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                            all_draws_encoded = false;
-                            continue;
-                        };
-                        pass.set_index_buffer(ib.slice(..), acacia_gpu::api::IndexFormat::Uint32);
-
-                        if let (Some(indirect_buffer), Some(offset)) =
-                            (indirect_args, cmd.indirect_args_offset)
-                        {
-                            let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                            dispatch_indirect_draws(
-                                &mut dispatcher,
-                                res.gpu.supports_multi_draw_indirect(),
-                                offset,
-                                1,
-                            );
-                        } else {
-                            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
-                        }
-                    }
+                    all_draws_encoded &= super::forward_draws::draw_unlit_commands(
+                        pass,
+                        world,
+                        res,
+                        &pipeline_res,
+                        &draw_lists.unlit,
+                        indirect_args,
+                        gpu_driven,
+                    );
 
                     if let (Some(lit_pipeline), Some(light_bg)) =
                         (lit_pipeline, lit_light_bg.as_ref())
@@ -365,252 +167,42 @@ impl OpaqueUnlitFeature {
                         let lit_state =
                             world.get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>();
                         if lit_state.is_some() {
-                            let resolve = |name: &str| {
-                                res.resource_names
-                                    .get(name)
-                                    .and_then(|&id| res.allocations.buffer_handle(id))
-                                    .and_then(|handle| res.buffers.get(handle).ok())
+                            let Ok(encoded) = super::gpu_driven::draw_gpu_driven_lit(
+                                pass,
+                                world,
+                                res,
+                                &lit_pipeline,
+                                camera_bg,
+                                light_bg,
+                            ) else {
+                                return;
                             };
-                            let lit_batches = world
-                                .get_resource::<crate::gpu_driven_lit::LitGpuDrivenDraw>()
-                                .filter(|g| g.enabled)
-                                .and_then(|g| g.batches.clone());
-                            let bindless_registry =
-                                world.get_resource::<crate::bindless::BindlessTextures>();
-                            let bindless = bindless_registry
-                                .as_deref()
-                                .and_then(|registry| registry.bind_group());
-                            if let (
-                                Some(bindless_pipeline),
-                                Some(bindless_bg),
-                                Some(mb),
-                                Some(instance_data),
-                                Some(visible_instances),
-                                Some(indirect_buffer),
-                            ) = (
-                                lit_pipeline.bindless_pipeline().ok().flatten(),
-                                bindless,
-                                lit_batches,
-                                resolve("instance_data"),
-                                resolve("visible_instances"),
-                                resolve("indirect_args"),
-                            ) && let (Some(vb), Some(ib)) = (
-                                res.buffers.get(mb.vertex_buffer).ok(),
-                                res.buffers.get(mb.index_buffer).ok(),
-                            ) {
-                                let Ok(draw_group) = res.gpu.create_bind_group(
-                                    &acacia_gpu::api::BindGroupDescriptor {
-                                        label: Some("lit_gpu_driven_instances"),
-                                        layout: &lit_pipeline.gpu_driven_instance_bgl,
-                                        entries: &[
-                                            acacia_gpu::api::BindGroupEntry {
-                                                binding: 1,
-                                                resource: instance_data.as_entire_binding(),
-                                            },
-                                            acacia_gpu::api::BindGroupEntry {
-                                                binding: 2,
-                                                resource: visible_instances.as_entire_binding(),
-                                            },
-                                        ],
-                                    },
-                                ) else {
-                                    tracing::warn!(
-                                        "unlit_forward: lit GPU-driven bind group failed"
-                                    );
-                                    return;
-                                };
-                                let supports_multi_draw = res.gpu.supports_multi_draw_indirect();
-                                pass.set_pipeline(&bindless_pipeline);
-                                pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, light_bg, &[]);
-                                pass.set_bind_group(2, &draw_group, &[]);
-                                pass.set_bind_group(3, bindless_bg, &[]);
-                                pass.set_vertex_buffer(0, vb.slice(..));
-                                pass.set_index_buffer(
-                                    ib.slice(..),
-                                    acacia_gpu::api::IndexFormat::Uint32,
-                                );
-                                let mut dispatcher =
-                                    RenderPassDispatcher::new(pass, indirect_buffer);
-                                dispatch_indirect_draws(
-                                    &mut dispatcher,
-                                    supports_multi_draw,
-                                    0,
-                                    mb.batch_count,
-                                );
-                                lit_gpu_encoded = true;
-                            }
+                            lit_gpu_encoded = encoded;
                         }
 
-                        current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
-                        for cmd in &draw_lists.lit {
-                            if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
-                                continue;
-                            }
-                            let target_pipeline = if cmd.instances.is_some() {
-                                let Ok(Some(pipeline)) =
-                                    lit_pipeline.static_pipeline_for(cmd.alpha_mode)
-                                else {
-                                    all_draws_encoded = false;
-                                    continue;
-                                };
-                                pipeline
-                            } else {
-                                match lit_pipeline
-                                    .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade)
-                                {
-                                    Ok(pipeline) => pipeline,
-                                    Err(error) => {
-                                        tracing::warn!(%error, "lit pipeline unavailable");
-                                        all_draws_encoded = false;
-                                        continue;
-                                    }
-                                }
-                            };
-                            let need_switch = current_pipeline
-                                .as_ref()
-                                .is_none_or(|p| p != &target_pipeline);
-                            if need_switch {
-                                pass.set_pipeline(&target_pipeline);
-                                current_pipeline = Some(target_pipeline);
-                            }
-
-                            let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group)
-                            else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_bind_group(2, model_bg, &[]);
-
-                            let Some(material_bind_group) =
-                                cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-                            else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_bind_group(3, mat_bg, &[]);
-
-                            let vertex_buffer = cmd.vertex_buffer();
-                            let Ok(vb) = res.buffers.get(vertex_buffer) else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_vertex_buffer(0, vb.slice(..));
-
-                            let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_index_buffer(
-                                ib.slice(..),
-                                acacia_gpu::api::IndexFormat::Uint32,
-                            );
-
-                            if let (Some(indirect_buffer), Some(offset)) =
-                                (indirect_args, cmd.indirect_args_offset)
-                            {
-                                let mut dispatcher =
-                                    RenderPassDispatcher::new(pass, indirect_buffer);
-                                dispatch_indirect_draws(
-                                    &mut dispatcher,
-                                    res.gpu.supports_multi_draw_indirect(),
-                                    offset,
-                                    1,
-                                );
-                            } else {
-                                pass.draw_indexed(
-                                    0..cmd.gpu_mesh.index_count,
-                                    0,
-                                    cmd.instance_range(),
-                                );
-                            }
-                        }
+                        all_draws_encoded &= super::forward_draws::draw_lit_commands(
+                            pass,
+                            res,
+                            &lit_pipeline,
+                            &draw_lists.lit,
+                            indirect_args,
+                        );
                     }
 
                     if let (Some(stylized_pipeline), Some(light_bg)) =
                         (stylized_pipeline, lit_light_bg.as_ref())
                     {
-                        current_pipeline = None;
                         pass.set_bind_group(0, camera_bg, &[]);
                         pass.set_bind_group(1, light_bg, &[]);
-                        for cmd in &draw_lists.stylized {
-                            if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
-                                continue;
-                            }
-                            let Ok(target_pipeline) = stylized_pipeline
-                                .pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade)
-                            else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            let need_switch = current_pipeline
-                                .as_ref()
-                                .is_none_or(|p| p != &target_pipeline);
-                            if need_switch {
-                                pass.set_pipeline(&target_pipeline);
-                                current_pipeline = Some(target_pipeline);
-                            }
-
-                            let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group)
-                            else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_bind_group(2, model_bg, &[]);
-
-                            let Some(material_bind_group) =
-                                cmd.material_bind_group_for(MaterialPassMask::FORWARD)
-                            else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            let Ok(mat_bg) = res.bind_groups.get_group(material_bind_group) else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_bind_group(3, mat_bg, &[]);
-
-                            let vertex_buffer = cmd.vertex_buffer();
-                            let Ok(vb) = res.buffers.get(vertex_buffer) else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_vertex_buffer(0, vb.slice(..));
-
-                            let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
-                                all_draws_encoded = false;
-                                continue;
-                            };
-                            pass.set_index_buffer(
-                                ib.slice(..),
-                                acacia_gpu::api::IndexFormat::Uint32,
-                            );
-
-                            if let (Some(indirect_buffer), Some(offset)) =
-                                (indirect_args, cmd.indirect_args_offset)
-                            {
-                                let mut dispatcher =
-                                    RenderPassDispatcher::new(pass, indirect_buffer);
-                                dispatch_indirect_draws(
-                                    &mut dispatcher,
-                                    res.gpu.supports_multi_draw_indirect(),
-                                    offset,
-                                    1,
-                                );
-                            } else {
-                                pass.draw_indexed(
-                                    0..cmd.gpu_mesh.index_count,
-                                    0,
-                                    cmd.instance_range(),
-                                );
-                            }
-                        }
+                        all_draws_encoded &= super::forward_draws::draw_stylized_commands(
+                            pass,
+                            res,
+                            &stylized_pipeline,
+                            &draw_lists.stylized,
+                            indirect_args,
+                        );
                     }
 
                     if let Some(light_bg) = lit_light_bg.as_ref() {
