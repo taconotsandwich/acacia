@@ -101,6 +101,32 @@ fn a_snapshot_copy_preserves_the_source_modification_time() {
     snapshot.finish(true).unwrap();
 }
 
+#[test]
+fn a_snapshot_target_accepts_native_assembly_include_paths() {
+    let root = fixture(false);
+    let snapshot = snapshot(root.path());
+    let include = snapshot.target.join("include");
+    fs::create_dir_all(&include).unwrap();
+    fs::write(include.join("config.asm"), "%define VALUE 42\n").unwrap();
+    let input = snapshot.source.join("probe.asm");
+    fs::write(&input, "%include \"config.asm\"\nsection .data\ndw VALUE\n").unwrap();
+    let output = Command::new("nasm")
+        .current_dir(&snapshot.source)
+        .args(["-f", "elf64"])
+        .arg(format!("-I{}/", include.display()))
+        .arg(input)
+        .arg("-o")
+        .arg(snapshot.target.join("probe.o"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    snapshot.finish(true).unwrap();
+}
+
 fn hack(snapshot: &SourceSnapshot) -> Output {
     let mut command = Command::new("cargo");
     command
@@ -172,7 +198,7 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
         "subject/Cargo.toml",
         &manifest.replace("[dependencies]\n", "[dependencies]\nitoa = '=1.0.18'\n"),
     );
-    let private_target = root.path().canonicalize().unwrap().join(TARGET_DIR);
+    let private_target = dunce::canonicalize(root.path()).unwrap().join(TARGET_DIR);
     write(root.path(), "target/ordinary-job", "untouched");
     for iteration in 0..2 {
         let snapshot = snapshot(root.path());
@@ -230,8 +256,8 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
 fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     let root = fixture(false);
     let source = source_path(
-        &env::temp_dir().canonicalize().unwrap(),
-        &root.path().canonicalize().unwrap(),
+        &dunce::canonicalize(env::temp_dir()).unwrap(),
+        &dunce::canonicalize(root.path()).unwrap(),
     );
     write(&source, "stale/file", "left by a killed check");
     let first = snapshot(root.path());

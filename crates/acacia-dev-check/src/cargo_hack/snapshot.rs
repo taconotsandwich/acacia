@@ -31,9 +31,11 @@ impl SourceSnapshot {
         root: &Path,
         mut run: impl FnMut(&mut Command) -> io::Result<Output>,
     ) -> Result<Self, String> {
-        let caller = root.canonicalize().map_err(|error| error.to_string())?;
-        let temporary = env::temp_dir()
-            .canonicalize()
+        // Cargo passes these paths to native build tools. Keep canonical
+        // locations without Windows' verbatim prefix when ordinary paths work:
+        // tools such as nasm-rs append forward slashes to their include paths.
+        let caller = dunce::canonicalize(root).map_err(|error| error.to_string())?;
+        let temporary = dunce::canonicalize(env::temp_dir())
             .map_err(|error| format!("resolve TMPDIR: {error}"))?;
         if temporary.starts_with(&caller) {
             return Err("disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned());

@@ -753,6 +753,7 @@ dependencies = [
  "acacia-file-lock",
  "cargo_metadata",
  "clap",
+ "dunce",
  "roxmltree 0.21.2",
  "serde",
  "serde_json",
