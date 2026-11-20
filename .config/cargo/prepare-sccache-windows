@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+local_dir=$1
+upstream=$(cygpath -ma "$2")
+source_dir=$(cd "$(dirname "$0")" && pwd)
+test "${CARGO_BUILD_JOBS:-}" = 8
+test -f "$upstream"
+output="$local_dir/sccache-guard"
+mkdir -p "$output"
+compiler=$(rustup which rustc)
+"$upstream" "$compiler" --crate-name acacia_sccache --edition=2024 \
+    -C codegen-units=8 -O "$source_dir/sccache-windows.rs" -o "$output/sccache.exe"
+"$upstream" "$compiler" --crate-name acacia_sccache_tests --edition=2024 --test \
+    -C codegen-units=8 "$source_dir/sccache-windows.rs" -o "$output/tests.exe"
+"$output/tests.exe"
+printf 'export ACACIA_SCCACHE_REAL=%q\nexport PATH=%q:"$PATH"\n' \
+    "$upstream" "$output" >"$output/env.sh"
+printf 'Prepared sccache guard: source %s/env.sh\n' "$output"
