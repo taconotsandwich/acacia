@@ -8,7 +8,8 @@ use acacia_script_manifest::ScriptManifestJson;
 use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use super::{
-    CliError, cargo_jobs::append_explicit_jobs, runtime_toolchain::configure_runtime_build_env,
+    CliError, cargo_jobs::apply_cargo_build_settings,
+    runtime_toolchain::configure_runtime_build_env,
 };
 use crate::platform::TargetPlatform;
 
@@ -46,7 +47,7 @@ pub(super) fn inspect_project_scripts(
     )
     .map_err(CliError::from)?;
     let mut command = build.command()?;
-    append_explicit_jobs(&mut command);
+    apply_cargo_build_settings(&mut command);
     configure_runtime_build_env(target, target_triple, &mut command)?;
     let output = ctx.run_command(&mut command, "build project script inspection")?;
     if !output.status.success() {

@@ -15,7 +15,7 @@ use crate::platform::{BuildProfile, GraphicsBackend, TargetPlatform};
 
 use super::{
     BuildContext, CliError,
-    cargo_jobs::append_explicit_jobs,
+    cargo_jobs::apply_cargo_build_settings,
     content_groups::content_compression_cargo_features,
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
@@ -572,7 +572,7 @@ fn runtime_command(
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
         .arg(target_dir);
-    append_explicit_jobs(&mut command);
+    apply_cargo_build_settings(&mut command);
     let mut features =
         runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
     features.extend(dynamic_plugin_cargo_features(

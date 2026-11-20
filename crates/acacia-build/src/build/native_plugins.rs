@@ -562,7 +562,7 @@ fn plugin_command(
         .arg("--target")
         .arg(target_triple)
         .current_dir(&plugin.crate_dir);
-    super::cargo_jobs::append_explicit_jobs(&mut command);
+    super::cargo_jobs::apply_cargo_build_settings(&mut command);
     plugin.configure_build(&mut command, ctx.is_server());
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)

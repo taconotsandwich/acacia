@@ -309,7 +309,7 @@ fn install_command(
         .arg("--root")
         .arg(root)
         .arg("--locked");
-    super::cargo_jobs::append_explicit_jobs(&mut command);
+    super::cargo_jobs::apply_cargo_build_settings(&mut command);
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)
         .map_err(CliError::Other)?;
     Ok(command)

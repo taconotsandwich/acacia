@@ -19,7 +19,7 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     BuildContext, CliError,
-    cargo_jobs::append_explicit_jobs,
+    cargo_jobs::apply_cargo_build_settings,
     content_groups::content_compression_cargo_features,
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
     release_profile::{
@@ -537,7 +537,7 @@ fn host_command(
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
         .arg(host_target_dir);
-    append_explicit_jobs(&mut command);
+    apply_cargo_build_settings(&mut command);
     command.env_remove("ACACIA_SERVER");
     if ctx.is_server() {
         command.env("ACACIA_SERVER", "1");

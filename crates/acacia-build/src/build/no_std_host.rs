@@ -11,7 +11,7 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     BuildContext, CliError,
-    cargo_jobs::append_explicit_jobs,
+    cargo_jobs::apply_cargo_build_settings,
     embedded_host::{
         EmbeddedHostCargoLayout, EmbeddedNativePlugin, HOST_CARGO_CONFIG,
         copy_workspace_cargo_lock, embedded_host_cargo_layout,
@@ -333,7 +333,7 @@ fn host_command(
     } else {
         command.env_remove("CARGO_BUILD_TARGET");
     }
-    append_explicit_jobs(&mut command);
+    apply_cargo_build_settings(&mut command);
     if shape == NoStdHostShape::DesktopShell {
         let cargo_target = if pinned_triple {
             ctx.target
