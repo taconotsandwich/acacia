@@ -221,12 +221,12 @@ fn an_element_offers_every_binding_the_compiler_says_it_can_carry() {
     );
 
     assert!(
-        names.contains(&"Bindings".to_string()),
+        names.iter().any(|i: &String| i == "Bindings"),
         "an element that can carry a binding has a binding section: {names:?}"
     );
     for expected in ["Text (text)", "Visible (boolean)", "Enabled (boolean)"] {
         assert!(
-            names.contains(&expected.to_string()),
+            names.iter().any(|i: &String| i == expected),
             "`{expected}` is one of the bindings a label carries: {names:?}"
         );
     }
@@ -250,11 +250,15 @@ fn a_selection_binding_reads_as_the_collection_keys_it_drives() {
         .collect::<Vec<_>>();
 
     assert!(
-        names.contains(&"Selected Keys (collection keys)".to_string()),
+        names
+            .iter()
+            .any(|i: &String| i == "Selected Keys (collection keys)"),
         "declaring a multiple selection is what offers the keyed binding: {names:?}"
     );
     assert!(
-        !names.contains(&"Selected Key (collection key)".to_string()),
+        !names
+            .iter()
+            .any(|i: &String| i == "Selected Key (collection key)"),
         "the single-keyed binding belongs to a single selection: {names:?}"
     );
 }

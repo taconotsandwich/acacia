@@ -296,8 +296,7 @@ fn assert_valid_neighbor_graph(mesh: &acacia_navigation_core::NavMesh3D) {
     let polygons = mesh.polygons();
     for (pi, poly) in polygons.iter().enumerate() {
         let n = poly.vertex_count as usize;
-        for e in 0..n {
-            let neighbor = poly.neighbors[e];
+        for (e, &neighbor) in poly.neighbors[..n].iter().enumerate() {
             if neighbor == NavMeshPolygon::SENTINEL {
                 continue;
             }

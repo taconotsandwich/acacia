@@ -103,8 +103,7 @@ fn polygons_at_floor(mesh: &NavMesh3D, target_y: f32) -> usize {
     for poly in mesh.polygons() {
         let mut sum_y = 0.0_f32;
         let mut n = 0_usize;
-        for slot in 0..poly.vertex_count.min(6) as usize {
-            let vi = poly.vertex_indices[slot];
+        for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
             if vi == NavMeshPolygon::SENTINEL {
                 continue;
             }
@@ -160,8 +159,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     for poly in carved.polygons() {
         let mut sum_y = 0.0_f32;
         let mut nc = 0_usize;
-        for slot in 0..poly.vertex_count.min(6) as usize {
-            let vi = poly.vertex_indices[slot];
+        for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
             if vi == NavMeshPolygon::SENTINEL {
                 continue;
             }
@@ -179,8 +177,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
         }
         // Build the polygon's XZ projection and test the probe point.
         let mut xz: Vec<Vec2> = Vec::new();
-        for slot in 0..poly.vertex_count.min(6) as usize {
-            let vi = poly.vertex_indices[slot];
+        for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
             if vi == NavMeshPolygon::SENTINEL {
                 continue;
             }
@@ -238,8 +235,7 @@ fn tall_column_obstacle_carves_both_floors() {
     let probe = Vec2::new(1.5, 1.5);
     for poly in carved.polygons() {
         let mut xz: Vec<Vec2> = Vec::new();
-        for slot in 0..poly.vertex_count.min(6) as usize {
-            let vi = poly.vertex_indices[slot];
+        for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
             if vi == NavMeshPolygon::SENTINEL {
                 continue;
             }

@@ -239,7 +239,11 @@ fn a_graph_naming_an_absent_task_keeps_the_node_and_says_why() {
     let diagnostics = validate(without, &author.document);
 
     assert!(author.document.node(task).is_some());
-    assert!(codes(&diagnostics, task).contains(&"behavior.task_absent".to_string()));
+    assert!(
+        codes(&diagnostics, task)
+            .iter()
+            .any(|i| i == "behavior.task_absent")
+    );
     let message = &diagnostics
         .iter()
         .find(|diagnostic| diagnostic.code == "behavior.task_absent")
@@ -253,11 +257,19 @@ fn absent_and_broken_manifests_name_their_reason_on_the_node() {
     let (author, task) = typed_graph();
 
     let absent = validate(BehaviorTaskCatalog::absent(), &author.document);
-    assert!(codes(&absent, task).contains(&"behavior.task_absent".to_string()));
+    assert!(
+        codes(&absent, task)
+            .iter()
+            .any(|i| i == "behavior.task_absent")
+    );
     assert!(absent.iter().any(|d| d.message.contains("are built")));
 
     let broken = validate(load_manifest("{ not json"), &author.document);
-    assert!(codes(&broken, task).contains(&"behavior.task_absent".to_string()));
+    assert!(
+        codes(&broken, task)
+            .iter()
+            .any(|i| i == "behavior.task_absent")
+    );
     let document_level = broken
         .iter()
         .find(|diagnostic| diagnostic.code == "behavior.task_manifest_broken")
@@ -303,7 +315,11 @@ fn validation_reports_what_the_compiler_would() {
 
     let diagnostics = validate(load_manifest(MANIFEST), &author.document);
 
-    assert!(codes(&diagnostics, fsm).contains(&"behavior.initial_state".to_string()));
+    assert!(
+        codes(&diagnostics, fsm)
+            .iter()
+            .any(|i| i == "behavior.initial_state")
+    );
 }
 
 #[test]

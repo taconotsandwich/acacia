@@ -61,7 +61,7 @@ impl ComponentEditorHooks for TurretEditor {
                 format!("changed {changed} {count}")
             }
             ComponentEditorHook::FrameBounds => {
-                outcome.frame_bounds = (count > 0).then(|| ComponentFrameBounds {
+                outcome.frame_bounds = (count > 0).then_some(ComponentFrameBounds {
                     center: [0.0, count as f32 / 2.0, 0.0],
                     extents: [0.5, count as f32 / 2.0, 0.5],
                 });

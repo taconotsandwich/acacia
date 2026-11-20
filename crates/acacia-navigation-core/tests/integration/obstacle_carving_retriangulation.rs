@@ -133,8 +133,7 @@ fn retriangulation_produces_polygons_tighter_to_obstacle_boundary() {
     // allowed -- they ARE the tighter silhouette this test asserts.
     let half_extent = 1.0_f32;
     for poly in mesh.polygons() {
-        for slot in 0..poly.vertex_count.min(6) as usize {
-            let vi = poly.vertex_indices[slot];
+        for &vi in &poly.vertex_indices[..poly.vertex_count.min(6) as usize] {
             if vi == NavMeshPolygon::SENTINEL {
                 continue;
             }

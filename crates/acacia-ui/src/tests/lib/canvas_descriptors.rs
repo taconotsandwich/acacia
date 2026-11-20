@@ -1,7 +1,7 @@
 #[cfg(feature = "dimension-2d")]
 use acacia_loader::AssetServer;
 #[cfg(feature = "dimension-2d")]
-use acacia_node::{load_node, save_world_node, to_toml_string, NodeDimension};
+use acacia_node::{NodeDimension, load_node, save_world_node, to_toml_string};
 #[cfg(feature = "dimension-2d")]
 use uuid::Uuid;
 
@@ -223,10 +223,12 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world_placement
         .expect("world-space canvas should preserve explicit placement");
     assert_ne!(placement, loaded);
-    assert!(loaded_app
-        .world
-        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
-        .is_some());
+    assert!(
+        loaded_app
+            .world
+            .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
+            .is_some()
+    );
     assert_eq!(canvas.reference_resolution, [960.0, 448.0]);
     assert_eq!(
         canvas.screen_match_mode,
@@ -336,12 +338,13 @@ fn dom_node_attributes() {
     let main = dom.query_selector("#main").expect("should find #main");
     let node = dom.node(main);
     assert_eq!(node.id.as_deref(), Some("main"));
-    assert!(node.classes.contains(&"container".to_string()));
-    assert!(node.classes.contains(&"wide".to_string()));
-    assert!(node
-        .attributes
-        .iter()
-        .any(|(k, v)| k == "data-x" && v == "42"));
+    assert!(node.classes.iter().any(|i| i == "container"));
+    assert!(node.classes.iter().any(|i| i == "wide"));
+    assert!(
+        node.attributes
+            .iter()
+            .any(|(k, v)| k == "data-x" && v == "42")
+    );
 }
 
 // ---------------------------------------------------------------------------

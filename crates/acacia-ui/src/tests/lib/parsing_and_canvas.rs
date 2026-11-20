@@ -7,9 +7,9 @@ use acacia_ui_paint::{
     UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiScreenCameraAuthoringPreview,
     UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
-use acacia_ui_style::{parse_stylesheet, MediaEnvironment, StyleContext, StyleResolver};
+use acacia_ui_style::{MediaEnvironment, StyleContext, StyleResolver, parse_stylesheet};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
-use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::UiFontAssets;
@@ -17,8 +17,8 @@ use crate::geometry_cache::NodeGeometry;
 use crate::mounted::UiDocumentStore;
 use crate::plugin::UiPlugin;
 use crate::systems::{
-    build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system, ui_paint_system,
-    ui_style_resolution_system, UICanvasBuildConfig,
+    UICanvasBuildConfig, build_canvas_state_from_doc, ui_canvas_sync_system, ui_layout_system,
+    ui_paint_system, ui_style_resolution_system,
 };
 use crate::{CompiledUiDocument, CompiledUiDocumentLoader};
 
@@ -38,7 +38,7 @@ fn document_exposes_ids_classes_and_text() {
     let span = dom.query_selector(".b").expect("should find span.b");
     let span_node = dom.node(span);
     assert_eq!(span_node.tag, "span");
-    assert!(span_node.classes.contains(&"b".to_string()));
+    assert!(span_node.classes.iter().any(|i| i == "b"));
     assert_eq!(dom.direct_text_content(span).as_deref(), Some("hello"));
 }
 
@@ -221,8 +221,8 @@ fn plugin_registers_resources() {
 
 #[test]
 fn plugin_registers_ui_document_loader() {
-    use acacia_loader::handle::HandleState;
     use acacia_loader::AssetServer;
+    use acacia_loader::handle::HandleState;
 
     let mut app = App::new();
     app.add_plugin(UiPlugin);

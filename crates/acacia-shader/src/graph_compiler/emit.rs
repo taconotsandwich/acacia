@@ -407,7 +407,7 @@ fn validate_mask(mask: &str) -> Result<(), CompileError> {
     if len == 0 || len > 4 {
         return Err(CompileError::InvalidSwizzle(mask.to_string()));
     }
-    let all_xyzw = mask.chars().all(|c| matches!(c, 'x' | 'y' | 'z' | 'w'));
+    let all_xyzw = mask.chars().all(|c| matches!(c, 'w'..='z'));
     let all_rgba = mask.chars().all(|c| matches!(c, 'r' | 'g' | 'b' | 'a'));
     if !all_xyzw && !all_rgba {
         return Err(CompileError::InvalidSwizzle(mask.to_string()));

@@ -265,7 +265,6 @@ fn validate_scene_projection(
         texture_record.ok_or_else(|| "reviewed texture manifest record is absent".to_owned())?;
     let texture_id = report
         .imported_texture_ids
-        .as_slice()
         .first()
         .copied()
         .ok_or_else(|| "reviewed import reported no texture identity".to_owned())?;

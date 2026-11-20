@@ -93,7 +93,7 @@ fn tags_offer_registered_names_and_reject_unknown_and_duplicate_entries() {
         .find(|row| row.field_key == "names[0]")
         .unwrap();
     assert_eq!(row.editor_kind, "enum");
-    assert!(row.enum_variants.contains(&"Quest".to_string()));
+    assert!(row.enum_variants.iter().any(|i: &String| i == "Quest"));
     assert!(
         state
             .set_node_component_field("node", "Tags", "names[0]", "Unknown")

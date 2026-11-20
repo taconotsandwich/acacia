@@ -207,7 +207,7 @@ compression = ""
     let entry_a = catalog.resolve_id(id_a).expect("should find asset A");
     assert_eq!(entry_a.type_name, "acacia.image.texture");
     assert_eq!(entry_a.keys, vec!["project://assets/textures/button.png"]);
-    assert!(entry_a.labels.contains(&"ui".to_string()));
+    assert!(entry_a.labels.iter().any(|i| i == "ui"));
 
     let entry_b = catalog.resolve_id(id_b).expect("should find asset B");
     assert_eq!(entry_b.type_name, "acacia.audio.audioclip");
@@ -374,7 +374,14 @@ fn import_output_index_reports_a_missing_recorded_output() {
     let target = test_target();
     let missing = dir.path().join("missing.texture");
     let id = AssetId::new();
-    record_import_output(dir.path(), &target, id, None, "acacia.loader.bytes", &missing);
+    record_import_output(
+        dir.path(),
+        &target,
+        id,
+        None,
+        "acacia.loader.bytes",
+        &missing,
+    );
 
     let error = ImportOutputIndex::load(dir.path(), &target)
         .err()
@@ -402,9 +409,11 @@ fn import_output_index_rejects_a_tampered_recorded_output() {
     let error = ImportOutputIndex::load(dir.path(), &test_target())
         .err()
         .expect("a hash-mismatched output must fail");
-    assert!(error
-        .to_string()
-        .contains("failed immutable object validation"));
+    assert!(
+        error
+            .to_string()
+            .contains("failed immutable object validation")
+    );
 }
 
 #[test]

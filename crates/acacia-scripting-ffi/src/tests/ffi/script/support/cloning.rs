@@ -26,7 +26,7 @@ pub(crate) fn speed_field_map() -> FieldMapResource {
 
 /// Attach a `TestScript` with the given `speed` to a fresh entity and return it.
 pub(crate) fn attach_scripted_entity(world: &mut World, gc: FfiGCHandle, speed: &str) -> FfiEntity {
-    let entity = cross_world(world, || acacia_entity_create());
+    let entity = cross_world(world, (|| acacia_entity_create()) as fn() -> _);
     let mut pending = PendingScriptFields::default();
     pending.insert_authored_fields(
         "TestScript".to_string(),

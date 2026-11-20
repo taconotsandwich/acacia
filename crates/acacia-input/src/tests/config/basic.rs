@@ -57,14 +57,18 @@ fn parse_project_and_asset_metadata_from_their_own_documents() {
     let project = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
     assert_eq!(project.log_capacity, Some(120));
     assert!(project.maps.is_empty());
-    assert!(project
-        .schemes
-        .iter()
-        .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default));
-    assert!(project
-        .schemes
-        .iter()
-        .any(|scheme| scheme.name == "Gamepad"));
+    assert!(
+        project
+            .schemes
+            .iter()
+            .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default)
+    );
+    assert!(
+        project
+            .schemes
+            .iter()
+            .any(|scheme| scheme.name == "Gamepad")
+    );
     let asset = InputConfig::from_asset_toml(FULL_ASSET_TOML).unwrap();
     assert!(asset.maps.contains_key("Gameplay"));
     assert!(asset.schemes.is_empty());
@@ -261,10 +265,12 @@ fn project_schemes_retain_their_default_flag() {
     let config = InputConfig::from_toml(FULL_PROJECT_TOML).unwrap();
     let mut interner = ControlPathInterner::new();
     let (map_set, _, _) = config.build(&mut interner).unwrap();
-    assert!(map_set
-        .schemes
-        .iter()
-        .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default));
+    assert!(
+        map_set
+            .schemes
+            .iter()
+            .any(|scheme| scheme.name == "KeyboardMouse" && scheme.default)
+    );
 }
 
 #[test]
@@ -278,15 +284,15 @@ fn schemes_built_correctly() {
         .iter()
         .find(|s| s.name == "KeyboardMouse")
         .expect("KeyboardMouse scheme expected");
-    assert!(km.requires.contains(&"Keyboard".to_string()));
-    assert!(km.requires.contains(&"Mouse".to_string()));
+    assert!(km.requires.iter().any(|i: &String| i == "Keyboard"));
+    assert!(km.requires.iter().any(|i: &String| i == "Mouse"));
 
     let gp = map_set
         .schemes
         .iter()
         .find(|s| s.name == "Gamepad")
         .expect("Gamepad scheme expected");
-    assert!(gp.requires.contains(&"Gamepad".to_string()));
+    assert!(gp.requires.iter().any(|i: &String| i == "Gamepad"));
 }
 
 #[test]
@@ -319,7 +325,10 @@ usage = "Submit"
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
-    let error = config.build(&mut interner).err().map(|error| error.to_string());
+    let error = config
+        .build(&mut interner)
+        .err()
+        .map(|error| error.to_string());
     assert_eq!(
         error.as_deref(),
         Some("binding has more than one of path, usage and composite")

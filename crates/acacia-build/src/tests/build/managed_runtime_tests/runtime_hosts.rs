@@ -22,12 +22,12 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
 
     let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
 
-    assert!(features.contains(&"server".to_string()));
-    assert!(features.contains(&"acacia-core".to_string()));
-    assert!(features.contains(&"internal-server-tilemap".to_string()));
-    assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"acacia-animation3d".to_string()));
-    assert!(features.contains(&"acacia-networking".to_string()));
+    assert!(features.iter().any(|i| i == "server"));
+    assert!(features.iter().any(|i| i == "acacia-core"));
+    assert!(features.iter().any(|i| i == "internal-server-tilemap"));
+    assert!(features.iter().any(|i| i == "acacia-physics2d"));
+    assert!(features.iter().any(|i| i == "acacia-animation3d"));
+    assert!(features.iter().any(|i| i == "acacia-networking"));
     for excluded in [
         "acacia-input",
         "acacia-rendering",
@@ -39,7 +39,7 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
         "acacia-timeline",
     ] {
         assert!(
-            !features.contains(&excluded.to_string()),
+            !features.iter().any(|i| i == excluded),
             "server runtime features should not include {excluded}: {features:?}"
         );
     }
@@ -52,9 +52,9 @@ fn http_package_keeps_native_server_code_out_of_client_builds() {
     let client = runtime_cargo_features_for_build(&packages, false, TargetPlatform::Linux);
     let server = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
 
-    assert!(client.contains(&"acacia-http".to_string()));
-    assert!(!client.contains(&"internal-server-http".to_string()));
-    assert!(server.contains(&"internal-server-http".to_string()));
+    assert!(client.iter().any(|i| i == "acacia-http"));
+    assert!(!client.iter().any(|i| i == "internal-server-http"));
+    assert!(server.iter().any(|i| i == "internal-server-http"));
 }
 
 #[test]
@@ -69,33 +69,37 @@ fn dedicated_server_keeps_selected_scripting_hosts() {
         }
         let packages = acacia_engine_packages::resolve_engine_packages(selected).unwrap();
         let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
-        assert!(features.contains(&"server".to_string()));
-        assert_eq!(features.contains(&"scripting-rs".to_string()), rust);
-        assert_eq!(features.contains(&"scripting".to_string()), managed);
-        assert!(features.contains(&"acacia-networking".to_string()));
-        assert!(features.contains(&"internal-server-http".to_string()));
+        assert!(features.iter().any(|i| i == "server"));
+        assert_eq!(features.iter().any(|i| i == "scripting-rs"), rust);
+        assert_eq!(features.iter().any(|i| i == "scripting"), managed);
+        assert!(features.iter().any(|i| i == "acacia-networking"));
+        assert!(features.iter().any(|i| i == "internal-server-http"));
     }
 }
 
 #[test]
 fn server_runtime_features_keep_terrain_and_cloth_simulation() {
-    let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-terrain2d", "acacia-terrain3d", "acacia-cloth", "acacia-physics2d"])
-            .unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages([
+        "acacia-terrain2d",
+        "acacia-terrain3d",
+        "acacia-cloth",
+        "acacia-physics2d",
+    ])
+    .unwrap();
 
     let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
 
-    assert!(features.contains(&"internal-server-terrain3d".to_string()));
-    assert!(features.contains(&"internal-server-terrain2d".to_string()));
-    assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"internal-server-cloth".to_string()));
-    assert!(features.contains(&"acacia-physics3d".to_string()));
-    assert!(!features.contains(&"acacia-rendering".to_string()));
-    assert!(!features.contains(&"acacia-rendering3d".to_string()));
-    assert!(!features.contains(&"acacia-rendering2d".to_string()));
-    assert!(!features.contains(&"acacia-terrain2d".to_string()));
-    assert!(!features.contains(&"acacia-terrain3d".to_string()));
-    assert!(!features.contains(&"acacia-cloth".to_string()));
+    assert!(features.iter().any(|i| i == "internal-server-terrain3d"));
+    assert!(features.iter().any(|i| i == "internal-server-terrain2d"));
+    assert!(features.iter().any(|i| i == "acacia-physics2d"));
+    assert!(features.iter().any(|i| i == "internal-server-cloth"));
+    assert!(features.iter().any(|i| i == "acacia-physics3d"));
+    assert!(!features.iter().any(|i| i == "acacia-rendering"));
+    assert!(!features.iter().any(|i| i == "acacia-rendering3d"));
+    assert!(!features.iter().any(|i| i == "acacia-rendering2d"));
+    assert!(!features.iter().any(|i| i == "acacia-terrain2d"));
+    assert!(!features.iter().any(|i| i == "acacia-terrain3d"));
+    assert!(!features.iter().any(|i| i == "acacia-cloth"));
 }
 
 #[test]
@@ -109,12 +113,12 @@ fn desktop_runtime_features_keep_client_packages() {
 
     let features = runtime_cargo_features_for_build(&packages, false, TargetPlatform::Linux);
 
-    assert!(!features.contains(&"server".to_string()));
-    assert!(features.contains(&"acacia-rendering".to_string()));
-    assert!(features.contains(&"acacia-window".to_string()));
-    assert!(features.contains(&"acacia-rendering2d".to_string()));
-    assert!(features.contains(&"acacia-ui".to_string()));
-    assert!(features.contains(&"acacia-audio".to_string()));
+    assert!(!features.iter().any(|i| i == "server"));
+    assert!(features.iter().any(|i| i == "acacia-rendering"));
+    assert!(features.iter().any(|i| i == "acacia-window"));
+    assert!(features.iter().any(|i| i == "acacia-rendering2d"));
+    assert!(features.iter().any(|i| i == "acacia-ui"));
+    assert!(features.iter().any(|i| i == "acacia-audio"));
 }
 
 fn assert_managed_defines_match_native_runtime_packages(
@@ -269,14 +273,16 @@ fn metadata_extraction_failure_preserves_the_last_complete_artifact_set() {
     )
     .unwrap();
 
-    assert!(managed_metadata::emit_script_metadata(
-        &context,
-        &weaver,
-        &[assembly_list],
-        &rust_output,
-        &binary_output,
-    )
-    .is_err());
+    assert!(
+        managed_metadata::emit_script_metadata(
+            &context,
+            &weaver,
+            &[assembly_list],
+            &rust_output,
+            &binary_output,
+        )
+        .is_err()
+    );
     let after = artifacts
         .iter()
         .map(std::fs::read)
@@ -340,10 +346,10 @@ fn headless_runtime_features_drop_client_only_packages() {
 
     let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
 
-    assert!(features.contains(&"server".to_string()));
-    assert!(features.contains(&"acacia-core".to_string()));
-    assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"acacia-networking".to_string()));
+    assert!(features.iter().any(|i| i == "server"));
+    assert!(features.iter().any(|i| i == "acacia-core"));
+    assert!(features.iter().any(|i| i == "acacia-physics2d"));
+    assert!(features.iter().any(|i| i == "acacia-networking"));
     for excluded in [
         "acacia-input",
         "acacia-rendering",
@@ -353,7 +359,7 @@ fn headless_runtime_features_drop_client_only_packages() {
         "acacia-window",
     ] {
         assert!(
-            !features.contains(&excluded.to_string()),
+            !features.iter().any(|i| i == excluded),
             "headless runtime features should not include {excluded}: {features:?}"
         );
     }

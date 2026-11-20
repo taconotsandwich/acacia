@@ -77,8 +77,7 @@ fn compute_distance_field(chf: &mut CompactHeightfield) {
             continue;
         }
         let mut on_boundary = false;
-        for dir in 0..4 {
-            let n_idx = span.neighbors[dir];
+        for &n_idx in &span.neighbors {
             if n_idx == NEIGHBOR_NONE {
                 on_boundary = true;
                 break;

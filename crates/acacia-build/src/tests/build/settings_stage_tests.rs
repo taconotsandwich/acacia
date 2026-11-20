@@ -27,14 +27,16 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    assert!(ctx
-        .build_dir
-        .join("data/settings/project/render_layers.acaciadata")
-        .is_file());
-    assert!(ctx
-        .build_dir
-        .join("data/settings/player/player.acaciadata")
-        .is_file());
+    assert!(
+        ctx.build_dir
+            .join("data/settings/project/render_layers.acaciadata")
+            .is_file()
+    );
+    assert!(
+        ctx.build_dir
+            .join("data/settings/player/player.acaciadata")
+            .is_file()
+    );
     assert!(!ctx.build_dir.join("data/settings/user").exists());
 
     let staged = std::fs::read(
@@ -57,15 +59,24 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     );
 
     let manifest = decode_runtime_manifest(&ctx);
-    assert!(manifest
-        .project_settings
-        .contains(&"settings/project/render_layers.acaciadata".to_string()));
-    assert!(manifest
-        .project_settings
-        .contains(&"settings/player/player.acaciadata".to_string()));
-    assert!(!manifest
-        .project_settings
-        .contains(&"settings/user/editor.acaciadata".to_string()));
+    assert!(
+        manifest
+            .project_settings
+            .iter()
+            .any(|i| i == "settings/project/render_layers.acaciadata")
+    );
+    assert!(
+        manifest
+            .project_settings
+            .iter()
+            .any(|i| i == "settings/player/player.acaciadata")
+    );
+    assert!(
+        !manifest
+            .project_settings
+            .iter()
+            .any(|i| i == "settings/user/editor.acaciadata")
+    );
 }
 
 #[test]
@@ -101,10 +112,11 @@ fn runtime_settings_skip_authoring_consumed_files() {
         !staged_project.join("terrain.acaciadata").exists(),
         "authoring-consumed 'terrain.acaciadata' must not be staged"
     );
-    assert!(!ctx
-        .build_dir
-        .join("data/settings/player/persistence.acaciadata")
-        .exists());
+    assert!(
+        !ctx.build_dir
+            .join("data/settings/player/persistence.acaciadata")
+            .exists()
+    );
 
     let manifest = decode_runtime_manifest(&ctx);
     assert_eq!(
@@ -193,7 +205,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
         "settings/project/custom_plugin.acaciadata",
     ] {
         assert!(
-            manifest.project_settings.contains(&listed.to_string()),
+            manifest.project_settings.iter().any(|i| i == listed),
             "manifest must list '{listed}'"
         );
     }
@@ -203,7 +215,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
         "settings/project/video_filesystem.acaciadata",
     ] {
         assert!(
-            !manifest.project_settings.contains(&excluded.to_string()),
+            !manifest.project_settings.iter().any(|i| i == excluded),
             "manifest must not list '{excluded}'"
         );
     }
@@ -233,13 +245,17 @@ fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
     step_copy_project_settings(&ctx).unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
 
-    assert!(ctx
-        .build_dir
-        .join("data/settings/project/video_filesystem.acaciadata")
-        .is_file());
-    assert!(decode_runtime_manifest(&ctx)
-        .project_settings
-        .contains(&"settings/project/video_filesystem.acaciadata".to_string()));
+    assert!(
+        ctx.build_dir
+            .join("data/settings/project/video_filesystem.acaciadata")
+            .is_file()
+    );
+    assert!(
+        decode_runtime_manifest(&ctx)
+            .project_settings
+            .iter()
+            .any(|i| i == "settings/project/video_filesystem.acaciadata")
+    );
 }
 
 /// A dedicated-server build registers no client-only provider (input), but keeps
@@ -281,12 +297,18 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     );
 
     let manifest = decode_runtime_manifest(&ctx);
-    assert!(manifest
-        .project_settings
-        .contains(&"settings/project/physics.acaciadata".to_string()));
-    assert!(!manifest
-        .project_settings
-        .contains(&"settings/project/input.acaciadata".to_string()));
+    assert!(
+        manifest
+            .project_settings
+            .iter()
+            .any(|i| i == "settings/project/physics.acaciadata")
+    );
+    assert!(
+        !manifest
+            .project_settings
+            .iter()
+            .any(|i| i == "settings/project/input.acaciadata")
+    );
 }
 
 /// Navigation and terrain register their providers in no player at all, so their
@@ -325,7 +347,7 @@ fn runtime_settings_never_stage_player_undecodable_keys() {
         "settings/project/terrain.acaciadata",
     ] {
         assert!(
-            !manifest.project_settings.contains(&undecodable.to_string()),
+            !manifest.project_settings.iter().any(|i| i == undecodable),
             "manifest must not list '{undecodable}'"
         );
     }

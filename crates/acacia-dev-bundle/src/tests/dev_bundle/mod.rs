@@ -182,22 +182,26 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert!(plan.artifacts.contains(&BundleArtifact::Launcher));
     assert!(
         plan.cargo_features
-            .contains(&"editor-package-acacia-editor".to_string())
+            .iter()
+            .any(|i| i == "editor-package-acacia-editor")
     );
     // The editor shell draws through Acacia UI, never a content renderer.
     assert!(
         plan.cargo_features
-            .contains(&"editor-package-acacia-ui".to_string())
+            .iter()
+            .any(|i| i == "editor-package-acacia-ui")
     );
     assert!(
         !plan
             .cargo_features
-            .contains(&"editor-package-acacia-rendering2d".to_string())
+            .iter()
+            .any(|i| i == "editor-package-acacia-rendering2d")
     );
     assert!(
         !plan
             .cargo_features
-            .contains(&"editor-package-acacia-rendering3d".to_string())
+            .iter()
+            .any(|i| i == "editor-package-acacia-rendering3d")
     );
     assert_eq!(
         plan.import_features,
@@ -215,10 +219,10 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
         serde_json::from_str::<acacia_engine_packages::EditorPackageBuildManifest>(&manifest_text)
             .unwrap();
     assert_eq!(manifest.mode, "custom");
-    assert!(manifest.requested.contains(&"acacia-editor".to_string()));
-    assert!(manifest.enabled.contains(&"acacia-editor".to_string()));
-    assert!(manifest.enabled.contains(&"acacia-ui".to_string()));
-    assert!(!manifest.enabled.contains(&"acacia-rendering3d".to_string()));
+    assert!(manifest.requested.iter().any(|i| i == "acacia-editor"));
+    assert!(manifest.enabled.iter().any(|i| i == "acacia-editor"));
+    assert!(manifest.enabled.iter().any(|i| i == "acacia-ui"));
+    assert!(!manifest.enabled.iter().any(|i| i == "acacia-rendering3d"));
 }
 
 #[test]

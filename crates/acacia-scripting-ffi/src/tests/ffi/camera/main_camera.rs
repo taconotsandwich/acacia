@@ -22,7 +22,7 @@
 
     /// A camera the renderer could draw with: it carries a world transform.
     fn spawn_camera(world: &mut World, priority: i32, enabled: u8) -> FfiEntity {
-        let entity = cross_world(world, || acacia_entity_create());
+        let entity = cross_world(world, (|| acacia_entity_create()) as fn() -> _);
         let camera = FfiCamera3D {
             fov: 1.0,
             near: 0.1,

@@ -224,10 +224,7 @@ pub(super) fn output_is_valid(
         Err(error) => return Err(error.into()),
     }
     let file = open_confined_regular_file(root, &path, "project import object")?;
-    if hash_reader(file)? != output.object_sha256 {
-        return Ok(false);
-    }
-    Ok(true)
+    Ok(hash_reader(file)? == output.object_sha256)
 }
 
 pub(super) fn record_outputs_are_valid(

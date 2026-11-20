@@ -48,8 +48,8 @@ fn test_load_and_validate() {
     let exports = registry
         .exports("test_plugin")
         .expect("exports lookup should succeed");
-    assert!(exports.contains(&"add".to_string()));
-    assert!(exports.contains(&"get_value".to_string()));
+    assert!(exports.iter().any(|i| i == "add"));
+    assert!(exports.iter().any(|i| i == "get_value"));
     assert_eq!(exports.len(), 2);
 }
 

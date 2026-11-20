@@ -10,7 +10,7 @@
         position: glam::Vec3,
         rotation: glam::Quat,
     ) -> FfiEntity {
-        let entity = cross_world(world, || acacia_entity_create());
+        let entity = cross_world(world, (|| acacia_entity_create()) as fn() -> _);
         let e = acacia_core::Entity::from(entity);
         world.add_component(e, camera_from_ffi(cam).unwrap());
         world.add_component(

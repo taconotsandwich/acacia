@@ -47,19 +47,29 @@ pub(super) fn resolve_text_instances_into(
         match batch.kind {
             BatchKind::Text => {
                 let end = end.min(scratch.resolved_text_instances.len());
-                for index in start.min(end)..end {
+                for (index, instance) in scratch
+                    .resolved_text_instances
+                    .iter_mut()
+                    .enumerate()
+                    .take(end)
+                    .skip(start.min(end))
+                {
                     if let Some(&baseline) = draw_list.text_baselines.get(&index) {
-                        scratch.resolved_text_instances[index].position[1] +=
-                            baseline_offset(baseline);
+                        instance.position[1] += baseline_offset(baseline);
                     }
                 }
             }
             BatchKind::Rect => {
                 let end = end.min(scratch.resolved_rect_instances.len());
-                for index in start.min(end)..end {
+                for (index, instance) in scratch
+                    .resolved_rect_instances
+                    .iter_mut()
+                    .enumerate()
+                    .take(end)
+                    .skip(start.min(end))
+                {
                     if let Some(&baseline) = draw_list.rect_baselines.get(&index) {
-                        scratch.resolved_rect_instances[index].position[1] +=
-                            baseline_offset(baseline);
+                        instance.position[1] += baseline_offset(baseline);
                     }
                 }
             }

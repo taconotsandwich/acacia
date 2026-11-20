@@ -247,8 +247,8 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
     };
     let mut reference = material.clone();
     let sample = |slot: usize, channel: usize| f32::from(pixels[slot][channel]) / 255.0;
-    for channel in 0..4 {
-        reference.base_color[channel] *= sample(0, channel);
+    for (channel, color) in reference.base_color.iter_mut().enumerate() {
+        *color *= sample(0, channel);
     }
     reference.roughness *= sample(2, 1);
     reference.metallic *= sample(2, 2);

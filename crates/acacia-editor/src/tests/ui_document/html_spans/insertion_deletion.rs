@@ -53,7 +53,7 @@ fn insert_element_into_empty_element_breaks_it_open() {
   </body></html>"#;
     let fragment = r#"<label data-acacia-id="child">Child</label>"#;
     let edited = insert_element(None, markup, "p", InsertPosition::Into, fragment).unwrap();
-    assert!(document_ids(&edited).contains(&"child".to_string()));
+    assert!(document_ids(&edited).iter().any(|i| i == "child"));
     check(None, &edited).unwrap();
 }
 
@@ -89,7 +89,7 @@ fn insert_into_empty_body_breaks_it_open() {
     let fragment = r#"<panel data-acacia-id="root"></panel>"#;
     let edited = insert_into_body(None, markup, fragment).unwrap();
     let ids = document_ids(&edited);
-    assert!(ids.contains(&"root".to_string()));
+    assert!(ids.iter().any(|i| i == "root"));
     check(None, &edited).unwrap();
 }
 

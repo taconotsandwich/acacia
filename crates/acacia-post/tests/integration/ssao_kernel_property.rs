@@ -38,7 +38,6 @@ fn sample_hemisphere(i: u32, count: u32, noise_angle: f32) -> (f32, f32) {
 /// to the kernel; with `noise_angle = 0` the y-coordinate `sin(angle)` covers
 /// `[0, 1]` over `i in [0, count)`, never going negative. Together these mean
 /// the kernel's hemisphere alignment is correct.
-
 #[test]
 fn every_kernel_sample_dot_normal_is_non_negative() {
     // (0, 0, 1) is the canonical surface normal in tangent space. The 2D

@@ -338,7 +338,7 @@ pub(super) fn parse_palette(
             name: None,
         },
     );
-    for index in first..=last {
+    for entry in &mut state.palette[first..=last] {
         let flags_offset = reader.offset();
         let flags = reader.u16()?;
         if flags & !1 != 0 {
@@ -349,7 +349,7 @@ pub(super) fn parse_palette(
         }
         let rgba = [reader.u8()?, reader.u8()?, reader.u8()?, reader.u8()?];
         let name = (flags & 1 != 0).then(|| reader.string()).transpose()?;
-        state.palette[index] = PaletteEntry { rgba, name };
+        *entry = PaletteEntry { rgba, name };
     }
     state.palette_seen = true;
     state.last_target = Some(UserTarget::Document);

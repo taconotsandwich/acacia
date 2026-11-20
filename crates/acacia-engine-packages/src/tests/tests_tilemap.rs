@@ -26,7 +26,7 @@ fn tilemap_managed_server_features_are_data_only() {
     );
 
     let tilemap_ffi = cargo_feature_entries(ACACIA_TILEMAP_CARGO_TOML, "ffi");
-    assert!(!tilemap_ffi.contains(&"render".to_string()));
+    assert!(!tilemap_ffi.iter().any(|i| i == "render"));
 
     let scripting_ffi_manifest =
         toml::from_str::<toml::Value>(ACACIA_SCRIPTING_FFI_CARGO_TOML).unwrap();
@@ -44,8 +44,8 @@ fn tilemap_managed_server_features_are_data_only() {
     );
 
     let client_tilemap = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-tilemap");
-    assert!(client_tilemap.contains(&"acacia-rendering2d".to_string()));
-    assert!(client_tilemap.contains(&"acacia-tilemap/render".to_string()));
+    assert!(client_tilemap.iter().any(|i| i == "acacia-rendering2d"));
+    assert!(client_tilemap.iter().any(|i| i == "acacia-tilemap/render"));
 }
 
 #[test]
@@ -61,15 +61,19 @@ fn tilemap3d_package_requires_rendering3d_and_weakly_enables_physics3d() {
     );
 
     let client = generated_cargo_feature_entries_for_package(Runtime, "acacia-tilemap3d");
-    assert!(client.contains(&"acacia-rendering3d".to_string()));
-    assert!(client.contains(&"acacia-tilemap/render-3d".to_string()));
+    assert!(client.iter().any(|i| i == "acacia-rendering3d"));
+    assert!(client.iter().any(|i| i == "acacia-tilemap/render-3d"));
 
     // Chunk colliders and navmesh sources build only where the physics and
     // navigation packages are on, through weak forwards.
     let physics = generated_cargo_feature_entries_for_package(Runtime, "acacia-physics3d");
-    assert!(physics.contains(&"acacia-tilemap?/physics-3d".to_string()));
+    assert!(physics.iter().any(|i| i == "acacia-tilemap?/physics-3d"));
     let navigation = generated_cargo_feature_entries_for_package(Runtime, "acacia-navigation3d");
-    assert!(navigation.contains(&"acacia-tilemap?/navigation-3d".to_string()));
+    assert!(
+        navigation
+            .iter()
+            .any(|i| i == "acacia-tilemap?/navigation-3d")
+    );
     let manifest = generated_cargo_feature_entries_for_package(EditorManifest, "acacia-physics3d");
-    assert!(manifest.contains(&"acacia-tilemap?/physics-3d".to_string()));
+    assert!(manifest.iter().any(|i| i == "acacia-tilemap?/physics-3d"));
 }

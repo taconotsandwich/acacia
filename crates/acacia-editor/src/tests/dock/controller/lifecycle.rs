@@ -76,8 +76,8 @@ fn disabled_package_panels_are_not_menu_entries_or_openable() {
         .into_iter()
         .map(|entry| entry.id.to_string())
         .collect::<Vec<_>>();
-    assert!(menu_ids.contains(&VIEWPORT.to_string()));
-    assert!(!menu_ids.contains(&TIMELINE.to_string()));
+    assert!(menu_ids.iter().any(|i: &String| i == VIEWPORT));
+    assert!(!menu_ids.iter().any(|i: &String| i == TIMELINE));
 
     state.toggle_panel(TIMELINE);
     state.open_or_select_panel(TIMELINE);

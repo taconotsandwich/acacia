@@ -113,13 +113,21 @@ fn editor_runtime_world_hydration_tracks_rendering_and_animation_packages() {
         CargoFeatureContext::EditorRuntime,
         "acacia-rendering3d",
     );
-    assert!(rendering_entries.contains(&"dep:acacia-world-hydrate".to_string()));
+    assert!(
+        rendering_entries
+            .iter()
+            .any(|i| i == "dep:acacia-world-hydrate")
+    );
 
     let animation_entries = generated_cargo_feature_entries_for_package(
         CargoFeatureContext::EditorRuntime,
         "acacia-animation3d",
     );
-    assert!(animation_entries.contains(&"acacia-world-hydrate?/animation3d".to_string()));
+    assert!(
+        animation_entries
+            .iter()
+            .any(|i| i == "acacia-world-hydrate?/animation3d")
+    );
 }
 
 #[test]

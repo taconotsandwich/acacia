@@ -92,10 +92,10 @@ fn completions_empty_prefix() {
     reg.register("clear", "Clear", |_| CommandResult::Ok(None));
 
     let completions = reg.completions("");
-    assert!(completions.contains(&"help".to_string()));
-    assert!(completions.contains(&"clear".to_string()));
-    assert!(completions.contains(&"set".to_string()));
-    assert!(completions.contains(&"get".to_string()));
+    assert!(completions.iter().any(|i| i == "help"));
+    assert!(completions.iter().any(|i| i == "clear"));
+    assert!(completions.iter().any(|i| i == "set"));
+    assert!(completions.iter().any(|i| i == "get"));
 }
 
 #[test]
@@ -106,9 +106,9 @@ fn completions_partial_command() {
     reg.register("clear", "Clear", |_| CommandResult::Ok(None));
 
     let completions = reg.completions("h");
-    assert!(completions.contains(&"help".to_string()));
-    assert!(completions.contains(&"history".to_string()));
-    assert!(!completions.contains(&"clear".to_string()));
+    assert!(completions.iter().any(|i| i == "help"));
+    assert!(completions.iter().any(|i| i == "history"));
+    assert!(!completions.iter().any(|i| i == "clear"));
 }
 
 #[test]
@@ -120,8 +120,8 @@ fn completions_var_name() {
 
     let completions = reg.completions("set render");
     assert_eq!(completions.len(), 2);
-    assert!(completions.contains(&"render.vsync".to_string()));
-    assert!(completions.contains(&"render.fov".to_string()));
+    assert!(completions.iter().any(|i| i == "render.vsync"));
+    assert!(completions.iter().any(|i| i == "render.fov"));
 }
 
 #[test]

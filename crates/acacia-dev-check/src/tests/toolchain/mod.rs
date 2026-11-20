@@ -84,7 +84,7 @@ fn pin_formats_deserialize_expected_fields() {
         );
     }
     assert!(
-        authority.contains(&"wasm32-unknown-unknown".to_string()),
+        authority.iter().any(|i| i == "wasm32-unknown-unknown"),
         "the web platform must still carry the wasm32 triple the isolation steps build"
     );
 

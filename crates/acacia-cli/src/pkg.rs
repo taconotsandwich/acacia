@@ -180,7 +180,7 @@ pub fn cmd_pkg_remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
         let content = std::fs::read_to_string(&lockfile_path)?;
         let lockfile = Lockfile::from_toml(&content).map_err(pkg_err)?;
         for entry in &lockfile.packages {
-            if entry.dependencies.contains(&name.to_string()) {
+            if entry.dependencies.iter().any(|i: &String| i == name) {
                 return Err(pkg_err(PkgError::DependencyRequired {
                     name: name.to_string(),
                     dependent: entry.name.clone(),

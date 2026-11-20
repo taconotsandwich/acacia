@@ -70,7 +70,9 @@ fn set_get_flags_round_trips() {
         let bits = (NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::AGENT_PATHS).bits();
         let status = acacia_nav_debug_set_flags(bits);
         assert_eq!(status, StatusCode::Ok);
-        let (status, out) = out_value(|out| acacia_nav_debug_get_flags(out));
+        let (status, out) = out_value(
+            (|out| acacia_nav_debug_get_flags(out)) as for<'out> fn(Out<'out, u32>) -> StatusCode,
+        );
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, bits);
     })
@@ -82,12 +84,18 @@ fn set_get_overlay_alpha_clamps_to_unit_range() {
     let mut world = world_with_nav(0);
     enter_world(&mut world, |_| {
         assert_eq!(acacia_nav_debug_set_overlay_alpha(2.0), StatusCode::Ok);
-        let (status, alpha) = out_value(|out| acacia_nav_debug_get_overlay_alpha(out));
+        let (status, alpha) = out_value(
+            (|out| acacia_nav_debug_get_overlay_alpha(out))
+                as for<'out> fn(Out<'out, f32>) -> StatusCode,
+        );
         assert_eq!(status, StatusCode::Ok);
         assert!((alpha - 1.0).abs() < 1e-5);
 
         assert_eq!(acacia_nav_debug_set_overlay_alpha(-1.0), StatusCode::Ok);
-        let (status, alpha) = out_value(|out| acacia_nav_debug_get_overlay_alpha(out));
+        let (status, alpha) = out_value(
+            (|out| acacia_nav_debug_get_overlay_alpha(out))
+                as for<'out> fn(Out<'out, f32>) -> StatusCode,
+        );
         assert_eq!(status, StatusCode::Ok);
         assert!((alpha - 0.0).abs() < 1e-5);
     })

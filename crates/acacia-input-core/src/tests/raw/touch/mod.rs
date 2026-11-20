@@ -96,14 +96,14 @@ fn primary_position_returns_zero_when_no_touches() {
 #[test]
 fn begin_frame_affects_all_fingers() {
     let mut state = TouchState::new();
-    for i in 0..MAX_FINGERS {
-        state.fingers[i].phase = TouchPhase::Began;
-        state.fingers[i].delta = [1.0, 2.0];
+    for finger in &mut state.fingers {
+        finger.phase = TouchPhase::Began;
+        finger.delta = [1.0, 2.0];
     }
     state.begin_frame();
-    for i in 0..MAX_FINGERS {
-        assert_eq!(state.fingers[i].phase, TouchPhase::Stationary);
-        assert_eq!(state.fingers[i].delta, [0.0, 0.0]);
+    for finger in &state.fingers {
+        assert_eq!(finger.phase, TouchPhase::Stationary);
+        assert_eq!(finger.delta, [0.0, 0.0]);
     }
 }
 

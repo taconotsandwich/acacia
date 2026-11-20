@@ -286,8 +286,8 @@ fn project_importable_extensions_respect_enabled_packages() {
         project_import_service_for_project(core_project.path()).expect("open core service");
     let core_extensions =
         project_importable_extensions(&core_service).expect("resolve core catalog");
-    assert!(core_extensions.contains(&"acacia".to_string()));
-    assert!(!core_extensions.contains(&"wav".to_string()));
+    assert!(core_extensions.iter().any(|i| i == "acacia"));
+    assert!(!core_extensions.iter().any(|i| i == "wav"));
 
     let audio_project = tempfile::tempdir().expect("create audio project temp dir");
     write_manifest(audio_project.path(), &["acacia-audio"]);
@@ -295,7 +295,7 @@ fn project_importable_extensions_respect_enabled_packages() {
         project_import_service_for_project(audio_project.path()).expect("open audio service");
     let audio_extensions =
         project_importable_extensions(&audio_service).expect("resolve audio catalog");
-    assert!(audio_extensions.contains(&"wav".to_string()));
+    assert!(audio_extensions.iter().any(|i| i == "wav"));
 }
 
 #[test]

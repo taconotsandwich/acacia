@@ -25,13 +25,13 @@ fn package_aware_default_tree_mounts_only_available_panels() {
     let tree = default_tree_for_availability(&availability);
     let mounted = tree.mounted_panels();
 
-    assert!(mounted.contains(&VIEWPORT.to_string()));
-    assert!(mounted.contains(&GAME_VIEW.to_string()));
-    assert!(mounted.contains(&DEBUGGER.to_string()));
-    assert!(mounted.contains(&PROFILER.to_string()));
-    assert!(!mounted.contains(&TIMELINE.to_string()));
-    assert!(!mounted.contains(&ANIMATION.to_string()));
-    assert!(!mounted.contains(&BUILD.to_string()));
+    assert!(mounted.iter().any(|i| i == VIEWPORT));
+    assert!(mounted.iter().any(|i| i == GAME_VIEW));
+    assert!(mounted.iter().any(|i| i == DEBUGGER));
+    assert!(mounted.iter().any(|i| i == PROFILER));
+    assert!(!mounted.iter().any(|i| i == TIMELINE));
+    assert!(!mounted.iter().any(|i| i == ANIMATION));
+    assert!(!mounted.iter().any(|i| i == BUILD));
 }
 
 #[test]
@@ -42,15 +42,15 @@ fn render_panels_are_unavailable_without_render_package() {
     let tree = default_tree_for_availability(&availability);
     let mounted = tree.mounted_panels();
 
-    assert!(!mounted.contains(&VIEWPORT.to_string()));
-    assert!(!mounted.contains(&ASSET_PREVIEW.to_string()));
-    assert!(!mounted.contains(&GAME_VIEW.to_string()));
-    assert!(!mounted.contains(&GRAPH.to_string()));
-    assert!(mounted.contains(&DEBUGGER.to_string()));
-    assert!(mounted.contains(&PROFILER.to_string()));
-    assert!(mounted.contains(&WORLD_HIERARCHY.to_string()));
-    assert!(mounted.contains(&INSPECTOR.to_string()));
-    assert!(mounted.contains(&panels::TASKS.to_string()));
+    assert!(!mounted.iter().any(|i| i == VIEWPORT));
+    assert!(!mounted.iter().any(|i| i == ASSET_PREVIEW));
+    assert!(!mounted.iter().any(|i| i == GAME_VIEW));
+    assert!(!mounted.iter().any(|i| i == GRAPH));
+    assert!(mounted.iter().any(|i| i == DEBUGGER));
+    assert!(mounted.iter().any(|i| i == PROFILER));
+    assert!(mounted.iter().any(|i| i == WORLD_HIERARCHY));
+    assert!(mounted.iter().any(|i| i == INSPECTOR));
+    assert!(mounted.iter().any(|i| i == panels::TASKS));
 }
 
 #[test]

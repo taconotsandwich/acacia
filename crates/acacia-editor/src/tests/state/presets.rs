@@ -105,8 +105,8 @@ fn create_preset_node_uniquifies_the_base_name() {
         .iter()
         .map(|node| node.name.clone())
         .collect();
-    assert!(names.contains(&"Camera".to_string()));
-    assert!(names.contains(&"Camera 2".to_string()));
+    assert!(names.iter().any(|i| i == "Camera"));
+    assert!(names.iter().any(|i| i == "Camera 2"));
 }
 
 #[test]

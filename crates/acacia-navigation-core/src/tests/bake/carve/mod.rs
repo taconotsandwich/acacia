@@ -181,8 +181,7 @@ fn carve_repairs_neighbor_indices() {
     assert!(!carved.polygons().is_empty());
     assert_ne!(carved.polygons().len(), base.polygons().len());
     for poly in carved.polygons() {
-        for slot in 0..poly.vertex_count.min(6) as usize {
-            let nb = poly.neighbors[slot];
+        for &nb in &poly.neighbors[..poly.vertex_count.min(6) as usize] {
             if nb == NavMeshPolygon::SENTINEL {
                 continue;
             }

@@ -204,30 +204,30 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
     step_write_runtime_manifest(&ctx).unwrap();
 
     let manifest = decode_runtime_manifest(&ctx);
+    assert!(manifest.engine_packages.iter().any(|i| i == "acacia-core"));
     assert!(
         manifest
             .engine_packages
-            .contains(&"acacia-core".to_string())
-    );
-    assert!(
-        manifest
-            .engine_packages
-            .contains(&"acacia-rendering2d".to_string())
+            .iter()
+            .any(|i| i == "acacia-rendering2d")
     );
     assert!(
         !manifest
             .engine_packages
-            .contains(&"acacia-platform-build".to_string())
+            .iter()
+            .any(|i| i == "acacia-platform-build")
     );
     assert!(
         !manifest
             .engine_packages
-            .contains(&"acacia-platform-macos".to_string())
+            .iter()
+            .any(|i| i == "acacia-platform-macos")
     );
     assert!(
         !manifest
             .engine_packages
-            .contains(&"acacia-import-gltf".to_string())
+            .iter()
+            .any(|i| i == "acacia-import-gltf")
     );
 }
 

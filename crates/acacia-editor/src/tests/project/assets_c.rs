@@ -105,20 +105,24 @@ fn register_refresh_and_delete_project_asset_update_registry() {
 
     let mut reopened = EditorState::default();
     let (_, reopened_service) = open_project_into_state(&mut reopened, &project_dir).unwrap();
-    assert!(reopened
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/player.node_asset"));
+    assert!(
+        reopened
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.node_asset")
+    );
 
     delete_project_asset(&reopened_service, &mut reopened, &registered.id).unwrap();
     refresh_project_assets(&reopened_service, &mut reopened).unwrap();
 
-    assert!(!reopened
-        .snapshot()
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/custom/player.node_asset"));
+    assert!(
+        !reopened
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/player.node_asset")
+    );
 }
 
 #[test]
@@ -157,9 +161,12 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
 
-    let (_, service) =
-        create_project_into_state(&mut state, &project_dir, Some("sample-2d-minimal".to_string()))
-            .unwrap();
+    let (_, service) = create_project_into_state(
+        &mut state,
+        &project_dir,
+        Some("sample-2d-minimal".to_string()),
+    )
+    .unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/obj")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/bin")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp/.cache")).unwrap();
@@ -192,10 +199,26 @@ fn refresh_project_assets_skips_generated_and_hidden_source_dirs() {
         .into_iter()
         .map(|asset| asset.path)
         .collect::<Vec<_>>();
-    assert!(asset_paths.contains(&"assets/scripts/csharp/Visible.cs".to_string()));
-    assert!(!asset_paths.contains(&"assets/scripts/csharp/obj/Generated.cs".to_string()));
-    assert!(!asset_paths.contains(&"assets/scripts/csharp/bin/Built.cs".to_string()));
-    assert!(!asset_paths.contains(&"assets/scripts/csharp/.cache/Hidden.cs".to_string()));
+    assert!(
+        asset_paths
+            .iter()
+            .any(|i: &String| i == "assets/scripts/csharp/Visible.cs")
+    );
+    assert!(
+        !asset_paths
+            .iter()
+            .any(|i: &String| i == "assets/scripts/csharp/obj/Generated.cs")
+    );
+    assert!(
+        !asset_paths
+            .iter()
+            .any(|i: &String| i == "assets/scripts/csharp/bin/Built.cs")
+    );
+    assert!(
+        !asset_paths
+            .iter()
+            .any(|i: &String| i == "assets/scripts/csharp/.cache/Hidden.cs")
+    );
 }
 
 #[test]
@@ -213,9 +236,17 @@ fn refresh_project_assets_never_reads_a_script_crate() {
     .unwrap();
     // A direct-authored file and an importable one beside the crate are
     // assets; the same file types inside it or its build output are not.
-    std::fs::write(project_dir.join("assets/scripts/Visible.cs"), "class Visible {}").unwrap();
+    std::fs::write(
+        project_dir.join("assets/scripts/Visible.cs"),
+        "class Visible {}",
+    )
+    .unwrap();
     std::fs::write(project_dir.join("assets/scripts/notes.txt"), "notes").unwrap();
-    std::fs::write(script_crate.join("tests/editor/drawer.cs"), "class Drawer {}").unwrap();
+    std::fs::write(
+        script_crate.join("tests/editor/drawer.cs"),
+        "class Drawer {}",
+    )
+    .unwrap();
     std::fs::write(script_crate.join("tests/editor/fixture.txt"), "embedded").unwrap();
     std::fs::write(script_crate.join("target/debug/Built.cs"), "class Built {}").unwrap();
     std::fs::write(script_crate.join("target/debug/output.txt"), "built").unwrap();
@@ -241,8 +272,16 @@ fn refresh_project_assets_never_reads_a_script_crate() {
         .into_iter()
         .map(|asset| asset.path)
         .collect::<Vec<_>>();
-    assert!(asset_paths.contains(&"assets/scripts/Visible.cs".to_string()));
-    assert!(asset_paths.contains(&"assets/scripts/notes.txt".to_string()));
+    assert!(
+        asset_paths
+            .iter()
+            .any(|i: &String| i == "assets/scripts/Visible.cs")
+    );
+    assert!(
+        asset_paths
+            .iter()
+            .any(|i: &String| i == "assets/scripts/notes.txt")
+    );
     assert!(
         !asset_paths
             .iter()
@@ -350,18 +389,24 @@ fn register_project_asset_normalizes_dot_prefixes_without_escape() {
     register_project_asset(&service, &mut state, ".///assets/bar.png").unwrap();
     let snapshot = state.snapshot();
 
-    assert!(snapshot
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/foo.png"));
-    assert!(snapshot
-        .assets
-        .iter()
-        .any(|asset| asset.path == "assets/bar.png"));
-    assert!(!snapshot
-        .assets
-        .iter()
-        .any(|asset| asset.path.starts_with('/')));
+    assert!(
+        snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/foo.png")
+    );
+    assert!(
+        snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/bar.png")
+    );
+    assert!(
+        !snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path.starts_with('/'))
+    );
 }
 
 #[test]

@@ -94,8 +94,8 @@ fn list_tags_returns_tags() {
     let cache = GitCache::with_dir(dir.path().join("cache")).unwrap();
 
     let tags = cache.list_tags("test-pkg", bare.to_str().unwrap()).unwrap();
-    assert!(tags.contains(&"v1.0.0".to_string()));
-    assert!(tags.contains(&"v1.1.0".to_string()));
+    assert!(tags.iter().any(|i| i == "v1.0.0"));
+    assert!(tags.iter().any(|i| i == "v1.1.0"));
 }
 
 #[test]

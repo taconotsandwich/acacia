@@ -102,7 +102,7 @@ fn duplicate_subtree_restamps_every_descendant_id() {
         "name-copy",
         "icon-copy",
     ] {
-        assert!(ids.contains(&id.to_string()), "missing id {id}");
+        assert!(ids.iter().any(|i| i == id), "missing id {id}");
     }
 }
 

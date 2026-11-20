@@ -358,7 +358,13 @@ fn active_count_matches_live() {
             );
         }
 
-        assert_eq!(written(|count| acacia_tween_active_count(count)), Ok(5));
+        assert_eq!(
+            written(
+                (|count| acacia_tween_active_count(count))
+                    as for<'out> fn(Out<'out, u32>) -> StatusCode
+            ),
+            Ok(5)
+        );
     })
     .expect("no world is bound");
 }

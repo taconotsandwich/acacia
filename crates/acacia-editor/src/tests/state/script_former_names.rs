@@ -338,7 +338,8 @@ fn a_node_storing_a_renamed_script_by_its_former_name_shows_it_and_saves_the_cur
     assert!(
         !state
             .attachable_scripts(&node_id)
-            .contains(&SCRIPT.to_string()),
+            .iter()
+            .any(|i: &String| i == SCRIPT),
         "the script stored under its former name counts as attached"
     );
 

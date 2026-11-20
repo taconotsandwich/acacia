@@ -66,7 +66,11 @@ fn main(
     assert!(declarations.contains(&spirv::Capability::RuntimeDescriptorArray));
     assert!(declarations.contains(&spirv::Capability::SampledImageArrayNonUniformIndexing));
     assert!(opcodes.contains(&(spirv::Op::TypeRuntimeArray as u32)));
-    assert!(spirv_extensions(&words).contains(&"SPV_EXT_descriptor_indexing".to_string()));
+    assert!(
+        spirv_extensions(&words)
+            .iter()
+            .any(|i| i == "SPV_EXT_descriptor_indexing")
+    );
 
     let options = naga::front::spv::Options {
         adjust_coordinate_space: false,

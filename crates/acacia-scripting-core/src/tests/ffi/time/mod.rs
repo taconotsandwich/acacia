@@ -144,7 +144,7 @@ fn declared_callback_reads_its_clock_snapshot_without_world_access() {
                 assert_eq!(acacia_time_get_scale(), 0.5);
             })
             .unwrap();
-            let worker = std::thread::spawn(|| acacia_time_get_fixed_tick_count());
+            let worker = std::thread::spawn((|| acacia_time_get_fixed_tick_count()) as fn() -> _);
             assert_eq!(worker.join().unwrap(), 0);
             let failed = std::panic::catch_unwind(|| {
                 crate::time::with_script_time_snapshot(TimeResource::default(), || {

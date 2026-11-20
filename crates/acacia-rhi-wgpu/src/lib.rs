@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 mod abi;
 mod binding_map;
 mod capabilities;

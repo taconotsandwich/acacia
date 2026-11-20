@@ -11,10 +11,13 @@ fn native_lib_name_from_csproj() {
     let path = Path::new("Acacia.Engine.csproj");
     assert!(
         native_lib_name_candidates(path, "osx-arm64")
-            .contains(&"libAcacia.Engine.dylib".to_string())
+            .iter()
+            .any(|i| i == "libAcacia.Engine.dylib")
     );
     assert!(
-        native_lib_name_candidates(path, "linux-x64").contains(&"libAcacia.Engine.so".to_string())
+        native_lib_name_candidates(path, "linux-x64")
+            .iter()
+            .any(|i| i == "libAcacia.Engine.so")
     );
 }
 
@@ -36,7 +39,7 @@ fn native_lib_name_for_ios_is_static_archive() {
     for rid in ["ios-arm64", "iossimulator-arm64"] {
         let names = native_lib_name_candidates(path, rid);
         assert!(
-            names.contains(&"GameAssembly.a".to_string()),
+            names.iter().any(|i| i == "GameAssembly.a"),
             "expected GameAssembly.a for {rid}, got {names:?}"
         );
     }

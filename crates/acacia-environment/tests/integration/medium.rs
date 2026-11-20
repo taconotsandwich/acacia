@@ -54,7 +54,12 @@ fn after_query<T: Copy>(
 #[test]
 fn medium_queries_share_the_rust_model_without_a_world() {
     let native = AtmosphereMedium::EARTH;
-    let medium = queried(blank_medium(), |out| acacia_environment_medium_earth(out)).unwrap();
+    let medium = queried(
+        blank_medium(),
+        (|out| acacia_environment_medium_earth(out))
+            as for<'out> fn(Out<'out, FfiAtmosphereMedium>) -> StatusCode,
+    )
+    .unwrap();
     assert_eq!(AtmosphereMedium::from(medium), native);
     for (query, expected) in [
         (

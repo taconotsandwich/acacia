@@ -29,7 +29,10 @@ enabled = []
     );
     assert_eq!(ctx.cache_dir, acacia_paths::project_cache_dir(&canonical));
     assert_eq!(ctx.asset_dir, canonical.join("assets"));
-    assert_eq!(ctx.host_kind(), acacia_project::manifest::BuildHostKind::Std);
+    assert_eq!(
+        ctx.host_kind(),
+        acacia_project::manifest::BuildHostKind::Std
+    );
 }
 
 #[test]
@@ -63,7 +66,10 @@ target = "aarch64-unknown-none"
     );
     assert_eq!(
         ctx.build_dir,
-        dir.path().canonicalize().unwrap().join("builds/bare/handheld")
+        dir.path()
+            .canonicalize()
+            .unwrap()
+            .join("builds/bare/handheld")
     );
     assert_eq!(ctx.import_target().unwrap().platform(), "bare");
     assert_eq!(ctx.linked_executable_path(), None);
@@ -193,14 +199,14 @@ enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-phy
 
     let features =
         runtime_cargo_features_for_build(&server.engine_packages, true, TargetPlatform::Linux);
-    assert!(features.contains(&"internal-server-tilemap".to_string()));
-    assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"acacia-animation3d".to_string()));
-    assert!(features.contains(&"acacia-networking".to_string()));
-    assert!(!features.contains(&"acacia-rendering".to_string()));
-    assert!(!features.contains(&"acacia-rendering2d".to_string()));
-    assert!(!features.contains(&"acacia-audio".to_string()));
-    assert!(!features.contains(&"acacia-timeline".to_string()));
+    assert!(features.iter().any(|i| i == "internal-server-tilemap"));
+    assert!(features.iter().any(|i| i == "acacia-physics2d"));
+    assert!(features.iter().any(|i| i == "acacia-animation3d"));
+    assert!(features.iter().any(|i| i == "acacia-networking"));
+    assert!(!features.iter().any(|i| i == "acacia-rendering"));
+    assert!(!features.iter().any(|i| i == "acacia-rendering2d"));
+    assert!(!features.iter().any(|i| i == "acacia-audio"));
+    assert!(!features.iter().any(|i| i == "acacia-timeline"));
 
     let defines = acacia_engine_packages::managed_engine_package_defines(&server.engine_packages);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
@@ -272,16 +278,15 @@ fn build_context_keeps_explicit_and_cross_platforms_strict() {
     let Some(host) = TargetPlatform::detect_native_host() else {
         return;
     };
-    for enabled in [
-        "[\"acacia-platform-build\"]",
-        "[\"acacia-platform-web\"]",
-    ] {
+    for enabled in ["[\"acacia-platform-build\"]", "[\"acacia-platform-web\"]"] {
         let explicit = tempfile::tempdir().unwrap();
         write_context_manifest(explicit.path(), enabled);
         let explicit = BuildContext::new(explicit.path(), BuildProfile::Dev, host).unwrap();
-        assert!(!explicit
-            .engine_packages
-            .contains(acacia_engine_packages::host_platform_package_id()));
+        assert!(
+            !explicit
+                .engine_packages
+                .contains(acacia_engine_packages::host_platform_package_id())
+        );
         assert!(validate_platform_build_package(host, &explicit.engine_packages).is_err());
     }
 }
@@ -306,8 +311,7 @@ fn platform_build_validation_requires_concrete_platform_package() {
         "unexpected error: {err}"
     );
 
-    let video_packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
+    let video_packages = acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
     let host = TargetPlatform::detect_native_host().unwrap();
     validate_engine_package_target_support(host, &video_packages, ImportRole::Client).unwrap();
     let err = validate_engine_package_target_support(
@@ -316,7 +320,10 @@ fn platform_build_validation_requires_concrete_platform_package() {
         ImportRole::Client,
     )
     .unwrap_err();
-    assert!(err.to_string().contains("native desktop builds only"), "{err}");
+    assert!(
+        err.to_string().contains("native desktop builds only"),
+        "{err}"
+    );
     // The web refusal names the engine's own limit rather than the host's: the
     // decoder does not compile for wasm32, so no runner can be added to fix it.
     assert!(err.to_string().contains("wasm32"), "{err}");
@@ -328,7 +335,10 @@ fn platform_build_validation_requires_concrete_platform_package() {
             ImportRole::Client,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("no non-native build is proven"), "{err}");
+        assert!(
+            err.to_string().contains("no non-native build is proven"),
+            "{err}"
+        );
     }
     validate_engine_package_target_support(
         TargetPlatform::Web,
@@ -395,9 +405,12 @@ fn server_build_rejects_a_startup_world_outside_the_project() {
         format!("{original}\n[build]\nserver_startup_world = \"../server.acacia\"\n"),
     )
     .unwrap();
-    let error =
-        BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux)
-            .err()
-            .expect("server startup must remain inside the project");
-    assert!(error.to_string().contains("startup_world must stay inside the project"));
+    let error = BuildContext::new_server(dir.path(), BuildProfile::Dev, TargetPlatform::Linux)
+        .err()
+        .expect("server startup must remain inside the project");
+    assert!(
+        error
+            .to_string()
+            .contains("startup_world must stay inside the project")
+    );
 }
