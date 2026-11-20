@@ -60,6 +60,8 @@ pub struct ScrubStatus {
     pub devices: usize,
     pub loaded_clips: usize,
     pub resident_bytes: u64,
+    /// Accepted grains the worker has not yet published a result for.
+    pub pending_grains: u64,
     /// Every grain asked of a worker that it got to, which only grows.
     pub grains: u64,
     /// Frames rendered without a device, which only grows.
@@ -71,9 +73,10 @@ pub struct ScrubStatus {
 }
 
 impl ScrubStatus {
-    /// Nothing is playing, loaded or open.
+    /// Nothing is queued, playing, loaded or open.
     pub fn is_idle(&self) -> bool {
-        self.engines == 0
+        self.pending_grains == 0
+            && self.engines == 0
             && self.voices == 0
             && self.devices == 0
             && self.loaded_clips == 0
@@ -233,9 +236,17 @@ impl Worker {
 
     /// Whether the worker is still there to take it.
     pub(super) fn post(&self, grain: Grain) -> bool {
-        self.grains
+        // Publication takes the same lock, so it cannot acknowledge a request
+        // before it is counted, even if the worker receives it immediately.
+        let mut status = lock(&self.status);
+        let sent = self
+            .grains
             .as_ref()
-            .is_some_and(|grains| grains.send(grain).is_ok())
+            .is_some_and(|grains| grains.send(grain).is_ok());
+        if sent {
+            status.pending_grains += 1;
+        }
+        sent
     }
 }
 
@@ -307,6 +318,7 @@ fn publish(status: &Mutex<ScrubStatus>, open: &[OpenSound], pass: Pass) {
         sound.hold(&mut status);
     }
     if pass.asked > 0 {
+        status.pending_grains -= pass.asked;
         status.grains += pass.asked;
         status.message = pass.message;
         status.peak = 0.0;
@@ -487,3 +499,7 @@ impl OpenSound {
 fn lock(status: &Mutex<ScrubStatus>) -> std::sync::MutexGuard<'_, ScrubStatus> {
     status.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+#[cfg(test)]
+#[path = "../tests/timeline_scrub.rs"]
+mod tests;

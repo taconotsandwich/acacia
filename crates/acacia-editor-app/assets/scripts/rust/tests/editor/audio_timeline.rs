@@ -296,14 +296,18 @@ impl Editor {
             .unwrap()
     }
 
-    /// Scrub to `time` and wait for what that plays to come out and let go.
+    /// Scrub to `time` after prior auditions finish, then hear its own grain.
     fn hear(&mut self, time: f32) -> ScrubStatus {
-        let before = self.status().grains;
+        let previous = self.wait_for_grains(self.status().grains);
         self.scrub(time);
+        self.wait_for_grains(previous.grains + 1)
+    }
+
+    fn wait_for_grains(&self, grains: u64) -> ScrubStatus {
         let deadline = Instant::now() + PATIENCE;
         loop {
             let status = self.status();
-            if status.grains > before && status.is_idle() {
+            if status.grains >= grains && status.is_idle() {
                 return status;
             }
             assert!(Instant::now() < deadline, "Never played: {status:?}");
