@@ -1,7 +1,9 @@
 use super::*;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use acacia_project::native_plugins::TARGET_TRIPLE;
 
 /// The staged path of the plugin `c_plugin`, under its hex-encoded key.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const STAGED: &str = "plugins/635f706c7567696e";
 
 fn write_project(project: &Path, entries: &str) {
@@ -22,6 +24,7 @@ fn write_project(project: &Path, entries: &str) {
 
 /// The public header's C plugin, built for this machine where the manifest
 /// lists it, as `plugins/<file>`.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn build_c_plugin(project: &Path) -> String {
     let file_name = dylib_filename_for_target("c_plugin", TargetPlatform::detect_host()).unwrap();
     let relative = format!("plugins/{file_name}");

@@ -84,6 +84,6 @@ pub(super) fn bundle_inventory(
     Ok(installed.into_values().collect())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "../tests/dev_install/inventory/mod.rs"]
 mod tests;

@@ -192,6 +192,6 @@ fn restore_payload_error(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "../tests/dev_install/slot_uninstall/mod.rs"]
 mod tests;

@@ -1,7 +1,9 @@
+#[cfg(unix)]
 use acacia_paths::install::{INSTALL_IDENTITY_FILE, InstallLayout};
 
 use super::*;
 
+#[cfg(unix)]
 fn assert_plist_string(plist: &str, key: &str, value: &str) {
     let entry = format!("\t<key>{key}</key>\n\t<string>{value}</string>");
     assert!(plist.contains(&entry), "plist must map {key} to {value}");
