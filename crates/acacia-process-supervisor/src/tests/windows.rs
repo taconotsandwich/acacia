@@ -114,7 +114,7 @@ fn closing_the_job_kills_root_and_descendant() {
 
     drop(containment);
 
-    assert!(!root.wait().success());
+    assert_eq!(root.wait().code(), Some(1));
     leaf.wait();
 }
 

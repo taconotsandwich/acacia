@@ -288,6 +288,9 @@ impl Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
+        // Closing a kill-on-close job gives its children a successful exit
+        // code on Windows. Use the explicit failure status before closing it.
+        let _ = self.terminate();
         // SAFETY: `self.handle` is the job handle that `attach` created and handed only to this
         // Job; drop runs once, so it is closed exactly once.
         unsafe {
