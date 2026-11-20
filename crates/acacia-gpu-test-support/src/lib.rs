@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
+use std::path::Path;
 use std::sync::{Mutex, Once, OnceLock};
 
-use acacia_gpu::{GpuDevice, GpuError};
+use acacia_gpu::{GpuDevice, GpuError, SoftwareAdapterPolicy};
 
 pub use acacia_gpu::test_helpers::{
     GPU_TEST_ADAPTER_ENV, GpuFacts, GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure,
@@ -125,6 +126,29 @@ impl Default for GpuTestHarness {
 #[must_use]
 pub fn linked_gpu() -> Option<GpuDevice> {
     acacia_gpu::test_helpers::try_init_gpu()
+}
+
+/// Has the project at `project` open the class of adapter [`linked_gpu`] is,
+/// hardware or software. Play mode, its child and the project's Players take
+/// their adapter from the project's `[graphics] software_adapter`, not from
+/// `ACACIA_GPU_TEST_ADAPTER`, and that forbids a software rasterizer unless it
+/// says otherwise.
+pub fn play_project_on_linked_gpu(project: &Path) {
+    let gpu = linked_gpu().expect("the project renders on a GPU");
+    let software = SoftwareAdapterPolicy::Require.admits(gpu.adapter_info().device_class);
+    let path = project.join("acacia.toml");
+    let mut manifest: toml::Table =
+        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    manifest
+        .entry("graphics")
+        .or_insert_with(|| toml::Table::new().into())
+        .as_table_mut()
+        .unwrap()
+        .insert(
+            "software_adapter".to_owned(),
+            if software { "require" } else { "forbid" }.into(),
+        );
+    std::fs::write(path, toml::to_string(&manifest).unwrap()).unwrap();
 }
 
 #[must_use]

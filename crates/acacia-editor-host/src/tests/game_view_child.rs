@@ -7,7 +7,7 @@ pub(super) fn resizes(render: &RenderCoordinator) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     std::fs::write(root.join("acacia.toml"), "[project]\nname = \"view-sizes\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-window\"]\n").unwrap();
-    crate::startup::tests::play_child_on_test_gpu(root);
+    acacia_gpu_test_support::play_project_on_linked_gpu(root);
     let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {

@@ -1529,6 +1529,7 @@ dependencies = [
  "acacia-shader",
  "acacia-vfx",
  "pollster 1.0.1",
+ "toml",
  "wgpu",
 ]
 

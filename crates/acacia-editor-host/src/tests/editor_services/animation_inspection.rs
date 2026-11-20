@@ -485,7 +485,7 @@ fn a_compiled_child_answers_the_inspector_and_its_rows_lead_to_what_was_authored
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("playing-project");
     let session = project_session(&project, &PACKAGES);
-    crate::startup::tests::play_child_on_test_gpu(&project);
+    acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     // Only the child draws: the editor's own renderers would compile their pipelines for nothing.
     let services = crate::startup::tests::services_without_gpu(session);
     let (imported, sprite_clip) = {

@@ -167,36 +167,6 @@ fn services_with_renderers(
     )
 }
 
-/// Has the play child of `project` open the class of adapter this process's
-/// test GPU is. The child takes its adapter from the project's `[graphics]
-/// software_adapter`, not from `ACACIA_GPU_TEST_ADAPTER`, and that forbids a
-/// software rasterizer unless it says otherwise.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    any(
-        feature = "editor-package-acacia-graph",
-        feature = "editor-package-acacia-rendering3d"
-    )
-))]
-pub(crate) fn play_child_on_test_gpu(project: &Path) {
-    let gpu = acacia_gpu_test_support::linked_gpu().expect("the play child renders on a GPU");
-    let software =
-        acacia_gpu::SoftwareAdapterPolicy::Require.admits(gpu.adapter_info().device_class);
-    let path = project.join("acacia.toml");
-    let mut manifest: toml::Table =
-        toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    manifest
-        .entry("graphics")
-        .or_insert_with(|| toml::Table::new().into())
-        .as_table_mut()
-        .unwrap()
-        .insert(
-            "software_adapter".to_owned(),
-            if software { "require" } else { "forbid" }.into(),
-        );
-    std::fs::write(path, toml::to_string(&manifest).unwrap()).unwrap();
-}
-
 fn write_render_project(root: &Path, packages: &str) {
     std::fs::write(
         root.join("acacia.toml"),

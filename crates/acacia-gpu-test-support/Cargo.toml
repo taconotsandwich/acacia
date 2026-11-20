@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 acacia-gpu = { path = "../acacia-gpu" }
+toml = { workspace = true, features = ["parse", "display"] }
 
 [dev-dependencies]
 acacia-post = { path = "../acacia-post", features = ["shader-authoring"] }
