@@ -286,7 +286,9 @@ pub(super) fn importer_command(
     command
         .arg("build")
         .arg("--manifest-path")
-        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .arg(crate::cargo_workspace::root(project_dir).join("Cargo.toml"))
+        .arg("--package")
+        .arg(&plugin.package_name)
         .arg("--target")
         .arg(host_target)
         .arg("--target-dir")

@@ -23,9 +23,10 @@ fn fixture() -> tempfile::TempDir {
     std::fs::write(project.path().join("acacia.toml"), project_manifest(true)).unwrap();
     let script_api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-script-rs");
     std::fs::write(plugin.join("Cargo.toml"), format!(
-        "[package]\nname = \"declaration-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?}, default-features = false, features = [\"std\", \"plugin\"] }}\n",
+        "[package]\nname = \"declaration-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?}, default-features = false, features = [\"std\", \"plugin\"] }}\n",
         script_api.canonicalize().unwrap().to_str().unwrap(),
     )).unwrap();
+    acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
     std::fs::copy(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src/tests/managed_editor/rust_fixture_plugin.rs"),

@@ -146,8 +146,7 @@ use release_profile::validate_release_build_config;
 use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
-    acquire_host_runtime_build_lock, dynamic_plugin_cargo_features, runtime_cargo_feature_arg,
-    runtime_cargo_features_for_build, runtime_cargo_package, runtime_cargo_subcommand,
+    dynamic_plugin_cargo_features, runtime_cargo_features_for_build, runtime_cargo_subcommand,
     runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
 };
 use runtime_manifest::{step_copy_project_settings, step_write_runtime_manifest};
@@ -297,7 +296,10 @@ fn build_context(mut ctx: BuildContext, options: BuildOptions) -> Result<PathBuf
             && ctx.engine_packages.contains("acacia-window"),
         &ctx.manifest.build.features,
     )?;
-    if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() {
+    if ctx.profile == BuildProfile::Release
+        || ctx.uses_audio_worklet()
+        || ctx.host_kind().is_no_std()
+    {
         let host_profile_name = ctx.host_selection.profile().map_or("std", |(name, _)| name);
         validate_release_build_config(
             &ctx,

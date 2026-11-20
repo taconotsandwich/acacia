@@ -4,6 +4,7 @@ use crate::manifest::BuildFeaturesSection;
 #[test]
 fn project_backend_flags_reach_the_generated_app_runtime() {
     let project = tempfile::tempdir().unwrap();
+    crate::cargo_workspace::write_default(project.path(), &[]).unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
         "[project]\nname = \"audio-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n",
@@ -53,6 +54,7 @@ fn backend_selection_does_not_expand_inspection_or_server_images() {
             for server in [false, true] {
                 for tests in [false, true] {
                     let (manifest, _) = render(
+                        &super::EngineSource::editor_root().unwrap(),
                         &crate::native_plugins::play_image::EngineSource::editor_root().unwrap(),
                         &[],
                         server,

@@ -31,10 +31,11 @@ fn write_importer_plugin_with_options(
     std::fs::write(
         crate_dir.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"{package_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\n{library_name}crate-type = [\"cdylib\"]\n{features}\n[workspace]\n"
+            "[package]\nname = \"{package_name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\n{library_name}crate-type = [\"cdylib\"]\n{features}\n"
         ),
     )
     .unwrap();
+    crate::cargo_workspace::write_default(project_dir, &["plugins/*"]).unwrap();
     let source = if server_variant {
         "#[cfg(feature = \"server\")]\n#[unsafe(no_mangle)]\npub extern \"C\" fn importer_probe() -> u32 { 11 }\n\n#[cfg(not(feature = \"server\"))]\n#[unsafe(no_mangle)]\npub extern \"C\" fn importer_probe() -> u32 { 7 }\n"
     } else {

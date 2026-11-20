@@ -35,9 +35,10 @@ impl Fixture {
             "[project]\nname = \"rust-editor\"\n[engine.packages]\nenabled = []\n[editor_plugins]\nfixture = { path = \"editor\" }\n").unwrap();
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         std::fs::write(plugin.join("Cargo.toml"), format!(
-            "[package]\nname = \"rust-editor-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",
+            "[package]\nname = \"rust-editor-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",
             crates.join("acacia-script-rs"), crates.join("acacia-editor-rs"),
         )).unwrap();
+        acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
         let source = plugin.join("src/lib.rs");
         let log = project.path().join("calls.txt");
         let fixture = Self {

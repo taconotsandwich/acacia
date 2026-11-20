@@ -1,10 +1,27 @@
 //! Project-owned Cargo workspaces and profiles.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Read the project's workspace, never an enclosing engine workspace.
+/// The built-in tool apps share the engine workspace; game projects own theirs.
+pub fn root(project: &Path) -> PathBuf {
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let canonical = project.canonicalize().ok();
+    for name in ["acacia-editor-app", "acacia-launcher-app"] {
+        if canonical.is_some() && canonical == engine.join("crates").join(name).canonicalize().ok()
+        {
+            return engine.to_path_buf();
+        }
+    }
+    project.to_path_buf()
+}
+
+/// Read profiles from the workspace that owns this project.
 pub fn load(project: &Path) -> Result<toml::Table, String> {
-    let path = project.join("Cargo.toml");
+    let path = root(project).join("Cargo.toml");
     let text = std::fs::read_to_string(&path)
         .map_err(|error| format!("read project workspace {}: {error}", path.display()))?;
     let manifest: toml::Table = toml::from_str(&text)
@@ -25,7 +42,7 @@ pub fn profiles(project: &Path) -> Result<toml::Table, String> {
         Some(value) => value.as_table().cloned().ok_or_else(|| {
             format!(
                 "profiles in {} must be tables",
-                project.join("Cargo.toml").display()
+                root(project).join("Cargo.toml").display()
             )
         }),
     }

@@ -315,25 +315,6 @@ fn host_runtime_snapshots_isolate_client_and_server_artifacts() {
 }
 
 #[test]
-fn host_runtime_build_lock_covers_the_shared_profile_artifact() {
-    let dir = tempfile::tempdir().unwrap();
-    let first = acquire_host_runtime_build_lock(dir.path(), "debug").unwrap();
-    let second = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(dir.path().join(".acacia-runtime-debug.lock"))
-        .unwrap();
-
-    let Err(TryLockError::WouldBlock(second)) = FileLock::try_lock(second) else {
-        panic!("the first build must hold the lock");
-    };
-    drop(first);
-    FileLock::try_lock(second).unwrap();
-}
-
-#[test]
 fn headless_runtime_features_drop_client_only_packages() {
     let packages = acacia_engine_packages::resolve_engine_packages([
         "acacia-rendering2d",

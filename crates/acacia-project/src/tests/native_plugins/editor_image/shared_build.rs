@@ -54,33 +54,42 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
         std::fs::write(project.join("acacia.toml"),
             "[project]\nname = 'editor-probe'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n[editor_plugins.probe]\npath = 'plugin'\n").unwrap();
         std::fs::write(project.join("plugin/Cargo.toml"),
-            "[package]\nname = 'editor-probe-plugin'\nversion = '0.0.0'\nedition = '2021'\n[workspace]\n[lib]\npath = 'lib.rs'\n").unwrap();
+            "[package]\nname = 'editor-probe-plugin'\nversion = '0.0.0'\nedition = '2021'\n[lib]\npath = 'lib.rs'\n").unwrap();
         std::fs::write(project.join("plugin/lib.rs"), "").unwrap();
+        crate::cargo_workspace::write_default(&project, &["plugin"]).unwrap();
     }
-    let metadata = root.path().join("metadata.json");
-    let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    cargo
-        .args([
-            "metadata",
-            "--offline",
-            "--format-version",
-            "1",
-            "--manifest-path",
-        ])
-        .arg(root.path().join("first/plugin/Cargo.toml"))
-        .current_dir(root.path().join("first/plugin"));
-    acacia_engine_identity::toolchain::configure(
-        &mut cargo,
-        &super::super::EngineSource::editor_root().unwrap(),
-    )
-    .unwrap();
-    let output = cargo.output().unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    std::fs::write(&metadata, output.stdout).unwrap();
+    for name in ["first", "second"] {
+        let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+        cargo
+            .args([
+                "metadata",
+                "--offline",
+                "--format-version",
+                "1",
+                "--manifest-path",
+            ])
+            .arg(root.path().join(name).join("Cargo.toml"))
+            .current_dir(root.path().join(name));
+        acacia_engine_identity::toolchain::configure(
+            &mut cargo,
+            &super::super::EngineSource::editor_root().unwrap(),
+        )
+        .unwrap();
+        let output = cargo.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let mut graph: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        // The fake Cargo also represents the generated image's package root.
+        graph["resolve"]["root"] = graph["workspace_members"][0].clone();
+        std::fs::write(
+            root.path().join(name).join("metadata.json"),
+            serde_json::to_vec(&graph).unwrap(),
+        )
+        .unwrap();
+    }
     let fake = root.path().join("cargo");
     std::fs::write(
         &fake,
@@ -88,7 +97,13 @@ fn editor_builds_share_intermediates_and_publish_owned_outputs() {
 set -eu
 case "$1" in
 --version) printf '%s\n' 'cargo fixture-version' ;;
-metadata) cat "$ACACIA_EDITOR_SHARED_TEST_METADATA" ;;
+metadata)
+    case "$PWD" in
+    "$ACACIA_EDITOR_SHARED_TEST_ROOT/first"*) cat "$ACACIA_EDITOR_SHARED_TEST_ROOT/first/metadata.json" ;;
+    "$ACACIA_EDITOR_SHARED_TEST_ROOT/second"*) cat "$ACACIA_EDITOR_SHARED_TEST_ROOT/second/metadata.json" ;;
+    *) exit 3 ;;
+    esac
+    ;;
 build)
     target=$3
     printf '%s\n%s\n' "${CARGO_BUILD_BUILD_DIR:-}" "$target" >> "$ACACIA_EDITOR_SHARED_TEST_CAPTURE"
@@ -124,7 +139,6 @@ esac
         ])
         .env(ROOT, root.path())
         .env(CAPTURE, root.path().join("commands"))
-        .env("ACACIA_EDITOR_SHARED_TEST_METADATA", metadata)
         .env(
             "ACACIA_EDITOR_SHARED_TEST_LIBRARY",
             acacia_dylib::dylib_filename("acacia_project_editor_image"),

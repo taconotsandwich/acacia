@@ -79,13 +79,14 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
     ).unwrap();
     std::fs::write(
         plugin.join("Cargo.toml"),
-        "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = { path = \"script-api\" }\n",
+        "[package]\nname = \"fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = { path = \"script-api\" }\n",
     ).unwrap();
     std::fs::write(
         script_api.join("Cargo.toml"),
         "[package]\nname = \"acacia-script-rs\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
     )
     .unwrap();
+    acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
     let images = acacia_project::native_plugins::play_image::image_root(project.path());
     std::fs::create_dir_all(&images).unwrap();
     std::fs::write(images.join("current.json"), "invalid cached publication").unwrap();

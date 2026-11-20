@@ -70,7 +70,9 @@ pub(super) fn prepare_host_profiles(scope: &ScenarioScope) -> Result<(), String>
         "{manifest}\n[build.host]\n\n[build.host.a]\nkind = \"no-std\"\n\n[build.host.b]\nkind = \"no-std\"\n"
     );
     fs::write(&path, manifest)
-        .map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))
+        .map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))?;
+    set_project_panic(workspace_root, "dev", "abort")?;
+    set_project_panic(workspace_root, "release", "abort")
 }
 
 pub(super) fn execute_host(
@@ -329,7 +331,7 @@ fn host_rejection(flags: &str, manifest_tweak: &str) -> Result<IndependentReject
             "[build.host.a].target \"aarch64-unknown-linux-gnu\" is not a bare-metal triple (expected an OS component of \"none\", like \"aarch64-unknown-none\")"
         }
         ("--target macos --host a --profile release", "release-unwind") => {
-            "host profile 'a' is no-std and requires [build.release] panic = \"abort\" (or leaving panic unset); no_std hosts cannot unwind"
+            "host profile 'a' requires panic = \"abort\" in [profile.release] of the project's Cargo.toml"
         }
         ("--target macos --host a --profile release --server", "none") => {
             "no_std hosts cannot be servers; use --host std for a dedicated server build"
@@ -350,6 +352,13 @@ fn host_rejection(flags: &str, manifest_tweak: &str) -> Result<IndependentReject
 }
 
 fn apply_host_manifest_tweak(path: &Path, manifest_tweak: &str) -> Result<(), String> {
+    if manifest_tweak == "release-unwind" {
+        return set_project_panic(
+            path.parent().ok_or("manifest parent is missing")?,
+            "release",
+            "unwind",
+        );
+    }
     if manifest_tweak == "none" {
         return Ok(());
     }
@@ -367,13 +376,32 @@ fn apply_host_manifest_tweak(path: &Path, manifest_tweak: &str) -> Result<(), St
             "[build.host.a]\nkind = \"no-std\"\ntarget = \"aarch64-unknown-linux-gnu\"",
             1,
         ),
-        "release-unwind" => {
-            format!("{manifest}\n[build.release]\npanic = \"unwind\"\n")
-        }
         other => return Err(format!("unknown reviewed host manifest tweak `{other}`")),
     };
     fs::write(path, manifest)
         .map_err(|error| format!("write reviewed host manifest {}: {error}", path.display()))
+}
+
+fn set_project_panic(project: &Path, profile: &str, strategy: &str) -> Result<(), String> {
+    let path = project.join("Cargo.toml");
+    let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    let mut cargo: toml::Table = toml::from_str(&text).map_err(|error| error.to_string())?;
+    let profiles = cargo
+        .entry("profile")
+        .or_insert_with(|| toml::Table::new().into())
+        .as_table_mut()
+        .ok_or("Cargo profiles must be tables")?;
+    profiles
+        .entry(profile)
+        .or_insert_with(|| toml::Table::new().into())
+        .as_table_mut()
+        .ok_or("Cargo profile must be a table")?
+        .insert("panic".into(), strategy.into());
+    fs::write(
+        path,
+        toml::to_string(&cargo).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())
 }
 
 fn is_manifest(path: &str) -> bool {

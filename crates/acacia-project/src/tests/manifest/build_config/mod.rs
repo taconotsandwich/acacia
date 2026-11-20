@@ -13,15 +13,9 @@ fn parse_host(toml: &str) -> Result<BuildHostSection, toml::de::Error> {
 }
 
 #[test]
-fn release_defaults_match_the_size_tuned_shipping_profile() {
+fn release_defaults_configure_standard_library_and_content() {
     let release = parse_release("").unwrap();
-    assert_eq!(release.opt_level, OptLevel::S);
-    assert_eq!(release.lto, Lto::Fat);
-    assert_eq!(release.strip, StripMode::Symbols);
-    assert_eq!(release.panic, None);
-    assert_eq!(release.panic_strategy(), PanicStrategy::Unwind);
     assert!(!release.build_std);
-    assert!(!release.panic_immediate_abort);
     assert!(!release.optimize_for_size);
     assert_eq!(release.toolchain, None);
     assert_eq!(release.pack_compression, PackCompression::Zstd);
@@ -32,38 +26,17 @@ fn release_defaults_match_the_size_tuned_shipping_profile() {
 fn release_parses_every_knob() {
     let release = parse_release(
         r#"
-opt_level = 3
-lto = "thin"
-strip = "none"
-panic = "abort"
 build_std = true
-panic_immediate_abort = true
 optimize_for_size = true
 toolchain = "nightly"
 pack_compression = "lz4"
 "#,
     )
     .unwrap();
-    assert_eq!(release.opt_level, OptLevel::O3);
-    assert_eq!(release.lto, Lto::Thin);
-    assert_eq!(release.strip, StripMode::None);
-    assert_eq!(release.panic, Some(PanicStrategy::Abort));
     assert!(release.build_std);
-    assert!(release.panic_immediate_abort);
     assert!(release.optimize_for_size);
     assert_eq!(release.toolchain.as_deref(), Some("nightly"));
     assert_eq!(release.pack_compression, PackCompression::Lz4);
-}
-
-#[test]
-fn release_panic_is_unset_until_written() {
-    let unset = parse_release("").unwrap();
-    assert_eq!(unset.panic, None);
-    assert_eq!(unset.panic_strategy(), PanicStrategy::Unwind);
-
-    let explicit = parse_release("panic = \"unwind\"").unwrap();
-    assert_eq!(explicit.panic, Some(PanicStrategy::Unwind));
-    assert_eq!(explicit.panic_strategy(), PanicStrategy::Unwind);
 }
 
 #[test]
@@ -222,43 +195,19 @@ fn host_select_rejects_unknown_names_listing_declared_ones() {
 }
 
 #[test]
-fn opt_level_accepts_cargo_integer_and_string_forms() {
-    for (toml, expected) in [
-        ("opt_level = 0", OptLevel::O0),
-        ("opt_level = 1", OptLevel::O1),
-        ("opt_level = 2", OptLevel::O2),
-        ("opt_level = 3", OptLevel::O3),
-        ("opt_level = \"s\"", OptLevel::S),
-        ("opt_level = \"z\"", OptLevel::Z),
+fn cargo_profile_fields_are_rejected_in_acacia_manifest() {
+    for field in [
+        "opt_level = 0",
+        "panic_immediate_abort = true",
+        "lto = 'fat'",
+        "strip = 'none'",
+        "panic = 'abort'",
+        "codegen_units = 1",
     ] {
-        assert_eq!(parse_release(toml).unwrap().opt_level, expected, "{toml}");
-    }
-}
-
-#[test]
-fn opt_level_rejects_out_of_range_and_unknown_tokens() {
-    for toml in ["opt_level = 4", "opt_level = -1", "opt_level = \"fast\""] {
-        assert!(parse_release(toml).is_err(), "{toml}");
-    }
-}
-
-#[test]
-fn lto_accepts_cargo_bool_and_string_forms() {
-    for (toml, expected) in [
-        ("lto = false", Lto::ThinLocal),
-        ("lto = true", Lto::Fat),
-        ("lto = \"off\"", Lto::Off),
-        ("lto = \"thin\"", Lto::Thin),
-        ("lto = \"fat\"", Lto::Fat),
-    ] {
-        assert_eq!(parse_release(toml).unwrap().lto, expected, "{toml}");
-    }
-}
-
-#[test]
-fn lto_rejects_unknown_tokens() {
-    for toml in ["lto = \"full\"", "lto = 1"] {
-        assert!(parse_release(toml).is_err(), "{toml}");
+        assert!(
+            parse_release(field).is_err(),
+            "{field} belongs in Cargo.toml"
+        );
     }
 }
 
@@ -288,17 +237,6 @@ fn build_std_toolchain_rejects_non_string_values() {
 #[test]
 fn release_rejects_unknown_keys() {
     assert!(parse_release("codegen_units = 1").is_err());
-}
-
-#[test]
-fn release_toml_value_rendering_matches_cargo_syntax() {
-    assert_eq!(OptLevel::S.as_toml_value(), "\"s\"");
-    assert_eq!(OptLevel::O3.as_toml_value(), "3");
-    assert_eq!(Lto::Fat.as_toml_value(), "\"fat\"");
-    assert_eq!(Lto::ThinLocal.as_toml_value(), "false");
-    assert_eq!(Lto::ThinLocal.as_cargo_str(), "false");
-    assert_eq!(StripMode::Symbols.as_cargo_str(), "symbols");
-    assert_eq!(PanicStrategy::Unwind.as_cargo_str(), "unwind");
 }
 
 #[test]

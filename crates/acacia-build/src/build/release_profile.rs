@@ -1,11 +1,8 @@
-//! Release profile overrides and build-std settings for game builds.
-//!
-//! Project knobs apply to the selected Cargo profile. Generated embedded
-//! hosts emit their own profile tables until projects own their workspaces.
+//! Standard-library build settings for game builds.
 
 use std::{ffi::OsStr, process::Command};
 
-use acacia_project::manifest::{BuildHostKind, BuildReleaseSection, PanicStrategy};
+use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
 
 use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
@@ -33,67 +30,11 @@ pub(super) fn runtime_build_config(ctx: &BuildContext) -> BuildReleaseSection {
 
 pub(super) fn apply_runtime_build_config(ctx: &BuildContext, command: &mut Command) {
     let config = runtime_build_config(ctx);
-    if ctx.profile == BuildProfile::Release {
-        for (key, value) in release_profile_cargo_env(&config, ctx.host_kind()) {
-            let key = if ctx.target == TargetPlatform::Web {
-                key.replace("CARGO_PROFILE_RELEASE_", "CARGO_PROFILE_WEB_RELEASE_")
-            } else {
-                key.to_string()
-            };
-            command.env(key, value);
-        }
-    }
     if ctx.profile == BuildProfile::Release || ctx.uses_audio_worklet() {
         for (key, value) in release_build_std_env(&config, ctx.host_kind()) {
             command.env(key, value);
         }
-        apply_release_rustflags(
-            &config,
-            &ctx.resolved_target,
-            ctx.uses_audio_worklet(),
-            command,
-        );
-    }
-}
-
-/// Cargo profile environment overrides for a release build, derived from the
-/// project's `[build.release]` knobs. Applied to every release cargo
-/// invocation that compiles the game runtime; cargo merges them over the
-/// selected workspace profile.
-pub(super) fn release_profile_cargo_env(
-    release: &BuildReleaseSection,
-    host_kind: BuildHostKind,
-) -> Vec<(&'static str, String)> {
-    vec![
-        (
-            "CARGO_PROFILE_RELEASE_OPT_LEVEL",
-            release.opt_level.as_cargo_str().to_string(),
-        ),
-        (
-            "CARGO_PROFILE_RELEASE_LTO",
-            release.lto.as_cargo_str().to_string(),
-        ),
-        (
-            "CARGO_PROFILE_RELEASE_STRIP",
-            release.strip.as_cargo_str().to_string(),
-        ),
-        (
-            "CARGO_PROFILE_RELEASE_PANIC",
-            effective_panic_strategy(release, host_kind)
-                .as_cargo_str()
-                .to_string(),
-        ),
-    ]
-}
-
-fn effective_panic_strategy(
-    release: &BuildReleaseSection,
-    host_kind: BuildHostKind,
-) -> PanicStrategy {
-    if host_kind.is_no_std() {
-        PanicStrategy::Abort
-    } else {
-        release.panic_strategy()
+        apply_target_rustflags(&ctx.resolved_target, ctx.uses_audio_worklet(), command);
     }
 }
 
@@ -105,22 +46,7 @@ pub(super) fn cargo_uses_host_default_layout(
     is_host && !(profile == BuildProfile::Release && release.build_std)
 }
 
-/// The compiler flags that select immediate-abort panics. The standard
-/// library used to expose this as the `panic_immediate_abort` build-std
-/// feature; it is now a panic strategy, and passing the old feature makes
-/// `core` refuse to compile. It still needs `build_std` because `core` has to
-/// be rebuilt for the strategy to take effect.
-// Immediate-abort runtimes cannot unwind. Target defaults can otherwise retain
-// unwind tables even though every panic aborts and the standard library is rebuilt.
-const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 3] = [
-    "-Zunstable-options",
-    "-Cpanic=immediate-abort",
-    "-Cforce-unwind-tables=no",
-];
-
-/// Cargo build-std flags and Rust toolchain override requested by
-/// `[build.release]`. Immediate-abort panics are not among them: they travel
-/// through the rustflags channel, see [`apply_release_rustflags`].
+/// Cargo build-std flags and toolchain selection from `[build.release]`.
 pub(super) fn release_build_std_env(
     release: &BuildReleaseSection,
     host_kind: BuildHostKind,
@@ -147,61 +73,24 @@ pub(super) fn release_build_std_env(
     env
 }
 
-/// The `CARGO_ENCODED_RUSTFLAGS` value a release build needs, or `None` when
-/// the project asks for no rustflags of its own.
-///
-/// Cargo reads the encoded form in preference to `RUSTFLAGS`, so composing the
-/// encoded value is the only way to be sure the flags are not silently dropped
-/// in an environment that already exports it. Inherited flags are preserved
-/// ahead of ours.
-fn release_encoded_rustflags(
-    release: &BuildReleaseSection,
-    inherited_encoded: Option<&str>,
-    inherited_plain: Option<&str>,
-) -> Option<String> {
-    if !(release.build_std && release.panic_immediate_abort) {
-        return None;
-    }
-    let mut flags: Vec<&str> = match (inherited_encoded, inherited_plain) {
-        // An exported encoded value wins even when empty: that is cargo's own
-        // precedence, and reading `RUSTFLAGS` instead would add flags the
-        // surrounding environment deliberately cleared.
-        (Some(""), _) => Vec::new(),
-        (Some(encoded), _) => encoded.split('\x1f').collect(),
-        (None, Some(plain)) => plain.split_whitespace().collect(),
-        (None, None) => Vec::new(),
-    };
-    flags.extend(IMMEDIATE_ABORT_RUSTFLAGS);
-    Some(flags.join("\x1f"))
-}
-
-/// Apply the project's release rustflags to a cargo invocation.
+/// Apply platform flags to a cargo invocation without changing profiles.
 ///
 /// Cargo prioritizes global encoded or plain rustflags over target-specific
 /// rustflags rather than merging them. A worklet build moves the winning
 /// globals into the WASM target value before adding atomics, keeping the flags
 /// target-only without discarding inherited configuration.
-pub(super) fn apply_release_rustflags(
-    release: &BuildReleaseSection,
+pub(super) fn apply_target_rustflags(
     target: &ResolvedBuildTarget,
     audio_web_worklet: bool,
     command: &mut Command,
 ) {
     let inherited_encoded = resolved_command_env(command, "CARGO_ENCODED_RUSTFLAGS");
     let inherited_plain = resolved_command_env(command, "RUSTFLAGS");
-    let encoded = release_encoded_rustflags(
-        release,
-        inherited_encoded.as_deref(),
-        inherited_plain.as_deref(),
-    );
     let web_worklet_target = audio_web_worklet && target.platform == TargetPlatform::Web;
 
     if web_worklet_target {
         apply_worklet_cflags(&target.triple, command);
         command.env_remove("CARGO_ENCODED_RUSTFLAGS");
-        command.env_remove("RUSTFLAGS");
-    } else if let Some(encoded) = encoded.as_deref() {
-        command.env("CARGO_ENCODED_RUSTFLAGS", encoded);
         command.env_remove("RUSTFLAGS");
     }
 
@@ -220,9 +109,6 @@ pub(super) fn apply_release_rustflags(
             appended_flags.push(flags);
         }
         appended_flags.push(acacia_audio::WEB_WORKLET_RUSTFLAG.to_string());
-    }
-    if encoded.is_some() && (target_value.is_some() || !appended_flags.is_empty()) {
-        appended_flags.extend(IMMEDIATE_ABORT_RUSTFLAGS.map(|flag| flag.to_string()));
     }
     if !appended_flags.is_empty() {
         let appended_flags = appended_flags.join(" ");
@@ -273,44 +159,46 @@ pub(super) fn validate_release_build_config(
     host_kind: BuildHostKind,
     host_profile_name: &str,
 ) -> Result<(), CliError> {
-    validate_release_build_config_with_probe(
-        release,
-        audio_web_worklet,
-        host_kind,
-        host_profile_name,
-        |toolchain| rustc_accepts_unstable_flags(context, toolchain),
-    )
+    validate_project_panic(context, host_kind, host_profile_name)?;
+    validate_release_build_config_with_probe(release, audio_web_worklet, |toolchain| {
+        rustc_accepts_unstable_flags(context, toolchain)
+    })
+}
+
+fn validate_project_panic(
+    context: &BuildContext,
+    host_kind: BuildHostKind,
+    host_profile_name: &str,
+) -> Result<(), CliError> {
+    if !host_kind.is_no_std() {
+        return Ok(());
+    }
+    let profile = context.runtime_cargo_profile();
+    let panic =
+        acacia_project::cargo_workspace::profile_value(&context.project_dir, profile, "panic")
+            .map_err(CliError::Other)?;
+    if panic.as_ref().and_then(toml::Value::as_str) != Some("abort") {
+        return Err(CliError::Other(format!(
+            "host profile '{host_profile_name}' requires panic = \"abort\" in [profile.{profile}] of the project's Cargo.toml"
+        )));
+    }
+    Ok(())
 }
 
 fn validate_release_build_config_with_probe<F>(
     release: &BuildReleaseSection,
     audio_web_worklet: bool,
-    host_kind: BuildHostKind,
-    host_profile_name: &str,
     probe: F,
 ) -> Result<(), CliError>
 where
     F: FnOnce(Option<&str>) -> Result<bool, CliError>,
 {
-    if host_kind.is_no_std() && release.panic == Some(PanicStrategy::Unwind) {
-        return Err(CliError::Other(format!(
-            "host profile '{host_profile_name}' is no-std and requires [build.release] panic = \"abort\" (or leaving panic unset); no_std hosts cannot unwind"
-        )));
-    }
     if audio_web_worklet && (!release.build_std || release.toolchain.is_none()) {
         return Err(web_worklet_build_config_error(None));
     }
-    if (release.panic_immediate_abort || release.optimize_for_size) && !release.build_std {
+    if release.optimize_for_size && !release.build_std {
         return Err(CliError::Other(
-            "`panic_immediate_abort = true` and `optimize_for_size = true` both require `build_std = true`; enable `build_std` or disable the build-std size knobs"
-                .to_string(),
-        ));
-    }
-    if release.panic_immediate_abort
-        && effective_panic_strategy(release, host_kind) != PanicStrategy::Abort
-    {
-        return Err(CliError::Other(
-            "`panic_immediate_abort = true` requires `panic = \"abort\"`; set the release panic strategy to abort or disable immediate-abort panics"
+            "`optimize_for_size = true` requires `build_std = true`; enable `build_std` or disable standard-library size optimization"
                 .to_string(),
         ));
     }
@@ -366,35 +254,6 @@ fn build_std_toolchain_error(
     CliError::Other(format!(
         "`build_std = true` requires the {selected_toolchain} to accept `-Z` flags.{probe_detail} Install a nightly toolchain with `rustup toolchain install nightly` and its standard-library sources with `rustup component add rust-src --toolchain nightly`, then set `toolchain = \"nightly\"` in `[build.release]` to point this build at it"
     ))
-}
-
-/// The complete `[profile.release]` table for a generated single-crate
-/// workspace, rendered from the `[build.release]` knobs and the fixed
-/// `codegen-units = 1`.
-pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> String {
-    host_profile_tables_toml(release, BuildHostKind::Std)
-}
-
-pub(super) fn host_profile_tables_toml(
-    release: &BuildReleaseSection,
-    host_kind: BuildHostKind,
-) -> String {
-    let mut toml = String::from("[profile.release]\n");
-    toml.push_str(&format!(
-        "opt-level = {}\n",
-        release.opt_level.as_toml_value()
-    ));
-    toml.push_str(&format!("lto = {}\n", release.lto.as_toml_value()));
-    toml.push_str("codegen-units = 1\n");
-    toml.push_str(&format!("strip = \"{}\"\n", release.strip.as_cargo_str()));
-    toml.push_str(&format!(
-        "panic = \"{}\"\n",
-        effective_panic_strategy(release, host_kind).as_cargo_str()
-    ));
-    if host_kind.is_no_std() {
-        toml.push_str("\n[profile.dev]\npanic = \"abort\"\n");
-    }
-    toml
 }
 
 #[cfg(test)]

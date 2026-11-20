@@ -132,6 +132,7 @@ fn app_commands_resolve_asio_tools_only_for_enabled_windows_client_hosts() {
                         std::fs::write(directory.path().join("acacia.toml"), format!(
                             "[project]\nname = \"asio-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_asio = {enabled}\n"
                         )).unwrap();
+                        crate::cargo_workspace::write_default(directory.path(), &[]).unwrap();
                         let build = ProjectImageBuild::generate(
                             directory.path(),
                             &[],

@@ -49,13 +49,14 @@ fn rust_editor_code_calls_the_plugins_running_for_it() {
     std::fs::write(
         editor.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"rust-editor-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\nacacia-dylib = {{ path = {:?} }}\n",
+            "[package]\nname = \"rust-editor-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\nacacia-dylib = {{ path = {:?} }}\n",
             crates.join("acacia-script-rs"),
             crates.join("acacia-editor-rs"),
             crates.join("acacia-dylib"),
         ),
     )
     .unwrap();
+    acacia_project::cargo_workspace::write_default(&project, &["editor"]).unwrap();
     std::fs::write(
         editor.join("src/lib.rs"),
         EDITOR_CODE.replace("__LOG_PATH__", &format!("{log:?}")),

@@ -59,13 +59,9 @@ fn failed_probe_cleanup_is_preserved_instead_of_a_configuration_error() {
     failure.cleanup_complete = false;
     failure.stderr = b"descendant cleanup failed".to_vec();
     for worklet in [false, true] {
-        let error = validate_release_build_config_with_probe(
-            &release,
-            worklet,
-            BuildHostKind::Std,
-            "std",
-            |_| Err(CliError::Process(failure.clone())),
-        )
+        let error = validate_release_build_config_with_probe(&release, worklet, |_| {
+            Err(CliError::Process(failure.clone()))
+        })
         .unwrap_err();
         let CliError::Process(error) = error else {
             panic!("cleanup failure was replaced: {error}");

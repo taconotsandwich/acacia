@@ -13,8 +13,6 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
-
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
@@ -22,15 +20,12 @@ use super::{
     cargo_jobs::apply_cargo_build_settings,
     content_groups::content_compression_cargo_features,
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
-    release_profile::{
-        apply_runtime_build_config, cargo_uses_host_default_layout, host_profile_tables_toml,
-        release_profile_tables_toml,
-    },
+    release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
     runtime::{
-        build_features_cargo_features, graphics_backend_cargo_feature,
-        remove_runtime_build_receipt, runtime_cargo_features_for_build, runtime_cargo_subcommand,
-        runtime_cargo_target_args, runtime_uses_host_target, snapshot_host_runtime_artifact,
-        write_runtime_build_receipt,
+        build_features_cargo_features, dynamic_plugin_cargo_features,
+        graphics_backend_cargo_feature, remove_runtime_build_receipt,
+        runtime_cargo_features_for_build, runtime_cargo_subcommand, runtime_cargo_target_args,
+        runtime_uses_host_target, snapshot_host_runtime_artifact, write_runtime_build_receipt,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root,
@@ -116,10 +111,11 @@ pub(super) fn compile_embedded_host_runtime(
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
     }
-    // Built libraries ship beside the linked plugins and load at boot.
-    if !ctx.native_plugin_outputs.is_empty() {
-        features.push("native-plugin-dylib".to_string());
-    }
+    features.extend(dynamic_plugin_cargo_features(
+        !ctx.native_plugin_outputs.is_empty(),
+        ctx.profile,
+        ctx.manifest.build.features.hot_reload,
+    ));
     if ctx.test_host == Some(super::context::TestBuildHost::Player) {
         features.push("project-tests".to_owned());
         if ctx.target != TargetPlatform::Web {
@@ -149,8 +145,8 @@ pub(super) fn compile_embedded_host_runtime(
         plugins,
         &host_dir,
         &features,
-        &ctx.manifest.build.release,
-        ctx.host_kind(),
+        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
+            .map_err(CliError::Other)?,
         ctx.is_server(),
         ctx.target,
     )?;
@@ -253,8 +249,7 @@ fn generate_embedded_host_crate(
     plugins: &[EmbeddedNativePlugin],
     host_dir: &Path,
     features: &[String],
-    release: &BuildReleaseSection,
-    host_kind: BuildHostKind,
+    profiles: &str,
     server: bool,
     target: TargetPlatform,
 ) -> Result<(), CliError> {
@@ -270,8 +265,7 @@ fn generate_embedded_host_crate(
             &acacia_runtime_dir,
             plugins,
             features,
-            release,
-            host_kind,
+            profiles,
             server,
             target,
         ),
@@ -297,8 +291,7 @@ fn render_host_cargo_toml(
     acacia_runtime_dir: &Path,
     plugins: &[EmbeddedNativePlugin],
     features: &[String],
-    release: &BuildReleaseSection,
-    host_kind: BuildHostKind,
+    profiles: &str,
     server: bool,
     target: TargetPlatform,
 ) -> String {
@@ -310,20 +303,6 @@ fn render_host_cargo_toml(
         .map(|feature| format!("\"{}\"", toml_escape(feature)))
         .collect::<Vec<_>>()
         .join(", ");
-    // A non-workspace crate inherits no `[profile.*]` tables, so emit them
-    // here — from the same `[build.release]` knobs the ordinary runtime build
-    // injects as cargo env overrides (`release_profile` is the single source
-    // of truth), so the two graphs can never drift. The size knobs (`lto`,
-    // `opt-level`, `strip`) apply to the complete graph without hidden
-    // per-package optimization exceptions.
-    let mut profiles = if host_kind.is_no_std() {
-        host_profile_tables_toml(release, host_kind)
-    } else {
-        release_profile_tables_toml(release)
-    };
-    if target == TargetPlatform::Web {
-        profiles.push_str("\n[profile.web-release]\ninherits = \"release\"\nopt-level = \"s\"\nlto = \"fat\"\ncodegen-units = 1\n");
-    }
     let plugin_dependencies = plugins
         .iter()
         .enumerate()
@@ -353,8 +332,7 @@ fn render_host_cargo_toml(
          publish = false\n\
          autobins = false\n\
          \n\
-         # Isolated one-crate workspace: this generated crate lives outside the\n\
-         # engine workspace tree and must carry its own [profile.*] tables.\n\
+         # Profiles are copied from the project root Cargo.toml.\n\
          [workspace]\n\
          \n\
          {target_section}\n\

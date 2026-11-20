@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn audio_backends_are_opt_in_and_survive_runtime_feature_forwarding() {
-    use crate::build::runtime::{build_features_cargo_features, runtime_cargo_feature_arg};
+    use crate::build::runtime::build_features_cargo_features;
     use crate::platform::BuildProfile;
     use acacia_project::manifest::BuildFeaturesSection;
     for (name, enabled, targets) in [
@@ -66,10 +66,6 @@ fn audio_backends_are_opt_in_and_survive_runtime_feature_forwarding() {
                 assert!(!default.iter().any(|feature| feature == name));
                 let features = build_features_cargo_features(&enabled, profile, *target);
                 assert!(features.iter().any(|feature| feature == name));
-                let forwarded = runtime_cargo_feature_arg(*target, &features)
-                    .unwrap()
-                    .unwrap();
-                assert!(forwarded.split(',').any(|feature| feature == name));
             }
         }
     }

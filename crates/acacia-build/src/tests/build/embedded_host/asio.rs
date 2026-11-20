@@ -38,8 +38,7 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             &runtime,
             &[],
             &["acacia-audio".into(), feature.into()],
-            &BuildReleaseSection::default(),
-            BuildHostKind::Std,
+            &default_profiles(),
             false,
             target,
         );

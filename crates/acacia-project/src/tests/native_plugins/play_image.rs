@@ -12,6 +12,7 @@ fn fixture() -> (tempfile::TempDir, ProjectImageBuild) {
         "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
+    crate::cargo_workspace::write_default(temp.path(), &[]).unwrap();
     let build = ProjectImageBuild::generate(
         temp.path(),
         &[],
@@ -161,6 +162,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
 fn only_editor_play_links_the_backend_and_exports_host_symbols() {
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
         let (manifest, _) = render(
+            &EngineSource::editor_root().unwrap(),
             &EngineSource::editor_root().unwrap(),
             &[],
             false,
@@ -415,6 +417,7 @@ fn test_images_publish_the_real_import_worker_with_immutable_identity() {
     );
     let ordinary = regular.publish(None, &|| false).unwrap();
     drop(regular);
+    crate::cargo_workspace::write_default(temp.path(), &[]).unwrap();
     let build = ProjectImageBuild::generate(
         temp.path(),
         &[],
@@ -494,6 +497,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
             for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
                 let (manifest, _) = render(
                     &EngineSource::editor_root().unwrap(),
+                    &EngineSource::editor_root().unwrap(),
                     &[plugin.clone()],
                     server,
                     mode,
@@ -543,6 +547,7 @@ fn test_feature_selection_respects_each_plugin_and_shipping_build() {
     plugin.cargo_manifest = toml::from_str("[features]\nserver = []\n").unwrap();
     let (manifest, _) = render(
         &EngineSource::editor_root().unwrap(),
+        &EngineSource::editor_root().unwrap(),
         &[plugin],
         false,
         ScriptImageMode::Play,
@@ -579,6 +584,7 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
             .collect::<Vec<_>>();
         let (manifest, main) = render(
             &EngineSource::editor_root().unwrap(),
+            &EngineSource::editor_root().unwrap(),
             &selected,
             false,
             ScriptImageMode::Play,
@@ -606,31 +612,5 @@ fn an_optional_test_crate_is_linked_only_into_explicit_test_images() {
     assert!(no_tests.needs_script_host(true));
 }
 
-#[test]
-fn both_image_modes_refresh_stale_generated_dependency_locks() {
-    if run_in_subprocess() {
-        return;
-    }
-    let project = tempfile::tempdir().unwrap();
-    for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
-        for tests in [false, true] {
-            let options = ProjectImageBuildOptions {
-                target: None,
-                release: false,
-                server: false,
-                mode,
-                tests,
-            };
-            let build =
-                ProjectImageBuild::generate(project.path(), &[], options, None, &|| false).unwrap();
-            let expected = std::fs::read(build.engine_root.join("Cargo.lock")).unwrap();
-            let source = build.root.join("source");
-            drop(build);
-            std::fs::write(source.join("Cargo.lock"), "stale dependency resolution").unwrap();
-            std::fs::remove_file(source.join("engine-lock.sha256")).unwrap();
-            let _rebuilt =
-                ProjectImageBuild::generate(project.path(), &[], options, None, &|| false).unwrap();
-            assert_eq!(std::fs::read(source.join("Cargo.lock")).unwrap(), expected);
-        }
-    }
-}
+#[path = "play_image/locks.rs"]
+mod locks;

@@ -1,6 +1,5 @@
 use super::{NoStdHostShape, NoStdHostSpec};
 use crate::build::embedded_host::toml_escape;
-use crate::build::release_profile::host_profile_tables_toml;
 
 pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
     debug_assert!(!spec.triple.is_empty());
@@ -27,10 +26,7 @@ pub(super) fn cargo_toml(spec: &NoStdHostSpec) -> String {
             )
         })
         .collect::<String>();
-    let profiles = host_profile_tables_toml(
-        &spec.release,
-        acacia_project::manifest::BuildHostKind::NoStd,
-    );
+    let profiles = &spec.profiles;
     let targets = match spec.shape {
         NoStdHostShape::DesktopShell => {
             "[[bin]]\nname = \"acacia-runtime\"\npath = \"src/main.rs\"\n"

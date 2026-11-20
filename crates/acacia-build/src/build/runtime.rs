@@ -1,6 +1,5 @@
 use std::{
     collections::HashSet,
-    fs::OpenOptions,
     path::{Path, PathBuf},
 };
 
@@ -8,20 +7,11 @@ use acacia_engine_packages::{
     ResolvedEnginePackages, runtime_cargo_features_for_package,
     server_runtime_cargo_features_for_package,
 };
-use acacia_file_lock::FileLock;
 use acacia_project::manifest::{BuildFeaturesSection, ProjectKind, TracingLevel};
 
 use crate::platform::{BuildProfile, GraphicsBackend, TargetPlatform};
 
-use super::{
-    BuildContext, CliError,
-    cargo_jobs::apply_cargo_build_settings,
-    content_groups::content_compression_cargo_features,
-    node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
-    release_profile::{apply_runtime_build_config, cargo_uses_host_default_layout},
-    runtime_toolchain::configure_runtime_build_env,
-    workspace_root,
-};
+use super::{BuildContext, CliError, node_capabilities::PackedNodeCapabilities, workspace_root};
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
 pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 1;
@@ -62,95 +52,13 @@ pub(super) fn step_compile_runtime(
         return Err(CliError::BareHostPending);
     }
     super::gamepad::report(&ctx.manifest.build.features, ctx.profile, ctx.target);
-    if !ctx.host_plugins.is_empty() || ctx.test_host == Some(super::context::TestBuildHost::Player)
-    {
-        let plugins = ctx.host_plugins.clone();
-        return super::embedded_host::compile_embedded_host_runtime(
-            ctx,
-            &plugins,
-            shader_library,
-            node_capabilities,
-        );
-    }
-
-    let target_triple = ctx.rust_target().to_string();
-    eprintln!(
-        "  target: {}{}",
-        target_triple,
-        if ctx.is_server() { " (server)" } else { "" }
-    );
-
-    let is_host = runtime_uses_host_target(ctx.target, ctx.is_server());
-    let uses_host_default_layout =
-        cargo_uses_host_default_layout(is_host, ctx.profile, &ctx.manifest.build.release);
-    let profile_dir = if ctx.runtime_cargo_profile() == "dev" {
-        "debug"
-    } else {
-        ctx.runtime_cargo_profile()
-    };
-
-    // Ordinary host-platform builds reuse the engine workspace's target
-    // directory and omit `--target`. Recompiling std requires an explicit
-    // target, so that opt-in follows the cross-build layout in the project's
-    // private target directory.
-    let (target_dir, cargo_artifact_dir) = if uses_host_default_layout {
-        let ws_target = workspace_root().join("target");
-        let artifact = ws_target.join(profile_dir);
-        (ws_target, artifact)
-    } else {
-        let out = super::runtime_cache::engine_source_cache(
-            &ctx.build_dir.join("runtime"),
-            &workspace_root(),
-        )?;
-        let artifact = out.join(&target_triple).join(profile_dir);
-        (out, artifact)
-    };
-    std::fs::create_dir_all(&target_dir)?;
-    // Cargo serializes writes to the shared target directory, but releases its
-    // lock before this process can snapshot the feature-specific top-level bin.
-    let _host_build_lock = if uses_host_default_layout {
-        Some(acquire_host_runtime_build_lock(&target_dir, profile_dir)?)
-    } else {
-        None
-    };
-
-    remove_runtime_build_receipt(&ctx.build_dir)?;
-    let cargo_package = runtime_cargo_package(ctx.target)?;
-    let cargo_subcommand = runtime_cargo_subcommand(ctx.target)?;
-    let (mut command, cargo_features) = runtime_command(
+    let plugins = ctx.host_plugins.clone();
+    super::embedded_host::compile_embedded_host_runtime(
         ctx,
-        &workspace_root(),
-        &target_triple,
-        &target_dir,
-        uses_host_default_layout,
+        &plugins,
         shader_library,
         node_capabilities,
-    )?;
-
-    let status = command
-        .status()
-        .map_err(|e| CliError::Other(format!("failed to run cargo build: {e}")))?;
-
-    if !status.success() {
-        return Err(CliError::Other(format!("cargo build failed ({status})")));
-    }
-
-    let artifact_dir = if is_host {
-        let snapshot_dir = ctx.build_dir.join("runtime");
-        snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;
-        snapshot_dir
-    } else {
-        cargo_artifact_dir
-    };
-    write_runtime_build_receipt(
-        ctx,
-        cargo_package,
-        cargo_subcommand,
-        cargo_features.as_deref(),
-    )?;
-
-    eprintln!("  runtime compiled to {}", artifact_dir.display());
-    Ok(artifact_dir)
+    )
 }
 
 pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliError> {
@@ -214,25 +122,6 @@ fn host_rust_target_environment() -> &'static str {
     } else {
         ""
     }
-}
-
-pub(super) fn acquire_host_runtime_build_lock(
-    target_dir: &Path,
-    profile_dir: &str,
-) -> Result<FileLock, CliError> {
-    let lock_path = target_dir.join(format!(".acacia-runtime-{profile_dir}.lock"));
-    let lock_file = OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(&lock_path)?;
-    FileLock::lock(lock_file).map_err(|error| {
-        CliError::Other(format!(
-            "failed to lock host runtime build at {}: {error}",
-            lock_path.display()
-        ))
-    })
 }
 
 pub(super) fn snapshot_host_runtime_artifact(
@@ -447,40 +336,6 @@ pub(super) fn dynamic_plugin_cargo_features(
     features
 }
 
-pub(super) fn runtime_cargo_package(target: TargetPlatform) -> Result<&'static str, CliError> {
-    Ok(match target {
-        TargetPlatform::Android
-        | TargetPlatform::Ios
-        | TargetPlatform::IosSimulator
-        | TargetPlatform::Web => "acacia-runtime-cdylib",
-        TargetPlatform::Windows
-        | TargetPlatform::Linux
-        | TargetPlatform::SteamOS
-        | TargetPlatform::Fedora
-        | TargetPlatform::Ubuntu
-        | TargetPlatform::MacOS => "acacia-runtime",
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
-    })
-}
-
-pub(super) fn runtime_cargo_feature_arg(
-    target: TargetPlatform,
-    features: &[String],
-) -> Result<Option<String>, CliError> {
-    let package = runtime_cargo_package(target)?;
-    Ok((!features.is_empty()).then(|| {
-        if package == "acacia-runtime-cdylib" {
-            features
-                .iter()
-                .map(|feature| format!("acacia-runtime/{feature}"))
-                .collect::<Vec<_>>()
-                .join(",")
-        } else {
-            features.join(",")
-        }
-    }))
-}
-
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that
 // `runtime_cargo_target_args` can pass `--crate-type staticlib`, restricting the
 // build to the single archive the generated Xcode project consumes. Every other
@@ -529,96 +384,3 @@ pub(super) fn runtime_cargo_target_args(
         TargetPlatform::Bare => return Err(CliError::BareHostPending),
     })
 }
-
-fn runtime_command(
-    ctx: &BuildContext,
-    engine_root: &Path,
-    target_triple: &str,
-    target_dir: &Path,
-    uses_host_default_layout: bool,
-    shader_library: Option<&Path>,
-    node_capabilities: &PackedNodeCapabilities,
-) -> Result<(std::process::Command, Option<String>), CliError> {
-    let cargo_package = runtime_cargo_package(ctx.target)?;
-    let cargo_subcommand = runtime_cargo_subcommand(ctx.target)?;
-    let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(CliError::Other)?;
-    command
-        .arg(cargo_subcommand)
-        .arg("--locked")
-        .arg("--manifest-path")
-        .arg(engine_root.join("Cargo.toml"))
-        .arg("-p")
-        .arg(cargo_package)
-        // Engine-package selection owns the runtime's capability surface at the
-        // game-compile boundary: strip the crate's own defaults (the always-on
-        // `scripting` host) and re-add only the features the resolved packages
-        // ask for. When the project enables the `acacia-script-cs` package, its
-        // `scripting` feature is in the explicit list below, so a default build
-        // is unchanged; opting the package out drops the scripting host.
-        .arg("--no-default-features")
-        .args(runtime_cargo_target_args(ctx.target)?);
-    if uses_host_default_layout {
-        // The host artifact path above assumes Cargo's host-default layout, so
-        // an inherited CARGO_BUILD_TARGET must not fork the build into
-        // `target/<triple>/<profile>` behind its back.
-        command.env_remove("CARGO_BUILD_TARGET");
-    } else {
-        command.arg("--target").arg(target_triple);
-    }
-    command
-        .arg("--profile")
-        .arg(ctx.runtime_cargo_profile())
-        .arg("--target-dir")
-        .arg(target_dir);
-    apply_cargo_build_settings(&mut command);
-    let mut features =
-        runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
-    features.extend(dynamic_plugin_cargo_features(
-        !ctx.native_plugin_outputs.is_empty(),
-        ctx.profile,
-        ctx.manifest.build.features.hot_reload,
-    ));
-    features.extend(build_features_cargo_features(
-        &ctx.manifest.build.features,
-        ctx.profile,
-        ctx.target,
-    ));
-    features.extend(
-        graphics_backend_cargo_feature(ctx.target, ctx.manifest.project.kind).map(str::to_string),
-    );
-    if ctx.uses_audio_worklet() {
-        features.push("audio-web-worklet".to_string());
-    }
-    if let Some(feature) = node_reference_cargo_feature(
-        ctx.manifest.build.features.node_references,
-        node_capabilities,
-        ctx.profile,
-    )? {
-        features.push(feature);
-    }
-    features.extend(content_compression_cargo_features(ctx)?);
-    let cargo_features = runtime_cargo_feature_arg(ctx.target, &features)?;
-    if let Some(features) = cargo_features.as_deref() {
-        command.arg("--features").arg(features);
-    }
-    if let Some(shader_library) = shader_library {
-        command.env("ACACIA_SHADER_LIBRARY_PATH", shader_library);
-    }
-    configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
-    super::audio_toolchain::configure(ctx, &mut command)?;
-    // Apply project release knobs to the selected native or web profile.
-    apply_runtime_build_config(ctx, &mut command);
-    if ctx.profile == BuildProfile::Release {
-        super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
-    }
-
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(CliError::Other)?;
-    Ok((command, cargo_features))
-}
-
-#[cfg(test)]
-#[path = "../tests/build/runtime/toolchain.rs"]
-mod toolchain_tests;

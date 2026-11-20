@@ -7,6 +7,7 @@ use super::{EngineSource, ScriptImageMode, render};
 fn play_child_links_the_editor_graphics_backends() {
     let root = EngineSource::editor_root().unwrap();
     let (play, _) = render(
+        &EngineSource::editor_root().unwrap(),
         &root,
         &[],
         false,

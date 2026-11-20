@@ -10,12 +10,7 @@ version = "0.1.0"
 startup_world = "assets/worlds/main.acacia"
 
 [build.release]
-opt_level = "z"
-lto = "thin"
-strip = "debuginfo"
-panic = "abort"
 build_std = true
-panic_immediate_abort = true
 optimize_for_size = true
 toolchain = "nightly"
 pack_compression = "lz4"
@@ -28,12 +23,7 @@ audio_web_worklet = true
 tracing_level = "info"
 "#;
     let manifest = parse_test_manifest(toml);
-    assert_eq!(manifest.build.release.opt_level, OptLevel::Z);
-    assert_eq!(manifest.build.release.lto, Lto::Thin);
-    assert_eq!(manifest.build.release.strip, StripMode::Debuginfo);
-    assert_eq!(manifest.build.release.panic, Some(PanicStrategy::Abort));
     assert!(manifest.build.release.build_std);
-    assert!(manifest.build.release.panic_immediate_abort);
     assert!(manifest.build.release.optimize_for_size);
     assert_eq!(manifest.build.release.toolchain.as_deref(), Some("nightly"));
     assert_eq!(
@@ -102,7 +92,7 @@ fn build_release_rejects_invalid_values_through_the_manifest() {
 version = "0.1.0"
 
 [build.release]
-opt_level = 4
+opt_level = 3
 "#;
     assert!(ProjectManifest::from_toml(&with_engine_packages(toml)).is_err());
 }

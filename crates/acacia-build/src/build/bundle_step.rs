@@ -57,7 +57,16 @@ pub(super) fn step_bundle(
         | TargetPlatform::Fedora
         | TargetPlatform::Ubuntu => {
             let strip_annotations = ctx.profile == crate::platform::BuildProfile::Release
-                && ctx.manifest.build.release.strip != acacia_project::manifest::StripMode::None;
+                && acacia_project::cargo_workspace::profile_value(
+                    &ctx.project_dir,
+                    ctx.runtime_cargo_profile(),
+                    "strip",
+                )
+                .map_err(CliError::Other)?
+                .is_some_and(|value| {
+                    value != toml::Value::String("none".into())
+                        && value != toml::Value::Boolean(false)
+                });
             crate::bundle::bundle_linux(
                 &output_dir,
                 &product_name,

@@ -5,7 +5,6 @@ use acacia_engine_packages::{
     CargoFeatureContext, EnginePackageDomain, EnginePackageKind, ResolvedEnginePackages,
     cargo_feature_entries_for_package, package_spec,
 };
-use acacia_project::manifest::BuildReleaseSection;
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
@@ -71,7 +70,7 @@ pub(super) struct NoStdHostSpec {
     pub(super) plugins: Vec<EmbeddedNativePlugin>,
     pub(super) acacia_boot_dir: PathBuf,
     pub(super) triple: String,
-    pub(super) release: BuildReleaseSection,
+    pub(super) profiles: String,
     pub(super) heap_bytes: u64,
     pub(super) features: Vec<String>,
 }
@@ -158,7 +157,8 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         plugins: ctx.host_plugins.clone(),
         acacia_boot_dir: workspace_root().join("crates/acacia-boot"),
         triple: triple.clone(),
-        release: ctx.manifest.build.release.clone(),
+        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
+            .map_err(CliError::Other)?,
         heap_bytes: profile.heap_bytes_or_default(),
         features,
     };

@@ -10,8 +10,7 @@ mod graphics_config;
 mod native_plugin_dep;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
-    DEFAULT_BARE_HEAP_BYTES, HostSelection, Lto, OptLevel, PackCompression, PanicStrategy,
-    StripMode, TracingLevel,
+    DEFAULT_BARE_HEAP_BYTES, HostSelection, PackCompression, TracingLevel,
 };
 pub use graphics_config::{
     GraphicsDevicePreference, GraphicsSection, GraphicsSoftwareAdapterPolicy,

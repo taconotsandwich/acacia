@@ -1,6 +1,7 @@
 use super::*;
 use crate::platform::BuildProfile;
 use acacia_engine_packages::resolve_engine_packages;
+use acacia_project::manifest::BuildReleaseSection;
 
 fn plugin() -> EmbeddedNativePlugin {
     EmbeddedNativePlugin {
@@ -19,7 +20,7 @@ fn desktop_spec(plugin: Option<EmbeddedNativePlugin>) -> NoStdHostSpec {
         plugins: plugin.into_iter().collect(),
         acacia_boot_dir: PathBuf::from("/engine/crates/acacia-boot"),
         triple: "aarch64-apple-darwin".to_string(),
-        release: BuildReleaseSection::default(),
+        profiles: "[profile.dev]\npanic = \"abort\"\n[profile.release]\nopt-level = 3\nlto = \"fat\"\ncodegen-units = 1\nstrip = \"symbols\"\npanic = \"abort\"\n".into(),
         heap_bytes: 8 * 1024 * 1024,
         features: vec!["desktop".to_string(), "tracing-max-off".to_string()],
     }
@@ -31,7 +32,7 @@ fn bare_spec(plugin: Option<EmbeddedNativePlugin>, heap_bytes: u64) -> NoStdHost
         plugins: plugin.into_iter().collect(),
         acacia_boot_dir: PathBuf::from("/engine/crates/acacia-boot"),
         triple: "aarch64-unknown-none".to_string(),
-        release: BuildReleaseSection::default(),
+        profiles: "[profile.dev]\npanic = \"abort\"\n[profile.release]\nopt-level = 3\nlto = \"fat\"\ncodegen-units = 1\nstrip = \"symbols\"\npanic = \"abort\"\n".into(),
         heap_bytes,
         features: vec!["bare".to_string(), "tracing-max-off".to_string()],
     }

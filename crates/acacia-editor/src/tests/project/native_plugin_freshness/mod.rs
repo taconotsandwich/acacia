@@ -37,11 +37,18 @@ fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
     write_at(
         &plugin_dir(project).join("Cargo.toml"),
         &format!(
-            "[package]\nname = \"{PACKAGE_NAME}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"{LIBRARY_NAME}\"\ncrate-type = [\"cdylib\"]\n\n[workspace]\n"
+            "[package]\nname = \"{PACKAGE_NAME}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\nname = \"{LIBRARY_NAME}\"\ncrate-type = [\"cdylib\"]\n\n"
         ),
         manifest_modified,
     );
     write_plugin_source(project, "src/lib.rs", manifest_modified);
+    acacia_project::cargo_workspace::write_default(project, &["plugins/*"]).unwrap();
+    let workspace = project.join("Cargo.toml");
+    write_at(
+        &workspace,
+        &std::fs::read_to_string(&workspace).unwrap(),
+        manifest_modified,
+    );
     // Match a real prior build: Cargo has already written its canonical lockfile
     // before the fixture assigns the source and artifact timestamps.
     let output =
@@ -55,7 +62,7 @@ fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let lockfile = plugin_dir(project).join("Cargo.lock");
+    let lockfile = project.join("Cargo.lock");
     write_at(
         &lockfile,
         &std::fs::read_to_string(&lockfile).expect("read generated lockfile"),
@@ -98,7 +105,7 @@ fn rust_script_freshness_uses_the_published_project_image() {
     );
     write_at(
         &project.join("script-api/Cargo.toml"),
-        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n",
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
         epoch(10),
     );
     write_at(&project.join("script-api/src/lib.rs"), "", epoch(10));
@@ -109,7 +116,7 @@ fn rust_script_freshness_uses_the_published_project_image() {
     ));
     std::fs::File::options()
         .write(true)
-        .open(plugin_dir(&project).join("Cargo.lock"))
+        .open(project.join("Cargo.lock"))
         .unwrap()
         .set_modified(epoch(10))
         .unwrap();
@@ -166,7 +173,7 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
     let workspace_manifest = project.join("Cargo.toml");
     write_at(
         &workspace_manifest,
-        "[workspace]\nmembers = [\"plugins/sample\"]\nresolver = \"2\"\n",
+        "members = [\"plugins/sample\"]\nresolver = \"2\"\n",
         epoch(10),
     );
     resolve_native_plugins(
@@ -369,7 +376,7 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
         native_plugin_build_state(project),
         NativePluginBuildState::Fresh
     );
-    let lockfile = plugin_dir(project).join("Cargo.lock");
+    let lockfile = project.join("Cargo.lock");
     write_at(
         &lockfile,
         &std::fs::read_to_string(&lockfile).expect("read resolved lockfile"),
@@ -379,7 +386,7 @@ fn a_source_newer_than_the_compiled_library_is_stale() {
         native_plugin_build_state(project),
         NativePluginBuildState::Stale {
             plugin: PACKAGE_NAME.to_string(),
-            newest_source: plugin_dir(project).join("Cargo.lock"),
+            newest_source: project.join("Cargo.lock"),
         }
     );
 }

@@ -5,6 +5,12 @@ use acacia_project::native_plugins::TARGET_TRIPLE;
 const STAGED: &str = "plugins/635f706c7567696e";
 
 fn write_project(project: &Path, entries: &str) {
+    let members = if project.join("gameplay/Cargo.toml").is_file() {
+        vec!["gameplay"]
+    } else {
+        vec![]
+    };
+    acacia_project::cargo_workspace::write_default(project, &members).unwrap();
     std::fs::write(
         project.join("acacia.toml"),
         format!(
@@ -125,7 +131,7 @@ fn a_release_player_links_crates_and_ships_built_libraries() {
     std::fs::create_dir_all(plugin.join("src")).unwrap();
     std::fs::write(
         plugin.join("Cargo.toml"),
-        "[package]\nname='gameplay'\nversion='0.1.0'\nedition='2021'\n[workspace]\n[lib]\ncrate-type=['cdylib', 'rlib']\n",
+        "[package]\nname='gameplay'\nversion='0.1.0'\nedition='2021'\n[lib]\ncrate-type=['cdylib', 'rlib']\n",
     )
     .unwrap();
     std::fs::write(plugin.join("src/lib.rs"), "pub fn play() {}\n").unwrap();

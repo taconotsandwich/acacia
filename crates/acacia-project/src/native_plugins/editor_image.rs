@@ -77,6 +77,7 @@ pub fn build(
         acacia_process_supervisor::lock_file(lock, "build editor plugins", None, should_cancel)
             .map_err(|error| error.to_string())?;
     let engine = super::EngineSource::editor_root()?;
+    validate_project_members(&project, &engine, manifest, should_cancel)?;
     let generation = root.join(uuid::Uuid::new_v4().to_string());
     let source = generation.join("source");
     std::fs::create_dir_all(source.join("src/bin")).map_err(|error| error.to_string())?;
@@ -140,6 +141,36 @@ pub fn build(
     .map_err(|error| error.to_string())?;
     std::fs::rename(pointer, root.join("current.json")).map_err(|error| error.to_string())?;
     Ok(Some(image))
+}
+
+fn validate_project_members(
+    project: &Path,
+    engine: &Path,
+    manifest: &ProjectManifest,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(), String> {
+    crate::cargo_workspace::load(project)?;
+    let mut metadata = command(project, engine)?;
+    metadata.args(["metadata", "--format-version", "1", "--no-deps"]);
+    let graph: Metadata = serde_json::from_slice(&run(&mut metadata, should_cancel)?)
+        .map_err(|error| error.to_string())?;
+    for (key, path, _) in plugin_identities(project, manifest)? {
+        if !graph.packages.iter().any(|package| {
+            graph.workspace_members.contains(&package.id)
+                && package
+                    .manifest_path
+                    .parent()
+                    .and_then(|parent| parent.canonicalize().ok())
+                    .as_ref()
+                    == Some(&path)
+        }) {
+            return Err(format!(
+                "editor plugin '{key}' must be a member of the project workspace {}",
+                project.join("Cargo.toml").display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn plugin_identities(
@@ -279,14 +310,9 @@ fn sources(
         ),
         ("dependencies".into(), dependencies.into()),
     ]);
-    let engine_manifest =
-        std::fs::read_to_string(engine.join("Cargo.toml")).map_err(|error| error.to_string())?;
-    let engine_manifest: toml::Table =
-        toml::from_str(&engine_manifest).map_err(|error| error.to_string())?;
-    super::image_manifest::inherit_profiles(
-        &mut cargo,
-        &engine_manifest,
-        super::play_image::ScriptImageMode::Inspection,
+    cargo.insert(
+        "profile".into(),
+        crate::cargo_workspace::profiles(project)?.into(),
     );
     Ok((
         toml::to_string(&cargo).map_err(|error| error.to_string())?,
@@ -361,3 +387,7 @@ mod toolchain_tests;
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/editor_image/shared_build.rs"]
 mod shared_build_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/editor_image/membership.rs"]
+mod membership_tests;

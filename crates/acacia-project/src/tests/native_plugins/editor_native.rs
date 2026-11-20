@@ -11,12 +11,13 @@ fn write_project(project: &Path, editor: bool, crate_type: &str) -> ProjectManif
         fs::write(
             crate_dir.join("Cargo.toml"),
             format!(
-                "[package]\nname = \"{key}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\ncrate-type = [\"{crate_type}\"]\n\n[workspace]\n"
+                "[package]\nname = \"{key}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[lib]\ncrate-type = [\"{crate_type}\"]\n"
             ),
         )
         .unwrap();
         fs::write(crate_dir.join("src/lib.rs"), "").unwrap();
     }
+    crate::cargo_workspace::write_default(project, &["plugins/*"]).unwrap();
     write_manifest(project, editor)
 }
 

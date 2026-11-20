@@ -116,6 +116,7 @@ fn project(home: &Path, name: &str, step: u32) -> PathBuf {
     let root = home.join(name);
     let scripts = root.join("scripts");
     std::fs::create_dir_all(scripts.join("src")).unwrap();
+    crate::cargo_workspace::write_default(&root, &["scripts"]).unwrap();
     let api = EngineSource::editor_root()
         .unwrap()
         .join("crates/acacia-script-rs");
@@ -123,7 +124,7 @@ fn project(home: &Path, name: &str, step: u32) -> PathBuf {
         scripts.join("Cargo.toml"),
         format!(
             "[package]\nname = \"scripts-{name}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
-             [workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\n",
+             [dependencies]\nacacia-script-rs = {{ path = {:?} }}\n",
             api.to_str().unwrap()
         ),
     )

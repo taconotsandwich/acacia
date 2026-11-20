@@ -53,12 +53,13 @@ fn project() -> tempfile::TempDir {
         plugin.join("Cargo.toml"),
         format!(
             "[package]\nname = \"shell-reload-fixture\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\
-             [workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?}, features = [\"plugin\"] }}\n",
+             [dependencies]\nacacia-script-rs = {{ path = {:?}, features = [\"plugin\"] }}\n",
             script_api.to_str().unwrap(),
         ),
     )
     .unwrap();
     std::fs::write(plugin.join("src/lib.rs"), PLUGIN).unwrap();
+    acacia_project::cargo_workspace::write_default(project.path(), &["plugin"]).unwrap();
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target"));

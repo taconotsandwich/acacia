@@ -1,3 +1,9 @@
+use acacia_project::manifest::BuildReleaseSection;
+
+fn default_profiles() -> String {
+    acacia_project::cargo_workspace::profiles_toml(&workspace_root()).unwrap()
+}
+
 use super::*;
 use crate::platform::BuildProfile;
 
@@ -48,8 +54,7 @@ fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
             Path::new("/engine/crates/acacia-runtime"),
             &[],
             &["project-tests".into()],
-            &BuildReleaseSection::default(),
-            BuildHostKind::Std,
+            &default_profiles(),
             false,
             target,
         );
@@ -64,9 +69,11 @@ fn portable_test_hosts_generate_the_platform_library_and_runtime_services() {
             assert_eq!(profile["opt-level"].as_str(), Some("s"));
             assert_eq!(profile["lto"].as_str(), Some("fat"));
             assert_eq!(profile["codegen-units"].as_integer(), Some(1));
-        } else {
-            assert!(manifest["profile"].get("web-release").is_none());
         }
+        assert_eq!(
+            manifest["profile"]["web-release"]["inherits"].as_str(),
+            Some("release")
+        );
         let deps = &manifest["dependencies"];
         let host = deps["acacia-test-host"]["features"].as_array().unwrap();
         assert_eq!(host.contains(&"web".into()), target == TargetPlatform::Web);
@@ -109,8 +116,7 @@ fn embedded_host_preserves_selected_plugin_features() {
         Path::new("/engine/crates/acacia-runtime"),
         &[selected],
         &[],
-        &BuildReleaseSection::default(),
-        BuildHostKind::Std,
+        &default_profiles(),
         false,
         TargetPlatform::Linux,
     );
@@ -138,8 +144,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
             Path::new("/engine/crates/acacia-runtime"),
             &[plugin()],
             &features,
-            &BuildReleaseSection::default(),
-            BuildHostKind::Std,
+            &default_profiles(),
             false,
             TargetPlatform::MacOS,
         );
@@ -165,8 +170,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
         Path::new("/engine/crates/acacia-runtime"),
         &[plugin()],
         &["scripting-rs".into()],
-        &BuildReleaseSection::default(),
-        BuildHostKind::Std,
+        &default_profiles(),
         false,
         TargetPlatform::MacOS,
     );
@@ -267,8 +271,7 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
         Path::new("/engine/crates/acacia-runtime"),
         &[plugin()],
         &["acacia-core".to_string(), "scripting-rs".to_string()],
-        &BuildReleaseSection::default(),
-        BuildHostKind::Std,
+        &default_profiles(),
         false,
         TargetPlatform::MacOS,
     );
@@ -283,63 +286,19 @@ fn cargo_toml_pins_plugin_and_runtime_paths() {
     assert!(toml.contains("[profile.release]"));
 }
 
-/// The host graph's profile tables are the `release_profile` emission for
-/// the same knobs — verbatim, for default and overridden configs alike —
-/// so the generated workspace can never drift from the main graph.
 #[test]
-fn host_profiles_are_the_shared_emission_for_the_same_config() {
-    use acacia_project::manifest::{Lto, OptLevel, StripMode};
-
-    let overridden = BuildReleaseSection {
-        opt_level: OptLevel::O3,
-        lto: Lto::Thin,
-        strip: StripMode::None,
-        ..BuildReleaseSection::default()
-    };
-    for release in [BuildReleaseSection::default(), overridden] {
-        let toml = render_host_cargo_toml(
-            Path::new("/engine/crates/acacia-runtime"),
-            &[plugin()],
-            &["acacia-core".to_string()],
-            &release,
-            BuildHostKind::Std,
-            false,
-            TargetPlatform::MacOS,
-        );
-        assert!(
-            toml.ends_with(&release_profile_tables_toml(&release)),
-            "host manifest must end with the shared profile emission:\n{toml}"
-        );
-    }
-}
-
-#[test]
-fn runtime_speed_host_profile_matches_the_engine_workspace_release_profile() {
+fn host_profiles_preserve_project_customizations() {
+    let profiles =
+        "[profile.dev]\nopt-level = 2\n[profile.release]\nlto = \"thin\"\ncodegen-units = 7\n";
     let host = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
         &[plugin()],
-        &["acacia-core".to_string()],
-        &BuildReleaseSection {
-            opt_level: acacia_project::manifest::OptLevel::O3,
-            ..BuildReleaseSection::default()
-        },
-        BuildHostKind::Std,
+        &[],
+        profiles,
         false,
         TargetPlatform::MacOS,
     );
-    let host: toml::Value = toml::from_str(&host).expect("generated manifest parses");
-    let workspace_raw = std::fs::read_to_string(workspace_root().join("Cargo.toml"))
-        .expect("engine workspace Cargo.toml is readable");
-    let workspace: toml::Value =
-        toml::from_str(&workspace_raw).expect("engine workspace Cargo.toml parses");
-    let release_table = |manifest: &toml::Value| {
-        manifest
-            .get("profile")
-            .and_then(|profile| profile.get("release"))
-            .cloned()
-            .expect("[profile.release] present")
-    };
-    assert_eq!(release_table(&host), release_table(&workspace));
+    assert!(host.ends_with(profiles));
 }
 
 #[test]
@@ -348,8 +307,7 @@ fn server_plugin_dependency_is_exact() {
         Path::new("/engine/crates/acacia-runtime"),
         &[plugin()],
         &["server".to_string()],
-        &BuildReleaseSection::default(),
-        BuildHostKind::Std,
+        &default_profiles(),
         true,
         TargetPlatform::MacOS,
     );
@@ -377,8 +335,7 @@ fn multiple_plugins_are_linked_into_the_same_host_graph() {
         Path::new("/engine/runtime"),
         &plugins,
         &[],
-        &BuildReleaseSection::default(),
-        BuildHostKind::Std,
+        &default_profiles(),
         false,
         TargetPlatform::MacOS,
     );

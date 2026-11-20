@@ -6,6 +6,7 @@ use super::{
 };
 
 pub(super) fn render(
+    project_root: &Path,
     engine_root: &Path,
     plugins: &[ResolvedNativePlugin],
     server: bool,
@@ -33,14 +34,10 @@ pub(super) fn render(
     }
     manifest.insert("package".into(), toml::Value::Table(package));
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
-    let workspace = crates
-        .parent()
-        .ok_or("engine workspace directory is missing")?;
-    let workspace_manifest =
-        std::fs::read_to_string(workspace.join("Cargo.toml")).map_err(|error| error.to_string())?;
-    let workspace_manifest: toml::Table =
-        toml::from_str(&workspace_manifest).map_err(|error| error.to_string())?;
-    inherit_profiles(&mut manifest, &workspace_manifest, mode);
+    manifest.insert(
+        "profile".into(),
+        crate::cargo_workspace::profiles(project_root)?.into(),
+    );
     let mut dependencies = toml::Table::new();
     dependencies.insert(
         "acacia-play-child".into(),
@@ -147,31 +144,6 @@ pub(super) fn render(
         toml::to_string(&manifest).map_err(|error| error.to_string())?,
         main,
     ))
-}
-
-pub(super) fn inherit_profiles(
-    manifest: &mut toml::Table,
-    workspace_manifest: &toml::Table,
-    mode: ScriptImageMode,
-) {
-    if let Some(profiles) = workspace_manifest.get("profile") {
-        let mut profiles = profiles.clone();
-        if mode == ScriptImageMode::Inspection {
-            for (_, profile) in profiles
-                .as_table_mut()
-                .into_iter()
-                .flat_map(|table| table.iter_mut())
-            {
-                if let Some(packages) = profile
-                    .get_mut("package")
-                    .and_then(toml::Value::as_table_mut)
-                {
-                    packages.retain(|name, _| name == "*");
-                }
-            }
-        }
-        manifest.insert("profile".into(), profiles);
-    }
 }
 
 pub(super) fn script_dependencies(

@@ -51,3 +51,28 @@ fn custom_profile_inherits_project_values_and_rejects_cycles() {
 
 #[path = "cargo_workspace/builds.rs"]
 mod builds;
+
+#[test]
+fn built_in_tool_apps_and_their_scripts_use_engine_profiles() {
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let expected = profiles(engine).unwrap();
+    for name in ["acacia-editor-app", "acacia-launcher-app"] {
+        let project = engine.join("crates").join(name);
+        assert_eq!(root(&project), engine);
+        assert_eq!(profiles(&project).unwrap(), expected);
+        let manifest = crate::manifest::ProjectManifest::load(&project).unwrap();
+        let plugins =
+            crate::native_plugins::resolve_native_plugins(&project, &manifest, None, &|| false)
+                .unwrap();
+        assert!(
+            plugins
+                .iter()
+                .any(|plugin| plugin.crate_dir.ends_with("assets/scripts/rust"))
+        );
+        assert!(plugins.iter().all(|plugin| plugin.workspace_root == engine));
+    }
+}

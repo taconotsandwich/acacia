@@ -7,8 +7,6 @@ use acacia_engine_identity::{EngineBuildIdentity, capture};
 use serde::{Deserialize, Serialize};
 
 pub use super::engine_source::EngineSource;
-#[cfg(test)]
-use super::image_manifest::inherit_profiles;
 use super::{ResolvedNativePlugin, image_manifest::render};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -187,6 +185,7 @@ impl ProjectImageBuild {
         let project_manifest = crate::manifest::ProjectManifest::load(&project_root)
             .map_err(|error| error.to_string())?;
         let (manifest, main) = render(
+            &project_root,
             &engine_root,
             plugins,
             server,

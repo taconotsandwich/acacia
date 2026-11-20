@@ -57,9 +57,11 @@ impl ProviderFixture {
                 std::fs::create_dir_all(plugin.join("src")).unwrap();
                 let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
                 std::fs::write(plugin.join("Cargo.toml"), format!(
-                    "[package]\nname = \"rust-preview-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",
+                    "[package]\nname = \"rust-preview-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\nacacia-editor-rs = {{ path = {:?} }}\n",
                     crates.join("acacia-script-rs"), crates.join("acacia-editor-rs"),
                 )).unwrap();
+                acacia_project::cargo_workspace::write_default(project.path(), &["editor"])
+                    .unwrap();
                 std::fs::write(
                     plugin.join("src/lib.rs"),
                     include_str!("provider_fixture.rs").replace("__LOG_PATH__", &log_path),

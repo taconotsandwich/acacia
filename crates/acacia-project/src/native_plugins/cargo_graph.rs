@@ -40,6 +40,15 @@ pub(super) fn resolve(
     let mut command = metadata_command(project_dir, plugin)?;
     let metadata: Metadata = serde_json::from_slice(&run(&mut command)?)
         .map_err(|failure| error(format!("invalid cargo metadata: {failure}")))?;
+    let workspace = metadata.workspace_root.as_std_path();
+    let project_workspace = crate::cargo_workspace::root(project_dir);
+    if workspace.canonicalize().ok() != project_workspace.canonicalize().ok() {
+        return Err(error(format!(
+            "native plugin '{}' must be a member of the project workspace {}",
+            plugin.key,
+            project_workspace.join("Cargo.toml").display()
+        )));
+    }
     let package = metadata
         .packages
         .iter()
