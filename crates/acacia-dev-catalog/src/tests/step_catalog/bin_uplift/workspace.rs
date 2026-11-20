@@ -5,12 +5,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::{Arc, OnceLock};
 
 use cargo_metadata::{DependencyKind, TargetKind};
 
 use super::program::{Crate, Program};
 use super::source;
 use crate::cargo_inventory::CargoInventory;
+
+#[path = "workspace_cache.rs"]
+mod cache_tests;
 
 pub(super) struct Workspace {
     pub(super) program: Program,
@@ -67,7 +71,7 @@ fn library(kinds: &[TargetKind]) -> bool {
 
 /// Each file's items, parsed on every core: the workspace's sources take
 /// most of the guard's time.
-fn units(files: &[&Path]) -> Result<Vec<source::Unit>, String> {
+fn units(files: &[&Path]) -> Result<Vec<Arc<source::Unit>>, String> {
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let chunk = files.len().div_ceil(threads).max(1);
     std::thread::scope(|scope| {
@@ -77,7 +81,7 @@ fn units(files: &[&Path]) -> Result<Vec<source::Unit>, String> {
                 scope.spawn(move || {
                     files
                         .iter()
-                        .map(|file| source::unit(file))
+                        .map(|file| source::unit(file).map(Arc::new))
                         .collect::<Result<Vec<_>, _>>()
                 })
             })
@@ -92,6 +96,17 @@ fn units(files: &[&Path]) -> Result<Vec<source::Unit>, String> {
         }
         Ok(units)
     })
+}
+
+fn workspace_units(root: &Path, files: &[&Path]) -> Result<Vec<Arc<source::Unit>>, String> {
+    // Like CargoInventory, live analyses read one immutable workspace snapshot.
+    // Fixture roots stay uncached so edits remain visible to subsequent loads.
+    if acacia_dev_support::workspace_root().is_ok_and(|workspace| workspace == root) {
+        static UNITS: OnceLock<Result<Vec<Arc<source::Unit>>, String>> = OnceLock::new();
+        UNITS.get_or_init(|| units(files)).clone()
+    } else {
+        units(files)
+    }
 }
 
 impl Workspace {
@@ -174,7 +189,7 @@ impl Workspace {
             .map(|(_, target)| target.src_path.as_std_path())
             .chain(scripts.iter().copied())
             .collect::<Vec<_>>();
-        let mut parsed = units(&files)?;
+        let mut parsed = workspace_units(root, &files)?;
         let script_units = parsed.split_off(targets.len());
         for (file, unit) in scripts.iter().zip(&script_units) {
             let Some(package) = packages.iter().find(|package| {
@@ -317,7 +332,7 @@ impl Workspace {
     pub(super) fn new(
         crates: Vec<Crate>,
         mut members: BTreeMap<String, Member>,
-        scripts: &[(String, source::Unit)],
+        scripts: &[(String, Arc<source::Unit>)],
     ) -> Result<Workspace, String> {
         // Compiler links include the root's own bin-to-lib edge. Only
         // another package can add incoming dependency feature unification.

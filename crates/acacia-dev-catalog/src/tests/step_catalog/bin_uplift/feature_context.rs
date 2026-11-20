@@ -203,7 +203,7 @@ fn with_bridge(fixture: Fixture, backedge: bool) -> Fixture {
         package: "bridge".to_owned(),
         target: "bridge".to_owned(),
         kind: "lib".to_owned(),
-        unit: unit_of("").unwrap(),
+        unit: unit_of("").unwrap().into(),
         deps: if backedge {
             BTreeMap::from([("renamed_fixture".to_owned(), 0)])
         } else {
@@ -309,7 +309,8 @@ fn inactive_optional_links_keep_enabled_unknown_and_alternate_paths() {
             pub fn consume() { std::process::Command::new("target/other/tool").status(); }
         "#,
             )
-            .unwrap(),
+            .unwrap()
+            .into(),
         };
         let other = crates.len();
         crates.push(extra);

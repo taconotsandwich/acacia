@@ -9,6 +9,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::names::{Argument, Names};
 #[path = "compiler_context.rs"]
@@ -36,7 +37,7 @@ pub(super) struct Crate {
     /// Its Cargo target kinds, sorted and joined with `+`, as the inventory
     /// spells them.
     pub(super) kind: String,
-    pub(super) unit: Unit,
+    pub(super) unit: Arc<Unit>,
     /// The crates it names, by the identifier it names them with, its
     /// development dependencies among them.
     pub(super) deps: BTreeMap<String, usize>,

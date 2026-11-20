@@ -25,7 +25,7 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
         package: "fixture".to_owned(),
         target: target.to_owned(),
         kind: kind.to_owned(),
-        unit: unit(text),
+        unit: unit(text).into(),
         external_dependencies: BTreeMap::new(),
         deps: if library {
             BTreeMap::new()
@@ -62,7 +62,7 @@ fn fixture(lib: &str, main: &str, tests: &[(&str, &str)], script: Option<&str>) 
         },
     )]);
     let scripts = script
-        .map(|text| ("build.rs".to_owned(), unit(text)))
+        .map(|text| ("build.rs".to_owned(), unit(text).into()))
         .into_iter()
         .collect::<Vec<_>>();
     Fixture {
