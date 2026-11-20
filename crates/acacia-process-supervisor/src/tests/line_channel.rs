@@ -1,4 +1,4 @@
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 #[cfg(unix)]
 use std::process::Command;
@@ -165,4 +165,27 @@ fn socket_deadline_interrupts_a_blocked_writer_without_a_child_process() {
     );
     assert!(!failure.contains("cleanup failed"), "{failure}");
     assert!(channel.close(None).is_ok());
+}
+
+#[test]
+fn socket_operations_wait_for_readiness_until_the_channel_deadline() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let peer = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        let mut bytes = vec![0; 4 * 1024 * 1024];
+        socket.read_exact(&mut bytes).unwrap();
+        assert!(bytes.iter().all(|byte| *byte == b'x'));
+        std::thread::sleep(Duration::from_millis(50));
+        socket.write_all(b"accepted\n").unwrap();
+    });
+    let socket = TcpStream::connect(address).unwrap();
+    let mut channel = LineChannel::over_socket(socket, Duration::from_secs(3)).unwrap();
+    assert_eq!(
+        channel.exchange("x".repeat(4 * 1024 * 1024)).unwrap(),
+        ("accepted\n".to_owned(), true)
+    );
+    channel.close(None).unwrap();
+    peer.join().unwrap();
 }

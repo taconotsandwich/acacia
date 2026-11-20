@@ -1,5 +1,7 @@
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpStream};
+#[cfg(unix)]
+use std::net::Shutdown;
+use std::net::TcpStream;
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -13,6 +15,8 @@ use crate::ProcessContainment;
 
 mod transport;
 use transport::Transport;
+mod tcp;
+use tcp::InterruptibleTcp;
 
 #[cfg(test)]
 #[path = "tests/line_channel.rs"]
@@ -114,6 +118,8 @@ impl LineChannel {
     }
 
     pub fn over_socket(socket: TcpStream, timeout: Duration) -> Result<Self, String> {
+        let socket = InterruptibleTcp::new(socket)
+            .map_err(|error| format!("configure process socket: {error}"))?;
         let answers = socket
             .try_clone()
             .map_err(|error| format!("clone response socket: {error}"))?;
@@ -390,7 +396,7 @@ impl LineChannel {
 /// The socket under a channel, shut down when the channel ends so a reader
 /// blocked on it wakes at once.
 enum Socket {
-    Tcp(TcpStream),
+    Tcp(InterruptibleTcp),
     #[cfg(unix)]
     Unix(UnixStream),
 }
@@ -398,7 +404,7 @@ enum Socket {
 impl Socket {
     fn shutdown(&self) -> std::io::Result<()> {
         match self {
-            Self::Tcp(socket) => socket.shutdown(Shutdown::Both),
+            Self::Tcp(socket) => socket.shutdown(),
             #[cfg(unix)]
             Self::Unix(socket) => socket.shutdown(Shutdown::Both),
         }
