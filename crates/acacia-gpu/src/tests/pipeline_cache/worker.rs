@@ -33,13 +33,24 @@ fn failure_and_panics_wake_waiters_and_leave_worker_usable() {
             .contains("bad shader")
     );
     let panicked = Arc::new(Compilation::<u32>::new());
-    panicked.enqueue(|| panic!("driver panic"));
+    let core = Arc::new(Mutex::new(crate::pipeline_cache::Core::default()));
+    core.lock().unwrap().statistics.queued = 1;
+    let weak = Arc::downgrade(&core);
+    panicked.enqueue(move || {
+        let _timing = crate::pipeline_cache::CompileTiming::new(weak, true);
+        panic!("driver panic")
+    });
     assert!(
         panicked
             .get(true)
             .unwrap_err()
             .to_string()
             .contains("panicked")
+    );
+    assert_eq!(
+        core.lock().unwrap().statistics.queued,
+        0,
+        "a driver panic must finish queue accounting and wake readiness waiters"
     );
     let next = Arc::new(Compilation::new());
     next.enqueue(|| Ok(7));

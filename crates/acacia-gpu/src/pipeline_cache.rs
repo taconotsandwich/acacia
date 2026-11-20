@@ -19,7 +19,7 @@ use crate::{BindGroupStore, GpuDevice, GpuError, ShaderModuleStore};
 use crate::{DepthStencilState, MultisampleState, PrimitiveState};
 use acacia_ecs::Resource;
 use std::cell::Cell;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
 
 pub struct VertexState<'a> {
@@ -108,6 +108,39 @@ struct Core {
     render: Vec<NativeRenderEntry>,
     compute: Vec<NativeComputeEntry>,
     statistics: PipelineStatistics,
+}
+
+struct CompileTiming {
+    core: Weak<Mutex<Core>>,
+    start: Instant,
+    render: bool,
+    success: bool,
+}
+
+impl CompileTiming {
+    fn new(core: Weak<Mutex<Core>>, render: bool) -> Self {
+        Self {
+            core,
+            start: Instant::now(),
+            render,
+            success: false,
+        }
+    }
+}
+
+impl Drop for CompileTiming {
+    fn drop(&mut self) {
+        if let Some(core) = self.core.upgrade() {
+            let mut data = core.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            data.statistics.queued -= 1;
+            data.statistics.compile_nanoseconds += self.start.elapsed().as_nanos();
+            if self.render {
+                data.statistics.render_builds += u64::from(self.success);
+            } else {
+                data.statistics.compute_builds += u64::from(self.success);
+            }
+        }
+    }
 }
 
 type Dependencies = (Vec<ShaderModuleHandle>, Vec<BindGroupLayoutHandle>);
@@ -335,16 +368,11 @@ impl PipelineCache {
                 let gpu = gpu.clone();
                 let core = Arc::downgrade(core);
                 compilation.enqueue(move || {
-                    let start = Instant::now();
+                    let mut timing = CompileTiming::new(core, true);
                     let result = gpu
                         .checked(gpu.raw_device().create_render_pipeline(&request.descriptor))
                         .map(|raw| api::RenderPipeline::new(raw, gpu.raw_device().clone()));
-                    if let Some(core) = core.upgrade() {
-                        let mut data = core.lock().expect("pipeline cache poisoned");
-                        data.statistics.queued -= 1;
-                        data.statistics.render_builds += u64::from(result.is_ok());
-                        data.statistics.compile_nanoseconds += start.elapsed().as_nanos();
-                    }
+                    timing.success = result.is_ok();
                     result
                 });
                 compilation
@@ -460,19 +488,14 @@ impl PipelineCache {
                 let gpu = gpu.clone();
                 let core = Arc::downgrade(core);
                 compilation.enqueue(move || {
-                    let start = Instant::now();
+                    let mut timing = CompileTiming::new(core, false);
                     let result = gpu
                         .checked(
                             gpu.raw_device()
                                 .create_compute_pipeline(&request.descriptor),
                         )
                         .map(|raw| api::ComputePipeline::new(raw, gpu.raw_device().clone()));
-                    if let Some(core) = core.upgrade() {
-                        let mut data = core.lock().expect("pipeline cache poisoned");
-                        data.statistics.queued -= 1;
-                        data.statistics.compute_builds += u64::from(result.is_ok());
-                        data.statistics.compile_nanoseconds += start.elapsed().as_nanos();
-                    }
+                    timing.success = result.is_ok();
                     result
                 });
                 compilation
