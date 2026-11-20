@@ -137,12 +137,17 @@ pub fn fixture_project(dotnet_dir: &Path) -> String {
     )
 }
 
-/// The source generator, built once per test run so the fixture lists its
-/// editor declarations through the generator this tree has, as a project
-/// build does.
+/// The source generator the harness staged, or built for a standalone test.
+/// Nextest gives each test a process, so a process-local cache alone still
+/// starts MSBuild for every fixture even when the generator is current.
 fn source_generator_dll() -> PathBuf {
     static DLL: OnceLock<PathBuf> = OnceLock::new();
     DLL.get_or_init(|| {
+        if let Some(path) = std::env::var_os("ACACIA_EDITOR_SOURCE_GENERATOR_PATH") {
+            let dll = PathBuf::from(path);
+            assert!(dll.is_file(), "the staged source generator must exist: {}", dll.display());
+            return dll;
+        }
         let workspace = workspace_root();
         dotnet_build(
             &workspace.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj"),

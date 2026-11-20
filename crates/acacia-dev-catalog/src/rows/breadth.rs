@@ -25,6 +25,7 @@ use policy::{Catalog, DefaultPolicy, Fixture, StepPolicy, Target};
 pub const BUILD_IMPORT_WORKER_FIXTURE: &str = "import.build-libtest-worker";
 const IMPORT_WORKER_FIXTURE: &str = "import.fixture-worker";
 const MANAGED_EDITOR_OUTPUT: &str = "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug";
+const MANAGED_SOURCE_GENERATOR: &str = "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll";
 
 const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-editor-cli",
@@ -578,6 +579,10 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
             if first.fixture == Fixture::ImportWorkerAndManagedEditor {
                 row.workspace_env
                     .push(("ACACIA_EDITOR_DOTNET_DIR", MANAGED_EDITOR_OUTPUT));
+                row.workspace_env.push((
+                    "ACACIA_EDITOR_SOURCE_GENERATOR_PATH",
+                    MANAGED_SOURCE_GENERATOR,
+                ));
             }
         }
     }
