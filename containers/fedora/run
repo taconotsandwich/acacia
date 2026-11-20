@@ -37,11 +37,13 @@ set -euo pipefail
 #   Nothing else of the host's desktop reaches the container: the display, the
 #   session bus and the audio device are the session's own.
 # - CARGO_BUILD_JOBS and RUST_TEST_THREADS, when the caller sets them.
-# - a CPU quota of ACACIA_CONTAINER_CPUS cores, when the caller sets it. The
-#   kernel holds the whole container to it, the sccache server and the compilers
-#   it starts included, and Rust's available_parallelism reads it, so cargo and
-#   the test harnesses size their threads to it. CARGO_BUILD_JOBS limits one
-#   cargo and just check's --jobs the steps at once; neither limits the total.
+# - a CPU quota of ACACIA_CONTAINER_CPUS cores and a memory and swap ceiling of
+#   ACACIA_CONTAINER_MEMORY, 8 cores and 4g unless the caller sets them: the
+#   unit every build and test runs in. The kernel holds the whole container to
+#   them, the sccache server and the compilers it starts included, and Rust's
+#   available_parallelism reads the quota, so cargo and the test harnesses size
+#   their threads to it. CARGO_BUILD_JOBS limits one cargo and just check's
+#   --jobs the steps at once; neither limits the total.
 #   An affinity mask set around this script does not reach the container.
 # - named volumes for what builds fetch: crates, NuGet packages, Gradle with
 #   AGP, ~/.android with the debug keystore, the engine's own cache, and the
@@ -128,12 +130,8 @@ fi
 if [[ -n "${ACACIA_CACHE_NETWORK:-}" ]]; then
     args+=(--network "$ACACIA_CACHE_NETWORK")
 fi
-if [[ -n "${ACACIA_CONTAINER_CPUS:-}" ]]; then
-    args+=(--cpus "$ACACIA_CONTAINER_CPUS")
-fi
-if [[ -n "${ACACIA_CONTAINER_MEMORY:-}" ]]; then
-    args+=(--memory "$ACACIA_CONTAINER_MEMORY" --memory-swap "$ACACIA_CONTAINER_MEMORY")
-fi
+args+=(--cpus "${ACACIA_CONTAINER_CPUS:-8}")
+args+=(--memory "${ACACIA_CONTAINER_MEMORY:-4g}" --memory-swap "${ACACIA_CONTAINER_MEMORY:-4g}")
 dirs=("$top")
 case "$common/" in
     "$top"/*) ;;
