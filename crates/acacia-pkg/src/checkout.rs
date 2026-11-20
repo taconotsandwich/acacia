@@ -209,6 +209,10 @@ fn make_writable_recursive(dir: &Path) -> Result<(), std::io::Error> {
             }
             #[cfg(not(unix))]
             {
+                #[allow(
+                    clippy::permissions_set_readonly_false,
+                    reason = "non-Unix permissions have no Unix world-write bits"
+                )]
                 perms.set_readonly(false);
             }
             std::fs::set_permissions(&path, perms)?;
