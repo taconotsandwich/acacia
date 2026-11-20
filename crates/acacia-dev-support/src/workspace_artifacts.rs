@@ -63,21 +63,15 @@ fn validate_workspace_relative_path(relative_path: &str) -> Result<(), String> {
             "workspace artifact path must stay beneath the workspace: {relative_path}"
         ));
     }
-    let normalized = relative
-        .components()
-        .fold(PathBuf::new(), |mut path, component| {
-            if let Component::Normal(name) = component {
-                path.push(name);
-            }
-            path
-        });
     if relative_path.is_empty()
         || relative_path.contains('\\')
         || relative_path.as_bytes().contains(&0)
         || relative
             .components()
             .any(|component| !matches!(component, Component::Normal(_)))
-        || normalized.to_str() != Some(relative_path)
+        || relative_path
+            .split('/')
+            .any(|part| part.is_empty() || part == ".")
     {
         return Err(format!(
             "workspace artifact path must be nonempty, canonical, and workspace-relative: {relative_path:?}"

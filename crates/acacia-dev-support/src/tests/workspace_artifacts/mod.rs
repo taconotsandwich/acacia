@@ -61,6 +61,9 @@ fn workspace_artifact_paths_cannot_escape_through_symlinks() {
 
 #[test]
 fn artifact_declarations_require_canonical_workspace_relative_paths() {
+    for path in ["output.bin", "out/library.bin", "target/debug/acacia.exe"] {
+        assert_eq!(validate_workspace_relative_path(path), Ok(()), "{path}");
+    }
     for (path, expected) in [
         ("", "nonempty"),
         (".", "canonical"),
