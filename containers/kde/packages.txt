@@ -27,6 +27,7 @@ pipewire-alsa
 # The CI runner and packaged bundle's runtime libraries.
 bash
 coreutils
+diffutils
 findutils
 procps-ng
 util-linux
