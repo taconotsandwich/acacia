@@ -6,7 +6,16 @@
 debug=$RUN_STEPS_STATE/target/debug
 echo "list $1" >>"$RUN_STEPS_STATE/order"
 artifact() {
-    printf '{"reason":"compiler-artifact","profile":{"test":%s},"filenames":["%s"],"fresh":true}\n' "$1" "$2"
+    path=$2
+    if [ "${RUN_STEPS_WINDOWS_PATHS-0}" = 1 ]; then
+        if command -v cygpath >/dev/null 2>&1; then
+            path=$(cygpath -aw "$path")
+        else
+            path=$(printf '%s' "$path" | tr '/' '\\')
+        fi
+    fi
+    jq --binary -nc --argjson test "$1" --arg path "$path" \
+        '{reason: "compiler-artifact", profile: {test: $test}, filenames: [$path], fresh: true}'
 }
 artifact false "$debug/deps/libshared.rlib"
 artifact true "$debug/deps/$1-0123"

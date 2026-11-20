@@ -158,3 +158,28 @@ fn a_signal_stops_the_list_of_a_group_being_freed_and_then_the_runner() {
         assert!(!alive(pid.trim()), "{name} {pid} outlived the runner");
     }
 }
+
+#[test]
+fn a_check_frees_test_artifacts_reported_with_windows_separators() {
+    let catalog = Catalog::new();
+    let output = catalog
+        .command(&["check", "free", "--keep-going"])
+        .env("RUN_STEPS_WINDOWS_PATHS", "1")
+        .output()
+        .unwrap();
+    assert_exit(&output, 1);
+    let text = stdout(&output);
+    for group in [
+        "freed 2 test executables, 0 MiB, of build group F",
+        "freed 1 test executable, 0 MiB, of build group G",
+    ] {
+        assert!(text.contains(group), "{text}");
+    }
+    let debug = catalog.root().join("state/target/debug");
+    for gone in ["deps/first-0123", "deps/second-0123", "deps/stale-0123"] {
+        assert!(!debug.join(gone).exists(), "{gone} is left");
+    }
+    for kept in ["deps/libshared.rlib", "deps/first-late", "first"] {
+        assert!(debug.join(kept).exists(), "{kept} is gone");
+    }
+}

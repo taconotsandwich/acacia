@@ -447,7 +447,8 @@ free() {
     sort -u "$found" >"$found.sorted"
     while IFS= read -r path; do
         # Cargo leaves a test executable only in its deps folder.
-        case "$path" in /*/deps/*/*) continue ;; /*/deps/*) ;; *) continue ;; esac
+        path=${path//\\//}
+        case "${path#[a-zA-Z]:}" in /*/deps/*/*) continue ;; /*/deps/*) ;; *) continue ;; esac
         [ -e "$path" ] || continue
         size=0
         [ ! -f "$path" ] || size=$(wc -c <"$path" | tr -d ' ')
