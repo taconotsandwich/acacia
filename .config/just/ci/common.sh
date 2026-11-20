@@ -7,7 +7,8 @@ export ACACIA_CI_STATE
 ACACIA_CI_STATE=$(realpath -m "${ACACIA_CI_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/acacia-ci}")
 CI_STATE=$ACACIA_CI_STATE
 # Every tier a Linux x86_64 worker can run, in the order a submission
-# without --tier gives them their own workers.
+# without --tier gives them their own workers. The net tier is not one: its
+# steps drive a container engine, which workers do not have.
 CI_DEFAULT_TIERS='["any","host","dev-only-host","linux","web","no-std"]'
 # Seconds a compiled crate stays in the shared cache after sccache writes it.
 CI_CACHE_TTL=86400

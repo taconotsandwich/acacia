@@ -137,7 +137,7 @@ impl Host {
             "dev-only-host" | "web" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64),
             "no-std" => matches!(self, Self::LinuxX86_64 | Self::MacOsAarch64 | Self::NoStd),
             "macos" | "macos-aarch64" | "ios" => self == Self::MacOsAarch64,
-            "linux" | "linux-x86_64" => self == Self::LinuxX86_64,
+            "linux" | "linux-x86_64" | "net" => self == Self::LinuxX86_64,
             "windows" => self == Self::Windows,
             "linux-aarch64" | "android" => false,
             gate => panic!("unknown verifier host `{gate}`"),

@@ -20,7 +20,7 @@ test:
     bash -n "$CI_RECIPES/common.sh"
     record 'every shell recipe parses as Bash'
     ci _test-catalog
-    record 'the any, host, dev-only-host, web and no-std tiers each hold exactly the steps of their label, any steps are required, fast steps run on both dev hosts, target, macos and linux steps keep to their own tier, qemu steps are in no-std, each platform tier keeps its gate, and one tierless groups recipe hands the runner its build groups'
+    record 'the any, host, dev-only-host, web, no-std and net tiers each hold exactly the steps of their label, any steps are required, fast steps run on both dev hosts, target, macos and linux steps keep to their own tier, qemu steps are in no-std, each platform tier keeps its gate, and one tierless groups recipe hands the runner its build groups'
     ci _test-state
     record 'state publication and complete inventories propagate producer failures'
     ci _test-evidence

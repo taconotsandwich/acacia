@@ -77,6 +77,7 @@ const HOSTS: &[&str] = &[
     "dev-only-host",
     "web",
     "no-std",
+    "net",
     "macos",
     "macos-aarch64",
     "linux",

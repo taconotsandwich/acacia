@@ -84,6 +84,7 @@ const AGGREGATE_TIERS: &[&str] = &[
     "linux",
     "web",
     "no-std",
+    "net",
 ];
 
 const fn action(

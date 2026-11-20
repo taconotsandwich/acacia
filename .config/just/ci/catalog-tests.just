@@ -18,6 +18,8 @@ _test-catalog:
       all($steps[] | select(.metadata.id and in_tier("no-std")); list("host") == ["no-std"]) and
       all($steps[] | select(list("host") | index("no-std")); in_tier("no-std")) and
       all($steps[] | select(list("probe") | index("qemu")); in_tier("no-std")) and
+      all($steps[] | select(.metadata.id and in_tier("net")); list("host") == ["net"]) and
+      all($steps[] | select(list("host") | index("net")); in_tier("net")) and
       all($steps[] | select(in_tier("android")); list("host") - ["android","dev-only-host"] == []) and
       all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and
       all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and

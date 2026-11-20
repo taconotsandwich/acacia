@@ -159,6 +159,11 @@ gates-web:
 [metadata("id=gates.no-std", "timeout=30", "host=no-std")]
 gates-no-std:
 
+# Runs with the container engine steps, which Linux x86_64 provides
+[group("gates")]
+[metadata("id=gates.net", "timeout=30", "host=net")]
+gates-net:
+
 # Finds its widget
 [group("gates")]
 [metadata("id=gates.ready", "timeout=30", "host=any", "probe=ready")]

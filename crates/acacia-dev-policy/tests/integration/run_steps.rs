@@ -441,25 +441,34 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
     let catalog = Catalog::new();
     let output = catalog.run(&["check", "gates", "--keep-going"]);
     assert_exit(&output, 1);
-    let (here, elsewhere, gate) = if cfg!(target_os = "macos") {
-        ("gates.macos", "gates.linux", "linux")
+    // The net gate holds on Linux x86_64 only, so macOS leaves its step out.
+    let (here, elsewhere, gate, net_here) = if cfg!(target_os = "macos") {
+        ("gates.macos", "gates.linux", "linux", false)
     } else {
-        ("gates.linux", "gates.macos", "macos")
+        ("gates.linux", "gates.macos", "macos", true)
     };
     assert_step(&output, here, "passed", "");
     assert_step(&output, "gates.per-host", "passed", "");
     assert_step(&output, "gates.web", "passed", "");
     assert_step(&output, "gates.no-std", "passed", "");
+    if net_here {
+        assert_step(&output, "gates.net", "passed", "");
+    }
     let ran = ran(&output);
     assert!(
         !ran.iter().any(|id| id == elsewhere || id == "gates.both"),
         "{ran:?}"
     );
+    let (passed, left_out, net_left_out) = if net_here {
+        (6, 2, "")
+    } else {
+        (5, 3, "gates.net  (host net)\n")
+    };
     assert!(
-        stdout(&output).ends_with(
-            "run-steps: 5 passed, 1 failed, 0 timed out, 1 unavailable, 0 not run, \
-             2 left out for other hosts\n"
-        ),
+        stdout(&output).ends_with(&format!(
+            "run-steps: {passed} passed, 1 failed, 0 timed out, 1 unavailable, 0 not run, \
+             {left_out} left out for other hosts\n"
+        )),
         "{}",
         stdout(&output)
     );
@@ -482,9 +491,9 @@ fn host_gates_and_probes_decide_whether_a_step_can_run_here() {
     assert_exit(&plan, 0);
     assert!(
         stdout(&plan).ends_with(&format!(
-            "left out for other hosts: 2 steps\n\
+            "left out for other hosts: {left_out} steps\n\
              {elsewhere}  (host {gate})\n\
-             gates.both  (after {elsewhere})\n"
+             {net_left_out}gates.both  (after {elsewhere})\n"
         )),
         "{}",
         stdout(&plan)
