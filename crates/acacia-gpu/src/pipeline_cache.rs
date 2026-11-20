@@ -367,20 +367,22 @@ impl PipelineCache {
                     pipeline: compilation.clone(),
                 });
                 data.statistics.queued += 1;
-                let request = request.clone();
-                let gpu = gpu.clone();
-                let core = Arc::downgrade(core);
-                compilation.enqueue(move || {
-                    let mut timing = CompileTiming::new(core, true);
-                    let result = gpu
-                        .checked(gpu.raw_device().create_render_pipeline(&request.descriptor))
-                        .map(|raw| api::RenderPipeline::new(raw, gpu.raw_device().clone()));
-                    timing.success = result.is_ok();
-                    result
-                });
                 compilation
             };
         drop(data);
+        if miss {
+            let request = request.clone();
+            let gpu = gpu.clone();
+            let core = Arc::downgrade(core);
+            compilation.enqueue(move || {
+                let mut timing = CompileTiming::new(core, true);
+                let result = gpu
+                    .checked(gpu.raw_device().create_render_pipeline(&request.descriptor))
+                    .map(|raw| api::RenderPipeline::new(raw, gpu.raw_device().clone()));
+                timing.success = result.is_ok();
+                result
+            });
+        }
         Self::ready(core, gpu, &compilation, miss).map(|pipeline| pipeline.alias())
     }
 
@@ -487,22 +489,24 @@ impl PipelineCache {
                     pipeline: compilation.clone(),
                 });
                 data.statistics.queued += 1;
-                let gpu = gpu.clone();
-                let core = Arc::downgrade(core);
-                compilation.enqueue(move || {
-                    let mut timing = CompileTiming::new(core, false);
-                    let result = gpu
-                        .checked(
-                            gpu.raw_device()
-                                .create_compute_pipeline(&request.descriptor),
-                        )
-                        .map(|raw| api::ComputePipeline::new(raw, gpu.raw_device().clone()));
-                    timing.success = result.is_ok();
-                    result
-                });
                 compilation
             };
         drop(data);
+        if miss {
+            let gpu = gpu.clone();
+            let core = Arc::downgrade(core);
+            compilation.enqueue(move || {
+                let mut timing = CompileTiming::new(core, false);
+                let result = gpu
+                    .checked(
+                        gpu.raw_device()
+                            .create_compute_pipeline(&request.descriptor),
+                    )
+                    .map(|raw| api::ComputePipeline::new(raw, gpu.raw_device().clone()));
+                timing.success = result.is_ok();
+                result
+            });
+        }
         Self::ready(core, gpu, &compilation, miss).map(|pipeline| pipeline.alias())
     }
 

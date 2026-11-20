@@ -1,8 +1,11 @@
 use crate::GpuError;
-use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
+use std::sync::{Arc, Condvar, Mutex};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::{OnceLock, mpsc};
 
 type Job = Box<dyn FnOnce() + Send>;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn queue() -> &'static mpsc::Sender<Job> {
     static QUEUE: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
     QUEUE.get_or_init(|| {
@@ -41,15 +44,17 @@ impl<T: Clone + Send + 'static> Compilation<T> {
         compile: impl FnOnce() -> Result<T, GpuError> + Send + 'static,
     ) {
         let entry = self.clone();
-        queue()
-            .send(Box::new(move || {
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(compile))
-                    .map_err(|_| "pipeline compiler panicked".to_string())
-                    .and_then(|result| result.map_err(|error| error.to_string()));
-                *entry.result.lock().expect("pipeline result poisoned") = Some(result);
-                entry.finished.notify_all();
-            }))
-            .expect("pipeline compiler running");
+        let job: Job = Box::new(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(compile))
+                .map_err(|_| "pipeline compiler panicked".to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()));
+            *entry.result.lock().expect("pipeline result poisoned") = Some(result);
+            entry.finished.notify_all();
+        });
+        #[cfg(not(target_arch = "wasm32"))]
+        queue().send(job).expect("pipeline compiler running");
+        #[cfg(target_arch = "wasm32")]
+        job();
     }
 }
 
@@ -71,6 +76,6 @@ impl<T: Clone> Compilation<T> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../tests/pipeline_cache/worker.rs"]
 mod tests;
