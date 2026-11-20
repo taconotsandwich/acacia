@@ -1,6 +1,6 @@
 use crate::{GpuDevice, GpuError, api};
 use std::sync::Arc;
-type ShaderIdentity = ([u8; 32], [u8; 32], [u8; 32]);
+pub(super) type ShaderIdentity = ([u8; 32], [u8; 32], [u8; 32]);
 
 #[derive(Clone, PartialEq, Eq)]
 enum ConstantBits {

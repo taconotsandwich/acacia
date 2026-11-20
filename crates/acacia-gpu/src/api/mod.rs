@@ -32,6 +32,7 @@ pub use descriptor::{
     BufferDescriptor, BufferInitDescriptor, SamplerDescriptor, TextureDescriptor,
     TextureViewDescriptor,
 };
+pub(crate) use object::WeakShaderModule;
 pub use object::{
     BindGroup, BindGroupLayout, Buffer, BufferSlice, ComputePipeline, PipelineLayout, QuerySet,
     RenderPipeline, Sampler, ShaderModule, Texture, TextureView,

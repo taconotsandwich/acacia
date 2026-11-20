@@ -13,7 +13,7 @@ pub(crate) fn poll_calls_on_this_thread() -> u64 {
 }
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -245,43 +245,7 @@ impl GpuDevice {
         &self,
         descriptor: &ShaderModuleDescriptor<'_>,
     ) -> Result<ShaderModule, GpuError> {
-        let mut artifact = descriptor
-            .package
-            .artifact(self.backend.id)
-            .cloned()
-            .ok_or_else(|| {
-                GpuError::ShaderCompilation(format!(
-                    "shader package has no artifact for linked backend '{}'",
-                    self.backend.name
-                ))
-            })?;
-        if descriptor.label.is_some() {
-            artifact.label = descriptor.label.map(str::to_string);
-        }
-        let raw = self.checked(self.raw.create_shader(&artifact))?;
-        let entries = descriptor
-            .package
-            .entries()
-            .iter()
-            .map(|entry| ((entry.stage, entry.name.clone()), entry.id))
-            .collect::<BTreeMap<_, _>>();
-        let overrides = descriptor
-            .package
-            .overrides()
-            .iter()
-            .map(|value| (value.name.clone(), (value.id, value.ty)))
-            .collect::<BTreeMap<_, _>>();
-        Ok(ShaderModule::new(
-            raw,
-            self.raw.clone(),
-            entries,
-            overrides,
-            (
-                artifact.package_digest,
-                artifact.artifact_digest,
-                artifact.interface_digest,
-            ),
-        ))
+        self.pipelines.create_shader(self, descriptor)
     }
 
     pub fn create_bind_group_layout(

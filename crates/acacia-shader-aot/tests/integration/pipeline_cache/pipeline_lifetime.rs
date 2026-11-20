@@ -59,8 +59,12 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
             Default::default(),
         ))
         .unwrap();
+    let shader_before = gpu.pipeline_cache().statistics();
     let first_shader = shaders.create(&gpu, "first", package).unwrap();
     let second_shader = shaders.create(&gpu, "second", package).unwrap();
+    let shader_after = gpu.pipeline_cache().statistics();
+    assert_eq!(shader_after.shader_builds, shader_before.shader_builds);
+    assert_eq!(shader_after.shader_hits, shader_before.shader_hits + 2);
     let layout_desc = api::BindGroupLayoutDescriptor {
         label: None,
         entries: &[],
@@ -145,4 +149,11 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
     assert!(cache.get_render(first).is_err());
     assert_eq!(cache.get_render(final_handle).unwrap(), pipeline);
     assert_eq!(gpu.pipeline_cache().statistics().render_builds, before + 1);
+    shaders.get(first_shader).unwrap().destroy();
+    let unaffected = create(&mut independent, second_shader, second_layout);
+    assert_eq!(
+        independent.get_render(unaffected).unwrap(),
+        pipeline,
+        "destroying one shader owner must not invalidate another owner's request"
+    );
 }

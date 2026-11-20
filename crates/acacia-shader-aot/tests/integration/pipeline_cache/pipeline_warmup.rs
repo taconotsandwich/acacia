@@ -62,6 +62,14 @@ fn constructing_pbr_requests_does_not_build_native_pipelines() {
         before.render_builds + 1,
         "the first lookup builds exactly one native pipeline"
     );
+    assert!(gpu.pipeline_cache().statistics().live_shader_modules > 0);
+    drop(pipelines);
+    drop(fixture);
+    assert_eq!(
+        gpu.pipeline_cache().statistics().live_shader_modules,
+        0,
+        "the device cache must not keep unused shader modules alive"
+    );
 }
 
 #[test]

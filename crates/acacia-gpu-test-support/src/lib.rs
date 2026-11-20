@@ -114,6 +114,14 @@ fn drop_registered_harness_devices() {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .take();
+        if std::env::var_os("ACACIA_PIPELINE_PROFILE").is_some()
+            && let Some(device) = &device
+        {
+            eprintln!(
+                "pipeline_device_metrics={:?}",
+                device.pipeline_cache().statistics()
+            );
+        }
         drop(device);
     }
 }

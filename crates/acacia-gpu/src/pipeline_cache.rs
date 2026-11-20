@@ -1,7 +1,8 @@
 mod request;
+mod shader;
 mod worker;
 pub use request::RenderPipelineRequest;
-use request::{ComputeKey, ComputeRequest, RenderKey};
+use request::{ComputeKey, ComputeRequest, RenderKey, ShaderIdentity};
 use worker::Compilation;
 
 use crate::api::{
@@ -95,11 +96,15 @@ pub struct PipelineStatistics {
     pub compile_nanoseconds: u128,
     pub queued: u64,
     pub pending_lookups: u64,
+    pub shader_builds: u64,
+    pub shader_hits: u64,
+    pub live_shader_modules: usize,
 }
 
 #[derive(Default)]
 struct Core {
     layouts: Vec<api::BindGroupLayout>,
+    shaders: Arc<Mutex<shader::ShaderModules>>,
     render: Vec<NativeRenderEntry>,
     compute: Vec<NativeComputeEntry>,
     statistics: PipelineStatistics,
@@ -213,10 +218,20 @@ impl PipelineCache {
     }
 
     pub fn statistics(&self) -> PipelineStatistics {
-        self.core()
-            .lock()
-            .expect("pipeline cache poisoned")
-            .statistics
+        let core = self.core();
+        let (mut statistics, shaders) = {
+            let data = core.lock().expect("pipeline cache poisoned");
+            (data.statistics, data.shaders.clone())
+        };
+        let shaders = shaders.lock().expect("shader cache poisoned");
+        statistics.shader_builds = shaders.builds;
+        statistics.shader_hits = shaders.hits;
+        statistics.live_shader_modules = shaders
+            .entries
+            .iter()
+            .filter(|(_, module)| module.is_live())
+            .count();
+        statistics
     }
 
     pub fn get_or_create_render(

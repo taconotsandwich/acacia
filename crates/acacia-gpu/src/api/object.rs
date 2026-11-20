@@ -1,11 +1,10 @@
-use std::collections::BTreeMap;
 use std::ops::{Bound, RangeBounds};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_rhi::{ObjectHandle, PipelineConstantType, RhiDevice, ShaderEntryPointId};
+use acacia_rhi::{ObjectHandle, RhiDevice};
 
-use super::{BufferUsages, ShaderStage, TextureDimension, TextureFormat, TextureUsages};
+use super::{BufferUsages, TextureDimension, TextureFormat, TextureUsages};
 
 struct ObjectRef<H: Copy> {
     raw: H,
@@ -520,84 +519,10 @@ impl std::fmt::Debug for PipelineLayout {
     }
 }
 
-#[derive(Clone)]
-pub struct ShaderModule {
-    pub(crate) identity: ([u8; 32], [u8; 32], [u8; 32]),
-    inner: Arc<ObjectRef<acacia_rhi::ShaderHandle>>,
-    pub(crate) entries: Arc<BTreeMap<(ShaderStage, String), ShaderEntryPointId>>,
-    pub(crate) overrides: Arc<BTreeMap<String, (u32, PipelineConstantType)>>,
-}
+mod shader;
+pub use shader::ShaderModule;
+pub(crate) use shader::WeakShaderModule;
 
-impl ShaderModule {
-    pub(crate) fn new(
-        raw: acacia_rhi::ShaderHandle,
-        owner: Arc<dyn RhiDevice>,
-        entries: BTreeMap<(ShaderStage, String), ShaderEntryPointId>,
-        overrides: BTreeMap<String, (u32, PipelineConstantType)>,
-        identity: ([u8; 32], [u8; 32], [u8; 32]),
-    ) -> Self {
-        Self {
-            inner: ObjectRef::new(raw, owner, ObjectHandle::Shader, true),
-            identity,
-            entries: Arc::new(entries),
-            overrides: Arc::new(overrides),
-        }
-    }
-
-    pub(crate) fn entry(
-        &self,
-        stage: ShaderStage,
-        name: Option<&str>,
-    ) -> Result<ShaderEntryPointId, String> {
-        if let Some(name) = name {
-            return self
-                .entries
-                .get(&(stage, name.to_string()))
-                .copied()
-                .ok_or_else(|| format!("shader has no {stage:?} entry point named '{name}'"));
-        }
-        let mut matching = self
-            .entries
-            .iter()
-            .filter(|((entry_stage, _), _)| *entry_stage == stage)
-            .map(|(_, id)| *id);
-        let first = matching
-            .next()
-            .ok_or_else(|| format!("shader has no {stage:?} entry point"))?;
-        if matching.next().is_some() {
-            return Err(format!(
-                "shader has more than one {stage:?} entry point; select one by name"
-            ));
-        }
-        Ok(first)
-    }
-
-    pub fn destroy(&self) {
-        self.inner.destroy();
-    }
-
-    pub(crate) fn raw(&self) -> acacia_rhi::ShaderHandle {
-        self.inner.raw
-    }
-}
-
-impl std::fmt::Debug for ShaderModule {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("ShaderModule")
-            .field("raw", &self.inner.raw)
-            .field("entries", &self.entries)
-            .field("overrides", &self.overrides)
-            .finish()
-    }
-}
-
-impl ShaderModule {
-    pub(crate) fn on_device(&self, gpu: &crate::GpuDevice) -> bool {
-        !self.inner.destroyed.load(Ordering::Acquire)
-            && Arc::ptr_eq(&self.inner.owner, gpu.raw_device())
-    }
-}
 impl BindGroupLayout {
     pub(crate) fn on_device(&self, gpu: &crate::GpuDevice) -> bool {
         !self.is_destroyed() && Arc::ptr_eq(&self.inner.owner, gpu.raw_device())
