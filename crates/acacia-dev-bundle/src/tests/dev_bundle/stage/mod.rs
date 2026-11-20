@@ -124,16 +124,17 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
     for (stage_bundle, executable, payload, launcher_executable, launcher_payload) in [
         (
             stage_macos_acacia_bundle as fn(&Path, AcaciaBundleStage<'_>) -> Result<(), String>,
-            "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app",
+            "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app"
+                .to_owned(),
             "Contents/Library/Helpers/Acacia Editor.app/Contents/Resources",
-            "Contents/MacOS/acacia-launcher-app",
+            "Contents/MacOS/acacia-launcher-app".to_owned(),
             "Contents/Resources",
         ),
         (
             stage_linux_acacia_bundle,
-            "bin/acacia-editor-app",
+            format!("bin/acacia-editor-app{}", std::env::consts::EXE_SUFFIX),
             "share/acacia-editor-app",
-            "bin/acacia-launcher-app",
+            format!("bin/acacia-launcher-app{}", std::env::consts::EXE_SUFFIX),
             "share/acacia-launcher-app",
         ),
     ] {

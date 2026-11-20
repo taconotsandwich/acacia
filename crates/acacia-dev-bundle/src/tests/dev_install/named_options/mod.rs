@@ -2,17 +2,19 @@ use super::*;
 
 #[test]
 fn install_requires_id_and_forwards_only_build_options() {
+    let directory = tempfile::tempdir().unwrap();
+    let prefix = directory.path().join("acacia-dev");
     let options = BundleInstallOptions::parse(vec![
         "nightly".into(),
         "acacia-ui".into(),
-        "--prefix=/opt/acacia-dev".into(),
+        format!("--prefix={}", prefix.display()),
         "--release".into(),
         "--target-platform=ubuntu".into(),
     ])
     .unwrap();
 
     assert_eq!(options.id.as_str(), "nightly");
-    assert_eq!(options.prefix, Some(PathBuf::from("/opt/acacia-dev")));
+    assert_eq!(options.prefix, Some(prefix));
     assert_eq!(options.target_platform, Some(TargetPlatform::Ubuntu));
     assert_eq!(
         options.build_args,
