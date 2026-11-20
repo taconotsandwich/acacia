@@ -145,6 +145,12 @@ impl RhiBackendFactory for WgpuBackendFactory {
             requirements.validate_against(&supported_info.capabilities)?;
             let features = wgpu_features(requirements.features);
             let features = required_format_features(&requirements.formats, &adapter, features)?;
+            #[cfg(not(target_arch = "wasm32"))]
+            let features = if adapter.get_info().backend == wgpu::Backend::Vulkan {
+                features | (adapter.features() & wgpu::Features::PIPELINE_CACHE)
+            } else {
+                features
+            };
             let limits = requested_limits(&adapter.limits(), features);
             let descriptor = wgpu::DeviceDescriptor {
                 label: request.device.label.as_deref(),

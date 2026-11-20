@@ -1,0 +1,158 @@
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
+
+pub const MAX_PIPELINE_CACHE_BYTES: usize = 32 * 1024 * 1024;
+const DIRECTORY_BYTES: u64 = 128 * 1024 * 1024;
+const DIRECTORY_FILES: usize = 64;
+const HEADER: usize = 80;
+const MAGIC: &[u8; 8] = b"ACAPC001";
+
+pub struct DiskPipelineCache {
+    path: PathBuf,
+    key: [u8; 32],
+}
+
+impl DiskPipelineCache {
+    pub fn for_device(backend: &str, device: &[u8]) -> Option<Self> {
+        static APP: OnceLock<Option<[u8; 32]>> = OnceLock::new();
+        let app = APP.get_or_init(executable_digest).as_ref()?;
+        let directory = std::env::var_os("ACACIA_PIPELINE_CACHE_DIR")
+            .map(PathBuf::from)
+            .or_else(|| {
+                crate::AcaciaPaths::discover()
+                    .ok()
+                    .map(|p| p.cache_dir().join("pipelines"))
+            })?;
+        Some(Self::at(&directory, app, backend, device))
+    }
+
+    pub fn at(directory: &Path, app_version: &[u8], backend: &str, device: &[u8]) -> Self {
+        let mut hash = Sha256::new();
+        for part in [app_version, backend.as_bytes(), device] {
+            hash.update((part.len() as u64).to_le_bytes());
+            hash.update(part);
+        }
+        let key: [u8; 32] = hash.finalize().into();
+        let name: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
+        Self {
+            path: directory.join(format!("{name}.cache")),
+            key,
+        }
+    }
+
+    pub fn load(&self) -> io::Result<Option<Vec<u8>>> {
+        let file = match File::open(&self.path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if file.metadata()?.len() > (MAX_PIPELINE_CACHE_BYTES + HEADER) as u64 {
+            return Ok(None);
+        }
+        let mut bytes = Vec::new();
+        file.take((MAX_PIPELINE_CACHE_BYTES + HEADER + 1) as u64)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() < HEADER
+            || bytes.len() > MAX_PIPELINE_CACHE_BYTES + HEADER
+            || &bytes[..8] != MAGIC
+            || bytes[8..40] != self.key
+        {
+            return Ok(None);
+        }
+        let length = u64::from_le_bytes(bytes[40..48].try_into().expect("fixed slice"));
+        let payload = &bytes[HEADER..];
+        if length != payload.len() as u64
+            || payload.is_empty()
+            || Sha256::digest(payload)[..] != bytes[48..HEADER]
+        {
+            return Ok(None);
+        }
+        Ok(Some(payload.to_vec()))
+    }
+
+    pub fn save(&self, payload: &[u8]) -> io::Result<()> {
+        if payload.is_empty() || payload.len() > MAX_PIPELINE_CACHE_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "pipeline cache size limit",
+            ));
+        }
+        let directory = self.path.parent().expect("cache has parent");
+        fs::create_dir_all(directory)?;
+        let mut options = OpenOptions::new();
+        options.create(true).truncate(false).read(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let lock = options.open(directory.join(".lock"))?;
+        let _lock = acacia_file_lock::FileLock::lock(lock)?;
+        self.prune((payload.len() + HEADER) as u64)?;
+        let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
+        temporary.write_all(MAGIC)?;
+        temporary.write_all(&self.key)?;
+        temporary.write_all(&(payload.len() as u64).to_le_bytes())?;
+        temporary.write_all(&Sha256::digest(payload))?;
+        temporary.write_all(payload)?;
+        temporary.as_file().sync_all()?;
+        temporary.persist(&self.path).map_err(|error| error.error)?;
+        #[cfg(unix)]
+        File::open(directory)?.sync_all()?;
+        Ok(())
+    }
+
+    fn prune(&self, incoming: u64) -> io::Result<()> {
+        let directory = self.path.parent().expect("cache has parent");
+        let mut files = Vec::new();
+        for entry in fs::read_dir(directory)? {
+            let entry = entry?;
+            let path = entry.path();
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if path == self.path
+                || !entry.file_type()?.is_file()
+                || !(name.ends_with(".cache") || name.starts_with(".tmp"))
+            {
+                continue;
+            }
+            let metadata = entry.metadata()?;
+            files.push((metadata.modified()?, path, metadata.len()));
+        }
+        files.sort_by_key(|entry| entry.0);
+        let mut total: u64 = files.iter().map(|entry| entry.2).sum();
+        let mut count = files.len();
+        for (_, path, length) in files {
+            if total + incoming <= DIRECTORY_BYTES && count < DIRECTORY_FILES {
+                break;
+            }
+            fs::remove_file(path)?;
+            total -= length;
+            count -= 1;
+        }
+        Ok(())
+    }
+}
+
+fn executable_digest() -> Option<[u8; 32]> {
+    let mut executable = File::open(std::env::current_exe().ok()?).ok()?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0u8; 65536];
+    loop {
+        let length = executable.read(&mut buffer).ok()?;
+        if length == 0 {
+            break;
+        }
+        hash.update(&buffer[..length]);
+    }
+    Some(hash.finalize().into())
+}
+
+#[cfg(test)]
+#[path = "tests/pipeline_cache.rs"]
+mod tests;

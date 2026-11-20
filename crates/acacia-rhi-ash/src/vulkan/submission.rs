@@ -140,10 +140,15 @@ impl VulkanDevice {
         }
         let mut submissions = lock(&self.submissions);
         reap_completed(self, &mut submissions)?;
-        Ok(SubmissionProgress {
+        let progress = SubmissionProgress {
             latest_submitted: submissions.latest_submitted,
             latest_completed: submissions.latest_completed,
-        })
+        };
+        drop(submissions);
+        if matches!(mode, PollMode::WaitFor(_)) {
+            lock(&self.owner.pipeline_cache).save(self.owner.raw());
+        }
+        Ok(progress)
     }
 
     /// Blocks until submission `target` has run, or returns at once when it is no longer in

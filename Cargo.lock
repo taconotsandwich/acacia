@@ -2280,8 +2280,10 @@ dependencies = [
 name = "acacia-paths"
 version = "0.1.0"
 dependencies = [
+ "acacia-file-lock",
  "dirs",
  "libc",
+ "sha2",
  "tempfile",
  "thiserror 2.0.21",
  "uuid",
@@ -2611,6 +2613,7 @@ dependencies = [
 name = "acacia-rhi-ash"
 version = "0.1.0"
 dependencies = [
+ "acacia-paths",
  "acacia-rhi",
  "acacia-vulkan-video-capabilities",
  "ash",
@@ -2646,6 +2649,7 @@ dependencies = [
 name = "acacia-rhi-wgpu"
 version = "0.1.0"
 dependencies = [
+ "acacia-paths",
  "acacia-rhi",
  "acacia-vulkan-video-capabilities",
  "naga",

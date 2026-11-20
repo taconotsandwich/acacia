@@ -220,8 +220,9 @@ impl WgpuDevice {
                 },
                 fragment: fragment_state,
                 multiview_mask: descriptor.multiview_mask.and_then(NonZeroU32::new),
-                cache: None,
+                cache: self.pipeline_cache.as_ref(),
             });
+        self.checkpoint_pipeline_cache(false);
         Ok(self.render_pipelines.lock().insert(NativeRenderPipeline {
             value,
             descriptor: Arc::new(descriptor.clone()),
@@ -295,8 +296,9 @@ impl WgpuDevice {
                     constants: &constants,
                     zero_initialize_workgroup_memory: true,
                 },
-                cache: None,
+                cache: self.pipeline_cache.as_ref(),
             });
+        self.checkpoint_pipeline_cache(false);
         Ok(self.compute_pipelines.lock().insert(NativeComputePipeline {
             value,
             descriptor: Arc::new(descriptor.clone()),

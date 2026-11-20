@@ -113,13 +113,12 @@ impl VulkanDevice {
             create_info = create_info.push_next(&mut feedback_info);
         }
         let create_infos = [create_info];
+        let mut pipeline_cache = lock(&self.owner.pipeline_cache);
         // SAFETY: the shader module, pipeline layout, and name remain valid for this call.
         let value = match unsafe {
-            self.owner.raw().create_compute_pipelines(
-                vk::PipelineCache::null(),
-                &create_infos,
-                None,
-            )
+            self.owner
+                .raw()
+                .create_compute_pipelines(pipeline_cache.handle, &create_infos, None)
         } {
             Ok(mut pipelines) => pipelines
                 .pop()
@@ -138,6 +137,8 @@ impl VulkanDevice {
                 ));
             }
         };
+        pipeline_cache.checkpoint(self.owner.raw());
+        drop(pipeline_cache);
         if self.owner.pipeline_feedback {
             super::pipeline_feedback::record_compute(descriptor, &feedback);
         }

@@ -1,5 +1,7 @@
 pub mod bundle;
 pub mod install;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod pipeline_cache;
 mod private_file;
 pub mod runtime;
 

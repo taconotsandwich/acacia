@@ -24,6 +24,7 @@ mod memory;
 #[path = "tests/vulkan/memory_fixtures/mod.rs"]
 mod memory_fixtures;
 mod pass_state;
+mod pipeline_cache;
 mod pipeline_feedback;
 mod pipeline_mappings;
 mod pipeline_validation;

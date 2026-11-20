@@ -65,6 +65,7 @@ pub(super) struct DeviceOwner {
     physical_device: vk::PhysicalDevice,
     api_version: u32,
     pub(super) pipeline_feedback: bool,
+    pub(super) pipeline_cache: Mutex<super::pipeline_cache::PipelineCache>,
     memory_properties: vk::PhysicalDeviceMemoryProperties,
     physical_limits: vk::PhysicalDeviceLimits,
     max_sampler_allocation_count: u32,
@@ -295,8 +296,18 @@ impl VulkanDevice {
             (setup.queue, queue)
         });
 
+        let pipeline_cache = match super::pipeline_cache::PipelineCache::new(&device, &properties) {
+            Ok(cache) => cache,
+            Err(error) => {
+                drop(allocator);
+                // SAFETY: no live children remain after allocator destruction.
+                unsafe { device.destroy_device(None) };
+                return Err(error);
+            }
+        };
         let owner = Arc::new(DeviceOwner {
             device,
+            pipeline_cache: Mutex::new(pipeline_cache),
             allocator: Some(allocator),
             physical_device,
             api_version,
@@ -563,6 +574,7 @@ impl Drop for DeviceOwner {
         debug_assert_eq!(self.live_sampler_allocations.load(Ordering::Acquire), 0);
         // VMA owns cached VkDeviceMemory blocks even after its last allocation was freed.
         // Rust drops fields after this body, so explicitly drop VMA before vkDestroyDevice.
+        lock(&self.pipeline_cache).destroy(&self.device);
         drop(self.allocator.take());
         // SAFETY: the VulkanDevice waited idle before its table fields dropped, and every child
         // retains this owner, so the final Arc is released only after all children are destroyed.

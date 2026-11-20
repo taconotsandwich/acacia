@@ -12,6 +12,8 @@ mod lifecycle;
 mod pass_commands;
 mod passes;
 mod pipeline_bindings;
+#[cfg(not(target_arch = "wasm32"))]
+mod pipeline_cache;
 mod pipeline_shader;
 mod pipelines;
 mod resolver;

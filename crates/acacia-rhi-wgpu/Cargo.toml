@@ -15,6 +15,9 @@ naga = { version = "=30.0.1", features = ["wgsl-in"] }
 parking_lot.workspace = true
 unicode-ident = "=1.0.27"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-paths = { path = "../acacia-paths" }
+
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))'.dependencies]
 acacia-vulkan-video-capabilities = { path = "../acacia-vulkan-video-capabilities" }
 

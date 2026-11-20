@@ -162,6 +162,9 @@ impl WgpuDevice {
             }
         }
         drop(submissions);
+        if matches!(mode, PollMode::WaitFor(_)) {
+            self.checkpoint_pipeline_cache(true);
+        }
         Ok(self.retire_completed())
     }
 
@@ -343,6 +346,7 @@ impl Drop for crate::device::WgpuDeviceData {
     fn drop(&mut self) {
         // Cancel mappings before the native device fields are released. wgpu retains resources
         // used by submitted commands until their GPU work completes, even after cancellation.
+        self.checkpoint_pipeline_cache(true);
         self.timestamp_readbacks.get_mut().clear();
     }
 }

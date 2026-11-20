@@ -161,6 +161,9 @@ pub(crate) struct WgpuDeviceData {
     pub(crate) adapter: wgpu::Adapter,
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
+    pub(crate) pipeline_cache: Option<wgpu::PipelineCache>,
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) pipeline_cache_store: Mutex<Option<crate::pipeline_cache::Persistence>>,
     pub(crate) info: AdapterInfo,
     pub(crate) lost: Arc<Mutex<Option<String>>>,
     pub(crate) buffers: Mutex<Table<NativeBuffer>>,
@@ -201,7 +204,15 @@ impl WgpuDevice {
         device.set_device_lost_callback(move |reason, message| {
             *lost_callback.lock() = Some(format!("{reason:?}: {message}"));
         });
+        #[cfg(not(target_arch = "wasm32"))]
+        let (pipeline_cache, pipeline_cache_store) =
+            crate::pipeline_cache::create(&device, &adapter);
+        #[cfg(target_arch = "wasm32")]
+        let pipeline_cache = None;
         let data = WgpuDeviceData {
+            pipeline_cache,
+            #[cfg(not(target_arch = "wasm32"))]
+            pipeline_cache_store: Mutex::new(pipeline_cache_store),
             api_gate: Mutex::new(()),
             instance,
             adapter,
@@ -372,5 +383,18 @@ impl RhiDevice for WgpuDevice {
     }
     fn discard_surface_frame(&self, f: SurfaceFrame) -> RhiResult<()> {
         self.serialized(|| self.finish_surface_frame(f, false))
+    }
+}
+
+impl WgpuDeviceData {
+    pub(crate) fn checkpoint_pipeline_cache(&self, force: bool) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(cache) = &self.pipeline_cache
+            && let Some(store) = self.pipeline_cache_store.lock().as_mut()
+        {
+            store.checkpoint(cache, force);
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = force;
     }
 }
