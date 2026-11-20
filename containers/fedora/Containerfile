@@ -488,6 +488,7 @@ RUN --mount=type=cache,id=acacia-dnf,target=/var/cache/libdnf5,sharing=locked \
         at-spi2-atk at-spi2-core atk cairo cups-libs expat libdrm libXcomposite \
         libXdamage libXext libXfixes mesa-libgbm nspr nss pango \
         kwin-wayland mesa-dri-drivers pipewire wireplumber xorg-x11-server-Xwayland \
+    && setcap -r "$(command -v kwin_wayland)" \
     && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
            rm -f "/usr/share/vulkan/icd.d/${icd}_icd."*.json; \
        done \

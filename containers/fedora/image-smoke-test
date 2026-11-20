@@ -225,6 +225,7 @@ for tool in acacia-session dbus-daemon pipewire wireplumber wpctl kwin_wayland X
     check "$tool" "" command -v "$tool"
 done
 check_file null-sink /etc/pipewire/pipewire.conf.d/acacia-null-sink.conf
+check kwin-unprivileged "" bash -c 'caps=$(getcap "$(command -v kwin_wayland)") && test -z "$caps"'
 for helper in dbus-run-session gdbus busctl spectacle import xdotool; do
     check "$helper" "" command -v "$helper"
 done
