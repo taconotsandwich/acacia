@@ -3,7 +3,7 @@
 #
 #   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]
 #       [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
-#   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]
+#   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--jobs <n>] [--json]
 #   run-steps <justfile> tiers
 #
 # Several tiers select the steps of any of them, each once. --skip-tier drops
@@ -12,10 +12,14 @@
 # host gates do not all hold here is left out, and so is a step whose
 # producer is left out: plan lists them, check counts them, and a selection
 # that leaves out every step is an error. --jobs runs up to that many steps at
-# once, one by default. --timeout gives every selected step that timeout
-# instead of its own. A check removes the test executables of each build
-# group, and each build folder, once all its steps have ended, see
-# run-steps-exec.
+# once, defaulting to ACACIA_CHECK_JOBS or one. That width is exported as
+# ACACIA_CHECK_JOBS to catalog generators and steps; feature coverage uses it
+# to claim free cache lanes at runtime. Steps waiting for cargo's file lock
+# leave room for others, up to twice the width in total.
+# plan accepts --jobs too, so it describes the same concurrency as check.
+# --timeout gives every selected step that timeout instead of its own. A check
+# removes the test executables of each build group, and each build folder,
+# once all its steps have ended, see run-steps-exec.
 #
 # A step is a public recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
@@ -316,17 +320,22 @@ def plan_text($tiers):
 
 def tier_counts: [.[].tiers[]] | group_by(.)[] | "\(.[0]) \(length)";
 
-def script($justfile; $root):
+def feature_check:
+  .recipe == null and .command[:6] == ["cargo", "run", "-p", "acacia-dev-check", "--", "feature-check"]
+  and (.command | length) > 6;
+
+def script($justfile; $root; $dev_check):
   if .recipe != null then [["just", "--no-deps", "--justfile", $justfile, .recipe]]
   else
     [["cd", $root], (.unset | select(. != []) | ["unset", "-v"] + .),
-     (.env | to_entries[] | ["export", "\(.key)=\(.value)"]), ["exec"] + .command]
+     (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
+     ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[5:] else .command end)]
   end
   | map(@sh) | join(" && ");
 
 def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" && ");
 
-def bash_arrays($justfile; $root):
+def bash_arrays($justfile; $root; $dev_check):
   ([.[].id] | to_entries | map({key: .value, value: .key}) | from_entries) as $index
   | ([.[] | units] | unique) as $groups
   | ($groups | to_entries | map({key: .value, value: .key}) | from_entries) as $group_index
@@ -334,7 +343,7 @@ def bash_arrays($justfile; $root):
     array("ids"; .id), array("timeouts"; .timeout), array("probes"; .probe | join(" ")),
     array("resources"; .resource | join(" ")), array("kinds"; .kind // ""),
     array("optionals"; .optional),
-    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root)),
+    array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root; $dev_check)),
     array("groups"; [units | $group_index[.] | tostring] | join(" ")),
     array("lists"; if .list == null then "" else list_script($root) end),
     "group_keys=(\($groups | map(@sh) | join(" ")))",
@@ -345,7 +354,7 @@ usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--keep-going]' \
         '                                 [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
-        '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--json]' \
+        '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--jobs <n>] [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
 }
@@ -395,7 +404,8 @@ esac
 only='[]'
 skip='[]'
 keep_going=0
-width=1
+width=${ACACIA_CHECK_JOBS-1}
+width_source=ACACIA_CHECK_JOBS
 json=0
 log_dir=
 timeout=
@@ -421,12 +431,16 @@ while [ $# -gt 0 ]; do
         ;;
     "check --skip-tier="* | "plan --skip-tier="*) add_skip "${1#--skip-tier=}" ;;
     "check --keep-going") keep_going=1 ;;
-    "check --jobs")
+    "check --jobs" | "plan --jobs")
         [ $# -ge 2 ] || usage
         width=$2
+        width_source=--jobs
         shift
         ;;
-    "check --jobs="*) width=${1#--jobs=} ;;
+    "check --jobs="* | "plan --jobs="*)
+        width=${1#--jobs=}
+        width_source=--jobs
+        ;;
     "check --log-dir")
         [ $# -ge 2 ] || usage
         log_dir=$2
@@ -444,8 +458,14 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-case "$width" in '' | *[!0-9]* | 0*) usage ;; esac
+case "$width" in
+'' | *[!0-9]* | 0*)
+    [ "$width_source" != ACACIA_CHECK_JOBS ] || die "ACACIA_CHECK_JOBS must be a positive integer"
+    usage
+    ;;
+esac
 case "$timeout" in *[!0-9]* | 0?*) usage ;; esac
+export ACACIA_CHECK_JOBS=$width
 
 command -v jq >/dev/null || die "jq is not on PATH"
 command -v just >/dev/null || die "just is not on PATH"
@@ -454,18 +474,62 @@ root=$(cd "$(dirname "$justfile")" && pwd -P) || die "cannot enter the folder of
 justfile=$root/$(basename "$justfile")
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/run-steps.XXXXXX") || die "cannot create a temporary folder"
-workers=
+workers= setup_workers= jobserver_open=0
+
+# Stops what is left of a process group: TERM, then KILL 10 s later.
+stop_group() {
+    local tries=0
+    kill -TERM -- -"$1" 2>/dev/null || return 0
+    while kill -0 -- -"$1" 2>/dev/null; do
+        if [ "$tries" -eq 100 ]; then
+            kill -KILL -- -"$1" 2>/dev/null
+        elif [ "$tries" -eq 200 ]; then
+            printf 'run-steps: process group %s outlived KILL\n' "$1" >&2
+            return
+        fi
+        tries=$((tries + 1))
+        sleep 0.1
+    done
+}
+
 cleanup() {
     local worker
+    trap '' INT TERM HUP
+    for worker in $setup_workers; do
+        stop_group "$worker"
+        wait "$worker" 2>/dev/null
+    done
     for worker in $workers; do
         kill -TERM "$worker" 2>/dev/null
     done
     for worker in $workers; do
         wait "$worker" 2>/dev/null
     done
+    [ "$jobserver_open" = 0 ] || exec 9>&-
     rm -rf "$tmp"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+# Only Unix Cargo opens FIFO jobservers; native Windows Cargo uses named semaphores.
+if [ "$mode" = check ] && { [ "$host_os" = Darwin ] || [ "$host_os" = Linux ]; }; then
+    total=${CARGO_BUILD_JOBS-}
+    total=${total#+}
+    case "$total" in '' | *[!0-9]*) total=0 ;; esac
+    if ! [ "$total" -gt 0 ] 2>/dev/null; then
+        total=$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null) ||
+            die "cannot read the host CPU count"
+    fi
+    total=$((10#$total))
+    mkfifo "$tmp/jobserver" && exec 9<>"$tmp/jobserver" || die "cannot create the jobserver fifo in $tmp"
+    jobserver_open=1
+    # These tokens bound shared rustc work; each concurrent cargo also keeps
+    # one implicit token, so the peak is total - 1 plus the number of cargos.
+    for ((i = 1; i < total; i++)); do printf '+' >&9; done
+    export CARGO_MAKEFLAGS="-j --jobserver-auth=fifo:$tmp/jobserver"
+fi
 
 # The catalog: the justfile's steps in --summary order, with each rows
 # recipe's steps in its place and each groups recipe's build groups on them.
@@ -474,10 +538,29 @@ just --justfile "$justfile" --summary --unsorted >"$tmp/summary.txt" || die "can
 generators=$(jq --binary -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | generators($dump; $summary)' \
     "$tmp/dump.json") || die "cannot read the rows and groups recipes of $justfile"
 : >"$tmp/rows.jsonl"
+# Each generator owns its output; reading in summary order keeps the catalog
+# and the first reported failure independent of which generator finishes first.
+generator_pids=() i=0
+set -m
 for generator in $generators; do
-    just --justfile "$justfile" "$generator" >"$tmp/generator.txt" || die "recipe \`$generator\` failed"
-    jq --binary -R -c --arg recipe "$generator" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/generator.txt" \
+    just --justfile "$justfile" "$generator" >"$tmp/generator-$i.txt" &
+    generator_pids[$i]=$!
+    setup_workers="$setup_workers $! "
+    i=$((i + 1))
+done
+set +m
+failed_generator= i=0
+for generator in $generators; do
+    wait "${generator_pids[i]}" || { [ -n "$failed_generator" ] || failed_generator=$generator; }
+    setup_workers=${setup_workers/ ${generator_pids[i]} / }
+    i=$((i + 1))
+done
+[ -z "$failed_generator" ] || die "recipe \`$failed_generator\` failed"
+i=0
+for generator in $generators; do
+    jq --binary -R -c --arg recipe "$generator" '{recipe: $recipe, n: input_line_number, line: .}' "$tmp/generator-$i.txt" \
         >>"$tmp/rows.jsonl" || die "cannot read the output of recipe \`$generator\`"
+    i=$((i + 1))
 done
 jq --binary -n --slurpfile dump "$tmp/dump.json" --rawfile summary "$tmp/summary.txt" --slurpfile rows "$tmp/rows.jsonl" \
     "$jq_defs"' catalog($dump[0]; $summary; $rows)' >"$tmp/catalog.json" || die "cannot build the step catalog"
@@ -512,9 +595,36 @@ if [ "$mode" = plan ]; then
     exit 0
 fi
 
-jq --binary -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" \
+dev_check_bin=
+if jq --binary -e "$jq_defs"' any(.steps[]; feature_check)' "$tmp/selection.json" >/dev/null; then
+    # Cargo reports the executable even when a target directory or triple is
+    # configured. A private copy survives steps that relink the shared binary.
+    set -m
+    (cd "$root" && exec cargo build -p acacia-dev-check --bin acacia-dev-check --message-format=json) \
+        >"$tmp/dev-check.jsonl" &
+    prebuild=$!
+    set +m
+    setup_workers="$setup_workers $prebuild "
+    wait "$prebuild" || die "cannot build acacia-dev-check"
+    setup_workers=${setup_workers/ $prebuild / }
+    executable=$(jq --binary -ers '
+        map(select(.reason == "compiler-artifact" and .target.name == "acacia-dev-check"
+          and (.target.kind | index("bin")) != null and .executable != null))
+        | last | .executable | select(type == "string" and length > 0)' "$tmp/dev-check.jsonl") ||
+        die "cannot read the acacia-dev-check executable"
+    case "$host_os" in
+    MINGW* | MSYS* | CYGWIN*)
+        # Cargo reports native Windows paths under Git Bash.
+        executable=$(cygpath -u "$executable") || die "cannot convert the acacia-dev-check executable path"
+        ;;
+    esac
+    dev_check_bin=$tmp/$(basename "$executable")
+    cp "$executable" "$dev_check_bin" || die "cannot copy the acacia-dev-check executable"
+fi
+
+jq --binary -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" --arg dev_check "$dev_check_bin" \
     "$jq_defs"' .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)
-      | bash_arrays($justfile; $root)' \
+      | bash_arrays($justfile; $root; $dev_check)' \
     "$tmp/selection.json" >"$tmp/steps.sh" || die "cannot read the selected steps"
 . "$tmp/steps.sh"
 left_out=$(jq --binary '.left_out | length' "$tmp/selection.json") || die "cannot read the selected steps"

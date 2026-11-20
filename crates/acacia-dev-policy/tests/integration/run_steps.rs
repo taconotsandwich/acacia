@@ -1,8 +1,10 @@
 mod adapter;
+mod admission;
 mod catalog;
 mod groups;
 mod jobs;
 mod lock;
+mod setup;
 mod stopping;
 
 use std::{
@@ -65,7 +67,8 @@ fn runner(justfile: &Path, args: &[&str]) -> Command {
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stderr(Stdio::piped())
+        .env_remove("ACACIA_CHECK_JOBS");
     command
 }
 
