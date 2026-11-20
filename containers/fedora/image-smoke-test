@@ -176,6 +176,7 @@ check cargo-nextest "cargo-nextest $ACACIA_IMAGE_CARGO_NEXTEST " cargo nextest -
 check cargo-llvm-cov "$ACACIA_IMAGE_CARGO_LLVM_COV" cargo llvm-cov --version
 check cargo-mutants "$ACACIA_IMAGE_CARGO_MUTANTS" cargo mutants --version
 check sccache "sccache $ACACIA_IMAGE_SCCACHE" sccache --version
+check sccache-errors "" sccache-test
 check kani "Kani Rust Verifier $ACACIA_IMAGE_KANI (cargo plugin)" cargo kani --version
 check_file kani-bundle "/opt/kani/kani-$ACACIA_IMAGE_KANI"
 check miri "" cargo +"$ACACIA_IMAGE_MIRI" miri --version

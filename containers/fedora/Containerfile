@@ -531,8 +531,13 @@ COPY --from=pins /pins/image.env /etc/acacia-image.env
 COPY containers/fedora/session /usr/local/bin/acacia-session
 COPY containers/fedora/worker /usr/local/bin/acacia-worker
 COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
+COPY containers/fedora/sccache-test /usr/local/bin/sccache-test
+
+# sccache 0.19.0 leaves replies above 8 MiB waiting forever. Accept every
+# length its four-byte frame header can represent, without preallocating it.
+ENV SCCACHE_MAX_FRAME_LENGTH=4294967295
 RUN set -euo pipefail \
-    && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/acacia-worker /usr/local/bin/image-smoke-test \
+    && chmod 0755 /usr/local/bin/acacia-session /usr/local/bin/acacia-worker /usr/local/bin/image-smoke-test /usr/local/bin/sccache-test \
     && libs="$(ldd "$ACACIA_CHROME_FOR_TESTING_PATH" 2>&1 \
            | sed -nE 's/^[[:space:]]*([^[:space:]]+) => not found.*/\1/p' | tr '\n' ' ')" \
     && if [ -n "$libs" ]; then echo "libraries not found: $libs" >&2; exit 1; fi \

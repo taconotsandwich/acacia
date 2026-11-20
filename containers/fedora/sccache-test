@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+temporary=$(mktemp -d)
+export SCCACHE_CONF="$temporary/config"
+export SCCACHE_DIR="$temporary/cache"
+export SCCACHE_SERVER_UDS="$temporary/sccache.sock"
+export SCCACHE_IDLE_TIMEOUT=0 SCCACHE_CLIENT_SIDE=0
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=8
+unset SCCACHE_REDIS SCCACHE_REDIS_ENDPOINT SCCACHE_REDIS_CLUSTER_ENDPOINTS SCCACHE_LOG SCCACHE_ERROR_LOG
+printf '[cache.disk]\ndir = "%s"\n' "$SCCACHE_DIR" >"$SCCACHE_CONF"
+cleanup() {
+    timeout --foreground --kill-after=1 3 sccache --stop-server >"$temporary/stop.log" 2>&1 || true
+    rm -rf -- "$temporary"
+}
+trap cleanup EXIT
+
+source_file="$temporary/oversized-diagnostics-that-exceed-the-default-eight-mebibyte-sccache-transport-frame-limit.rs"
+awk 'BEGIN { for (i = 0; i < 10000; i++) printf "compile_error!(\"deliberate failure %d\");\n", i }' >"$source_file"
+compiler=$(rustup which rustc)
+status=0
+timeout --foreground --kill-after=1 10 sccache "$compiler" \
+    --crate-name oversized_diagnostics --crate-type lib --emit=link,dep-info \
+    --error-format=json --json=diagnostic-rendered-ansi \
+    --out-dir "$temporary" "$source_file" >"$temporary/stdout" 2>"$temporary/stderr" || status=$?
+if [[ $status != 1 ]]; then
+    printf 'sccache diagnostic regression: expected compile failure 1, got %s\n' "$status" >&2
+    exit 1
+fi
+bytes=$(wc -c <"$temporary/stderr")
+if ((bytes <= 8388608)) || ! grep -q 'aborting due to 10000 previous errors' "$temporary/stderr"; then
+    printf 'sccache diagnostic regression: incomplete oversized response (%s bytes)\n' "$bytes" >&2
+    exit 1
+fi
+printf 'sccache returned all 10000 compile errors (%s bytes) within the guard\n' "$bytes"

@@ -13,6 +13,7 @@
 !containers/kde/session
 !containers/kde/check
 !containers/fedora/image-smoke-test
+!containers/fedora/sccache-test
 !containers/fedora/session
 !containers/fedora/worker
 !containers/android/device
