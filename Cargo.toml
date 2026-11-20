@@ -348,22 +348,12 @@ debug = 1
 opt-level = 0
 incremental = false
 
-# Release: the single size-tuned shipping profile. `opt-level = "s"`, fat LTO,
-# a single codegen unit and stripped symbols squeeze the shipped executable;
-# game builds can override the knobs through `[build.release]` in the
-# project's acacia.toml (acacia-build injects cargo profile overrides for
-# non-default values).
-#
-# We use "s" rather than "z": "z" additionally disables loop vectorization,
-# which regresses the hot render/physics/ECS paths for only a marginal extra
-# size win, so "s" is the better size/speed trade for a shipping game.
-#
-# This profile intentionally keeps unwinding (NO `panic = "abort"`): the
-# scripting FFI relies on `catch_unwind` across the C ABI boundary and the ECS
-# relies on unwind-driven ownership transfer; an abort-on-panic runtime would
-# break both.
+# Release prioritizes runtime speed with full optimization, fat LTO and one
+# codegen unit. Symbols are stripped from shipping artifacts. Unwinding stays
+# enabled: the scripting FFI uses catch_unwind across the C ABI boundary, and
+# the ECS relies on unwind-driven ownership transfer.
 [profile.release]
-opt-level = "s"
+opt-level = 3
 lto = "fat"
 codegen-units = 1
 strip = "symbols"

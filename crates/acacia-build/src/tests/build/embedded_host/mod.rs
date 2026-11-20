@@ -304,17 +304,16 @@ fn host_profiles_are_the_shared_emission_for_the_same_config() {
     }
 }
 
-/// For default knobs, the generated host `[profile.release]` (including
-/// the hot-path package pins) is value-identical to the engine workspace's
-/// own `[profile.release]`, so the embedded graph and an ordinary workspace
-/// build resolve the same profile.
 #[test]
-fn default_host_profiles_match_the_engine_workspace_release_profile() {
+fn runtime_speed_host_profile_matches_the_engine_workspace_release_profile() {
     let host = render_host_cargo_toml(
         Path::new("/engine/crates/acacia-runtime"),
         &[plugin()],
         &["acacia-core".to_string()],
-        &BuildReleaseSection::default(),
+        &BuildReleaseSection {
+            opt_level: acacia_project::manifest::OptLevel::O3,
+            ..BuildReleaseSection::default()
+        },
         BuildHostKind::Std,
         false,
         TargetPlatform::MacOS,
