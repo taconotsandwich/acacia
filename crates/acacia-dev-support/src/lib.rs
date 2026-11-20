@@ -20,7 +20,7 @@ pub mod workspace_artifacts;
 mod workspace_metadata;
 
 pub use arguments::{parse_clap, prepare_clap_args};
-pub use environment::drop_cargo_run_environment;
+pub use environment::{drop_cargo_run_environment, positive_env_usize};
 pub use workspace_metadata::workspace_metadata;
 
 /// A task binary's exit status, with a failure reported the one way every task

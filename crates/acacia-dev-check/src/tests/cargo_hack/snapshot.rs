@@ -6,6 +6,9 @@ mod matrix;
 #[path = "identity.rs"]
 mod identity;
 
+#[path = "refresh.rs"]
+mod refresh;
+
 fn write(root: &Path, name: &str, contents: &str) {
     let path = root.join(name);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -78,7 +81,127 @@ fn git_add(root: &Path, path: &str) {
 }
 
 fn snapshot(root: &Path) -> SourceSnapshot {
-    SourceSnapshot::prepare(root, Command::output).unwrap()
+    SourceSnapshot::prepare(root, 1, Command::output).unwrap()
+}
+
+#[test]
+fn snapshot_paths_keep_the_default_and_suffix_each_lane() {
+    let caller = Path::new("abc");
+    let temporary = Path::new("tmp");
+    let source = "acacia-feature-coverage-ba7816bf8f01cfea";
+    assert_eq!(
+        target_path(caller, None),
+        caller.join("target/acacia-dev/feature-coverage")
+    );
+    assert_eq!(
+        lock_path(caller, None),
+        caller.join("target/acacia-dev/feature-coverage.lock")
+    );
+    assert_eq!(source_path(temporary, caller, None), temporary.join(source));
+    for lane in 0..4 {
+        assert_eq!(
+            target_path(caller, Some(lane)),
+            caller.join(format!("target/acacia-dev/feature-coverage-{lane}"))
+        );
+        assert_eq!(
+            lock_path(caller, Some(lane)),
+            caller.join(format!("target/acacia-dev/feature-coverage-{lane}.lock"))
+        );
+        assert_eq!(
+            source_path(temporary, caller, Some(lane)),
+            temporary.join(format!("{source}-{lane}"))
+        );
+    }
+}
+
+#[test]
+fn lane_snapshots_lock_their_own_cache_and_reuse_their_copy_path() {
+    let root = fixture(false);
+    let caller = dunce::canonicalize(root.path()).unwrap();
+    let temporary = dunce::canonicalize(env::temp_dir()).unwrap();
+    for _ in 0..2 {
+        let first = SourceSnapshot::prepare(root.path(), 2, Command::output).unwrap();
+        let second = SourceSnapshot::prepare(root.path(), 2, Command::output).unwrap();
+        for (lane, snapshot) in [first, second].into_iter().enumerate() {
+            assert_eq!(snapshot.target, target_path(&caller, Some(lane)));
+            assert_eq!(
+                snapshot.source,
+                source_path(&temporary, &caller, Some(lane))
+            );
+            let contender = fs::OpenOptions::new()
+                .write(true)
+                .open(lock_path(&caller, Some(lane)))
+                .unwrap();
+            assert!(matches!(
+                FileLock::try_lock(contender),
+                Err(acacia_file_lock::TryLockError::WouldBlock(_))
+            ));
+            let mut command = Command::new("cargo");
+            snapshot.configure_check(&mut command);
+            assert!(command.get_envs().any(|(name, value)| {
+                name == "CARGO_TARGET_DIR" && value == Some(snapshot.target.as_os_str())
+            }));
+            let source = snapshot.source.clone();
+            drop(snapshot);
+            assert!(source.is_dir());
+        }
+    }
+    assert!(!caller.join(LOCK_FILE).exists());
+}
+
+#[test]
+fn lane_claim_skips_a_busy_lane_and_reuses_it_once_released() {
+    let root = tempfile::tempdir().unwrap();
+    let (lane, first) = claim_lane(root.path(), 2).unwrap();
+    assert_eq!(lane, Some(0));
+    let (lane, _second) = claim_lane(root.path(), 2).unwrap();
+    assert_eq!(lane, Some(1));
+    drop(first);
+    let (lane, _third) = claim_lane(root.path(), 2).unwrap();
+    assert_eq!(lane, Some(0));
+}
+
+#[test]
+fn lane_claim_reports_lock_errors_instead_of_skipping_the_lane() {
+    let root = tempfile::tempdir().unwrap();
+    let (_, _first) = claim_lane(root.path(), 3).unwrap();
+    let broken = lock_path(root.path(), Some(1));
+    fs::create_dir(&broken).unwrap();
+    let error = claim_lane(root.path(), 3).unwrap_err();
+    assert!(
+        error.contains(&format!("lock {}:", broken.display())),
+        "{error}"
+    );
+}
+
+#[test]
+fn snapshots_include_intent_to_add_files_and_refresh_tracked_deletions() {
+    let root = fixture(false);
+    write(root.path(), "subject/src/new.rs", "pub fn added() {}\n");
+    assert!(
+        Command::new("git")
+            .args(["add", "--intent-to-add", "subject/src/new.rs"])
+            .current_dir(root.path())
+            .status()
+            .unwrap()
+            .success()
+    );
+    write(root.path(), "untracked.rs", "not a snapshot input\n");
+    let first = snapshot(root.path());
+    assert_eq!(
+        fs::read_to_string(first.source.join("subject/src/new.rs")).unwrap(),
+        "pub fn added() {}\n"
+    );
+    assert!(!first.source.join("untracked.rs").exists());
+    assert!(!first.source.join(".git").exists());
+    let source = first.source.clone();
+    drop(first);
+
+    fs::remove_file(root.path().join("subject/src/new.rs")).unwrap();
+    let second = snapshot(root.path());
+    assert_eq!(second.source, source);
+    assert!(!second.source.join("subject/src/new.rs").exists());
+    assert!(!second.source.join("untracked.rs").exists());
 }
 
 #[test]
@@ -174,7 +297,7 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
     let manifest = fs::read(root.path().join("subject/Cargo.toml")).unwrap();
     let lock = fs::read(root.path().join("Cargo.lock")).unwrap();
     let snapshot = snapshot(root.path());
-    let disposable = snapshot.source.clone();
+    let source = snapshot.source.clone();
     let output = hack(&snapshot);
     assert!(!output.status.success());
     assert!(
@@ -188,7 +311,7 @@ fn actual_no_dev_deps_exposes_a_masked_library_error_without_touching_the_caller
     );
     assert_eq!(lock, fs::read(root.path().join("Cargo.lock")).unwrap());
     snapshot.finish(output.status.success()).unwrap();
-    assert!(!disposable.exists());
+    assert!(source.is_dir());
     assert!(root.path().join(TARGET_DIR).exists());
 }
 
@@ -229,9 +352,9 @@ fn unpublished_featureless_library_gets_a_real_baseline_and_private_target_direc
             }),
             "{log}"
         );
-        let disposable = snapshot.source.clone();
+        let source = snapshot.source.clone();
         snapshot.finish(true).unwrap();
-        assert!(!disposable.exists());
+        assert!(source.is_dir());
         assert!(private_target.exists());
         assert_eq!(
             fs::read_dir(private_target.join("build/debug/incremental"))
@@ -265,6 +388,7 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     let source = source_path(
         &dunce::canonicalize(env::temp_dir()).unwrap(),
         &dunce::canonicalize(root.path()).unwrap(),
+        None,
     );
     write(&source, "stale/file", "left by a killed check");
     let first = snapshot(root.path());
@@ -288,8 +412,8 @@ fn snapshots_of_one_checkout_take_turns_on_one_path_and_copy_dirty_bytes() {
     else {
         panic!("the first snapshot must hold the feature-coverage lock");
     };
-    first.close().unwrap();
-    assert!(!source.exists());
+    drop(first);
+    assert!(source.is_dir());
     drop(FileLock::try_lock(contender).unwrap());
 
     write(root.path(), "subject/src/lib.rs", "pub fn changed() {}\n");
@@ -339,25 +463,28 @@ fn a_file_included_from_outside_its_package_stays_fresh_across_snapshots() {
 }
 
 #[test]
-fn preparation_failure_cleans_up_the_snapshot() {
+fn preparation_failure_keeps_the_copy_and_releases_the_lane() {
     let root = fixture(false);
-    let mut disposable = None;
-    let result = SourceSnapshot::prepare(root.path(), |command| {
+    let mut source = None;
+    let result = SourceSnapshot::prepare(root.path(), 1, |command| {
         if command.get_program() == "cargo" {
-            disposable = command.get_current_dir().map(Path::to_path_buf);
+            source = command.get_current_dir().map(Path::to_path_buf);
             return Err(io::Error::other("injected metadata failure"));
         }
         command.output()
     });
     assert!(result.is_err());
-    assert!(!disposable.unwrap().exists());
+    let source = source.unwrap();
+    assert!(source.is_dir());
+    let next = snapshot(root.path());
+    assert_eq!(next.source, source);
 }
 
 #[test]
 fn successful_checks_cannot_upgrade_the_copied_lockfile() {
     let root = fixture(false);
     let snapshot = snapshot(root.path());
-    let disposable = snapshot.source.clone();
+    let source = snapshot.source.clone();
     let lock = fs::read_to_string(snapshot.source.join("Cargo.lock")).unwrap();
     write(
         &snapshot.source,
@@ -370,7 +497,7 @@ fn successful_checks_cannot_upgrade_the_copied_lockfile() {
             .unwrap_err()
             .contains("changed locked dependency")
     );
-    assert!(!disposable.exists());
+    assert!(source.is_dir());
 }
 
 #[test]
@@ -410,7 +537,7 @@ fn absolute_path_dependencies_cannot_escape_into_another_cargo_workspace() {
             external.path().join("dependency").to_str().unwrap()
         ),
     );
-    let error = SourceSnapshot::prepare(root.path(), Command::output)
+    let error = SourceSnapshot::prepare(root.path(), 1, Command::output)
         .err()
         .unwrap();
     assert!(error.contains("escapes disposable source"), "{error}");
@@ -427,7 +554,7 @@ fn symlinked_manifests_cannot_reach_the_original_workspace() {
         root.path().join("subject/Cargo.toml"),
     )
     .unwrap();
-    let error = SourceSnapshot::prepare(root.path(), Command::output)
+    let error = SourceSnapshot::prepare(root.path(), 1, Command::output)
         .err()
         .unwrap();
     assert!(error.contains("source symlink"), "{error}");

@@ -7,7 +7,7 @@ use super::*;
 
 /// The resources a step must hold. Tags beyond these, such as
 /// `project-play-build`, come from review, not from the command.
-fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
+fn required_resources(step: &CatalogStep, lanes: usize) -> BTreeSet<&'static str> {
     let probes = |kinds: &[&str]| kinds.iter().any(|kind| step.needs_probe(kind));
     let requires = |name: &str| step.env.get(name) == Some(&EnvValue::Literal("1".to_owned()));
     let names = |folder: &str| {
@@ -37,7 +37,7 @@ fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
         ("nostd-host", names("target/acacia-dev/nostd-host")),
         (
             "feature-coverage",
-            step.program() == "cargo" && step.args().first() == Some(&"hack"),
+            lanes == 1 && step.program() == "cargo" && step.args().first() == Some(&"hack"),
         ),
     ];
     rules
@@ -47,13 +47,13 @@ fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
         .collect()
 }
 
-fn missing_resources(steps: &[CatalogStep]) -> Vec<String> {
+fn missing_resources(steps: &[CatalogStep], lanes: usize) -> Vec<String> {
     steps
         .iter()
         .filter_map(|step| {
-            let missing = required_resources(step)
+            let missing = required_resources(step, lanes)
                 .into_iter()
-                .filter(|name| !step.resources.iter().any(|held| held == name))
+                .filter(|name| !step.resources.iter().any(|held| held == *name))
                 .collect::<Vec<_>>();
             (!missing.is_empty()).then(|| format!("{}: {}", step.id, missing.join(", ")))
         })
@@ -62,12 +62,32 @@ fn missing_resources(steps: &[CatalogStep]) -> Vec<String> {
 
 #[test]
 fn every_step_holds_the_resources_it_shares() {
-    let missing = missing_resources(&live_catalog_steps());
+    let lanes = acacia_dev_support::positive_env_usize(
+        "ACACIA_CHECK_JOBS",
+        std::env::var_os("ACACIA_CHECK_JOBS").as_deref(),
+        1,
+    )
+    .unwrap();
+    let missing = missing_resources(&live_catalog_steps(), lanes);
     assert!(
         missing.is_empty(),
         "steps missing `resource=` tags:\n{}",
         missing.join("\n")
     );
+}
+
+#[test]
+fn feature_checks_require_a_scheduler_resource_only_with_one_lane() {
+    let mut step = catalog_step("feature-coverage.ecs", None, &["cargo", "hack", "check"]);
+    assert_eq!(
+        missing_resources(&[step.clone()], 1),
+        ["feature-coverage.ecs: feature-coverage"]
+    );
+    for lanes in [2, 4] {
+        assert!(missing_resources(&[step.clone()], lanes).is_empty());
+    }
+    step.resources = vec!["feature-coverage".to_owned()];
+    assert!(missing_resources(&[step], 1).is_empty());
 }
 
 #[test]
@@ -91,7 +111,7 @@ fn a_step_that_shares_a_resource_without_holding_it_is_named() {
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(
-        missing_resources(&[gpu, dotnet, ui, wasm, rows, plain]),
+        missing_resources(&[gpu, dotnet, ui, wasm, rows, plain], 1),
         [
             "gpu.capture: gpu",
             "ui-mac.preflight: dotnet-output, ui-session",

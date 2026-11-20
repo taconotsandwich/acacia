@@ -77,7 +77,9 @@ pub enum RowKind {
     Libtest(Libtest),
     /// A `cargo hack` check, which edits manifests and so runs in a disposable
     /// copy of the sources.
-    FeatureCheck,
+    FeatureCheck {
+        lanes: usize,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -123,7 +125,8 @@ impl Family {
 }
 
 fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
-    feature_coverage_rows(inventory)
+    let jobs = std::env::var_os("ACACIA_CHECK_JOBS");
+    feature_coverage_rows(inventory, jobs.as_deref())
 }
 
 impl Host {
@@ -158,7 +161,7 @@ impl Host {
 impl Row {
     pub fn command(&self) -> Vec<&'static str> {
         let mut command = vec!["cargo"];
-        if self.kind == RowKind::FeatureCheck {
+        if matches!(self.kind, RowKind::FeatureCheck { .. }) {
             command.extend([
                 "run",
                 "-p",
@@ -177,20 +180,22 @@ impl Row {
     pub fn unset(&self) -> &'static [&'static str] {
         match self.kind {
             RowKind::Libtest(_) => &["CARGO_BUILD_TARGET"],
-            RowKind::FeatureCheck => &[],
+            RowKind::FeatureCheck { .. } => &[],
         }
     }
 
     pub fn probe(&self) -> Option<&'static str> {
         match &self.kind {
             RowKind::Libtest(libtest) => libtest.capability.probe(),
-            RowKind::FeatureCheck => None,
+            RowKind::FeatureCheck { .. } => None,
         }
     }
 
-    /// Steps that share a resource never run at once. Feature checks share
-    /// their checkout's one source snapshot, and a row that tests a package
-    /// in `BIN_LANES` rebuilds the binary another step's tests run.
+    /// Steps that share a resource never run at once. Single-lane feature
+    /// checks share one source snapshot and cache; with multiple lanes they
+    /// claim a free lane at runtime, bounded by run-steps --jobs. A row that
+    /// tests a package in `BIN_LANES` rebuilds the binary another step's tests
+    /// run.
     pub fn resources(&self) -> Vec<&'static str> {
         match &self.kind {
             RowKind::Libtest(libtest) => {
@@ -205,7 +210,8 @@ impl Row {
                 );
                 resources
             }
-            RowKind::FeatureCheck => vec!["feature-coverage"],
+            RowKind::FeatureCheck { lanes: 1 } => vec!["feature-coverage"],
+            RowKind::FeatureCheck { .. } => Vec::new(),
         }
     }
 
@@ -222,7 +228,7 @@ impl Row {
                         .any(|suite| !matches!(suite.target, CargoTestTarget::DocTests(_))))
                 .then_some("libtest")
             }
-            RowKind::FeatureCheck => None,
+            RowKind::FeatureCheck { .. } => None,
         }
     }
 }

@@ -1,9 +1,24 @@
 use std::{
     env,
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     path::Path,
     process::{self, Command},
 };
+
+pub fn positive_env_usize(
+    name: &str,
+    value: Option<&OsStr>,
+    default: usize,
+) -> Result<usize, String> {
+    let Some(value) = value else {
+        return Ok(default);
+    };
+    value
+        .to_str()
+        .filter(|value| !value.starts_with('0') && value.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|value| value.parse().ok())
+        .ok_or_else(|| format!("{name} must be a positive integer, got {value:?}"))
+}
 
 /// `cargo run` hands a binary its own package environment, `CARGO` and
 /// `OUT_DIR`, and every child cargo would inherit them. Build scripts that

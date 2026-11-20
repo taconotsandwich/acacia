@@ -16,7 +16,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     let expected = capture::from_source_with(root, Command::output).unwrap();
     let original_lock = fs::read(root.join("Cargo.lock")).unwrap();
     let original_stamp = fs::read(root.join(ENGINE_IDENTITY_FILE)).ok();
-    // Reuse the Cargo target after the previous source copy has been removed.
+    // Reuse the lane's source copy and Cargo target across feature rows.
     for round in 0..2 {
         let snapshot = snapshot(root);
         assert!(!snapshot.source.join(".git").exists());
@@ -112,9 +112,9 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
             }),
             "no build-script output carries the caller identity {expected}: {outputs:?}"
         );
-        let disposable = snapshot.source.clone();
+        let source = snapshot.source.clone();
         snapshot.finish(true).unwrap();
-        assert!(!disposable.exists());
+        assert!(source.is_dir());
         assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), original_lock);
         assert_eq!(
             fs::read(root.join(ENGINE_IDENTITY_FILE)).ok(),
@@ -123,7 +123,7 @@ fn actual_engine_identity_build_uses_the_calling_checkout_stamp_without_git() {
     }
 
     for kind in [io::ErrorKind::TimedOut, io::ErrorKind::Interrupted] {
-        let error = SourceSnapshot::prepare(root, |command| {
+        let error = SourceSnapshot::prepare(root, 1, |command| {
             if command.get_args().any(|arg| arg == "rev-parse") {
                 assert_eq!(command.get_program(), "git");
                 assert!(

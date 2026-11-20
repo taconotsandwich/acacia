@@ -1,3 +1,5 @@
+use std::ffi::OsStr;
+
 use crate::{
     cargo_hack::matrix::{self, Check, Package, Target},
     cargo_inventory::{CargoInventory, InventoryKind},
@@ -5,7 +7,11 @@ use crate::{
 
 use super::{Host, Row, RowKind};
 
-pub fn feature_coverage_rows(inventory: &CargoInventory) -> Result<Vec<Row>, String> {
+pub fn feature_coverage_rows(
+    inventory: &CargoInventory,
+    jobs: Option<&OsStr>,
+) -> Result<Vec<Row>, String> {
+    let lanes = acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", jobs, 1)?;
     let mut rows = Vec::new();
     for (name, package) in &inventory.packages {
         let package = Package {
@@ -19,13 +25,13 @@ pub fn feature_coverage_rows(inventory: &CargoInventory) -> Result<Vec<Row>, Str
         rows.extend(
             matrix::package_checks(&package)?
                 .into_iter()
-                .map(|check| feature_row(name, check)),
+                .map(|check| feature_row(name, check, lanes)),
         );
     }
     Ok(rows)
 }
 
-pub fn feature_row(package: &str, check: Check) -> Row {
+pub fn feature_row(package: &str, check: Check, lanes: usize) -> Row {
     let target = check.target.triple();
     let id = leak(format!(
         "feature-coverage.{}.{target}.{}",
@@ -55,7 +61,9 @@ pub fn feature_row(package: &str, check: Check) -> Row {
         env: Vec::new(),
         workspace_env: Vec::new(),
         waits: &[],
-        kind: RowKind::FeatureCheck,
+        // Concurrent rows claim the first free lane in dev-check; run-steps
+        // limits their count through --jobs.
+        kind: RowKind::FeatureCheck { lanes },
     }
 }
 

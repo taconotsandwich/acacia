@@ -4,12 +4,14 @@ use super::*;
 use crate::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use acacia_dev_fixtures::import_artifacts::IMPORT_FIXTURE_WORKER;
 
+mod feature_coverage;
+
 fn workspace_rows() -> (Vec<Row>, Vec<Row>) {
     let root = acacia_dev_support::workspace_root().unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
     (
         breadth_rows(&root, &inventory).unwrap(),
-        feature_coverage_rows(&inventory).unwrap(),
+        feature_coverage_rows(&inventory, None).unwrap(),
     )
 }
 
@@ -76,6 +78,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             .to_vec(),
             mode: "each",
         },
+        1,
     );
     let line = json_line(root.path(), &row).unwrap();
     assert_eq!(
@@ -122,7 +125,7 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
         .unwrap()
         .into_iter()
         .filter(|check| check.mode == "each")
-        .map(|check| feature_row(package.name, check).host)
+        .map(|check| feature_row(package.name, check, 1).host)
         .collect::<Vec<_>>();
     assert_eq!(hosts, [Host::LinuxX86_64, Host::MacOsAarch64]);
 }
