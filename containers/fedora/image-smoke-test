@@ -83,6 +83,17 @@ check_file() {
     fi
 }
 
+rustc_matches_toolchain() {
+    local expected actual
+    expected=$(rustup run "$ACACIA_IMAGE_RUST" rustc --version) || return 1
+    actual=$(rustc --version) || return 1
+    if [[ "$actual" != "$expected" ]]; then
+        printf 'expected %s from %s; found %s\n' "$expected" "$ACACIA_IMAGE_RUST" "$actual"
+        return 1
+    fi
+    printf '%s\n' "$actual"
+}
+
 # llvmpipe_versions: the Mesa that mesa-vulkan-drivers installs and the LLVM
 # it links, in the form Mesa's own driver info gives them.
 llvmpipe_versions() {
@@ -155,7 +166,7 @@ gradle_dist() {
 
 printf 'acacia image smoke test (%s)\n' "$(uname -m)"
 check_file image-env /etc/acacia-image.env
-check rustc "$ACACIA_IMAGE_RUST" rustc --version
+check rustc "" rustc_matches_toolchain
 check cargo "" cargo --version
 check rustup "rustup $ACACIA_IMAGE_RUSTUP" rustup --version
 check toolchain "$ACACIA_IMAGE_RUST" rustup show active-toolchain
