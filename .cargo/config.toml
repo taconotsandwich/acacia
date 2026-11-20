@@ -1,3 +1,10 @@
+# Every rustc runs through sccache, on every platform: incremental compilation
+# is off, so sccache is what carries compiled crates across branches,
+# worktrees and cleaned builds. An empty RUSTC_WRAPPER turns it off for one
+# command, as tools that cannot run under a wrapper do.
+[build]
+rustc-wrapper = "sccache"
+
 # Linker flags, target defaults
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-fuse-ld=mold"]
@@ -12,3 +19,7 @@ runner = ".config/cargo/stable-exec"
 # sets it first thing in `main`; test processes, which cargo starts, get it here.
 [env]
 DOTNET_MODIFIABLE_ASSEMBLIES = "debug"
+# sccache 0.19.0 leaves a reply above 8 MiB, such as a failed compile's
+# diagnostics, waiting forever. A server cargo starts inherits this; the dev
+# image sets it too, for the server its session starts first.
+SCCACHE_MAX_FRAME_LENGTH = "4294967295"

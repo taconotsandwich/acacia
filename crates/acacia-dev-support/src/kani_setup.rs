@@ -111,18 +111,19 @@ fn check_bundle(bundle: &Path) -> Result<(), String> {
 
 /// `cargo` from `root` without the caller's compiler overrides. The wrapper
 /// points `RUSTUP_TOOLCHAIN` at Kani's nightly, which rustup would install if
-/// it were missing unless auto-install is off.
+/// it were missing unless auto-install is off. An empty `RUSTC_WRAPPER`
+/// overrides the workspace's sccache, which cannot wrap Kani's compiler.
 pub fn cargo(root: &Path, args: &[&str]) -> Command {
     let mut command = Command::new("cargo");
     command
         .current_dir(root)
         .args(args)
-        .env("RUSTUP_AUTO_INSTALL", "0");
+        .env("RUSTUP_AUTO_INSTALL", "0")
+        .env("RUSTC_WRAPPER", "");
     for key in [
         "RUSTFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",
         "RUSTC",
-        "RUSTC_WRAPPER",
         "RUSTC_WORKSPACE_WRAPPER",
         "KANI_FLAGS",
         "KANIFLAGS",

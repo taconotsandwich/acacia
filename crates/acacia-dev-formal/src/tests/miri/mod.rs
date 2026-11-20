@@ -125,7 +125,7 @@ fn rustup_may_not_install_the_pinned_nightly() {
 fn miri_runs_without_a_compiler_wrapper() {
     let command = command("cargo", Path::new("/workspace"), &probe_args());
     let envs = command.get_envs().collect::<Vec<_>>();
-    assert!(envs.contains(&(OsStr::new("RUSTC_WRAPPER"), None)));
+    assert!(envs.contains(&(OsStr::new("RUSTC_WRAPPER"), Some(OsStr::new("")))));
 }
 
 #[test]

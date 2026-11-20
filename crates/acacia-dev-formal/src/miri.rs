@@ -204,9 +204,9 @@ fn command(program: &str, root: &Path, args: &[String]) -> Command {
         // off; a missing nightly must be reported instead.
         .env("RUSTUP_AUTO_INSTALL", "0")
         .env_remove("RUSTUP_TOOLCHAIN")
-        // Miri cannot run under a compiler wrapper such as the image's
-        // sccache; it ignores one with a warning.
-        .env_remove("RUSTC_WRAPPER")
+        // Miri cannot run under a compiler wrapper such as the workspace's
+        // sccache; it ignores one with a warning. Empty overrides the config.
+        .env("RUSTC_WRAPPER", "")
         // Miri ignores the dev profile's opt-level with a warning; native
         // builds keep it.
         .env("CARGO_PROFILE_DEV_OPT_LEVEL", "0");
