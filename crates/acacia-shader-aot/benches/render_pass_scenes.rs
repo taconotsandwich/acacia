@@ -37,49 +37,82 @@ pub(crate) const SCATTER_DISTANCE: f32 = 0.0025;
 const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The library the scenes draw with, compiled once per process.
+const REGISTRIES: [CrateRegistry; 9] = [
+    (
+        "acacia-material",
+        acacia_material::shader_registry::SHADER_VARIANT_SETS,
+    ),
+    (
+        "acacia-light3d",
+        acacia_light3d::shader_registry::VARIANT_SETS,
+    ),
+    (
+        "acacia-render3d",
+        acacia_render3d::shader_registry::VARIANT_SETS,
+    ),
+    (
+        "acacia-render",
+        acacia_render::shader_registry::VARIANT_SETS,
+    ),
+    (
+        "acacia-post",
+        acacia_post::shader_registry::SHARED_VARIANT_SETS,
+    ),
+    (
+        "acacia-post/post3d",
+        acacia_post::shader_registry::POST3D_VARIANT_SETS,
+    ),
+    ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
+    (
+        "acacia-render2d",
+        acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS,
+    ),
+    ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
+];
+
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     static LIBRARY: OnceLock<Arc<ShaderLibrary>> = OnceLock::new();
-    let registries: [CrateRegistry; 9] = [
-        (
-            "acacia-material",
-            acacia_material::shader_registry::SHADER_VARIANT_SETS,
-        ),
-        (
-            "acacia-light3d",
-            acacia_light3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render3d",
-            acacia_render3d::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-render",
-            acacia_render::shader_registry::VARIANT_SETS,
-        ),
-        (
-            "acacia-post",
-            acacia_post::shader_registry::SHARED_VARIANT_SETS,
-        ),
-        (
-            "acacia-post/post3d",
-            acacia_post::shader_registry::POST3D_VARIANT_SETS,
-        ),
-        ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
-        (
-            "acacia-render2d",
-            acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS,
-        ),
-        ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
-    ];
-    let backend = match gpu.backend().id {
+    Arc::clone(LIBRARY.get_or_init(|| {
+        if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
+            let directory = std::path::PathBuf::from(
+                std::env::var_os("ACACIA_BENCH_FIXTURE").expect("prepared render-pass fixtures"),
+            );
+            assert_eq!(
+                std::fs::read_to_string(directory.join("backend")).unwrap(),
+                backend(gpu).name(),
+                "prepared render backend changed"
+            );
+            Arc::new(
+                ShaderLibrary::decode(&std::fs::read(directory.join("shaders.acsl")).unwrap())
+                    .unwrap(),
+            )
+        } else {
+            Arc::new(build_shader_library(&REGISTRIES, &[backend(gpu)]).unwrap())
+        }
+    }))
+}
+fn backend(gpu: &GpuDevice) -> ShaderBackend {
+    match gpu.backend().id {
         acacia_gpu::BackendId::METAL => ShaderBackend::Metal,
         acacia_gpu::BackendId::WGPU => ShaderBackend::Wgpu,
         acacia_gpu::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported render pass scene backend: {backend:?}"),
-    };
-    Arc::clone(
-        LIBRARY.get_or_init(|| Arc::new(build_shader_library(&registries, &[backend]).unwrap())),
+    }
+}
+#[cfg_attr(
+    test,
+    allow(
+        dead_code,
+        reason = "correctness tests load shared scene helpers without benchmark preparation"
     )
+)]
+pub(crate) fn prepare(destination: &std::path::Path) {
+    assert!(std::env::var_os("ACACIA_BENCH_RUN").is_none());
+    let gpu = GpuDevice::new(None).expect("prepare render-pass backend");
+    let library = build_shader_library(&REGISTRIES, &[backend(&gpu)]).unwrap();
+    std::fs::create_dir_all(destination).unwrap();
+    std::fs::write(destination.join("shaders.acsl"), library.encode().unwrap()).unwrap();
+    std::fs::write(destination.join("backend"), backend(&gpu).name()).unwrap();
 }
 
 fn loaded<T: Asset>(value: T) -> Handle<T> {

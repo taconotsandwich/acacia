@@ -90,3 +90,21 @@ required-features = ["gpu-timings"]
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "pipeline_warmup"
+harness = false
+required-features = []
+
+[[example]]
+name = "pipeline_warmup_latency"
+required-features = ["gpu-timings"]
+
+[[bench]]
+name = "subsurface_oracle"
+harness = false
+required-features = []
+
+[[example]]
+name = "subsurface_counters"
+required-features = []

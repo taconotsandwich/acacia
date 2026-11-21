@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AcaciaBrowser>true</AcaciaBrowser>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaBrowser=true" />
+    <Compile Include="../Tests/Support/ManagedWebSocketCloseWorkload.cs" Link="ManagedWebSocketCloseWorkload.cs" />
+  </ItemGroup>
+</Project>

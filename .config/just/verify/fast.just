@@ -64,7 +64,7 @@ fast-dev-tests:
 [metadata("id=fast.dev-tests-bench", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-bench:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-bench
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-bench
 
 # step catalog and bin lane guard unit tests
 [group("fast"), group("dev-only-host")]

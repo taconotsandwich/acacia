@@ -1,11 +1,11 @@
-use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, BenchmarkId, Criterion, criterion_main};
 use std::{hint::black_box, time::Duration};
 
 #[path = "support/eviction_workload.rs"]
 mod workload;
 use workload::{POOL_SIZES, Workload};
 
-fn eviction(c: &mut Criterion) {
+fn eviction(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("eviction");
     group.sample_size(100);
     group.warm_up_time(Duration::from_secs(1));
@@ -54,5 +54,5 @@ fn eviction(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, eviction);
+acacia_benchmark_support::instruction_group!(benches, eviction);
 criterion_main!(benches);

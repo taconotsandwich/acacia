@@ -104,6 +104,7 @@ args=(
     --volume acacia-gradle:/root/.gradle
     --volume acacia-android-user:/root/.android
     --volume acacia-cache:/root/.cache/acacia
+    --volume acacia-bench-state:/root/.local/state/acacia/bench
     --volume acacia-miri:/root/.cache/miri
     --env RUSTC_WRAPPER=sccache
     --env SCCACHE_DIR=/root/.cache/sccache

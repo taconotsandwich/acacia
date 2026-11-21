@@ -1,6 +1,6 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 use glam::Mat4;
 use std::hint::black_box;
 
@@ -18,7 +18,7 @@ fn synthetic_skinning() -> (Vec<Mat4>, Vec<SkinInfluence>) {
     (matrices, influences)
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])
         .expect("sample-3d-minimal sample must be valid before Render3D benchmarks run");
     black_box(samples.workload_seed("sample-3d-minimal").unwrap());
@@ -59,5 +59,5 @@ fn benchmark_suite(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

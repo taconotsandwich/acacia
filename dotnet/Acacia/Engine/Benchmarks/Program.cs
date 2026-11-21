@@ -1,3 +1,1 @@
-using BenchmarkDotNet.Running;
-
-BenchmarkSwitcher.FromAssembly(typeof(FfiBoundaryBenchmarks).Assembly).Run(args);
+return FixedWork.Run(args);

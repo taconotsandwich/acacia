@@ -56,6 +56,7 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false }
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]
+acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-gpu"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, features = ["authoring"] }
 criterion.workspace = true

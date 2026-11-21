@@ -1,0 +1,165 @@
+use std::{hint::black_box, time::Duration};
+
+use acacia_benchmark_support::{Instructions, criterion_case};
+use acacia_core::AssetId;
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
+use acacia_loader::Handle;
+use criterion::Criterion;
+use glam::{Quat, Vec2, Vec3};
+
+use super::zone_api::{
+    Zone2D, Zone3D, ZoneOverride, ZoneParameters, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneValue,
+    Zones, install, register_zone_override,
+};
+
+pub const ZONES: usize = 256;
+pub const REALTIME_BUDGET: Duration = Duration::from_micros(50);
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Fog {
+    pub density: ZoneValue<f32>,
+    pub color: ZoneValue<Vec3>,
+    pub enabled: ZoneValue<bool>,
+}
+
+impl ZoneOverride for Fog {
+    const TYPE_NAME: &'static str = "acacia.zone.tests.Fog";
+
+    fn parameters(parameters: &mut ZoneParameters<Self>) {
+        parameters
+            .lerp("density", |fog| &fog.density, |fog| &mut fog.density)
+            .lerp("color", |fog| &fog.color, |fog| &mut fog.color)
+            .step("enabled", |fog| &fog.enabled, |fog| &mut fog.enabled);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+struct Wind {
+    speed: ZoneValue<f32>,
+}
+
+impl ZoneOverride for Wind {
+    const TYPE_NAME: &'static str = "acacia.zone.tests.Wind";
+
+    fn parameters(parameters: &mut ZoneParameters<Self>) {
+        parameters.lerp("speed", |wind| &wind.speed, |wind| &mut wind.speed);
+    }
+}
+
+pub fn base() -> Fog {
+    Fog {
+        density: ZoneValue::inherit(0.0),
+        color: ZoneValue::inherit(Vec3::ZERO),
+        enabled: ZoneValue::inherit(false),
+    }
+}
+
+fn fog(density: f32) -> Fog {
+    Fog {
+        density: ZoneValue::set(density),
+        color: ZoneValue::set(Vec3::splat(density)),
+        enabled: ZoneValue::set(true),
+    }
+}
+
+fn world() -> World {
+    let mut world = World::new();
+    install(&mut world);
+    register_zone_override::<Fog>(&mut world);
+    register_zone_override::<Wind>(&mut world);
+    world
+}
+
+fn loaded(profile: ZoneProfile) -> Handle<ZoneProfile> {
+    let handle = Handle::new(AssetId::new());
+    assert!(handle.set_loading());
+    assert!(handle.set_loaded(profile));
+    handle
+}
+
+/// Every zone reaches all eight evaluation points and blends every parameter.
+pub fn crowded_world() -> World {
+    let mut world = world();
+    for index in 0..ZONES {
+        let shape = [ZoneShape3D::Global, ZoneShape3D::Box, ZoneShape3D::Sphere][index % 3];
+        let offset = index as f32 / ZONES as f32;
+        let zone = Zone3D {
+            shape,
+            box_size: Vec3::splat(8.0),
+            sphere_radius: 2.0,
+            priority: (index * 7 % 13) as i32 - 6,
+            blend_distance: 4.0,
+            weight: 0.5 + offset * 0.5,
+            profile: loaded(ZoneProfile::new().with(fog(offset))),
+            ..Zone3D::default()
+        };
+        let entity = world.spawn();
+        world.add_component(entity, zone);
+        world.add_component(
+            entity,
+            GlobalTransform3D {
+                position: Vec3::new(offset * 3.0, -offset, offset * 2.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+    }
+    world
+}
+
+/// The same shape mix, priorities and fully overridden profiles in 2D.
+pub fn crowded_world_2d() -> World {
+    let mut world = world();
+    for index in 0..ZONES {
+        let shape = [ZoneShape2D::Global, ZoneShape2D::Rect, ZoneShape2D::Circle][index % 3];
+        let offset = index as f32 / ZONES as f32;
+        let zone = Zone2D {
+            shape,
+            rect_size: Vec2::splat(8.0),
+            circle_radius: 2.0,
+            priority: (index * 7 % 13) as i32 - 6,
+            blend_distance: 4.0,
+            weight: 0.5 + offset * 0.5,
+            profile: loaded(ZoneProfile::new().with(fog(offset))),
+            ..Zone2D::default()
+        };
+        let entity = world.spawn();
+        world.add_component(entity, zone);
+        world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::new(offset * 3.0, -offset),
+                ..GlobalTransform2D::identity()
+            },
+        );
+    }
+    world
+}
+
+pub fn run(criterion: &mut Criterion<Instructions>) {
+    eprintln!("zone evaluation realtime budget: {REALTIME_BUDGET:?} per evaluation");
+    let mut group = criterion.benchmark_group("zone");
+    let world = crowded_world();
+    criterion_case!(group, "zone.evaluate-256.3d", |bencher| {
+        bencher.iter(|| {
+            for step in 0..8 {
+                let point = Vec3::new(step as f32 * 0.25, 0.5, 0.0);
+                black_box(Zones::evaluate(&world, black_box(point), u32::MAX, base()));
+            }
+        });
+    });
+    let world = crowded_world_2d();
+    criterion_case!(group, "zone.evaluate-256.2d", |bencher| {
+        bencher.iter(|| {
+            for step in 0..8 {
+                let point = Vec2::new(step as f32 * 0.25, 0.5);
+                black_box(Zones::evaluate_2d(
+                    &world,
+                    black_box(point),
+                    u32::MAX,
+                    base(),
+                ));
+            }
+        });
+    });
+}

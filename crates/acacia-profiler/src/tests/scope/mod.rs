@@ -2,15 +2,16 @@ use super::*;
 
 #[test]
 fn begin_end_produces_span() {
-    set_frame_origin(Instant::now());
-    begin("test_span");
-    std::thread::sleep(std::time::Duration::from_micros(100));
-    end();
+    let origin = Instant::now();
+    set_frame_origin(origin);
+    begin_at("test_span", origin + std::time::Duration::from_micros(25));
+    end_at(origin + std::time::Duration::from_micros(125));
 
     let spans = take_spans();
     assert_eq!(spans.len(), 1);
     assert_eq!(spans[0].name, "test_span");
-    assert!(spans[0].duration_us > 0.0);
+    assert_eq!(spans[0].start_us, 25.0);
+    assert_eq!(spans[0].duration_us, 100.0);
     assert_eq!(spans[0].depth, 0);
 }
 

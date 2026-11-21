@@ -5,7 +5,7 @@ use acacia_pkg::dependency::PackageDependency;
 use acacia_pkg::error::PkgError;
 use acacia_pkg::local_overrides::LocalOverrides;
 use acacia_pkg::resolver::{InMemoryProvider, Resolver};
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 use semver::Version;
 
 fn registry_dependency(version: &str) -> PackageDependency {
@@ -14,7 +14,7 @@ fn registry_dependency(version: &str) -> PackageDependency {
     }
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before package resolver benchmarks run");
     let sample_seed = samples.workload_seed("sample-core").unwrap();
@@ -52,5 +52,5 @@ fn benchmark_suite(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

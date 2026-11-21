@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "${ACACIA_CI_RECIPES:?}/common.sh"
+source "$CI_RECIPES/inputs.sh"
+operation=${1:?}; shift
+
+worker_config() {
+    jq '{owner,cluster,namespace,workers,worker_cpus,worker_memory_mib,worker_disk_mib,node_image,cache_endpoint,container_cache_endpoint,gpu_render_nodes,gpu_udmabuf}' <<<"$CI_CONFIG"
+}
+
+validate() {
+    prepared=$(realpath -- "$1")
+    metadata=$(cat "$prepared/ci.json")
+    config
+    [[ $(jq -S .worker_config <<<"$metadata") == $(worker_config | jq -S .) ]] || die "CI worker configuration changed; rebuild the benchmark"
+    input_check "$prepared/input" "$(jq -r .input_sha256 <<<"$metadata")" || die "frozen benchmark input changed"
+    [[ $(jq -S .spec <<<"$metadata") == $(jq -S . "$prepared/input/spec.json") ]] || die "frozen worker specification changed"
+    nodes=$(kube get nodes -o json | jq '[.items[] | {name:.metadata.name,uid:.metadata.uid,capacity:.status.capacity}]')
+    [[ $(jq -S . <<<"$nodes") == $(jq -S .worker_nodes <<<"$metadata") ]] || die "CI worker nodes changed; rebuild the benchmark"
+    current=$(inventory "$prepared/controller" | jq -s .)
+    [[ $(jq -S . <<<"$current") == $(jq -S .controller_files <<<"$metadata") ]] || die "frozen CI controller changed"
+}
+
+live_reservation() {
+    local token=$1
+    exec 5>"$CI_STATE/.benchmark.lock"
+    if flock -n 5; then flock -u 5; die "CI benchmark reservation is no longer held"; fi
+    [[ -f $CI_STATE/benchmark-reservation.json ]] || die "CI benchmark reservation is missing"
+    [[ $(jq -r .token "$CI_STATE/benchmark-reservation.json") == "$token" ]] || die "CI benchmark reservation changed"
+}
+
+foreign_work() {
+    local token=$1 path directory pending
+    for path in "$CI_STATE"/stages/*/stage.json; do
+        [[ $(jq -r .phase "$path") == cleaned ]] || return 0
+    done
+    for path in "$CI_STATE"/runs/*/input/spec.json; do
+        directory=${path%/input/spec.json}
+        [[ ! -f $directory/cleaned.json ]] || continue
+        [[ $(jq -r '.benchmark_reservation // ""' "$path") != "$token" ]] || continue
+        pending=false
+        [[ ! -f $directory/launch.json ]] || pending=$(jq .pending "$directory/launch.json")
+        if [[ $pending == true || -f $directory/submitted.json ]]; then return 0; fi
+    done
+    return 1
+}
+
+case "$operation" in
+    prepare)
+        source_run=${1:?}; destination=$(realpath -m -- "${2:?}")
+        config; run_dir "$source_run"
+        expected=$(jq -r .input_sha256 "$CI_RUN/contract.json")
+        input_check "$CI_RUN/input" "$expected" || die "source run input is invalid"
+        image=$(jq -r .image <<<"$CI_SPEC"); image_check "$image"
+        ratio=${ACACIA_CHECK_RATIO:-$(jq -r 'if .memory_mib == .cpus * 2048 then "1:2" elif .memory_mib == .cpus * 1024 then "1:1" elif .memory_mib == .cpus * 512 then "2:1" else empty end' <<<"$CI_SPEC")}
+        case "$ratio" in
+            1:2) memory_per_cpu=2048 ;;
+            1:1) memory_per_cpu=1024 ;;
+            2:1) memory_per_cpu=512 ;;
+            *) die "invalid resource ratio" ;;
+        esac
+        jq -e --argjson memory "$memory_per_cpu" '.cpus >= 1 and .cpus <= 8 and .memory_mib == .cpus * $memory' <<<"$CI_SPEC" >/dev/null || die "benchmark source allocation differs from the resource ratio"
+        mkdir -p "$destination/controller/.config/just" "$destination/controller/containers"
+        [[ ! -f $destination/ci.json ]] || die "CI benchmark is already prepared"
+        cp -a "$CI_RUN/input" "$destination/input"
+        cp "$CI_RUN/contract.json" "$destination/contract.json"
+        cp -a "$CI_RECIPES" "$destination/controller/.config/just/ci"
+        cp "$CI_RECIPES/../../../containers/engine" "$destination/controller/containers/engine"
+        nodes=$(kube get nodes -o json | jq '[.items[] | {name:.metadata.name,uid:.metadata.uid,capacity:.status.capacity}]')
+        jq -e --arg name "$CI_CLUSTER-control-plane" 'length == 1 and .[0].name == $name' <<<"$nodes" >/dev/null || die "CI benchmark telemetry requires the configured single Kind worker node"
+        engine pull "$image" >&2
+        engine exec "$CI_CLUSTER-control-plane" crictl pull "$image" >&2
+        controller_files=$(inventory "$destination/controller" | jq -s .)
+        jq -n --arg source_run "$source_run" --arg state "$CI_STATE" --arg hash "$expected" --arg ratio "$ratio" \
+            --argjson spec "$CI_SPEC" --argjson workers "$(worker_config)" --argjson nodes "$nodes" --argjson controller "$controller_files" \
+            '{schema:1,source_run:$source_run,ci_state:$state,input_sha256:$hash,resource_ratio:$ratio,spec:$spec,worker_config:$workers,worker_nodes:$nodes,controller_files:$controller}' | atomic "$destination/ci.json"
+        cat "$destination/ci.json"
+        ;;
+    reserve)
+        validate "${1:?}"; token=${2:?}; reason=${3:?}
+        exec 8>"$CI_STATE/.admission.lock"; flock 8
+        if foreign_work "$token"; then jq -n '{available:false,reason:"CI has active workers or a staged workload"}'; exit 0; fi
+        jq -n --arg token "$token" --arg reason "$reason" --argjson workers "$(worker_config)" \
+            '{token:$token,reason:$reason,worker_config:$workers}' | atomic "$CI_STATE/benchmark-reservation.json"
+        jq -n '{available:true}'
+        ;;
+    verify)
+        validate "${1:?}"; token=${2:?}; live_reservation "$token"
+        exec 8>"$CI_STATE/.admission.lock"; flock 8
+        if foreign_work "$token"; then jq -n '{available:false,reason:"foreign CI work overlapped the reservation"}'
+        else jq -n '{available:true}'; fi
+        ;;
+    telemetry)
+        validate "${1:?}"; backend=${2:?}
+        probe='cat /proc/sys/kernel/random/boot_id; nproc --all; cat /proc/loadavg; cat /proc/pressure/cpu; getconf CLK_TCK | sed "s/^/clk_tck /"; head -n 1 /proc/stat; sed "s/^/uptime /" /proc/uptime'
+        image=$(jq -r .spec.image <<<"$metadata")
+        temporary=$(mktemp); trap 'rm -f "$temporary"' EXIT
+        case "$backend" in
+            container) engine run --rm --network none --cpus "$(jq -r .spec.cpus <<<"$metadata")" --memory "$(jq -r .spec.memory_mib <<<"$metadata")m" --entrypoint /bin/sh "$image" -c "$probe" >"$temporary" ;;
+            kubernetes) engine exec "$CI_CLUSTER-control-plane" /bin/sh -c "$probe" >"$temporary" ;;
+            *) die "unknown backend" ;;
+        esac
+        mapfile -t values <"$temporary"
+        pressure=$(awk '/^some / {for(i=1;i<=NF;i++) if($i ~ /^avg10=/) {split($i,a,"="); print a[2]}}' "$temporary")
+        ticks=$(awk '$1 == "cpu" {printf "%.0f\n", $2+$3+$4+$7+$8+$9}' "$temporary")
+        hz=$(awk '$1 == "clk_tck" {print $2}' "$temporary")
+        uptime=$(awk '$1 == "uptime" {print $2}' "$temporary")
+        jq -n --arg boot "${values[0]:?}" --arg cpus "${values[1]:?}" --arg load "${values[2]%% *}" --arg pressure "$pressure" --arg ticks "$ticks" --arg hz "$hz" --arg uptime "$uptime" \
+            '{boot_id:$boot,cpus:($cpus|tonumber),load_1m:($load|tonumber),cpu_pressure_avg10:($pressure|tonumber),busy_ticks:($ticks|tonumber),clk_tck:($hz|tonumber),uptime_seconds:($uptime|tonumber)}'
+        ;;
+    execute)
+        validate "${1:?}"; case_id=${2:?}; token=${3:?}; live_reservation "$token"
+        case "$case_id" in
+            ci.backend.container.cold-worker|ci.backend.container.shared-cache-worker|ci.backend.kubernetes.cold-worker|ci.backend.kubernetes.shared-cache-worker) ;;
+            *) die "unknown CI benchmark case" ;;
+        esac
+        suffix=${case_id#ci.backend.}; backend=${suffix%%.*}; temperature=${suffix#*.}
+        raw=${ACACIA_BENCH_CI_RAW:?}; mkdir -p "$raw"
+        prefix=$(identity bench-cache)
+        active_run=
+        worker_runs='[]'
+        finish() {
+            if [[ -n $active_run ]]; then ci cancel "$active_run" >"$raw/cancel.json" 2>"$raw/cancel.stderr" || true; fi
+        }
+        trap finish EXIT
+        one_worker() {
+            local label=$1 name directory result code=0
+            name=$(identity bench-worker); directory=$CI_STATE/runs/$name
+            mkdir "$directory"; cp -a "$prepared/input" "$directory/input"; mkdir "$directory/results"
+            jq --arg id "$name" --arg parent "$(jq -r .source_run <<<"$metadata")" --arg backend "$backend" --arg prefix "$prefix" \
+                --arg token "$token" --arg ratio "$(jq -r .resource_ratio <<<"$metadata")" \
+                '.id=$id | .parent_run=$parent | .backend=$backend | .cache_prefix=$prefix | .iterations=2 | .benchmark_reservation=$token | .benchmark_resource_ratio=$ratio' \
+                "$directory/input/spec.json" | atomic "$directory/input/spec.pending.json"
+            mv "$directory/input/spec.pending.json" "$directory/input/spec.json"
+            seal_input "$directory/input"
+            active_run=$name
+            if [[ $label == measured ]]; then started=$(now); fi
+            ci resume "$name" >"$raw/$label-resume.json"
+            result=$(ci wait "$name" --timeout "$(jq '.spec.deadline+300' <<<"$metadata")") || code=$?
+            if [[ $label == measured ]]; then ended=$(now); fi
+            printf '%s\n' "$result" | atomic "$raw/$label-result.json"
+            worker_runs=$(jq -c --arg run "$name" --arg contract "$(jq -r .input_sha256 "$directory/contract.json")" --argjson result "$result" '. + [{run:$run,input_sha256:$contract,result:$result}]' <<<"$worker_runs")
+            [[ $(jq -r .terminal <<<"$result") == true ]] || die "CI benchmark wait ended without a terminal result"
+            cache='[]'
+            for file in "$directory"/results/*/sccache.json; do cache=$(jq -c --argjson next "$(cat "$file")" '. + [$next]' <<<"$cache"); done
+            printf '%s\n' "$cache" | atomic "$raw/$label-sccache.json"
+            ci cleanup "$name" >"$raw/$label-cleanup.json"
+            active_run=
+            [[ $code == 0 && $(jq -r .outcome <<<"$result") == passed ]] || die "CI benchmark workload failed"
+        }
+        if [[ $temperature == shared-cache-worker ]]; then one_worker warmup; fi
+        one_worker measured
+        jq -n --argjson start "$started" --argjson end "$ended" --argjson workers "$worker_runs" '{elapsed_nanoseconds:(($end-$start)*1000000000),worker_runs:$workers}'
+        ;;
+    *) die "unknown benchmark operation" ;;
+esac

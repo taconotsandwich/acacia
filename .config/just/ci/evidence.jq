@@ -1,3 +1,10 @@
+def valid_inconclusive_benchmark:
+  . as $metric | .exit_code == 3 and .benchmark_status == "inconclusive" and
+  (.benchmark_token | type == "string" and length > 0) and
+  (.benchmark_advisory | type == "string" and contains("INCONCLUSIVE")) and
+  (.benchmark | .schema == 1 and .tool == "acacia-bench" and .status == "inconclusive" and
+    (.action | IN("run","compare")) and .token == $metric.benchmark_token);
+
 def valid_attempt($spec; $contract; $attempt):
   type == "object" and .schema == 1 and .run == $spec.id and .attempt == $attempt and
   .source == $spec.source and .image == $spec.image and .input_sha256 == $contract and
@@ -5,7 +12,7 @@ def valid_attempt($spec; $contract; $attempt):
   (.metrics | type == "array") and (.outcome | IN("passed","failed","timed-out","cancelled","infrastructure-failed")) and
   (if .outcome == "passed" then
     (.metrics | length) == ($spec.iterations + (if $spec.command == null then 1 else 0 end)) and
-    all(.metrics[]; .command_outcome == "passed" and .exit_code == 0 and .cleanup_forced == false) and
+    all(.metrics[]; .command_outcome == "passed" and (.exit_code == 0 or valid_inconclusive_benchmark) and .cleanup_forced == false) and
     (if $spec.command != null then all(.metrics[]; .command == $spec.command) else
       ($spec.tiers + [$spec.skip_tiers[] | "--skip-tier", .] + [$spec.only[] | "--only", .]) as $selection |
       .metrics[0].command == (["just","plan"] + $selection + ["--json"]) and

@@ -90,7 +90,13 @@ copyleft:
 
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
-    @cargo run --quiet -p acacia-dev-bench -- "$@"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    root="{{justfile_directory()}}"
+    if [[ -f "$root/.config/just/host-profile" ]]; then
+        source "$root/.config/just/host-profile" "$root"
+    fi
+    exec cargo run --quiet -p acacia-bench -- "$@"
 
 # Measure the editor UI's frame cost under scripted input, drawn offscreen; `--project <dir>` measures another project.
 perf *args:

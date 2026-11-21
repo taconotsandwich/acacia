@@ -62,3 +62,6 @@ xorg-x11-server-Xvfb
 xorg-x11-xauth
 xz
 zip
+
+valgrind
+valgrind-devel

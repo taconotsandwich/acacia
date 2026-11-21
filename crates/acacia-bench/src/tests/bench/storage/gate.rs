@@ -1,0 +1,185 @@
+use super::*;
+
+fn set_os(home: &Path, os: &str) {
+    let path = home.join("runs/core.json");
+    let mut run: Run = read(&path).unwrap();
+    run.artifact.fingerprint.insert("os".into(), os.into());
+    write(&path, &run).unwrap();
+}
+
+fn candidate(home: &Path, metric: Metric, os: &str, inconclusive: Option<&str>) {
+    let baseline = Sample {
+        metric,
+        values: vec![100.0; 5],
+        ..measurement()
+    };
+    store_run(home, vec![baseline.clone()]);
+    set_os(home, os);
+    compare_all(
+        home,
+        "core",
+        "source-inputs",
+        "reviewed",
+        Some("Reviewed fixed workload"),
+    )
+    .unwrap();
+    let current = Sample {
+        values: vec![120.0; 5],
+        inconclusive: inconclusive.map(str::to_owned),
+        ..baseline.clone()
+    };
+    store_paired_run(home, vec![current], vec![baseline], "reviewed");
+    set_os(home, os);
+}
+
+#[test]
+fn local_comparisons_fail_every_conclusive_regression() {
+    for os in ["linux", "windows", "macos"] {
+        for metric in [
+            Metric::Instructions,
+            Metric::Bytes,
+            Metric::Count,
+            Metric::Nanoseconds,
+            Metric::GpuNanoseconds,
+        ] {
+            let home = tempfile::tempdir().unwrap();
+            candidate(home.path(), metric, os, None);
+            assert_eq!(
+                compare_run(
+                    home.path(),
+                    "core",
+                    "source-inputs",
+                    "reviewed",
+                    None,
+                    ComparisonGate::All
+                ),
+                Err("benchmark regression".into()),
+                "{os} {metric:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn ci_comparisons_gate_only_linux_instruction_regressions() {
+    for os in ["linux", "windows", "macos"] {
+        for metric in [
+            Metric::Instructions,
+            Metric::Bytes,
+            Metric::Count,
+            Metric::Nanoseconds,
+            Metric::GpuNanoseconds,
+        ] {
+            let home = tempfile::tempdir().unwrap();
+            candidate(home.path(), metric, os, None);
+            let result = compare_run(
+                home.path(),
+                "core",
+                "source-inputs",
+                "reviewed",
+                None,
+                ComparisonGate::LinuxInstructions,
+            );
+            if os == "linux" && metric == Metric::Instructions {
+                assert_eq!(result, Err("benchmark regression".into()));
+            } else {
+                assert_eq!(result, Ok(false), "{os} {metric:?} must be advisory");
+            }
+        }
+    }
+}
+
+#[test]
+fn ci_advisories_do_not_reclassify_noisy_measurements() {
+    for metric in [Metric::Instructions, Metric::Bytes, Metric::Nanoseconds] {
+        let home = tempfile::tempdir().unwrap();
+        candidate(
+            home.path(),
+            metric,
+            "linux",
+            Some("busy qualification host"),
+        );
+        assert_eq!(
+            compare_run(
+                home.path(),
+                "core",
+                "source-inputs",
+                "reviewed",
+                None,
+                ComparisonGate::LinuxInstructions
+            ),
+            Ok(true)
+        );
+    }
+    for metric in [Metric::Instructions, Metric::Nanoseconds] {
+        let home = tempfile::tempdir().unwrap();
+        candidate(home.path(), metric, "linux", None);
+        let path = home.path().join("runs/core.json");
+        let mut run: Run = read(&path).unwrap();
+        run.samples[0].values = vec![100.0, 200.0, 800.0, 1.0, 350.0];
+        write(&path, &run).unwrap();
+        assert_eq!(
+            compare_run(
+                home.path(),
+                "core",
+                "source-inputs",
+                "reviewed",
+                None,
+                ComparisonGate::LinuxInstructions
+            ),
+            Ok(true)
+        );
+    }
+}
+
+#[test]
+fn comparison_gate_parsing_is_explicit_and_rejects_unknown_values() {
+    assert_eq!(ComparisonGate::parse(None), Ok(ComparisonGate::All));
+    assert_eq!(ComparisonGate::parse(Some("all")), Ok(ComparisonGate::All));
+    assert_eq!(
+        ComparisonGate::parse(Some("linux-instructions")),
+        Ok(ComparisonGate::LinuxInstructions)
+    );
+    for value in [
+        "",
+        "ci",
+        "linux",
+        "instructions",
+        "ALL",
+        " linux-instructions",
+    ] {
+        assert!(
+            ComparisonGate::parse(Some(value))
+                .unwrap_err()
+                .contains("unknown ACACIA_BENCH_GATE")
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn shared_ci_worker_entrypoint_exports_the_instruction_gate_to_its_workload() {
+    let input = tempfile::tempdir().unwrap();
+    let runtime = input.path().join("recipes/runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    fs::write(
+        runtime.join("_worker"),
+        "printf '%s' \"$ACACIA_BENCH_GATE\"\n",
+    )
+    .unwrap();
+    let entrypoint =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/ci/worker-runtime");
+    let output = std::process::Command::new("bash")
+        .arg(entrypoint)
+        .arg("_worker")
+        .env("ACACIA_INPUT", input.path())
+        .env("ACACIA_BENCH_GATE", "all")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, b"linux-instructions");
+}

@@ -18,7 +18,7 @@ use acacia_net::replication::{
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::{NetPlugin, NetworkSession, Replicated};
 #[cfg(not(target_arch = "wasm32"))]
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 #[cfg(not(target_arch = "wasm32"))]
 use serde::{Deserialize, Serialize};
 
@@ -90,7 +90,7 @@ fn pump_until(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn bench_dense_delta_replication(c: &mut Criterion) {
+fn bench_dense_delta_replication(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before network benchmarks run");
     let sample_seed = samples.workload_seed("sample-core").unwrap();
@@ -187,7 +187,7 @@ fn bench_dense_delta_replication(c: &mut Criterion) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-criterion_group!(benches, bench_dense_delta_replication);
+acacia_benchmark_support::instruction_group!(benches, bench_dense_delta_replication);
 #[cfg(not(target_arch = "wasm32"))]
 criterion_main!(benches);
 

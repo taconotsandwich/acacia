@@ -474,8 +474,7 @@ fn check_cold_arrival(gpu: &GpuDevice, role: &str) {
         // No test load_key or retained typed handle: runtime prepare owns cold loading.
         // The deadline only catches a load that never arrives: while the whole
         // suite shares one GPU, a frame can take seconds.
-        let start = std::time::Instant::now();
-        let deadline = start + std::time::Duration::from_secs(60);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         let mut frames = 0;
         loop {
             let frame = scene.render();
@@ -491,8 +490,7 @@ fn check_cold_arrival(gpu: &GpuDevice, role: &str) {
             );
         }
         println!(
-            "li33 cold {role} {config}: actual runtime load arrived after {frames} frames in {:.1?} without a test-held typed handle",
-            start.elapsed()
+            "li33 cold {role} {config}: actual runtime load arrived after {frames} frames without a test-held typed handle"
         );
         scene.despawn(entity);
         expect_diffuse(&mut scene, sky, "cold-loaded volume removal returns to sky");

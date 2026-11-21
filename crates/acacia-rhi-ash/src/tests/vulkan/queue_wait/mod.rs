@@ -271,19 +271,14 @@ fn live_a_readback_waits_for_later_work_on_its_buffer() {
         .last_submission
         .store(held.get(), Ordering::Relaxed);
 
-    let (sender, receiver) = mpsc::channel();
-    let (early, bytes) = thread::scope(|scope| {
-        scope.spawn(|| sender.send(read(&device, readback, written)).unwrap());
-        let early = receiver.recv_timeout(Duration::from_millis(300)).is_ok();
-        signal(&device, fence);
-        (early, receiver.recv_timeout(PATIENCE))
-    });
+    let (waited, bytes) =
+        finishes_during_wait(&device, fence, || read(&device, readback, written), || {});
 
     assert!(
-        !early,
-        "a readback copied while a later submission used its buffer"
+        waited,
+        "a readback copied before its submission fence was signaled"
     );
-    assert_eq!(bytes.unwrap(), [7; 16]);
+    assert_eq!(bytes, [7; 16]);
 }
 
 #[test]

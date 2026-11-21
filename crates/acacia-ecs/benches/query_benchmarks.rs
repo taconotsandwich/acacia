@@ -7,7 +7,7 @@ use super::helpers::{
     world_with_positions_and_velocities,
 };
 
-fn bench_query_param(c: &mut Criterion, sample_bias: u32) {
+fn bench_query_param(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     let mut group = c.benchmark_group("query_param");
 
     let mut world = world_with_positions_and_velocities(10_000, sample_bias);
@@ -132,6 +132,6 @@ fn bench_query_param(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-pub(crate) fn run(c: &mut Criterion, sample_bias: u32) {
+pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     bench_query_param(c, sample_bias);
 }

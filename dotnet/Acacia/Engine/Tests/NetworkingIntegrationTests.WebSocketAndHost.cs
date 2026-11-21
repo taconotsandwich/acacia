@@ -18,7 +18,6 @@
 //   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing
 //   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
-using System.Diagnostics;
 using System.Net.WebSockets;
 using Acacia.Engine.Networking;
 using Xunit;
@@ -98,31 +97,9 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public async Task Browser_ManagedWebSocketStopAbandonsHangingCloseWithoutWaiting()
     {
-        using var backend = new ManagedWebSocketNetBackend();
-        using var socket = new HangingCloseWebSocket();
-        var peer = new ClientId(59);
-        backend.AttachPeerForTesting(peer, socket);
-        backend.Disconnect(peer);
-        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-
-        var elapsed = Stopwatch.StartNew();
-        backend.Stop();
-        elapsed.Stop();
-
-        Assert.InRange(elapsed.ElapsedMilliseconds, 0, 200);
-        Assert.True(socket.AbortCalled);
-        Assert.True(backend.IsQuiescedForPlayExit);
-        Assert.True(backend.WaitForPlayExitQuiescence());
-        Assert.Empty(backend.ConnectionsSnapshot());
-        Assert.Equal(0, backend.PendingOutboundSendCount);
-        Assert.Equal(0, backend.PendingOutboundFrameBytes);
-
-        Assert.True(SpinWait.SpinUntil(
-            () => socket.CloseCancellationObserved,
-            TimeSpan.FromSeconds(2)));
-        var events = new FfiNetEvent[4];
-        Assert.Equal(0, backend.DrainEvents(events));
+        await ManagedWebSocketCloseWorkload.StopAsync();
     }
+
 #endif
 
     [Fact]
@@ -164,29 +141,7 @@ public sealed partial class NetworkingIntegrationTests {
     [Fact]
     public async Task ManagedWebSocketBackend_DisconnectOfHangingPeerIsBoundedAndIdempotent()
     {
-        using var backend = new ManagedWebSocketNetBackend();
-        using var socket = new HangingCloseWebSocket();
-        var peer = new ClientId(71);
-        backend.AttachPeerForTesting(peer, socket);
-        var elapsed = Stopwatch.StartNew();
-
-        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => backend.Disconnect(peer))));
-        await socket.CloseEntered.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
-
-        elapsed.Stop();
-        Assert.Equal(1, socket.CloseOutputCallCount);
-        Assert.True(socket.CloseCancellationObserved);
-        Assert.True(socket.AbortCalled);
-        Assert.InRange(
-            elapsed.ElapsedMilliseconds,
-            ManagedWebSocketNetBackend.CloseHandshakeTimeoutMilliseconds / 2,
-            1500);
-        var events = new FfiNetEvent[4];
-        Assert.Equal(1, backend.DrainEvents(events));
-        Assert.Equal((byte)1, events[0].Kind);
-        Assert.Equal((byte)0, events[0].DisconnectReason);
-        Assert.Equal(0, backend.DrainEvents(events));
+        await ManagedWebSocketCloseWorkload.DisconnectAsync();
     }
 
     [Fact]

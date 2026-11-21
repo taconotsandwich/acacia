@@ -4,7 +4,7 @@ use acacia_ecs::{
     Children, GlobalTransform2D, GlobalTransform3D, IncludeInactive, LocalTransform2D,
     LocalTransform3D, Parent, World,
 };
-use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
 use smallvec::smallvec;
 
@@ -79,7 +79,7 @@ fn link_chain(world: &mut World, entities: &[Entity]) {
     }
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&[
         "sample-2d-minimal",
         "sample-3d-minimal",
@@ -124,5 +124,5 @@ fn benchmark_suite(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

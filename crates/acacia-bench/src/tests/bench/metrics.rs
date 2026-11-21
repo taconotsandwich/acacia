@@ -1,0 +1,154 @@
+use super::*;
+
+fn sample(metric: Metric, values: Vec<f64>) -> Sample {
+    Sample {
+        id: "case".into(),
+        metric,
+        values,
+        absolute_limit: None,
+        minimum_limit: None,
+        inconclusive: None,
+    }
+}
+
+#[test]
+fn instruction_and_byte_regressions_use_five_percent() {
+    for metric in [Metric::Instructions, Metric::Bytes] {
+        let baseline = sample(metric, vec![100.0; 5]);
+        assert_eq!(
+            compare(&baseline, &sample(metric, vec![105.0; 5])).unwrap(),
+            Verdict::Pass
+        );
+        assert_eq!(
+            compare(&baseline, &sample(metric, vec![106.0; 5])).unwrap(),
+            Verdict::Regression
+        );
+    }
+}
+
+#[test]
+fn stable_timing_requires_confident_ten_percent_change() {
+    let baseline = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    assert_eq!(
+        compare(&baseline, &sample(Metric::Nanoseconds, vec![109.0; 5])).unwrap(),
+        Verdict::Pass
+    );
+    assert_eq!(
+        compare(&baseline, &sample(Metric::Nanoseconds, vec![112.0; 5])).unwrap(),
+        Verdict::Regression
+    );
+}
+
+#[test]
+fn noisy_timing_is_inconclusive_even_if_it_looks_faster_or_slower() {
+    let baseline = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    for scale in [0.1, 10.0] {
+        let current = sample(
+            Metric::Nanoseconds,
+            vec![
+                10.0 * scale,
+                200.0 * scale,
+                500.0 * scale,
+                1.0 * scale,
+                50.0 * scale,
+            ],
+        );
+        assert!(matches!(
+            compare(&baseline, &current).unwrap(),
+            Verdict::Inconclusive(_)
+        ));
+    }
+}
+
+#[test]
+fn environmental_noise_and_absolute_limits_cannot_pass() {
+    let baseline = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    let mut current = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    current.absolute_limit = Some(90.0);
+    assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
+    current.inconclusive = Some("busy host".into());
+    assert!(matches!(
+        compare(&baseline, &current).unwrap(),
+        Verdict::Inconclusive(_)
+    ));
+}
+
+#[test]
+fn rejects_wrong_units_and_invalid_samples() {
+    let baseline = sample(Metric::Instructions, vec![100.0; 5]);
+    assert!(compare(&baseline, &sample(Metric::Bytes, vec![100.0; 5])).is_err());
+    assert!(compare(&baseline, &sample(Metric::Instructions, vec![f64::NAN])).is_err());
+}
+
+#[test]
+fn absolute_minimums_and_single_counter_violations_are_kept() {
+    let baseline = sample(Metric::Nanoseconds, vec![30.0; 5]);
+    let current = Sample {
+        minimum_limit: Some(20.0),
+        ..sample(Metric::Nanoseconds, vec![19.0; 5])
+    };
+    assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
+    let count = sample(Metric::Count, vec![0.0; 5]);
+    let current = Sample {
+        absolute_limit: Some(0.0),
+        ..sample(Metric::Count, vec![0.0, 0.0, 1.0, 0.0, 0.0])
+    };
+    assert_eq!(compare(&count, &current).unwrap(), Verdict::Regression);
+}
+
+#[test]
+fn time_outliers_cannot_hide_behind_a_mean_below_the_absolute_limit() {
+    let baseline = sample(Metric::Nanoseconds, vec![99.0; 5]);
+    let current = Sample {
+        absolute_limit: Some(100.0),
+        ..sample(Metric::Nanoseconds, vec![99.0, 99.0, 99.0, 99.0, 100.01])
+    };
+    assert!(matches!(
+        compare(&baseline, &current).unwrap(),
+        Verdict::Inconclusive(_)
+    ));
+}
+
+#[test]
+fn correlated_quiet_pairs_use_the_confidence_of_their_actual_changes() {
+    let baseline = sample(Metric::Nanoseconds, vec![98.0, 99.0, 100.0, 101.0, 102.0]);
+    for (factor, verdict) in [(1.09, Verdict::Pass), (1.11, Verdict::Regression)] {
+        let current = sample(
+            Metric::Nanoseconds,
+            baseline
+                .values
+                .iter()
+                .map(|before| before * factor)
+                .collect(),
+        );
+        assert_eq!(compare(&baseline, &current).unwrap(), verdict);
+    }
+    let current = sample(
+        Metric::Nanoseconds,
+        baseline
+            .values
+            .iter()
+            .rev()
+            .map(|before| before * 1.10)
+            .collect(),
+    );
+    assert!(matches!(
+        compare(&baseline, &current).unwrap(),
+        Verdict::Inconclusive(_)
+    ));
+}
+
+#[test]
+fn time_comparison_requires_complete_pairs_and_handles_zero_observations() {
+    let baseline = sample(Metric::Nanoseconds, vec![0.0; 5]);
+    assert_eq!(compare(&baseline, &baseline).unwrap(), Verdict::Pass);
+    assert_eq!(
+        compare(&baseline, &sample(Metric::Nanoseconds, vec![1.0; 5])).unwrap(),
+        Verdict::Regression
+    );
+    let baseline = sample(Metric::GpuNanoseconds, vec![100.0; 5]);
+    assert!(matches!(
+        compare(&baseline, &sample(Metric::GpuNanoseconds, vec![100.0; 6])).unwrap(),
+        Verdict::Inconclusive(_)
+    ));
+}

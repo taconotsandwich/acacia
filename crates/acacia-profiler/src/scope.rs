@@ -31,6 +31,11 @@ pub fn set_frame_origin(origin: Instant) {
 /// Begin a named profiling scope. Returns a depth for validation.
 #[track_caller]
 pub fn begin(name: &str) -> u32 {
+    begin_at(name, Instant::now())
+}
+
+#[track_caller]
+fn begin_at(name: &str, started: Instant) -> u32 {
     #[cfg(feature = "profiler-tracy")]
     let tracy = crate::tracy::begin(name);
     SPAN_STACK.with(|stack| {
@@ -38,7 +43,7 @@ pub fn begin(name: &str) -> u32 {
         let depth = stack.len() as u32;
         stack.push(SpanEntry {
             name: name.to_string(),
-            start: Instant::now(),
+            start: started,
             depth,
             #[cfg(feature = "profiler-tracy")]
             tracy,
@@ -49,6 +54,10 @@ pub fn begin(name: &str) -> u32 {
 
 /// End the most recent profiling scope.
 pub fn end() {
+    end_at(Instant::now());
+}
+
+fn end_at(completed: Instant) {
     SPAN_STACK.with(|stack| {
         let entry = {
             let mut stack = stack.borrow_mut();
@@ -56,7 +65,7 @@ pub fn end() {
         };
 
         if let Some(entry) = entry {
-            let elapsed = entry.start.elapsed();
+            let elapsed = completed.duration_since(entry.start);
             #[cfg(feature = "profiler-tracy")]
             drop(entry.tracy);
             let start_us = FRAME_ORIGIN.with(|f| {

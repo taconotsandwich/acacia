@@ -26,6 +26,14 @@ _worker-attempt:
     readers=()
     interrupted=false
     root=$workspace/source
+    cpu_accounting() {
+        local usage quota period memory boot
+        if [[ ! -r /sys/fs/cgroup/cpu.stat || ! -r /sys/fs/cgroup/cpu.max || ! -r /sys/fs/cgroup/memory.max ]]; then printf 'null\n'; return; fi
+        usage=$(awk '$1 == "usage_usec" {print $2}' /sys/fs/cgroup/cpu.stat) || { printf 'null\n'; return; }
+        if ! read -r quota period </sys/fs/cgroup/cpu.max || ! read -r memory </sys/fs/cgroup/memory.max || ! read -r boot </proc/sys/kernel/random/boot_id; then printf 'null\n'; return; fi
+        jq -n --arg usage "$usage" --arg quota "$quota" --arg period "$period" --arg memory "$memory" --arg boot "$boot" --arg jobs "${CARGO_BUILD_JOBS:-}" \
+            'try {usage_usec:($usage|tonumber),quota_usec:($quota|tonumber),period_usec:($period|tonumber),memory_max_bytes:($memory|tonumber),jobs:($jobs|tonumber),boot_id:$boot} catch null'
+    }
     trap 'interrupted=true; [[ -z $child ]] || kill -TERM -- "-$child" 2>/dev/null || true' TERM INT
     finish() {
         trap - EXIT
@@ -72,9 +80,9 @@ _worker-attempt:
         if ((disk_bytes + metadata_reserve > $(jq -r .disk_mib <<<"$spec") * 1048576)); then outcome=infrastructure-failed; error='"worker exceeded its disk budget"'; fi
         if [[ -f $output_control/exceeded ]] || (( $(du -sb "$directory" | cut -f1) + metadata_reserve > output_limit )); then output_failure; fi
         jq -n --arg input_sha256 "${ACACIA_CONTRACT:?}" --argjson spec "$spec" --arg attempt "$attempt" --arg outcome "$outcome" --argjson started "$started" --argjson finished "$(now)" \
-            --argjson metrics "$metrics" --argjson error "$error" --argjson peak "$peak" --argjson disk "$disk_bytes" --argjson artifacts "$artifacts" \
+            --argjson metrics "$metrics" --argjson error "$error" --argjson peak "$peak" --argjson disk "$disk_bytes" --argjson artifacts "$artifacts" --argjson cpu "$(cpu_accounting)" \
             '{schema: 1, input_sha256:$input_sha256, run: $spec.id, attempt: $attempt, source: $spec.source, image: $spec.image, outcome: $outcome, started: $started, finished: $finished,
-              metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts}' >"$output_control/result.json"
+              metrics: $metrics, error: $error, peak_memory_bytes: $peak, sampled_disk_bytes: $disk, artifacts: $artifacts, cpu_accounting:$cpu}' >"$output_control/result.json"
         if (( $(stat -c %s "$output_control/result.json") > metadata_reserve / 2 )); then
             jq '.metrics=[] | .outcome="infrastructure-failed" | .error="result metadata exceeded its reservation"' "$output_control/result.json" >"$output_control/small.json"
             mv "$output_control/small.json" "$output_control/result.json"
@@ -103,25 +111,39 @@ _worker-attempt:
         git config --global --add safe.directory "$root"
     fi
     cd "$root"
+    read_benchmark_status() {
+        local code=$1 file=$2 token=$3
+        if [[ ! -f $file || -L $file ]] || (( $(stat -c %s "$file") > 4096 )); then printf 'null\n'; return; fi
+        jq -cs --arg token "$token" --argjson code "$code" '
+          if length != 1 then null else .[0] |
+            if .schema == 1 and .tool == "acacia-bench" and .token == $token and
+              (($code == 3 and .status == "inconclusive" and (.action | IN("run","compare"))) or
+               ($code == 0 and .status == "completed" and (.action | IN("run","compare","build","check","list","help"))) or
+               ($code != 0 and $code != 3 and .status == "failed" and (.action | IN("run","compare","build","check","list","help"))))
+            then {schema,tool,action,token,status} else null end end' "$file" 2>/dev/null || printf 'null\n'
+    }
     execute() {
         local output=$1 errors=$2 beginning code reason=null remaining command_outcome forced=false drain_until
+        local benchmark_directory benchmark_token benchmark=null
         shift 2
         beginning=$(now)
         remaining=$((until - SECONDS))
         if $interrupted; then outcome=cancelled; return; fi
         if ((remaining <= 0)); then outcome=timed-out; return; fi
+        benchmark_directory=$(mktemp -d "$output_control/benchmark.XXXXXX")
+        read -r benchmark_token </proc/sys/kernel/random/uuid
         # timeout owns a process group; cancellation and disk limits signal it.
         mkfifo "$output_control/stdout" "$output_control/stderr"
         setsid bash "$CI_RECIPES/worker-runtime" _capture-output "$output" "$output_control" "$log_limit" <"$output_control/stdout" &
         readers=("$!")
         printf '%s\n' "$!" >"$ACACIA_WORKER_CONTROL/group-stdout"
         if [[ $errors == - ]]; then
-            setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>&1 &
+            setsid timeout --kill-after=10 "$remaining" env ACACIA_BENCH_STATUS_FILE="$benchmark_directory/status.json" ACACIA_BENCH_STATUS_TOKEN="$benchmark_token" "$@" >"$output_control/stdout" 2>&1 &
         else
             setsid bash "$CI_RECIPES/worker-runtime" _capture-output "$errors" "$output_control" "$log_limit" <"$output_control/stderr" &
             readers+=("$!")
             printf '%s\n' "$!" >"$ACACIA_WORKER_CONTROL/group-stderr"
-            setsid timeout --kill-after=10 "$remaining" "$@" >"$output_control/stdout" 2>"$output_control/stderr" &
+            setsid timeout --kill-after=10 "$remaining" env ACACIA_BENCH_STATUS_FILE="$benchmark_directory/status.json" ACACIA_BENCH_STATUS_TOKEN="$benchmark_token" "$@" >"$output_control/stdout" 2>"$output_control/stderr" &
         fi
         child=$!
         printf '%s\n' "$child" >"$ACACIA_WORKER_CONTROL/group-command"
@@ -150,11 +172,21 @@ _worker-attempt:
             reason='"cancelled"'
         elif [[ -f $directory/disk-exceeded ]]; then reason='"infrastructure-failed"'
         elif ((SECONDS >= until && (code == 124 || code == 137))); then reason='"timed-out"'; fi
-        if [[ $reason != null ]]; then command_outcome=$(jq -r . <<<"$reason"); elif ((code)); then command_outcome=failed; else command_outcome=passed; fi
+        benchmark=$(read_benchmark_status "$code" "$benchmark_directory/status.json" "$benchmark_token")
+        rm -rf -- "$benchmark_directory"
+        if [[ $reason != null ]]; then command_outcome=$(jq -r . <<<"$reason")
+        elif ((code == 3)) && [[ $(jq -r '.status // ""' <<<"$benchmark") == inconclusive ]]; then
+            command_outcome=passed
+            printf 'ADVISORY: benchmark is INCONCLUSIVE; command execution completed with exit code 3.\n' | capture_output "$directory/benchmark-advisory.log" append
+        elif ((code)); then command_outcome=failed
+        else command_outcome=passed; fi
         # Publish the original command result before draining. The outer
         # watchdog can preserve it if finalization needs forced termination.
         metrics=$(jq -c --argjson command "$(jq -cn --args '$ARGS.positional' -- "$@")" --argjson start "$beginning" --argjson end "$(now)" --argjson code "$code" --argjson reason "$reason" --arg command_outcome "$command_outcome" \
-            '. + [{command:$command,seconds:($end-$start),exit_code:$code,reason:$reason,command_outcome:$command_outcome}]' <<<"$metrics")
+            --argjson benchmark "$benchmark" --arg benchmark_token "$benchmark_token" \
+            '. + [({command:$command,seconds:($end-$start),exit_code:$code,reason:$reason,command_outcome:$command_outcome} +
+              if $benchmark == null then {} else {benchmark_status:$benchmark.status,benchmark:$benchmark,benchmark_token:$benchmark_token} +
+                if $benchmark.status == "inconclusive" then {benchmark_advisory:"benchmark is INCONCLUSIVE; command execution completed"} else {} end end)]' <<<"$metrics")
         printf '%s\n' "$metrics" | atomic "$ACACIA_WORKER_CONTROL/metrics.json"
         stop_group "$child" 1 || forced=true
         drain_until=$((SECONDS+1))

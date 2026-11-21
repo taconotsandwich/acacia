@@ -4,7 +4,7 @@ use acacia_terrain::{
     HeightmapFormat, HoleMask, TileData, TileSampleData, compute_clipmap_state,
     sample_height_bilinear, try_sample_height_with_holes, try_sample_terrain_height_world_xz,
 };
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 use glam::{UVec2, Vec2};
 use std::hint::black_box;
 use std::sync::OnceLock;
@@ -28,7 +28,7 @@ fn build_heightmap(resolution: u32) -> Vec<u8> {
     out
 }
 
-fn bench_sample_height_bilinear(c: &mut Criterion) {
+fn bench_sample_height_bilinear(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let resolution = 1025;
     let heightmap = build_heightmap(resolution);
     criterion_case!(c, "terrain.sample-height-bilinear.1025", |b| {
@@ -45,7 +45,7 @@ fn bench_sample_height_bilinear(c: &mut Criterion) {
     });
 }
 
-fn bench_try_sample_height_with_holes(c: &mut Criterion) {
+fn bench_try_sample_height_with_holes(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let resolution = 1025;
     let heightmap = build_heightmap(resolution);
     let mask = HoleMask::new(resolution);
@@ -65,7 +65,9 @@ fn bench_try_sample_height_with_holes(c: &mut Criterion) {
     });
 }
 
-fn bench_try_sample_terrain_height_world_xz(c: &mut Criterion) {
+fn bench_try_sample_terrain_height_world_xz(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+) {
     let resolution = 513;
     let heightmap = build_heightmap(resolution);
     let mask = HoleMask::new(resolution);
@@ -91,7 +93,7 @@ fn bench_try_sample_terrain_height_world_xz(c: &mut Criterion) {
     });
 }
 
-fn bench_compute_clipmap_state(c: &mut Criterion) {
+fn bench_compute_clipmap_state(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let offset = (sample_seed() % 101) as f32;
     criterion_case!(c, "terrain.compute-clipmap.6-levels", |b| {
         b.iter(|| {
@@ -106,7 +108,7 @@ fn bench_compute_clipmap_state(c: &mut Criterion) {
     });
 }
 
-fn bench_encode_decode_tile(c: &mut Criterion) {
+fn bench_encode_decode_tile(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let resolution = 65;
     let pixels = (resolution * resolution) as usize;
     let mut tile = TileData {
@@ -137,7 +139,7 @@ fn bench_encode_decode_tile(c: &mut Criterion) {
     });
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])
         .expect("sample-3d-minimal sample must be valid before terrain benchmarks run");
     SAMPLE_SEED
@@ -150,5 +152,5 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_encode_decode_tile(c);
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

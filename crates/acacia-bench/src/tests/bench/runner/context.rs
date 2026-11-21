@@ -1,0 +1,187 @@
+use super::*;
+
+fn batch(context: Option<&str>) -> Batch {
+    Batch {
+        samples: vec![
+            sample("core.case", Metric::Instructions, 100.0),
+            sample("core.case", Metric::Bytes, 64.0),
+        ],
+        context: context
+            .map(|value| BTreeMap::from([("gpu-adapter".into(), value.into())]))
+            .unwrap_or_default(),
+    }
+}
+
+fn baseline(context: &str) -> Artifact {
+    Artifact {
+        id: "baseline".into(),
+        provenance: "source".into(),
+        fingerprint: BTreeMap::from([("runtime.target.gpu-adapter".into(), context.into())]),
+        programs: vec![program("target")],
+    }
+}
+
+#[test]
+fn each_declared_secondary_measurement_must_be_present_for_active_cases() {
+    let mut target = target();
+    target
+        .bounds
+        .push(super::super::super::registry::MetricBounds {
+            case: "core.case.storage".into(),
+            metric: Metric::Bytes,
+            minimum: None,
+            maximum: None,
+        });
+    let mut measured = batch(None);
+    measured.samples.pop();
+    assert!(
+        validate(&target, &["core.case"], &measured)
+            .unwrap_err()
+            .contains("bounded measurement")
+    );
+    measured
+        .samples
+        .push(sample("core.case.storage", Metric::Bytes, 64.0));
+    assert!(validate(&target, &["core.case"], &measured).is_ok());
+
+    target.cases.push("inactive.case".into());
+    target
+        .bounds
+        .push(super::super::super::registry::MetricBounds {
+            case: "inactive.case".into(),
+            metric: Metric::Count,
+            minimum: None,
+            maximum: Some(0.0),
+        });
+    assert!(validate(&target, &["core.case"], &measured).is_ok());
+}
+
+#[test]
+fn a_pair_must_use_the_stored_device_and_the_same_actual_device() {
+    let target = target();
+    let baseline = baseline("adapter-a");
+    let mut current = batch(Some("adapter-a"));
+    let mut reference = batch(Some("adapter-a"));
+    qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+    assert!(
+        current
+            .samples
+            .iter()
+            .all(|sample| sample.inconclusive.is_none())
+    );
+
+    reference
+        .context
+        .insert("gpu-adapter".into(), "adapter-b".into());
+    assert!(
+        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference))
+            .unwrap_err()
+            .contains("paired runtime context differs")
+    );
+    current
+        .context
+        .insert("gpu-adapter".into(), "adapter-b".into());
+    assert!(
+        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference))
+            .unwrap_err()
+            .contains("differs from baseline")
+    );
+}
+
+#[test]
+fn missing_device_context_disqualifies_both_sides_and_secondary_metrics() {
+    let target = target();
+    let baseline = baseline("adapter-a");
+    for missing_candidate in [false, true] {
+        let mut current = batch(if missing_candidate {
+            None
+        } else {
+            Some("adapter-a")
+        });
+        let mut reference = batch(if missing_candidate {
+            Some("adapter-a")
+        } else {
+            None
+        });
+        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+        for result in [&current, &reference] {
+            assert!(result.samples.iter().all(|sample| {
+                sample
+                    .inconclusive
+                    .as_deref()
+                    .is_some_and(|reason| reason.contains("runtime context missing"))
+            }));
+        }
+    }
+}
+
+#[test]
+fn missing_context_keeps_an_existing_noise_reason() {
+    let mut current = batch(None);
+    current.samples[0].inconclusive = Some("host busy".into());
+    qualify_context(&target(), Some(&baseline("adapter-a")), &mut current, None).unwrap();
+    assert_eq!(
+        current.samples[0].inconclusive.as_deref(),
+        Some("host busy")
+    );
+    assert!(current.samples[1].inconclusive.is_some());
+}
+
+#[test]
+fn remote_ci_adapter_owns_quietness_while_local_real_time_still_requires_it() {
+    let mut target = target();
+    target.metric = Metric::Nanoseconds;
+    target.quiet = true;
+    assert!(needs_quiet(&target, &["core.case"]));
+    target.runner = "ci-backends".into();
+    assert!(!needs_quiet(&target, &["core.case"]));
+    target.runner = "cargo-example".into();
+    target.metric = Metric::Bytes;
+    target.quiet = false;
+    assert!(!needs_quiet(&target, &["core.case"]));
+}
+
+#[test]
+fn unavailable_batches_include_required_child_units_and_limits() {
+    let mut target = target();
+    target.bounds = vec![
+        super::super::super::registry::MetricBounds {
+            case: "core.case".into(),
+            metric: Metric::Bytes,
+            minimum: None,
+            maximum: Some(64.0),
+        },
+        super::super::super::registry::MetricBounds {
+            case: "core.case.deadline-misses".into(),
+            metric: Metric::Count,
+            minimum: Some(0.0),
+            maximum: Some(0.0),
+        },
+        super::super::super::registry::MetricBounds {
+            case: "inactive.case".into(),
+            metric: Metric::Count,
+            minimum: None,
+            maximum: Some(0.0),
+        },
+    ];
+    let batch = unqualified(&target, &["core.case"], "UNAVAILABLE gpu");
+    validate(&target, &["core.case"], &batch).unwrap();
+    assert_eq!(batch.samples.len(), 3);
+    assert!(batch.samples.iter().all(|sample| {
+        sample.values.is_empty() && sample.inconclusive.as_deref() == Some("UNAVAILABLE gpu")
+    }));
+    let child = batch
+        .samples
+        .iter()
+        .find(|sample| sample.id == "core.case.deadline-misses")
+        .unwrap();
+    assert_eq!(child.metric, Metric::Count);
+    assert_eq!(child.minimum_limit, Some(0.0));
+    assert_eq!(child.absolute_limit, Some(0.0));
+    let bytes = batch
+        .samples
+        .iter()
+        .find(|sample| sample.metric == Metric::Bytes)
+        .unwrap();
+    assert_eq!(bytes.absolute_limit, Some(64.0));
+}

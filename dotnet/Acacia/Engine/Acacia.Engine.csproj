@@ -45,6 +45,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Acacia.Editor" />
     <InternalsVisibleTo Include="Acacia.Engine.Benchmarks" />
+    <InternalsVisibleTo Include="Acacia.Engine.LatencyBenchmarks" />
     <InternalsVisibleTo Include="Acacia.Engine.Tests" />
     <InternalsVisibleTo Include="ScriptTestAssembly" />
   </ItemGroup>

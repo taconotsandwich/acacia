@@ -8,7 +8,10 @@ use criterion::{BatchSize, Criterion};
 
 use super::helpers::{Blob, Health, Position, Team, Velocity};
 
-fn bench_structural_spawning(c: &mut Criterion, sample_bias: u32) {
+fn bench_structural_spawning(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("structural_spawn_10k");
     group.sample_size(20);
 
@@ -71,7 +74,10 @@ fn bench_structural_spawning(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
+fn bench_dynamic_component(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("dynamic_component_10k");
     group.sample_size(20);
     let layout = Layout::from_size_align(32, 8).unwrap();
@@ -235,7 +241,7 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-pub(crate) fn run(c: &mut Criterion, sample_bias: u32) {
+pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     bench_structural_spawning(c, sample_bias);
     bench_dynamic_component(c, sample_bias);
 }

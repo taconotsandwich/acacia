@@ -13,7 +13,7 @@ use acacia_scripting_ffi::systems::{
     ScriptDispatchIndex, script_active_transitions, script_fixed_update, script_late_update,
     script_update,
 };
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 
 const LAYOUT_FINGERPRINT: u64 = 0x4e94_468a_bdc2_fba1;
 
@@ -186,7 +186,10 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
     world
 }
 
-fn bench_native_dispatch_index(c: &mut Criterion, sample_seed: u64) {
+fn bench_native_dispatch_index(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_seed: u64,
+) {
     let mut group = c.benchmark_group("script_dispatch_index_native_stub");
     criterion_parameterized_cases!(
         group,
@@ -203,7 +206,10 @@ fn bench_native_dispatch_index(c: &mut Criterion, sample_seed: u64) {
     group.finish();
 }
 
-fn bench_mixed_native_dispatch(c: &mut Criterion, sample_seed: u64) {
+fn bench_mixed_native_dispatch(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_seed: u64,
+) {
     let mut group = c.benchmark_group("script_dispatch_mixed_product");
     criterion_parameterized_cases!(
         group,
@@ -225,7 +231,7 @@ fn bench_mixed_native_dispatch(c: &mut Criterion, sample_seed: u64) {
     group.finish();
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before scripting benchmarks run");
     let sample_seed = samples.workload_seed("sample-core").unwrap();
@@ -233,5 +239,5 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_mixed_native_dispatch(c, sample_seed);
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

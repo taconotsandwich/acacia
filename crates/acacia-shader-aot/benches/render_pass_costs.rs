@@ -4,10 +4,10 @@ use std::hint::black_box;
 use std::time::Duration;
 
 use acacia_app::App;
-use acacia_benchmark_support::{BenchmarkSamples, criterion_case};
+use acacia_benchmark_support::{BenchmarkSamples, criterion_case, record_measurement};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::GpuProfiler;
-use criterion::{Bencher, Criterion, SamplingMode, criterion_group, criterion_main};
+use criterion::{Bencher, Criterion, SamplingMode, criterion_group};
 
 mod render_pass_scenes;
 
@@ -39,6 +39,7 @@ fn time_passes(
             let passes = scenes::frame_passes(app, gpu);
             let frame = scenes::pass_time(&passes, &selects);
             assert!(frame > 0.0, "the timed passes must run in every frame");
+            record_measurement("gpu-nanoseconds", frame * 1_000.0);
             micros += frame;
         }
         assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
@@ -63,6 +64,7 @@ fn benchmark_suite(c: &mut Criterion) {
         .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
     black_box(samples.workload_seed("sample-3d-minimal").unwrap());
     let gpu = gpu_or_exit();
+    acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
 
     let mut group = c.benchmark_group("render-pass");
     // Criterion plans its frames from the time it is told, and a pass takes
@@ -141,4 +143,13 @@ fn benchmark_suite(c: &mut Criterion) {
 }
 
 criterion_group!(benches, benchmark_suite);
-criterion_main!(benches);
+fn main() {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if let [action, _, destination] = args.as_slice()
+        && action == "prepare"
+    {
+        scenes::prepare(std::path::Path::new(destination));
+        return;
+    }
+    benches();
+}

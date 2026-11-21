@@ -1,0 +1,166 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Metric {
+    #[default]
+    Instructions,
+    Nanoseconds,
+    GpuNanoseconds,
+    Bytes,
+    Count,
+}
+
+impl Metric {
+    pub(super) fn threshold(self) -> f64 {
+        match self {
+            Self::Instructions | Self::Bytes => 0.05,
+            Self::Count => 0.0,
+            _ => 0.10,
+        }
+    }
+    fn time(self) -> bool {
+        matches!(self, Self::Nanoseconds | Self::GpuNanoseconds)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(super) struct Sample {
+    pub id: String,
+    pub metric: Metric,
+    pub values: Vec<f64>,
+    pub absolute_limit: Option<f64>,
+    pub minimum_limit: Option<f64>,
+    pub inconclusive: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) enum Verdict {
+    Pass,
+    Regression,
+    Inconclusive(String),
+}
+
+pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, String> {
+    if baseline.id != current.id || baseline.metric != current.metric {
+        return Err("measurement identity or unit differs from baseline".into());
+    }
+    for sample in [baseline, current] {
+        if let Some(reason) = &sample.inconclusive {
+            return Ok(Verdict::Inconclusive(reason.clone()));
+        }
+        if sample.values.is_empty() || sample.values.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err(format!(
+                "{}: empty, negative or nonfinite samples",
+                sample.id
+            ));
+        }
+    }
+    let threshold = current.metric.threshold();
+    if current.metric.time() {
+        if baseline.values.len() < 5 || current.values.len() < 5 {
+            return Ok(Verdict::Inconclusive(
+                "need at least five independent repeats".into(),
+            ));
+        }
+        if baseline.values.len() != current.values.len() {
+            return Ok(Verdict::Inconclusive(
+                "time comparisons require the same number of paired repeats".into(),
+            ));
+        }
+        let (before, before_error) = confidence(&baseline.values);
+        let (after, after_error) = confidence(&current.values);
+        if before_error > before * 0.05 || after_error > after * 0.05 {
+            return Ok(Verdict::Inconclusive(
+                "95% confidence half-width exceeds 5%".into(),
+            ));
+        }
+        if let Some(limit) = current.absolute_limit {
+            if after - after_error > limit {
+                return Ok(Verdict::Regression);
+            }
+            if after + after_error > limit || current.values.iter().any(|value| *value > limit) {
+                return Ok(Verdict::Inconclusive(
+                    "absolute limit lies inside confidence interval".into(),
+                ));
+            }
+        }
+        if let Some(minimum) = current.minimum_limit {
+            if after + after_error < minimum {
+                return Ok(Verdict::Regression);
+            }
+            if after - after_error < minimum || current.values.iter().any(|value| *value < minimum)
+            {
+                return Ok(Verdict::Inconclusive(
+                    "minimum limit lies inside confidence interval".into(),
+                ));
+            }
+        }
+        let paired_changes = baseline
+            .values
+            .iter()
+            .zip(&current.values)
+            .map(|(before, after)| after - before * (1.0 + threshold))
+            .collect::<Vec<_>>();
+        let (change, error) = confidence(&paired_changes);
+        if change - error > 0.0 {
+            Ok(Verdict::Regression)
+        } else if change + error <= 0.0 {
+            Ok(Verdict::Pass)
+        } else {
+            Ok(Verdict::Inconclusive(format!(
+                "paired confidence overlaps regression boundary {}",
+                before * (1.0 + threshold)
+            )))
+        }
+    } else {
+        let before = median(&baseline.values);
+        let after = median(&current.values);
+        if current.metric == Metric::Instructions {
+            for sample in [baseline, current] {
+                let mid = median(&sample.values);
+                if sample.values.iter().any(|v| (*v - mid).abs() > mid * 0.01) {
+                    return Ok(Verdict::Inconclusive(
+                        "instruction variation exceeds 1%".into(),
+                    ));
+                }
+            }
+        }
+        Ok(
+            if current
+                .absolute_limit
+                .is_some_and(|limit| current.values.iter().any(|value| *value > limit))
+                || current
+                    .minimum_limit
+                    .is_some_and(|limit| current.values.iter().any(|value| *value < limit))
+                || after > before * (1.0 + threshold)
+            {
+                Verdict::Regression
+            } else {
+                Verdict::Pass
+            },
+        )
+    }
+}
+
+fn median(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    sorted[sorted.len() / 2]
+}
+
+fn confidence(values: &[f64]) -> (f64, f64) {
+    let count = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / count;
+    let variance = values
+        .iter()
+        .map(|value| (value - mean).powi(2))
+        .sum::<f64>()
+        / (count - 1.0);
+    // Conservative Student-t bound for every supported repeat count (>=5).
+    (mean, 2.776 * (variance / count).sqrt())
+}
+
+#[cfg(test)]
+#[path = "../tests/bench/metrics.rs"]
+mod tests;

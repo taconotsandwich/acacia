@@ -115,7 +115,7 @@ members = [
     "crates/acacia-dev-formal",
     "crates/acacia-dev-catalog",
     "crates/acacia-dev-fixtures",
-    "crates/acacia-dev-bench",
+    "crates/acacia-bench",
     "crates/acacia-dev-docs",
     "crates/acacia-dev-probe",
     "crates/acacia-ltc-table",

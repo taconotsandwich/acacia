@@ -20,6 +20,13 @@ _available name cpus memory:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     if [[ -f $CI_STATE/draining.json ]]; then echo false; exit 0; fi
+    name_check "$1"
+    exec 5>"$CI_STATE/.benchmark.lock"
+    if ! flock -n 5; then
+        reservation=$(jq -r '.token // ""' "$CI_STATE/benchmark-reservation.json" 2>/dev/null) || reservation=
+        run_token=$(jq -r '.benchmark_reservation // ""' "$CI_STATE/runs/$1/input/spec.json" 2>/dev/null) || run_token=
+        if [[ -z $reservation || $reservation != "$run_token" ]]; then echo false; exit 0; fi
+    fi
     cpu=0; memory=0; count=0
     reserved_tests=()
     for path in "$CI_STATE"/stages/*/stage.json; do
@@ -54,6 +61,7 @@ _job run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
+    mkdir -p "$CI_STATE/bench"
     # The worker's bootstrap execs into just, which reaps only its own children. A shared
     # process namespace makes the pod's pause process PID 1, so orphans that exit are reaped
     # as --init reaps them in the container backend; their zombies would otherwise keep a
@@ -65,6 +73,7 @@ _job run:
       {cpu:($s.cpus|tostring),memory:"\($s.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
       ([{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
         {name:"workspace",mountPath:"/workspace"},{name:"home",mountPath:"/root"},
+        {name:"bench",mountPath:"/root/.local/state/acacia/bench"},
         {name:"runtime",mountPath:"/run"},{name:"tmp",mountPath:"/tmp"},{name:"vartmp",mountPath:"/var/tmp"},
         {name:"output",mountPath:"/output"}] + ($caches|to_entries|map({name:.key,mountPath:.value}))) as $mounts |
       ($resources + (if (($c.gpu_render_nodes // []) | length) > 0 or $c.gpu_udmabuf == true then {($gpu):"1"} else {} end)) as $worker_resources |
@@ -77,12 +86,13 @@ _job run:
         containers:[{name:"worker",image:$s.image,imagePullPolicy:"IfNotPresent",workingDir:"/input",volumeMounts:$mounts,
           command:["bash","/input/bootstrap","bash","/input/recipes/worker-runtime","_worker"],
           resources:{requests:$worker_resources,limits:$worker_resources},securityContext:$security,
-          env:(({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output"} + (if $s.tiers == ["ui"] then {} else {RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
+          env:(({ACACIA_CONTRACT:$contract,ACACIA_OUTPUT:"/output",ACACIA_BENCH_HOME:"/root/.local/state/acacia/bench"} + (if $s.benchmark_resource_ratio then {ACACIA_CHECK_RATIO:$s.benchmark_resource_ratio} else {} end) + (if $s.tiers == ["ui"] then {} else {RUSTC_WRAPPER:"sccache",SCCACHE_IDLE_TIMEOUT:"0",SCCACHE_REDIS_ENDPOINT:$c.cache_endpoint,
             SCCACHE_REDIS_KEY_PREFIX:$s.cache_prefix,SCCACHE_REDIS_EXPIRATION:$ttl,CARGO_INCREMENTAL:"0",CARGO_PROFILE_DEV_DEBUG:"0",CARGO_BUILD_JOBS:($s.cpus|tostring),
             RUST_TEST_THREADS:($s.cpus|tostring),NEXTEST_TEST_THREADS:($s.cpus|tostring)} end)) | to_entries | map({name:.key,value:.value})) +
             [{name:"ACACIA_ATTEMPT",valueFrom:{fieldRef:{fieldPath:"metadata.uid"}}}]}],
         volumes:(["input","results"]|map({name:.,hostPath:{path:"/acacia-ci/runs/\($s.id)/\(.)",type:"Directory"}})) +
           ($caches|to_entries|map({name:.key,hostPath:{path:"/acacia-ci/caches/\(.key)",type:"Directory"}})) +
+          [{name:"bench",hostPath:{path:"/acacia-ci/bench",type:"Directory"}}] +
           (["workspace","home","runtime","tmp","vartmp"]|map({name:.,emptyDir:{sizeLimit:"\($s.disk_mib)Mi"}})) +
           [{name:"output",emptyDir:{medium:"Memory",sizeLimit:"\($s.output_mib // 64)Mi"}}]}}}}'
 
@@ -91,6 +101,7 @@ _container run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
+    mkdir -p "$CI_STATE/bench"
     cpus=$(jq -r .cpus <<<"$CI_SPEC")
     devices=()
     [[ ! -d /dev/dri ]] || devices+=(--device /dev/dri --annotation run.oci.keep_original_groups=1)
@@ -107,6 +118,9 @@ _container run:
             --env "CARGO_BUILD_JOBS=$cpus" --env "RUST_TEST_THREADS=$cpus" --env "NEXTEST_TEST_THREADS=$cpus"
         )
     fi
+    if jq -e '.benchmark_resource_ratio != null' <<<"$CI_SPEC" >/dev/null; then
+        build_env+=(--env "ACACIA_CHECK_RATIO=$(jq -r .benchmark_resource_ratio <<<"$CI_SPEC")")
+    fi
     # timeout kills the worker a minute past the deadline, and the container
     # ends with it. just runs shebang recipes from XDG_RUNTIME_DIR under /run,
     # which docker would mount noexec. Podman's default 2048 pids count threads,
@@ -115,6 +129,7 @@ _container run:
         --cpus "$cpus" --memory "$(jq -r .memory_mib <<<"$CI_SPEC")m" \
         --read-only --security-opt no-new-privileges --security-opt label=disable "${devices[@]}" --volume /root --volume /tmp --volume /var/tmp --volume /workspace --tmpfs /run:rw,nosuid,nodev,exec \
         --tmpfs "/output:size=$(jq -r '.output_mib // 64' <<<"$CI_SPEC")m" --env ACACIA_OUTPUT=/output \
+        --volume "$CI_STATE/bench:/root/.local/state/acacia/bench" --env ACACIA_BENCH_HOME=/root/.local/state/acacia/bench \
         --volume "$CI_RUN/input:/input:ro" --volume "$CI_RUN/results:/results" "${caches[@]}" --env "ACACIA_ATTEMPT=$(jq -r .execution_attempt "$CI_RUN/launch.json")" --env "ACACIA_CONTRACT=$(jq -r .input_sha256 "$CI_RUN/contract.json")" \
         "${build_env[@]}" --workdir /input "$(jq -r .image <<<"$CI_SPEC")" \
         timeout --signal=KILL "$(jq '.deadline+60' <<<"$CI_SPEC")" bash /input/bootstrap bash /input/recipes/worker-runtime _worker

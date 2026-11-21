@@ -1,112 +1,117 @@
 schema_version = 1
-capabilities = ["gpu"]
-
-[[manual_experiments]]
-package = "acacia-loader"
-bench = "eviction"
-rationale = "acacia-loader eviction is a manual Criterion experiment comparing LRU timings across fixed pool sizes with construction and teardown boundaries specific to each operation; it does not use the canonical sample workload."
-
-[[manual_experiments]]
-package = "acacia-loader"
-bench = "eviction_allocations"
-rationale = "acacia-loader eviction_allocations is a manual allocation experiment reporting JSON measurements from an instrumented allocator separately from eviction timings; it does not use the canonical sample workload."
+capabilities = [
+    "gpu",
+    "audio-output-device",
+    "chrome-for-testing",
+    "macos",
+    "process-metrics",
+    "linux-network-isolation",
+    "ci-workers",
+    "ios-simulator",
+    "android-emulator",
+    "engine-build-source",
+    "unix",
+    "linux",
+    "windows",
+    "pulseaudio-fixture",
+    "pipewire-fixture",
+]
 
 [[targets]]
 id = "ecs-core"
 owner = "core"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-ecs"
 bench = "ecs_bench"
 samples = ["sample-core"]
 cases = [
-  "ecs.iterate-10k-position-velocity",
-  "ecs.change-readers.0",
-  "ecs.change-readers.32",
-  "ecs.change-readers.1024",
-  "ecs.change-readers.16384",
-  "ecs.mutable-rows.1000",
-  "ecs.mutable-rows.10000",
-  "ecs.mutable-rows.100000",
-  "ecs.high-water-churn.100",
-  "ecs.high-water-churn.1000",
-  "ecs.high-water-churn.10000",
-  "ecs.unrelated-change-scan.0",
-  "ecs.unrelated-change-scan.100000",
-  "ecs.unrelated-change-scan.1000000",
-  "ecs.structural-spawn.one-transition-bundle",
-  "ecs.structural-spawn.sequential-components",
-  "ecs.dynamic-component.insert-10k",
-  "ecs.dynamic-component.read-10k",
-  "ecs.dynamic-component.despawn-10k",
-  "ecs.dynamic-component.snapshot-10k",
-  "ecs.query-param.iter-10k",
-  "ecs.query-param.iter-mut-10k",
-  "ecs.query-param.par-each-10k",
-  "ecs.query-param.par-each-mut-10k",
-  "ecs.query-param.build-64-tables",
-  "ecs.query-param.iter-64-tables",
-  "ecs.query-param.iter-active-10k",
-  "ecs.query-param.iter-active-sparse-10k",
+    "ecs.iterate-10k-position-velocity",
+    "ecs.change-readers.0",
+    "ecs.change-readers.32",
+    "ecs.change-readers.1024",
+    "ecs.change-readers.16384",
+    "ecs.mutable-rows.1000",
+    "ecs.mutable-rows.10000",
+    "ecs.mutable-rows.100000",
+    "ecs.high-water-churn.100",
+    "ecs.high-water-churn.1000",
+    "ecs.high-water-churn.10000",
+    "ecs.unrelated-change-scan.0",
+    "ecs.unrelated-change-scan.100000",
+    "ecs.unrelated-change-scan.1000000",
+    "ecs.structural-spawn.one-transition-bundle",
+    "ecs.structural-spawn.sequential-components",
+    "ecs.dynamic-component.insert-10k",
+    "ecs.dynamic-component.read-10k",
+    "ecs.dynamic-component.despawn-10k",
+    "ecs.dynamic-component.snapshot-10k",
+    "ecs.query-param.iter-10k",
+    "ecs.query-param.iter-mut-10k",
+    "ecs.query-param.par-each-10k",
+    "ecs.query-param.par-each-mut-10k",
+    "ecs.query-param.build-64-tables",
+    "ecs.query-param.iter-64-tables",
+    "ecs.query-param.iter-active-10k",
+    "ecs.query-param.iter-active-sparse-10k",
 ]
 
 [[targets]]
 id = "ecs-schedule"
 owner = "core"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-ecs"
 bench = "schedule_bench"
 features = ["parallel"]
 samples = ["sample-core"]
 cases = [
-  "ecs.phase-executor.declared.1",
-  "ecs.phase-executor.declared.4",
-  "ecs.phase-executor.declared.16",
-  "ecs.phase-executor.schedule-thread.1",
-  "ecs.phase-executor.schedule-thread.4",
-  "ecs.phase-executor.schedule-thread.16",
-  "ecs.phase-executor.serialized.1",
-  "ecs.phase-executor.serialized.4",
-  "ecs.phase-executor.serialized.16",
-  "ecs.phase-executor.barriers.1",
-  "ecs.phase-executor.barriers.4",
-  "ecs.phase-executor.barriers.16",
-  "ecs.phase-executor.exclusive-only.16",
+    "ecs.phase-executor.declared.1",
+    "ecs.phase-executor.declared.4",
+    "ecs.phase-executor.declared.16",
+    "ecs.phase-executor.schedule-thread.1",
+    "ecs.phase-executor.schedule-thread.4",
+    "ecs.phase-executor.schedule-thread.16",
+    "ecs.phase-executor.serialized.1",
+    "ecs.phase-executor.serialized.4",
+    "ecs.phase-executor.serialized.16",
+    "ecs.phase-executor.barriers.1",
+    "ecs.phase-executor.barriers.4",
+    "ecs.phase-executor.barriers.16",
+    "ecs.phase-executor.exclusive-only.16",
 ]
 
 [[targets]]
 id = "transform-scale"
 owner = "core"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-ecs"
 bench = "transform_scale"
 features = ["dimension-2d", "dimension-3d"]
 samples = ["sample-2d-minimal", "sample-3d-minimal"]
-cases = [
-  "transform.deep-chain-8192.2d",
-  "transform.deep-chain-8192.3d",
-]
+cases = ["transform.deep-chain-8192.2d", "transform.deep-chain-8192.3d"]
 
 [[targets]]
 id = "navigation-hot-paths"
 owner = "core"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-navigation-core"
 bench = "navigation_hot_paths"
 samples = ["sample-3d-minimal"]
 cases = [
-  "navigation.rvo-step.100-agents",
-  "navigation.rvo-step.1000-agents",
-  "navigation.pathfind.1000-polygons",
-  "navigation.bake.10000-triangles",
-  "navigation.recarve.100-obstacles",
-  "navigation.full-bake.with-obstacle",
-  "navigation.rebake.full",
-  "navigation.rebake.incremental",
-  "navigation.tiled-pathfind.10x10-grid",
+    "navigation.rvo-step.100-agents",
+    "navigation.rvo-step.1000-agents",
+    "navigation.pathfind.1000-polygons",
+    "navigation.bake.10000-triangles",
+    "navigation.recarve.100-obstacles",
+    "navigation.full-bake.with-obstacle",
+    "navigation.rebake.full",
+    "navigation.rebake.incremental",
+    "navigation.tiled-pathfind.10x10-grid",
 ]
 
 [[targets]]
 id = "gpu-hot-paths"
+case_metrics = {"gpu.frame-small-writes.32" = "count", "gpu.frame-batched-writes.32" = "count", "gpu.buffer-workload.unpooled" = "count", "gpu.buffer-workload.pooled" = "count"}
+metric = "gpu-nanoseconds"
 owner = "core"
 runner = "cargo-criterion"
 package = "acacia-gpu"
@@ -114,16 +119,24 @@ bench = "gpu_hot_paths"
 samples = ["sample-3d-minimal"]
 capabilities = ["gpu"]
 cases = [
-  "gpu.render-clear-loop",
-  "gpu.ordered-transfer-loop",
-  "gpu.frame-small-writes.32",
-  "gpu.frame-batched-writes.32",
-  "gpu.buffer-workload.unpooled",
-  "gpu.buffer-workload.pooled",
+    "gpu.render-clear-loop",
+    "gpu.ordered-transfer-loop",
+    "gpu.frame-small-writes.32",
+    "gpu.frame-batched-writes.32",
+    "gpu.buffer-workload.unpooled",
+    "gpu.buffer-workload.pooled",
+]
+bounds = [
+    { "case" = "gpu.frame-small-writes.32", "metric" = "bytes" },
+    { "case" = "gpu.frame-batched-writes.32", "metric" = "bytes" },
+    { "case" = "gpu.buffer-workload.unpooled", "metric" = "bytes" },
+    { "case" = "gpu.buffer-workload.pooled", "metric" = "bytes" },
 ]
 
 [[targets]]
 id = "render-pass-costs"
+prepare = true
+metric = "gpu-nanoseconds"
 owner = "core"
 runner = "cargo-criterion"
 package = "acacia-shader-aot"
@@ -132,36 +145,36 @@ features = ["gpu-timings"]
 samples = ["sample-3d-minimal"]
 capabilities = ["gpu"]
 cases = [
-  "render-pass.directional-pcss.cascade-maps",
-  "render-pass.directional-pcss.lighting",
-  "render-pass.directional-pcss.lighting-unshadowed",
-  "render-pass.contact-shadows.compute",
-  "render-pass.rect-lights.deferred",
-  "render-pass.rect-lights.deferred-baseline",
-  "render-pass.rect-lights.forward",
-  "render-pass.rect-lights.forward-baseline",
-  "render-pass.subsurface.gather",
-  "render-pass.subsurface.lighting",
-  "render-pass.subsurface.lighting-baseline",
+    "render-pass.directional-pcss.cascade-maps",
+    "render-pass.directional-pcss.lighting",
+    "render-pass.directional-pcss.lighting-unshadowed",
+    "render-pass.contact-shadows.compute",
+    "render-pass.rect-lights.deferred",
+    "render-pass.rect-lights.deferred-baseline",
+    "render-pass.rect-lights.forward",
+    "render-pass.rect-lights.forward-baseline",
+    "render-pass.subsurface.gather",
+    "render-pass.subsurface.lighting",
+    "render-pass.subsurface.lighting-baseline",
 ]
 
 [[targets]]
 id = "render3d-frame-preparation"
 owner = "core"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-render3d"
 bench = "frame_preparation"
 samples = ["sample-3d-minimal"]
 cases = [
-  "render3d.skinning.static-inputs.16384",
-  "render3d.skinning.input-update.16384",
-  "render3d.morph.aggregate-update.16384",
+    "render3d.skinning.static-inputs.16384",
+    "render3d.skinning.input-update.16384",
+    "render3d.morph.aggregate-update.16384",
 ]
 
 [[targets]]
 id = "package-resolver"
 owner = "core"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-pkg"
 bench = "resolver_cycles"
 samples = ["sample-core"]
@@ -170,7 +183,7 @@ cases = ["package-resolver.cycle-detection"]
 [[targets]]
 id = "network-replication"
 owner = "network"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-net"
 bench = "replication_sparse"
 samples = ["sample-core"]
@@ -179,7 +192,7 @@ cases = ["network.replication-sparse.16k-entities-32-changed"]
 [[targets]]
 id = "network-replication-delta"
 owner = "network"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-net"
 bench = "replication_delta_dense"
 samples = ["sample-core"]
@@ -188,7 +201,7 @@ cases = ["network.replication-delta-encode.16k-dense"]
 [[targets]]
 id = "network-authority-validation"
 owner = "network"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-net"
 bench = "authority_validation"
 samples = ["sample-core"]
@@ -197,155 +210,324 @@ cases = ["network.authority-validation.16k-owned"]
 [[targets]]
 id = "network-replay-cache"
 owner = "network"
-runner = "dotnet-bdn"
+runner = "dotnet-callgrind"
 project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
 filter = "*JoinTicketReplayCacheBenchmarks*"
 samples = ["sample-core"]
-cases = [
-  "network.replay-cache.fill",
-  "network.replay-cache.replacement",
-]
+cases = ["network.replay-cache.fill", "network.replay-cache.replacement"]
 
 [[targets]]
 id = "scripting-cs-managed"
 owner = "scripting-cs"
-runner = "dotnet-bdn"
+runner = "dotnet-callgrind"
 project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
 filter = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*|*UiCommandEncodingBenchmarks*"
 samples = ["sample-core"]
 cases = [
-  "scripting-cs.profiler.disabled-guard",
-  "scripting-cs.profiler.record-and-capture",
-  "scripting-cs.transform-cache.queue-and-read",
-  "scripting-cs.transform-phase.coalesce-4096",
-  "scripting-cs.dispatch-update.1024",
-  "scripting-cs.dispatch-update.8192",
-  "scripting-cs.ui-command.number",
-  "scripting-cs.ui-command.text",
-  "scripting-cs.ui-command.style",
-  "scripting-cs.ui-command.bindings16",
-  "scripting-cs.ui-command.collection100",
+    "scripting-cs.profiler.disabled-guard",
+    "scripting-cs.profiler.record-and-capture",
+    "scripting-cs.transform-cache.queue-and-read",
+    "scripting-cs.transform-phase.coalesce-4096",
+    "scripting-cs.dispatch-update.1024",
+    "scripting-cs.dispatch-update.8192",
+    "scripting-cs.ui-command.number",
+    "scripting-cs.ui-command.text",
+    "scripting-cs.ui-command.style",
+    "scripting-cs.ui-command.bindings16",
+    "scripting-cs.ui-command.collection100",
 ]
 
 [[targets]]
 id = "scripting-rs-command-queue"
 owner = "scripting-rs"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-scripting-core"
 bench = "script_command_queue"
 features = ["managed", "dimension-2d", "dimension-3d"]
 samples = ["sample-core"]
 cases = [
-  "scripting-rs.command-queue.transform-1024",
-  "scripting-rs.marker.direct-scalar.32",
-  "scripting-rs.marker.world-insert-batch.32",
-  "scripting-rs.marker.commands-scalar.32",
-  "scripting-rs.marker.commands-batch.32",
-  "scripting-rs.marker.direct-scalar.256",
-  "scripting-rs.marker.world-insert-batch.256",
-  "scripting-rs.marker.commands-scalar.256",
-  "scripting-rs.marker.commands-batch.256",
-  "scripting-rs.marker.direct-scalar.1024",
-  "scripting-rs.marker.world-insert-batch.1024",
-  "scripting-rs.marker.commands-scalar.1024",
-  "scripting-rs.marker.commands-batch.1024",
-  "scripting-rs.managed.empty-fields.32",
-  "scripting-rs.managed.fixed-16.32",
-  "scripting-rs.managed.two-fixed-16.32",
-  "scripting-rs.managed.empty-fields.256",
-  "scripting-rs.managed.fixed-16.256",
-  "scripting-rs.managed.two-fixed-16.256",
-  "scripting-rs.managed.empty-fields.1024",
-  "scripting-rs.managed.fixed-16.1024",
-  "scripting-rs.managed.two-fixed-16.1024",
+    "scripting-rs.command-queue.transform-1024",
+    "scripting-rs.marker.direct-scalar.32",
+    "scripting-rs.marker.world-insert-batch.32",
+    "scripting-rs.marker.commands-scalar.32",
+    "scripting-rs.marker.commands-batch.32",
+    "scripting-rs.marker.direct-scalar.256",
+    "scripting-rs.marker.world-insert-batch.256",
+    "scripting-rs.marker.commands-scalar.256",
+    "scripting-rs.marker.commands-batch.256",
+    "scripting-rs.marker.direct-scalar.1024",
+    "scripting-rs.marker.world-insert-batch.1024",
+    "scripting-rs.marker.commands-scalar.1024",
+    "scripting-rs.marker.commands-batch.1024",
+    "scripting-rs.managed.empty-fields.32",
+    "scripting-rs.managed.fixed-16.32",
+    "scripting-rs.managed.two-fixed-16.32",
+    "scripting-rs.managed.empty-fields.256",
+    "scripting-rs.managed.fixed-16.256",
+    "scripting-rs.managed.two-fixed-16.256",
+    "scripting-rs.managed.empty-fields.1024",
+    "scripting-rs.managed.fixed-16.1024",
+    "scripting-rs.managed.two-fixed-16.1024",
+]
+bounds = [
+    { "case" = "scripting-rs.marker.direct-scalar.32", "metric" = "count" },
+    { "case" = "scripting-rs.marker.direct-scalar.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.world-insert-batch.32", "metric" = "count" },
+    { "case" = "scripting-rs.marker.world-insert-batch.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.commands-scalar.32", "metric" = "count" },
+    { "case" = "scripting-rs.marker.commands-scalar.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.commands-batch.32", "metric" = "count" },
+    { "case" = "scripting-rs.marker.commands-batch.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.direct-scalar.256", "metric" = "count" },
+    { "case" = "scripting-rs.marker.direct-scalar.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.world-insert-batch.256", "metric" = "count" },
+    { "case" = "scripting-rs.marker.world-insert-batch.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.commands-scalar.256", "metric" = "count" },
+    { "case" = "scripting-rs.marker.commands-scalar.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.commands-batch.256", "metric" = "count" },
+    { "case" = "scripting-rs.marker.commands-batch.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.direct-scalar.1024", "metric" = "count" },
+    { "case" = "scripting-rs.marker.direct-scalar.1024", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.world-insert-batch.1024", "metric" = "count" },
+    { "case" = "scripting-rs.marker.world-insert-batch.1024", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.commands-scalar.1024", "metric" = "count" },
+    { "case" = "scripting-rs.marker.commands-scalar.1024", "metric" = "bytes" },
+    { "case" = "scripting-rs.marker.commands-batch.1024", "metric" = "count" },
+    { "case" = "scripting-rs.marker.commands-batch.1024", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.empty-fields.32", "metric" = "count" },
+    { "case" = "scripting-rs.managed.empty-fields.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.fixed-16.32", "metric" = "count" },
+    { "case" = "scripting-rs.managed.fixed-16.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.two-fixed-16.32", "metric" = "count" },
+    { "case" = "scripting-rs.managed.two-fixed-16.32", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.empty-fields.256", "metric" = "count" },
+    { "case" = "scripting-rs.managed.empty-fields.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.fixed-16.256", "metric" = "count" },
+    { "case" = "scripting-rs.managed.fixed-16.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.two-fixed-16.256", "metric" = "count" },
+    { "case" = "scripting-rs.managed.two-fixed-16.256", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.empty-fields.1024", "metric" = "count" },
+    { "case" = "scripting-rs.managed.empty-fields.1024", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.fixed-16.1024", "metric" = "count" },
+    { "case" = "scripting-rs.managed.fixed-16.1024", "metric" = "bytes" },
+    { "case" = "scripting-rs.managed.two-fixed-16.1024", "metric" = "count" },
+    { "case" = "scripting-rs.managed.two-fixed-16.1024", "metric" = "bytes" },
 ]
 
 [[targets]]
 id = "scripting-rs-dispatch"
 owner = "scripting-rs"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-scripting-ffi"
 bench = "dispatch_index"
 samples = ["sample-core"]
 cases = [
-  "scripting-rs.dispatch.native-update.128",
-  "scripting-rs.dispatch.native-update.1024",
-  "scripting-rs.dispatch.native-update.8192",
-  "scripting-rs.dispatch.mixed-frame.64",
-  "scripting-rs.dispatch.mixed-frame.256",
-  "scripting-rs.dispatch.mixed-frame.1024",
+    "scripting-rs.dispatch.native-update.128",
+    "scripting-rs.dispatch.native-update.1024",
+    "scripting-rs.dispatch.native-update.8192",
+    "scripting-rs.dispatch.mixed-frame.64",
+    "scripting-rs.dispatch.mixed-frame.256",
+    "scripting-rs.dispatch.mixed-frame.1024",
 ]
 
 [[targets]]
 id = "tilemap-collision"
 owner = "tilemap"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-tilemap"
 bench = "collision_regeneration"
 features = ["physics-2d"]
 samples = ["sample-2d-minimal"]
 cases = [
-  "tilemap.collider.initial.32",
-  "tilemap.collider.initial.128",
-  "tilemap.collider.initial.512",
-  "tilemap.collider.unchanged.32",
-  "tilemap.collider.unchanged.128",
-  "tilemap.collider.unchanged.512",
-  "tilemap.collider.single-cell.32",
-  "tilemap.collider.single-cell.128",
-  "tilemap.collider.single-cell.512",
-  "tilemap.collider.bulk-data.32",
-  "tilemap.collider.bulk-data.128",
-  "tilemap.collider.bulk-data.512",
+    "tilemap.collider.initial.32",
+    "tilemap.collider.initial.128",
+    "tilemap.collider.initial.512",
+    "tilemap.collider.unchanged.32",
+    "tilemap.collider.unchanged.128",
+    "tilemap.collider.unchanged.512",
+    "tilemap.collider.single-cell.32",
+    "tilemap.collider.single-cell.128",
+    "tilemap.collider.single-cell.512",
+    "tilemap.collider.bulk-data.32",
+    "tilemap.collider.bulk-data.128",
+    "tilemap.collider.bulk-data.512",
 ]
 
 [[targets]]
 id = "terrain-hot-paths"
 owner = "terrain"
-runner = "cargo-criterion"
+runner = "cargo-instructions"
 package = "acacia-terrain"
 bench = "terrain_hot_paths"
 features = ["terrain3d", "authoring"]
 samples = ["sample-3d-minimal"]
 cases = [
-  "terrain.sample-height-bilinear.1025",
-  "terrain.sample-height-holes.1025",
-  "terrain.sample-world-height.513",
-  "terrain.compute-clipmap.6-levels",
-  "terrain.encode-tile.65",
-  "terrain.decode-tile.65",
+    "terrain.sample-height-bilinear.1025",
+    "terrain.sample-height-holes.1025",
+    "terrain.sample-world-height.513",
+    "terrain.compute-clipmap.6-levels",
+    "terrain.encode-tile.65",
+    "terrain.decode-tile.65",
 ]
 
 [[targets]]
 id = "bundle-size"
+capabilities = ["macos"]
+case_metrics = {"build.bundle-size.metal-2d-rust-z.shader-variants" = "count"}
+metric = "bytes"
 owner = "build"
 runner = "bundle-size"
 cases = [
-  "build.bundle-size.metal-2d-rust-z.total-bytes",
-  "build.bundle-size.metal-2d-rust-z.exe-bytes",
-  "build.bundle-size.metal-2d-rust-z.shader-library-bytes",
-  "build.bundle-size.metal-2d-rust-z.shader-variants",
+    "build.bundle-size.metal-2d-rust-z.total-bytes",
+    "build.bundle-size.metal-2d-rust-z.exe-bytes",
+    "build.bundle-size.metal-2d-rust-z.shader-library-bytes",
+    "build.bundle-size.metal-2d-rust-z.shader-variants",
 ]
 
-[[sets]]
-id = "all"
-expected_count = 139
-sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
+[[targets]]
+id = "loader-eviction"
+owner = "loader"
+runner = "cargo-callgrind"
+package = "acacia-loader"
+bench = "eviction"
+cases = ["loader.eviction"]
+
+[[targets]]
+id = "loader-allocations"
+metric = "count"
+owner = "loader"
+runner = "cargo-counter"
+package = "acacia-loader"
+bench = "eviction_allocations"
+cases = ["loader.allocations"]
+
+[[targets]]
+id = "zone-evaluation"
+owner = "core"
+runner = "cargo-instructions"
+package = "acacia-zone"
+bench = "zone_budget"
+features = ["dimension-2d", "dimension-3d"]
+cases = ["zone.evaluate-256.3d", "zone.evaluate-256.2d"]
+
+[[targets]]
+id = "pipeline-warmup-cpu"
+owner = "core"
+runner = "cargo-instructions"
+package = "acacia-shader-aot"
+bench = "pipeline_warmup"
+features = []
+cases = ["pipeline.scene.warm.cpu", "pipeline.scene.frame.cpu", "pipeline.scene.miss-frame.cpu"]
+prepare = true
+capabilities = ["gpu"]
+
+[[targets]]
+id = "pipeline-warmup-latency"
+owner = "core"
+runner = "cargo-example"
+package = "acacia-shader-aot"
+example = "pipeline_warmup_latency"
+project = "crates/acacia-shader-aot/Cargo.toml"
+features = ["gpu-timings"]
+cases = [
+    "pipeline.scene.warm.latency",
+    "pipeline.scene.first-frame.latency",
+    "pipeline.scene.compile.latency",
+    "pipeline.scene.miss-stall.latency",
+    "pipeline.scene.frame.gpu",
+    "pipeline.scene.miss-frame.gpu",
+    "pipeline.scene.recovery-frame.gpu",
+    "pipeline.scene.warm-pipelines",
+    "pipeline.scene.misses",
+    "pipeline.scene.hits",
+    "pipeline.scene.native-builds",
+    "pipeline.scene.dropped-gpu-frames",
+]
+prepare = true
+metric = "nanoseconds"
+quiet = true
+capabilities = ["gpu"]
+case_metrics = {"pipeline.scene.frame.gpu" = "gpu-nanoseconds", "pipeline.scene.miss-frame.gpu" = "gpu-nanoseconds", "pipeline.scene.recovery-frame.gpu" = "gpu-nanoseconds", "pipeline.scene.warm-pipelines" = "count", "pipeline.scene.misses" = "count", "pipeline.scene.hits" = "count", "pipeline.scene.native-builds" = "count", "pipeline.scene.dropped-gpu-frames" = "count"}
+limits = {"pipeline.scene.dropped-gpu-frames" = 0.0}
+
+[[targets]]
+id = "subsurface-oracle"
+owner = "core"
+runner = "cargo-instructions"
+package = "acacia-shader-aot"
+bench = "subsurface_oracle"
+features = []
+cases = [
+    "shader.subsurface.source",
+    "shader.subsurface.reference.compact",
+    "shader.subsurface.reference.c0",
+    "shader.subsurface.reference.c1",
+    "shader.subsurface.reference.c2",
+    "shader.subsurface.oracle.c0",
+    "shader.subsurface.oracle.c1",
+    "shader.subsurface.oracle.c2",
+]
+prepare = true
+
+[[targets]]
+id = "subsurface-counters"
+owner = "core"
+runner = "cargo-example"
+package = "acacia-shader-aot"
+example = "subsurface_counters"
+project = "crates/acacia-shader-aot/Cargo.toml"
+features = []
+cases = ["shader.subsurface.reference.vector-storage", "shader.subsurface.oracle.signal-storage"]
+prepare = true
+metric = "bytes"
+
+[[targets]]
+id = "ci-backends"
+owner = "ci-infrastructure"
+runner = "ci-backends"
+metric = "nanoseconds"
+capabilities = ["ci-workers"]
+cases = [
+    "ci.backend.container.cold-worker",
+    "ci.backend.container.shared-cache-worker",
+    "ci.backend.kubernetes.cold-worker",
+    "ci.backend.kubernetes.shared-cache-worker",
+]
+quiet = true
+
+[[targets]]
+id = "managed-network-close"
+owner = "network"
+runner = "dotnet-example"
+project = "dotnet/Acacia/Engine/LatencyBenchmarks/Acacia.Engine.LatencyBenchmarks.csproj"
+metric = "nanoseconds"
+quiet = true
+cases = ["network.managed-websocket.browser-stop", "network.managed-websocket.disconnect"]
+limits = {"network.managed-websocket.browser-stop" = 200000000.0, "network.managed-websocket.disconnect" = 1500000000.0}
+minimums = {"network.managed-websocket.disconnect" = 125000000.0}
+
+[[targets]]
+id = "shader-metal-shared-budget"
+owner = "core"
+runner = "cargo-test"
+package = "acacia-shader-aot"
+filter = "metallib_uses_the_remaining_budget_after_air_compilation"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["shader.metal.shared-budget-cleanup"]
+limits = {"shader.metal.shared-budget-cleanup" = 2000000000.0}
+
 
 [[sets]]
 id = "core"
-expected_count = 73
-targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render-pass-costs", "render3d-frame-preparation", "package-resolver"]
+expected_count = 101
+targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render-pass-costs", "render3d-frame-preparation", "package-resolver", "zone-evaluation", "pipeline-warmup-cpu", "pipeline-warmup-latency", "subsurface-oracle", "subsurface-counters", "shader-metal-shared-budget"]
 
 [[sets]]
 id = "network"
-expected_count = 5
-targets = [
-  "network-replication",
-  "network-replication-delta",
-  "network-authority-validation",
-  "network-replay-cache",
-]
+expected_count = 7
+targets = ["network-replication", "network-replication-delta", "network-authority-validation", "network-replay-cache", "managed-network-close"]
 
 [[sets]]
 id = "scripting-cs"
@@ -371,3 +553,18 @@ targets = ["terrain-hot-paths"]
 id = "build"
 expected_count = 4
 targets = ["bundle-size"]
+
+[[sets]]
+id = "loader"
+expected_count = 2
+targets = ["loader-eviction", "loader-allocations"]
+
+[[sets]]
+id = "ci-infrastructure"
+expected_count = 4
+targets = ["ci-backends"]
+
+[[sets]]
+id = "all"
+expected_count = 175
+sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build", "loader", "ci-infrastructure"]

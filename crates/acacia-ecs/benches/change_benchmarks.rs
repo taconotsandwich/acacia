@@ -7,7 +7,10 @@ use super::helpers::{
     Position, Velocity, world_with_positions, world_with_positions_and_velocities,
 };
 
-fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
+fn bench_archetype_iteration(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let world = world_with_positions_and_velocities(10_000, sample_bias);
 
     criterion_case!(c, "ecs.iterate-10k-position-velocity", |b| {
@@ -19,7 +22,10 @@ fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
     });
 }
 
-fn bench_change_reader_count(c: &mut Criterion, sample_bias: u32) {
+fn bench_change_reader_count(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("change_journal_reader_count");
     criterion_parameterized_cases!(
         group,
@@ -43,7 +49,10 @@ fn bench_change_reader_count(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_change_mutable_rows(c: &mut Criterion, sample_bias: u32) {
+fn bench_change_mutable_rows(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("change_journal_mutable_rows");
     criterion_parameterized_cases!(
         group,
@@ -64,7 +73,10 @@ fn bench_change_mutable_rows(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_change_high_water_churn(c: &mut Criterion, sample_bias: u32) {
+fn bench_change_high_water_churn(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("change_journal_high_water_churn");
     criterion_parameterized_cases!(
         group,
@@ -106,7 +118,10 @@ fn bench_change_high_water_churn(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_dynamic_change_scan_unrelated_rows(c: &mut Criterion, sample_bias: u32) {
+fn bench_dynamic_change_scan_unrelated_rows(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("dynamic_change_scan_unrelated_rows");
     criterion_parameterized_cases!(
         group,
@@ -144,7 +159,7 @@ fn bench_dynamic_change_scan_unrelated_rows(c: &mut Criterion, sample_bias: u32)
     group.finish();
 }
 
-pub(crate) fn run(c: &mut Criterion, sample_bias: u32) {
+pub(crate) fn run(c: &mut Criterion<acacia_benchmark_support::Instructions>, sample_bias: u32) {
     bench_archetype_iteration(c, sample_bias);
     bench_change_reader_count(c, sample_bias);
     bench_change_mutable_rows(c, sample_bias);

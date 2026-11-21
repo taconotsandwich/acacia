@@ -1,0 +1,152 @@
+use super::*;
+
+fn strings<const N: usize>(args: [&str; N]) -> Vec<String> {
+    args.into_iter().map(str::to_string).collect()
+}
+
+#[test]
+fn defaults_select_every_case_and_five_repeats() {
+    let options = BenchOptions::parse("run", Vec::new()).unwrap();
+    assert_eq!(options.set, "all");
+    assert_eq!(options.repeat, 5);
+    assert!(options.allowed_unavailable.is_empty());
+    assert_eq!(options.baseline, None);
+    assert_eq!(options.reason, None);
+    assert!(!options.set_baseline);
+    assert!(!options.quiet);
+    assert!(!options.help);
+}
+
+#[test]
+fn parses_selection_capabilities_and_quiet_measurement() {
+    let options = BenchOptions::parse(
+        "run",
+        strings([
+            "--",
+            "core",
+            "--",
+            "--allow-unavailable=gpu",
+            "--allow-unavailable",
+            "audio-output-device",
+            "--quiet",
+            "--repeat=7",
+        ]),
+    )
+    .unwrap();
+    assert_eq!(options.set, "core");
+    assert_eq!(options.repeat, 7);
+    assert!(options.quiet);
+    assert_eq!(
+        options.allowed_unavailable,
+        BTreeSet::from(["gpu".to_owned(), "audio-output-device".to_owned()])
+    );
+    for capability in CAPABILITIES {
+        assert!(
+            BenchOptions::parse("build", strings(["--allow-unavailable", capability]),).is_ok(),
+            "{capability}"
+        );
+    }
+}
+
+#[test]
+fn baseline_replacement_requires_a_recorded_reason_and_compare_action() {
+    let options = BenchOptions::parse(
+        "compare",
+        strings([
+            "core",
+            "--baseline",
+            "linux_x86-64.release",
+            "--set-baseline",
+            "--reason",
+            "  approved workload change  ",
+        ]),
+    )
+    .unwrap();
+    assert_eq!(options.baseline.as_deref(), Some("linux_x86-64.release"));
+    assert_eq!(options.reason.as_deref(), Some("approved workload change"));
+    assert!(options.set_baseline);
+
+    for action in ["list", "check", "build", "run"] {
+        let error =
+            BenchOptions::parse(action, strings(["--set-baseline", "--reason", "reviewed"]))
+                .unwrap_err();
+        assert!(error.contains("only valid with bench compare"), "{error}");
+    }
+    for args in [
+        strings(["--set-baseline"]),
+        strings(["--set-baseline", "--reason", "  "]),
+    ] {
+        let error = BenchOptions::parse("compare", args).unwrap_err();
+        assert!(error.contains("nonempty --reason"), "{error}");
+    }
+    let error = BenchOptions::parse("compare", strings(["--reason", "reviewed"])).unwrap_err();
+    assert!(
+        error.contains("--reason requires --set-baseline"),
+        "{error}"
+    );
+}
+
+#[test]
+fn baseline_names_cannot_escape_the_machine_baseline_directory() {
+    for name in [
+        "",
+        ".",
+        "..",
+        "../outside",
+        "a/else",
+        "a\\else",
+        "a..b",
+        "/tmp/a",
+        "C:bad",
+        " bad",
+    ] {
+        let error = BenchOptions::parse("compare", strings(["--baseline", name])).unwrap_err();
+        assert!(error.contains("baseline names"), "{name:?}: {error}");
+    }
+    for name in ["linux", "1.2", "host-01", "workload_baseline"] {
+        let options = BenchOptions::parse("compare", strings(["--baseline", name])).unwrap();
+        assert_eq!(options.baseline.as_deref(), Some(name));
+    }
+}
+
+#[test]
+fn repeats_are_bounded_and_single_value_options_cannot_be_repeated() {
+    for repeat in ["0", "31", "-1", "NaN", "not-a-number"] {
+        let error =
+            BenchOptions::parse("run", strings([&format!("--repeat={repeat}")])).unwrap_err();
+        assert!(error.contains("integer from 1 to 30"), "{error}");
+    }
+    for repeat in [1, 30] {
+        let options = BenchOptions::parse("run", strings([&format!("--repeat={repeat}")])).unwrap();
+        assert_eq!(options.repeat, repeat);
+    }
+    for args in [
+        strings(["--baseline=a", "--baseline=b"]),
+        strings(["--repeat=2", "--repeat=3"]),
+        strings(["--reason=a", "--reason=b"]),
+        strings(["core", "network"]),
+        strings(["--allow-unavailable=gpu", "--allow-unavailable=gpu"]),
+    ] {
+        assert!(BenchOptions::parse("compare", args).is_err());
+    }
+    let error = BenchOptions::parse("run", strings(["--allow-unavailable=cpu"])).unwrap_err();
+    assert!(
+        error.contains("unknown unavailable capability 'cpu'"),
+        "{error}"
+    );
+}
+
+#[test]
+fn removed_flags_are_rejected_and_help_needs_no_runtime_or_reason() {
+    for flag in ["--regression-threshold=5", "--spread-bound=15"] {
+        assert!(BenchOptions::parse("compare", strings([flag])).is_err());
+    }
+    for flag in ["-h", "--help"] {
+        let options = BenchOptions::parse("run", strings([flag])).unwrap();
+        assert!(options.help);
+        let options = BenchOptions::parse("compare", strings([flag, "--set-baseline"])).unwrap();
+        assert!(options.help);
+        assert!(BenchOptions::parse("run", strings(["--bogus", flag])).is_err());
+        assert!(BenchOptions::parse("run", strings(["--baseline", flag])).is_err());
+    }
+}

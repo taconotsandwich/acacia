@@ -117,7 +117,7 @@ clippy-game:
     @cargo clippy --no-deps -p acacia-cli --all-targets
 
 clippy-dev:
-    @cargo clippy --no-deps -p acacia-dev-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table --all-targets
+    @cargo clippy --no-deps -p acacia-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table --all-targets
 
 clippy-editor:
     @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
@@ -278,6 +278,8 @@ warnings-runtime:
         -p acacia-xatlas \
         -p acacia-zone \
         --all-targets --locked \
+        --features acacia-zone/dimension-2d \
+        --features acacia-zone/dimension-3d \
         --features acacia-animation2d/render \
         --features acacia-audio/asio \
         --features acacia-audio/dimension-2d \
@@ -375,7 +377,7 @@ warnings-editor:
     @cargo clippy \
         -p acacia-acceptance \
         -p acacia-audio-editor \
-        -p acacia-dev-bench \
+        -p acacia-bench \
         -p acacia-dev-catalog \
         -p acacia-dev-check \
         -p acacia-dev-docs \

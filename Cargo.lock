@@ -602,10 +602,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-bench"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-support",
+ "acacia-file-lock",
+ "acacia-gpu",
+ "acacia-project",
+ "acacia-rhi",
+ "acacia-shader",
+ "clap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 3.0.9",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-benchmark-support"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "cc",
+ "criterion",
  "serde_json",
  "toml",
 ]
@@ -871,23 +892,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
-]
-
-[[package]]
-name = "acacia-dev-bench"
-version = "0.1.0"
-dependencies = [
- "acacia-dev-support",
- "acacia-gpu",
- "acacia-project",
- "acacia-rhi",
- "acacia-shader",
- "clap",
- "serde",
- "serde_json",
- "syn 3.0.9",
- "tempfile",
- "toml",
 ]
 
 [[package]]
@@ -2177,6 +2181,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -3900,11 +3905,13 @@ name = "acacia-zone"
 version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
  "acacia-node",
+ "criterion",
  "glam 0.34.2",
  "serde",
  "toml",

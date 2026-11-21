@@ -29,9 +29,17 @@ glam.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 toml.workspace = true
 
 [lints]
 workspace = true
+
+
+[[bench]]
+name = "zone_budget"
+harness = false
+required-features = ["dimension-2d", "dimension-3d"]

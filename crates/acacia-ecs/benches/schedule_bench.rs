@@ -1,6 +1,6 @@
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_ecs::{IntoSystem, PhaseExecutor, Res, Resource, World};
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 
 const WORK_ITEMS: usize = 64;
 const FIXED_DECLARED_SYSTEMS: usize = 16;
@@ -96,7 +96,10 @@ fn add_interleaved_nodes(
     }
 }
 
-fn bench_declared_systems_without_barriers(c: &mut Criterion, sample_bias: u32) {
+fn bench_declared_systems_without_barriers(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("phase_executor_declared_systems_without_barriers");
     criterion_parameterized_cases!(
         group,
@@ -117,7 +120,10 @@ fn bench_declared_systems_without_barriers(c: &mut Criterion, sample_bias: u32) 
     group.finish();
 }
 
-fn bench_schedule_thread_systems(c: &mut Criterion, sample_bias: u32) {
+fn bench_schedule_thread_systems(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("phase_executor_schedule_thread_systems");
     criterion_parameterized_cases!(
         group,
@@ -138,7 +144,10 @@ fn bench_schedule_thread_systems(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_serialized_declared_systems(c: &mut Criterion, sample_bias: u32) {
+fn bench_serialized_declared_systems(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("phase_executor_serialized_declared_systems");
     criterion_parameterized_cases!(
         group,
@@ -157,7 +166,10 @@ fn bench_serialized_declared_systems(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_world_barriers(c: &mut Criterion, sample_bias: u32) {
+fn bench_world_barriers(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("phase_executor_world_barriers");
     criterion_parameterized_cases!(
         group,
@@ -176,7 +188,10 @@ fn bench_world_barriers(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn bench_world_exclusive_only(c: &mut Criterion, sample_bias: u32) {
+fn bench_world_exclusive_only(
+    c: &mut Criterion<acacia_benchmark_support::Instructions>,
+    sample_bias: u32,
+) {
     let mut group = c.benchmark_group("phase_executor_world_exclusive_only");
     criterion_case!(group, "ecs.phase-executor.exclusive-only.16", |b| {
         let (mut executor, mut world) = initialized_executor(sample_bias, |executor| {
@@ -189,7 +204,7 @@ fn bench_world_exclusive_only(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before ECS schedule benchmarks run");
     let sample_bias = u32::try_from(samples.workload_seed("sample-core").unwrap() % 997).unwrap();
@@ -200,5 +215,5 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_world_exclusive_only(c, sample_bias);
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

@@ -147,6 +147,14 @@ test:
         and ([$pod.containers[0].volumeMounts[] | select(.name | IN("cargo-registry","cargo-git","nuget")) | .mountPath] == ["/root/.cargo/registry","/root/.cargo/git","/root/.nuget/packages"])
         and ($pod.containers[0].env | any(.name == "SCCACHE_REDIS_EXPIRATION" and .value == "86400"))' <<<"$manifest"
     record 'workers share what builds download, and what they compile expires from the cache after a day'
+    check jq -e '.spec.template.spec as $pod |
+        ($pod.volumes | any(.name == "bench" and .hostPath == {path:"/acacia-ci/bench",type:"Directory"})) and
+        ($pod.containers[0].volumeMounts | any(.name == "bench" and .mountPath == "/root/.local/state/acacia/bench")) and
+        ($pod.containers[0].env | any(.name == "ACACIA_BENCH_HOME" and .value == "/root/.local/state/acacia/bench"))' <<<"$manifest"
+    printf 'baseline reason retained\n' >"$CI_STATE/bench/persistence"
+    ci _job "$name" >/dev/null
+    check grep -Fx 'baseline reason retained' "$CI_STATE/bench/persistence"
+    record 'benchmark state persists under the machine CI state outside disposable worker homes'
     mkdir "$temporary/bin"
     printf '#!/usr/bin/env bash\nprintf "{}\\n"\n' >"$temporary/bin/sccache"
     chmod +x "$temporary/bin/sccache"
@@ -282,4 +290,63 @@ test:
     record 'launch rejection settles while transient errors and lost responses reconcile safely'
     ci _test-worker-liveness "$root" "$temporary/liveness"
     record 'worker supervision bounds inherited pipes and finalization while preserving command failures'
+    ci _test-benchmark-status "$root" "$temporary/benchmark-status"
+    record 'benchmark inconclusiveness retains exit 3 and a bound marker while unrelated or stale exit 3 fails'
     printf '%s checks passed\n' "$passed"
+
+
+[private]
+_test-benchmark-status root temporary:
+    #!/usr/bin/env bash
+    source "$ACACIA_CI_RECIPES/common.sh"
+    root=$1; temporary=$2
+    mkdir -p "$temporary"
+    worker() { ACACIA_CONTRACT=$(jq -r .input_sha256 "$ACACIA_INPUT/../contract.json") ci _worker; }
+    check() { "$@" >/dev/null || die "assertion failed: $*"; }
+    reject() { if ( "$@" ) >"$temporary/rejected.log" 2>&1; then die "unexpected success: $*"; fi; }
+    command=$(cat <<'COMMAND'
+    mode=$1
+    if [[ $mode == missing ]]; then exit 3; fi
+    if [[ $mode == stale && -f $ACACIA_WORKSPACE/old-benchmark-status.json ]]; then
+        cp "$ACACIA_WORKSPACE/old-benchmark-status.json" "$ACACIA_BENCH_STATUS_FILE"
+        exit 3
+    fi
+    token=$ACACIA_BENCH_STATUS_TOKEN; tool=acacia-bench; action=compare; schema=1; status=inconclusive; code=3
+    if [[ $mode == wrong-token ]]; then
+        token=another-command
+    elif [[ $mode == wrong-tool ]]; then
+        tool=another-tool
+    elif [[ $mode == wrong-action ]]; then
+        action=check
+    elif [[ $mode == wrong-schema ]]; then
+        schema=2
+    elif [[ $mode == completed ]]; then
+        status=completed
+        code=0
+    fi
+    jq -n --arg token "$token" --arg tool "$tool" --arg action "$action" --argjson schema "$schema" --arg status "$status" \
+        '{schema:$schema,tool:$tool,action:$action,token:$token,status:$status}' >"$ACACIA_BENCH_STATUS_FILE"
+    if [[ $mode == stale ]]; then cp "$ACACIA_BENCH_STATUS_FILE" "$ACACIA_WORKSPACE/old-benchmark-status.json"; fi
+    exit "$code"
+    COMMAND
+    )
+    for mode in valid missing stale wrong-token wrong-tool wrong-action wrong-schema completed; do
+        iterations=1
+        [[ $mode != stale ]] || iterations=2
+        spec=$(ci _capture --root "$root" --iterations "$iterations" --command bash -c "$command" -- "$mode")
+        name=$(jq -r .id <<<"$spec")
+        export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/$mode
+        if [[ $mode == valid || $mode == completed ]]; then worker; else reject worker; fi
+        result=("$ACACIA_RESULTS"/*/result.json)
+        if [[ $mode == valid ]]; then
+            check jq -e '.outcome == "passed" and .metrics[0].exit_code == 3 and .metrics[0].benchmark_status == "inconclusive" and (.metrics[0].benchmark_advisory | contains("INCONCLUSIVE"))' "${result[0]}"
+            check grep -q 'INCONCLUSIVE' "${result[0]%/result.json}/benchmark-advisory.log"
+            check jq -e -L "$CI_RECIPES" --argjson spec "$spec" --arg contract "$(jq -r .input_sha256 "$ACACIA_INPUT/../contract.json")" 'include "evidence"; valid_attempt($spec;$contract;.attempt)' "${result[0]}"
+        elif [[ $mode == completed ]]; then
+            check jq -e '.outcome == "passed" and .metrics[0].exit_code == 0 and .metrics[0].benchmark_status == "completed"' "${result[0]}"
+        elif [[ $mode == stale ]]; then
+            check jq -e '.outcome == "failed" and (.metrics | length) == 2 and .metrics[0].exit_code == 3 and .metrics[0].benchmark_status == "inconclusive" and .metrics[1].exit_code == 3 and .metrics[1].command_outcome == "failed" and .metrics[1].benchmark_status == null' "${result[0]}"
+        else
+            check jq -e '.outcome == "failed" and .metrics[0].exit_code == 3 and .metrics[0].command_outcome == "failed" and .metrics[0].benchmark_status == null' "${result[0]}"
+        fi
+    done

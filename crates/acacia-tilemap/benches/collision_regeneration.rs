@@ -13,10 +13,7 @@ use acacia_tilemap::{
     RectInt, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild,
     TilemapColliderState, Tileset, generate_tilemap_colliders_system,
 };
-use criterion::{
-    BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main,
-    measurement::WallTime,
-};
+use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
 
 static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
@@ -116,7 +113,7 @@ fn generated_revision(fixture: &Fixture) -> u64 {
         .tilemap_revision()
 }
 
-fn bench_initial_generation(c: &mut Criterion) {
+fn bench_initial_generation(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("tilemap_collider/initial_generation");
     criterion_parameterized_cases_with_setup!(
         group,
@@ -125,7 +122,7 @@ fn bench_initial_generation(c: &mut Criterion) {
             ("tilemap.collider.initial.128", 128_u32),
             ("tilemap.collider.initial.512", 512_u32),
         ],
-        |case_group: &mut BenchmarkGroup<'_, WallTime>, &side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &side| {
             case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
         },
         |b, &side| {
@@ -142,7 +139,7 @@ fn bench_initial_generation(c: &mut Criterion) {
     group.finish();
 }
 
-fn bench_unchanged_tick(c: &mut Criterion) {
+fn bench_unchanged_tick(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("tilemap_collider/unchanged_tick");
     criterion_parameterized_cases_with_setup!(
         group,
@@ -151,7 +148,7 @@ fn bench_unchanged_tick(c: &mut Criterion) {
             ("tilemap.collider.unchanged.128", 128_u32),
             ("tilemap.collider.unchanged.512", 512_u32),
         ],
-        |case_group: &mut BenchmarkGroup<'_, WallTime>, &side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &side| {
             case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
         },
         |b, &side| {
@@ -166,7 +163,7 @@ fn bench_unchanged_tick(c: &mut Criterion) {
     group.finish();
 }
 
-fn bench_single_cell_edit(c: &mut Criterion) {
+fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("tilemap_collider/single_cell_edit");
     criterion_parameterized_cases_with_setup!(
         group,
@@ -175,7 +172,7 @@ fn bench_single_cell_edit(c: &mut Criterion) {
             ("tilemap.collider.single-cell.128", 128_u32),
             ("tilemap.collider.single-cell.512", 512_u32),
         ],
-        |case_group: &mut BenchmarkGroup<'_, WallTime>, _side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, _side| {
             case_group.throughput(Throughput::Elements(1));
         },
         |b, &side| {
@@ -203,7 +200,7 @@ fn bench_single_cell_edit(c: &mut Criterion) {
     group.finish();
 }
 
-fn bench_bulk_tile_data(c: &mut Criterion) {
+fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("tilemap_collider/bulk_tile_data");
     criterion_parameterized_cases_with_setup!(
         group,
@@ -212,7 +209,7 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
             ("tilemap.collider.bulk-data.128", 128_u32),
             ("tilemap.collider.bulk-data.512", 512_u32),
         ],
-        |case_group: &mut BenchmarkGroup<'_, WallTime>, &side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &side| {
             case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
         },
         |b, &side| {
@@ -238,7 +235,7 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
     group.finish();
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-2d-minimal"])
         .expect("sample-2d-minimal sample must be valid before tilemap benchmarks run");
     SAMPLE_SEED
@@ -250,5 +247,5 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_bulk_tile_data(c);
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

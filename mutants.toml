@@ -12,7 +12,7 @@ exclude_globs = [
     "crates/acacia-input-macros/**",
     "crates/acacia-net-derive/**",
     "crates/acacia-script-rs-derive/**",
-    "crates/acacia-dev-bench/**",
+    "crates/acacia-bench/**",
     "crates/acacia-dev-catalog/**",
     "crates/acacia-dev-check/**",
     "crates/acacia-dev-docs/**",

@@ -1,3 +1,11 @@
+mod measurement_timer;
+pub use measurement_timer::MeasurementTimer;
+mod record;
+pub use record::{record_context, record_measurement, set_case};
+
+mod instructions;
+pub use instructions::Instructions;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     env, fs,
@@ -23,6 +31,7 @@ const NODE_FILE_FORMAT: i64 = 1;
 #[macro_export]
 macro_rules! criterion_case {
     ($group:expr, $id:literal, $routine:expr $(,)?) => {{
+        $crate::set_case($id);
         $group.bench_function($id, $routine);
     }};
 }
@@ -31,6 +40,7 @@ macro_rules! criterion_case {
 macro_rules! criterion_parameterized_cases {
     ($group:expr, [$(($id:literal, $parameter:expr)),+ $(,)?], $routine:expr $(,)?) => {{
         $(
+            $crate::set_case($id);
             let parameter = $parameter;
             $group.bench_with_input($id, &parameter, $routine);
         )+
@@ -46,6 +56,7 @@ macro_rules! criterion_parameterized_cases_with_setup {
         $routine:expr $(,)?
     ) => {{
         $(
+            $crate::set_case($id);
             let parameter = $parameter;
             ($setup)(&mut $group, &parameter);
             $group.bench_with_input($id, &parameter, $routine);

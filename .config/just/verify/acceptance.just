@@ -1,6 +1,6 @@
 # acceptance Acacia CLI fixture
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.fixture-acacia-cli", "timeout=1800", "host=dev-only-host")]
+[metadata("id=acceptance.fixture-acacia-cli", "timeout=1800", "host=dev-only-host", "resource=acacia-dev-test-bin")]
 acceptance-fixture-acacia-cli:
     rm -f target/acacia-dev/acceptance-cli/debug/acacia
     cargo run -p acacia-dev-fixtures -- fixture acacia-cli

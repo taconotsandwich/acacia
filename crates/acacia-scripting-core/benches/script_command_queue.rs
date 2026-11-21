@@ -1,4 +1,6 @@
-use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases_with_setup};
+use acacia_benchmark_support::{
+    Instructions, criterion_case, criterion_parameterized_cases_with_setup, record_measurement,
+};
 use acacia_core::Entity;
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::Component;
@@ -9,9 +11,7 @@ use acacia_scripting_core::types::{FfiQuat, FfiTransform3D, FfiVec3};
 use acacia_scripting_core::{
     CallbackMask, GCHandle, ManagedScriptEntry, ManagedScriptStore, ScriptTypeId,
 };
-use criterion::{
-    BenchmarkGroup, Criterion, Throughput, criterion_group, criterion_main, measurement::WallTime,
-};
+use criterion::{BenchmarkGroup, Criterion, Throughput, criterion_main};
 use std::hint::black_box;
 use std::time::Duration;
 
@@ -126,19 +126,15 @@ type StructuralCycle = fn(&mut StructuralFixture);
 
 #[derive(Clone, Copy)]
 struct StructuralCase {
-    name: &'static str,
     transitions_per_entity: u64,
     cycle: StructuralCycle,
 }
 
 #[derive(Clone, Copy)]
 struct ManagedScriptCase {
-    name: &'static str,
     operations_per_entity: u64,
     cycle: StructuralCycle,
 }
-
-const ENTITY_COUNTS: [usize; 3] = [32, 256, 1024];
 
 fn marker_direct_scalar(fixture: &mut StructuralFixture) {
     for entity in fixture.entities.iter().copied() {
@@ -294,22 +290,18 @@ fn managed_attach_two_remove_two(fixture: &mut StructuralFixture) {
 
 const MARKER_CASES: [StructuralCase; 4] = [
     StructuralCase {
-        name: "direct_scalar",
         transitions_per_entity: 2,
         cycle: marker_direct_scalar,
     },
     StructuralCase {
-        name: "world_insert_batch",
         transitions_per_entity: 2,
         cycle: marker_world_insert_batch,
     },
     StructuralCase {
-        name: "commands_scalar",
         transitions_per_entity: 2,
         cycle: marker_commands_scalar,
     },
     StructuralCase {
-        name: "commands_batch",
         transitions_per_entity: 2,
         cycle: marker_commands_batch,
     },
@@ -317,17 +309,14 @@ const MARKER_CASES: [StructuralCase; 4] = [
 
 const SCRIPT_CASES: [ManagedScriptCase; 3] = [
     ManagedScriptCase {
-        name: "managed_empty_fields",
         operations_per_entity: 2,
         cycle: managed_attach_remove_empty,
     },
     ManagedScriptCase {
-        name: "managed_fixed_16",
         operations_per_entity: 2,
         cycle: managed_attach_remove_fixed,
     },
     ManagedScriptCase {
-        name: "managed_two_fixed_16",
         operations_per_entity: 4,
         cycle: managed_attach_two_remove_two,
     },
@@ -361,31 +350,14 @@ fn warmed_fixture(
     fixture
 }
 
-fn print_allocation_sample(entity_count: usize, case: StructuralCase, sample_seed: u64) {
-    let mut fixture = warmed_fixture(entity_count, case, sample_seed);
-    let epoch = fixture.world.structural_epoch();
-    let sample = measure_allocations(|| (case.cycle)(&mut fixture));
-    let transitions = expected_transitions(case, entity_count);
-    assert_eq!(fixture.world.structural_epoch() - epoch, transitions);
+fn record_allocations(fixture: &mut StructuralFixture, cycle: StructuralCycle) {
+    let sample = measure_allocations(|| cycle(fixture));
     fixture.assert_base_state();
-    println!(
-        "structural_allocations case={} entities={} allocations={} bytes={} allocations_per_transition={:.6} bytes_per_transition={:.3}",
-        case.name,
-        entity_count,
-        sample.count,
-        sample.bytes,
-        sample.count as f64 / transitions as f64,
-        sample.bytes as f64 / transitions as f64,
-    );
+    record_measurement("count", sample.count as f64);
+    record_measurement("bytes", sample.bytes as f64);
 }
 
-fn bench_structural_cases(c: &mut Criterion, sample_seed: u64) {
-    for entity_count in ENTITY_COUNTS {
-        for case in MARKER_CASES {
-            print_allocation_sample(entity_count, case, sample_seed);
-        }
-    }
-
+fn bench_structural_cases(c: &mut Criterion<Instructions>, sample_seed: u64) {
     let mut group = c.benchmark_group("structural_marker_toggle");
     group.sample_size(20);
     group.warm_up_time(Duration::from_millis(300));
@@ -442,7 +414,7 @@ fn bench_structural_cases(c: &mut Criterion, sample_seed: u64) {
                 (MARKER_CASES[3], 1_024_usize)
             ),
         ],
-        |case_group: &mut BenchmarkGroup<'_, WallTime>, &(case, entity_count)| {
+        |case_group: &mut BenchmarkGroup<'_, Instructions>, &(case, entity_count)| {
             case_group.throughput(Throughput::Elements(expected_transitions(
                 case,
                 entity_count,
@@ -451,6 +423,9 @@ fn bench_structural_cases(c: &mut Criterion, sample_seed: u64) {
         |b, &(case, entity_count)| {
             let mut fixture = warmed_fixture(entity_count, case, sample_seed);
             let transitions = expected_transitions(case, entity_count);
+            let epoch = fixture.world.structural_epoch();
+            record_allocations(&mut fixture, case.cycle);
+            assert_eq!(fixture.world.structural_epoch() - epoch, transitions);
             let epoch = fixture.world.structural_epoch();
             b.iter(|| (case.cycle)(black_box(&mut fixture)));
             let measured_transitions = fixture.world.structural_epoch() - epoch;
@@ -486,31 +461,7 @@ fn warmed_managed_fixture(
     fixture
 }
 
-fn print_managed_allocation_sample(entity_count: usize, case: ManagedScriptCase, sample_seed: u64) {
-    let mut fixture = warmed_managed_fixture(entity_count, case, sample_seed);
-    let epoch = fixture.world.structural_epoch();
-    let sample = measure_allocations(|| (case.cycle)(&mut fixture));
-    let operations = expected_managed_operations(case, entity_count);
-    assert_eq!(fixture.world.structural_epoch(), epoch);
-    fixture.assert_base_state();
-    println!(
-        "managed_script_allocations case={} entities={} allocations={} bytes={} allocations_per_operation={:.6} bytes_per_operation={:.3}",
-        case.name,
-        entity_count,
-        sample.count,
-        sample.bytes,
-        sample.count as f64 / operations as f64,
-        sample.bytes as f64 / operations as f64,
-    );
-}
-
-fn bench_managed_script_cases(c: &mut Criterion, sample_seed: u64) {
-    for entity_count in ENTITY_COUNTS {
-        for case in SCRIPT_CASES {
-            print_managed_allocation_sample(entity_count, case, sample_seed);
-        }
-    }
-
+fn bench_managed_script_cases(c: &mut Criterion<Instructions>, sample_seed: u64) {
     let mut group = c.benchmark_group("managed_script_attach_detach");
     group.sample_size(20);
     group.warm_up_time(Duration::from_millis(300));
@@ -555,7 +506,7 @@ fn bench_managed_script_cases(c: &mut Criterion, sample_seed: u64) {
                 (SCRIPT_CASES[2], 1_024_usize)
             ),
         ],
-        |case_group: &mut BenchmarkGroup<'_, WallTime>, &(case, entity_count)| {
+        |case_group: &mut BenchmarkGroup<'_, Instructions>, &(case, entity_count)| {
             case_group.throughput(Throughput::Elements(expected_managed_operations(
                 case,
                 entity_count,
@@ -564,6 +515,8 @@ fn bench_managed_script_cases(c: &mut Criterion, sample_seed: u64) {
         |b, &(case, entity_count)| {
             let mut fixture = warmed_managed_fixture(entity_count, case, sample_seed);
             let epoch = fixture.world.structural_epoch();
+            record_allocations(&mut fixture, case.cycle);
+            assert_eq!(fixture.world.structural_epoch(), epoch);
             b.iter(|| (case.cycle)(black_box(&mut fixture)));
             assert_eq!(fixture.world.structural_epoch(), epoch);
             fixture.assert_base_state();
@@ -572,7 +525,7 @@ fn bench_managed_script_cases(c: &mut Criterion, sample_seed: u64) {
     group.finish();
 }
 
-fn bench_transform_command_queue(c: &mut Criterion, sample_seed: u64) {
+fn bench_transform_command_queue(c: &mut Criterion<Instructions>, sample_seed: u64) {
     let sample_offset = (sample_seed % 31) as f32;
     let transform = FfiTransform3D {
         position: FfiVec3 {
@@ -606,7 +559,7 @@ fn bench_transform_command_queue(c: &mut Criterion, sample_seed: u64) {
     });
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before scripting benchmarks run");
     let sample_seed = samples.workload_seed("sample-core").unwrap();
@@ -615,13 +568,13 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_managed_script_store(c, sample_seed);
 }
 
-fn bench_marker_structural_transitions(c: &mut Criterion, sample_seed: u64) {
+fn bench_marker_structural_transitions(c: &mut Criterion<Instructions>, sample_seed: u64) {
     bench_structural_cases(c, sample_seed);
 }
 
-fn bench_managed_script_store(c: &mut Criterion, sample_seed: u64) {
+fn bench_managed_script_store(c: &mut Criterion<Instructions>, sample_seed: u64) {
     bench_managed_script_cases(c, sample_seed);
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

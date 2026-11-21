@@ -11,7 +11,7 @@ use acacia_net::authority::{
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_net::core::net::ConnectionId;
 #[cfg(not(target_arch = "wasm32"))]
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{Criterion, criterion_main};
 #[cfg(not(target_arch = "wasm32"))]
 use glam::Vec3;
 
@@ -51,7 +51,7 @@ fn owned_world(sample_seed: u64) -> World {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn bench_authority_validation(c: &mut Criterion) {
+fn bench_authority_validation(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-core"])
         .expect("core sample must be valid before network benchmarks run");
     let sample_seed = samples.workload_seed("sample-core").unwrap();
@@ -70,7 +70,7 @@ fn bench_authority_validation(c: &mut Criterion) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-criterion_group!(benches, bench_authority_validation);
+acacia_benchmark_support::instruction_group!(benches, bench_authority_validation);
 #[cfg(not(target_arch = "wasm32"))]
 criterion_main!(benches);
 

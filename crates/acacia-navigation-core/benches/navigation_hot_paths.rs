@@ -15,7 +15,7 @@ use acacia_navigation_core::tiled::{
 use acacia_navigation_core::{
     AgentType, NavBvh, NavMeshBuilder3D, NavigationWorld, RvoAgentParams, RvoSimulation,
 };
-use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, Criterion, criterion_main};
 use glam::{Quat, Vec2, Vec3};
 
 fn rvo_fixture(count: usize, sample_offset: f32) -> RvoSimulation {
@@ -335,7 +335,7 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery3D, Vec<(Vec3, Vec3)>) {
     (TiledNavMeshQuery3D::new(Arc::new(tiled)), paths)
 }
 
-fn benchmark_suite(c: &mut Criterion) {
+fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     if !std::env::args().any(|argument| argument == "--bench") {
         return;
     }
@@ -445,5 +445,5 @@ fn benchmark_suite(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, benchmark_suite);
+acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
 criterion_main!(benches);

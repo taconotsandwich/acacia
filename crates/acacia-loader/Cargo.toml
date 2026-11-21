@@ -81,6 +81,7 @@ ureq = { workspace = true, optional = true }
 webpki-root-certs = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 tempfile.workspace = true
 criterion.workspace = true
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
