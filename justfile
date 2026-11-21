@@ -31,7 +31,7 @@ default:
 
 # Run fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) or a check.
 check *args: vendor-ready
-    #!/bin/sh
+    #!/usr/bin/env bash
     set -eu
     case "${1-}" in
     actions) exec cargo run --quiet -p acacia-dev-formal -- "$@" ;;
@@ -43,19 +43,17 @@ check *args: vendor-ready
     "" | -*) set -- check fast "$@" ;;
     *) set -- check "$@" ;;
     esac
-    # macOS runs on bare metal: threads, memory budget, sccache size and test devices come from here.
-    [ "$(uname -s)" != Darwin ] || . {{ quote(justfile_directory() / ".config/just/macos-host") }}
+    . {{ quote(justfile_directory() / ".config/just/host-profile") }} {{ quote(justfile_directory()) }}
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
 # Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
 plan *args:
-    #!/bin/sh
+    #!/usr/bin/env bash
     set -eu
     case "${1-}" in
     "" | -*) set -- fast "$@" ;;
     esac
-    # The same macOS host settings as `check`, so the plan shows the lanes a check runs.
-    [ "$(uname -s)" != Darwin ] || . {{ quote(justfile_directory() / ".config/just/macos-host") }}
+    . {{ quote(justfile_directory() / ".config/just/host-profile") }} {{ quote(justfile_directory()) }}
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"
 
 # Inspect all canonical samples; optionally select one sample.

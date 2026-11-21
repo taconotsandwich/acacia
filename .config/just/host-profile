@@ -1,0 +1,106 @@
+# Sourced by check and plan. The ratio sizes a run inside the host or worker;
+# container resource limits are independent of this profile.
+acacia_host_profile() {
+    local root=$1 common settings ratio_set=${ACACIA_CHECK_RATIO+x}
+    local prior_ratio=${ACACIA_CHECK_RATIO-} jobs_set=${CARGO_BUILD_JOBS+x}
+    local prior_jobs=${CARGO_BUILD_JOBS-} ratio cpu_share memory_share
+    local host cpus memory limit quota period jobs steps requested device
+
+    common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || return 2
+    settings=${ACACIA_CHECK_SETTINGS:-"${common%/*}/local/check.env"}
+    if [ -f "$settings" ]; then
+        . "$settings" || return 2
+    elif [ -n "${ACACIA_CHECK_SETTINGS-}" ]; then
+        printf 'host profile: settings file does not exist: %s\n' "$settings" >&2
+        return 2
+    fi
+    [ -z "$ratio_set" ] || ACACIA_CHECK_RATIO=$prior_ratio
+    [ -z "$jobs_set" ] || CARGO_BUILD_JOBS=$prior_jobs
+    ratio=${ACACIA_CHECK_RATIO-1:2}
+    case "$ratio" in
+    1:2) cpu_share=1 memory_share=2 ;;
+    1:1) cpu_share=1 memory_share=1 ;;
+    2:1) cpu_share=2 memory_share=1 ;;
+    *)
+        printf 'host profile: ACACIA_CHECK_RATIO must be 1:2, 1:1 or 2:1, not %s\n' "$ratio" >&2
+        return 2
+        ;;
+    esac
+
+    host=$(uname -s)
+    case "$host" in
+    Darwin)
+        cpus=$(sysctl -n hw.ncpu) || return 2
+        memory=$(sysctl -n hw.memsize) || return 2
+        ;;
+    Linux)
+        cpus=$(nproc) || return 2
+        memory=$(awk '/^MemTotal:/ {printf "%.0f\n", $2 * 1024}' /proc/meminfo) || return 2
+        limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null) || limit=max
+        case "$limit" in
+        '' | *[!0-9]*) ;;
+        *) [ "$limit" -ge "$memory" ] || memory=$limit ;;
+        esac
+        read -r quota period <<<"$(cat /sys/fs/cgroup/cpu.max 2>/dev/null)" || true
+        case "$quota:$period" in
+        *[!0-9:]* | :* | *:) ;;
+        *)
+            if [ "$period" -gt 0 ]; then
+                limit=$((quota / period))
+                [ "$limit" -gt 0 ] || limit=1
+                [ "$limit" -ge "$cpus" ] || cpus=$limit
+            fi
+            ;;
+        esac
+        ;;
+    MINGW* | MSYS* | CYGWIN*)
+        limit=$(powershell -NoProfile -Command '$os = Get-CimInstance Win32_OperatingSystem; "{0} {1}" -f [Environment]::ProcessorCount, ([int64]$os.TotalVisibleMemorySize * 1024)') || return 2
+        read -r cpus memory <<<"${limit//$'\r'/}"
+        ;;
+    *)
+        printf 'host profile: unsupported host %s\n' "$host" >&2
+        return 2
+        ;;
+    esac
+    case "$cpus:$memory" in
+    *[!0-9:]* | 0:* | *:0 | :* | *:)
+        printf 'host profile: invalid host capacity %s CPUs, %s bytes\n' "$cpus" "$memory" >&2
+        return 2
+        ;;
+    esac
+    jobs=$((memory * cpu_share / (1073741824 * memory_share)))
+    [ "$jobs" -le "$cpus" ] || jobs=$cpus
+    [ "$jobs" -le 8 ] || jobs=8
+    [ "$jobs" -ge 1 ] || jobs=1
+    # A smaller cap retains the 4-job and 8-job Mac profiles.
+    requested=${CARGO_BUILD_JOBS-$jobs}
+    case "$requested" in
+    '' | 0* | *[!0-9]*)
+        printf 'host profile: CARGO_BUILD_JOBS must be a positive integer, not %s\n' "$requested" >&2
+        return 2
+        ;;
+    esac
+    if [ "${#requested}" -eq 1 ] && [ "$requested" -lt "$jobs" ]; then
+        jobs=$requested
+    fi
+    steps=$((jobs / 2))
+    [ "$steps" -ge 1 ] || steps=1
+    export ACACIA_CHECK_RATIO=$ratio CARGO_BUILD_JOBS=$jobs
+    export RUST_TEST_THREADS=$jobs NEXTEST_TEST_THREADS=$jobs ACACIA_CHECK_JOBS=$steps
+    export SCCACHE_CACHE_SIZE="${SCCACHE_CACHE_SIZE:-30G}"
+
+    if [ "$host" = Darwin ]; then
+        case $(sysctl -n machdep.cpu.brand_string) in
+        "Apple M"[3-9]*) export ACACIA_REQUIRE_AV1_DECODE="${ACACIA_REQUIRE_AV1_DECODE:-1}" ;;
+        esac
+        if [ -z "${ACACIA_ACCEPTANCE_IOS_DEVICE_ID-}" ]; then
+            device=$(xcrun simctl list -j devices booted 2>/dev/null |
+                jq -r 'first(.devices | to_entries[] | select(.key | test("iOS")) | .value[].udid) // empty' 2>/dev/null) || device=
+            [ -z "$device" ] || export ACACIA_ACCEPTANCE_IOS_DEVICE_ID="$device"
+        fi
+    fi
+    printf 'host profile: ratio %s, %s CPUs and %s MiB available, cargo jobs %s, test threads %s, feature lanes / steps at once %s\n' \
+        "$ratio" "$cpus" "$((memory / 1048576))" "$jobs" "$jobs" "$steps" >&2
+}
+
+acacia_host_profile "$1"
