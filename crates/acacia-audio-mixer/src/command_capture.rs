@@ -203,15 +203,6 @@ pub struct AudioCommandApplication {
     pub dsp_sample: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AudioCommandRecord {
-    pub sequence: u64,
-    pub submitted_dsp_sample: u64,
-    pub command: RecordedAudioCommand,
-    pub disposition: AudioCommandDisposition,
-    pub application: Option<AudioCommandApplication>,
-}
-
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AudioCommandCaptureStatus {
     pub checkpoint: AudioCheckpointStatus,
@@ -236,21 +227,6 @@ pub struct AudioCommandCaptureStatus {
     pub runtime_changed: bool,
     pub pending_render_blocks: usize,
     pub missed_render_blocks: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AudioCommandCaptureLog {
-    pub checkpoint: Option<RecordedMixerState>,
-    pub analyzer_observations: Vec<RecordedAnalyzerObservation>,
-    pub stream_observations: Vec<RecordedStreamObservation>,
-    pub sample_rate: u32,
-    pub start_dsp_sample: u64,
-    pub runtime_generation: u64,
-    pub config: crate::AudioConfig,
-    pub status: AudioCommandCaptureStatus,
-    pub commands: Vec<AudioCommandRecord>,
-    pub graph_inputs: Vec<RecordedGraphInput>,
-    pub render_blocks: Vec<AudioRecordedRenderBlock>,
 }
 
 /// Control-thread capture. Stopping seals new commands and render blocks;
@@ -601,3 +577,9 @@ impl AudioCommandCaptureInternal for AudioCommandCapture {
         &self.shared.memory
     }
 }
+
+pub mod host;
+
+mod document;
+pub(crate) use document::Checkpoint;
+pub use document::{AudioCommandCaptureLog, AudioCommandRecord};

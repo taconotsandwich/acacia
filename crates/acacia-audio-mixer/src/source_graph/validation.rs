@@ -1,9 +1,11 @@
+use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use crate::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{DependencyGraph, DependencyGraphError};
 
-use super::{GraphPin, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind};
+use super::{GraphPin, GraphSignal, GraphValue};
 pub use acacia_audio_core::GraphError;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -43,12 +45,12 @@ fn value_valid(value: GraphValue) -> bool {
     !matches!(value, GraphValue::Float(value) if !value.is_finite())
 }
 
-impl SourceGraphDefinition {
+impl<H: ControlHost> SourceGraphDefinition<H> {
     /// Validate the complete pin schema against registered processors, without
     /// loading clip assets or constructing DSP instances.
     pub fn validate(
         &self,
-        processors: Option<&crate::processor::AudioProcessors>,
+        processors: Option<&crate::processor::shared::AudioProcessors<H>>,
     ) -> Result<GraphLayout, GraphError> {
         self.validate_layout(|node| {
             node.kind
@@ -60,7 +62,7 @@ impl SourceGraphDefinition {
     pub(super) fn validate_layout(
         &self,
         mut input_pins: impl FnMut(
-            &super::SourceGraphNode,
+            &super::definition::SourceGraphNode<H>,
         ) -> Result<Vec<super::GraphNodePin>, GraphError>,
     ) -> Result<GraphLayout, GraphError> {
         use SourceGraphNodeKind as Kind;
@@ -251,7 +253,7 @@ impl SourceGraphDefinition {
     }
 }
 
-fn validate_kind(id: u32, kind: &SourceGraphNodeKind) -> Result<(), GraphError> {
+fn validate_kind<H: ControlHost>(id: u32, kind: &SourceGraphNodeKind<H>) -> Result<(), GraphError> {
     use SourceGraphNodeKind as Kind;
     let fail = |pin, message| GraphError::new(Some(id), Some(pin), message);
     match kind {

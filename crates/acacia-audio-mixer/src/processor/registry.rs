@@ -2,7 +2,8 @@ use super::{
     AudioPlugin, AudioPluginId, NativeDspFactory, NativeSpatializerFactory, invalid, sdk,
     validate_name,
 };
-use crate::ports::{SpatializerHost as AudioState, SpatializerInsertion};
+use crate::ports::ControlHost;
+use crate::ports::{SpatializerHost, SpatializerInsertion};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::vector::DspVec;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -59,12 +60,13 @@ impl AudioProcessor {
 }
 
 #[derive(Default)]
-pub struct AudioProcessorRegistry {
+pub struct AudioProcessorRegistry<H: ControlHost> {
+    host: std::marker::PhantomData<fn() -> H>,
     pub(super) entries: DspVec<(AudioProcessorId, AudioProcessor)>,
     pub(super) plugins: DspVec<(AudioPluginId, AudioPlugin)>,
 }
 
-impl AudioProcessorRegistry {
+impl<H: ControlHost> AudioProcessorRegistry<H> {
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (AudioProcessorId, &AudioProcessor)> {
         self.entries.iter().map(|(id, processor)| (*id, processor))
     }
@@ -106,7 +108,7 @@ impl AudioProcessorRegistry {
     /// contract. Rejection retains no context and invokes no release callback.
     pub unsafe fn register_spatializer(
         &mut self,
-        audio: &mut impl AudioState,
+        audio: &mut H::State,
         name: &str,
         descriptor: &sdk::FfiAudioSpatializerDescriptor,
     ) -> Result<AudioProcessorId, AudioError> {
@@ -129,7 +131,7 @@ impl AudioProcessorRegistry {
     /// Existing instances retain their own leases until render reclamation.
     pub fn unregister(
         &mut self,
-        audio: &mut impl AudioState,
+        audio: &mut H::State,
         id: AudioProcessorId,
     ) -> Result<AudioProcessor, AudioError> {
         let index = self

@@ -1,5 +1,6 @@
-use super::{AudioProcessor, AudioProcessorId, AudioProcessorRegistry, invalid};
-use crate::ports::SpatializerHost as AudioState;
+use super::registry::AudioProcessorRegistry;
+use super::{AudioProcessor, AudioProcessorId, invalid};
+use crate::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::AudioError;
 use acacia_audio_dsp::NativeDspFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
@@ -36,7 +37,7 @@ impl AudioPlugin {
     }
 }
 
-impl AudioProcessorRegistry {
+impl<H: ControlHost> AudioProcessorRegistry<H> {
     pub fn plugins(&self) -> impl ExactSizeIterator<Item = (AudioPluginId, &AudioPlugin)> {
         self.plugins.iter().map(|(id, plugin)| (*id, plugin))
     }
@@ -56,7 +57,7 @@ impl AudioProcessorRegistry {
     /// callbacks must satisfy the processor SDK's pointer and lifetime contracts.
     pub unsafe fn load_plugin(
         &mut self,
-        audio: &mut impl AudioState,
+        audio: &mut H::State,
         path: &Path,
     ) -> Result<AudioPluginId, AudioError> {
         #[cfg(not(target_arch = "wasm32"))]
@@ -78,7 +79,7 @@ impl AudioProcessorRegistry {
     /// lease remains. Successful unload removes all remaining registrations.
     pub fn unload_plugin(
         &mut self,
-        audio: &mut impl AudioState,
+        audio: &mut H::State,
         id: AudioPluginId,
     ) -> Result<(), AudioError> {
         self.take_plugin(audio, id).map(drop)
@@ -86,17 +87,19 @@ impl AudioProcessorRegistry {
 }
 
 pub trait AudioProcessorRegistryInternal: Sized {
+    type Host: ControlHost;
     fn take_plugin(
         &mut self,
-        audio: &mut impl AudioState,
+        audio: &mut <Self::Host as ControlHost>::State,
         id: AudioPluginId,
     ) -> Result<AudioPlugin, AudioError>;
 }
 
-impl AudioProcessorRegistryInternal for AudioProcessorRegistry {
+impl<H: ControlHost> AudioProcessorRegistryInternal for AudioProcessorRegistry<H> {
+    type Host = H;
     fn take_plugin(
         &mut self,
-        audio: &mut impl AudioState,
+        audio: &mut H::State,
         id: AudioPluginId,
     ) -> Result<AudioPlugin, AudioError> {
         let plugin = self.plugin(id)?;

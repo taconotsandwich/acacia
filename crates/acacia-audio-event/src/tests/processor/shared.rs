@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 #[test]
 fn shared_registry_rejects_before_allocation_and_follows_its_last_owner() {
     let memory = AudioMemory::default();
-    let bytes = arc_storage_bytes::<Shared>() as u64;
+    let bytes = arc_storage_bytes::<Shared<acacia_audio_device::control_host::DeviceHost>>() as u64;
     memory.set_limit(None, bytes - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(

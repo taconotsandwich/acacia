@@ -1,7 +1,7 @@
 use crate::dsp::chain::PreparedEffect;
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 use crate::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
-use crate::processor::AudioProcessors;
+use crate::processor::shared::DspLookup;
 
 use crate::{DspParam, DspValue, EffectDefinition, EffectPreset, RenderLimits};
 
@@ -105,7 +105,7 @@ pub trait EffectPresetInternal: Sized {
 
     fn prepare(
         &self,
-        processors: &AudioProcessors,
+        processors: &dyn DspLookup,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
@@ -121,7 +121,7 @@ pub trait EffectPresetInternal: Sized {
 
     fn resolve_parameters(
         &self,
-        processors: Option<&AudioProcessors>,
+        processors: Option<&dyn DspLookup>,
     ) -> Result<PresetParameters, AudioError>;
 }
 
@@ -151,7 +151,7 @@ impl EffectPresetInternal for EffectPreset {
 
     fn prepare(
         &self,
-        processors: &AudioProcessors,
+        processors: &dyn DspLookup,
         limits: RenderLimits,
         rate: u32,
         memory: &AudioMemory,
@@ -209,7 +209,7 @@ impl EffectPresetInternal for EffectPreset {
 
     fn resolve_parameters(
         &self,
-        processors: Option<&AudioProcessors>,
+        processors: Option<&dyn DspLookup>,
     ) -> Result<PresetParameters, AudioError> {
         self.validate()?;
         let parameters = match &self.effect {

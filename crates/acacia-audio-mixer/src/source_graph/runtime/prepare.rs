@@ -1,4 +1,6 @@
+use crate::ports::ControlHost;
 use crate::preset::effect::EffectPresetInternal;
+use crate::source_graph::definition::SourceGraphDefinition as ControlDefinition;
 
 use super::super::{GraphLayout, SourceGraphOptions};
 use super::*;
@@ -53,8 +55,8 @@ pub(crate) struct Program {
 }
 
 impl Program {
-    pub(crate) fn new(
-        definition: &SourceGraphDefinition,
+    pub(crate) fn new<H: ControlHost>(
+        definition: &ControlDefinition<H>,
         layout: GraphLayout,
         rate: u32,
         options: SourceGraphOptions,
@@ -62,6 +64,7 @@ impl Program {
         effects: DspBuffer<Option<crate::preset::effect::PresetParameters>>,
         storage: acacia_audio_core::memory::MemoryReservation,
     ) -> Result<Self, GraphError> {
+        let definition = definition.runtime_definition();
         if !options.tail_seconds.is_finite() || !(0.0..=600.0).contains(&options.tail_seconds) {
             return Err(GraphError::new(
                 None,
@@ -184,7 +187,7 @@ impl Program {
         let completion =
             completion.map(|pin| output_slots[&(pin.source.node, pin.source.pin.as_str())]);
         Ok(Self {
-            definition: definition.clone(),
+            definition,
             order: layout
                 .execution_order
                 .iter()

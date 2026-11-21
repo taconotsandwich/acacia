@@ -1,5 +1,6 @@
 use super::*;
 use crate::ports::SpatializerInsertion;
+use crate::ports::{ControlHost, SpatializerHost};
 use crate::processor::{NativeDspFactory, NativeSpatializerFactory, sdk, validate_name};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
@@ -81,9 +82,9 @@ test_access! {
 /// # Safety
 /// Loading runs the library's initializers. The library and its callbacks
 /// must satisfy the processor SDK's pointer and lifetime contracts.
-pub(super) unsafe fn load(
-    registry: &mut AudioProcessorRegistry,
-    audio: &mut impl AudioState,
+pub(super) unsafe fn load<H: ControlHost>(
+    registry: &mut AudioProcessorRegistry<H>,
+    audio: &mut H::State,
     path: &Path,
 ) -> Result<AudioPluginId, AudioError> {
     let memory = audio.memory();

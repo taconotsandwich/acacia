@@ -65,8 +65,10 @@ pub struct RecordedMixerState<
     pub paused: bool,
 }
 
-impl RecordedMixerState {
-    pub(crate) fn voices(&self) -> impl Iterator<Item = &RecordedPreparedVoice> {
+impl<D> crate::command_capture::Checkpoint<D> {
+    pub(crate) fn voices(
+        &self,
+    ) -> impl Iterator<Item = &RecordedPreparedVoice<crate::RecordedPlayback<D>>> {
         self.active
             .iter()
             .chain(&self.scheduled)
@@ -80,7 +82,9 @@ impl RecordedMixerState {
             )
     }
 
-    pub(crate) fn voices_mut(&mut self) -> impl Iterator<Item = &mut RecordedPreparedVoice> {
+    pub(crate) fn voices_mut(
+        &mut self,
+    ) -> impl Iterator<Item = &mut RecordedPreparedVoice<crate::RecordedPlayback<D>>> {
         self.active
             .iter_mut()
             .chain(&mut self.scheduled)

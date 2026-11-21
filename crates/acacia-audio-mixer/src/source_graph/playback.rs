@@ -1,9 +1,11 @@
+use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use crate::ports::ControlHost;
 use crate::preset::effect::EffectPresetInternal;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use super::{GraphLayout, SourceGraphDefinition};
+use super::GraphLayout;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory};
 
 /// Construction limits for each graph voice.
@@ -36,7 +38,7 @@ pub struct SourceGraph(
     #[cfg(not(feature = "test-support"))] pub(crate) Arc<super::runtime::prepare::Program>,
 );
 
-impl SourceGraphDefinition {
+impl<H: ControlHost> SourceGraphDefinition<H> {
     /// Prepare a graph for a mixer sample rate. Playback requires an `audio`
     /// output and optionally a `finished` trigger output. Without completion
     /// the graph plays until key-off or stop. Streamed clip voices cache a
@@ -44,7 +46,7 @@ impl SourceGraphDefinition {
     pub fn prepare(
         &self,
         memory: &AudioMemory,
-        processors: Option<&crate::processor::AudioProcessors>,
+        processors: Option<&crate::processor::shared::AudioProcessors<H>>,
         sample_rate: u32,
         options: SourceGraphOptions,
         mut resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
@@ -54,9 +56,11 @@ impl SourceGraphDefinition {
             self.nodes.len(),
             memory,
             |index| match &self.nodes[index].kind {
-                super::SourceGraphNodeKind::Effect { effect, .. } => {
-                    effect.resolve_parameters(processors).map(Some)
-                }
+                SourceGraphNodeKind::Effect { effect, .. } => effect
+                    .resolve_parameters(
+                        processors.map(|p| p as &dyn crate::processor::shared::DspLookup),
+                    )
+                    .map(Some),
                 _ => Ok(None),
             },
         )?;

@@ -1,11 +1,13 @@
+use crate::clock::beat_clock::BeatClock;
 use crate::clock::beat_clock::BeatClockInternal;
+use crate::ports::ControlHost;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
-use super::{BeatClock, DspClock, Quantization};
+use super::{DspClock, Quantization};
 
 use crate::{AudioCommand, ports::ScheduleHost, state::command_sink::CommandSink};
 
@@ -122,7 +124,10 @@ impl Deadlines {
         });
     }
 
-    pub(super) fn publish(&mut self, clock: &BeatClock) -> Result<(), AudioError> {
+    pub(super) fn publish<H: ControlHost>(
+        &mut self,
+        clock: &BeatClock<H>,
+    ) -> Result<(), AudioError> {
         self.prune();
         if self.points.is_empty() {
             return Ok(());
@@ -156,13 +161,13 @@ impl DeadlineUpdate {
     }
 }
 
-impl BeatClock {
+impl<H: ControlHost> BeatClock<H> {
     /// Retain the first grid position at or after now. Tempo edits move its
     /// deadline until first rendered use. Immediate is not a musical grid;
     /// use an absolute sample or omit the playback deadline for that case.
     pub fn schedule_quantized(
         &mut self,
-        state: &(impl ScheduleHost + ?Sized),
+        state: &H::State,
         quantization: Quantization,
     ) -> Result<ScheduledTime, AudioError> {
         let beat = self.quantized_beat(quantization)?;
@@ -174,7 +179,7 @@ impl BeatClock {
     /// an already selected beat. At most 4096 untriggered positions can be held.
     pub fn schedule_beat(
         &mut self,
-        state: &(impl ScheduleHost + ?Sized),
+        state: &H::State,
         beat: f64,
     ) -> Result<ScheduledTime, AudioError> {
         self.retain_beat(
@@ -248,7 +253,7 @@ pub trait BeatClockSchedulingInternal: Sized {
     ) -> Result<ScheduledTime, AudioError>;
 }
 
-impl BeatClockSchedulingInternal for BeatClock {
+impl<H: ControlHost> BeatClockSchedulingInternal for BeatClock<H> {
     fn quantized_beat(&self, quantization: Quantization) -> Result<f64, AudioError> {
         if matches!(
             quantization,

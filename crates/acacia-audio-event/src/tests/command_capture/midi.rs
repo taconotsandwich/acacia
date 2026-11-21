@@ -206,6 +206,7 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
         let mut context = super::voice_history::context(&Run::new());
         let prepared = voice
             .clone()
+            .rehost::<RuntimeHost>()
             .prepare(&SpeakerLayout::stereo(), 48000, &mut context)
             .unwrap();
         let acacia_audio_mixer::mixer::state::VoiceSampleSource::Midi(current) =

@@ -27,7 +27,7 @@ use acacia_audio_core::{AudioError, AudioMemory};
 pub mod checkpoint;
 #[cfg(not(feature = "test-support"))]
 mod checkpoint;
-pub(crate) use checkpoint::RecordedReflections;
+pub use checkpoint::RecordedReflections;
 
 /// Delay moves at most this many frames per frame, a dyadic step, so a tap whose
 /// path changes glides there without a click.

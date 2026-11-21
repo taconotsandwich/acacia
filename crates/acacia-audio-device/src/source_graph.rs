@@ -27,10 +27,17 @@ pub use acacia_audio_mixer::source_graph::MAX_GRAPH_DELAY_SAMPLES;
 pub use acacia_audio_mixer::source_graph::MAX_GRAPH_INTERFACE_PINS;
 pub use acacia_audio_mixer::source_graph::MAX_GRAPH_NODES;
 pub use acacia_audio_mixer::source_graph::SourceGraph;
-pub use acacia_audio_mixer::source_graph::SourceGraphDefinition;
-pub use acacia_audio_mixer::source_graph::SourceGraphLoader;
-pub use acacia_audio_mixer::source_graph::SourceGraphNode;
-pub use acacia_audio_mixer::source_graph::SourceGraphNodeKind;
+pub type SourceGraphDefinition =
+    acacia_audio_mixer::source_graph::definition::SourceGraphDefinition<
+        crate::control_host::DeviceHost,
+    >;
+mod loader;
+pub use loader::SourceGraphLoader;
+pub type SourceGraphNode =
+    acacia_audio_mixer::source_graph::definition::SourceGraphNode<crate::control_host::DeviceHost>;
+pub type SourceGraphNodeKind = acacia_audio_mixer::source_graph::definition::SourceGraphNodeKind<
+    crate::control_host::DeviceHost,
+>;
 pub use acacia_audio_mixer::source_graph::SourceGraphOptions;
 pub use acacia_audio_mixer::source_graph::WindOptions;
 pub use playable::AudioPlayable;

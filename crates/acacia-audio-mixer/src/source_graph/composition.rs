@@ -1,10 +1,10 @@
+use super::definition::SourceGraphDefinition;
+use crate::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{
-    GraphConnection, GraphError, GraphPin, GraphSignal, GraphValue, SourceGraphDefinition,
-};
-use super::{SourceGraphNode, SourceGraphNodeKind as Kind};
+use super::definition::{SourceGraphNode, SourceGraphNodeKind as Kind};
+use super::{GraphConnection, GraphError, GraphPin, GraphSignal, GraphValue};
 
 /// Default values applied to named value inputs before constructing a voice.
 pub type GraphPreset = BTreeMap<String, GraphValue>;
@@ -18,7 +18,7 @@ pub struct GraphComposition {
     pub nodes: BTreeMap<u32, u32>,
 }
 
-impl SourceGraphDefinition {
+impl<H: ControlHost> SourceGraphDefinition<H> {
     /// Copy a definition with checked input defaults. The original definition
     /// and already prepared programs keep their previous values.
     pub fn with_preset(&self, preset: &GraphPreset) -> Result<Self, GraphError> {

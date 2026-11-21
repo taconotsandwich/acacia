@@ -1,4 +1,3 @@
-use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "test-support")]
@@ -98,111 +97,6 @@ pub enum GraphMath {
     Maximum,
 }
 
-/// Construction-time node configuration. Pin names and types are available
-/// through `input_pins` and `output_pins`; DSP parameter pins are `param_N`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
-pub enum SourceGraphNodeKind {
-    Input {
-        name: String,
-        signal: GraphSignal,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        default: Option<GraphValue>,
-    },
-    Constant {
-        value: GraphValue,
-    },
-    Oscillator {
-        options: crate::OscillatorOptions,
-    },
-    Clip {
-        clip: String,
-        channels: u16,
-        #[serde(default)]
-        looping: bool,
-        #[serde(default = "enabled")]
-        autoplay: bool,
-    },
-    Granular {
-        clip: String,
-        options: crate::GranularOptions,
-        #[serde(default = "enabled")]
-        autoplay: bool,
-    },
-    Effect {
-        effect: crate::EffectPreset,
-        channels: u16,
-    },
-    Gain {
-        channels: u16,
-        gain: f32,
-    },
-    Mix {
-        channels: u16,
-        inputs: u16,
-    },
-    Math {
-        operation: GraphMath,
-    },
-    /// Emits true when a is greater than b.
-    Greater,
-    Select {
-        signal: GraphSignal,
-    },
-    /// Separates graph execution into read-old-state and write-new-state phases.
-    /// At least one frame is required, including for value and trigger feedback.
-    Delay {
-        signal: GraphSignal,
-        frames: u32,
-    },
-    OnStart,
-    /// Interval rounded to the nearest output sample, with a minimum of one.
-    Interval {
-        seconds: f32,
-    },
-    TriggerMerge {
-        inputs: u16,
-    },
-    TriggerGate,
-    SampleHold {
-        initial: GraphValue,
-    },
-    /// Band-passed noise whose center and level follow a speed value pin.
-    Wind {
-        options: WindOptions,
-    },
-    /// A bank of decaying modes that a trigger strikes.
-    Modal {
-        options: ModalOptions,
-    },
-}
-
-fn enabled() -> bool {
-    true
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SourceGraphNode {
-    pub id: u32,
-    pub kind: SourceGraphNodeKind,
-}
-
-impl<'de> Deserialize<'de> for SourceGraphNode {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Node {
-            id: u32,
-            kind: acacia_binary::Value,
-        }
-        let node = Node::deserialize(deserializer)?;
-        let kind = acacia_binary::from_value(node.kind).map_err(|error| {
-            serde::de::Error::custom(format!("source graph node {}: {error}", node.id))
-        })?;
-        Ok(Self { id: node.id, kind })
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GraphPin {
@@ -233,42 +127,10 @@ pub struct GraphOutput {
     pub source: GraphPin,
 }
 
-/// The same representation is used by builders, TOML importers and runtime
-/// binary assets. Named inputs are Input nodes; named outputs reference pins.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SourceGraphDefinition {
-    pub nodes: Vec<SourceGraphNode>,
-    #[serde(default)]
-    pub connections: Vec<GraphConnection>,
-    pub outputs: Vec<GraphOutput>,
-}
-
-impl Resource for SourceGraphDefinition {}
-impl Asset for SourceGraphDefinition {
-    const TYPE_NAME: &'static str = "acacia.audio.sourcegraph";
-}
-
-impl SourceGraphDefinition {
-    pub fn node(&mut self, id: u32, kind: SourceGraphNodeKind) -> &mut Self {
-        self.nodes.push(SourceGraphNode { id, kind });
-        self
-    }
-
-    pub fn connect(&mut self, from: GraphPin, to: GraphPin) -> &mut Self {
-        self.connections.push(GraphConnection { from, to });
-        self
-    }
-
-    pub fn output(&mut self, name: impl Into<String>, source: GraphPin) -> &mut Self {
-        self.outputs.push(GraphOutput {
-            name: name.into(),
-            source,
-        });
-        self
-    }
-}
-
+pub mod definition;
+pub type SourceGraphNodeKind = definition::SourceGraphNodeKind<crate::ports::RuntimeHost>;
+pub type SourceGraphNode = definition::SourceGraphNode<crate::ports::RuntimeHost>;
+pub type SourceGraphDefinition = definition::SourceGraphDefinition<crate::ports::RuntimeHost>;
 #[cfg(test)]
 #[path = "tests/source_graph.rs"]
 mod tests;

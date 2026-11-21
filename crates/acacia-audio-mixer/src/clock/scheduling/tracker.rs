@@ -1,5 +1,7 @@
-use super::{BeatClock, BeatNotice, Quantization};
+use super::{BeatNotice, Quantization};
+use crate::clock::beat_clock::BeatClock;
 use crate::clock::beat_clock::BeatClockInternal;
+use crate::ports::ControlHost;
 
 const MAX_NOTICES: usize = super::MAX_PENDING_NOTICES;
 
@@ -8,7 +10,8 @@ const MAX_NOTICES: usize = super::MAX_PENDING_NOTICES;
 /// apply to the interval since the last poll; already reported samples never
 /// replay. Several grid lines may share a floored DSP sample.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BeatTracker {
+pub struct BeatTracker<H: ControlHost> {
+    host: std::marker::PhantomData<fn() -> H>,
     last_sample: u64,
     dropped: u64,
 }
@@ -30,9 +33,10 @@ struct Cursor {
     sample: u64,
 }
 
-impl BeatTracker {
+impl<H: ControlHost> BeatTracker<H> {
     pub fn new() -> Self {
         Self {
+            host: std::marker::PhantomData,
             last_sample: 0,
             dropped: 0,
         }
@@ -44,7 +48,7 @@ impl BeatTracker {
         self.dropped
     }
 
-    pub fn poll(&mut self, clock: &BeatClock) -> impl Iterator<Item = BeatNotice> + use<> {
+    pub fn poll(&mut self, clock: &BeatClock<H>) -> impl Iterator<Item = BeatNotice> + use<H> {
         let sample = clock.clock_sample();
         if sample <= self.last_sample {
             self.last_sample = sample;
@@ -110,14 +114,14 @@ impl BeatTracker {
     }
 }
 
-impl Default for BeatTracker {
+impl<H: ControlHost> Default for BeatTracker<H> {
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Cursor {
-    fn notice(&self, clock: &BeatClock, line: u64) -> BeatNotice {
+    fn notice<H: ControlHost>(&self, clock: &BeatClock<H>, line: u64) -> BeatNotice {
         let (numerator, denominator) = self.ratio;
         let beats_per_bar = u64::from(clock.signature().0);
         let scaled = u128::from(line) * u128::from(numerator);
@@ -151,13 +155,17 @@ impl Cursor {
     }
 }
 
-fn sample_for_line(clock: &BeatClock, (numerator, denominator): (u32, u32), line: u64) -> u64 {
+fn sample_for_line<H: ControlHost>(
+    clock: &BeatClock<H>,
+    (numerator, denominator): (u32, u32),
+    line: u64,
+) -> u64 {
     clock.sample_for_beat(line as f64 * f64::from(numerator) / f64::from(denominator))
 }
 
 // The integer search remains bounded with very dense grids, a saturated DSP
 // clock, tempo-map changes, and indices beyond f64's exact integer range.
-fn last_line(clock: &BeatClock, ratio: (u32, u32), sample: u64) -> u64 {
+fn last_line<H: ControlHost>(clock: &BeatClock<H>, ratio: (u32, u32), sample: u64) -> u64 {
     let (mut low, mut high) = (0u64, u64::MAX);
     while low < high {
         let middle = low + (high - low) / 2 + (high - low) % 2;

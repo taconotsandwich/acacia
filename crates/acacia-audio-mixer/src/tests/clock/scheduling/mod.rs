@@ -1,3 +1,4 @@
+use crate::clock::BeatClock;
 use std::sync::Arc;
 
 use proptest::prelude::*;

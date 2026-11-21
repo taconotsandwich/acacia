@@ -1,11 +1,9 @@
-use super::BeatClock;
+use crate::clock::beat_clock::BeatClock;
 use crate::clock::beat_clock::BeatClockInternal;
+use crate::ports::ControlHost;
 
-#[cfg(feature = "test-support")]
 pub mod tracker;
-#[cfg(not(feature = "test-support"))]
-mod tracker;
-pub use tracker::BeatTracker;
+pub type BeatTracker = tracker::BeatTracker<crate::ports::RuntimeHost>;
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
@@ -75,7 +73,7 @@ impl BeatNotice {
     }
 }
 
-impl BeatClock {
+impl<H: ControlHost> BeatClock<H> {
     /// The first grid sample at or after the clock, anchored at its origin.
     /// Note values use the time-signature denominator; beat and bar grids use
     /// its pulse and numerator. Dotted values last 3/2 of a note, triplets 2/3.

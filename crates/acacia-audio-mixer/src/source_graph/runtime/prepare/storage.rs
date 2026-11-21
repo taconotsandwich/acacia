@@ -1,3 +1,6 @@
+use crate::ports::ControlHost;
+use crate::source_graph::definition::SourceGraphDefinition as ControlDefinition;
+use crate::source_graph::definition::SourceGraphNodeKind;
 use crate::voice::preset::EffectDefinitionInternal;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -5,8 +8,7 @@ use std::collections::BTreeSet;
 
 use super::{PreparedNode, Program, Sample};
 use crate::source_graph::{
-    GraphConnection, GraphInterfacePin, GraphNodeLayout, GraphNodePin, GraphOutput,
-    SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind,
+    GraphConnection, GraphInterfacePin, GraphNodeLayout, GraphNodePin, GraphOutput, SourceGraphNode,
 };
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
@@ -49,7 +51,7 @@ fn growing_array<T>(count: u64) -> u64 {
     })
 }
 
-fn kind_bytes(kind: &SourceGraphNodeKind) -> u64 {
+fn kind_bytes<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> u64 {
     match kind {
         SourceGraphNodeKind::Input { name, .. } => name.len() as u64,
         SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
@@ -76,7 +78,7 @@ fn kind_bytes(kind: &SourceGraphNodeKind) -> u64 {
     }
 }
 
-fn pin_counts(kind: &SourceGraphNodeKind) -> (u64, u64) {
+fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
     use SourceGraphNodeKind as K;
     let inputs = match kind {
         K::Input { .. } | K::Constant { .. } | K::OnStart => 0,
@@ -119,8 +121,8 @@ pub(crate) struct Storage {
 }
 
 impl Storage {
-    pub(crate) fn admit(
-        definition: &SourceGraphDefinition,
+    pub(crate) fn admit<H: ControlHost>(
+        definition: &ControlDefinition<H>,
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let n = definition.nodes.len() as u64;

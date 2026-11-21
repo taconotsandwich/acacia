@@ -1,4 +1,4 @@
-pub use acacia_audio_mixer::processor::shared::AudioProcessors;
+pub use acacia_audio_device::processor::AudioProcessors;
 
 #[cfg(test)]
 #[path = "../tests/processor/shared.rs"]

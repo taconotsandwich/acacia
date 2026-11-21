@@ -1,6 +1,8 @@
+use super::definition::SourceGraphNodeKind;
+use crate::ports::ControlHost;
 use crate::preset::effect::EffectPresetInternal;
 
-use super::{GraphSignal, SourceGraphNodeKind};
+use super::GraphSignal;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GraphNodePin {
@@ -17,13 +19,15 @@ fn pin(name: impl Into<String>, signal: GraphSignal, required: bool) -> GraphNod
     }
 }
 
-impl SourceGraphNodeKind {
+impl<H: ControlHost> SourceGraphNodeKind<H> {
     pub fn input_pins(
         &self,
-        processors: Option<&crate::processor::AudioProcessors>,
+        processors: Option<&crate::processor::shared::AudioProcessors<H>>,
     ) -> Result<Vec<GraphNodePin>, acacia_audio_core::AudioError> {
         let schema = match self {
-            Self::Effect { effect, .. } => Some(effect.resolve_parameters(processors)?),
+            Self::Effect { effect, .. } => Some(effect.resolve_parameters(
+                processors.map(|p| p as &dyn crate::processor::shared::DspLookup),
+            )?),
             _ => None,
         };
         Ok(self.input_pins_with(schema.as_ref().map_or(&[], |schema| schema.descriptors())))

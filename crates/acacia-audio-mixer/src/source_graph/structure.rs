@@ -1,9 +1,9 @@
-use super::{
-    GraphError, GraphLayout, GraphNodePin, GraphSignal, SourceGraphDefinition, SourceGraphNodeKind,
-};
+use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use super::{GraphError, GraphLayout, GraphNodePin, GraphSignal};
+use crate::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 
-impl SourceGraphDefinition {
+impl<H: ControlHost> SourceGraphDefinition<H> {
     /// Check serializable structure without requiring runtime processors to be
     /// installed in an importer. Registered parameter schemas are checked by
     /// `validate` and `prepare` before any graph can execute.

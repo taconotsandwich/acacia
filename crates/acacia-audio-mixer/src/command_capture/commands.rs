@@ -1,4 +1,9 @@
+use crate::{
+    RecordedGraph, RecordedGraphClip, RecordedGraphClipSource, RecordedPlayback,
+    RecordedPreparedVoice,
+};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 use crate::{AudioCommand, Fade};
 use acacia_audio_core::{BusId, VoiceId};
@@ -41,7 +46,7 @@ macro_rules! value_commands {
     (lanes: [$($lane:ident: $module:ident),* $(,)?], $($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
-        pub enum RecordedAudioCommand {
+        pub enum RecordedAudioCommand<GraphDefinition = crate::SourceGraphDefinition> {
             SetVoiceSpatial { voice_id: VoiceId, spatial: crate::SpatialParams },
             UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: crate::ListenerSelection,
                 volume: f32, playback_rate: f32, pan: f32, spatial: Option<crate::SpatialParams> },
@@ -49,12 +54,12 @@ macro_rules! value_commands {
             SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: crate::DspValue<'static> },
             SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: crate::DspValue<'static> },
             $($name { $($field: $ty),* },)*
-            Playback { playback: Box<super::source::RecordedPlayback> },
+            Playback { playback: Box<super::source::RecordedPlayback<GraphDefinition>> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
             Timed { command: Box<super::RecordedTimedCommand> },
-            Group { group: Box<super::RecordedVoiceGroup> },
-            GraphReplacement { replacement: Box<super::RecordedGraphReplacement> },
-            Transition { transition: Box<super::RecordedTransition> },
+            Group { group: Box<super::RecordedVoiceGroup<Vec<RecordedPlayback<GraphDefinition>>>> },
+            GraphReplacement { replacement: Box<super::RecordedGraphReplacement<RecordedGraph<GraphDefinition, BTreeMap<String, RecordedGraphClip>, Vec<(u32, RecordedGraphClipSource)>, Vec<u8>>>> },
+            Transition { transition: Box<super::RecordedTransition<Vec<RecordedPreparedVoice<RecordedPlayback<GraphDefinition>>>>> },
             Mixer { command: Box<super::RecordedMixerCommand> },
             StreamReplacement { replacement: Box<super::RecordedStreamReplacement> },
             Analyzer { command: Box<super::RecordedAnalyzerCommand> },

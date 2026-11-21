@@ -1,13 +1,15 @@
+use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
+use crate::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 use std::sync::Arc;
 
 use acacia_binary::{Value, binary_value};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use super::{GraphError, GraphLayout, SourceGraphDefinition, SourceGraphNodeKind};
+use super::{GraphError, GraphLayout};
 use acacia_audio_core::AudioClip;
 
-impl SourceGraphDefinition {
+impl<H: ControlHost> SourceGraphDefinition<H> {
     pub fn from_value(value: Value) -> Result<Self, GraphError> {
         let definition: Self = acacia_binary::from_value(value)
             .map_err(|error| GraphError::new(None, None, error.to_string()))?;
@@ -73,7 +75,7 @@ impl SourceGraphDefinition {
     /// asset server or in-memory clips; absent/not-yet-loaded assets are errors.
     pub fn validate_assets(
         &self,
-        processors: Option<&crate::processor::AudioProcessors>,
+        processors: Option<&crate::processor::shared::AudioProcessors<H>>,
         sample_rate: u32,
         resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<GraphLayout, GraphError> {
@@ -161,10 +163,10 @@ impl SourceGraphDefinition {
 pub struct SourceGraphLoader;
 
 impl AssetLoader for SourceGraphLoader {
-    type Asset = SourceGraphDefinition;
+    type Asset = super::SourceGraphDefinition;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        SourceGraphDefinition::from_runtime_bytes(bytes)
+        super::SourceGraphDefinition::from_runtime_bytes(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

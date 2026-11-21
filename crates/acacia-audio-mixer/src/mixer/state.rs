@@ -49,7 +49,7 @@ pub(crate) use render::graph_clip::GraphClip;
 
 pub use render::reflections::{ReflectionLimits, ReflectionStorage};
 
-pub(crate) use render::reflections::RecordedReflections;
+pub use render::reflections::RecordedReflections;
 
 /// Per-voice render state held by the mixer on the audio thread.
 #[derive(Debug)]

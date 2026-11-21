@@ -1,3 +1,4 @@
+use crate::ports::ControlHost;
 use std::sync::Arc;
 
 use acacia_ecs::Resource;
@@ -88,7 +89,8 @@ impl Default for TempoMap {
 }
 
 #[derive(Debug)]
-pub struct BeatClock {
+pub struct BeatClock<H: ControlHost> {
+    host: std::marker::PhantomData<fn() -> H>,
     tempo_map: TempoMap,
     pub(super) deadlines: super::deadline::Deadlines,
     beats_per_bar: u8,
@@ -100,12 +102,13 @@ pub struct BeatClock {
     subdivisions: Vec<super::Quantization>,
 }
 
-impl BeatClock {
+impl<H: ControlHost> BeatClock<H> {
     pub fn new(clock: Arc<DspClock>) -> Self {
         let origin_sample = clock.current_samples();
         let sample_rate = clock.sample_rate();
         assert!(sample_rate > 0);
         Self {
+            host: std::marker::PhantomData,
             tempo_map: TempoMap::default(),
             deadlines: Default::default(),
             beats_per_bar: DEFAULT_BEATS_PER_BAR,
@@ -331,9 +334,10 @@ impl BeatClock {
 
 // A cloned clock is an independent musical clock. It does not publish tempo
 // changes to deadlines belonging to the original.
-impl Clone for BeatClock {
+impl<H: ControlHost> Clone for BeatClock<H> {
     fn clone(&self) -> Self {
         Self {
+            host: std::marker::PhantomData,
             tempo_map: self.tempo_map.clone(),
             deadlines: Default::default(),
             beats_per_bar: self.beats_per_bar,
@@ -347,7 +351,7 @@ impl Clone for BeatClock {
     }
 }
 
-impl Resource for BeatClock {}
+impl<H: ControlHost> Resource for BeatClock<H> {}
 
 fn assert_valid_bpm(bpm: f64) {
     assert!(bpm.is_finite() && bpm > 0.0);
@@ -373,7 +377,7 @@ pub trait BeatClockInternal: Sized {
     fn uses_clock(&self, clock: &Arc<DspClock>) -> bool;
 }
 
-impl BeatClockInternal for BeatClock {
+impl<H: ControlHost> BeatClockInternal for BeatClock<H> {
     fn clock_sample(&self) -> u64 {
         self.clock.current_samples()
     }

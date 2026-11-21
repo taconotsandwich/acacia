@@ -1,1 +1,2 @@
-pub use acacia_audio_mixer::processor::shared::AudioProcessors;
+pub type AudioProcessors =
+    acacia_audio_mixer::processor::shared::AudioProcessors<crate::control_host::DeviceHost>;

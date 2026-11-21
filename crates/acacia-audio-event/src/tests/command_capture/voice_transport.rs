@@ -8,6 +8,7 @@ use acacia_audio_mixer::{
 fn restore(original: &Run) -> Run {
     let mut restored = Run::new();
     let voice = record(original)
+        .rehost::<RuntimeHost>()
         .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
         .unwrap();
     restored.mixer.active_voices.insert(voice);
@@ -221,6 +222,7 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
         }
         assert!(
             invalid
+                .rehost::<RuntimeHost>()
                 .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&run))
                 .is_err(),
             "fault {fault}"

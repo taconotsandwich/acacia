@@ -26,3 +26,6 @@ pub trait SpatializerHost {
     fn has_native_spatializer(&self, id: crate::AudioProcessorId, name: &str) -> bool;
     fn remove_native_spatializer(&mut self, id: crate::AudioProcessorId, name: &str);
 }
+
+pub mod host;
+pub use host::{ControlHost, RuntimeHost};

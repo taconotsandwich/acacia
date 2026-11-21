@@ -1,6 +1,8 @@
 use super::*;
 use crate::{AudioConfig, AudioState, mixer::MixerEngine};
 use acacia_audio_core::VoiceId;
+use acacia_audio_mixer::command_capture::host::Rehost;
+use acacia_audio_mixer::ports::RuntimeHost;
 
 fn setup(
     capacity: usize,

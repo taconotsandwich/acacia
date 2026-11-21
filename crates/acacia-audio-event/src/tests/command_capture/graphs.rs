@@ -252,6 +252,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     // This test drives the graph between admissions without a mixer callback.
     // The graph registry needs the already captured construction recipe.
     log.commands[0].disposition = AudioCommandDisposition::Dispatched;
+    let mut log = log.rehost::<RuntimeHost>();
     let replay_memory = acacia_audio_core::AudioMemory::default();
     let mut registry = acacia_audio_mixer::command_capture::graph_replay::GraphReplayRegistry::new(
         &log,
@@ -265,10 +266,12 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
         &replay_memory,
     )
     .unwrap();
-    let RecordedAudioCommand::Playback { playback } = log.commands.remove(0).command else {
+    let acacia_audio_mixer::RecordedAudioCommand::Playback { playback } =
+        log.commands.remove(0).command
+    else {
         panic!("playback")
     };
-    let RecordedSource::Graph { graph: recipe, .. } = playback.source else {
+    let acacia_audio_mixer::RecordedSource::Graph { graph: recipe, .. } = playback.source else {
         panic!("recipe")
     };
     let registry_storage = replay_memory.usage(None).reserved_bytes;

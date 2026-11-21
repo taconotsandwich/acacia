@@ -45,12 +45,17 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
     };
     let layout = SpeakerLayout::stereo();
     assert!(matches!(
-        make().prepare(&layout, 48000, &mut context),
+        make()
+            .rehost::<RuntimeHost>()
+            .prepare(&layout, 48000, &mut context),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
-    let command = make().prepare(&layout, 48000, &mut context).unwrap();
+    let command = make()
+        .rehost::<RuntimeHost>()
+        .prepare(&layout, 48000, &mut context)
+        .unwrap();
     assert!(memory.usage(None).reserved_bytes > retained);
     let AudioCommand::SetVoiceMixMatrix {
         matrix: Some(matrix),

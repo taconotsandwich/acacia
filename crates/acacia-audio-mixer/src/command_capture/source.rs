@@ -1,3 +1,4 @@
+use crate::RecordedGraph;
 use crate::source_graph::runtime::replacement::GraphVoiceInternal;
 use crate::voice::granular::engine::GranulatorInternal;
 use crate::voice::time_stretch::processor::PreparedTimeStretchInternal;
@@ -246,15 +247,15 @@ impl RecordedTimeStretch {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedPlayback {
+pub struct RecordedPlayback<GraphDefinition = crate::SourceGraphDefinition> {
     pub voice_id: acacia_audio_core::VoiceId,
-    pub source: RecordedSource,
+    pub source: RecordedSource<GraphDefinition>,
     pub start: RecordedVoiceStart,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum RecordedSource {
+pub enum RecordedSource<GraphDefinition = crate::SourceGraphDefinition> {
     Midi {
         sampler: Box<super::RecordedMidiSampler>,
     },
@@ -263,8 +264,9 @@ pub enum RecordedSource {
         release: Option<super::RecordedStream>,
     },
     Graph {
-        graph: Box<super::RecordedGraph>,
-        replacement: Option<super::RecordedGraphReplacementState>,
+        graph: Box<super::RecordedGraph<GraphDefinition>>,
+        replacement:
+            Option<super::RecordedGraphReplacementState<Box<RecordedGraph<GraphDefinition>>>>,
     },
     Buffer {
         source: crate::voice::source::VoiceSource,

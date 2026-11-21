@@ -1,7 +1,7 @@
 use super::*;
 use crate::{RecordedAnalyzer, mixer::analysis::AudioAnalyzer};
 
-impl RecordedMixerState {
+impl<D> crate::command_capture::Checkpoint<D> {
     test_access! {
         pub(crate) fn analyzers(&self) -> impl Iterator<Item = &RecordedAnalyzer> {
             self.graph
