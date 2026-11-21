@@ -217,7 +217,8 @@ fn refresh_source(root: &Path, source: &Path, paths: &BTreeSet<String>) -> Resul
     }
     // Inspect the copy before writing through any of its directories.
     // A symlink or an unreadable tree requires a fresh copy instead.
-    let fresh = !reusable || prune_source(root, source, Path::new(""), paths).is_err();
+    let retained = paths.iter().map(PathBuf::from).collect();
+    let fresh = !reusable || prune_source(root, source, Path::new(""), &retained).is_err();
     if fresh {
         reset_source(source)?;
     }
@@ -253,7 +254,7 @@ fn prune_source(
     root: &Path,
     source: &Path,
     relative: &Path,
-    paths: &BTreeSet<String>,
+    paths: &BTreeSet<PathBuf>,
 ) -> io::Result<bool> {
     let mut empty = true;
     for entry in fs::read_dir(source.join(relative))? {
@@ -270,8 +271,7 @@ fn prune_source(
             return Err(io::Error::other("feature source copy contains a non-file"));
         } else if relative == Path::new(OWNER_FILE)
             || relative == Path::new(REFRESH_MARKER)
-            || (relative.to_str().is_some_and(|path| paths.contains(path))
-                && root.join(&relative).is_file())
+            || (paths.contains(&relative) && root.join(&relative).is_file())
         {
             empty = false;
         } else {
@@ -359,9 +359,8 @@ fn copy_file(root: &Path, source: &Path, relative: &Path) -> Result<(), String> 
             )]
             permissions.set_readonly(false);
         }
-        fs::set_permissions(&destination, permissions).map_err(|error| {
-            format!("make copy {} writable: {error}", destination.display())
-        })?;
+        fs::set_permissions(&destination, permissions)
+            .map_err(|error| format!("make copy {} writable: {error}", destination.display()))?;
     }
     // Cargo compares source mtimes with its cached build. Refreshing a copy
     // must not make unchanged inputs appear newer than that build.

@@ -2,7 +2,9 @@ use super::*;
 use std::time::{Duration, UNIX_EPOCH};
 
 fn set_modified(path: &Path, seconds: u64) {
-    fs::File::open(path)
+    fs::OpenOptions::new()
+        .write(true)
+        .open(path)
         .unwrap()
         .set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
         .unwrap();
@@ -15,7 +17,7 @@ fn refresh_copies_changed_or_missing_files_and_prunes_stale_files_and_empty_dire
     let source = temporary.path().join("copy");
     let mut paths = BTreeSet::from([
         "changed.rs".to_owned(),
-        "unchanged.rs".to_owned(),
+        "nested/unchanged.rs".to_owned(),
         "resized.rs".to_owned(),
         "missing.rs".to_owned(),
         "deleted/file.rs".to_owned(),
@@ -26,7 +28,15 @@ fn refresh_copies_changed_or_missing_files_and_prunes_stale_files_and_empty_dire
         set_modified(&root.path().join(relative), 100);
     }
     refresh_source(root.path(), &source, &paths).unwrap();
-    let unchanged = fs::File::open(source.join("unchanged.rs")).unwrap();
+    let mut unchanged = fs::OpenOptions::new();
+    unchanged.read(true);
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Deny replacement, so the refresh must retain this nested file.
+        unchanged.share_mode(1);
+    }
+    let unchanged = unchanged.open(source.join("nested/unchanged.rs")).unwrap();
     let before = unchanged.metadata().unwrap();
 
     write(root.path(), "changed.rs", "other\n");
@@ -56,8 +66,11 @@ fn refresh_copies_changed_or_missing_files_and_prunes_stale_files_and_empty_dire
                 .unwrap()
         );
     }
-    let after = fs::metadata(source.join("unchanged.rs")).unwrap();
-    assert_eq!(fs::read(source.join("unchanged.rs")).unwrap(), b"first\n");
+    let after = fs::metadata(source.join("nested/unchanged.rs")).unwrap();
+    assert_eq!(
+        fs::read(source.join("nested/unchanged.rs")).unwrap(),
+        b"first\n"
+    );
     assert_eq!(before.modified().unwrap(), after.modified().unwrap());
     #[cfg(unix)]
     {
