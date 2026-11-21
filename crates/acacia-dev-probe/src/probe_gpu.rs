@@ -60,13 +60,12 @@ fn bindless_capabilities(capabilities: &GraphicsCapabilities) -> CapabilityPrefl
     let arrays = capabilities
         .limits
         .max_binding_array_sampled_image_elements_per_shader_stage;
-    let textures = capabilities.limits.max_sampled_textures_per_shader_stage;
-    if capabilities.features.contains(required) && arrays >= count && textures >= count {
+    if capabilities.features.contains(required) && arrays >= count {
         CapabilityPreflight::Ready
     } else {
         CapabilityPreflight::Unavailable(format!(
-            "gpu-bindless-textures requires {count} textures and binding-array elements per stage; \
-             adapter exposes textures={textures}, binding-array elements={arrays}, \
+            "gpu-bindless-textures requires {count} sampled-image array elements per stage; \
+             adapter exposes sampled-image array elements={arrays}, \
              missing features={:?}",
             required & !capabilities.features
         ))
