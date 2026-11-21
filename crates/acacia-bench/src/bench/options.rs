@@ -1,23 +1,7 @@
 use std::collections::BTreeSet;
 
 const BENCH_VALUE_OPTIONS: &[&str] = &["--allow-unavailable", "--repeat", "--baseline", "--reason"];
-const CAPABILITIES: &[&str] = &[
-    "pulseaudio-fixture",
-    "pipewire-fixture",
-    "engine-build-source",
-    "ci-workers",
-    "ios-simulator",
-    "android-emulator",
-    "process-metrics",
-    "linux-network-isolation",
-    "gpu",
-    "audio-output-device",
-    "chrome-for-testing",
-    "linux",
-    "macos",
-    "windows",
-    "unix",
-];
+use super::schema::CAPABILITIES;
 const DEFAULT_REPEAT: usize = 5;
 const MAX_REPEAT: usize = 30;
 
@@ -63,6 +47,21 @@ impl BenchOptions {
         let clap_args = acacia_dev_support::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
         let parsed =
             acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)?;
+        if !parsed.help {
+            if action != "run"
+                && (parsed.repeat.is_some()
+                    || parsed.quiet
+                    || !parsed.allowed_unavailable.is_empty())
+            {
+                return Err(format!("bench {action} does not use run options"));
+            }
+            if !matches!(action, "run" | "compare") && parsed.baseline.is_some() {
+                return Err(format!("bench {action} does not use --baseline"));
+            }
+            if action == "check" && parsed.set.is_some() {
+                return Err("unexpected argument to bench check".into());
+            }
+        }
         let reason = parsed.reason.map(|value| value.trim().to_owned());
         if parsed.set_baseline && action != "compare" {
             return Err("--set-baseline is only valid with bench compare".to_owned());

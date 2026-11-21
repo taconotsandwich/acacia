@@ -1,3 +1,4 @@
+use super::schema::Runner;
 use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
     storage::{self, Artifact, Program},
@@ -10,19 +11,61 @@ pub(super) fn build(
     selection: &BenchmarkSelection,
     name: &str,
 ) -> Result<Artifact, String> {
-    let home = storage::home()?;
+    build_at(root, selection, name, &storage::home()?)
+}
+
+pub(super) fn build_at(
+    root: &Path,
+    selection: &BenchmarkSelection,
+    name: &str,
+    home: &Path,
+) -> Result<Artifact, String> {
     let id = storage::identity();
     let directory = home.join("artifacts").join(&id);
     fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    let before = super::provenance::source(root)?;
     let sample_root = directory.join("samples");
     for sample in &selection.samples {
+        super::inspect_sample(root, sample)?;
         let source =
             acacia_project::scaffold::sample_project_path(sample).map_err(|e| e.to_string())?;
         copy_fixture(&source, &sample_root.join(sample))?;
     }
+    let availability = super::capabilities::preflight(root, selection)?;
     let mut programs = Vec::new();
     for target in &selection.targets {
+        if let Some(capability) = (target.instructions() && !cfg!(target_os = "linux"))
+            .then(|| "linux".to_owned())
+            .or_else(|| {
+                (target.capabilities.iter().any(|c| c == "ci-workers")
+                    && env::var_os("ACACIA_BENCH_CI_SOURCE").is_none())
+                .then(|| "ci-workers".to_owned())
+            })
+        {
+            programs.push(Program {
+                target: target.id.clone(),
+                executable: Default::default(),
+                arguments: vec![],
+                environment: BTreeMap::from([("ACACIA_BENCH_UNAVAILABLE".into(), capability)]),
+            });
+            continue;
+        }
+        if let Some(capability) = target
+            .capabilities
+            .iter()
+            .find(|capability| availability.get(*capability) == Some(&false))
+        {
+            programs.push(Program {
+                target: target.id.clone(),
+                executable: Default::default(),
+                arguments: vec![],
+                environment: BTreeMap::from([(
+                    "ACACIA_BENCH_UNAVAILABLE".into(),
+                    capability.clone(),
+                )]),
+            });
+            println!("UNAVAILABLE {}: {capability}", target.id);
+            continue;
+        }
         println!("BUILD {}", target.id);
         if target
             .capabilities
@@ -39,7 +82,7 @@ pub(super) fn build(
             println!("UNAVAILABLE {}: macos", target.id);
             continue;
         }
-        if target.runner == "ci-backends" {
+        if target.runner == Runner::CiBackends {
             let marker = super::ci::prepare(root, &directory.join(&target.id))?;
             programs.push(Program {
                 target: target.id.clone(),
@@ -107,11 +150,42 @@ pub(super) fn build(
             });
             continue;
         }
-        if target.runner == "cargo-test" {
-            programs.push(super::test_harness::prepare(root, target, &directory)?);
+        if target.runner == Runner::Command {
+            let destination = directory.join(&target.id);
+            fs::create_dir_all(&destination).map_err(|error| error.to_string())?;
+            let expand = |argument: &str| {
+                argument
+                    .replace("{root}", &root.to_string_lossy())
+                    .replace("{output}", &destination.to_string_lossy())
+            };
+            let build = target.build.as_ref().ok_or("command build missing")?;
+            let status = Command::new(expand(&build[0]))
+                .args(build[1..].iter().map(|arg| expand(arg)))
+                .current_dir(root)
+                .status()
+                .map_err(|error| error.to_string())?;
+            if !status.success() {
+                return Err(format!("{} preparation failed: {status}", target.id));
+            }
+            let argv = target.command.as_ref().ok_or("command missing")?;
+            let executable = expand(&argv[0]);
+            let executable = if Path::new(&executable).is_absolute() {
+                Path::new(&executable).to_path_buf()
+            } else {
+                env::split_paths(&env::var_os("PATH").unwrap_or_default())
+                    .map(|path| path.join(&executable))
+                    .find(|path| path.is_file())
+                    .ok_or_else(|| format!("missing command executable {executable}"))?
+            };
+            programs.push(Program {
+                target: target.id.clone(),
+                executable,
+                arguments: argv[1..].iter().map(|arg| expand(arg)).collect(),
+                environment: BTreeMap::new(),
+            });
             continue;
         }
-        if target.runner == "bundle-size" {
+        if target.runner == Runner::BundleSize {
             let prepared = super::bundle_size::prepare(root, target, &directory.join(&target.id))?;
             programs.push(Program {
                 target: target.id.clone(),
@@ -122,8 +196,8 @@ pub(super) fn build(
             continue;
         }
         if matches!(
-            target.runner.as_str(),
-            "dotnet-callgrind" | "dotnet-example"
+            target.runner,
+            Runner::DotnetCallgrind | Runner::DotnetExample
         ) {
             let destination = directory.join(&target.id);
             let project = target.project.as_deref().ok_or("missing managed project")?;
@@ -141,7 +215,7 @@ pub(super) fn build(
                 return Err(format!("managed preparation failed: {status}"));
             }
             let library = destination.join("libacacia_callgrind.so");
-            if target.runner == "dotnet-callgrind" && cfg!(target_os = "linux") {
+            if target.runner == Runner::DotnetCallgrind && cfg!(target_os = "linux") {
                 let status = Command::new("cc")
                     .current_dir(root)
                     .args([
@@ -159,7 +233,7 @@ pub(super) fn build(
                 }
             }
             let mut environment = sample_environment(target, &sample_root)?;
-            if target.runner == "dotnet-callgrind" {
+            if target.runner == Runner::DotnetCallgrind {
                 environment.insert(
                     "ACACIA_BENCH_CALLGRIND_LIBRARY".into(),
                     library.to_string_lossy().into_owned(),
@@ -185,8 +259,8 @@ pub(super) fn build(
         environment.insert("ACACIA_BENCH_TARGET".into(), target.id.clone());
         super::fixtures::prepare(root, target, &directory, &mut environment)?;
         let mut command = Command::new("cargo");
-        match target.runner.as_str() {
-            "cargo-example" => {
+        match target.runner {
+            Runner::CargoExample => {
                 command.args([
                     "build",
                     "--locked",
@@ -198,7 +272,10 @@ pub(super) fn build(
                     target.example.as_deref().ok_or("missing example name")?,
                 ]);
             }
-            "cargo-criterion" | "cargo-instructions" | "cargo-callgrind" | "cargo-counter" => {
+            Runner::CargoCriterion
+            | Runner::CargoInstructions
+            | Runner::CargoCallgrind
+            | Runner::CargoCounter => {
                 command.args([
                     "bench",
                     "--locked",
@@ -267,7 +344,7 @@ pub(super) fn build(
                 "ACACIA_BENCH_FIXTURE".into(),
                 fixture.to_string_lossy().into_owned(),
             );
-            if target.runner == "cargo-example" {
+            if target.runner == Runner::CargoExample {
                 arguments = vec!["run".into(), fixture.to_string_lossy().into_owned()];
             }
         }
@@ -277,9 +354,6 @@ pub(super) fn build(
             arguments,
             environment,
         });
-    }
-    if before != super::provenance::source(root)? {
-        return Err("source changed while preparing; retry build".into());
     }
     let artifact = Artifact {
         id,

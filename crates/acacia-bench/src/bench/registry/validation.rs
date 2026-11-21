@@ -2,24 +2,26 @@ use super::*;
 
 pub(super) fn validate_target(
     target: &BenchmarkTarget,
-    sets: &BTreeMap<String, BenchmarkSet>,
     cases: &mut BTreeSet<String>,
 ) -> Result<(), String> {
     validate_id("target", &target.id)?;
-    if target.owner == "all" || !sets.contains_key(&target.owner) {
+    if target.runner != Runner::Command && (target.command.is_some() || target.build.is_some()) {
         return Err(format!(
-            "benchmark target '{}' has unknown owner '{}'",
-            target.id, target.owner
-        ));
-    }
-    if target.runner != "cargo-test" && target.test.is_some() {
-        return Err(format!(
-            "{}: test target requires cargo-test runner",
+            "{}: build/command fields require command runner",
             target.id
         ));
     }
-    match target.runner.as_str() {
-        "cargo-criterion" | "cargo-instructions" | "cargo-callgrind" | "cargo-counter" => {
+    for set in &target.sets {
+        validate_id("set", set)?;
+        if set == "all" {
+            return Err("all membership is derived".into());
+        }
+    }
+    match target.runner {
+        Runner::CargoCriterion
+        | Runner::CargoInstructions
+        | Runner::CargoCallgrind
+        | Runner::CargoCounter => {
             if target.package.is_none()
                 || target.bench.is_none()
                 || target.project.is_some()
@@ -31,21 +33,7 @@ pub(super) fn validate_target(
                 ));
             }
         }
-        "cargo-test" => {
-            if target.package.is_none()
-                || target.filter.is_none()
-                || target.bench.is_some()
-                || target.example.is_some()
-                || target.project.is_some()
-                || target.prepare
-            {
-                return Err(format!(
-                    "{}: invalid libtest workload declaration",
-                    target.id
-                ));
-            }
-        }
-        "cargo-example" => {
+        Runner::CargoExample => {
             if target.package.is_none()
                 || target.example.is_none()
                 || target.project.is_none()
@@ -57,9 +45,9 @@ pub(super) fn validate_target(
                 ));
             }
         }
-        "dotnet-callgrind" | "dotnet-example" => {
+        Runner::DotnetCallgrind | Runner::DotnetExample => {
             if target.project.is_none()
-                || (target.runner == "dotnet-callgrind") != target.filter.is_some()
+                || (target.runner == Runner::DotnetCallgrind) != target.filter.is_some()
                 || target.package.is_some()
                 || target.bench.is_some()
                 || !target.features.is_empty()
@@ -70,7 +58,7 @@ pub(super) fn validate_target(
                 ));
             }
         }
-        "ci-backends" => {
+        Runner::CiBackends => {
             if target.package.is_some()
                 || target.bench.is_some()
                 || target.project.is_some()
@@ -81,7 +69,7 @@ pub(super) fn validate_target(
                 return Err("CI adapter must declare frozen CI input, not a Cargo target".into());
             }
         }
-        "bundle-size" => {
+        Runner::BundleSize => {
             if target.package.is_some()
                 || target.bench.is_some()
                 || target.project.is_some()
@@ -104,47 +92,31 @@ pub(super) fn validate_target(
                 ));
             }
         }
-        other => {
-            return Err(format!(
-                "benchmark target '{}' has unknown runner '{other}'",
-                target.id
-            ));
+        Runner::Command => {
+            if target
+                .command
+                .as_ref()
+                .is_none_or(|command| command.is_empty())
+                || target
+                    .build
+                    .as_ref()
+                    .is_none_or(|command| command.is_empty())
+            {
+                return Err(format!(
+                    "{}: command runner requires build and command arrays",
+                    target.id
+                ));
+            }
         }
     }
-    require_known("samples", &target.id, &target.samples, &SAMPLE_IDS)?;
-    if !matches!(
-        target.runner.as_str(),
-        "bundle-size"
-            | "cargo-test"
-            | "ci-backends"
-            | "cargo-example"
-            | "cargo-instructions"
-            | "cargo-callgrind"
-            | "cargo-counter"
-            | "dotnet-example"
-    ) {
-        require_nonempty_known("samples", &target.id, &target.samples, &SAMPLE_IDS)?;
-    }
-    require_known(
-        "fixtures",
-        &target.id,
-        &target.fixtures,
-        &[
-            "wasm-bindgen",
-            "import-worker",
-            "play-child",
-            "pulseaudio",
-            "pipewire",
-        ],
-    )?;
     if target.prepare
         && !matches!(
-            target.runner.as_str(),
-            "cargo-example"
-                | "cargo-instructions"
-                | "cargo-callgrind"
-                | "cargo-criterion"
-                | "cargo-counter"
+            target.runner,
+            Runner::CargoExample
+                | Runner::CargoInstructions
+                | Runner::CargoCallgrind
+                | Runner::CargoCriterion
+                | Runner::CargoCounter
         )
     {
         return Err("prepare hooks require a Cargo workload".into());
@@ -163,49 +135,60 @@ pub(super) fn validate_target(
         "capabilities",
         &target.id,
         &target.capabilities,
-        &CAPABILITIES,
+        CAPABILITIES,
     )?;
     if target.cases.is_empty() {
         return Err(format!("benchmark target '{}' has no cases", target.id));
-    }
-    for (case, limit) in target.limits.iter().chain(&target.minimums) {
-        if !target.cases.contains(case) || !limit.is_finite() || *limit < 0.0 {
-            return Err(format!("{}: invalid absolute limit for {case}", target.id));
-        }
-    }
-    if target
-        .minimums
-        .iter()
-        .any(|(case, min)| target.limits.get(case).is_some_and(|max| min > max))
-    {
-        return Err(format!("{}: minimum exceeds maximum", target.id));
     }
     for case in target.case_metrics.keys() {
         if !target.cases.contains(case) {
             return Err(format!("{}: metric for unknown case {case}", target.id));
         }
     }
+    for metric in std::iter::once(target.metric).chain(target.case_metrics.values().copied()) {
+        if !target.runner.supports(metric) {
+            return Err(format!(
+                "{}: runner {} cannot produce {metric:?}",
+                target.id, target.runner
+            ));
+        }
+    }
+    if target
+        .counter_metrics
+        .iter()
+        .any(|metric| !matches!(metric, Metric::Count | Metric::Bytes))
+    {
+        return Err(format!(
+            "{}: counter metrics must be bytes or count",
+            target.id
+        ));
+    }
     let mut declared_bounds = BTreeSet::new();
     for bound in &target.bounds {
-        let primary = target
-            .case_metrics
-            .get(&bound.case)
-            .copied()
-            .unwrap_or(target.metric);
-        let (primary_minimum, primary_maximum) = if bound.metric == primary {
-            (
-                target.minimums.get(&bound.case).copied(),
-                target.limits.get(&bound.case).copied(),
-            )
-        } else {
-            (None, None)
-        };
-        let minimum = bound.minimum.or(primary_minimum);
-        let maximum = bound.maximum.or(primary_maximum);
+        let minimum = bound.minimum;
+        let maximum = bound.maximum;
+        if !target.runner.supports(bound.metric)
+            && !matches!(bound.metric, Metric::Bytes | Metric::Count)
+        {
+            return Err(format!(
+                "{}: unsupported bound metric {:?}",
+                target.id, bound.metric
+            ));
+        }
+        if target.instructions()
+            && bound.metric != Metric::Instructions
+            && !target.counter_metrics.contains(&bound.metric)
+        {
+            return Err(format!(
+                "{}: instruction runner cannot declare counter bounds",
+                target.id
+            ));
+        }
         if !target
             .cases
             .iter()
-            .any(|case| bound.case == *case || bound.case.starts_with(&format!("{case}.")))
+            .chain(&target.subcases)
+            .any(|case| bound.case == *case)
             || !declared_bounds.insert((&bound.case, format!("{:?}", bound.metric)))
             || bound
                 .minimum
@@ -264,38 +247,6 @@ pub(crate) fn validate_id(kind: &str, value: &str) -> Result<(), String> {
         return Err(format!("invalid benchmark {kind} id '{value}'"));
     }
     Ok(())
-}
-
-pub(super) fn require_exact_values(
-    label: &str,
-    actual: &[String],
-    expected: &[&str],
-) -> Result<(), String> {
-    if actual.len() != expected.len() {
-        return Err(format!(
-            "benchmark registry {label} do not match the supported values"
-        ));
-    }
-    let actual = actual.iter().map(String::as_str).collect::<BTreeSet<_>>();
-    let expected = expected.iter().copied().collect::<BTreeSet<_>>();
-    if actual != expected {
-        return Err(format!(
-            "benchmark registry {label} do not match the supported values"
-        ));
-    }
-    Ok(())
-}
-
-pub(super) fn require_nonempty_known(
-    label: &str,
-    target: &str,
-    values: &[String],
-    known: &[&str],
-) -> Result<(), String> {
-    if values.is_empty() {
-        return Err(format!("benchmark target '{target}' has no {label}"));
-    }
-    require_known(label, target, values, known)
 }
 
 pub(super) fn require_known(

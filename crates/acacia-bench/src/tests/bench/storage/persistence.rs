@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn a_failed_attempt_invalidates_latest_without_losing_history_baselines_or_raw_data() {
+fn an_unstarted_attempt_preserves_latest_history_baselines_and_raw_data() {
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path();
     store_run(home, vec![measurement()]);
@@ -17,31 +17,21 @@ fn a_failed_attempt_invalidates_latest_without_losing_history_baselines_or_raw_d
     .unwrap();
     let history = home.join("history").join(format!("{}.json", completed.id));
     let history_bytes = fs::read(&history).unwrap();
-    let baseline = home.join("baselines/reviewed.json");
+    let baseline = home.join("baselines/core/reviewed.json");
     let baseline_bytes = fs::read(&baseline).unwrap();
     let raw = home.join("raw").join(&completed.id);
     fs::create_dir_all(&raw).unwrap();
     fs::write(raw.join("callgrind.out"), "retained raw instruction counts").unwrap();
 
-    let attempt = begin_run(
-        home,
-        "core",
-        completed.artifact.clone(),
-        Some("reviewed".into()),
-    )
-    .unwrap();
+    let attempt = Run {
+        id: identity(),
+        samples: Vec::new(),
+        ..completed.clone()
+    };
     let latest: Run = read(&home.join("runs/core.json")).unwrap();
-    assert_eq!(latest.id, attempt.id);
-    assert_ne!(latest.id, completed.id);
-    assert!(latest.samples.is_empty());
-    assert_eq!(latest.baseline_name.as_deref(), Some("reviewed"));
-    for reason in [None, Some("Cannot accept a failed attempt")] {
-        assert!(
-            compare_all(home, "core", "source-inputs", "reviewed", reason)
-                .unwrap_err()
-                .contains("no completed measurements")
-        );
-    }
+    assert_eq!(latest.id, completed.id);
+    assert_ne!(attempt.id, completed.id);
+    assert!(attempt.samples.is_empty());
     assert_eq!(fs::read(history).unwrap(), history_bytes);
     assert_eq!(fs::read(baseline).unwrap(), baseline_bytes);
     assert_eq!(
@@ -75,7 +65,10 @@ fn completed_history_is_immutable_and_each_new_attempt_has_its_own_identity() {
     assert_eq!(fs::read(&history).unwrap(), snapshot);
     assert_eq!(fs::read(&latest).unwrap(), snapshot);
 
-    let mut next = begin_run(home, "core", completed.artifact.clone(), None).unwrap();
+    let mut next = Run {
+        id: identity(),
+        ..completed.clone()
+    };
     next.samples = vec![measurement()];
     next.sample_targets = BTreeMap::from([("cpu.fixed-work".into(), "core".into())]);
     publish_run(home, "core", &next).unwrap();
@@ -103,7 +96,7 @@ fn changed_source_cannot_compare_or_replace_a_baseline_from_old_results() {
         Some("Reviewed current source"),
     )
     .unwrap();
-    let baseline = home.join("baselines/reviewed.json");
+    let baseline = home.join("baselines/core/reviewed.json");
     let original = fs::read(&baseline).unwrap();
     for reason in [None, Some("Cannot accept results from an older source")] {
         assert!(

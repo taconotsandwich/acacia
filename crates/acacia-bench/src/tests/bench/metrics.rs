@@ -67,10 +67,7 @@ fn environmental_noise_and_absolute_limits_cannot_pass() {
     current.absolute_limit = Some(90.0);
     assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
     current.inconclusive = Some("busy host".into());
-    assert!(matches!(
-        compare(&baseline, &current).unwrap(),
-        Verdict::Inconclusive(_)
-    ));
+    assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
 }
 
 #[test]
@@ -103,10 +100,7 @@ fn time_outliers_cannot_hide_behind_a_mean_below_the_absolute_limit() {
         absolute_limit: Some(100.0),
         ..sample(Metric::Nanoseconds, vec![99.0, 99.0, 99.0, 99.0, 100.01])
     };
-    assert!(matches!(
-        compare(&baseline, &current).unwrap(),
-        Verdict::Inconclusive(_)
-    ));
+    assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
 }
 
 #[test]
@@ -151,4 +145,20 @@ fn time_comparison_requires_complete_pairs_and_handles_zero_observations() {
         compare(&baseline, &sample(Metric::GpuNanoseconds, vec![100.0; 6])).unwrap(),
         Verdict::Inconclusive(_)
     ));
+}
+
+#[test]
+fn one_noisy_time_observation_still_enforces_absolute_bounds() {
+    for metric in [
+        Metric::Nanoseconds,
+        Metric::GpuNanoseconds,
+        Metric::Bytes,
+        Metric::Count,
+        Metric::Instructions,
+    ] {
+        let mut current = sample(metric, vec![101.0]);
+        current.absolute_limit = Some(100.0);
+        current.inconclusive = Some("busy host".into());
+        assert_eq!(absolute(&current).unwrap(), Some(Verdict::Regression));
+    }
 }

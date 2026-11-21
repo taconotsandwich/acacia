@@ -1,3 +1,7 @@
+#[path = "bench/capabilities.rs"]
+mod capabilities;
+#[path = "bench/schema.rs"]
+mod schema;
 use std::{env, path::Path, process::Command};
 #[path = "bench/bundle_size.rs"]
 mod bundle_size;
@@ -11,8 +15,6 @@ mod execute;
 mod fixtures;
 #[path = "bench/metrics.rs"]
 mod metrics;
-#[path = "bench/native_fixtures.rs"]
-mod native_fixtures;
 #[path = "bench/options.rs"]
 mod options;
 #[path = "bench/prepare.rs"]
@@ -27,8 +29,6 @@ mod registry;
 mod runner;
 #[path = "bench/storage.rs"]
 mod storage;
-#[path = "bench/test_harness.rs"]
-mod test_harness;
 
 pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
     if action == "help" {
@@ -53,15 +53,9 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         print_help();
         return Ok(false);
     }
-    if action == "check" && options.set != "all" {
-        return Err("unexpected argument to bench check".into());
-    }
     let root = acacia_dev_support::workspace_root()?;
     let registry = registry::BenchmarkRegistry::load(&root)?;
     if action == "check" {
-        if options.set != "all" {
-            return Err("unexpected argument to bench check".into());
-        }
         for set in registry.public_sets() {
             println!("{set}: {} cases", registry.select(set)?.case_count());
         }
@@ -86,9 +80,6 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
             println!("{} cases", selection.case_count());
         }
         "build" => {
-            for sample in &selection.samples {
-                inspect_sample(&root, sample)?;
-            }
             prepare::build(&root, &selection, &options.set)?;
         }
         "run" => return runner::run(&root, &selection, &options),

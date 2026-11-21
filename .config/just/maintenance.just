@@ -125,7 +125,7 @@ clippy-editor:
 warnings_host := os()
 
 warnings-runtime:
-    @cargo clippy \
+    @.config/just/with-benchmark-features cargo clippy \
         -p acacia \
         -p acacia-acceptance-native-script-probe \
         -p acacia-acl \
@@ -278,24 +278,6 @@ warnings-runtime:
         -p acacia-xatlas \
         -p acacia-zone \
         --all-targets --locked \
-        --features acacia-project/benchmarks \
-        --features acacia-animation3d/benchmarks \
-        --features acacia-editor-play/benchmarks \
-        --features acacia-script-cs/acacia-audio \
-        --features acacia-script-cs/dotnet \
-        --features acacia-scripting-ffi/benchmarks \
-        --features acacia-audio-device/benchmarks \
-        --features acacia-audio-device/test-support \
-        --features acacia-audio-event/benchmarks \
-        --features acacia-audio-event/flac \
-        --features acacia-audio-event/test-support \
-        --features acacia-audio-event/wav \
-        --features acacia-audio-mixer/analysis \
-        --features acacia-audio-mixer/test-support \
-        --features acacia-video/benchmarks \
-        --features acacia-video/counter-benchmarks \
-        --features acacia-zone/dimension-2d \
-        --features acacia-zone/dimension-3d \
         --features acacia-animation2d/render \
         --features acacia-audio/asio \
         --features acacia-audio/dimension-2d \
@@ -308,8 +290,6 @@ warnings-runtime:
         {{ if warnings_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
         --features acacia-cloth/ffi \
         --features acacia-dylib/loader \
-        --features acacia-ecs/dimension-2d \
-        --features acacia-ecs/dimension-3d \
         --features acacia-environment/ffi \
         --features acacia-import/acacia-animation3d \
         --features acacia-import/acacia-graph \
@@ -326,17 +306,14 @@ warnings-runtime:
         --features acacia-line/ffi \
         --features acacia-line/shader-authoring \
         --features acacia-loader/authoring \
-        --features acacia-loader/std \
         --features acacia-material/shader-authoring \
         --features acacia-model-import/animation \
         --features acacia-model-import/mesh \
         --features acacia-navigation-core/ffi \
         --features acacia-navigation-core/test-fixtures \
         --features acacia-navigation2d/ffi \
-        --features acacia-net/authority \
         --features acacia-net/insecure-skip-verify \
         --features acacia-net/native-script-replication \
-        --features acacia-net/replication \
         --features acacia-node/authoring \
         --features acacia-node/dimension-2d \
         --features acacia-node/script-spawn \
@@ -354,24 +331,16 @@ warnings-runtime:
         --features acacia-render3d/shader-authoring \
         --features acacia-script-rs/plugin \
         --features acacia-script-rs/std \
-        --features acacia-scripting-core/dimension-2d \
-        --features acacia-scripting-core/dimension-3d \
-        --features acacia-scripting-core/managed \
-        --features acacia-shader-aot/gpu-timings \
         --features acacia-shader/authoring \
         --features acacia-shader/compute \
         --features acacia-shader/graph-authoring \
-        --features acacia-terrain/authoring \
         --features acacia-terrain/ffi \
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
         --features acacia-terrain/source \
         --features acacia-terrain/terrain2d \
-        --features acacia-terrain/terrain3d \
-        --features acacia-test-runner/build \
         --features acacia-tilemap/ffi \
-        --features acacia-tilemap/physics-2d \
         --features acacia-tilemap/physics-3d \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
@@ -390,7 +359,7 @@ warnings-runtime:
         -- -D warnings
 
 warnings-editor:
-    @cargo clippy \
+    @.config/just/with-benchmark-features cargo clippy \
         -p acacia-acceptance \
         -p acacia-audio-editor \
         -p acacia-bench \
@@ -424,11 +393,6 @@ warnings-editor:
         -p acacia-animation-inspection \
         -p acacia-behavior-inspection \
         --all-targets --locked \
-        --features acacia-editor-app/benchmarks \
-        --features acacia-editor-host/benchmarks \
-        --features acacia-play-child/benchmarks \
-        --features acacia-audio-editor/benchmarks \
-        --features acacia-audio-editor/timeline \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \

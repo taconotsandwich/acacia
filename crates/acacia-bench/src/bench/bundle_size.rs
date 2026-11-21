@@ -3,9 +3,6 @@
 //! builds the app and diagnostic reports; collection reads their exact counters
 //! for the unified benchmark comparison.
 
-#[cfg(test)]
-#[path = "../tests/bench/bundle_size/comparison_impl.rs"]
-mod comparison;
 #[path = "bundle_size/crate_contributions.rs"]
 mod crate_contributions;
 #[path = "bundle_size/fixture.rs"]
@@ -30,30 +27,6 @@ use self::{
 };
 
 const ENGINE_ROOT_ENV: &str = "ACACIA_BUNDLE_SIZE_ENGINE_ROOT";
-const METRICS: [&str; 4] = [
-    "total-bytes",
-    "exe-bytes",
-    "shader-library-bytes",
-    "shader-variants",
-];
-
-pub(super) fn registered_cases() -> Vec<String> {
-    METRICS
-        .iter()
-        .map(|metric| format!("build.bundle-size.{PROJECT_NAME}.{metric}"))
-        .collect()
-}
-
-pub(super) fn validate_cases(target_id: &str, cases: &[String]) -> Result<(), String> {
-    let expected = registered_cases();
-    if cases != expected.as_slice() {
-        return Err(format!(
-            "benchmark target '{target_id}' cases do not match the bundle-size runner: registered={cases:?}, expected={expected:?}"
-        ));
-    }
-    Ok(())
-}
-
 fn scaffold_project(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let dir = utf8_path(project_dir)?;
     run_cli(

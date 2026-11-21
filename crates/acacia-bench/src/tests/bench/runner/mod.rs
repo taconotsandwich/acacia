@@ -1,53 +1,18 @@
 use super::*;
 
-#[test]
-fn target_environment_contains_only_declared_samples() {
-    let target = target();
-    let available = BTreeMap::from([
-        (
-            "sample-core".to_string(),
-            "/samples/sample-core".to_string(),
-        ),
-        (
-            "sample-3d-minimal".to_string(),
-            "/samples/sample-3d-minimal".to_string(),
-        ),
-    ]);
-    let json = target_sample_json(&target, &available).unwrap();
-    let values: BTreeMap<String, String> = serde_json::from_str(&json).unwrap();
-    assert_eq!(
-        values,
-        BTreeMap::from([(
-            "sample-core".to_string(),
-            "/samples/sample-core".to_string()
-        )])
-    );
-}
-
 fn target() -> BenchmarkTarget {
-    BenchmarkTarget {
-        id: "target".to_string(),
-        owner: "core".to_string(),
-        runner: "cargo-criterion".to_string(),
-        package: Some("package".to_string()),
-        bench: Some("bench".to_string()),
-        example: None,
-        test: None,
-        features: Vec::new(),
-        project: None,
-        filter: None,
-        samples: vec!["sample-core".to_string()],
-        capabilities: Vec::new(),
-        cases: vec!["core.case".to_string()],
-        limits: BTreeMap::new(),
-        minimums: BTreeMap::new(),
-        metric: Metric::Instructions,
-        case_metrics: BTreeMap::new(),
-        fixtures: vec![],
-        prepare: false,
-        quiet: false,
-        bounds: vec![],
-    }
+    toml::from_str(
+        r#"
+id = "target"
+sets = ["core"]
+runner = "cargo-instructions"
+package = "package"
+bench = "bench"
+samples = ["sample-core"]
+cases = ["core.case"]
+"#,
+    )
+    .unwrap()
 }
 
 fn program(name: &str) -> Program {
@@ -79,124 +44,33 @@ fn quiet_process_failures_remain_errors() {
 }
 
 #[test]
-fn noisy_candidate_warmup_does_not_start_the_reference() {
-    let candidate = program("candidate");
-    let reference = program("reference");
-    let mut attempted = Vec::new();
-    let error = warmup(&candidate, Some(&reference), |program, _| {
-        attempted.push(program.target.clone());
-        Err("callback deadline failed".into())
-    })
-    .unwrap_err();
-    assert_eq!(attempted, ["candidate"]);
+fn busy_hosts_do_not_reclassify_workload_failures() {
     let options = BenchOptions::parse("run", vec![]).unwrap();
-    let reason = failure_reason(
-        &target(),
-        &options,
-        Some("competing load appeared".into()),
-        &error,
-    )
-    .unwrap();
-    let (mut samples, mut references) = (Vec::new(), Vec::new());
-    mark_unqualified(
-        &target(),
-        &["core.case"],
-        &reason,
-        &mut samples,
-        Some(&mut references),
-    );
-    for result in [&samples, &references] {
-        assert_eq!(result.len(), 1);
-        assert!(result[0].values.is_empty());
-        assert_eq!(
-            result[0].inconclusive.as_deref(),
-            Some("competing load appeared")
-        );
-    }
-}
-
-#[test]
-fn noisy_reference_warmup_invalidates_both_sides_and_secondary_counters() {
-    let candidate = program("candidate");
-    let reference = program("reference");
-    let mut attempted = Vec::new();
-    let error = warmup(&candidate, Some(&reference), |program, _| {
-        attempted.push(program.target.clone());
-        if program.target == "reference" {
-            Err("reference callback failed".into())
-        } else {
-            Ok(())
-        }
-    })
-    .unwrap_err();
-    assert_eq!(attempted, ["candidate", "reference"]);
-    let options = BenchOptions::parse("run", vec![]).unwrap();
-    let reason =
-        failure_reason(&target(), &options, Some("host became busy".into()), &error).unwrap();
-    let previous = vec![
-        sample("core.case", Metric::Instructions, 100.0),
-        sample("core.case", Metric::Bytes, 64.0),
-        sample("core.case.deadline-misses", Metric::Count, 0.0),
-        sample("another.case", Metric::Count, 7.0),
-    ];
-    let mut samples = previous.clone();
-    let mut references = previous;
-    mark_unqualified(
-        &target(),
-        &["core.case"],
-        &reason,
-        &mut samples,
-        Some(&mut references),
-    );
-    for result in [&samples, &references] {
-        assert_eq!(result.len(), 4);
-        for sample in &result[..3] {
-            assert_eq!(sample.inconclusive.as_deref(), Some("host became busy"));
-            assert_eq!(sample.values.len(), 1, "raw earlier repeats are retained");
-        }
-        assert_eq!(result[3].inconclusive, None);
-        assert_eq!(result[3].values, [7.0]);
-    }
-}
-
-#[test]
-fn a_noisy_failure_on_either_paired_side_invalidates_the_whole_pair() {
-    let options = BenchOptions::parse("run", vec![]).unwrap();
-    for side in ["candidate", "reference"] {
-        let error = format!("{side} callback failed");
-        let reason =
-            failure_reason(&target(), &options, Some("CPU pressure".into()), &error).unwrap();
-        let mut samples = vec![sample("core.case", Metric::Instructions, 100.0)];
-        let mut references = vec![sample("core.case", Metric::Instructions, 90.0)];
-        mark_unqualified(
+    assert_eq!(
+        failure_reason(
             &target(),
-            &["core.case"],
-            &reason,
-            &mut samples,
-            Some(&mut references),
-        );
-        assert_eq!(samples[0].inconclusive, references[0].inconclusive);
-        assert_eq!(samples[0].inconclusive.as_deref(), Some("CPU pressure"));
-    }
+            &options,
+            Some("CPU pressure".into()),
+            "incorrect PCM"
+        ),
+        None
+    );
 }
 
 #[test]
-fn only_explicitly_allowed_missing_capabilities_override_quiet_errors() {
+fn missing_capabilities_are_reported_without_an_opt_in() {
     let mut target = target();
     target.capabilities = vec!["audio-output-device".into()];
-    let error = "ACACIA_BENCH_UNAVAILABLE:audio-output-device";
-    let strict = BenchOptions::parse("run", vec![]).unwrap();
-    assert_eq!(failure_reason(&target, &strict, None, error), None);
-    let allowed = BenchOptions::parse(
-        "run",
-        vec!["--allow-unavailable".into(), "audio-output-device".into()],
-    )
-    .unwrap();
+    let options = BenchOptions::parse("run", vec![]).unwrap();
     assert_eq!(
-        failure_reason(&target, &allowed, None, error),
+        failure_reason(
+            &target,
+            &options,
+            None,
+            "ACACIA_BENCH_UNAVAILABLE:audio-output-device"
+        ),
         Some("UNAVAILABLE audio-output-device".into())
     );
-    assert_eq!(failure_reason(&target, &allowed, None, "wrong PCM"), None);
 }
 
 mod context;
@@ -204,14 +78,10 @@ mod context;
 #[test]
 fn bounded_cases_require_the_exact_measurement_identity() {
     let mut target = target();
-    target.limits.insert("core.case".into(), 100.0);
     let batch = Batch {
         samples: vec![sample("core.case.child", Metric::Instructions, 10.0)],
         context: BTreeMap::new(),
     };
-    assert!(validate(&target, &["core.case"], &batch).is_err());
-    target.limits.clear();
-    assert!(validate(&target, &["core.case"], &batch).is_ok());
     target.bounds.push(super::super::registry::MetricBounds {
         case: "core.case".into(),
         metric: Metric::Instructions,
@@ -222,23 +92,17 @@ fn bounded_cases_require_the_exact_measurement_identity() {
 }
 
 #[test]
-fn presence_only_bounds_preserve_primary_absolute_limits() {
+fn bounds_are_the_only_source_of_absolute_thresholds() {
     let mut target = target();
-    target.limits.insert("core.case".into(), 20.0);
-    target.minimums.insert("core.case".into(), 10.0);
     target.bounds.push(super::super::registry::MetricBounds {
         case: "core.case".into(),
         metric: Metric::Instructions,
-        minimum: None,
-        maximum: None,
+        minimum: Some(10.0),
+        maximum: Some(20.0),
     });
     let mut samples = vec![sample("core.case", Metric::Instructions, 15.0)];
     apply_limits(&target, &mut samples);
     assert_eq!(samples[0].minimum_limit, Some(10.0));
-    assert_eq!(samples[0].absolute_limit, Some(20.0));
-    target.bounds[0].minimum = Some(12.0);
-    apply_limits(&target, &mut samples);
-    assert_eq!(samples[0].minimum_limit, Some(12.0));
     assert_eq!(samples[0].absolute_limit, Some(20.0));
 }
 
@@ -274,3 +138,5 @@ fn secondary_latency_on_a_counter_workload_requires_a_quiet_host() {
     assert!(needs_quiet(&target, &["core.case"]));
     assert!(!needs_quiet(&target, &["another.case"]));
 }
+
+mod execution;

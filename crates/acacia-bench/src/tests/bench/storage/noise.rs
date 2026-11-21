@@ -56,7 +56,11 @@ fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() 
     run.sample_targets
         .insert(independent.id.clone(), "independent".into());
     write(&path, &run).unwrap();
-    assert!(compare_all(home, "core", "source-inputs", "quiet", None).unwrap());
+    assert!(
+        compare_all(home, "core", "source-inputs", "quiet", None)
+            .unwrap_err()
+            .contains("regression")
+    );
     run.samples
         .iter_mut()
         .find(|sample| sample.id == independent.id)

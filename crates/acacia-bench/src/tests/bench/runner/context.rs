@@ -133,9 +133,9 @@ fn remote_ci_adapter_owns_quietness_while_local_real_time_still_requires_it() {
     target.metric = Metric::Nanoseconds;
     target.quiet = true;
     assert!(needs_quiet(&target, &["core.case"]));
-    target.runner = "ci-backends".into();
+    target.runner = Runner::CiBackends;
     assert!(!needs_quiet(&target, &["core.case"]));
-    target.runner = "cargo-example".into();
+    target.runner = Runner::CargoExample;
     target.metric = Metric::Bytes;
     target.quiet = false;
     assert!(!needs_quiet(&target, &["core.case"]));

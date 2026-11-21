@@ -1,63 +1,99 @@
 use super::*;
 
+fn text() -> String {
+    fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../benchmarks.toml")).unwrap()
+}
+
 #[test]
-fn committed_registry_has_the_required_public_inventory() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let registry = BenchmarkRegistry::load(&root).unwrap();
-    for set in REQUIRED_SETS {
-        assert!(registry.sets.contains_key(set), "{set}");
+fn registry_derives_overlapping_sets_and_counts() {
+    let registry = BenchmarkRegistry::parse(&text()).unwrap();
+    let all = registry.select("all").unwrap().case_count();
+    let mut value: toml::Table = toml::from_str(&text()).unwrap();
+    let target = &mut value["targets"].as_array_mut().unwrap()[0];
+    target["sets"]
+        .as_array_mut()
+        .unwrap()
+        .push(toml::Value::String("cross-cutting".into()));
+    let registry = BenchmarkRegistry::parse(&toml::to_string(&value).unwrap()).unwrap();
+    assert_eq!(registry.select("all").unwrap().case_count(), all);
+    assert_eq!(registry.select("cross-cutting").unwrap().targets.len(), 1);
+}
+
+#[test]
+fn unknown_fields_duplicate_ids_and_metric_mismatches_are_rejected() {
+    for change in ["unknown", "duplicate", "metric", "collision", "bound"] {
+        let mut value: toml::Table = toml::from_str(&text()).unwrap();
+        let targets = value["targets"].as_array_mut().unwrap();
+        match change {
+            "unknown" => {
+                targets[0]
+                    .as_table_mut()
+                    .unwrap()
+                    .insert("surprise".into(), true.into());
+            }
+            "duplicate" => {
+                targets.push(targets[0].clone());
+            }
+            "metric" => {
+                targets[0]
+                    .as_table_mut()
+                    .unwrap()
+                    .insert("metric".into(), "bytes".into());
+            }
+            "collision" => {
+                targets[0]["id"] = "core".into();
+            }
+            "bound" => {
+                targets[0].as_table_mut().unwrap().insert(
+                    "bounds".into(),
+                    toml::Value::Array(vec![toml::Value::Table(toml::Table::from_iter([
+                        ("case".into(), "ecs.missing.child".into()),
+                        ("metric".into(), "instructions".into()),
+                    ]))]),
+                );
+            }
+            _ => unreachable!(),
+        }
+        assert!(
+            BenchmarkRegistry::parse(&toml::to_string(&value).unwrap()).is_err(),
+            "{change}"
+        );
     }
 }
 
 #[test]
-fn registry_accepts_manifest_defined_set_extensions() {
+fn missing_bench_example_and_wrong_example_package_are_rejected() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
-    let all = BenchmarkRegistry::parse(&text)
-        .unwrap()
-        .select("all")
-        .unwrap()
-        .case_count();
-    let mut extended: toml::Table = toml::from_str(&text).unwrap();
-    let all_set = extended
-        .get_mut("sets")
-        .unwrap()
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .find(|set| set["id"].as_str() == Some("all"))
-        .unwrap()
-        .as_table_mut()
-        .unwrap();
-    all_set.insert(
-        "expected_count".to_owned(),
-        toml::Value::Integer((all + 1).try_into().unwrap()),
-    );
-    all_set
-        .get_mut("sets")
-        .unwrap()
-        .as_array_mut()
-        .unwrap()
-        .push(toml::Value::String("smoke".to_owned()));
-    let extended = toml::to_string(&extended).unwrap();
-    let extended = format!(
-        "{extended}\n\n[[targets]]\nid = \"smoke-case\"\nowner = \"smoke\"\nrunner = \"cargo-criterion\"\npackage = \"acacia-ecs\"\nbench = \"ecs_benchmarks\"\nsamples = [\"sample-core\"]\ncases = [\"smoke.case\"]\n\n[[sets]]\nid = \"smoke\"\nexpected_count = 1\ntargets = [\"smoke-case\"]\n"
-    );
-    let registry = BenchmarkRegistry::parse(&extended).unwrap();
-    assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-    assert_eq!(registry.select("all").unwrap().case_count(), all + 1);
+    for (runner, field, replacement) in [
+        ("cargo-instructions", "bench", "missing"),
+        ("cargo-example", "example", "missing"),
+        ("cargo-example", "package", "wrong-package"),
+    ] {
+        let mut registry = BenchmarkRegistry::parse(&text()).unwrap();
+        let target = registry
+            .targets
+            .values_mut()
+            .find(|target| target.runner.to_string() == runner)
+            .unwrap();
+        match field {
+            "bench" => target.bench = Some(replacement.into()),
+            "example" => target.example = Some(replacement.into()),
+            "package" => target.package = Some(replacement.into()),
+            _ => unreachable!(),
+        }
+        assert!(
+            registry.validate_sources(&root).is_err(),
+            "{runner} {field}"
+        );
+    }
 }
 
 #[test]
-fn duplicate_case_and_unknown_sample_are_rejected() {
+fn duplicate_cases_are_rejected() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
     let duplicate = text.replacen("ecs.change-readers.32", "ecs.change-readers.0", 1);
     assert!(BenchmarkRegistry::parse(&duplicate).is_err());
-    let mut unknown: toml::Table = toml::from_str(&text).unwrap();
-    unknown["targets"].as_array_mut().unwrap()[0]["samples"] =
-        toml::Value::Array(vec![toml::Value::String("unknown".into())]);
-    assert!(BenchmarkRegistry::parse(&toml::to_string(&unknown).unwrap()).is_err());
 }
 
 #[test]
@@ -137,7 +173,7 @@ fn loader_benchmarks_are_runnable_and_discovery_rejects_omissions() {
                     && target.bench.as_deref() == Some(bench)
             })
             .unwrap_or_else(|| panic!("loader bench {bench} is absent from the runnable registry"));
-        assert_eq!(target.runner, runner);
+        assert_eq!(target.runner.to_string(), runner);
 
         registry.targets.remove(&target.id).unwrap();
         let error = registry.validate_sources(&root).unwrap_err();
@@ -157,29 +193,4 @@ fn a_target_can_be_selected_without_building_its_whole_owner_set() {
     assert_eq!(selection.targets.len(), 1);
     assert_eq!(selection.targets[0].id, "scripting-cs-managed");
     assert_eq!(selection.samples, ["sample-core"]);
-}
-
-#[test]
-fn secondary_bounds_cannot_conflict_with_retained_primary_limits() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
-    let registry = BenchmarkRegistry::parse(&text).unwrap();
-    let mut target = registry.targets["ecs-core"].clone();
-    target.cases = vec!["probe.case".into()];
-    target.case_metrics.clear();
-    target.metric = super::super::metrics::Metric::Instructions;
-    target.minimums = BTreeMap::from([("probe.case".into(), 10.0)]);
-    target.limits = BTreeMap::from([("probe.case".into(), 20.0)]);
-    target.bounds = vec![MetricBounds {
-        case: "probe.case".into(),
-        metric: super::super::metrics::Metric::Instructions,
-        minimum: None,
-        maximum: None,
-    }];
-    assert!(validation::validate_target(&target, &registry.sets, &mut BTreeSet::new()).is_ok());
-    target.bounds[0].minimum = Some(25.0);
-    assert!(validation::validate_target(&target, &registry.sets, &mut BTreeSet::new()).is_err());
-    target.bounds[0].minimum = None;
-    target.bounds[0].maximum = Some(5.0);
-    assert!(validation::validate_target(&target, &registry.sets, &mut BTreeSet::new()).is_err());
 }

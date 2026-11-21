@@ -70,7 +70,7 @@ fn a_reasoned_baseline_persists_its_measurements_and_records_why_it_was_set() {
     )
     .unwrap();
 
-    let path = home.join("baselines/reviewed.json");
+    let path = home.join("baselines/core/reviewed.json");
     let baseline: Baseline = read(&path).unwrap();
     assert_eq!(baseline.reason, "Accepted the fixed-work implementation");
     assert!(!baseline.recorded_at.is_empty());
@@ -126,7 +126,7 @@ fn empty_or_inconclusive_runs_cannot_create_a_baseline() {
             )
             .is_err()
         );
-        assert!(!home.join("baselines/unusable.json").exists());
+        assert!(!home.join("baselines/core/unusable.json").exists());
     }
 }
 
@@ -143,7 +143,7 @@ fn invalid_replacements_leave_an_existing_baseline_unchanged() {
         Some("Original reviewed reason"),
     )
     .unwrap();
-    let path = home.join("baselines/reviewed.json");
+    let path = home.join("baselines/core/reviewed.json");
     let original = fs::read(&path).unwrap();
 
     assert!(compare_all(&home, "core", "source-inputs", "reviewed", Some("  \n ")).is_err());
@@ -177,7 +177,12 @@ fn an_absolute_limit_violation_cannot_become_the_reference() {
         )
         .is_err()
     );
-    assert!(!directory.path().join("baselines/invalid.json").exists());
+    assert!(
+        !directory
+            .path()
+            .join("baselines/core/invalid.json")
+            .exists()
+    );
 }
 
 #[test]
@@ -400,7 +405,7 @@ fn paired_comparisons_require_the_same_environment_fingerprint() {
         Some("Reserved-host reference"),
     )
     .unwrap();
-    let stored = baseline_run(home, "reviewed").unwrap();
+    let stored = baseline_run(home, "core", "reviewed").unwrap();
     assert_eq!(stored.artifact.fingerprint["toolchain"], "fixed");
     store_paired_run(home, vec![sample.clone()], vec![sample], "reviewed");
     let path = home.join("runs/core.json");
@@ -430,12 +435,12 @@ fn stored_baselines_require_a_nonempty_reason_when_loaded_or_compared() {
         Some("Original reviewed reason"),
     )
     .unwrap();
-    let path = home.join("baselines/reviewed.json");
+    let path = home.join("baselines/core/reviewed.json");
     let mut stored: Baseline = read(&path).unwrap();
     stored.reason = "  \n ".to_owned();
     write(&path, &stored).unwrap();
     assert!(
-        baseline_run(home, "reviewed")
+        baseline_run(home, "core", "reviewed")
             .unwrap_err()
             .contains("empty reason")
     );
@@ -572,3 +577,6 @@ mod persistence;
 
 #[path = "storage/noise.rs"]
 mod noise;
+
+#[path = "storage/namespaces.rs"]
+mod namespaces;

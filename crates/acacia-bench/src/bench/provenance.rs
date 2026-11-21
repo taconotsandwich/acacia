@@ -1,4 +1,5 @@
 use super::registry::BenchmarkSelection;
+use super::schema::Runner;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -32,7 +33,7 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
     digest.update(root.as_os_str().as_encoded_bytes());
     for path in paths {
         let name = std::str::from_utf8(path).map_err(|e| e.to_string())?;
-        if name.ends_with(".md") {
+        if name.ends_with(".md") || name.ends_with("/Cargo.lock") {
             continue;
         }
         let file = root.join(name);
@@ -58,8 +59,8 @@ pub(super) fn environment(
     ]);
     if selection.targets.iter().any(|target| {
         matches!(
-            target.runner.as_str(),
-            "dotnet-callgrind" | "dotnet-example"
+            target.runner,
+            Runner::DotnetCallgrind | Runner::DotnetExample
         )
     }) {
         fields.insert(
@@ -73,10 +74,10 @@ pub(super) fn environment(
     }
     if cfg!(target_os = "linux")
         && selection.targets.iter().any(|target| {
-            target.runner.contains("instructions")
-                || target.runner == "cargo-callgrind"
-                || target.runner == "dotnet-callgrind"
-                || target.runner == "cargo-criterion" && target.capabilities.is_empty()
+            target.instructions()
+                || target.runner == Runner::CargoCallgrind
+                || target.runner == Runner::DotnetCallgrind
+                || target.runner == Runner::CargoCriterion && target.capabilities.is_empty()
         })
     {
         fields.insert(
@@ -100,14 +101,17 @@ pub(super) fn environment(
             );
         }
     }
-    if selection.targets.iter().any(|target| {
-        target.prepare
-            && matches!(
-                target.package.as_deref(),
-                Some("acacia-video" | "acacia-audio-event")
-            )
-    }) {
-        fields.insert("ffmpeg".into(), version(root, "ffmpeg", &["-version"])?);
+    for target in &selection.targets {
+        for (program, arguments) in &target.tools {
+            fields.insert(
+                format!("tool.{program}"),
+                version(
+                    root,
+                    program,
+                    &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
+                )?,
+            );
+        }
     }
     if selection.targets.iter().any(|target| {
         target.capabilities.iter().any(|capability| {
@@ -166,72 +170,7 @@ pub(super) fn environment(
             fields.insert(file.into(), value);
         }
     }
-    for target in &selection.targets {
-        if target.runner == "cargo-test" || target.prepare || target.example.is_some() {
-            let package = if let Some(project) = &target.project {
-                root.join(project)
-                    .parent()
-                    .ok_or("invalid project path")?
-                    .to_path_buf()
-            } else {
-                root.join("crates")
-                    .join(target.package.as_deref().ok_or("fixture package missing")?)
-            };
-            let mut digest = Sha256::new();
-            for folder in [
-                package.join("src/tests"),
-                package.join("tests"),
-                package.join("examples"),
-            ] {
-                super::test_harness::visit(&folder, &mut |path| {
-                    digest.update(
-                        path.strip_prefix(&package)
-                            .map_err(|error| error.to_string())?
-                            .as_os_str()
-                            .as_encoded_bytes(),
-                    );
-                    digest.update(fs::read(path).map_err(|error| error.to_string())?);
-                    Ok(())
-                })?;
-            }
-            fields.insert(
-                format!("test-fixtures.{}", target.id),
-                hex(&digest.finalize()),
-            );
-        }
-        fields.insert(format!("target.{}", target.id), format!("{target:?}"));
-    }
-    for sample in &selection.samples {
-        let path =
-            acacia_project::scaffold::sample_project_path(sample).map_err(|e| e.to_string())?;
-        let mut digest = Sha256::new();
-        hash_tree(&path, &mut digest)?;
-        fields.insert(format!("fixture.{sample}"), hex(&digest.finalize()));
-    }
     Ok(fields)
-}
-
-fn hash_tree(path: &Path, digest: &mut Sha256) -> Result<(), String> {
-    if path.is_file() {
-        digest.update(fs::read(path).map_err(|e| e.to_string())?);
-        return Ok(());
-    }
-    let mut entries = fs::read_dir(path)
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        if entry.file_name().to_string_lossy().starts_with('.') || entry.file_name() == "target" {
-            continue;
-        }
-        if entry.file_type().map_err(|e| e.to_string())?.is_symlink() {
-            return Err("fixture symlinks are not supported".into());
-        }
-        digest.update(entry.file_name().as_encoded_bytes());
-        hash_tree(&entry.path(), digest)?;
-    }
-    Ok(())
 }
 
 fn version(root: &Path, program: &str, args: &[&str]) -> Result<String, String> {

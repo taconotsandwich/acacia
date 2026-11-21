@@ -42,7 +42,7 @@ fn parses_selection_capabilities_and_quiet_measurement() {
     );
     for capability in CAPABILITIES {
         assert!(
-            BenchOptions::parse("build", strings(["--allow-unavailable", capability]),).is_ok(),
+            BenchOptions::parse("run", strings(["--allow-unavailable", capability]),).is_ok(),
             "{capability}"
         );
     }
@@ -148,5 +148,20 @@ fn removed_flags_are_rejected_and_help_needs_no_runtime_or_reason() {
         assert!(options.help);
         assert!(BenchOptions::parse("run", strings(["--bogus", flag])).is_err());
         assert!(BenchOptions::parse("run", strings(["--baseline", flag])).is_err());
+    }
+}
+
+#[test]
+fn subcommands_reject_unused_options() {
+    for action in ["list", "check", "build", "compare"] {
+        for flag in ["--repeat=3", "--quiet", "--allow-unavailable=gpu"] {
+            assert!(
+                BenchOptions::parse(action, strings([flag])).is_err(),
+                "{action} {flag}"
+            );
+        }
+    }
+    for action in ["list", "check", "build"] {
+        assert!(BenchOptions::parse(action, strings(["--baseline=unused"])).is_err());
     }
 }

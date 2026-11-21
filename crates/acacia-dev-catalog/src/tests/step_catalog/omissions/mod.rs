@@ -65,3 +65,46 @@ fn deferred_target_ledger_requires_exact_sorted_rationalized_omissions() {
         assert!(errors[0].contains("deferred-target ledger"), "{errors:?}");
     }
 }
+
+#[test]
+fn registered_bench_and_example_coverage_uses_metadata_feature_gates() {
+    let mut bench = fixture_test("hot", true);
+    bench.target_kind = "bench".into();
+    bench.kind = InventoryKind::Bench;
+    let mut example = fixture_test("meter", true);
+    example.target_kind = "example".into();
+    example.kind = InventoryKind::Example;
+    let inventory = fixture_inventory(vec![bench, example]);
+    let registry = r#"
+[[targets]]
+package = "fixture"
+bench = "hot"
+[[targets]]
+package = "fixture"
+example = "meter"
+"#;
+    let covered = benchmark_coverage(&inventory, registry).unwrap();
+    assert_eq!(covered.len(), 2);
+    assert!(
+        covered
+            .iter()
+            .all(|target| target.required_features == BTreeSet::from(["gated".into()]))
+    );
+    assert!(target_omissions(&inventory, &covered).is_empty());
+    assert_eq!(target_omissions(&inventory, &BTreeSet::new()).len(), 2);
+}
+
+#[test]
+fn benchmark_coverage_rejects_unknown_packages_and_targets() {
+    let inventory = fixture_inventory(vec![]);
+    for registry in [
+        "[[targets]]\npackage = \"missing\"\nbench = \"hot\"",
+        "[[targets]]\npackage = \"fixture\"\nexample = \"missing\"",
+    ] {
+        assert!(
+            benchmark_coverage(&inventory, registry)
+                .unwrap_err()
+                .contains("unknown Cargo")
+        );
+    }
+}

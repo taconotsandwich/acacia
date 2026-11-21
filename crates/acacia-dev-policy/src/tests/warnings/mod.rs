@@ -38,10 +38,26 @@ fn arguments_on_host(recipe: &str, host: &str) -> Vec<String> {
         String::from_utf8_lossy(&output.stderr)
     );
     let command = String::from_utf8(output.stderr).unwrap();
-    let words = command
+    let mut words = command
         .split_whitespace()
         .map(str::to_owned)
         .collect::<Vec<_>>();
+    if words
+        .first()
+        .is_some_and(|word| word.ends_with("with-benchmark-features"))
+    {
+        let output = Command::new(workspace_root().unwrap().join(&words[0]))
+            .arg("--print-command")
+            .args(&words[1..])
+            .output()
+            .expect("expand benchmark feature gates");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        words = serde_json::from_slice(&output.stdout).expect("expanded Cargo arguments");
+    }
     assert_eq!(&words[..2], &["cargo", "clippy"]);
     words
 }

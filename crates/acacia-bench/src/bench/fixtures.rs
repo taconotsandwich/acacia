@@ -8,12 +8,8 @@ pub(super) fn prepare(
     environment: &mut BTreeMap<String, String>,
 ) -> Result<(), String> {
     for fixture in &target.fixtures {
-        if matches!(fixture.as_str(), "pulseaudio" | "pipewire") {
-            super::native_fixtures::prepare(root, fixture, destination, environment)?;
-            continue;
-        }
-        let (arguments, source, variable) = match fixture.as_str() {
-            "wasm-bindgen" => (
+        let (arguments, source, variable) = match fixture {
+            super::schema::Fixture::WasmBindgen => (
                 vec!["acceptance-wasm-bindgen"],
                 format!(
                     "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen{}",
@@ -21,7 +17,7 @@ pub(super) fn prepare(
                 ),
                 "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
             ),
-            "play-child" => (
+            super::schema::Fixture::PlayChild => (
                 vec!["fixture", "play-child"],
                 format!(
                     "target/acacia-dev/play-child-fixture/debug/acacia-play-child{}",
@@ -29,7 +25,7 @@ pub(super) fn prepare(
                 ),
                 "ACACIA_PLAY_CHILD_PATH",
             ),
-            "import-worker" => (
+            super::schema::Fixture::ImportWorker => (
                 vec!["fixture", "import-worker"],
                 format!(
                     "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker{}",
@@ -37,7 +33,6 @@ pub(super) fn prepare(
                 ),
                 "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
             ),
-            _ => return Err(format!("unknown fixture {fixture}")),
         };
         let status = Command::new("cargo")
             .current_dir(root)
@@ -51,7 +46,7 @@ pub(super) fn prepare(
         let filename = match fixture.as_str() {
             "import-worker" => "acacia-import-worker",
             "play-child" => "acacia-play-child",
-            _ => fixture,
+            _ => fixture.as_str(),
         };
         let retained = destination.join(format!("{filename}{}", std::env::consts::EXE_SUFFIX));
         std::fs::copy(root.join(source), &retained).map_err(|e| e.to_string())?;

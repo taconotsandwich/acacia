@@ -1,3 +1,4 @@
+use super::schema::Runner;
 use super::{
     metrics::{Metric, Sample},
     registry::BenchmarkTarget,
@@ -26,34 +27,27 @@ pub(super) fn collect(
             program.executable.display()
         ));
     }
-    if target.runner == "ci-backends" {
-        return super::ci::collect(root, &program.executable, case, raw);
+    if target.runner == Runner::CiBackends {
+        return super::ci::collect(root, &program.executable, &target.cases, case, raw);
     }
     let mut batch = Batch::default();
-    if target.runner == "bundle-size" {
-        for (id, value) in super::bundle_size::collect(&program.executable)? {
+    if target.runner == Runner::BundleSize {
+        for (id, value) in super::bundle_size::collect(&program.executable, &target.cases)? {
             row(
                 &mut batch,
                 id.clone(),
-                if id.ends_with("variants") {
-                    Metric::Count
-                } else {
-                    Metric::Bytes
-                },
+                target
+                    .case_metrics
+                    .get(&id)
+                    .copied()
+                    .unwrap_or(target.metric),
                 value as f64,
             )?;
         }
         return Ok(batch);
     }
-    let counted = matches!(
-        target.runner.as_str(),
-        "cargo-instructions" | "cargo-callgrind" | "dotnet-callgrind"
-    );
-    let native = super::native_fixtures::command(program, &mut batch.context)?;
-    let wrapped = native.is_some();
-    let mut command = if let Some(command) = native {
-        command
-    } else if counted {
+    let counted = target.instructions();
+    let mut command = if counted {
         let mut command = Command::new("valgrind");
         command
             .args([
@@ -70,9 +64,7 @@ pub(super) fn collect(
     } else {
         Command::new(&program.executable)
     };
-    if !wrapped {
-        command.args(&program.arguments);
-    }
+    command.args(&program.arguments);
     command.envs(&program.environment).current_dir(root);
     let result_file = raw.join("measurements.jsonl");
     command
@@ -80,22 +72,24 @@ pub(super) fn collect(
         .env("ACACIA_BENCH_RUN", "1");
     if counted {
         command.env("ACACIA_BENCH_CALLGRIND", "1");
-        if target.runner == "dotnet-callgrind" {
+        if target.runner == Runner::DotnetCallgrind {
             command.args(["--case", case.ok_or("managed case missing")?]);
+        } else if target.runner == Runner::Command {
+            command.env("ACACIA_BENCH_CASE", case.ok_or("command case missing")?);
         } else {
             command.arg("--test");
-            if target.runner != "cargo-callgrind" {
+            if target.runner != Runner::CargoCallgrind {
                 command.arg(format!(
                     "{}$",
                     case.ok_or("CPU case missing")?.replace('.', "\\.")
                 ));
             }
         }
-    } else if target.runner == "dotnet-example" {
+    } else if target.runner == Runner::DotnetExample {
         if let Some(case) = case {
             command.args(["--case", case]);
         }
-    } else if target.runner == "cargo-criterion" {
+    } else if target.runner == Runner::CargoCriterion {
         command.arg("--test");
         if let Some(case) = case {
             command.arg(format!("{}$", case.replace('.', "\\.")));
@@ -132,7 +126,7 @@ pub(super) fn collect(
                 &mut batch,
             )?;
         }
-    } else if target.runner == "cargo-counter" {
+    } else if target.runner == Runner::CargoCounter {
         counters(target, &output.stdout, &mut batch)?;
     } else {
         let data = fs::read(&result_file)
@@ -270,47 +264,21 @@ mod tests;
 
 fn reduce_time_observations(target: &BenchmarkTarget, batch: &mut Batch) {
     for sample in &mut batch.samples {
-        if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds) {
+        if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds)
+            && !sample.values.is_empty()
+        {
             let bound = target
                 .bounds
                 .iter()
                 .find(|bound| bound.case == sample.id && bound.metric == sample.metric);
-            let minimum = bound
-                .and_then(|bound| bound.minimum)
-                .or_else(|| target.minimums.get(&sample.id).copied());
-            let maximum = bound
-                .and_then(|bound| bound.maximum)
-                .or_else(|| target.limits.get(&sample.id).copied());
-            let crosses = |limit: f64, less: bool| {
-                let violations = sample
-                    .values
-                    .iter()
-                    .filter(|value| {
-                        if less {
-                            **value < limit
-                        } else {
-                            **value > limit
-                        }
-                    })
-                    .count();
-                violations > 0 && violations < sample.values.len()
-            };
-            if minimum.is_some_and(|limit| crosses(limit, true))
-                || maximum.is_some_and(|limit| crosses(limit, false))
-            {
-                sample.inconclusive =
-                    Some("observations within a repeat cross an absolute time limit".into());
-            }
-        }
-        match sample.metric {
-            Metric::GpuNanoseconds => {
-                sample.values.sort_by(f64::total_cmp);
-                sample.values = vec![sample.values[sample.values.len() / 2]];
-            }
-            Metric::Nanoseconds => {
-                sample.values = vec![sample.values.iter().copied().fold(0.0, f64::max)];
-            }
-            _ => {}
+            let violation = sample.values.iter().copied().find(|value| {
+                bound.is_some_and(|bound| {
+                    bound.minimum.is_some_and(|min| *value < min)
+                        || bound.maximum.is_some_and(|max| *value > max)
+                })
+            });
+            let mean = sample.values.iter().sum::<f64>() / sample.values.len() as f64;
+            sample.values = vec![violation.unwrap_or(mean)];
         }
     }
 }

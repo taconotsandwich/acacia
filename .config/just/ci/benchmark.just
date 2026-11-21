@@ -3,7 +3,6 @@ benchmark run *args:
     #!/usr/bin/env bash
     export ACACIA_BENCH_CI_SOURCE=$1
     shift
-    just --justfile "$ACACIA_CI_RECIPES/../../../justfile" bench build ci-infrastructure
     exec just --justfile "$ACACIA_CI_RECIPES/../../../justfile" bench run ci-infrastructure "$@"
 
 [private]

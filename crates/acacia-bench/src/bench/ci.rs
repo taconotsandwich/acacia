@@ -16,13 +16,6 @@ use std::{
     process::Command,
 };
 
-pub(super) const CASES: [&str; 4] = [
-    "ci.backend.container.cold-worker",
-    "ci.backend.container.shared-cache-worker",
-    "ci.backend.kubernetes.cold-worker",
-    "ci.backend.kubernetes.shared-cache-worker",
-];
-
 pub(super) fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     fs::create_dir_all(destination).map_err(|e| e.to_string())?;
     let marker = destination.join("ci.json");
@@ -58,13 +51,14 @@ pub(super) fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String
 pub(super) fn collect(
     _root: &Path,
     prepared: &Path,
+    cases: &[String],
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
     let selected = match case {
-        Some(case) if CASES.contains(&case) => vec![case],
+        Some(case) if cases.iter().any(|id| id == case) => vec![case],
         Some(case) => return Err(format!("unknown CI benchmark case {case}")),
-        None => CASES.to_vec(),
+        None => cases.iter().map(String::as_str).collect(),
     };
     fs::create_dir_all(raw).map_err(|e| e.to_string())?;
     let metadata = read(prepared)?;

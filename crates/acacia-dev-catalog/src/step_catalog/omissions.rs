@@ -44,7 +44,56 @@ pub(super) fn validate_deferred_target_ledger(
     inventory: &CargoInventory,
     covered: &BTreeSet<CoverageTarget>,
 ) -> Vec<String> {
-    validate_deferred_target_ledger_text(inventory, covered, DEFERRED_TARGET_LEDGER)
+    let registered =
+        match benchmark_coverage(inventory, include_str!("../../../../benchmarks.toml")) {
+            Ok(registered) => registered,
+            Err(error) => return vec![error],
+        };
+    let covered = covered.union(&registered).cloned().collect();
+    validate_deferred_target_ledger_text(inventory, &covered, DEFERRED_TARGET_LEDGER)
+}
+
+fn benchmark_coverage(
+    inventory: &CargoInventory,
+    registry: &str,
+) -> Result<BTreeSet<CoverageTarget>, String> {
+    let registry: toml::Value =
+        toml::from_str(registry).map_err(|error| format!("parse benchmarks.toml: {error}"))?;
+    let mut covered = BTreeSet::new();
+    for section in ["targets", "manual_experiments"] {
+        for entry in registry
+            .get(section)
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let Some(package_name) = entry.get("package").and_then(toml::Value::as_str) else {
+                continue;
+            };
+            let target = if let Some(name) = entry.get("bench").and_then(toml::Value::as_str) {
+                ExecutingTarget::Bench(name.to_owned())
+            } else if let Some(name) = entry.get("example").and_then(toml::Value::as_str) {
+                ExecutingTarget::Example(name.to_owned())
+            } else {
+                continue;
+            };
+            let package = inventory.packages.get(package_name).ok_or_else(|| {
+                format!("benchmark registry names unknown Cargo package {package_name}")
+            })?;
+            if !package
+                .targets
+                .iter()
+                .any(|metadata| target_matches(&target, metadata))
+            {
+                return Err(format!(
+                    "benchmark registry names unknown Cargo target {package_name}:{}",
+                    executing_target_label(&target)
+                ));
+            }
+            covered.insert(CoverageTarget::executed(package_name, package, target));
+        }
+    }
+    Ok(covered)
 }
 
 pub(super) fn validate_deferred_target_ledger_text(

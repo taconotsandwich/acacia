@@ -1,3 +1,6 @@
+#[path = "runner/context.rs"]
+mod context;
+use super::schema::Runner;
 use super::{
     execute::{self, Batch},
     metrics::{Metric, Sample},
@@ -5,49 +8,103 @@ use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
     storage::{self, Artifact, Program, Run},
 };
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use context::qualify_context;
+use std::{collections::BTreeMap, path::Path};
 
 pub(super) fn run(
     root: &Path,
     selection: &BenchmarkSelection,
     options: &BenchOptions,
 ) -> Result<bool, String> {
-    let home = storage::home()?;
+    run_at(root, selection, options, &storage::home()?)
+}
+
+fn run_at(
+    root: &Path,
+    selection: &BenchmarkSelection,
+    options: &BenchOptions,
+    home: &Path,
+) -> Result<bool, String> {
     let key = format!("{}-{}", super::provenance::workspace_key(root), options.set);
-    let attempt = storage::begin_run(
-        &home,
-        &key,
-        Artifact {
-            id: "unprepared".into(),
-            provenance: super::provenance::source(root)?,
-            fingerprint: BTreeMap::new(),
-            programs: Vec::new(),
-        },
-        options.baseline.clone(),
-    )?;
-    let mut artifact: Artifact = storage::read(&home.join("prepared").join(format!("{key}.json")))?;
-    if artifact.provenance != super::provenance::source(root)?
-        || artifact.fingerprint != super::provenance::environment(root, selection)?
-    {
-        return Err(
-            "prepared source/configuration/environment changed; run bench build first".into(),
-        );
-    }
-    if artifact.programs.len() != selection.targets.len() {
-        return Err("prepared selection changed; rebuild first".into());
-    }
+    let mut artifact = super::prepare::build_at(root, selection, &options.set, home)?;
     let baseline = options
         .baseline
         .as_deref()
-        .map(|name| storage::baseline_run(&home, name))
+        .and_then(|name| {
+            if home
+                .join("baselines")
+                .join(&options.set)
+                .join(format!("{name}.json"))
+                .is_file()
+            {
+                Some(storage::baseline_run(home, &options.set, name))
+            } else {
+                println!("NO BASELINE YET {}: {name}", options.set);
+                None
+            }
+        })
         .transpose()?;
     if let Some(baseline) = &baseline {
         for (field, value) in &artifact.fingerprint {
-            if baseline.artifact.fingerprint.get(field) != Some(value) {
-                return Err(format!("paired baseline environment differs at {field}"));
+            if baseline
+                .artifact
+                .fingerprint
+                .get(field)
+                .is_some_and(|previous| previous != value)
+            {
+                return Err(format!(
+                    "paired baseline environment differs at {field}: current={value:?}, baseline={:?}",
+                    baseline.artifact.fingerprint.get(field)
+                ));
+            }
+        }
+    }
+    for target in &selection.targets {
+        let program = artifact
+            .programs
+            .iter_mut()
+            .find(|program| program.target == target.id)
+            .ok_or("missing prepared program")?;
+        if program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
+            || target.capabilities.is_empty()
+        {
+            continue;
+        }
+        let grouped = !target.instructions()
+            && matches!(
+                target.runner,
+                Runner::CargoExample
+                    | Runner::CargoCounter
+                    | Runner::Command
+                    | Runner::BundleSize
+                    | Runner::CiBackends
+                    | Runner::DotnetExample
+            );
+        let cases = if grouped {
+            vec![None]
+        } else {
+            target
+                .cases
+                .iter()
+                .map(|case| Some(case.as_str()))
+                .collect()
+        };
+        for case in cases {
+            let raw = home
+                .join("preflight")
+                .join(&artifact.id)
+                .join(&target.id)
+                .join(case.unwrap_or("all"));
+            if let Err(error) = execute::collect(root, target, program, case, &raw) {
+                if let Some(capability) = target.capabilities.iter().find(|capability| {
+                    error.contains(&format!("ACACIA_BENCH_UNAVAILABLE:{capability}"))
+                }) {
+                    program
+                        .environment
+                        .insert("ACACIA_BENCH_UNAVAILABLE".into(), capability.clone());
+                    break;
+                }
+                return Err(format!("{} preflight failed: {error}", target.id));
             }
         }
     }
@@ -60,30 +117,35 @@ pub(super) fn run(
                 &target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
             )
         })
-        .then(|| super::quiet::reserve(&home));
+        .then(|| super::quiet::reserve(home));
     let mut quiet_session = reservation.as_ref().map(|reservation| match reservation {
         Ok(_) => super::quiet::Session::begin(options.quiet),
         Err(error) => Err(error.clone()),
     });
-    let raw = home.join("raw").join(&attempt.id);
+    let attempt_id = storage::identity();
+    let raw = home.join("raw").join(&attempt_id);
     let mut samples = Vec::new();
     let mut references = Vec::new();
     let mut sample_targets = BTreeMap::new();
     for target in &selection.targets {
         let program = find_program(&artifact, target)?.clone();
-        let reference = baseline
-            .as_ref()
-            .map(|baseline| find_program(&baseline.artifact, target))
-            .transpose()?;
-        let grouped = matches!(
-            target.runner.as_str(),
-            "cargo-example"
-                | "cargo-counter"
-                | "bundle-size"
-                | "ci-backends"
-                | "dotnet-example"
-                | "cargo-test"
-        );
+        let reference = baseline.as_ref().and_then(|baseline| {
+            baseline
+                .artifact
+                .programs
+                .iter()
+                .find(|program| program.target == target.id)
+        });
+        let grouped = !target.instructions()
+            && matches!(
+                target.runner,
+                Runner::Command
+                    | Runner::CargoExample
+                    | Runner::CargoCounter
+                    | Runner::BundleSize
+                    | Runner::CiBackends
+                    | Runner::DotnetExample
+            );
         let groups = if grouped {
             vec![None]
         } else {
@@ -94,6 +156,15 @@ pub(super) fn run(
                 .collect()
         };
         for case in groups {
+            let reference = reference.filter(|_| {
+                case.is_none_or(|case| {
+                    baseline.as_ref().is_some_and(|run| {
+                        run.samples.iter().any(|sample| {
+                            sample.id == case || sample.id.starts_with(&format!("{case}."))
+                        })
+                    })
+                })
+            });
             let cases = case.map_or_else(
                 || target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
                 |case| vec![case],
@@ -113,23 +184,7 @@ pub(super) fn run(
                 };
                 let unsupported =
                     (!cfg!(target_os = "linux") && instruction_target(target)).then_some("linux");
-                if let Some(capability) = unsupported
-                    && !options.allowed_unavailable.contains(capability)
-                {
-                    return Err(format!(
-                        "{} requires {capability} instruction gating",
-                        target.id
-                    ));
-                }
                 let unavailable = program.environment.get("ACACIA_BENCH_UNAVAILABLE");
-                if let Some(capability) = unavailable
-                    && !options.allowed_unavailable.contains(capability)
-                {
-                    return Err(format!(
-                        "{} requires unavailable {capability}; explicitly allow it to report inconclusive",
-                        target.id
-                    ));
-                }
                 let reason = reason
                     .or_else(|| unsupported.map(|value| format!("UNAVAILABLE {value}")))
                     .or_else(|| unavailable.map(|value| format!("UNAVAILABLE {value}")));
@@ -210,7 +265,9 @@ pub(super) fn run(
                             continue 'repeats;
                         }
                     };
-                    validate(target, &cases, &batch)?;
+                    if candidate {
+                        validate(target, &cases, &batch)?;
+                    }
                     if candidate {
                         current = Some(batch);
                     } else {
@@ -224,22 +281,36 @@ pub(super) fn run(
                     None
                 } {
                     for sample in &mut current.samples {
-                        sample.inconclusive = Some(reason.clone());
+                        if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds) {
+                            sample.inconclusive = Some(reason.clone());
+                        }
                     }
                     if let Some(previous) = &mut previous {
                         for sample in &mut previous.samples {
-                            sample.inconclusive = Some(reason.clone());
+                            if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds)
+                            {
+                                sample.inconclusive = Some(reason.clone());
+                            }
                         }
                     }
                 }
                 let runtime_prefix = format!("runtime.{}.", target.id);
-                let expected_context = baseline.as_ref().map(|run| &run.artifact).or_else(|| {
-                    artifact
-                        .fingerprint
-                        .keys()
-                        .any(|field| field.starts_with(&runtime_prefix))
-                        .then_some(&artifact)
-                });
+                let expected_context = baseline
+                    .as_ref()
+                    .filter(|run| {
+                        run.artifact
+                            .programs
+                            .iter()
+                            .any(|program| program.target == target.id)
+                    })
+                    .map(|run| &run.artifact)
+                    .or_else(|| {
+                        artifact
+                            .fingerprint
+                            .keys()
+                            .any(|field| field.starts_with(&runtime_prefix))
+                            .then_some(&artifact)
+                    });
                 qualify_context(target, expected_context, &mut current, previous.as_mut())?;
                 for batch in std::iter::once(&current).chain(previous.as_ref()) {
                     for sample in &batch.samples {
@@ -291,20 +362,28 @@ pub(super) fn run(
         }
     }
     let inconclusive = samples.iter().any(|sample| sample.inconclusive.is_some());
-    let result = storage::publish_run(
-        &home,
-        &key,
-        &Run {
-            id: attempt.id,
-            artifact,
-            samples,
-            reference: baseline.as_ref().map(|_| references),
-            baseline_name: options.baseline.clone(),
-            sample_targets,
-        },
-    )?;
+    let completed = Run {
+        id: attempt_id,
+        artifact,
+        samples,
+        reference: baseline.as_ref().map(|_| references),
+        baseline_name: options.baseline.clone(),
+        sample_targets,
+    };
+    let result = storage::publish_run(home, &key, &completed)?;
     println!("RESULT {}", result.display());
-    Ok(inconclusive)
+    let mut failed = false;
+    for sample in &completed.samples {
+        if super::metrics::absolute(sample)? == Some(super::metrics::Verdict::Regression) {
+            println!("LIMIT {} ({:?})", sample.id, sample.metric);
+            failed = true;
+        }
+    }
+    if failed {
+        Err("benchmark absolute limit breached".into())
+    } else {
+        Ok(inconclusive)
+    }
 }
 
 fn repeat_signature(batch: &Batch) -> Vec<(String, String, Option<usize>)> {
@@ -343,7 +422,7 @@ fn warmup(
 }
 
 fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
-    target.runner != "ci-backends"
+    target.runner != Runner::CiBackends
         && (target.quiet
             || target.bounds.iter().any(|bound| {
                 within_cases(&bound.case, cases)
@@ -357,95 +436,17 @@ fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
             }))
 }
 
-fn qualify_context(
-    target: &BenchmarkTarget,
-    baseline: Option<&Artifact>,
-    current: &mut Batch,
-    previous: Option<&mut Batch>,
-) -> Result<(), String> {
-    let prefix = format!("runtime.{}.", target.id);
-    let fields: BTreeSet<_> = current
-        .context
-        .keys()
-        .chain(
-            previous
-                .as_ref()
-                .into_iter()
-                .flat_map(|batch| batch.context.keys()),
-        )
-        .cloned()
-        .chain(
-            baseline
-                .into_iter()
-                .flat_map(|artifact| artifact.fingerprint.keys())
-                .filter_map(|field| field.strip_prefix(&prefix).map(str::to_owned)),
-        )
-        .collect();
-    let mut missing = Vec::new();
-    for field in fields {
-        let candidate = current.context.get(&field);
-        if let Some(artifact) = baseline {
-            let expected = artifact.fingerprint.get(&format!("{prefix}{field}"));
-            match (candidate, expected) {
-                (Some(candidate), Some(expected)) if candidate != expected => {
-                    return Err(format!(
-                        "{}: runtime context differs from baseline at {field}",
-                        target.id
-                    ));
-                }
-                (None, _) | (_, None) => missing.push(field.clone()),
-                _ => {}
-            }
-        }
-        if let Some(reference) = &previous {
-            match (candidate, reference.context.get(&field)) {
-                (Some(candidate), Some(reference)) if candidate != reference => {
-                    return Err(format!(
-                        "{}: paired runtime context differs at {field}",
-                        target.id
-                    ));
-                }
-                (None, _) | (_, None) => missing.push(field),
-                _ => {}
-            }
-        }
-    }
-    if !missing.is_empty() {
-        missing.sort();
-        missing.dedup();
-        let reason = format!(
-            "runtime context missing for {}: {}",
-            target.id,
-            missing.join(", ")
-        );
-        for sample in &mut current.samples {
-            sample.inconclusive.get_or_insert_with(|| reason.clone());
-        }
-        if let Some(previous) = previous {
-            for sample in &mut previous.samples {
-                sample.inconclusive.get_or_insert_with(|| reason.clone());
-            }
-        }
-    }
-    Ok(())
-}
-
 fn failure_reason(
     target: &BenchmarkTarget,
-    options: &BenchOptions,
-    noise: Option<String>,
+    _options: &BenchOptions,
+    _noise: Option<String>,
     error: &str,
 ) -> Option<String> {
-    noise.or_else(|| {
-        target
-            .capabilities
-            .iter()
-            .find(|capability| {
-                options.allowed_unavailable.contains(*capability)
-                    && error.contains(&format!("ACACIA_BENCH_UNAVAILABLE:{capability}"))
-            })
-            .map(|capability| format!("UNAVAILABLE {capability}"))
-    })
+    target
+        .capabilities
+        .iter()
+        .find(|capability| error.contains(&format!("ACACIA_BENCH_UNAVAILABLE:{capability}")))
+        .map(|capability| format!("UNAVAILABLE {capability}"))
 }
 
 fn mark_unqualified(
@@ -480,10 +481,7 @@ fn find_program<'a>(
 }
 
 fn instruction_target(target: &BenchmarkTarget) -> bool {
-    matches!(
-        target.runner.as_str(),
-        "cargo-instructions" | "cargo-callgrind" | "dotnet-callgrind"
-    )
+    target.instructions()
 }
 
 fn metric(target: &BenchmarkTarget, case: &str) -> Metric {
@@ -538,10 +536,7 @@ fn within_cases(id: &str, cases: &[&str]) -> bool {
 fn validate(target: &BenchmarkTarget, cases: &[&str], batch: &Batch) -> Result<(), String> {
     for case in cases {
         if !batch.samples.iter().any(|sample| {
-            (sample.id == *case
-                || !target.limits.contains_key(*case)
-                    && !target.minimums.contains_key(*case)
-                    && sample.id.starts_with(&format!("{case}.")))
+            (sample.id == *case || sample.id.starts_with(&format!("{case}.")))
                 && sample.metric == metric(target, case)
         }) {
             return Err(format!(
@@ -596,37 +591,15 @@ fn merge(destination: &mut Vec<Sample>, source: Vec<Sample>) {
 
 fn apply_limits(target: &BenchmarkTarget, samples: &mut [Sample]) {
     for sample in samples {
-        if sample.metric == metric(target, &sample.id) {
-            sample.absolute_limit = target.limits.get(&sample.id).copied();
-            sample.minimum_limit = target.minimums.get(&sample.id).copied();
-        }
         if let Some(bound) = target
             .bounds
             .iter()
             .find(|bound| bound.case == sample.id && bound.metric == sample.metric)
         {
-            sample.minimum_limit = bound.minimum.or(sample.minimum_limit);
-            sample.absolute_limit = bound.maximum.or(sample.absolute_limit);
+            sample.minimum_limit = bound.minimum;
+            sample.absolute_limit = bound.maximum;
         }
     }
-}
-
-#[cfg(test)]
-fn target_sample_json(
-    target: &BenchmarkTarget,
-    paths: &BTreeMap<String, String>,
-) -> Result<String, String> {
-    let selected = target
-        .samples
-        .iter()
-        .map(|id| {
-            paths
-                .get(id)
-                .map(|path| (id, path))
-                .ok_or_else(|| format!("missing sample {id}"))
-        })
-        .collect::<Result<BTreeMap<_, _>, _>>()?;
-    serde_json::to_string(&selected).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

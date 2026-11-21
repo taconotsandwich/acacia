@@ -64,6 +64,8 @@ pub(super) struct Run {
 #[derive(Debug, Deserialize, Serialize)]
 struct Baseline {
     reason: String,
+    #[serde(default)]
+    history: Vec<(String, String)>,
     recorded_at: String,
     run: Run,
 }
@@ -168,24 +170,6 @@ pub(super) fn write(path: &Path, value: &impl Serialize) -> Result<(), String> {
     fs::rename(&temporary, path).map_err(|e| format!("publish {}: {e}", path.display()))
 }
 
-pub(super) fn begin_run(
-    home: &Path,
-    selection: &str,
-    artifact: Artifact,
-    baseline_name: Option<String>,
-) -> Result<Run, String> {
-    let run = Run {
-        id: identity(),
-        artifact,
-        samples: Vec::new(),
-        reference: baseline_name.as_ref().map(|_| Vec::new()),
-        baseline_name,
-        sample_targets: BTreeMap::new(),
-    };
-    write(&home.join("runs").join(format!("{selection}.json")), &run)?;
-    Ok(run)
-}
-
 pub(super) fn publish_run(home: &Path, selection: &str, run: &Run) -> Result<PathBuf, String> {
     let history = home.join("history");
     fs::create_dir_all(&history).map_err(|error| error.to_string())?;
@@ -209,8 +193,11 @@ pub(super) fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, Strin
         .map_err(|e| format!("parse {}: {e}", path.display()))
 }
 
-fn read_baseline(home: &Path, name: &str) -> Result<Baseline, String> {
-    let path = home.join("baselines").join(format!("{name}.json"));
+fn read_baseline(home: &Path, selection: &str, name: &str) -> Result<Baseline, String> {
+    let path = home
+        .join("baselines")
+        .join(selection)
+        .join(format!("{name}.json"));
     let baseline: Baseline = read(&path)?;
     if baseline.reason.trim().is_empty() {
         return Err(format!("baseline {} has an empty reason", path.display()));
@@ -218,8 +205,8 @@ fn read_baseline(home: &Path, name: &str) -> Result<Baseline, String> {
     Ok(baseline)
 }
 
-pub(super) fn baseline_run(home: &Path, name: &str) -> Result<Run, String> {
-    Ok(read_baseline(home, name)?.run)
+pub(super) fn baseline_run(home: &Path, selection: &str, name: &str) -> Result<Run, String> {
+    Ok(read_baseline(home, selection, name)?.run)
 }
 
 fn validate_sample_targets(run: &Run) -> Result<(), String> {
@@ -239,6 +226,13 @@ pub(super) fn compare_run(
     reason: Option<&str>,
     gate: ComparisonGate,
 ) -> Result<bool, String> {
+    let namespace = selection
+        .get(65..)
+        .filter(|_| {
+            selection.as_bytes().get(64) == Some(&b'-')
+                && selection[..64].bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+        .unwrap_or(selection);
     let mut run: Run = read(&home.join("runs").join(format!("{selection}.json")))?;
     if run.artifact.provenance != provenance {
         return Err(
@@ -249,7 +243,10 @@ pub(super) fn compare_run(
         return Err("latest benchmark attempt has no completed measurements".into());
     }
     validate_sample_targets(&run)?;
-    let path = home.join("baselines").join(format!("{name}.json"));
+    let path = home
+        .join("baselines")
+        .join(namespace)
+        .join(format!("{name}.json"));
     if let Some(reason) = reason {
         if reason.trim().is_empty() {
             return Err("baseline reason must not be empty".into());
@@ -273,6 +270,20 @@ pub(super) fn compare_run(
         write(
             &path,
             &Baseline {
+                history: {
+                    let mut history = if path.is_file() {
+                        let old: Baseline = read(&path)?;
+                        let mut history = old.history;
+                        history.push((old.recorded_at, old.reason));
+                        history
+                    } else {
+                        Vec::new()
+                    };
+                    if history.len() > 10 {
+                        history.drain(..history.len() - 10);
+                    }
+                    history
+                },
                 reason: reason.to_owned(),
                 recorded_at: identity(),
                 run,
@@ -281,16 +292,33 @@ pub(super) fn compare_run(
         println!("BASELINE {} reason={reason}", path.display());
         return Ok(false);
     }
-    let baseline = read_baseline(home, name)?;
+    if !path.is_file() {
+        for sample in &run.samples {
+            if super::metrics::absolute(sample)? == Some(Verdict::Regression) {
+                return Err(format!(
+                    "absolute limit breached: {} ({:?})",
+                    sample.id, sample.metric
+                ));
+            }
+            println!(
+                "NO BASELINE YET {} ({:?}): {name}",
+                sample.id, sample.metric
+            );
+        }
+        return Ok(true);
+    }
+    let baseline = read_baseline(home, namespace, name)?;
     validate_sample_targets(&baseline.run)?;
     let mut missing_runtime = Vec::new();
     for (key, value) in &baseline.run.artifact.fingerprint {
         match run.artifact.fingerprint.get(key) {
             Some(current) if current == value => {}
             None if key.starts_with("runtime.") => missing_runtime.push(key),
-            _ => return Err(
-                "baseline environment differs: OS/architecture/toolchain/resources/fixtures must match".into()
-            ),
+            current => {
+                return Err(format!(
+                    "baseline environment differs at {key}: baseline={value:?}, current={current:?}"
+                ));
+            }
         }
     }
     for key in missing_runtime {
@@ -336,26 +364,15 @@ pub(super) fn compare_run(
         .iter()
         .map(|current| Ok((current, sample_verdict(current, &run, &baseline, name)?)))
         .collect::<Result<Vec<_>, String>>()?;
-    let noisy_targets: BTreeMap<_, _> = comparisons
-        .iter()
-        .filter_map(|(sample, verdict)| {
-            if let Verdict::Inconclusive(reason) = verdict {
-                Some((run.sample_targets[&sample.id].clone(), reason.clone()))
-            } else {
-                None
-            }
-        })
-        .collect();
     for (current, verdict) in comparisons {
-        let verdict = noisy_targets
-            .get(&run.sample_targets[&current.id])
-            .map_or(verdict, |reason| Verdict::Inconclusive(reason.clone()));
         match verdict {
-            Verdict::Pass => println!("PASS {}", current.id),
+            Verdict::Pass => println!("PASS {} ({:?})", current.id, current.metric),
             Verdict::Regression => {
-                if gate.includes(current.metric, os)? {
+                if super::metrics::absolute(current)? == Some(Verdict::Regression)
+                    || gate.includes(current.metric, os)?
+                {
                     failed = true;
-                    println!("REGRESSION {}", current.id);
+                    println!("REGRESSION {} ({:?})", current.id, current.metric);
                 } else {
                     advisory += 1;
                     println!("ADVISORY REGRESSION {} ({:?})", current.id, current.metric);
@@ -363,7 +380,10 @@ pub(super) fn compare_run(
             }
             Verdict::Inconclusive(reason) => {
                 inconclusive += 1;
-                println!("INCONCLUSIVE {}: {reason}", current.id);
+                println!(
+                    "INCONCLUSIVE {} ({:?}): {reason}",
+                    current.id, current.metric
+                );
             }
         }
     }
@@ -384,6 +404,20 @@ fn sample_verdict(
     baseline: &Baseline,
     name: &str,
 ) -> Result<Verdict, String> {
+    if let Some(verdict) = super::metrics::absolute(current)? {
+        return Ok(verdict);
+    }
+    if !baseline
+        .run
+        .samples
+        .iter()
+        .any(|sample| sample.id == current.id && sample.metric == current.metric)
+    {
+        return Ok(Verdict::Inconclusive(format!(
+            "no baseline yet for {} ({:?})",
+            current.id, current.metric
+        )));
+    }
     Ok(if let Some(reason) = &current.inconclusive {
         Verdict::Inconclusive(reason.clone())
     } else if matches!(current.metric, Metric::Nanoseconds | Metric::GpuNanoseconds) {

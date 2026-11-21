@@ -1,3 +1,4 @@
+use super::schema::Runner;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -17,55 +18,20 @@ use required_features::validate_required_features;
 use rust_discovery::{validate_rust_discovery, validate_rust_source};
 
 pub(super) use validation::validate_id;
-use validation::{collect_unique, require_exact_values, validate_target};
+use validation::{collect_unique, validate_target};
 
-use super::{bundle_size, metrics::Metric};
+use super::metrics::Metric;
+use super::schema::{CAPABILITIES, Fixture};
 
-const REQUIRED_SETS: [&str; 8] = [
-    "all",
-    "core",
-    "network",
-    "scripting-cs",
-    "scripting-rs",
-    "tilemap",
-    "terrain",
-    "build",
-];
-const SAMPLE_IDS: [&str; 5] = [
-    "sample-core",
-    "sample-2d-minimal",
-    "sample-3d-minimal",
-    "sample-rust-minimal",
-    "sample-nostd-minimal",
-];
-const CAPABILITIES: [&str; 15] = [
-    "gpu",
-    "audio-output-device",
-    "chrome-for-testing",
-    "macos",
-    "process-metrics",
-    "linux-network-isolation",
-    "ci-workers",
-    "ios-simulator",
-    "android-emulator",
-    "engine-build-source",
-    "unix",
-    "linux",
-    "windows",
-    "pulseaudio-fixture",
-    "pipewire-fixture",
-];
 const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RegistryFile {
     schema_version: u32,
-    capabilities: Vec<String>,
     #[serde(default)]
     manual_experiments: Vec<ManualExperiment>,
     targets: Vec<BenchmarkTarget>,
-    sets: Vec<BenchmarkSet>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -80,12 +46,15 @@ struct ManualExperiment {
 #[serde(deny_unknown_fields)]
 pub(super) struct BenchmarkTarget {
     pub(super) id: String,
-    pub(super) owner: String,
-    pub(super) runner: String,
+    pub(super) sets: Vec<String>,
+    pub(super) runner: Runner,
     pub(super) package: Option<String>,
     pub(super) bench: Option<String>,
     pub(super) example: Option<String>,
-    pub(super) test: Option<String>,
+    pub(super) command: Option<Vec<String>>,
+    pub(super) build: Option<Vec<String>>,
+    #[serde(default)]
+    pub(super) tools: BTreeMap<String, Vec<String>>,
     #[serde(default)]
     pub(super) features: Vec<String>,
     pub(super) project: Option<String>,
@@ -96,21 +65,28 @@ pub(super) struct BenchmarkTarget {
     pub(super) capabilities: Vec<String>,
     pub(super) cases: Vec<String>,
     #[serde(default)]
-    pub(super) limits: BTreeMap<String, f64>,
+    pub(super) subcases: Vec<String>,
     #[serde(default)]
-    pub(super) minimums: BTreeMap<String, f64>,
+    pub(super) counter_metrics: Vec<Metric>,
     #[serde(default)]
     pub(super) metric: Metric,
     #[serde(default)]
     pub(super) case_metrics: BTreeMap<String, Metric>,
     #[serde(default)]
-    pub(super) fixtures: Vec<String>,
+    pub(super) fixtures: Vec<Fixture>,
     #[serde(default)]
     pub(super) prepare: bool,
     #[serde(default)]
     pub(super) quiet: bool,
     #[serde(default)]
     pub(super) bounds: Vec<MetricBounds>,
+}
+
+impl BenchmarkTarget {
+    pub(super) fn instructions(&self) -> bool {
+        self.runner.instructions()
+            || self.runner == Runner::Command && self.metric == Metric::Instructions
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -122,22 +98,11 @@ pub(super) struct MetricBounds {
     pub(super) maximum: Option<f64>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BenchmarkSet {
-    id: String,
-    expected_count: usize,
-    #[serde(default)]
-    targets: Vec<String>,
-    #[serde(default)]
-    sets: Vec<String>,
-}
-
 #[derive(Debug)]
 pub(super) struct BenchmarkRegistry {
     targets: BTreeMap<String, BenchmarkTarget>,
     manual_experiments: Vec<ManualExperiment>,
-    sets: BTreeMap<String, BenchmarkSet>,
+    sets: BTreeSet<String>,
     set_order: Vec<String>,
 }
 
@@ -172,10 +137,15 @@ impl BenchmarkRegistry {
                 file.schema_version
             ));
         }
-        require_exact_values("capabilities", &file.capabilities, &CAPABILITIES)?;
         let targets = collect_unique(file.targets, |target| &target.id, "target")?;
-        let set_order = file.sets.iter().map(|set| set.id.clone()).collect();
-        let sets = collect_unique(file.sets, |set| &set.id, "set")?;
+        let sets: BTreeSet<_> = std::iter::once("all".to_owned())
+            .chain(
+                targets
+                    .values()
+                    .flat_map(|target| target.sets.iter().cloned()),
+            )
+            .collect();
+        let set_order = sets.iter().cloned().collect();
         let registry = Self {
             targets,
             manual_experiments: file.manual_experiments,
@@ -191,7 +161,7 @@ impl BenchmarkRegistry {
     }
 
     pub(super) fn select(&self, set: &str) -> Result<BenchmarkSelection, String> {
-        if !self.sets.contains_key(set)
+        if !self.sets.contains(set)
             && let Some(target) = self.targets.get(set)
         {
             return Ok(BenchmarkSelection {
@@ -199,8 +169,15 @@ impl BenchmarkRegistry {
                 samples: target.samples.clone(),
             });
         }
-        let target_ids = self.expand_set(set, &mut Vec::new())?;
-        let mut targets = Vec::with_capacity(target_ids.len());
+        if !self.sets.contains(set) {
+            return Err(format!("unknown benchmark set '{set}'"));
+        }
+        let target_ids = self
+            .targets
+            .values()
+            .filter(|target| set == "all" || target.sets.iter().any(|id| id == set))
+            .map(|target| target.id.clone());
+        let mut targets = Vec::new();
         let mut samples = BTreeSet::new();
         for id in target_ids {
             let target = self
@@ -217,16 +194,12 @@ impl BenchmarkRegistry {
     }
 
     fn validate(&self) -> Result<(), String> {
-        for required in REQUIRED_SETS {
-            if !self.sets.contains_key(required) {
-                return Err(format!(
-                    "benchmark registry is missing required set '{required}'"
-                ));
-            }
-        }
         let mut cases = BTreeSet::new();
         for target in self.targets.values() {
-            validate_target(target, &self.sets, &mut cases)?;
+            if self.sets.contains(&target.id) {
+                return Err(format!("target '{}' conflicts with a set id", target.id));
+            }
+            validate_target(target, &mut cases)?;
         }
         let mut experiments = BTreeSet::new();
         for experiment in &self.manual_experiments {
@@ -254,64 +227,23 @@ impl BenchmarkRegistry {
                 ));
             }
         }
-        for (set_id, set) in &self.sets {
-            let selection = self.select(set_id)?;
-            if selection.case_count() != set.expected_count {
-                return Err(format!(
-                    "benchmark set '{set_id}' expands to {} cases; expected {}",
-                    selection.case_count(),
-                    set.expected_count
-                ));
-            }
-            if set_id != "all" {
-                if !set.sets.is_empty() || set.targets.is_empty() {
-                    return Err(format!(
-                        "benchmark set '{set_id}' must directly own non-empty targets"
-                    ));
-                }
-                for target in &selection.targets {
-                    if target.owner.as_str() != set_id.as_str() {
-                        return Err(format!(
-                            "benchmark target '{}' is owned by '{}' but listed by '{set_id}'",
-                            target.id, target.owner
-                        ));
-                    }
-                }
-            }
-        }
-        let all = &self.sets["all"];
-        let expected_children = self
-            .sets
-            .keys()
-            .map(String::as_str)
-            .filter(|id| *id != "all")
-            .collect::<BTreeSet<_>>();
-        let actual_children = all.sets.iter().map(String::as_str).collect::<BTreeSet<_>>();
-        if !all.targets.is_empty() || actual_children != expected_children {
-            return Err("benchmark set 'all' must compose every other public set once".to_string());
-        }
-        let owned = self
-            .sets
-            .iter()
-            .filter(|(id, _)| id.as_str() != "all")
-            .flat_map(|(_, set)| set.targets.iter().cloned())
-            .collect::<BTreeSet<_>>();
-        let target_ids = self.targets.keys().cloned().collect::<BTreeSet<_>>();
-        if owned != target_ids {
-            return Err(
-                "every benchmark target must be owned by exactly one public set".to_string(),
-            );
-        }
         Ok(())
     }
 
     fn validate_sources(&self, root: &Path) -> Result<(), String> {
+        for sample in self.targets.values().flat_map(|target| &target.samples) {
+            acacia_project::scaffold::sample_project_path(sample)
+                .map_err(|error| error.to_string())?;
+        }
         let mut registered_rust = BTreeSet::new();
         let mut managed_contracts = Vec::new();
         let mut managed_projects = BTreeSet::new();
         for target in self.targets.values() {
-            match target.runner.as_str() {
-                "cargo-criterion" | "cargo-instructions" | "cargo-callgrind" | "cargo-counter" => {
+            match target.runner {
+                Runner::CargoCriterion
+                | Runner::CargoInstructions
+                | Runner::CargoCallgrind
+                | Runner::CargoCounter => {
                     let package = target.package.as_deref().expect("validated package");
                     let bench = target.bench.as_deref().expect("validated bench");
                     let crate_root = root.join("crates").join(package);
@@ -352,16 +284,22 @@ impl BenchmarkRegistry {
                         &target.features,
                     )?;
                     let source_path = crate_root.join("benches").join(format!("{bench}.rs"));
+                    if !source_path.is_file() {
+                        return Err(format!(
+                            "{}: missing bench source {}",
+                            target.id,
+                            source_path.display()
+                        ));
+                    }
                     if matches!(
-                        target.runner.as_str(),
-                        "cargo-criterion" | "cargo-instructions"
+                        target.runner,
+                        Runner::CargoCriterion | Runner::CargoInstructions
                     ) {
                         validate_rust_source(&source_path, &target.cases, &target.samples)?;
                     }
                     registered_rust.insert(source_path);
                 }
-                "cargo-test" => super::test_harness::validate_source(root, target)?,
-                "cargo-example" => {
+                Runner::CargoExample => {
                     let project = root.join(
                         target
                             .project
@@ -391,11 +329,17 @@ impl BenchmarkRegistry {
                                         .is_file()
                             })
                         });
+                    if manifest["package"]["name"].as_str() != target.package.as_deref() {
+                        return Err(format!(
+                            "{}: example package does not match manifest",
+                            target.id
+                        ));
+                    }
                     if !exists {
                         return Err(format!("{}: example source is missing", target.id));
                     }
                 }
-                "dotnet-example" => {
+                Runner::DotnetExample => {
                     let project = root.join(target.project.as_deref().expect("validated project"));
                     if !project.is_file() {
                         return Err(format!(
@@ -421,7 +365,7 @@ impl BenchmarkRegistry {
                         ));
                     }
                 }
-                "dotnet-callgrind" => {
+                Runner::DotnetCallgrind => {
                     let project = target.project.as_deref().expect("validated project");
                     let project_path = root.join(project);
                     if !project_path.is_file() {
@@ -450,13 +394,8 @@ impl BenchmarkRegistry {
                         samples: target.samples.clone(),
                     });
                 }
-                "ci-backends" => {
-                    validation::require_exact_values("CI cases", &target.cases, &super::ci::CASES)?;
-                }
-                "bundle-size" => {
-                    bundle_size::validate_cases(&target.id, &target.cases)?;
-                }
-                _ => unreachable!("runner validated before source validation"),
+                Runner::Command => {}
+                Runner::CiBackends | Runner::BundleSize => {}
             }
         }
         for experiment in &self.manual_experiments {
@@ -464,32 +403,6 @@ impl BenchmarkRegistry {
         }
         validate_rust_discovery(root, &registered_rust)?;
         validate_managed_discovery(root, &managed_projects, &managed_contracts)
-    }
-
-    fn expand_set(&self, id: &str, stack: &mut Vec<String>) -> Result<Vec<String>, String> {
-        if stack.iter().any(|entry| entry == id) {
-            stack.push(id.to_string());
-            return Err(format!("benchmark set cycle: {}", stack.join(" -> ")));
-        }
-        let set = self
-            .sets
-            .get(id)
-            .ok_or_else(|| format!("unknown benchmark set '{id}'"))?;
-        stack.push(id.to_string());
-        let mut expanded = set.targets.clone();
-        for child in &set.sets {
-            expanded.extend(self.expand_set(child, stack)?);
-        }
-        stack.pop();
-        let mut unique = BTreeSet::new();
-        for target in &expanded {
-            if !unique.insert(target) {
-                return Err(format!(
-                    "benchmark set '{id}' expands target '{target}' more than once"
-                ));
-            }
-        }
-        Ok(expanded)
     }
 }
 

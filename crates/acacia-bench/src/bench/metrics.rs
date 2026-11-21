@@ -41,9 +41,32 @@ pub(super) enum Verdict {
     Inconclusive(String),
 }
 
+pub(super) fn absolute(sample: &Sample) -> Result<Option<Verdict>, String> {
+    if sample
+        .values
+        .iter()
+        .any(|value| !value.is_finite() || *value < 0.0)
+    {
+        return Err(format!("{}: negative or nonfinite samples", sample.id));
+    }
+    if sample
+        .absolute_limit
+        .is_some_and(|limit| sample.values.iter().any(|value| *value > limit))
+        || sample
+            .minimum_limit
+            .is_some_and(|limit| sample.values.iter().any(|value| *value < limit))
+    {
+        return Ok(Some(Verdict::Regression));
+    }
+    Ok(None)
+}
+
 pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, String> {
     if baseline.id != current.id || baseline.metric != current.metric {
         return Err("measurement identity or unit differs from baseline".into());
+    }
+    if let Some(verdict) = absolute(current)? {
+        return Ok(verdict);
     }
     for sample in [baseline, current] {
         if let Some(reason) = &sample.inconclusive {
@@ -74,27 +97,6 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
             return Ok(Verdict::Inconclusive(
                 "95% confidence half-width exceeds 5%".into(),
             ));
-        }
-        if let Some(limit) = current.absolute_limit {
-            if after - after_error > limit {
-                return Ok(Verdict::Regression);
-            }
-            if after + after_error > limit || current.values.iter().any(|value| *value > limit) {
-                return Ok(Verdict::Inconclusive(
-                    "absolute limit lies inside confidence interval".into(),
-                ));
-            }
-        }
-        if let Some(minimum) = current.minimum_limit {
-            if after + after_error < minimum {
-                return Ok(Verdict::Regression);
-            }
-            if after - after_error < minimum || current.values.iter().any(|value| *value < minimum)
-            {
-                return Ok(Verdict::Inconclusive(
-                    "minimum limit lies inside confidence interval".into(),
-                ));
-            }
         }
         let paired_changes = baseline
             .values
