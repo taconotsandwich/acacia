@@ -48,4 +48,15 @@ impl OpaqueUnlitFeature {
             attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::OpaqueUnlit);
         }
     }
+
+    fn forward_inputs_complete(
+        draws: &DrawLists,
+        lit_pipeline: bool,
+        stylized_pipeline: bool,
+        lights: bool,
+    ) -> bool {
+        (draws.lit.is_empty() || (lit_pipeline && lights))
+            && (draws.stylized.is_empty() || (stylized_pipeline && lights))
+            && (draws.authored_opaque.is_empty() || lights)
+    }
 }

@@ -90,19 +90,16 @@ impl OpaqueUnlitFeature {
                     return;
                 };
                 let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
-                let mut all_draws_encoded = true;
+                let mut all_draws_encoded = Self::forward_inputs_complete(
+                    &draw_lists,
+                    lit_pipeline.is_some(),
+                    stylized_pipeline.is_some(),
+                    lit_light_bg.is_some(),
+                );
                 let mut gpu_encoded = !gpu_driven;
                 let mut lit_gpu_encoded = world
                     .get_resource::<crate::gpu_driven_lit::LitGpuDrivenState>()
                     .is_none();
-                if (!draw_lists.lit.is_empty()
-                    && (lit_pipeline.is_none() || lit_light_bg.is_none()))
-                    || (!draw_lists.stylized.is_empty()
-                        && (stylized_pipeline.is_none() || lit_light_bg.is_none()))
-                    || (!draw_lists.authored_opaque.is_empty() && lit_light_bg.is_none())
-                {
-                    all_draws_encoded = false;
-                }
 
                 // GPU-driven instanced draw: when enabled and the GPU culling
                 // buffers resolve, draw on the GPU-driven path. The compacted
