@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_validation::{ConfigurationIdentity, ConfigurationReachability};
 
@@ -68,7 +68,10 @@ pub(super) fn feature_configurations(
                 let reachable = reaches.iter().any(|reach| {
                     reach.runs_tests()
                         && reach.reaches(package_name, target)
-                        && group.runs(&reach.selection, &reach.enabled)
+                        && reach
+                            .enabled
+                            .get(package_name.as_str())
+                            .is_some_and(|enabled| group.runs(&reach.selection, enabled))
                 });
                 let feature_set = group
                     .module
@@ -106,13 +109,12 @@ fn configuration(
     Ok(ConfigurationReachability::new(identity, reachable))
 }
 
-/// What a cargo step builds or tests: one exact package, the targets it
-/// selects and the features it enables.
+/// What a cargo step builds or tests: its exact packages, the targets it
+/// selects and the features it enables for each package.
 struct StepReach<'a> {
-    package: &'a str,
     command: CargoSelectionCommand,
     selection: CommandSelection<'a>,
-    enabled: BTreeSet<String>,
+    enabled: BTreeMap<&'a str, BTreeSet<String>>,
 }
 
 impl StepReach<'_> {
@@ -124,14 +126,16 @@ impl StepReach<'_> {
     }
 
     fn reaches(&self, package_name: &str, target: &InventoryTarget) -> bool {
-        self.package == package_name
-            && selection_reaches_target(self.command, &self.selection, target)
-            && target.feature_configuration_matches(&self.enabled)
+        selection_reaches_target(self.command, &self.selection, target)
+            && self
+                .enabled
+                .get(package_name)
+                .is_some_and(|enabled| target.feature_configuration_matches(enabled))
     }
 }
 
-/// What `step` reaches, unless it is not a cargo command on one exact
-/// workspace package of its own sources.
+/// What `step` reaches, unless it is not a cargo command on an exact
+/// workspace package selection of its own sources.
 fn step_reach<'a>(step: &'a CatalogStep, targets: &CargoInventory) -> Option<StepReach<'a>> {
     if step.program() != "cargo" {
         return None;
@@ -152,14 +156,25 @@ fn step_reach<'a>(step: &'a CatalogStep, targets: &CargoInventory) -> Option<Ste
             cargo_command_selection(command, args)
         }
         .ok()?;
-    let [package] = selection.cargo.packages.as_slice() else {
+    if selection.cargo.packages.is_empty()
+        || selection.cargo.workspace
+        || selection.cargo.all_packages
+        || !selection.cargo.excludes.is_empty()
+    {
         return None;
-    };
-    let package = *package;
-    let enabled =
-        enabled_features(package, targets.packages.get(package)?, &selection.cargo).ok()?;
+    }
+    let enabled = selection
+        .cargo
+        .packages
+        .iter()
+        .map(|&package| {
+            Some((
+                package,
+                enabled_features(package, targets.packages.get(package)?, &selection.cargo).ok()?,
+            ))
+        })
+        .collect::<Option<BTreeMap<_, _>>>()?;
     Some(StepReach {
-        package,
         command,
         selection,
         enabled,

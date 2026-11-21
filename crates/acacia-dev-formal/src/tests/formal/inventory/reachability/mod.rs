@@ -579,3 +579,5 @@ fn module_gates_the_required_features_imply_are_not_configurations() {
 
 #[path = "fixture_builds.rs"]
 mod fixture_builds;
+
+mod multiple_packages;
