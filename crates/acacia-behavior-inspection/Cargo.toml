@@ -23,3 +23,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-graph = { path = "../acacia-graph" }
 base64.workspace = true
+
+[lints]
+workspace = true
