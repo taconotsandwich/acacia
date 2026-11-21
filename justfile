@@ -92,10 +92,6 @@ copyleft:
 bench *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    root="{{justfile_directory()}}"
-    if [[ -f "$root/.config/just/host-profile" ]]; then
-        source "$root/.config/just/host-profile" "$root"
-    fi
     exec cargo run --quiet -p acacia-bench -- "$@"
 
 # Print digests of the glyph masks the UI text atlas draws from the repo fonts; compare runs across a font crate update.

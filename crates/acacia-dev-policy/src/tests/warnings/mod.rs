@@ -42,15 +42,17 @@ fn arguments_on_host(recipe: &str, host: &str) -> Vec<String> {
         .split_whitespace()
         .map(str::to_owned)
         .collect::<Vec<_>>();
-    if words
-        .first()
-        .is_some_and(|word| word.ends_with("with-benchmark-features"))
+    if let Some(position) = words
+        .iter()
+        .position(|word| word == "with-benchmark-features")
     {
-        let output = Command::new(workspace_root().unwrap().join(&words[0]))
+        let mut command = Command::new("cargo");
+        command
+            .current_dir(workspace_root().unwrap())
+            .args(&words[1..=position])
             .arg("--print-command")
-            .args(&words[1..])
-            .output()
-            .expect("expand benchmark feature gates");
+            .args(&words[position + 1..]);
+        let output = command.output().expect("expand benchmark feature gates");
         assert!(
             output.status.success(),
             "{}",
