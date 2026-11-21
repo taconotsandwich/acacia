@@ -139,7 +139,10 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
             tests,
         );
         assert_eq!(
-            select_root(&metadata, &editor.root).unwrap(),
+            select_root(&metadata, &editor.root)
+                .unwrap()
+                .canonicalize()
+                .unwrap(),
             if server || tests {
                 &source.root
             } else {
@@ -167,7 +170,13 @@ fn source_selection_respects_workspace_aliases_features_and_target_edges() {
             false,
             false,
         );
-        assert_eq!(&select_root(&metadata, &editor.root).unwrap(), expected);
+        assert_eq!(
+            &select_root(&metadata, &editor.root)
+                .unwrap()
+                .canonicalize()
+                .unwrap(),
+            expected
+        );
     }
 }
 
