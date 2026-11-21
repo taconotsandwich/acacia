@@ -41,6 +41,7 @@ fn a_terminated_process_with_exit_code_259_is_not_running() {
             "--ignored",
         ])
         .env("ACACIA_PROBE_STILL_ACTIVE_EXIT", "1")
+        .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()

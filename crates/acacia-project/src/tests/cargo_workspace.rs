@@ -2,12 +2,17 @@ use super::*;
 
 #[test]
 fn defaults_match_engine_profiles_for_managed_and_native_projects() {
-    let engine: toml::Table = toml::from_str(include_str!("../../../../Cargo.toml")).unwrap();
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let expected = profiles(engine).unwrap();
     for members in [vec![], vec!["scripts"]] {
         let project = tempfile::tempdir().unwrap();
         write_default(project.path(), &members).unwrap();
         let manifest = load(project.path()).unwrap();
-        assert_eq!(manifest["profile"], engine["profile"]);
+        assert_eq!(manifest["profile"].as_table().unwrap(), &expected);
         assert_eq!(
             manifest["workspace"]["members"].as_array().unwrap().len(),
             members.len()
