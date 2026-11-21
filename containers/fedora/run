@@ -116,6 +116,7 @@ args=(
     --env SCCACHE_REDIS_EXPIRATION
     --env CARGO_BUILD_JOBS
     --env ACACIA_CHECK_RATIO
+    --env ACACIA_CHECK_SETTINGS
     --env RUST_TEST_THREADS
 )
 # A local sccache directory has exactly one server. A container name stays
