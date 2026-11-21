@@ -92,3 +92,41 @@ metric="count"
         Metric::Bytes
     );
 }
+
+#[test]
+fn native_counters_use_their_case_prefix_metric_override() {
+    let mut target = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="counter"
+sets=["fixture"]
+runner="cargo-counter"
+package="fixture"
+bench="fixture"
+cases=["counter.case"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("counter")
+    .unwrap();
+    let alias = Metric::from("allocation-events");
+    target
+        .metrics
+        .insert(alias.clone(), target.metrics[&Metric::Count].clone());
+    target.case_metrics.insert(
+        target.cases[0].clone(),
+        alias.resolve(&target.metrics).unwrap(),
+    );
+    assert_eq!(
+        counter_metric(&target, "counter.case.churn.allocations", "count").unwrap(),
+        alias
+    );
+    assert_eq!(
+        counter_metric(&target, "counter.case.churn.allocated_bytes", "bytes").unwrap(),
+        Metric::Bytes
+    );
+}

@@ -311,3 +311,44 @@ fn workload_timing_cannot_claim_the_controllers_quiet_flag() {
         acacia_bench::registry::validation::validate_target(target, &mut cases).unwrap_err();
     assert!(error.contains("quiet"), "{error}");
 }
+
+#[test]
+fn command_cases_cannot_mix_instruction_collection_modes() {
+    for (primary, secondary) in [("count", "instructions"), ("instructions", "count")] {
+        let document = format!(
+            r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="command"
+sets=["fixture"]
+runner="command"
+source="workload.py"
+command=["python3","{{output}}/workload.py"]
+cases=["case.first","case.second"]
+metric="{primary}"
+case_metrics={{"case.second"="{secondary}"}}
+"#
+        );
+        let error = crate::test_support::registry(&document).unwrap_err();
+        assert!(error.contains("instruction collection mode"), "{error}");
+    }
+}
+
+#[test]
+fn native_counter_requires_a_single_output_prefix() {
+    let document = r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="counter"
+sets=["fixture"]
+runner="cargo-counter"
+package="fixture"
+bench="fixture"
+cases=["case.first","case.second"]
+metric="count"
+"#;
+    let error = crate::test_support::registry(document).unwrap_err();
+    assert!(error.contains("one case prefix"), "{error}");
+}

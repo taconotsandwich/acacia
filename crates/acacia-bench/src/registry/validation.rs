@@ -153,6 +153,22 @@ pub fn validate_target(
             ));
         }
     }
+    if target
+        .case_metrics
+        .values()
+        .any(|metric| (metric.unit() == Some("instructions")) != target.instructions())
+    {
+        return Err(format!(
+            "{}: every case must use the same instruction collection mode",
+            target.id
+        ));
+    }
+    if target.runner == Runner::CargoCounter && target.cases.len() != 1 {
+        return Err(format!(
+            "{}: cargo-counter requires one case prefix",
+            target.id
+        ));
+    }
     let timed = std::iter::once(&target.metric)
         .chain(target.case_metrics.values())
         .chain(target.bounds.iter().map(|bound| &bound.metric))

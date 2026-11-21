@@ -300,7 +300,17 @@ fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str) -> Result<Me
                 .filter(|output| output.case == case)
                 .map(|output| &output.metric),
         )
-        .chain(target.case_metrics.get(case))
+        .chain(
+            target
+                .case_metrics
+                .iter()
+                .filter(|(id, metric)| {
+                    (case == id.as_str() || case.starts_with(&format!("{id}.")))
+                        && metric.unit() == Some(unit)
+                })
+                .max_by_key(|(id, _)| id.len())
+                .map(|(_, metric)| metric),
+        )
         .chain(std::iter::once(&target.metric))
         .find(|metric| metric.unit() == Some(unit));
     if let Some(metric) = declared {
