@@ -269,7 +269,7 @@ fn a_game_no_view_draws_still_logs_to_the_console() {
 
     said.lock().unwrap().logs = vec![PlayLog::new(PlayLogLevel::Info, "wave 1", "Spawner")];
     tick(&render, &mut session, &dock);
-    assert!(console(&session).contains(&"wave 1".to_string()));
+    assert!(console(&session).iter().any(|line| line == "wave 1"));
 
     said.lock().unwrap().runtime_error = Some("Spawner.Update threw".to_string());
     let update = tick(&render, &mut session, &dock);
