@@ -19,12 +19,33 @@ public sealed class AudioCommandReplayResultsTests
     private static float[] Samples(JsonElement root, string name) =>
         root.GetProperty(name).EnumerateArray().Select(value => value.GetSingle()).ToArray();
 
-    private static void AssertSpectrum(float[] expected, float[] actual)
+    private static void AssertSpectrum(float[] expected, float[] expectedPhases,
+        float[] actual, float[] actualPhases)
     {
         Assert.Equal(expected.Length, actual.Length);
-        // Native FFT kernels on ARM and x86 differ by a few float rounding steps.
+        Assert.Equal(expected.Length, expectedPhases.Length);
+        Assert.Equal(expected.Length, actualPhases.Length);
+        // FFT rounding can rotate a near-zero bin freely. Compare its complex
+        // value at the same amplitude tolerance, including across -PI/PI.
         for (int i = 0; i < expected.Length; i++)
+        {
             Assert.InRange(MathF.Abs(expected[i] - actual[i]), 0, 0.000001f);
+            Assert.InRange(MathF.Abs(expected[i] * MathF.Cos(expectedPhases[i])
+                - actual[i] * MathF.Cos(actualPhases[i])), 0, 0.000001f);
+            Assert.InRange(MathF.Abs(expected[i] * MathF.Sin(expectedPhases[i])
+                - actual[i] * MathF.Sin(actualPhases[i])), 0, 0.000001f);
+        }
+    }
+
+    [Fact]
+    public void SpectrumComparison_HandlesQuietBinsAndWrappedPhasesButRejectsSignalErrors()
+    {
+        AssertSpectrum([0.00000006f, 0.5f], [1.72f, MathF.PI],
+            [0.00000005f, 0.5f], [2.92f, -MathF.PI]);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertSpectrum([0.5f], [0f], [0.5f], [0.01f]));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            AssertSpectrum([0.5f], [0f], [0.51f], [0f]));
     }
 
     private static void Finish(AudioCommandReplay replay)
@@ -57,8 +78,8 @@ public sealed class AudioCommandReplayResultsTests
         Assert.Equal(expected.GetProperty("histogram").EnumerateArray().Select(value => value.GetUInt64()), histogram.Counts);
         var spectrum = new AudioSpectrumSnapshot();
         Assert.True(replay.ReadSpectrum(ids[2], spectrum));
-        AssertSpectrum(Samples(expected, "spectrum"), spectrum.Magnitudes);
-        AssertSpectrum(Samples(expected, "spectrum_phase"), spectrum.Phases);
+        AssertSpectrum(Samples(expected, "spectrum"), Samples(expected, "spectrum_phase"),
+            spectrum.Magnitudes, spectrum.Phases);
         Assert.Equal(6, spectrum.FirstBin);
         var magnitudes = spectrum.Magnitudes;
         Assert.True(replay.ReadSpectrum(ids[2], spectrum));
