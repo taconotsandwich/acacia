@@ -65,6 +65,30 @@ fn pe_checks_ordinary_and_delay_imports_in_both_word_sizes() {
 }
 
 #[test]
+fn pe_accepts_the_system_synchronization_contract_without_trusting_api_set_prefixes() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("importer.dll");
+    for is_64 in [false, true] {
+        for delayed in [false, true] {
+            std::fs::write(
+                &path,
+                pe_image(is_64, delayed, "API-MS-WIN-CORE-SYNCH-L1-2-0.DLL"),
+            )
+            .unwrap();
+            validate_importer_dependencies(&path).unwrap();
+            for rejected in [
+                "api-ms-win-core-synch-l9-9-9.dll",
+                "api-ms-win-core-private-l1-2-0.dll",
+                "private/api-ms-win-core-synch-l1-2-0.dll",
+            ] {
+                std::fs::write(&path, pe_image(is_64, delayed, rejected)).unwrap();
+                assert_private_dependency(&path, rejected);
+            }
+        }
+    }
+}
+
+#[test]
 fn pe_rejects_forwarded_exports_without_import_descriptors() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("importer.dll");

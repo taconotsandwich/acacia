@@ -359,6 +359,7 @@ fn allowed_dependency(platform: Platform, name: &str) -> bool {
                 | "gdi32.dll"
                 | "secur32.dll"
                 | "crypt32.dll"
+                | "api-ms-win-core-synch-l1-2-0.dll"
                 | "api-ms-win-crt-runtime-l1-1-0.dll"
                 | "api-ms-win-crt-heap-l1-1-0.dll"
                 | "api-ms-win-crt-stdio-l1-1-0.dll"
