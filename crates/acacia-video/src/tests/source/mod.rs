@@ -86,3 +86,16 @@ fn a_directory_is_not_a_video_source() {
     let error = FileSource::open(&std::env::temp_dir());
     assert!(matches!(error, Err(VideoError::Unsupported(_))));
 }
+
+#[test]
+fn directories_with_container_extensions_are_rejected_before_opening() {
+    let root = tempfile::tempdir().unwrap();
+    for name in ["clip.mp4", "clip.av1"] {
+        let path = root.path().join(name);
+        std::fs::create_dir(&path).unwrap();
+        assert!(matches!(
+            FileSource::open(&path),
+            Err(VideoError::Unsupported(_))
+        ));
+    }
+}

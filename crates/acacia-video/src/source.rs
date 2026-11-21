@@ -77,16 +77,17 @@ pub struct FileSource {
 impl FileSource {
     /// Open `path`, rejecting anything that is not a readable regular file.
     pub fn open(path: &Path) -> Result<Arc<Self>, VideoError> {
+        // Windows cannot open a directory as an ordinary File. Check its type
+        // first, then recheck the opened handle in case the path changed.
+        if let Ok(metadata) = std::fs::metadata(path) {
+            require_regular_file(&metadata)?;
+        }
         let file = File::open(path)
             .map_err(|error| VideoError::Decode(format!("open video source: {error}")))?;
         let metadata = file
             .metadata()
             .map_err(|error| VideoError::Decode(format!("video source metadata: {error}")))?;
-        if !metadata.is_file() {
-            return Err(VideoError::Unsupported(
-                "video source is not a regular file".into(),
-            ));
-        }
+        require_regular_file(&metadata)?;
         if metadata.len() == 0 {
             return Err(VideoError::Empty);
         }
@@ -95,6 +96,16 @@ impl FileSource {
             path: path.to_path_buf(),
             size: metadata.len(),
         }))
+    }
+}
+
+fn require_regular_file(metadata: &std::fs::Metadata) -> Result<(), VideoError> {
+    if metadata.is_file() {
+        Ok(())
+    } else {
+        Err(VideoError::Unsupported(
+            "video source is not a regular file".into(),
+        ))
     }
 }
 
