@@ -90,7 +90,7 @@ fn metadata_command(
     command
         .args(["metadata", "--format-version", "1", "--no-deps"])
         .arg("--manifest-path")
-        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .arg("Cargo.toml")
         .current_dir(&plugin.crate_dir);
     acacia_engine_identity::toolchain::configure(&mut command, &project_dir.join("engine"))
         .map_err(NativePluginError::Toolchain)?;
@@ -122,7 +122,7 @@ fn tree_command(
             "never",
         ])
         .arg("--manifest-path")
-        .arg(plugin.crate_dir.join("Cargo.toml"))
+        .arg("Cargo.toml")
         .arg("--package")
         .arg(package.to_string())
         .arg("--target")

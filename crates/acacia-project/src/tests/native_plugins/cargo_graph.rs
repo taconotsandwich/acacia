@@ -101,6 +101,22 @@ fn workspace_inherited_alias_resolves_to_the_script_package() {
 }
 
 #[test]
+fn canonical_plugin_paths_keep_implicitly_reached_workspace_members() {
+    let directory = workspace("[dependencies]\nscript-api.workspace = true\n");
+    std::fs::create_dir_all(directory.path().join("host/src")).unwrap();
+    std::fs::write(directory.path().join("host/src/lib.rs"), "").unwrap();
+    std::fs::write(
+        directory.path().join("host/Cargo.toml"),
+        "[package]\nname = \"host\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\ngameplay = { path = \"../plugin\" }\n",
+    ).unwrap();
+    std::fs::write(
+        directory.path().join("Cargo.toml"),
+        "[workspace]\nmembers = [\"host\", \"scripts\"]\nresolver = \"2\"\n[workspace.dependencies]\nscript-api = { package = \"acacia-script-rs\", path = \"scripts\" }\n",
+    ).unwrap();
+    assert!(classify(&directory, "x86_64-unknown-linux-gnu", false).unwrap());
+}
+
+#[test]
 fn declared_plugin_features_control_inspection_and_play_dependencies() {
     let directory = workspace(
         "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\ndefault = [\"scripts\"]\nscripts = [\"dep:script-api\"]\n",
