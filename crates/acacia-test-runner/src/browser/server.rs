@@ -145,7 +145,7 @@ fn serve(
         };
         stream.set_nonblocking(false).map_err(error)?;
         stream
-            .set_read_timeout(Some(Duration::from_secs(1)))
+            .set_read_timeout(Some(Duration::from_millis(25)))
             .map_err(error)?;
         stream
             .set_write_timeout(Some(Duration::from_secs(1)))
@@ -157,7 +157,7 @@ fn serve(
         if canceled.load(Ordering::Acquire) {
             break;
         }
-        let request = read_request(&stream);
+        let request = read_request(&stream, &canceled);
         // A reply that cannot be written fails only its own connection: Chrome
         // closes sockets it opened ahead and never used, and its next request
         // comes on a new connection.
@@ -226,8 +226,8 @@ struct Request {
     path: String,
     body: Vec<u8>,
 }
-fn read_request(stream: &TcpStream) -> Result<Request, String> {
-    let mut reader = BufReader::new(stream);
+fn read_request(stream: &TcpStream, canceled: &AtomicBool) -> Result<Request, String> {
+    let mut reader = BufReader::new(RequestReader { stream, canceled });
     let mut headers = Vec::new();
     loop {
         let previous = headers.len();
@@ -265,6 +265,33 @@ fn read_request(stream: &TcpStream) -> Result<Request, String> {
     let mut body = vec![0; length];
     reader.read_exact(&mut body).map_err(error)?;
     Ok(Request { method, path, body })
+}
+
+struct RequestReader<'a> {
+    stream: &'a TcpStream,
+    canceled: &'a AtomicBool,
+}
+
+impl Read for RequestReader<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let deadline = std::time::Instant::now() + Duration::from_secs(1);
+        loop {
+            if self.canceled.load(Ordering::Acquire) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::ConnectionAborted,
+                    "browser request canceled",
+                ));
+            }
+            match self.stream.read(buffer) {
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) && std::time::Instant::now() < deadline => {}
+                result => return result,
+            }
+        }
+    }
 }
 
 fn next_frame(

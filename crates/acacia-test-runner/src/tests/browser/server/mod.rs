@@ -175,12 +175,23 @@ fn console_text_past_the_bound_is_dropped_with_one_warning() {
 
 #[test]
 fn shutdown_interrupts_an_incomplete_http_request() {
+    assert_shutdown_interrupts(b"GET / HTTP/1.1\r\nHost:");
+}
+
+#[test]
+fn shutdown_interrupts_an_incomplete_http_body() {
+    assert_shutdown_interrupts(
+        b"POST /__acacia_test/answer HTTP/1.1\r\nContent-Length: 8\r\n\r\n{",
+    );
+}
+
+fn assert_shutdown_interrupts(prefix: &[u8]) {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
     let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
     let address = url.trim_start_matches("http://").trim_end_matches('/');
     let mut client = TcpStream::connect(address).unwrap();
-    client.write_all(b"GET / HTTP/1.1\r\nHost:").unwrap();
+    client.write_all(prefix).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(2);
     loop {
         let accepted = server.connection.lock().unwrap().is_some();
@@ -197,6 +208,40 @@ fn shutdown_interrupts_an_incomplete_http_request() {
     let started = std::time::Instant::now();
     server.close().unwrap();
     assert!(started.elapsed() < Duration::from_millis(500));
+}
+
+#[test]
+fn request_reads_keep_partial_headers_and_bodies_between_cancellation_checks() {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let (server, _) = listener.accept().unwrap();
+    server
+        .set_read_timeout(Some(Duration::from_millis(25)))
+        .unwrap();
+    let writer = std::thread::spawn(move || {
+        for part in [
+            &b"POST /__acacia_test/answer HTTP/1.1\r\nContent-Len"[..],
+            &b"gth: 4\r\n\r\nab"[..],
+            &b"cd"[..],
+        ] {
+            client.write_all(part).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+    let canceled = AtomicBool::new(false);
+    let request = read_request(&server, &canceled).unwrap();
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/__acacia_test/answer");
+    assert_eq!(request.body, b"abcd");
+    canceled.store(true, Ordering::Release);
+    let failure = RequestReader {
+        stream: &server,
+        canceled: &canceled,
+    }
+    .read(&mut [0; 1])
+    .unwrap_err();
+    assert_eq!(failure.kind(), std::io::ErrorKind::ConnectionAborted);
+    writer.join().unwrap();
 }
 
 #[test]
