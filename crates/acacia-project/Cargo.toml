@@ -27,7 +27,15 @@ tracing.workspace = true
 uuid = { workspace = true }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 tempfile.workspace = true
 
 [lints]
 workspace = true
+
+[features]
+benchmarks = []
+
+[[example]]
+name = "play_image_reuse"
+required-features = ["benchmarks"]

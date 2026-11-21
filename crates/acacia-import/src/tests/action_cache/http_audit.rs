@@ -1,3 +1,4 @@
+use acacia_benchmark_support::MeasurementTimer;
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -45,14 +46,14 @@ fn http_fetch_allows_progressing_body_beyond_ten_seconds() {
     let temp = tempfile::tempdir().expect("cache output root");
     let output_dir = temp.path().join("savepoint");
     std::fs::create_dir(&output_dir).expect("savepoint directory");
-    let started = Instant::now();
+    let timer = MeasurementTimer::start();
 
     let cached = transport
         .fetch(&record.action, &empty_manifest(), &output_dir)
         .expect("progressing response must not hit a total-transfer deadline")
         .expect("cache hit");
 
-    assert!(started.elapsed() > Duration::from_secs(10));
+    timer.finish("latency.import.http-progressing-body");
     assert_eq!(
         std::fs::read(&cached.result.outputs[0].output_path).expect("cached output"),
         b"slow!!"
@@ -107,19 +108,18 @@ fn action_fetch_times_out_waiting_for_response_headers() {
     let transport = HttpActionCacheTransport::new(&server.endpoint, None).expect("cache transport");
     let output_dir = tempfile::tempdir().expect("cache output root");
     let fetch = std::thread::spawn(move || {
-        let started = Instant::now();
+        let timer = MeasurementTimer::start();
         let result = transport.fetch(&record.action, &empty_manifest(), output_dir.path());
-        (started.elapsed(), result)
+        timer.finish("latency.import.http-fetch-headers");
+        result
     });
     request_seen
         .recv_timeout(Duration::from_secs(10))
         .expect("action GET received");
 
-    let (elapsed, result) = fetch.join().expect("action fetch thread");
+    let result = fetch.join().expect("action fetch thread");
     let error = result.expect_err("stalled action GET must time out");
 
-    assert!(elapsed >= Duration::from_secs(9));
-    assert!(elapsed < Duration::from_secs(15));
     assert!(
         matches!(
             error,
@@ -145,19 +145,18 @@ fn zero_byte_object_put_times_out_waiting_for_response_headers() {
     let source_path = source_dir.path().join("empty.bin");
     std::fs::write(&source_path, &object).expect("zero-byte source object");
     let store = std::thread::spawn(move || {
-        let started = Instant::now();
+        let timer = MeasurementTimer::start();
         let result = transport.store(&record, &[source_path]);
-        (started.elapsed(), result)
+        timer.finish("latency.import.http-store-headers");
+        result
     });
     request_seen
         .recv_timeout(Duration::from_secs(10))
         .expect("zero-byte PUT received");
 
-    let (elapsed, result) = store.join().expect("zero-byte store thread");
+    let result = store.join().expect("zero-byte store thread");
     let error = result.expect_err("stalled zero-byte PUT must time out");
 
-    assert!(elapsed >= Duration::from_secs(9));
-    assert!(elapsed < Duration::from_secs(15));
     assert!(matches!(
         error,
         ActionCacheError::Http {

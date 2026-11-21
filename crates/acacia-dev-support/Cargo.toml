@@ -14,6 +14,9 @@ tempfile.workspace = true
 toml = { workspace = true, features = ["parse"] }
 wait-timeout = "=0.2.1"
 
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+
 [target.'cfg(unix)'.dependencies]
 libc = "=0.2.191"
 

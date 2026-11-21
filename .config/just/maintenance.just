@@ -278,6 +278,7 @@ warnings-runtime:
         -p acacia-xatlas \
         -p acacia-zone \
         --all-targets --locked \
+        --features acacia-project/benchmarks \
         --features acacia-animation3d/benchmarks \
         --features acacia-editor-play/benchmarks \
         --features acacia-script-cs/acacia-audio \

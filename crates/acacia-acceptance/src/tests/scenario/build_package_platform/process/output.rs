@@ -9,7 +9,7 @@ mod tests {
         env,
         process::{Command, Stdio},
         thread,
-        time::{Duration, Instant},
+        time::Duration,
     };
 
     use super::*;
@@ -67,10 +67,14 @@ mod tests {
             error.contains("forced containment termination is required"),
             "{error}"
         );
-        let started = Instant::now();
+        let measurement = acacia_benchmark_support::MeasurementTimer::start();
         drain_worker_processes(&mut processes).unwrap();
         let output = capture.finish("platform output control");
-        assert!(started.elapsed() < Duration::from_secs(5));
+        measurement.finish(match root_mode {
+            "root-success" => "acceptance.platform-output.root-success",
+            "root-failure" => "acceptance.platform-output.root-failure",
+            _ => unreachable!(),
+        });
         assert!(processes.all_reaped());
         assert!(output.issues.is_empty(), "{:?}", output.issues);
     }

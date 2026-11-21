@@ -92,10 +92,10 @@ fn a_one_way_frame_never_waits_on_the_child() {
     let mut command = Command::new("/bin/sh");
     command.arg("-c").arg("exec sleep 30");
     let mut channel = LineChannel::spawn(&mut command, Duration::from_secs(20)).unwrap();
-    let start = std::time::Instant::now();
+    let measurement = acacia_benchmark_support::MeasurementTimer::start();
     channel.send_oneway("x".repeat(1024 * 1024) + "\n").unwrap();
     channel.send_oneway("again\n".to_owned()).unwrap();
-    assert!(start.elapsed() < Duration::from_secs(1));
+    measurement.finish("process.supervisor.one-way");
     channel.abort().unwrap();
     assert!(channel.send_oneway("late\n".to_owned()).is_err());
 }

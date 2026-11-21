@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 pub use super::engine_source::EngineSource;
 use super::{ResolvedNativePlugin, image_manifest::render};
 
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod benchmarks;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ScriptImageMode {
     Play,
@@ -146,25 +149,8 @@ impl ProjectImageBuild {
         let project_root = project_root
             .canonicalize()
             .map_err(|error| error.to_string())?;
-        let mut root = match mode {
-            ScriptImageMode::Play => image_root(&project_root),
-            ScriptImageMode::Inspection => {
-                acacia_paths::project_cache_dir(&project_root).join("script-inspection")
-            }
-        };
-        if tests {
-            root.push("tests");
-        }
+        let (root, lock) = lock_build(&project_root, mode, tests, deadline, should_cancel)?;
         let source = root.join("source/src");
-        std::fs::create_dir_all(&source).map_err(|error| error.to_string())?;
-        let lock = super::open_build_lock("project-play", &root.join("build.lock"))
-            .map_err(|error| error.to_string())?;
-        let lock = acacia_process_supervisor::lock_file(
-            lock,
-            "lock project Play build",
-            deadline,
-            should_cancel,
-        )?;
         let engine_source = EngineSource::resolve(
             &project_root,
             &root,
@@ -410,6 +396,34 @@ impl ProjectImageBuild {
         }
         Ok(())
     }
+}
+
+fn lock_build(
+    project_root: &Path,
+    mode: ScriptImageMode,
+    tests: bool,
+    deadline: Option<Instant>,
+    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+) -> Result<(PathBuf, acacia_file_lock::FileLock), PlayImageBuildError> {
+    let mut root = match mode {
+        ScriptImageMode::Play => image_root(project_root),
+        ScriptImageMode::Inspection => {
+            acacia_paths::project_cache_dir(project_root).join("script-inspection")
+        }
+    };
+    if tests {
+        root.push("tests");
+    }
+    std::fs::create_dir_all(root.join("source/src")).map_err(|error| error.to_string())?;
+    let lock = super::open_build_lock("project-play", &root.join("build.lock"))
+        .map_err(|error| error.to_string())?;
+    let lock = acacia_process_supervisor::lock_file(
+        lock,
+        "lock project Play build",
+        deadline,
+        should_cancel,
+    )?;
+    Ok((root, lock))
 }
 
 pub fn image_root(project_root: &Path) -> PathBuf {

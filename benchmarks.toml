@@ -1444,6 +1444,118 @@ cases = ["audio.android.input-close"]
 limits = {"audio.android.input-close" = 1000000000.0}
 
 [[targets]]
+id = "play-image-reuse"
+owner = "build"
+runner = "cargo-example"
+package = "acacia-project"
+example = "play_image_reuse"
+project = "crates/acacia-project/Cargo.toml"
+features = ["benchmarks"]
+capabilities = ["engine-build-source"]
+prepare = true
+quiet = true
+metric = "nanoseconds"
+cases = ["build.play-image.first", "build.play-image.reuse"]
+
+[[targets]]
+id = "import-startup-interrupt"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "build_control_interrupts_a_worker_that_never_sends_hello"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.startup-cancellation", "latency.import.startup-deadline-cleanup"]
+limits = {"latency.import.startup-cancellation" = 2000000000.0, "latency.import.startup-deadline-cleanup" = 2000000000.0}
+capabilities = ["unix"]
+features = ["import-worker-fixtures"]
+fixtures = ["import-worker"]
+
+[[targets]]
+id = "import-shared-deadline"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "importer_requests_share_the_original_build_deadline"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.shared-build-deadline"]
+limits = {"latency.import.shared-build-deadline" = 2000000000.0}
+capabilities = ["unix"]
+features = ["import-worker-fixtures"]
+fixtures = ["import-worker"]
+
+[[targets]]
+id = "import-reap-deadline"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "worker_cleanup_wait_has_a_deadline_and_retains_the_outcome"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.reap-deadline"]
+limits = {"latency.import.reap-deadline" = 1000000000.0}
+capabilities = ["unix"]
+
+[[targets]]
+id = "import-reap-driver"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "worker_cleanup_does_not_join_a_driver_that_keeps_waiting"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.reap-driver-deadline"]
+limits = {"latency.import.reap-driver-deadline" = 1000000000.0}
+capabilities = ["unix"]
+
+[[targets]]
+id = "import-retirement-deadline"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "retirement_wait_is_bounded_when_an_active_request_never_returns"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.retirement-deadline"]
+limits = {"latency.import.retirement-deadline" = 1000000000.0}
+
+[[targets]]
+id = "import-http-progress"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "http_fetch_allows_progressing_body_beyond_ten_seconds"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.http-progressing-body"]
+minimums = {"latency.import.http-progressing-body" = 10000000000.0}
+
+[[targets]]
+id = "import-http-fetch-deadline"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "action_fetch_times_out_waiting_for_response_headers"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.http-fetch-headers"]
+limits = {"latency.import.http-fetch-headers" = 15000000000.0}
+minimums = {"latency.import.http-fetch-headers" = 9000000000.0}
+
+[[targets]]
+id = "import-http-store-deadline"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-import"
+filter = "zero_byte_object_put_times_out_waiting_for_response_headers"
+metric = "nanoseconds"
+quiet = true
+cases = ["latency.import.http-store-headers"]
+limits = {"latency.import.http-store-headers" = 15000000000.0}
+minimums = {"latency.import.http-store-headers" = 9000000000.0}
+
+[[targets]]
 id = "net-quic-silent-peer"
 owner = "network"
 runner = "cargo-test"
@@ -1500,6 +1612,119 @@ bounds = [
     { "case" = "video.clip.residency.ownership-shortfall", "metric" = "bytes", "maximum" = 0.0 },
     { "case" = "video.clip.residency.clones", "metric" = "bytes", "maximum" = 4095.0 },
 ]
+
+[[targets]]
+id = "process-supervisor-timeout"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "bounded_subprocess_force_kills_and_reaps_timeout"
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.timeout"]
+limits = {"process.supervisor.timeout" = 5000000000.0}
+
+[[targets]]
+id = "process-supervisor-descendant"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "bounded_subprocess_contains_a_descendant_that_retains_output_handles"
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.descendant-cleanup"]
+limits = {"process.supervisor.descendant-cleanup" = 5000000000.0}
+
+[[targets]]
+id = "process-supervisor-cancel"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "cancellation_interrupts_a_hung_command_and_its_descendant"
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.cancellation"]
+limits = {"process.supervisor.cancellation" = 5000000000.0}
+
+[[targets]]
+id = "process-supervisor-fork-cancel"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "cancellation_stops_a_child_forked_while_the_group_is_killed"
+capabilities = ["unix"]
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.fork-cancellation"]
+limits = {"process.supervisor.fork-cancellation" = 5000000000.0}
+
+[[targets]]
+id = "process-supervisor-escaped-descendant"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "escaped_descendant_holding_a_pipe_reports_incomplete_cleanup"
+capabilities = ["unix"]
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.escaped-descendant"]
+limits = {"process.supervisor.escaped-descendant" = 7000000000.0}
+
+[[targets]]
+id = "process-supervisor-output-flood"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "bounded_subprocess_rejects_floods_on_each_output_stream"
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.flood.stdout", "process.supervisor.flood.stderr"]
+limits = {"process.supervisor.flood.stdout" = 5000000000.0, "process.supervisor.flood.stderr" = 5000000000.0}
+
+[[targets]]
+id = "process-supervisor-one-way"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-process-supervisor"
+filter = "a_one_way_frame_never_waits_on_the_child"
+capabilities = ["unix"]
+metric = "nanoseconds"
+quiet = true
+cases = ["process.supervisor.one-way"]
+limits = {"process.supervisor.one-way" = 1000000000.0}
+
+[[targets]]
+id = "dev-process-capture-timeout"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-dev-support"
+filter = "captured_output_is_bounded_and_drains_both_streams"
+metric = "nanoseconds"
+quiet = true
+cases = ["dev.process.capture-timeout"]
+limits = {"dev.process.capture-timeout" = 3000000000.0}
+
+[[targets]]
+id = "acceptance-process-wait-timeout"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-acceptance"
+filter = "wait_for_exit_times_out_without_killing_before_teardown"
+metric = "nanoseconds"
+quiet = true
+cases = ["acceptance.process.wait-timeout"]
+limits = {"acceptance.process.wait-timeout" = 2000000000.0}
+
+[[targets]]
+id = "acceptance-platform-output-cleanup"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-acceptance"
+filter = "worker_descendant_leak_fails_after_any_root_exit_while_cleanup_still_drains_it"
+metric = "nanoseconds"
+quiet = true
+cases = ["acceptance.platform-output.root-success", "acceptance.platform-output.root-failure"]
+limits = {"acceptance.platform-output.root-success" = 5000000000.0, "acceptance.platform-output.root-failure" = 5000000000.0}
 
 [[targets]]
 id = "audio-midi-output-soak"
@@ -1624,6 +1849,80 @@ quiet = true
 metric = "nanoseconds"
 cases = ["editor.project.pipe-holder-cleanup"]
 limits = {"editor.project.pipe-holder-cleanup" = 4000000000.0}
+
+[[targets]]
+id = "project-compiler-cleanup"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-project"
+filter = "compiler_exit_cannot_leave_a_pipe_holding_descendant_running"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["project.compiler.pipe-holder-cleanup"]
+limits = {"project.compiler.pipe-holder-cleanup" = 10000000000.0}
+
+[[targets]]
+id = "project-play-image-lock"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-project"
+features = []
+filter = "waiting_for_an_image_build_lock_obeys_the_original_deadline"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["project.play-image.lock-deadline"]
+limits = {"project.play-image.lock-deadline" = 1000000000.0}
+
+[[targets]]
+id = "sdk-install-lock"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-scripting-build"
+filter = "sdk_install_lock_obeys_the_callers_deadline_without_touching_the_cache"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["scripting-build.sdk.install-lock-deadline"]
+limits = {"scripting-build.sdk.install-lock-deadline" = 1000000000.0}
+
+[[targets]]
+id = "sdk-download-progress"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-scripting-build"
+filter = "progressing_download_body_outlasts_the_idle_timeout"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["scripting-build.sdk.progressing-body"]
+minimums = {"scripting-build.sdk.progressing-body" = 1000000000.0}
+
+[[targets]]
+id = "sdk-download-idle"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-scripting-build"
+filter = "stalled_download_body_times_out_after_the_idle_timeout"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["scripting-build.sdk.stalled-body"]
+limits = {"scripting-build.sdk.stalled-body" = 5000000000.0}
+minimums = {"scripting-build.sdk.stalled-body" = 1000000000.0}
+
+[[targets]]
+id = "build-windows-dll-cleanup"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-build"
+filter = "windows_runtime_lookup_deadline_stops_child_processes"
+capabilities = ["unix"]
+quiet = true
+metric = "nanoseconds"
+cases = ["build.windows-dll.deadline-cleanup"]
+limits = {"build.windows-dll.deadline-cleanup" = 10000000000.0}
 
 [[targets]]
 id = "shader-metal-shared-budget"
@@ -1883,21 +2182,57 @@ cases = [
 minimums = {"audio.custom-effect.effect-average" = 2000000, "audio.custom-effect.effect-maximum" = 2000000, "audio.custom-effect.graph-reset-peak" = 2000000}
 limits = {"audio.custom-effect.bypass-shortfall" = 0, "audio.custom-effect.bypass-peak-change" = 0}
 
-
 [[sets]]
 id = "core"
 expected_count = 145
-targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "render-pass-costs", "render3d-frame-preparation", "package-resolver", "zone-evaluation", "animation-playback", "animation-lod-crowd", "pipeline-warmup-cpu", "pipeline-warmup-latency", "subsurface-oracle", "subsurface-counters", "shader-metal-shared-budget"]
+targets = [
+    "ecs-core",
+    "ecs-schedule",
+    "transform-scale",
+    "navigation-hot-paths",
+    "gpu-hot-paths",
+    "render-pass-costs",
+    "render3d-frame-preparation",
+    "package-resolver",
+    "zone-evaluation",
+    "animation-playback",
+    "animation-lod-crowd",
+    "pipeline-warmup-cpu",
+    "pipeline-warmup-latency",
+    "subsurface-oracle",
+    "subsurface-counters",
+    "shader-metal-shared-budget",
+]
 
 [[sets]]
 id = "network"
 expected_count = 30
-targets = ["network-replication", "network-replication-delta", "network-authority-validation", "network-replay-cache", "network-workloads", "net-quic-silent-peer", "managed-network-close", "net-quic-bind-failure", "net-websocket-shutdown", "net-quic-saturated-disconnect", "net-quic-saturated-drop", "net-quic-tokio-drop", "net-quic-verifier-drop"]
+targets = [
+    "network-replication",
+    "network-replication-delta",
+    "network-authority-validation",
+    "network-replay-cache",
+    "network-workloads",
+    "net-quic-silent-peer",
+    "managed-network-close",
+    "net-quic-bind-failure",
+    "net-websocket-shutdown",
+    "net-quic-saturated-disconnect",
+    "net-quic-saturated-drop",
+    "net-quic-tokio-drop",
+    "net-quic-verifier-drop",
+]
 
 [[sets]]
 id = "scripting-cs"
 expected_count = 17
-targets = ["scripting-cs-managed", "managed-audio-dsp-bus", "managed-audio-dsp-voice", "managed-audio-spatializer", "managed-audio-realtime"]
+targets = [
+    "scripting-cs-managed",
+    "managed-audio-dsp-bus",
+    "managed-audio-dsp-voice",
+    "managed-audio-spatializer",
+    "managed-audio-realtime",
+]
 
 [[sets]]
 id = "scripting-rs"
@@ -1916,8 +2251,38 @@ targets = ["terrain-hot-paths"]
 
 [[sets]]
 id = "build"
-expected_count = 7
-targets = ["bundle-size", "browser-incomplete-header-close", "browser-incomplete-body-close", "device-lease-cancellation"]
+expected_count = 36
+targets = [
+    "bundle-size",
+    "play-image-reuse",
+    "import-startup-interrupt",
+    "import-shared-deadline",
+    "import-reap-deadline",
+    "import-reap-driver",
+    "import-retirement-deadline",
+    "import-http-progress",
+    "import-http-fetch-deadline",
+    "import-http-store-deadline",
+    "process-supervisor-timeout",
+    "process-supervisor-descendant",
+    "process-supervisor-cancel",
+    "process-supervisor-fork-cancel",
+    "process-supervisor-escaped-descendant",
+    "process-supervisor-output-flood",
+    "process-supervisor-one-way",
+    "dev-process-capture-timeout",
+    "acceptance-process-wait-timeout",
+    "acceptance-platform-output-cleanup",
+    "project-compiler-cleanup",
+    "project-play-image-lock",
+    "sdk-install-lock",
+    "sdk-download-progress",
+    "sdk-download-idle",
+    "build-windows-dll-cleanup",
+    "browser-incomplete-header-close",
+    "browser-incomplete-body-close",
+    "device-lease-cancellation",
+]
 
 [[sets]]
 id = "loader"
@@ -1927,17 +2292,70 @@ targets = ["loader-eviction", "loader-allocations"]
 [[sets]]
 id = "audio"
 expected_count = 154
-targets = ["audio-pitch-shift", "audio-multiband", "audio-resampling", "audio-multiband-transitions", "audio-constant-q", "audio-playback-rate", "audio-source-graph", "audio-time-stretch", "audio-midi-sampler", "audio-timing-meter", "audio-realtime", "audio-device-deadlines", "audio-editor-profiler", "audio-editor-analysis", "audio-editor-live", "audio-editor-grain", "audio-codec-seek", "mobile-ios-notifications", "mobile-android-close", "audio-midi-output-soak", "audio-editor-media-close", "audio-pulseaudio-creation", "audio-pulseaudio-queries", "audio-pulseaudio-input-start", "audio-pulseaudio-close", "audio-pulseaudio-facade-creation", "audio-pulseaudio-authentication", "audio-pipewire-authentication", "audio-custom-effect-meter"]
+targets = [
+    "audio-pitch-shift",
+    "audio-multiband",
+    "audio-resampling",
+    "audio-multiband-transitions",
+    "audio-constant-q",
+    "audio-playback-rate",
+    "audio-source-graph",
+    "audio-time-stretch",
+    "audio-midi-sampler",
+    "audio-timing-meter",
+    "audio-realtime",
+    "audio-device-deadlines",
+    "audio-editor-profiler",
+    "audio-editor-analysis",
+    "audio-editor-live",
+    "audio-editor-grain",
+    "audio-codec-seek",
+    "mobile-ios-notifications",
+    "mobile-android-close",
+    "audio-midi-output-soak",
+    "audio-editor-media-close",
+    "audio-pulseaudio-creation",
+    "audio-pulseaudio-queries",
+    "audio-pulseaudio-input-start",
+    "audio-pulseaudio-close",
+    "audio-pulseaudio-facade-creation",
+    "audio-pulseaudio-authentication",
+    "audio-pipewire-authentication",
+    "audio-custom-effect-meter",
+]
 
 [[sets]]
 id = "editor"
 expected_count = 47
-targets = ["editor-perf", "editor-spikes", "editor-play-tick", "play-pacing", "editor-session-latency", "editor-startup-latency", "editor-audio-live", "editor-tearoff-latency", "editor-tearoff-cpu", "editor-control-shutdown", "editor-ipc-latency", "play-child-inspection-latency", "editor-project-cancel-command", "editor-project-cancel-streaming", "editor-project-pipe-cleanup"]
+targets = [
+    "editor-perf",
+    "editor-spikes",
+    "editor-play-tick",
+    "play-pacing",
+    "editor-session-latency",
+    "editor-startup-latency",
+    "editor-audio-live",
+    "editor-tearoff-latency",
+    "editor-tearoff-cpu",
+    "editor-control-shutdown",
+    "editor-ipc-latency",
+    "play-child-inspection-latency",
+    "editor-project-cancel-command",
+    "editor-project-cancel-streaming",
+    "editor-project-pipe-cleanup",
+]
 
 [[sets]]
 id = "video"
 expected_count = 25
-targets = ["video-release-workload", "video-audio-sync-device", "video-packaged-player", "video-resource-soak", "video-clip-allocations", "video-decoder-shutdown"]
+targets = [
+    "video-release-workload",
+    "video-audio-sync-device",
+    "video-packaged-player",
+    "video-resource-soak",
+    "video-clip-allocations",
+    "video-decoder-shutdown",
+]
 
 [[sets]]
 id = "web"
@@ -1951,5 +2369,19 @@ targets = ["ci-backends"]
 
 [[sets]]
 id = "all"
-expected_count = 487
-sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build", "loader", "audio", "editor", "video", "web", "ci-infrastructure"]
+expected_count = 516
+sets = [
+    "core",
+    "network",
+    "scripting-cs",
+    "scripting-rs",
+    "tilemap",
+    "terrain",
+    "build",
+    "loader",
+    "audio",
+    "editor",
+    "video",
+    "web",
+    "ci-infrastructure",
+]

@@ -239,10 +239,17 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     if run_in_subprocess() {
         return;
     }
-    let (temp, first) = fixture();
-    let source = first.root.join("source/src/main.rs");
-    let original = std::fs::read(&source).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let project_root = temp.path().canonicalize().unwrap();
+    // Lock contention needs no engine checkout or generated image. Keep an
+    // existing source file as the witness that a waiting build writes nothing.
+    let (root, _held_lock) =
+        lock_build(&project_root, ScriptImageMode::Play, false, None, &|| false).unwrap();
+    let source = root.join("source/src/main.rs");
+    let original = b"fn main() {}\n";
+    std::fs::write(&source, original).unwrap();
     let started = Instant::now();
+    let measurement = acacia_benchmark_support::MeasurementTimer::since(started);
     let error = ProjectImageBuild::generate(
         temp.path(),
         &[],
@@ -258,11 +265,11 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     )
     .err()
     .expect("second build must wait for the held lock");
+    measurement.finish("project.play-image.lock-deadline");
     assert_process_error(
         &error,
         acacia_process_supervisor::ProcessRunErrorKind::Deadline,
     );
-    assert!(started.elapsed() < Duration::from_secs(1));
     assert_eq!(std::fs::read(source).unwrap(), original);
 }
 

@@ -156,7 +156,7 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
     .unwrap();
     std::fs::set_permissions(&gcc, std::fs::Permissions::from_mode(0o755)).unwrap();
     let deadline = Instant::now() + Duration::from_secs(1);
-    let enforced = std::sync::Mutex::new(deadline);
+    let enforced = std::sync::Mutex::new(None);
     let error = runtime_dll_path(&gcc, "libstdc++-6.dll", Some(deadline), &|| {
         // The first exec of a new script can stall past the deadline under
         // load. Hold a due deadline until the tool has printed and started its
@@ -167,10 +167,15 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
         {
             std::thread::sleep(Duration::from_millis(5));
         }
-        *enforced.lock().unwrap() = Instant::now();
+        *enforced.lock().unwrap() = Some(acacia_benchmark_support::MeasurementTimer::start());
         false
     })
     .unwrap_err();
+    enforced
+        .into_inner()
+        .unwrap()
+        .expect("the deadline callback ran")
+        .finish("build.windows-dll.deadline-cleanup");
     let BuildError::Process(error) = error else {
         panic!("expected process error");
     };
@@ -180,8 +185,6 @@ fn windows_runtime_lookup_deadline_stops_child_processes() {
     );
     assert!(error.cleanup_complete);
     assert!(String::from_utf8_lossy(&error.stdout).contains("tool entered"));
-    // Promptness counts from enforcement, not from a startup the test held.
-    assert!(enforced.lock().unwrap().elapsed() < Duration::from_secs(10));
 }
 
 #[test]

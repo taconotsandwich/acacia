@@ -36,9 +36,9 @@ fn cancellation_stops_a_running_compiler_and_its_child() {
 fn compiler_exit_cannot_leave_a_pipe_holding_descendant_running() {
     let mut command = Command::new("sh");
     command.args(["-c", "sleep 30 & printf compiler-finished"]);
-    let start = Instant::now();
+    let measurement = acacia_benchmark_support::MeasurementTimer::start();
     let failure = run_cancellable_cargo_build("fixture", command, &|| false).unwrap_err();
-    assert!(start.elapsed() < Duration::from_secs(10));
+    measurement.finish("project.compiler.pipe-holder-cleanup");
     let NativePluginError::BuildFailed { message, .. } = failure else {
         panic!("descendant cleanup must report the failed compiler lifecycle");
     };

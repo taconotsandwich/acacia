@@ -292,6 +292,7 @@ ureq.workspace = true
 libc = { version = "=0.2.191", optional = true }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 crossbeam-channel.workspace = true
 acacia-video = { path = "../acacia-video", default-features = false, features = ["audio"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }

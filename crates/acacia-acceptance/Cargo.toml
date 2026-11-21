@@ -71,6 +71,7 @@ libc = "=0.2.191"
 sha2.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-build = { path = "../acacia-build" }
 goblin = "=0.10.7"
 tree-sitter = "=0.27.1"
