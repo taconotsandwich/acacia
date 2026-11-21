@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+mod folder_consumers;
+
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage};
 use crate::step_catalog::tests::{catalog_step, fixture_target, owned};
@@ -421,11 +423,26 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
     assert_eq!(
         folders,
         [
-            ("import".to_owned(), folder("fixtures")),
-            ("cli".to_owned(), folder("fixtures")),
+            (
+                "import".to_owned(),
+                vec![
+                    format!("{ROOT}/target/acacia-dev/fixtures"),
+                    format!("{ROOT}/target/acacia-dev/import-fixture-worker")
+                ]
+            ),
+            (
+                "cli".to_owned(),
+                vec![
+                    format!("{ROOT}/target/acacia-dev/acceptance-cli"),
+                    format!("{ROOT}/target/acacia-dev/fixtures")
+                ]
+            ),
             (
                 "bindgen".to_owned(),
-                folder("acceptance-wasm-bindgen/build")
+                vec![
+                    format!("{ROOT}/target/acacia-dev/acceptance-wasm-bindgen/bin"),
+                    format!("{ROOT}/target/acacia-dev/acceptance-wasm-bindgen/build")
+                ]
             ),
             ("tools".to_owned(), folder("tools")),
             ("tools-too".to_owned(), folder("tools")),
@@ -443,9 +460,18 @@ fn no_code_reads_a_folder_the_catalog_frees() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let steps = catalog_steps(&root).unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
-    let folders = build_groups(&root, &inventory, &steps, &|_| None)
+    let groups = build_groups(&root, &inventory, &steps, &|_| None);
+    folder_consumers::assert_workspace_consumers(&root, &steps, &groups);
+    let folders = groups
         .into_iter()
         .flat_map(|group| group.folders)
+        // These compilation trees have no readers outside their builders.
+        // Published outputs instead have explicit consumer memberships.
+        .filter(|folder| {
+            ["dev-tests", "fixtures", "acceptance-wasm-bindgen/build"]
+                .iter()
+                .any(|private| folder == &format!("{}/target/acacia-dev/{private}", root.display()))
+        })
         .map(|folder| {
             Path::new(&folder)
                 .strip_prefix(&root)

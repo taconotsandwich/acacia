@@ -19,7 +19,7 @@ use crate::cargo_selection::{
 
 use super::{
     CatalogStep, EnvValue,
-    build_folder::{claimable, exclusive_folders, fixture_folder},
+    build_folder::{claimable, consumed_folders, exclusive_folders, fixture_folder},
     cargo_test::cargo_test,
     catalog_steps,
 };
@@ -140,7 +140,11 @@ pub fn build_groups(
             Some((id, folder))
         })
         .collect();
-    let folders = exclusive_folders(root, steps, users);
+    let private = exclusive_folders(root, steps, users);
+    let mut folders = consumed_folders(root, steps);
+    for (id, folder) in private {
+        folders.entry(id).or_default().insert(folder);
+    }
     steps
         .iter()
         .filter_map(|step| {
@@ -149,8 +153,9 @@ pub fn build_groups(
                 .filter(|build| !shared.contains(&build.place));
             let folders = folders
                 .get(step.id.as_str())
-                .map(|folder| root.join(folder).display().to_string())
                 .into_iter()
+                .flatten()
+                .map(|folder| root.join(folder).display().to_string())
                 .collect::<Vec<_>>();
             (build.is_some() || !folders.is_empty()).then(|| {
                 let (group, list) =

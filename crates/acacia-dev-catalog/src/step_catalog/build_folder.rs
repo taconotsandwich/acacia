@@ -10,7 +10,7 @@ use std::{
 
 use acacia_dev_fixtures::{
     acceptance_artifacts::WASM_BINDGEN_BUILD,
-    fixtures::{FIXTURE_TARGET, Fixture},
+    fixtures::{FIXTURE_TARGET, FIXTURES, Fixture},
 };
 
 use super::{CatalogStep, EnvValue};
@@ -22,6 +22,25 @@ const CLAIMABLE: &str = "target/acacia-dev/";
 /// The build folder of a step that runs a fixture command, which builds in
 /// a folder of its own.
 pub(super) fn fixture_folder(step: &CatalogStep) -> Option<&'static str> {
+    if fixture(step).is_some() {
+        Some(FIXTURE_TARGET)
+    } else if step.command
+        == [
+            "cargo",
+            "run",
+            "-p",
+            "acacia-dev-fixtures",
+            "--",
+            "acceptance-wasm-bindgen",
+        ]
+    {
+        Some(WASM_BINDGEN_BUILD)
+    } else {
+        None
+    }
+}
+
+fn fixture(step: &CatalogStep) -> Option<&'static Fixture> {
     let command = step.command.iter().map(String::as_str).collect::<Vec<_>>();
     match command.as_slice() {
         [
@@ -32,15 +51,7 @@ pub(super) fn fixture_folder(step: &CatalogStep) -> Option<&'static str> {
             "--",
             "fixture",
             name,
-        ] if Fixture::named(name).is_some() => Some(FIXTURE_TARGET),
-        [
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev-fixtures",
-            "--",
-            "acceptance-wasm-bindgen",
-        ] => Some(WASM_BINDGEN_BUILD),
+        ] => Fixture::named(name),
         _ => None,
     }
 }
@@ -73,7 +84,7 @@ pub(super) fn exclusive_folders<'a>(
         .collect()
 }
 
-fn mentions(root: &Path, step: &CatalogStep, folder: &str) -> bool {
+pub(super) fn mentions(root: &Path, step: &CatalogStep, folder: &str) -> bool {
     let inside = |word: &str| {
         let path = Path::new(word);
         let relative = path.strip_prefix(root).unwrap_or(path);
@@ -91,4 +102,105 @@ fn mentions(root: &Path, step: &CatalogStep, folder: &str) -> bool {
     words
         .chain(values)
         .any(|word| inside(word) || word.split_once('=').is_some_and(|(_, value)| inside(value)))
+}
+
+// These trees have consumers as well as producers. Diagnostic reports and
+// run logs deliberately stay outside this list.
+const CONSUMED: &[&str] = &[
+    "target/acacia-dev/runtime-wasm32",
+    "target/acacia-dev/nostd-host",
+    "target/acacia-dev/feature-coverage",
+    "target/acacia-dev/editor-declarations",
+    "target/acacia-dev/acceptance-target-runtime",
+    "target/acacia-dev/acceptance-wasm-bindgen/bin",
+    "target/acacia-dev/managed-network-api",
+    "target/acacia-dev/managed-network-browser-contract",
+    "target/acacia-dev/managed-browser-network-contract",
+    "target/acacia-dev/managed-testing",
+];
+
+// These steps build inside their tools or tests, so their recipe does not
+// spell out the build path.
+const HIDDEN: &[(&str, &[&str])] = &[
+    (
+        "target/acacia-dev/managed-contract/tool",
+        &["fast.managed-package-contract"],
+    ),
+    (
+        "target/acacia-dev/managed-native-ffi",
+        &["fast.managed-native-ffi"],
+    ),
+    (
+        "target/acacia-dev/managed-network-ffi",
+        &["net.managed-native-ffi"],
+    ),
+    ("target/coverage", &["quality.coverage-floor"]),
+    (
+        "target/acacia-dev/backend-conformance-cli",
+        &["dogfood.backend-conformance", "net.impairment"],
+    ),
+    (
+        "target/acacia-video/packed-lifecycle-cli",
+        &["video.packed-lifecycle"],
+    ),
+    ("target/acacia-dev/audio-web-input", &["web.audio-input"]),
+    ("target/acacia-dev/audio-web-output", &["web.audio-output"]),
+];
+
+/// Every producer and consumer of an explicitly owned tree, across all tiers.
+/// Published fixture paths are derived from the fixture definitions, so a
+/// renamed output cannot leave its consumers in the old folder group.
+pub(super) fn consumed_folders<'a>(
+    root: &Path,
+    steps: &'a [CatalogStep],
+) -> BTreeMap<&'a str, BTreeSet<String>> {
+    let publications = FIXTURES.map(|fixture| {
+        let folder = Path::new(fixture.published)
+            .components()
+            .take(3)
+            .collect::<std::path::PathBuf>()
+            .display()
+            .to_string();
+        (fixture.name, folder)
+    });
+    let folders = CONSUMED
+        .iter()
+        .copied()
+        .chain(publications.iter().map(|(_, folder)| folder.as_str()))
+        .chain(HIDDEN.iter().map(|(folder, _)| *folder));
+    let mut users = BTreeMap::<&str, BTreeSet<String>>::new();
+    for folder in folders {
+        let producers = steps
+            .iter()
+            .filter(|step| {
+                fixture(step).is_some_and(|fixture| {
+                    publications
+                        .iter()
+                        .any(|(name, output)| *name == fixture.name && output == folder)
+                }) || (folder == "target/acacia-dev/acceptance-wasm-bindgen/bin"
+                    && fixture_folder(step) == Some(WASM_BINDGEN_BUILD))
+            })
+            .map(|step| step.id.as_str())
+            .collect::<BTreeSet<_>>();
+        for step in steps {
+            let opaque = match folder {
+                "target/acacia-dev/feature-coverage" => step.id.starts_with("feature-coverage."),
+                _ => false,
+            };
+            if opaque
+                || HIDDEN
+                    .iter()
+                    .any(|(path, ids)| *path == folder && ids.contains(&step.id.as_str()))
+                || producers.contains(step.id.as_str())
+                || step
+                    .dependencies
+                    .iter()
+                    .any(|id| producers.contains(id.as_str()))
+                || mentions(root, step, folder)
+            {
+                users.entry(&step.id).or_default().insert(folder.to_owned());
+            }
+        }
+    }
+    users
 }
