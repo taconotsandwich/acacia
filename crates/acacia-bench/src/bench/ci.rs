@@ -29,7 +29,7 @@ pub(super) fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String
     };
     let output = Command::new("just")
         .current_dir(root)
-        .args(["--quiet", "--justfile"])
+        .args(["--justfile"])
         .arg(root.join(".config/just/ci/mod.just"))
         .arg("_benchmark-prepare")
         .arg(source)
@@ -137,21 +137,17 @@ pub(super) fn collect(
             &case_raw,
             &format!("{backend}-before"),
         );
-        let before = match before {
-            Ok(before) => before,
-            Err(error) => {
-                batch.samples.extend(
-                    inconclusive(&[id], &format!("worker telemetry unavailable: {error}")).samples,
-                );
-                continue;
+        let (before, initial_reason) = match before {
+            Ok(before) => {
+                let reason =
+                    quiet_reason(&before, metadata["spec"]["cpus"].as_f64().unwrap_or(0.0));
+                (before, reason)
             }
+            Err(error) => (
+                Value::Null,
+                Some(format!("worker telemetry unavailable: {error}")),
+            ),
         };
-        if let Some(reason) =
-            quiet_reason(&before, metadata["spec"]["cpus"].as_f64().unwrap_or(0.0))
-        {
-            batch.samples.extend(inconclusive(&[id], &reason).samples);
-            continue;
-        }
         let measured = invoke(
             prepared,
             "_benchmark-execute",
@@ -173,13 +169,21 @@ pub(super) fn collect(
             &case_raw,
             "reservation-after",
         );
-        let mut inconclusive_reason = match owned {
+        let boot = before["boot_id"].as_str().map(str::to_owned).or_else(|| {
+            after
+                .as_ref()
+                .ok()
+                .and_then(|after| after["boot_id"].as_str())
+                .map(str::to_owned)
+        });
+        let reservation_reason = match owned {
             Ok(owned) if owned["available"].as_bool() == Some(true) => None,
             Ok(_) => Some("CI worker reservation changed during measurement".into()),
             Err(error) => Some(format!(
                 "CI worker reservation evidence unavailable: {error}"
             )),
         };
+        let mut inconclusive_reason = initial_reason.or(reservation_reason);
         match after {
             Ok(after) => {
                 if let Some(reason) = measurement_reason(&before, &after, &measured, &metadata, id)
@@ -192,6 +196,9 @@ pub(super) fn collect(
                     format!("CI worker post-run telemetry unavailable: {error}")
                 });
             }
+        }
+        if boot.is_none() {
+            inconclusive_reason.get_or_insert_with(|| "CI worker boot identity unavailable".into());
         }
         let Some(value) = measured["elapsed_nanoseconds"]
             .as_f64()
@@ -210,13 +217,9 @@ pub(super) fn collect(
             minimum_limit: None,
             inconclusive: inconclusive_reason,
         });
-        batch.context.insert(
-            format!("{backend}.boot-id"),
-            before["boot_id"]
-                .as_str()
-                .ok_or("worker boot identity missing")?
-                .into(),
-        );
+        if let Some(boot) = boot {
+            batch.context.insert(format!("{backend}.boot-id"), boot);
+        }
     }
     for field in [
         "input_sha256",
@@ -266,7 +269,7 @@ fn invoke(
     let metadata = read(prepared)?;
     let state = metadata["ci_state"].as_str().ok_or("CI state missing")?;
     let output = Command::new("just")
-        .args(["--quiet", "--justfile"])
+        .args(["--justfile"])
         .arg(directory.join("controller/.config/just/ci/mod.just"))
         .arg(recipe)
         .arg(directory)
@@ -274,7 +277,7 @@ fn invoke(
         .env("ACACIA_CI_STATE", state)
         .env("ACACIA_BENCH_CI_RAW", raw)
         .output()
-        .map_err(|e| e.to_string())?;
+        .map_err(|error| format!("program just {recipe}: {error}"))?;
     fs::write(raw.join(format!("{label}.stdout.json")), &output.stdout)
         .map_err(|e| e.to_string())?;
     fs::write(raw.join(format!("{label}.stderr.txt")), &output.stderr)
@@ -285,7 +288,13 @@ fn invoke(
             String::from_utf8_lossy(&output.stderr)
         ));
     }
-    serde_json::from_slice(&output.stdout).map_err(|e| e.to_string())
+    serde_json::from_slice(&output.stdout).map_err(|error| {
+        format!(
+            "program just {recipe}: invalid worker JSON: {error}; stdout={:?}; stderr={:?}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+    })
 }
 
 struct Reservation {

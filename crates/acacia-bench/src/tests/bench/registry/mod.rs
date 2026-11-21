@@ -255,3 +255,27 @@ fn example_manifest_without_package_returns_a_named_error() {
     assert!(error.contains(&id), "{error}");
     assert!(error.contains("package"), "{error}");
 }
+
+#[test]
+fn ci_case_metadata_is_required_only_for_its_runner() {
+    let registry = BenchmarkRegistry::parse(&text()).unwrap();
+    let mut target = registry
+        .targets
+        .values()
+        .find(|target| target.runner == Runner::CiBackends)
+        .unwrap()
+        .clone();
+    target.runner = Runner::Command;
+    assert!(
+        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
+            .unwrap_err()
+            .contains("ci_cases")
+    );
+    target.runner = Runner::CiBackends;
+    target.ci_cases.clear();
+    assert!(
+        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
+            .unwrap_err()
+            .contains("requires ci_cases")
+    );
+}

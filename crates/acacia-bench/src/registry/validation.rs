@@ -5,6 +5,15 @@ pub fn validate_target(
     cases: &mut BTreeSet<String>,
 ) -> Result<(), String> {
     validate_id("target", &target.id)?;
+    if target.runner != Runner::CiBackends && !target.ci_cases.is_empty() {
+        return Err(format!(
+            "{}: ci_cases requires the ci-backends runner",
+            target.id
+        ));
+    }
+    if target.runner == Runner::CiBackends && target.ci_cases.is_empty() {
+        return Err(format!("{}: ci-backends requires ci_cases", target.id));
+    }
     if target.runner != Runner::Command
         && (target.command.is_some() || target.build.is_some() || target.source.is_some())
     {
