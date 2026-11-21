@@ -1,3 +1,4 @@
+#[cfg(target_os = "macos")]
 fn program_exists(program: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else {
         return false;
