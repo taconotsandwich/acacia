@@ -15,6 +15,7 @@ pub mod git_source_files;
 pub mod kani_setup;
 pub mod process;
 pub mod process_helpers;
+pub mod step_needs;
 pub mod test_support;
 pub mod workspace_artifacts;
 mod workspace_metadata;

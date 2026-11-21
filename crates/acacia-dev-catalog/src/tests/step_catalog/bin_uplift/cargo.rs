@@ -348,6 +348,7 @@ impl Reader<'_> {
             tiers: Vec::new(),
             host: "any".to_owned(),
             probes: Vec::new(),
+            needs: Vec::new(),
             resources: Vec::new(),
             kind: None,
             env: BTreeMap::new(),

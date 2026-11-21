@@ -131,7 +131,7 @@ fast-dev-tests-support:
 
 # CLI help, version, and failure output contracts
 [group("fast"), group("host")]
-[metadata("id=fast.cli-command-output", "timeout=1200", "host=per-host", "kind=nextest", "resource=acacia-cli-bin")]
+[metadata("id=fast.cli-command-output", "timeout=1200", "host=per-host", "kind=nextest", "resource=acacia-cli-bin", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-command-output:
@@ -139,7 +139,7 @@ fast-cli-command-output:
 
 # acacia bake-lighting writes probe volume data beside the scene
 [group("fast"), group("host")]
-[metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=per-host", "kind=nextest")]
+[metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
@@ -205,7 +205,7 @@ fast-import-cli-worker-imports: import-fixture-worker
 
 # sprite atlas option rejection contract
 [group("fast"), group("host")]
-[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "host=per-host", "kind=nextest")]
+[metadata("id=fast.sprite-atlas-option-rejection", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
@@ -213,7 +213,7 @@ fast-sprite-atlas-option-rejection:
 
 # build-tool tests with the sibling import fixture worker
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.build-tests", "timeout=1200", "host=dev-only-host", "kind=libtest", "needs=node")]
 fast-build-tests: import-build-libtest-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-build
 
@@ -250,7 +250,7 @@ fast-play-child-tests: editor-play-child-fixture
 
 # editor host managed editor tests
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.editor-host-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[metadata("id=fast.editor-host-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -261,7 +261,7 @@ fast-editor-host-tests: import-fixture-worker editor-managed-declarations
 
 # managed source ownership regression tests
 [group("fast"), group("any")]
-[metadata("id=fast.managed-source-tests", "timeout=900", "host=any", "kind=nextest")]
+[metadata("id=fast.managed-source-tests", "timeout=900", "host=any", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-source-tests:
@@ -269,7 +269,7 @@ fast-managed-source-tests:
 
 # editor managed engine assembly sniff
 [group("fast"), group("any")]
-[metadata("id=fast.managed-engine-sniff", "timeout=900", "host=any", "kind=nextest")]
+[metadata("id=fast.managed-engine-sniff", "timeout=900", "host=any", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-managed-engine-sniff:
@@ -277,7 +277,7 @@ fast-managed-engine-sniff:
 
 # runtime pending-script diagnostic contract
 [group("fast"), group("host")]
-[metadata("id=fast.runtime-pending-script-diagnostics", "timeout=900", "host=per-host", "kind=nextest")]
+[metadata("id=fast.runtime-pending-script-diagnostics", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-runtime-pending-script-diagnostics:
@@ -312,7 +312,7 @@ fast-editor-app-tests:
 
 # authored editor UI tests
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.editor-ui-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,dotnet-output", "kind=nextest")]
+[metadata("id=fast.editor-ui-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,dotnet-output", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -345,7 +345,7 @@ fast-managed-native-ffi:
 
 # C# Engine tests
 [group("fast"), group("host")]
-[metadata("id=fast.dotnet-engine-tests", "timeout=300", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=fast.dotnet-engine-tests", "timeout=300", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -357,7 +357,7 @@ fast-dotnet-engine-tests: fast-managed-native-ffi
 
 # C# Engine browser network contract tests
 [group("fast"), group("host")]
-[metadata("id=fast.dotnet-browser-network-tests", "timeout=300", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=fast.dotnet-browser-network-tests", "timeout=300", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -368,14 +368,14 @@ fast-dotnet-browser-network-tests: fast-managed-native-ffi
 
 # managed package composition contract
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.managed-package-contract", "timeout=900", "host=dev-only-host", "resource=dotnet-output")]
+[metadata("id=fast.managed-package-contract", "timeout=900", "host=dev-only-host", "resource=dotnet-output", "needs=dotnet")]
 fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
     cargo run -p acacia-dev-check -- packages managed
 
 # C# Editor tests
 [group("fast"), group("dev-only-host")]
-[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-cli-bin", "kind=dotnet")]
+[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-cli-bin", "kind=dotnet", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -385,7 +385,7 @@ fast-dotnet-editor-tests:
 
 # pinned dotnet tool restore
 [group("fast"), group("any")]
-[metadata("id=fast.dotnet-tool-restore", "timeout=300", "host=any", "resource=dotnet-output")]
+[metadata("id=fast.dotnet-tool-restore", "timeout=300", "host=any", "resource=dotnet-output", "needs=dotnet")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
@@ -394,7 +394,7 @@ fast-dotnet-tool-restore:
 
 # C# Weaver tests
 [group("fast"), group("any")]
-[metadata("id=fast.dotnet-weaver-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=fast.dotnet-weaver-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_ILVERIFY", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -445,7 +445,7 @@ fast-coroutines-parallel-registration:
 
 # window backend library tests
 [group("fast"), group("host")]
-[metadata("id=fast.window-library", "timeout=600", "host=per-host", "kind=nextest")]
+[metadata("id=fast.window-library", "timeout=600", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-window-library:
@@ -507,7 +507,7 @@ fast-test-framework-runner-docs:
 
 # project test worker transport, selection, and report contracts
 [group("fast"), group("test-framework"), group("host")]
-[metadata("id=fast.test-framework-runner", "timeout=900", "host=per-host", "kind=nextest")]
+[metadata("id=fast.test-framework-runner", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest,node")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-runner:
@@ -515,7 +515,7 @@ fast-test-framework-runner:
 
 # project test CLI selection, progress, and reports
 [group("fast"), group("test-framework"), group("dev-only-host")]
-[metadata("id=fast.test-framework-cli", "timeout=1200", "host=dev-only-host", "kind=nextest")]
+[metadata("id=fast.test-framework-cli", "timeout=1200", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli:
@@ -523,7 +523,7 @@ fast-test-framework-cli:
 
 # project test CLI process cancellation and typed failure responses
 [group("fast"), group("test-framework"), group("dev-only-host")]
-[metadata("id=fast.test-framework-cli-process", "timeout=1200", "host=dev-only-host", "kind=nextest", "resource=acacia-cli-bin")]
+[metadata("id=fast.test-framework-cli-process", "timeout=1200", "host=dev-only-host", "kind=nextest", "resource=acacia-cli-bin", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli-process:
@@ -549,7 +549,7 @@ fast-test-framework-clocks:
 
 # C# project testing SDK, static registration, and engine awaiters
 [group("fast"), group("test-framework"), group("any")]
-[metadata("id=fast.dotnet-testing-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=fast.dotnet-testing-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]

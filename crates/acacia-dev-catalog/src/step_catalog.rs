@@ -45,6 +45,7 @@ pub struct CatalogStep {
     /// The capabilities it needs, each a `probe::<kind>` recipe the step
     /// runner checks before it, in order.
     pub probes: Vec<String>,
+    pub needs: Vec<String>,
     /// What it holds while it runs: steps that share a resource never run at
     /// once.
     pub resources: Vec<String>,
@@ -231,7 +232,13 @@ fn parse_steps(
             }
             let inventory = inventory.as_ref().expect("the inventory was just loaded");
             for row in family.rows(root, inventory)? {
-                steps.push(row_step(&row));
+                let mut step = row_step(&row);
+                step.needs.extend(acacia_dev_support::step_needs::parse(
+                    attributes.metadata.get("needs"),
+                )?);
+                step.needs.sort();
+                step.needs.dedup();
+                steps.push(step);
             }
         }
     }
@@ -354,6 +361,8 @@ fn recipe_step(
         tiers: attributes.groups.clone(),
         host,
         probes,
+        needs: acacia_dev_support::step_needs::parse(metadata.get("needs"))
+            .map_err(|error| format!("{what}: {error}"))?,
         resources,
         kind,
         env,
@@ -372,11 +381,16 @@ fn rows_family(
 ) -> Result<&'static rows::Family, String> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
-    if let Some(key) = attributes.metadata.keys().find(|key| *key != "rows") {
+    if let Some(key) = attributes
+        .metadata
+        .keys()
+        .find(|key| *key != "rows" && *key != "needs")
+    {
         return Err(format!(
             "{what}: a rows recipe has only `rows` metadata, not `{key}`"
         ));
     }
+    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?;
     let family =
         rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
     let expected = format!(
@@ -434,6 +448,7 @@ fn row_step(row: &Row) -> CatalogStep {
     );
     CatalogStep {
         id: row.id.to_owned(),
+        needs: row.needs().into_iter().map(str::to_owned).collect(),
         tiers: row.tiers.iter().map(|tier| (*tier).to_owned()).collect(),
         host: row.host.name().to_owned(),
         probes: row.probe().into_iter().map(str::to_owned).collect(),

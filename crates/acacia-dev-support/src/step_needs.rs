@@ -1,0 +1,44 @@
+//! The closed vocabulary of environment requirements in verifier metadata.
+
+pub const TOOL_NEEDS: &[&str] = &[
+    "dotnet",
+    "cargo-deny",
+    "cargo-hack",
+    "cargo-llvm-cov",
+    "cargo-machete",
+    "cargo-mutants",
+    "cargo-nextest",
+    "kani",
+    "miri",
+    "node",
+    "chrome-for-testing",
+];
+
+pub const ENV_NEEDS: &[(&str, bool)] = &[
+    ("ACACIA_VIDEO_SOAK_MEDIA", true),
+    ("ACACIA_VIDEO_QUALIFICATION_HOST", false),
+];
+
+pub fn validate(needs: &[String]) -> Result<(), String> {
+    for (index, need) in needs.iter().enumerate() {
+        if !TOOL_NEEDS.contains(&need.as_str())
+            && !ENV_NEEDS
+                .iter()
+                .any(|(name, _)| need == &format!("env:{name}"))
+        {
+            return Err(format!("unknown need `{need}`"));
+        }
+        if needs[..index].contains(need) {
+            return Err(format!("need `{need}` is named twice"));
+        }
+    }
+    Ok(())
+}
+
+pub fn parse(value: Option<&String>) -> Result<Vec<String>, String> {
+    let needs: Vec<String> = value
+        .map(|value| value.split(',').map(str::to_owned).collect())
+        .unwrap_or_default();
+    validate(&needs)?;
+    Ok(needs)
+}

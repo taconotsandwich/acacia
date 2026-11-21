@@ -12,7 +12,7 @@ coreclr-fixture-import-worker: import-fixture-worker
 
 # editor Acacia.Engine build for the CoreCLR rows
 [group("coreclr"), group("dogfood-runtime"), group("dev-only-host")]
-[metadata("id=coreclr.engine-build", "timeout=600", "host=dev-only-host", "resource=dotnet-output")]
+[metadata("id=coreclr.engine-build", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -30,20 +30,20 @@ coreclr-scripted-play-compile:
 
 # CoreCLR scripted play
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.scripted-play", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.scripted-play", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform -- --ignored --exact
 
 # CoreCLR and linked Rust scripts in one project child
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest")]
+[metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest", "needs=dotnet")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session -- --ignored --exact
 
 # An imported character's blend, behavior and interrupted montage, inspected in CoreCLR Play
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[metadata("id=coreclr.skeletal-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -54,7 +54,7 @@ coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker e
 
 # Behavior inspection in a running CoreCLR Play session
 [group("behavior"), group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[metadata("id=coreclr.behavior-inspection", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -64,7 +64,7 @@ coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker 
 
 # Sprite behavior workflow in a running CoreCLR Play session
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest")]
+[metadata("id=coreclr.sprite-milestone", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -75,20 +75,20 @@ coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker edi
 
 # CoreCLR input injection
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.input-injection", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.input-injection", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api -- --ignored --exact
 
 # CoreCLR reload preserves native field state
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.hot-reload-state", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.hot-reload-state", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 coreclr-hot-reload-state:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-script-cs --features dotnet,dimension-3d --test script_lifecycle hot_reload_preserves_state_and_applies_new_speed -- --exact
 
 # CoreCLR managed ABI handshake
 [group("coreclr"), group("dev-only-host")]
-[metadata("id=coreclr.managed-abi-handshake", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.managed-abi-handshake", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 coreclr-managed-abi-handshake:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-script-cs --features dotnet --test script_lifecycle built_editor_engine_reports_the_editor_managed_abi_handshake -- --exact
 
@@ -100,21 +100,21 @@ coreclr-runtime-api-probe-compile:
 
 # CoreCLR runtime API probe
 [group("dogfood-runtime"), group("dev-only-host")]
-[metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
     env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis -- --ignored --exact
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -124,7 +124,7 @@ coreclr-project-tests-managed-editor:
 
 # managed CoreCLR audio parity with the native acceptance probes
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -134,7 +134,7 @@ coreclr-project-tests-audio-managed:
 
 # managed timeline audio through the engine's own TimelinePlayer and the real binder
 [group("test-framework"), group("dev-only-host")]
-[metadata("id=coreclr.project-tests-audio-timeline", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[metadata("id=coreclr.project-tests-audio-timeline", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

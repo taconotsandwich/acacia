@@ -11,6 +11,6 @@ build-groups:
 
 # The feature-coverage steps, as JSON lines for run-steps.
 [group("linux"), group("macos"), group("no-std"), group("windows")]
-[metadata("rows=feature-coverage")]
+[metadata("rows=feature-coverage", "needs=cargo-hack")]
 rows-feature-coverage:
     @cargo run --quiet -p acacia-dev-catalog -- feature-coverage

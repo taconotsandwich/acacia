@@ -44,7 +44,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         r#""command":["cargo","test","-p","acacia-alpha"],"timeout":600,"tiers":["macos"],"#,
         r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1"},"#,
         r#""unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
-        r#""probe":["gpu-adapter-hardware"],"resource":["gpu"],"kind":"libtest","#,
+        r#""probe":["gpu-adapter-hardware"],"needs":[],"resource":["gpu"],"kind":"libtest","#,
         r#""optional":false,"#,
         r#""after":["import.fixture-worker"]}"#,
     )
@@ -89,7 +89,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             r#""command":["cargo","run","-p","acacia-dev-check","--","feature-check","cargo","hack","#,
             r#""check","--no-dev-deps","-p","acacia-fs","--lib","--target","#,
             r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["linux"],"#,
-            r#""env":{},"unset":[],"host":["linux-x86_64"],"probe":[],"#,
+            r#""env":{},"unset":[],"host":["linux-x86_64"],"probe":[],"needs":[],"#,
             r#""resource":["feature-coverage"],"kind":null,"optional":false,"after":[]}"#,
         )
     );
@@ -170,6 +170,41 @@ fn generated_rows_keep_their_waits() {
         );
     }
     assert!(features[0].waits.is_empty());
+}
+
+#[test]
+fn waits_do_not_inherit_their_producers_dotnet_need() {
+    let row = Row {
+        id: "breadth.acacia-alpha",
+        name: "acacia-alpha breadth tests",
+        args: vec!["test", "-p", "acacia-alpha"],
+        timeout: 600,
+        host: Host::MacOsAarch64,
+        tiers: &["macos"],
+        env: Vec::new(),
+        workspace_env: Vec::new(),
+        waits: &["editor.managed-declarations"],
+        kind: RowKind::Libtest(Libtest {
+            package_wide: true,
+            suites: vec![Suite {
+                package: "acacia-alpha",
+                target: CargoTestTarget::Lib,
+                lib_runner: None,
+            }],
+            capability: Capability::GpuAdapter,
+        }),
+    };
+
+    assert!(!row.needs().contains(&"dotnet"));
+}
+
+#[test]
+fn non_managed_breadth_rows_do_not_declare_dotnet() {
+    let (breadth, _) = workspace_rows();
+    for id in ["breadth.acacia-project", "breadth.acacia-editor-app.lib"] {
+        let row = breadth.iter().find(|row| row.id == id).unwrap();
+        assert!(!row.needs().contains(&"dotnet"), "{id}");
+    }
 }
 
 #[test]

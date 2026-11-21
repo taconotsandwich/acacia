@@ -1,6 +1,6 @@
 # build target and profile contract tests
 [group("release"), group("host")]
-[metadata("id=release.build-target-profile-contracts", "timeout=1500", "host=per-host", "kind=nextest")]
+[metadata("id=release.build-target-profile-contracts", "timeout=1500", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-build-target-profile-contracts:
@@ -8,7 +8,7 @@ release-build-target-profile-contracts:
 
 # desktop bundle contract tests
 [group("release"), group("host")]
-[metadata("id=release.desktop-bundle-contracts", "timeout=180", "host=per-host", "kind=nextest")]
+[metadata("id=release.desktop-bundle-contracts", "timeout=180", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-desktop-bundle-contracts:

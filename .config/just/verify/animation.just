@@ -165,7 +165,7 @@ animation-scheduling-feedback-after-managed:
 
 # Animation scheduling: a managed observer sees the finish on its own frame
 [group("animation"), group("host")]
-[metadata("id=animation.scheduling.feedback.managed-observes", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.scheduling.feedback.managed-observes", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -219,7 +219,7 @@ animation-identity-stale-completion-reset:
 
 # Animation identity: a new play on a key releases what it held
 [group("animation"), group("host")]
-[metadata("id=animation.identity.stale-completion.managed-key", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.identity.stale-completion.managed-key", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -273,7 +273,7 @@ animation-identity-invalidated-handle-checkpoint:
 
 # Animation identity: an invalid managed sprite handle reads unknown
 [group("animation"), group("host")]
-[metadata("id=animation.identity.invalidated-handle.managed-sprite", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.identity.invalidated-handle.managed-sprite", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -285,7 +285,7 @@ animation-identity-invalidated-handle-managed-sprite: fast-managed-native-ffi
 
 # Animation identity: an invalid managed pose handle reads unknown
 [group("animation"), group("host")]
-[metadata("id=animation.identity.invalidated-handle.managed-pose", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.identity.invalidated-handle.managed-pose", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -303,7 +303,7 @@ animation-native-managed-results-native-values:
 
 # Animation native and managed: managed results carry the native values
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.results.managed-values", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.results.managed-values", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -315,7 +315,7 @@ animation-native-managed-results-managed-values: fast-managed-native-ffi
 
 # Animation native and managed: sprite plays round trip through native
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.results.sprite-round-trip", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.results.sprite-round-trip", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -327,7 +327,7 @@ animation-native-managed-results-sprite-round-trip: fast-managed-native-ffi
 
 # Animation native and managed: a sprite play completes through the native tick
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.results.sprite-tick", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.results.sprite-tick", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -339,7 +339,7 @@ animation-native-managed-results-sprite-tick: fast-managed-native-ffi
 
 # Animation native and managed: pose plays round trip through native
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.results.pose-round-trip", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.results.pose-round-trip", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -351,7 +351,7 @@ animation-native-managed-results-pose-round-trip: fast-managed-native-ffi
 
 # Animation native and managed: a throwing exit still stops every clip
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.callback-failure.stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.callback-failure.stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -363,7 +363,7 @@ animation-native-managed-callback-failure-stop: fast-managed-native-ffi
 
 # Animation native and managed: a throwing tick still moves the head
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.callback-failure.tick", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.callback-failure.tick", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -399,7 +399,7 @@ animation-native-managed-owner-gone-montage-target:
 
 # Animation native and managed: a managed owner releases through native
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.owner-gone.managed-sprite-release", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.owner-gone.managed-sprite-release", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -411,7 +411,7 @@ animation-native-managed-owner-gone-managed-sprite-release: fast-managed-native-
 
 # Animation native and managed: stopping a behavior releases its sprite playback
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.owner-gone.managed-sprite-stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.owner-gone.managed-sprite-stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -423,7 +423,7 @@ animation-native-managed-owner-gone-managed-sprite-stop: fast-managed-native-ffi
 
 # Animation native and managed: stopping a behavior takes its montage out of the slot
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.owner-gone.managed-pose-stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.owner-gone.managed-pose-stop", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -435,7 +435,7 @@ animation-native-managed-owner-gone-managed-pose-stop: fast-managed-native-ffi
 
 # Animation native and managed: a target destroyed mid-play fails and exits cleanly
 [group("animation"), group("host")]
-[metadata("id=animation.native-managed.owner-gone.managed-target", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.native-managed.owner-gone.managed-target", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -453,7 +453,7 @@ animation-assets-references-clip-dependencies:
 
 # Animation assets: an unknown asset is refused at managed binding
 [group("animation"), group("host")]
-[metadata("id=animation.assets.references.managed-binding", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=animation.assets.references.managed-binding", "timeout=1800", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]

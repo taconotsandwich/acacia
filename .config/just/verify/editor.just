@@ -26,7 +26,7 @@ editor-play-image-reuse:
 
 # managed editor declaration fixture
 [group("fast"), group("editor"), group("dev-only-host")]
-[metadata("id=editor.managed-declarations", "timeout=600", "host=dev-only-host", "resource=dotnet-output")]
+[metadata("id=editor.managed-declarations", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
@@ -46,7 +46,7 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 
 # Native and managed declaration rebuild completion
 [group("editor"), group("dev-only-host")]
-[metadata("id=editor.declaration-reload", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
+[metadata("id=editor.declaration-reload", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

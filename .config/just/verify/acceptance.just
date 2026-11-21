@@ -27,7 +27,7 @@ acceptance-fixture-wasm-bindgen:
 
 # acceptance feature contract tests
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.feature-contract", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=nextest")]
+[metadata("id=acceptance.feature-contract", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 acceptance-feature-contract:
@@ -93,7 +93,7 @@ acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
 
 # automated managed acceptance scenarios
 [group("acceptance"), group("dev-only-host")]
-[metadata("id=acceptance.automated-managed-scenarios", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
+[metadata("id=acceptance.automated-managed-scenarios", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin", "needs=dotnet")]
 [env("ACACIA_ACCEPTANCE_AUTOMATION", "automated")]
 [env("ACACIA_ACCEPTANCE_ENVIRONMENT", "managed")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]

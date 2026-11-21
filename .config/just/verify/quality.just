@@ -18,13 +18,13 @@ quality-input-controls-diagnostics:
 
 # active toolchain and tool pins
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.toolchain-pins", "timeout=300", "host=dev-only-host")]
+[metadata("id=quality.toolchain-pins", "timeout=300", "host=dev-only-host", "needs=cargo-deny,cargo-hack,cargo-llvm-cov,cargo-machete,cargo-mutants,cargo-nextest,chrome-for-testing,dotnet,kani,miri,node")]
 quality-toolchain-pins:
     cargo run -p acacia-dev-check -- check toolchain
 
 # workspace dependency boundary contract
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.dependency-contract", "timeout=1200", "host=dev-only-host", "kind=nextest")]
+[metadata("id=quality.dependency-contract", "timeout=1200", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
@@ -33,7 +33,7 @@ quality-dependency-contract:
 
 # managed ABI generated-artifact parity
 [group("quality"), group("host")]
-[metadata("id=quality.managed-abi-contract", "timeout=300", "host=per-host", "resource=acacia-bindgen-bin", "kind=nextest")]
+[metadata("id=quality.managed-abi-contract", "timeout=300", "host=per-host", "resource=acacia-bindgen-bin", "kind=nextest", "needs=cargo-nextest,node")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
@@ -41,7 +41,7 @@ quality-managed-abi-contract:
 
 # managed effect identifiers and defaults against the audio runtime
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.audio-parameters", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=quality.audio-parameters", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 quality-audio-parameters:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
 
@@ -65,7 +65,7 @@ quality-warnings-editor:
 
 # cargo-machete unused-dependency gate
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.cargo-machete", "timeout=300", "host=dev-only-host")]
+[metadata("id=quality.cargo-machete", "timeout=300", "host=dev-only-host", "needs=cargo-machete")]
 quality-cargo-machete:
     just machete
 
@@ -83,13 +83,13 @@ quality-engine-copyleft:
 
 # cargo-deny supply-chain policy
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.cargo-deny", "timeout=600", "host=dev-only-host")]
+[metadata("id=quality.cargo-deny", "timeout=600", "host=dev-only-host", "needs=cargo-deny")]
 quality-cargo-deny:
     just deny
 
 # ratcheted workspace line-coverage floor
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.coverage-floor", "timeout=7200", "host=dev-only-host")]
+[metadata("id=quality.coverage-floor", "timeout=7200", "host=dev-only-host", "needs=cargo-llvm-cov,chrome-for-testing,dotnet,node")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
@@ -99,12 +99,12 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
 
 # ratcheted mutation-score floor for the pinned render scope
 [group("quality"), group("host")]
-[metadata("id=quality.mutation-score", "timeout=3600", "host=per-host")]
+[metadata("id=quality.mutation-score", "timeout=3600", "host=per-host", "needs=cargo-mutants")]
 quality-mutation-score:
     cargo run -p acacia-dev-check -- mutants render
 
 # NativeAOT compile-and-link of the managed boundary
 [group("quality"), group("dev-only-host")]
-[metadata("id=quality.nativeaot-link", "timeout=1800", "host=dev-only-host", "resource=dotnet-output", "kind=libtest")]
+[metadata("id=quality.nativeaot-link", "timeout=1800", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 quality-nativeaot-link:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-build --test integration nativeaot_engine::engine_publishes_through_nativeaot -- --ignored --exact

@@ -1,4 +1,9 @@
-use std::{fs, path::Path, process::Command};
+use std::{
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 #[test]
 fn runner_parses_lf_jq_output_and_crlf_test_reports() {
@@ -28,10 +33,17 @@ jq() {
 "#,
     )
     .unwrap();
+    let (preflight_bin, checker) = install_check_mode_fakes(temp.path());
+    let path = prepend_path(&preflight_bin);
     for action in ["plan", "check"] {
         let output = runner_command(&justfile)
             .args([action, "fixture"])
             .env("BASH_ENV", startup.to_string_lossy().replace('\\', "/"))
+            .env(
+                "LINE_ENDINGS_CHECKER",
+                checker.to_string_lossy().replace('\\', "/"),
+            )
+            .env("PATH", &path)
             .output()
             .unwrap();
         assert!(
@@ -50,6 +62,55 @@ jq() {
         }
     }
 }
+
+fn install_check_mode_fakes(root: &Path) -> (PathBuf, PathBuf) {
+    let bin = root.join("preflight-bin");
+    fs::create_dir(&bin).unwrap();
+    let cargo = bin.join("cargo");
+    fs::write(
+        &cargo,
+        r#"#!/usr/bin/env bash
+jq -cn --arg executable "$LINE_ENDINGS_CHECKER" '{reason:"compiler-artifact",target:{name:"acacia-dev-check",kind:["bin"]},executable:$executable}'
+"#,
+    )
+    .unwrap();
+    make_executable(&cargo);
+
+    let checker = bin.join("acacia-dev-check");
+    fs::write(
+        &checker,
+        r#"#!/usr/bin/env bash
+if [ "$1" = check ] && [ "$2" = environment ]; then
+    jq -cn '[]'
+else
+    exit 2
+fi
+"#,
+    )
+    .unwrap();
+    make_executable(&checker);
+    (bin, checker)
+}
+
+fn prepend_path(directory: &Path) -> OsString {
+    std::env::join_paths(
+        std::iter::once(directory.to_path_buf())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap()
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut permissions = fs::metadata(path).unwrap().permissions();
+    permissions.set_mode(0o755);
+    fs::set_permissions(path, permissions).unwrap();
+}
+
+#[cfg(not(unix))]
+fn make_executable(_: &Path) {}
 
 fn runner_command(justfile: &Path) -> Command {
     let runner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/run-steps");

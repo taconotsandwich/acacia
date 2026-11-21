@@ -1,6 +1,7 @@
 mod adapter;
 mod admission;
 mod catalog;
+mod environment;
 mod groups;
 mod jobs;
 mod lock;
@@ -34,6 +35,7 @@ impl Catalog {
             dir.path(),
         );
         fs::create_dir(dir.path().join("state")).unwrap();
+        environment::install_checker(dir.path());
         Self { dir }
     }
 
@@ -50,7 +52,17 @@ impl Catalog {
         let mut command = runner(&self.dir.path().join("justfile"), args);
         command
             .env("RUN_STEPS_STATE", self.dir.path().join("state"))
-            .env_remove("RUN_STEPS_GONE");
+            .env_remove("RUN_STEPS_GONE")
+            .env_remove("RUN_STEPS_UNMET")
+            .env("RUN_STEPS_CHECKER", self.dir.path().join("checker"))
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    self.dir.path().join("preflight-bin").display(),
+                    std::env::var("PATH").unwrap()
+                ),
+            );
         command
     }
 
@@ -170,7 +182,7 @@ fn check_runs_each_step_with_a_token_and_fails_the_tier_on_a_failure() {
         "run-steps: tier basic, 2 steps, logs in {}/",
         logs.display()
     );
-    assert!(stdout.starts_with(&header), "{stdout}");
+    assert!(stdout.contains(&header), "{stdout}");
     assert!(
         stdout.ends_with(
             "run-steps: 1 passed, 1 failed, 0 timed out, 0 unavailable, 0 not run, \
@@ -229,7 +241,7 @@ fn several_tiers_select_the_steps_of_any_of_them_once_in_catalog_order() {
     assert_eq!(ran(&output), ["basic.pass", "basic.fail", "gap.missing"]);
     let header = stdout(&output);
     assert!(
-        header.starts_with("run-steps: tiers all, basic, 3 steps, logs in "),
+        header.contains("run-steps: tiers all, basic, 3 steps, logs in "),
         "{header}"
     );
     assert_step(&output, "basic.fail", "failed", "exit 3)");

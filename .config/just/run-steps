@@ -69,8 +69,11 @@ IFS= read -r -d '' jq_defs <<'JQ' || true
 def gates: ["any", "per-host", "dev-only-host", "web", "no-std", "net", "ui", "macos", "macos-aarch64", "linux",
   "linux-aarch64", "linux-x86_64", "windows", "android", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
-def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional"];
-def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",
+def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo-machete", "cargo-mutants",
+  "cargo-nextest", "kani", "miri", "node", "chrome-for-testing",
+  "env:ACACIA_VIDEO_SOAK_MEDIA", "env:ACACIA_VIDEO_QUALIFICATION_HOST"];
+def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional"];
+def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "needs", "probe", "resource", "kind", "optional",
   "after"];
 def member_keys: ["id", "group", "list", "folders"];
 def text_list: type == "array" and all(.[]; type == "string");
@@ -88,6 +91,9 @@ def marked($key): metadata | any(startswith("\($key)="));
 # Dependencies name recipes of their own module.
 def resolve($namepath): . as $name | $namepath | split("::")[:-1] + [$name] | join("::");
 def list: if . == null or . == "" then [] else split(",") end;
+def need_errors($what):
+  (.[] | select(IN(known_needs[]) | not) | "\($what): unknown need `\(.)`"),
+  (group_by(.)[] | select(length > 1) | "\($what): need `\(.[0])` is named twice");
 
 def fields($what):
   reduce metadata[] as $entry ({fields: {}, errors: []};
@@ -103,7 +109,7 @@ def recipe_step($steps):
   | {
       id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, family: null,
       timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
-      tiers: groups, env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list),
+      tiers: groups, env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
       after: [$deps[] | $steps[.] // empty],
       errors: [
@@ -126,7 +132,7 @@ def row_step($where; $family; $groups):
   | {
       id, name: (.name // .id), recipe: null, command, family: $family, timeout,
       tiers: (.tiers | if text_list then unique else . end), env: (.env // {}),
-      unset: (.unset // []), host: (.host // []), probe: (.probe // []), resource: (.resource // []), kind,
+      needs: (.needs // []), unset: (.unset // []), host: (.host // []), probe: (.probe // []), resource: (.resource // []), kind,
       optional: (.optional // false), after: (.after // []),
       errors: [
         ((keys - row_keys)[] | "\($where): unknown key `\(.)`"),
@@ -144,7 +150,8 @@ def row_step($where; $family; $groups):
         (if .unset // [] | text_list then (.unset // [] | .[] | select(variable | not) | "\($where): `\(.)` is not a variable name")
          else "\($where): unset must be an array of strings" end),
         (if .host // [] | . == [] then "\($where): host must name where the step runs, `any` if anywhere" else empty end),
-        ("host", "probe", "resource", "after" | select($row[.] != null and ($row[.] | text_list | not))
+        (if .needs // [] | text_list then (.needs // [] | need_errors($where)) else empty end),
+        ("host", "needs", "probe", "resource", "after" | select($row[.] != null and ($row[.] | text_list | not))
          | "\($where): \(.) must be an array of strings"),
         (if .kind == null or (.kind | type == "string") then empty else "\($where): kind must be a string" end),
         ("optional" | select($row[.] != null and ($row[.] | type != "boolean"))
@@ -155,11 +162,12 @@ def row_step($where; $family; $groups):
 def family_steps($rows):
   .namepath as $namepath | "recipe `\($namepath)`" as $what
   | fields($what) as $meta | groups as $groups
-  | {errors: [$meta.errors[], (($meta.fields | keys) - ["rows"] | .[] | "\($what): unknown metadata key `\(.)`")]},
+  | ($meta.fields.needs | if . == null then [] else split(",") end) as $needs
+  | {errors: ($needs | [need_errors($what)]) + [$meta.errors[], (($meta.fields | keys) - ["rows", "needs"] | .[] | "\($what): unknown metadata key `\(.)`")]},
     ($rows[] | select(.recipe == $namepath and (.line | test("^\\s*$") | not))
      | "rows family `\($meta.fields.rows)` line \(.n)" as $where
      | (.line | try fromjson catch null) as $row
-     | if $row | type == "object" then $row | row_step($where; $meta.fields.rows; $groups)
+     | if $row | type == "object" then $row | row_step($where; $meta.fields.rows; $groups) | if .errors == [] then .needs = ((.needs + $needs) | unique) else . end
        else {errors: ["\($where): not a JSON object"]} end);
 
 def member($where):
@@ -215,6 +223,7 @@ def catalog($dump; $summary; $rows):
   | [$valid[] | "step `\(.id)`" as $what
      | (if .id | test("^[a-z0-9][a-z0-9._-]*$") then empty
         else "\($what): ids take lowercase letters, digits, `.`, `_` and `-`" end),
+       (.needs | need_errors($what)),
        (.host[] | select(IN(gates[]) | not) | "\($what): unknown host gate `\(.)`"),
        (.probe[] | select(. as $kind | $dump | recipe_at("probe::\($kind)") == null)
         | "\($what): probe `\(.)` has no recipe probe::\(.)"),
@@ -305,6 +314,7 @@ def plan_text($tiers):
       (if .timeout == 0 then "no timeout" else "timeout \(.timeout)s" end),
       (.host - ["any"] | select(. != []) | "host \(join(","))"),
       (.probe | select(. != []) | "probe \(join(","))"),
+      (.needs | select(. != []) | "needs \(join(","))"),
       (.resource | select(. != []) | "resource \(join(","))"),
       (.kind // empty | "kind \(.)"),
       (select(.optional) | "optional"),
@@ -595,32 +605,7 @@ if [ "$mode" = plan ]; then
     exit 0
 fi
 
-dev_check_bin=
-if jq --binary -e "$jq_defs"' any(.steps[]; feature_check)' "$tmp/selection.json" >/dev/null; then
-    # Cargo reports the executable even when a target directory or triple is
-    # configured. A private copy survives steps that relink the shared binary.
-    set -m
-    (cd "$root" && exec cargo build -p acacia-dev-check --bin acacia-dev-check --message-format=json) \
-        >"$tmp/dev-check.jsonl" &
-    prebuild=$!
-    set +m
-    setup_workers="$setup_workers $prebuild "
-    wait "$prebuild" || die "cannot build acacia-dev-check"
-    setup_workers=${setup_workers/ $prebuild / }
-    executable=$(jq --binary -ers '
-        map(select(.reason == "compiler-artifact" and .target.name == "acacia-dev-check"
-          and (.target.kind | index("bin")) != null and .executable != null))
-        | last | .executable | select(type == "string" and length > 0)' "$tmp/dev-check.jsonl") ||
-        die "cannot read the acacia-dev-check executable"
-    case "$host_os" in
-    MINGW* | MSYS* | CYGWIN*)
-        # Cargo reports native Windows paths under Git Bash.
-        executable=$(cygpath -u "$executable") || die "cannot convert the acacia-dev-check executable path"
-        ;;
-    esac
-    dev_check_bin=$tmp/$(basename "$executable")
-    cp "$executable" "$dev_check_bin" || die "cannot copy the acacia-dev-check executable"
-fi
+. "${BASH_SOURCE%/*}/run-steps-environment"
 
 jq --binary -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" --arg dev_check "$dev_check_bin" \
     "$jq_defs"' .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)

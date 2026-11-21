@@ -2,7 +2,7 @@ use acacia_dev_support::{simple_task, trim_separator};
 
 /// The tasks `check` runs. The justfile sends `actions` to acacia-dev-formal,
 /// and tiers, `check tiers` and a bare `check` to the step runner.
-const CHECK_TASKS: &str = "complexity|toolchain";
+const CHECK_TASKS: &str = "complexity|toolchain|environment";
 
 pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     trim_separator(&mut args);
@@ -10,6 +10,7 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     let run: fn(Vec<String>) -> Result<(), String> = match command.as_str() {
         "complexity" => crate::complexity::complexity,
         "toolchain" => crate::toolchain::check,
+        "environment" => crate::toolchain::environment::check,
         _ => {
             return Err(format!(
                 "check requires one of <{CHECK_TASKS}>; received {args:?}"

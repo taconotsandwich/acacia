@@ -1,0 +1,50 @@
+# Builds the shared helper and checks only the selected steps' environment.
+dev_check_bin=
+if [ "$mode" = check ]; then
+    # Cargo reports the executable even when a target directory or triple is
+    # configured. A private copy survives steps that relink the shared binary.
+    set -m
+    (cd "$root" && exec cargo build -p acacia-dev-check --bin acacia-dev-check --message-format=json) \
+        >"$tmp/dev-check.jsonl" &
+    prebuild=$!
+    set +m
+    setup_workers="$setup_workers $prebuild "
+    wait "$prebuild" || die "cannot build acacia-dev-check"
+    setup_workers=${setup_workers/ $prebuild / }
+    executable=$(jq --binary -ers '
+        map(select(.reason == "compiler-artifact" and .target.name == "acacia-dev-check"
+          and (.target.kind | index("bin")) != null and .executable != null))
+        | last | .executable | select(type == "string" and length > 0)' "$tmp/dev-check.jsonl") ||
+        die "cannot read the acacia-dev-check executable"
+    case "$host_os" in
+    MINGW* | MSYS* | CYGWIN*)
+        # Cargo reports native Windows paths under Git Bash.
+        executable=$(cygpath -u "$executable") || die "cannot convert the acacia-dev-check executable path"
+        ;;
+    esac
+    dev_check_bin=$tmp/$(basename "$executable")
+    cp "$executable" "$dev_check_bin" || die "cannot copy the acacia-dev-check executable"
+fi
+
+needs=(check environment)
+while IFS= read -r need; do
+    needs+=("$need")
+done < <(jq --binary -r '[.steps[].needs[]] | unique[]' "$tmp/selection.json")
+set -m
+(cd "$root" && exec "$dev_check_bin" "${needs[@]}") >"$tmp/environment.json" &
+preflight=$!
+set +m
+setup_workers="$setup_workers $preflight "
+status=0
+wait "$preflight" || status=$?
+setup_workers=${setup_workers/ $preflight / }
+if [ "$status" != 0 ]; then
+    jq --binary -r --slurpfile selected "$tmp/selection.json" '
+      .[] | .need as $need
+      | "run-steps: \($need): \(.reason)\n  fix: \(.fix)\n  steps: \([$selected[0].steps[]
+          | select($need == "rustc" or $need == "just" or (.needs | index($need)) != null) | .id] | join(", "))"' \
+      "$tmp/environment.json" >&2
+    exit 1
+fi
+printf '%s\n' 'run-steps: selected steps satisfy environment requirements'
+

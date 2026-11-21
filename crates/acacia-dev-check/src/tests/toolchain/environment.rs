@@ -1,0 +1,47 @@
+use super::*;
+
+#[test]
+fn required_variables_are_nonempty_and_media_paths_exist() {
+    for value in [None, Some(OsString::new())] {
+        assert!(
+            check_env("HOST", false, value)
+                .unwrap_err()
+                .contains("unset or empty")
+        );
+    }
+    assert!(check_env("HOST", false, Some("host".into())).is_ok());
+    let dir = tempfile::tempdir().unwrap();
+    assert!(check_env("MEDIA", true, Some(dir.path().as_os_str().to_owned())).is_ok());
+    assert!(
+        check_env(
+            "MEDIA",
+            true,
+            Some(dir.path().join("missing").into_os_string())
+        )
+        .unwrap_err()
+        .contains("path does not exist")
+    );
+}
+
+#[test]
+fn failed_environment_probes_use_the_toolchain_diagnostics() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let pins = ToolchainPins::load(&root).unwrap();
+    let output = probe(
+        &root,
+        command(root.join("nonexistent-tool"), &["--version"]),
+    );
+    let error = check_dotnet(pins.dotnet, output).unwrap_err();
+    assert!(error.contains("could not run"));
+    assert!(error.contains("global.json"));
+    assert!(fix("dotnet", &pins).contains(&pins.dotnet.to_string()));
+}
+
+#[test]
+fn the_environment_subcommand_rejects_unknown_needs() {
+    assert!(
+        crate::run(vec!["check".into(), "environment".into(), "unknown".into()])
+            .unwrap_err()
+            .contains("unknown need")
+    );
+}

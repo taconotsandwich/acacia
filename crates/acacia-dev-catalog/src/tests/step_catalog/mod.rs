@@ -16,6 +16,7 @@ mod bin_uplift;
 mod browser;
 #[path = "host_labels.rs"]
 mod host_labels;
+mod needs;
 #[path = "resources.rs"]
 mod resources;
 
@@ -109,6 +110,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
         [
             CatalogStep {
                 id: "fixture.consumer".to_owned(),
+                needs: Vec::new(),
                 tiers: owned(&["all", "fast"]),
                 host: "macos-aarch64".to_owned(),
                 probes: owned(&["macos-gui", "gpu-adapter-hardware"]),

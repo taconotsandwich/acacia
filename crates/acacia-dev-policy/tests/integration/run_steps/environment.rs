@@ -1,0 +1,167 @@
+use super::*;
+use std::os::unix::fs::PermissionsExt;
+
+pub(super) fn install_checker(root: &Path) {
+    fs::create_dir(root.join("preflight-bin")).unwrap();
+    let cargo = root.join("preflight-bin/cargo");
+    fs::write(&cargo, r#"#!/bin/sh
+jq -cn --arg executable "$RUN_STEPS_CHECKER" '{reason:"compiler-artifact",target:{name:"acacia-dev-check",kind:["bin"]},executable:$executable}'
+"#).unwrap();
+    fs::set_permissions(cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let checker = root.join("checker");
+    fs::write(&checker, r#"#!/bin/sh
+for need in "$@"; do
+    if [ -n "${RUN_STEPS_UNMET-}" ] && [ "$need" = "$RUN_STEPS_UNMET" ]; then
+        jq -cn --arg need "$need" '[{need:$need,reason:"fixture tool is missing",fix:"install fixture tool"}]'
+        exit 1
+    fi
+done
+printf '[]\n'
+"#).unwrap();
+    fs::set_permissions(checker, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn catalog() -> Catalog {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"[group("environment")]
+[metadata("id=environment.required", "host=any", "timeout=30", "needs=dotnet")]
+required:
+    @touch "$RUN_STEPS_STATE/started"
+
+[group("environment")]
+[metadata("id=environment.plain", "host=any", "timeout=30")]
+plain:
+    @true
+
+[group("environment")]
+[metadata("id=environment.other-host", "host=windows", "timeout=30", "needs=node")]
+other-host:
+    @touch "$RUN_STEPS_STATE/other"
+"#,
+    )
+    .unwrap();
+    catalog
+}
+
+#[test]
+fn an_unmet_selected_need_stops_before_any_step_and_names_the_fix_and_step() {
+    let catalog = catalog();
+    let output = catalog
+        .command(&["check", "environment", "--keep-going"])
+        .env("RUN_STEPS_UNMET", "dotnet")
+        .output()
+        .unwrap();
+    assert_exit(&output, 1);
+    for expected in [
+        "dotnet",
+        "fixture tool is missing",
+        "install fixture tool",
+        "environment.required",
+    ] {
+        assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+    }
+    assert!(ran(&output).is_empty());
+    assert!(catalog.state("started").is_none());
+}
+
+#[test]
+fn unselected_and_other_host_needs_do_not_block_the_run() {
+    let catalog = catalog();
+    for (args, unmet) in [
+        (vec!["check", "environment", "--only", "plain"], "dotnet"),
+        (vec!["check", "environment"], "node"),
+    ] {
+        let output = catalog
+            .command(&args)
+            .env("RUN_STEPS_UNMET", unmet)
+            .output()
+            .unwrap();
+        assert_exit(&output, 0);
+        assert!(ran(&output).contains(&"environment.plain".to_owned()));
+        assert!(catalog.state("other").is_none());
+    }
+}
+
+#[test]
+fn met_needs_allow_the_selected_steps_to_run() {
+    let catalog = catalog();
+    let output = catalog.run(&["check", "environment"]);
+    assert_exit(&output, 0);
+    assert!(stdout(&output).contains("satisfy environment requirements"));
+    assert!(catalog.state("started").is_some());
+}
+
+#[test]
+fn rows_inherit_their_recipes_needs_before_environment_admission() {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"[group("environment")]
+[metadata("rows=fixture", "needs=dotnet")]
+rows:
+    @cat rows.jsonl
+"#,
+    )
+    .unwrap();
+    fs::write(
+        catalog.root().join("rows.jsonl"),
+        json!({
+            "id": "environment.row", "command": ["touch", catalog.root().join("state/started")],
+            "timeout": 30, "tiers": ["environment"], "host": ["any"], "needs": ["node"]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let output = catalog.run(&["plan", "environment", "--json"]);
+    assert_exit(&output, 0);
+    let plan: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(plan["steps"][0]["needs"], json!(["dotnet", "node"]));
+    for need in ["dotnet", "node"] {
+        let output = catalog
+            .command(&["check", "environment"])
+            .env("RUN_STEPS_UNMET", need)
+            .output()
+            .unwrap();
+        assert_exit(&output, 1);
+        assert!(stderr(&output).contains("environment.row"));
+        assert!(catalog.state("started").is_none());
+    }
+}
+
+#[test]
+fn invalid_row_and_family_needs_are_catalog_errors() {
+    for (family, needs, expected) in [
+        ("", json!("dotnet"), "needs must be an array of strings"),
+        ("", json!(["unknown"]), "unknown need `unknown`"),
+        (
+            "",
+            json!(["dotnet", "dotnet"]),
+            "need `dotnet` is named twice",
+        ),
+        (", \"needs=unknown\"", json!([]), "unknown need `unknown`"),
+        (
+            ", \"needs=dotnet,dotnet\"",
+            json!([]),
+            "need `dotnet` is named twice",
+        ),
+    ] {
+        let catalog = Catalog::new();
+        fs::write(catalog.root().join("justfile"), format!(
+            "[group(\"environment\")]\n[metadata(\"rows=fixture\"{family})]\nrows:\n    @cat rows.jsonl\n"
+        )).unwrap();
+        fs::write(
+            catalog.root().join("rows.jsonl"),
+            json!({
+                "id": "environment.row", "command": ["true"], "timeout": 30,
+                "tiers": ["environment"], "host": ["any"], "needs": needs
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let output = catalog.run(&["plan", "environment"]);
+        assert_exit(&output, 2);
+        assert!(stderr(&output).contains(expected), "{}", stderr(&output));
+    }
+}

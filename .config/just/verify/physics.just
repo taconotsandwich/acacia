@@ -6,7 +6,7 @@ physics-3d-api:
 
 # physics 3D FFI domain tests
 [group("physics"), group("host")]
-[metadata("id=physics.3d-ffi", "timeout=240", "host=per-host", "kind=nextest")]
+[metadata("id=physics.3d-ffi", "timeout=240", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 physics-3d-ffi:
@@ -20,7 +20,7 @@ physics-2d-api:
 
 # physics 2D FFI domain tests
 [group("physics"), group("host")]
-[metadata("id=physics.2d-ffi", "timeout=240", "host=per-host", "kind=nextest")]
+[metadata("id=physics.2d-ffi", "timeout=240", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 physics-2d-ffi:

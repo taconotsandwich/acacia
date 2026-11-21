@@ -61,7 +61,7 @@ fn check_names_its_tasks_when_given_none_of_them() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{arguments:?} succeeded");
         assert!(
-            stderr.contains("check requires one of <complexity|toolchain>"),
+            stderr.contains("check requires one of <complexity|toolchain|environment>"),
             "{arguments:?}: {stderr}"
         );
     }

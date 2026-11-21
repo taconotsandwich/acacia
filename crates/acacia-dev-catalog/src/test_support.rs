@@ -82,6 +82,7 @@ pub fn gated_module(name: &str, predicate: FeaturePredicate) -> GatedModule {
 /// producers.
 pub fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> CatalogStep {
     CatalogStep {
+        needs: Vec::new(),
         id: id.to_owned(),
         tiers: Vec::new(),
         host: "any".to_owned(),

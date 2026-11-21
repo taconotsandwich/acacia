@@ -147,6 +147,7 @@ jq -cn --arg executable "$DEV_CHECK_ARTIFACT" '{reason:"compiler-artifact",targe
     executable(
         &artifact,
         r#"#!/bin/sh
+if [ "$1" = check ]; then printf '[]\n'; exit; fi
 printf '%s\n' "$0" >> "$RUN_STEPS_STATE/bin-paths"
 printf '%s\n' "$CARGO_MAKEFLAGS" >> "$RUN_STEPS_STATE/step-flags"
 printf '%s\n' "$@" >> "$RUN_STEPS_STATE/args"
@@ -228,12 +229,8 @@ fn feature_rows_reuse_one_private_binary_and_the_run_s_jobserver() {
 }
 
 #[test]
-fn plan_tiers_and_checks_without_selected_feature_rows_do_not_prebuild() {
-    for args in [
-        &["plan", "setup", "--json"][..],
-        &["tiers"],
-        &["check", "setup", "--only", "replace"],
-    ] {
+fn only_plan_and_tiers_do_not_prebuild() {
+    for args in [&["plan", "setup", "--json"][..], &["tiers"]] {
         let catalog = feature_catalog();
         let output = feature_command(&catalog, args)
             .env("CARGO_MAKEFLAGS", "inherited")

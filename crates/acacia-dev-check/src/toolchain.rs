@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
 
+pub(crate) mod environment;
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Version {
     major: u32,

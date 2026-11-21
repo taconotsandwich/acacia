@@ -6,7 +6,7 @@ viewport-canvas-pointer-mapping:
 
 # editor shell viewport reload model
 [group("viewport"), group("dev-only-host")]
-[metadata("id=viewport.reload-model", "timeout=600", "host=dev-only-host", "kind=nextest")]
+[metadata("id=viewport.reload-model", "timeout=600", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-reload-model:
@@ -14,7 +14,7 @@ viewport-reload-model:
 
 # editor shell viewport command surface
 [group("viewport"), group("dev-only-host")]
-[metadata("id=viewport.command-surface", "timeout=1680", "host=dev-only-host", "kind=nextest")]
+[metadata("id=viewport.command-surface", "timeout=1680", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 viewport-command-surface:

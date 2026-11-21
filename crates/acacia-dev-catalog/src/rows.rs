@@ -159,6 +159,39 @@ impl Host {
 }
 
 impl Row {
+    pub fn needs(&self) -> Vec<&'static str> {
+        match &self.kind {
+            RowKind::FeatureCheck { .. } => Vec::new(),
+            RowKind::Libtest(libtest) => {
+                let mut needs = Vec::new();
+                if libtest.capability == Capability::DotnetToolchain {
+                    needs.push("dotnet");
+                }
+                if libtest.suites.iter().any(|suite| {
+                    matches!(
+                        suite.package,
+                        "acacia-browser-test-support" | "acacia-video-fixtures"
+                    )
+                }) {
+                    needs.push("chrome-for-testing");
+                }
+                if matches!(
+                    self.id,
+                    "breadth.acacia-build" | "breadth.acacia-bindgen" | "breadth.acacia-audio"
+                ) {
+                    needs.push("node");
+                }
+                if matches!(
+                    self.id,
+                    "breadth.acacia-import" | "breadth.acacia-editor-host"
+                ) {
+                    needs.push("dotnet");
+                }
+                needs
+            }
+        }
+    }
+
     pub fn command(&self) -> Vec<&'static str> {
         let mut command = vec!["cargo"];
         if matches!(self.kind, RowKind::FeatureCheck { .. }) {
@@ -245,6 +278,7 @@ struct RowLine<'a> {
     unset: &'a [&'static str],
     host: Vec<&'a str>,
     probe: Vec<&'a str>,
+    needs: Vec<&'a str>,
     resource: Vec<&'static str>,
     kind: Option<&'a str>,
     optional: bool,
@@ -286,6 +320,7 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
         unset: row.unset(),
         host: vec![row.host.name()],
         probe: row.probe().into_iter().collect(),
+        needs: row.needs(),
         resource: row.resources(),
         kind: row.runner_kind(),
         // Only target-device steps are optional, and no generated row needs one.

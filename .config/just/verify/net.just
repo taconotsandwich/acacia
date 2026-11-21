@@ -162,7 +162,7 @@ net-managed-native-ffi:
 
 # C# networking APIs and native listeners
 [group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.managed-api", "timeout=600", "host=per-host", "kind=dotnet", "resource=dotnet-output")]
+[metadata("id=net.managed-api", "timeout=600", "host=per-host", "kind=dotnet", "resource=dotnet-output", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-network-ffi")]
@@ -175,7 +175,7 @@ net-managed-api: net-managed-native-ffi
 
 # C# Engine browser network contract tests
 [group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.managed-browser", "timeout=300", "host=per-host", "kind=dotnet", "resource=dotnet-output")]
+[metadata("id=net.managed-browser", "timeout=300", "host=per-host", "kind=dotnet", "resource=dotnet-output", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("AcaciaWorkspaceTargetDir", justfile_directory() / "target/acacia-dev/managed-network-ffi")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
@@ -187,25 +187,25 @@ net-managed-browser: net-managed-native-ffi
 
 # compiled C# node asset spawn and rollback
 [group("network-integration"), group("host")]
-[metadata("id=net.clr-node-spawn", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-node-spawn", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-node-spawn:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle serialized_asset_ref_nodeasset_loads_and_instantiates -- --exact
 
 # compiled C# reparent under a node spawned in the same callback
 [group("network-integration"), group("host")]
-[metadata("id=net.clr-node-reparent", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-node-reparent", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-node-reparent:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing -- --exact
 
 # compiled C# clone under a node spawned in the same callback
 [group("network-integration"), group("host")]
-[metadata("id=net.clr-node-clone", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-node-clone", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-node-clone:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone -- --exact
 
 # compiled C# asset replication and hydrated Awake state
 [group("network-integration"), group("host")]
-[metadata("id=net.clr-asset-replication", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.clr-asset-replication", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-asset-replication:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-networking,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle network::compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
 
@@ -295,19 +295,19 @@ net-image-publish:
 
 # Rust, CoreCLR, and mixed images with WebAssembly gameplay
 [group("net")]
-[metadata("id=net.server-images", "timeout=0", "host=net", "probe=oci-engine,chrome-for-testing", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
+[metadata("id=net.server-images", "timeout=0", "host=net", "probe=oci-engine,chrome-for-testing", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images", "needs=chrome-for-testing,dotnet")]
 net-server-images:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::server_images -- --ignored --exact --nocapture
 
 # packaged server Kubernetes lifecycle
 [group("net")]
-[metadata("id=net.kubernetes", "timeout=0", "host=net", "probe=oci-engine,kind,kubectl", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
+[metadata("id=net.kubernetes", "timeout=0", "host=net", "probe=oci-engine,kind,kubectl", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images", "needs=dotnet")]
 net-kubernetes:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test integration server_images::server_kubernetes -- --ignored --exact --nocapture
 
 # network impairment conformance
 [group("network-extended"), group("linux")]
-[metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation,gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest")]
+[metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation,gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -322,6 +322,6 @@ net-native-script-field-codec:
 
 # A 2D node keeps its world pose when reparented under a general node.
 [group("network-integration"), group("network-fast"), group("host")]
-[metadata("id=net.managed-reparent-2d", "timeout=600", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=net.managed-reparent-2d", "timeout=600", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-managed-reparent-2d:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-core,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle reparent_2d_under_a_general_node_keeps_the_world_pose -- --exact

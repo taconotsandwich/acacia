@@ -93,7 +93,7 @@ behavior-scheduling-native-abi:
 
 # Behavior scheduling through the script lifecycle
 [group("behavior"), group("host")]
-[metadata("id=behavior.scheduling.script-lifecycle", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=behavior.scheduling.script-lifecycle", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 behavior-scheduling-script-lifecycle:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::agent_brain_owns_its_clock_and_feedback_through_the_script_lifecycle -- --exact --test-threads=1
 
@@ -129,19 +129,19 @@ behavior-identity-invalidated-handle:
 
 # Behavior native and managed: matching results
 [group("behavior"), group("host")]
-[metadata("id=behavior.native-managed.matching-results", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=behavior.native-managed.matching-results", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 behavior-native-managed-matching-results:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::behavior_regions::agent_brain_matches_a_natively_driven_execution -- --exact --test-threads=1
 
 # Behavior native and managed: failing callbacks and lost owners
 [group("behavior"), group("host")]
-[metadata("id=behavior.native-managed.failing-callbacks", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=behavior.native-managed.failing-callbacks", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 behavior-native-managed-failing-callbacks:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::agent_brain_follows_the_execution_contract_through_the_script_lifecycle -- --exact --test-threads=1
 
 # Behavior native and managed: parallel regions
 [group("behavior"), group("host")]
-[metadata("id=behavior.native-managed.parallel-regions", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=behavior.native-managed.parallel-regions", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 behavior-native-managed-parallel-regions:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::behavior_regions::agent_brain_runs_gameplay_and_body_regions_in_parallel -- --exact --test-threads=1
 
@@ -165,6 +165,6 @@ behavior-native-managed-task-exit:
 
 # Behavior authored in the editor runs in a brain
 [group("behavior"), group("host")]
-[metadata("id=behavior.editor.authored-graph-runs", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output")]
+[metadata("id=behavior.editor.authored-graph-runs", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 behavior-editor-authored-graph-runs:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::behavior_authored::agent_brain_runs_a_graph_authored_from_the_editor_schema -- --exact --test-threads=1

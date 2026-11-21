@@ -3,3 +3,6 @@
 mod command_help;
 #[cfg(unix)]
 mod mutants;
+
+#[cfg(unix)]
+mod environment;

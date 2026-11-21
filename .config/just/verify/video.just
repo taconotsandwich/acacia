@@ -14,7 +14,7 @@ video-playback-core: video-fixture-generator
 
 # video decode backend conformance
 [group("any")]
-[metadata("id=video.decode-conformance", "timeout=900", "host=any", "kind=nextest")]
+[metadata("id=video.decode-conformance", "timeout=900", "host=any", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-decode-conformance:
@@ -34,7 +34,7 @@ video-videotoolbox-registry:
 
 # video importer tests
 [group("host")]
-[metadata("id=video.importer", "timeout=900", "host=per-host", "kind=nextest")]
+[metadata("id=video.importer", "timeout=900", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:
