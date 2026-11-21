@@ -44,17 +44,27 @@ pub fn feature_row(package: &str, check: Check) -> Row {
         Target::Bare => (Host::NoStd, &["no-std"]),
         Target::Windows => (Host::Windows, &["windows"]),
     };
+    let timeout = timeout(package, check.target);
     Row {
         id,
         name,
         args: check.args.into_iter().map(leak).collect(),
-        timeout: 1_200,
+        timeout,
         host,
         tiers,
         env: Vec::new(),
         workspace_env: Vec::new(),
         waits: &[],
         kind: RowKind::FeatureCheck,
+    }
+}
+
+/// Cold Windows GNU builds outlast the default: acacia-audio's row took
+/// 1,971 seconds and acacia-script-cs's 1,202, against 151 and 250 warm.
+fn timeout(package: &str, target: Target) -> u64 {
+    match (package, target) {
+        ("acacia-audio" | "acacia-script-cs", Target::Windows) => 2_400,
+        _ => 1_200,
     }
 }
 

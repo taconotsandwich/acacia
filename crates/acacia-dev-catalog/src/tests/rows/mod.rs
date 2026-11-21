@@ -93,6 +93,24 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
 }
 
 #[test]
+fn cold_windows_rows_get_a_longer_limit() {
+    let timeout = |package: &str, target: Target| {
+        feature_row(
+            package,
+            Check {
+                target,
+                args: Vec::new(),
+                mode: "each",
+            },
+        )
+        .timeout
+    };
+    assert_eq!(timeout("acacia-audio", Target::Windows), 2_400);
+    assert_eq!(timeout("acacia-script-cs", Target::Windows), 2_400);
+    assert_eq!(timeout("acacia-audio", Target::Linux), 1_200);
+}
+
+#[test]
 fn editor_packages_have_only_the_two_supported_native_host_checks() {
     let features = std::collections::BTreeMap::new();
     let package = Package {
