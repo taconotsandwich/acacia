@@ -173,7 +173,7 @@ fn workspace_manifest_changes_invalidate_the_plugin_artifact() {
     let workspace_manifest = project.join("Cargo.toml");
     write_at(
         &workspace_manifest,
-        "members = [\"plugins/sample\"]\nresolver = \"2\"\n",
+        "[workspace]\nmembers = [\"plugins/sample\"]\nresolver = \"2\"\n",
         epoch(10),
     );
     resolve_native_plugins(
