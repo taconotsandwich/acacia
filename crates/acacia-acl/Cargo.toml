@@ -17,3 +17,6 @@ cc = "=1.11.0"
 
 [dev-dependencies]
 proptest = { workspace = true }
+
+[lints]
+workspace = true
