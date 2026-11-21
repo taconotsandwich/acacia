@@ -46,12 +46,12 @@
 #    "exclusive", "after": [ids]}
 # A public recipe with [metadata("groups=<source>")] and no tier prints the
 # build groups of steps as JSON lines:
-#   {"id", "group", "list": [...] or null, "folder": "<absolute path>" or null}
+#   {"id", "group", "list": [...] or null, "folders": ["<absolute path>", ...]}
 # Steps of one build group build the same test executables; `list`, run in
 # the justfile's folder, lists those the step builds as cargo's JSON messages
-# and runs none. Steps with one `folder` build in that folder, which no other
-# step reads or writes. A chosen step brings the other chosen steps of its
-# group and folder right after it, each after its own producers.
+# and runs none. Each folder lists every step that reads or writes it. A
+# chosen step brings the other chosen steps of its group and folders right
+# after it, each after its own producers.
 #
 # Each step runs in a process group of its own with ACACIA_VERIFY_PROCESS_TOKEN
 # set, exits 0 to pass and 77 when it cannot run here, and is stopped at its
@@ -69,7 +69,7 @@ def kinds: ["libtest", "nextest", "dotnet"];
 def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",
   "exclusive", "after"];
-def member_keys: ["id", "group", "list", "folder"];
+def member_keys: ["id", "group", "list", "folders"];
 def text_list: type == "array" and all(.[]; type == "string");
 def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
 def absolute_path: startswith("/") or test("^[A-Za-z]:/");
@@ -161,7 +161,7 @@ def family_steps($rows):
 
 def member($where):
   {member: {id, group: (.group // null), list: (.list // null),
-    folder: (.folder // null | if type == "string" then gsub("\\\\"; "/") else . end)},
+    folders: (.folders // [] | if text_list then map(gsub("\\\\"; "/")) | unique else . end)},
    errors: [
      ((keys - member_keys)[] | "\($where): unknown key `\(.)`"),
      (if .id | type == "string" then empty else "\($where): id must be a string" end),
@@ -170,9 +170,9 @@ def member($where):
      (if .list == null or ((.list | text_list) and (.list | length) > 0) then empty
       else "\($where): list must be a non-empty array of strings" end),
      (if .list == null or .group != null then empty else "\($where): a list lists a group's executables" end),
-     (if .folder == null or (.folder | type == "string" and (gsub("\\\\"; "/") | absolute_path)) then empty
-      else "\($where): folder must be an absolute path" end),
-     (if .group != null or .folder != null then empty else "\($where): names no group or folder" end)
+     (if .folders == null or (.folders | text_list and all(.[]; gsub("\\\\"; "/") | absolute_path)) then empty
+      else "\($where): folders must be an array of absolute paths" end),
+     (if .group != null or (.folders // []) != [] then empty else "\($where): names no group or folder" end)
    ]};
 
 def members($rows):
@@ -208,7 +208,7 @@ def catalog($dump; $summary; $rows):
   | [$all[] | select(.errors == [])] as $valid
   | ($valid | map({key: .id, value: true}) | from_entries) as $known
   | [$entries[] | select(has("member") and .errors == []) | .member] as $members
-  | ($members | map({key: .id, value: {group, list, folder}}) | from_entries) as $groups
+  | ($members | map({key: .id, value: {group, list, folders}}) | from_entries) as $groups
   | [$valid[] | "step `\(.id)`" as $what
      | (if .id | test("^[a-z0-9][a-z0-9._-]*$") then empty
         else "\($what): ids take lowercase letters, digits, `.`, `_` and `-`" end),
@@ -232,10 +232,10 @@ def catalog($dump; $summary; $rows):
       (if $cycle == [] then empty else "steps wait for each other in a cycle: \($cycle | join(", "))" end),
       ($members[] | select($known[.id] | not) | "build groups name unknown step `\(.id)`"),
       ($members | group_by(.id)[] | select(length > 1) | "step `\(.[0].id)` has \(length) build group lines")],
-     steps: [$all[] | del(.errors) | . + ($groups[.id] // {group: null, list: null, folder: null})]};
+     steps: [$all[] | del(.errors) | . + ($groups[.id] // {group: null, list: null, folders: []})]};
 
 # The groups a step belongs to: its build group, then its build folder's.
-def units: .group // empty, (.folder // empty | "folder \(.)");
+def units: .group // empty, (.folders[] | "folder \(.)");
 
 # Producers first, each step once, otherwise in catalog order. A chosen step
 # brings the other chosen steps of its build group and build folder right
@@ -308,7 +308,7 @@ def plan_text($tiers):
       (select(.exclusive) | "exclusive"),
       (.after | select(. != []) | "after \(join(","))"),
       (.group // empty | "build group \(.)"),
-      (.folder // empty | "build folder \(.)")
+      (.folders[] | "build folder \(.)")
     ] | join("; ")))"),
   (.left_out | select(. != []) | "left out for other hosts: \(length) step\(if length == 1 then "" else "s" end)"),
   (.left_out[] | "\(.id)  (\([

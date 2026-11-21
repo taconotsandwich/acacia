@@ -93,7 +93,7 @@ grouping:
     @echo '{"id": "late", "group": "g", "list": []}'
     @echo '{"id": "row", "group": "", "size": 1}'
     @echo 'oops'
-    @echo '{"id": "untimed", "list": ["true"], "folder": "target/relative"}'
+    @echo '{"id": "untimed", "list": ["true"], "folders": ["target/relative"]}'
     @echo '{"id": "lonely"}'
     @echo '{"id": "ghost", "group": "g"}'
     @echo '{"id": "producer", "group": "g", "list": ["true"]}'
@@ -122,7 +122,7 @@ grouping:
          run-steps: groups recipe `grouping` line 2: group must be a non-empty string\n\
          run-steps: groups recipe `grouping` line 3: not a JSON object\n\
          run-steps: groups recipe `grouping` line 4: a list lists a group's executables\n\
-         run-steps: groups recipe `grouping` line 4: folder must be an absolute path\n\
+         run-steps: groups recipe `grouping` line 4: folders must be an array of absolute paths\n\
          run-steps: groups recipe `grouping` line 5: names no group or folder\n\
          run-steps: step `shared`: unknown host gate `moon`\n\
          run-steps: step `shared`: resource `Lane` takes lowercase letters, digits and `-`\n\

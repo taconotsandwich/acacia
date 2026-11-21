@@ -34,9 +34,9 @@ pub struct StepGroup {
     /// cargo's JSON messages, and runs none of them; `None` for a step that
     /// runs only doctests, which leave no executable.
     pub list: Option<Vec<String>>,
-    /// The folder it builds in, which only steps with the same folder read
-    /// or write, as an absolute path.
-    pub folder: Option<String>,
+    /// The folders it reads or writes, each as an absolute path. Every user
+    /// of a folder belongs to that folder's group.
+    pub folders: Vec<String>,
 }
 
 /// Where a build leaves its test executables: two builds alike in all of it
@@ -147,17 +147,19 @@ pub fn build_groups(
             let build = builds
                 .remove(step.id.as_str())
                 .filter(|build| !shared.contains(&build.place));
-            let folder = folders
+            let folders = folders
                 .get(step.id.as_str())
-                .map(|folder| root.join(folder).display().to_string());
-            (build.is_some() || folder.is_some()).then(|| {
+                .map(|folder| root.join(folder).display().to_string())
+                .into_iter()
+                .collect::<Vec<_>>();
+            (build.is_some() || !folders.is_empty()).then(|| {
                 let (group, list) =
                     build.map_or((None, None), |build| (Some(build.key), build.list));
                 StepGroup {
                     id: step.id.clone(),
                     group,
                     list,
-                    folder,
+                    folders,
                 }
             })
         })

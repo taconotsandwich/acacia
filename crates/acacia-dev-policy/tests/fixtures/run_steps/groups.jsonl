@@ -2,8 +2,8 @@
 {"id": "groups.b-first", "group": "B"}
 {"id": "groups.a-second", "group": "A"}
 {"id": "groups.b-second", "group": "B"}
-{"id": "free.first", "group": "F", "list": ["sh", "list.sh", "first"], "folder": "STATE/target/folder"}
-{"id": "free.second", "group": "F", "list": ["sh", "list.sh", "second"], "folder": "STATE/target/folder"}
-{"id": "free.stale", "group": "G", "list": ["sh", "list.sh", "stale", "compiling"], "folder": "STATE/target/folder"}
+{"id": "free.first", "group": "F", "list": ["sh", "list.sh", "first"], "folders": ["STATE/target/folder"]}
+{"id": "free.second", "group": "F", "list": ["sh", "list.sh", "second"], "folders": ["STATE/target/folder"]}
+{"id": "free.stale", "group": "G", "list": ["sh", "list.sh", "stale", "compiling"], "folders": ["STATE/target/folder"]}
 {"id": "free.absent", "group": "G", "list": ["sh", "list.sh", "absent"]}
 {"id": "free.hang", "group": "H", "list": ["sh", "list.sh", "hang", "waits"]}

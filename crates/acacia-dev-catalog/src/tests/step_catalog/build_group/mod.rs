@@ -340,13 +340,13 @@ fn a_step_lists_what_it_builds_under_the_variables_that_bear_on_it() {
                     "--no-run",
                     "--message-format=json-render-diagnostics",
                 ])),
-                folder: None,
+                folders: vec![],
             },
             StepGroup {
                 id: "doc".to_owned(),
                 group: group("other[]"),
                 list: None,
-                folder: None,
+                folders: vec![],
             },
         ]
     );
@@ -415,9 +415,9 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
     ];
     let folders = build_groups(Path::new(ROOT), &inventory(), &steps, &|_| None)
         .into_iter()
-        .map(|group| (group.id, group.folder))
+        .map(|group| (group.id, group.folders))
         .collect::<Vec<_>>();
-    let folder = |path: &str| Some(format!("{ROOT}/target/acacia-dev/{path}"));
+    let folder = |path: &str| vec![format!("{ROOT}/target/acacia-dev/{path}")];
     assert_eq!(
         folders,
         [
@@ -429,9 +429,9 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
             ),
             ("tools".to_owned(), folder("tools")),
             ("tools-too".to_owned(), folder("tools")),
-            ("shared".to_owned(), None),
-            ("reader".to_owned(), None),
-            ("elsewhere".to_owned(), None),
+            ("shared".to_owned(), vec![]),
+            ("reader".to_owned(), vec![]),
+            ("elsewhere".to_owned(), vec![]),
         ]
     );
 }
@@ -445,7 +445,7 @@ fn no_code_reads_a_folder_the_catalog_frees() {
     let inventory = CargoInventory::workspace(&root).unwrap();
     let folders = build_groups(&root, &inventory, &steps, &|_| None)
         .into_iter()
-        .filter_map(|group| group.folder)
+        .flat_map(|group| group.folders)
         .map(|folder| {
             Path::new(&folder)
                 .strip_prefix(&root)

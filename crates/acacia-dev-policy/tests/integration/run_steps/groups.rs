@@ -40,10 +40,14 @@ fn a_build_group_runs_side_by_side_after_its_producers() {
     assert_eq!(plan["steps"][0]["group"], "F");
     assert_eq!(plan["steps"][0]["list"], json!(["sh", "list.sh", "first"]));
     let folder = catalog.dir.path().join("state/target/folder");
-    assert_eq!(plan["steps"][0]["folder"], folder.to_str().unwrap());
+    assert_eq!(
+        plan["steps"][0]["folders"],
+        json!([folder.to_str().unwrap()])
+    );
     let alone = catalog.run(&["plan", "groups", "--only", "alone", "--json"]);
     let plan: Value = serde_json::from_slice(&alone.stdout).unwrap();
-    for field in ["group", "list", "folder"] {
+    assert_eq!(plan["steps"][0]["folders"], json!([]));
+    for field in ["group", "list"] {
         assert_eq!(plan["steps"][0][field], Value::Null, "{field}");
     }
 }
@@ -181,5 +185,61 @@ fn a_check_frees_test_artifacts_reported_with_windows_separators() {
     }
     for kept in ["deps/libshared.rlib", "deps/first-late", "first"] {
         assert!(debug.join(kept).exists(), "{kept} is gone");
+    }
+}
+
+#[test]
+fn folder_groups_wait_for_their_last_consumer_across_tiers() {
+    let catalog = Catalog::new();
+    let source = r#"
+[metadata("groups=folders")]
+folders:
+    @echo '{"id":"made","folders":["__STATE__/target/a","__STATE__/target/b"]}'
+    @echo '{"id":"early","folders":["__STATE__/target/a"]}'
+    @echo '{"id":"late","folders":["__STATE__/target/a","__STATE__/target/b"]}'
+
+[group("first")]
+[metadata("id=made", "timeout=30", "host=any", "resource=lane")]
+made:
+    @mkdir -p "$RUN_STEPS_STATE/target/a" "$RUN_STEPS_STATE/target/b"
+    @touch "$RUN_STEPS_STATE/target/a/bin" "$RUN_STEPS_STATE/target/b/bin"
+
+[group("first")]
+[metadata("id=early", "timeout=30", "host=any", "resource=lane")]
+early: made
+    @test -f "$RUN_STEPS_STATE/target/a/bin"
+
+[group("second")]
+[metadata("id=gone", "timeout=30", "host=any", "resource=lane")]
+gone: late
+    @test ! -e "$RUN_STEPS_STATE/target/a"
+    @test ! -e "$RUN_STEPS_STATE/target/b"
+
+[group("second")]
+[metadata("id=late", "timeout=30", "host=any", "resource=lane")]
+late: made
+    @test -f "$RUN_STEPS_STATE/target/a/bin"
+    @test -f "$RUN_STEPS_STATE/target/b/bin"
+"#;
+    fs::write(
+        catalog.root().join("justfile"),
+        source.replace("__STATE__", catalog.root().join("state").to_str().unwrap()),
+    )
+    .unwrap();
+    let output = catalog.run(&["check", "first", "second"]);
+    assert_exit(&output, 0);
+    assert_eq!(ran(&output), ["made", "early", "late", "gone"]);
+    let text = stdout(&output);
+    let late = text.find("passed      late ").unwrap();
+    for folder in ["a", "b"] {
+        let path = catalog.root().join("state/target").join(folder);
+        let freed = text
+            .find(&format!(
+                "run-steps: freed build folder {},",
+                path.display()
+            ))
+            .unwrap_or_else(|| panic!("{text}"));
+        assert!(late < freed, "{text}");
+        assert!(!path.exists(), "{} is left", path.display());
     }
 }

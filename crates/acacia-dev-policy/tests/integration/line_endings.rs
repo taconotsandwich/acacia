@@ -79,7 +79,7 @@ fn runner_accepts_absolute_windows_build_folders() {
         "C:relative",
         "relative/build",
     ] {
-        let row = serde_json::json!({"id":"fixture.pass", "folder":folder}).to_string();
+        let row = serde_json::json!({"id":"fixture.pass", "folders":[folder]}).to_string();
         fs::write(temp.path().join("groups.jsonl"), format!("{row}\n")).unwrap();
         fs::write(
             &justfile,
@@ -100,7 +100,8 @@ groups:
         if folder.contains("relative") {
             assert_eq!(output.status.code(), Some(2));
             assert!(
-                String::from_utf8_lossy(&output.stderr).contains("folder must be an absolute path")
+                String::from_utf8_lossy(&output.stderr)
+                    .contains("folders must be an array of absolute paths")
             );
         } else {
             assert!(
@@ -109,7 +110,7 @@ groups:
                 String::from_utf8_lossy(&output.stderr)
             );
             let plan: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            assert_eq!(plan["steps"][0]["folder"], folder.replace('\\', "/"));
+            assert_eq!(plan["steps"][0]["folders"][0], folder.replace('\\', "/"));
         }
     }
 }
