@@ -19,6 +19,8 @@ use super::{
 };
 use crate::test_support::fixture_worker_path;
 
+mod startup;
+
 #[test]
 fn worker_authenticates_as_a_distinct_process_and_shuts_down() {
     let initialization = initialization();

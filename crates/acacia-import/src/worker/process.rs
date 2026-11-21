@@ -33,6 +33,7 @@ use protocol::{DriverCommand, InvocationEvent, cancel_protocol, run_driver};
 
 type SharedProcess = Arc<Mutex<ProcessState>>;
 type SharedStdin = Arc<Mutex<ChildStdin>>;
+type SpawnedWorker = (SharedProcess, ChildStdin, ChildStdout, u32);
 
 #[derive(Clone)]
 pub(super) struct WorkerLaunchIdentity {
@@ -73,6 +74,7 @@ impl WorkerProcess {
             expected,
             retirement.clone(),
             control,
+            spawn_contained,
         );
         if result.is_err() {
             retirement.complete_if_owned();
@@ -87,9 +89,9 @@ impl WorkerProcess {
         expected: Option<&WorkerLaunchIdentity>,
         retirement: ProcessRetirement,
         control: &ImportPreparationControl,
+        spawn: impl FnOnce(&Path) -> Result<SpawnedWorker, WorkerStartupError>,
     ) -> Result<(Self, ImporterCatalog, WorkerLaunchIdentity), WorkerStartupError> {
         control.check()?;
-        let deadline = control.deadline_for(timeout);
         let requested_executable = executable.to_path_buf();
         let executable =
             validate_worker_executable(requested_executable.clone()).map_err(|error| {
@@ -118,7 +120,11 @@ impl WorkerProcess {
             sha256,
         };
         let token = random_session_token();
-        let (process, stdin, stdout, process_id) = spawn_contained(&executable)?;
+        let (process, stdin, stdout, process_id) = spawn(&executable)?;
+        // A newly linked Windows executable can take time to launch before
+        // its suspended root resumes. Give the running worker its readiness
+        // budget; the caller's absolute deadline still covers preparation.
+        let deadline = control.deadline_for(timeout);
         let stdin = Arc::new(Mutex::new(stdin));
         let reaper = start_reaper(Arc::clone(&process)).map_err(|source| {
             terminate_shared_process(&process);
@@ -382,9 +388,7 @@ struct ReapCommand {
     retirement: ProcessRetirement,
 }
 
-fn spawn_contained(
-    executable: &Path,
-) -> Result<(SharedProcess, ChildStdin, ChildStdout, u32), WorkerStartupError> {
+fn spawn_contained(executable: &Path) -> Result<SpawnedWorker, WorkerStartupError> {
     let mut command = Command::new(executable);
     command
         .stdin(Stdio::piped())
