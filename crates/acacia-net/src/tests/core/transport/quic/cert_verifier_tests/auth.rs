@@ -135,13 +135,12 @@ fn silent_tls_peer_times_out_without_connected_publication() {
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = raw_tls_connection(address, &development.client_trust());
 
-    let timer = acacia_benchmark_support::MeasurementTimer::start();
+    let timer = std::time::Instant::now();
     runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(10), connection.closed())
             .await
             .expect("silent authentication connection did not close");
     });
-    timer.finish("net.quic.silent-peer-timeout");
     assert!(
         !poll_events(&mut server)
             .iter()
@@ -224,9 +223,7 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
 
     let (drop_finished_tx, drop_finished_rx) = mpsc::channel();
     let drop_handle = std::thread::spawn(move || {
-        let timer = acacia_benchmark_support::MeasurementTimer::start();
         drop(server);
-        timer.finish("net.quic.verifier-saturated-drop");
         let _ = drop_finished_tx.send(());
     });
     let finished_before_callback_release = drop_finished_rx

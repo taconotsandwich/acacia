@@ -93,7 +93,6 @@ libc.workspace = true
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
-acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-import = { path = "../acacia-import", features = ["import-worker-fixtures"] }
 # Tests stage UI documents the way a project does: markup compiled to the
 # bytes an import writes.

@@ -79,7 +79,6 @@ dependencies = [
  "acacia-acceptance-native-script-probe",
  "acacia-app",
  "acacia-asset",
- "acacia-benchmark-support",
  "acacia-binary",
  "acacia-build",
  "acacia-core",
@@ -728,7 +727,6 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
- "acacia-benchmark-support",
  "acacia-binary",
  "acacia-bindgen",
  "acacia-cloth",
@@ -1063,7 +1061,6 @@ dependencies = [
 name = "acacia-dev-support"
 version = "0.1.0"
 dependencies = [
- "acacia-benchmark-support",
  "acacia-fs",
  "acacia-process-supervisor",
  "cargo_metadata",
@@ -1127,7 +1124,6 @@ dependencies = [
  "acacia-api-manifest",
  "acacia-app",
  "acacia-asset",
- "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -1895,7 +1891,6 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-behavior",
- "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -2689,7 +2684,6 @@ dependencies = [
 name = "acacia-process-supervisor"
 version = "0.1.0"
 dependencies = [
- "acacia-benchmark-support",
  "acacia-file-lock",
  "rustix 1.1.6",
  "serde",
@@ -3092,7 +3086,6 @@ dependencies = [
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [
- "acacia-benchmark-support",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-paths",

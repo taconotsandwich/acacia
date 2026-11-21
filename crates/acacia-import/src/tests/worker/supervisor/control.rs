@@ -1,6 +1,5 @@
 use super::*;
 use crate::ImportPreparationControl;
-use acacia_benchmark_support::MeasurementTimer;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     os::unix::fs::PermissionsExt,
@@ -39,11 +38,11 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
         let trigger = std::thread::spawn(move || {
             if cancel {
                 wait_for_file(&started);
-                let requested = MeasurementTimer::start();
+                let requested = Instant::now();
                 signal.store(true, Ordering::Release);
                 requested
             } else {
-                MeasurementTimer::since(deadline)
+                deadline
             }
         });
         let control = ImportPreparationControl {
@@ -57,16 +56,9 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             pool_config(1, Duration::from_secs(10), Duration::from_secs(10)),
             control,
         );
-        let completed = MeasurementTimer::checkpoint();
+        let completed = Instant::now();
         let interrupted = trigger.join().unwrap();
-        interrupted.finish_checkpoint(
-            completed,
-            if cancel {
-                "latency.import.startup-cancellation"
-            } else {
-                "latency.import.startup-deadline-cleanup"
-            },
-        );
+        let cleanup_elapsed = completed.saturating_duration_since(interrupted);
         let error = match result {
             Err(WorkerStartupError::Process(error)) => error,
             _ => panic!("startup lost its build cancellation/deadline"),
@@ -80,6 +72,10 @@ fn build_control_interrupts_a_worker_that_never_sends_hello() {
             }
         );
         assert!(error.cleanup_complete, "{error}");
+        assert!(
+            cleanup_elapsed < Duration::from_secs(2),
+            "cleanup took {cleanup_elapsed:?}"
+        );
         wait_for_process_exit(wait_for_pid(&marker));
         wait_for_process_exit(wait_for_pid(&descendant));
     }
@@ -140,15 +136,15 @@ fn importer_requests_share_the_original_build_deadline() {
             .saturating_sub(Duration::from_millis(200)),
     );
     let second = probe_request(directory.path(), "late.supervisor", "block");
-    let timer = MeasurementTimer::start();
+    let started = Instant::now();
     let failure = registry
         .execute(IMPORTER_ID, &second.request, &mut ())
         .unwrap_err();
-    timer.finish("latency.import.shared-build-deadline");
     assert_execution_failure(&failure, ImportFailureKind::TimedOut, &second.request);
     let process = failure.into_process().unwrap();
     assert_eq!(process.kind, ProcessRunErrorKind::Deadline);
     assert!(process.cleanup_complete, "{process}");
+    assert!(started.elapsed() < Duration::from_secs(2));
     wait_for_process_exit(pid);
 }
 

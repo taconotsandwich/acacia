@@ -53,18 +53,14 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
     assert!(edited.contains("name = \"Renamed Card\""));
 
     operation.undo(&service).unwrap();
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains("name = \"Card\"")
-    );
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains("name = \"Card\""));
 
     operation.redo(&service).unwrap();
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains("name = \"Renamed Card\"")
-    );
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains("name = \"Renamed Card\""));
 }
 
 #[test]
@@ -123,11 +119,9 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
         result,
         Err(EditorProjectError::NotEditableNodeAsset(id)) if id == asset_id.to_string()
     ));
-    assert!(
-        std::fs::read_to_string(node_path)
-            .unwrap()
-            .contains("name = \"Card\"")
-    );
+    assert!(std::fs::read_to_string(node_path)
+        .unwrap()
+        .contains("name = \"Card\""));
 }
 
 #[test]
@@ -160,18 +154,14 @@ fn edit_ui_document_element_field_journaled_rewrites_markup() {
     assert!(edited.contains("data-acacia-id=\"button\""));
 
     operation.undo(&service).unwrap();
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains(">Click</button>")
-    );
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains(">Click</button>"));
 
     operation.redo(&service).unwrap();
-    assert!(
-        std::fs::read_to_string(&file)
-            .unwrap()
-            .contains(">Play</button>")
-    );
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains(">Play</button>"));
 }
 
 /// A UIDocument authoring fixture that exercises the fidelity gate: a doctype, a
@@ -391,12 +381,16 @@ fn run_streaming_command_kills_live_child_on_cancel() {
 
     let mut command = Command::new("sleep");
     command.arg("30");
-    let measurement = acacia_benchmark_support::MeasurementTimer::start();
+    let start = std::time::Instant::now();
     let result = run_streaming_command(command, &handle, |_| {});
-    measurement.finish("editor.project.cancel-streaming-command");
+    let elapsed = start.elapsed();
     killer.join().unwrap();
 
     assert!(matches!(result, Err(PlatformBuildError::Cancelled)));
+    assert!(
+        elapsed < std::time::Duration::from_secs(5),
+        "cancel did not kill the child promptly: {elapsed:?}"
+    );
 }
 
 #[test]
@@ -410,12 +404,18 @@ fn run_streaming_command_does_not_wedge_when_a_grandchild_holds_the_pipe() {
     let mut command = Command::new("sh");
     command.arg("-c").arg("sleep 5 & echo hi");
     let mut lines = Vec::new();
-    let measurement = acacia_benchmark_support::MeasurementTimer::start();
+    let start = std::time::Instant::now();
     let status =
         run_streaming_command(command, &handle, |line| lines.push(line)).expect("sh should run");
-    measurement.finish("editor.project.pipe-holder-cleanup");
+    let elapsed = start.elapsed();
     assert!(status.success());
     assert!(lines.iter().any(|l| l == "hi"), "expected the echoed line");
+    // Bounded wait is 2s; allow slack but prove we did not wait out the 5s
+    // grandchild.
+    assert!(
+        elapsed < std::time::Duration::from_secs(4),
+        "reader join wedged on the grandchild-held pipe: {elapsed:?}"
+    );
 }
 
 #[cfg(unix)]

@@ -1,6 +1,6 @@
 use std::{
     process::{Command, Stdio},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use super::*;
@@ -37,14 +37,14 @@ fn wait_for_exit_times_out_without_killing_before_teardown() {
     let mut registry = ScenarioProcessRegistry::default();
     let mut command = helper_command("sleep");
     let id = registry.spawn("sleeping", &mut command).unwrap();
-    let measurement = acacia_benchmark_support::MeasurementTimer::start();
+    let started = Instant::now();
 
     let error = registry
         .wait_for_exit(id, Duration::from_millis(25))
         .unwrap_err();
 
     assert!(error.contains("did not exit within"));
-    measurement.finish("acceptance.process.wait-timeout");
+    assert!(started.elapsed() < Duration::from_secs(2));
     assert!(!registry.root_has_exited(id).unwrap());
     let (termination, reap) = cleanup(&mut registry);
     assert!(termination.failures.is_empty(), "{termination:?}");

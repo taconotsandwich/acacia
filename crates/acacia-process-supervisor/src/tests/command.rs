@@ -1,4 +1,3 @@
-use acacia_benchmark_support::MeasurementTimer;
 use std::{
     env,
     io::{self, Write},
@@ -33,10 +32,10 @@ fn bounded_subprocess_captures_both_streams() {
 
 #[test]
 fn bounded_subprocess_force_kills_and_reaps_timeout() {
-    let measurement = MeasurementTimer::start();
+    let started = Instant::now();
     let failure =
         run_child("timeout", Duration::from_millis(200)).expect_err("child should time out");
-    measurement.finish("process.supervisor.timeout");
+    assert!(started.elapsed() < Duration::from_secs(5));
     assert!(failure.contains("timed out at process deadline"));
     assert!(failure.contains("stdout:"));
     assert!(failure.contains("stderr:"));
@@ -44,10 +43,10 @@ fn bounded_subprocess_force_kills_and_reaps_timeout() {
 
 #[test]
 fn bounded_subprocess_contains_a_descendant_that_retains_output_handles() {
-    let measurement = MeasurementTimer::start();
+    let started = Instant::now();
     let failure = run_child("spawn-descendant", Duration::from_secs(2))
         .expect_err("a surviving descendant must invalidate bounded completion");
-    measurement.finish("process.supervisor.descendant-cleanup");
+    assert!(started.elapsed() < Duration::from_secs(5));
     assert!(failure.contains("descendant processes remained"));
     assert!(failure.contains("bounded-child-stdout"));
 }
@@ -59,7 +58,6 @@ fn cancellation_interrupts_a_hung_command_and_its_descendant() {
     let mut command = child_command("spawn-hung-descendant");
     command.env("ACACIA_CONTAINED_CHILD_READY", &ready);
     let started = Instant::now();
-    let measurement = MeasurementTimer::since(started);
     let failure = run_captured(
         &mut command,
         "canceled build",
@@ -69,7 +67,7 @@ fn cancellation_interrupts_a_hung_command_and_its_descendant() {
     .expect_err("cancellation must stop the process group");
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
     assert!(failure.cleanup_complete, "{failure}");
-    measurement.finish("process.supervisor.cancellation");
+    assert!(started.elapsed() < Duration::from_secs(5));
     assert!(String::from_utf8_lossy(&failure.stdout).contains("bounded-child-stdout"));
 }
 
@@ -86,13 +84,13 @@ fn cancellation_stops_a_child_forked_while_the_group_is_killed() {
             "-c",
             ": > \"$ACACIA_FORKING\"; while :; do sleep 30 & kill $!; wait; done",
         ]);
-        let measurement = MeasurementTimer::start();
+        let started = Instant::now();
         let failure = run_captured(&mut command, "forking tool", None, &|| forking.exists())
             .expect_err("cancellation must stop the forking tool");
         std::fs::remove_file(&forking).unwrap();
         assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
         assert!(failure.cleanup_complete, "{failure}");
-        measurement.finish("process.supervisor.fork-cancellation");
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }
 
@@ -117,7 +115,6 @@ fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
     let mut command = child_command("spawn-escaped-descendant");
     command.env("ACACIA_CONTAINED_CHILD_READY", &ready);
     let started = Instant::now();
-    let measurement = MeasurementTimer::since(started);
     let result = run_captured(
         &mut command,
         "escaped child",
@@ -133,20 +130,16 @@ fn escaped_descendant_holding_a_pipe_reports_incomplete_cleanup() {
     assert_eq!(failure.kind, ProcessRunErrorKind::Capture);
     assert!(!failure.cleanup_complete, "{failure}");
     assert!(failure.to_string().contains("output pipes did not close"));
-    measurement.finish("process.supervisor.escaped-descendant");
+    assert!(started.elapsed() < Duration::from_secs(7));
 }
 
 #[test]
 fn bounded_subprocess_rejects_floods_on_each_output_stream() {
     for (mode, stream) in [("oversize-stdout", "stdout"), ("oversize-stderr", "stderr")] {
-        let measurement = MeasurementTimer::start();
+        let started = Instant::now();
         let failure = run_child(mode, Duration::from_secs(5))
             .expect_err("oversized output must invalidate bounded completion");
-        measurement.finish(match stream {
-            "stdout" => "process.supervisor.flood.stdout",
-            "stderr" => "process.supervisor.flood.stderr",
-            _ => unreachable!(),
-        });
+        assert!(started.elapsed() < Duration::from_secs(5));
         assert!(failure.contains(&format!(
             "child {stream} exceeded the 8388608-byte capture limit"
         )));

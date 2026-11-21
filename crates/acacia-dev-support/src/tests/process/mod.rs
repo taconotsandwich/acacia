@@ -461,14 +461,17 @@ fn captured_output_is_bounded_and_drains_both_streams() {
     assert!(output.stdout.windows(64).any(|window| window == [b'o'; 64]));
     assert!(output.stderr.windows(64).any(|window| window == [b'e'; 64]));
 
-    let measurement = acacia_benchmark_support::MeasurementTimer::start();
+    let started = Instant::now();
     let error = run_captured_command(
         &mut capture_output_test_command("hang"),
         Duration::from_millis(100),
     )
     .unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
-    measurement.finish("dev.process.capture-timeout");
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "captured-output timeout exceeded its cleanup bound"
+    );
 }
 
 #[cfg(windows)]

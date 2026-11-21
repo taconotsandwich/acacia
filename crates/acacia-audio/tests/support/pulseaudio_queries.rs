@@ -54,30 +54,6 @@ fn stream(host: &cpal::Host, input: bool, captured: Arc<AtomicUsize>) -> cpal::S
 }
 
 impl Query {
-    fn case(self) -> &'static str {
-        match self {
-            Self::Devices => "audio.pulseaudio.stalled-devices",
-            Self::DefaultInput => "audio.pulseaudio.stalled-default-input",
-            Self::DefaultOutput => "audio.pulseaudio.stalled-default-output",
-            Self::Stream {
-                input: true,
-                operation: Operation::Play,
-            } => "audio.pulseaudio.stalled-input-play",
-            Self::Stream {
-                input: true,
-                operation: Operation::Pause,
-            } => "audio.pulseaudio.stalled-input-pause",
-            Self::Stream {
-                input: false,
-                operation: Operation::Play,
-            } => "audio.pulseaudio.stalled-output-play",
-            Self::Stream {
-                input: false,
-                operation: Operation::Pause,
-            } => "audio.pulseaudio.stalled-output-pause",
-        }
-    }
-
     fn run(self, host: &cpal::Host, stream: Option<&cpal::Stream>) -> Result<(), String> {
         match self {
             Self::Devices => host
@@ -139,12 +115,11 @@ fn stalled_queries_and_stream_controls_have_deadlines() {
             };
             ready.send(()).unwrap();
             run.recv().unwrap();
-            let timer = acacia_benchmark_support::MeasurementTimer::start();
+            let start = Instant::now();
             let result = query.run(&host, stream.as_ref());
             drop(stream);
             drop(host);
-            timer.finish(query.case());
-            send.send((query, result)).unwrap();
+            send.send((query, result, start.elapsed())).unwrap();
         }));
     }
     drop(ready);
@@ -156,7 +131,7 @@ fn stalled_queries_and_stream_controls_have_deadlines() {
     for command in commands {
         command.send(()).unwrap();
     }
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_secs(4);
     let mut results = Vec::new();
     while results.len() < queries.len() {
         match received.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
@@ -178,8 +153,12 @@ fn stalled_queries_and_stream_controls_have_deadlines() {
         queries.len(),
         "requests waited for the server to resume: {results:?}"
     );
-    for (query, result) in results {
+    for (query, result, elapsed) in results {
         assert!(result.is_err(), "stalled {query:?} succeeded");
+        assert!(
+            elapsed < Duration::from_secs(3),
+            "{query:?} took {elapsed:?}"
+        );
     }
 }
 
@@ -213,10 +192,9 @@ fn input_start_completes_before_the_first_capture_packet() {
         let stream = stream(&host, true, captured.clone());
         ready.send(()).unwrap();
         commands.recv().unwrap();
-        let timer = acacia_benchmark_support::MeasurementTimer::start();
+        let start = Instant::now();
         let result = stream.play();
-        timer.finish("audio.pulseaudio.input-start");
-        send.send((result, captured.load(Ordering::Relaxed)))
+        send.send((result, captured.load(Ordering::Relaxed), start.elapsed()))
             .unwrap();
         commands.recv().unwrap();
         let deadline = Instant::now() + Duration::from_secs(3);
@@ -233,15 +211,18 @@ fn input_start_completes_before_the_first_capture_packet() {
     started.recv_timeout(Duration::from_secs(5)).unwrap();
     let suspended = SuspendedSink::new();
     command.send(()).unwrap();
-    let result = received.recv_timeout(Duration::from_secs(10));
+    let result = received.recv_timeout(Duration::from_secs(1));
     let completed_before_pcm = result.is_ok();
     drop(suspended);
-    let (result, frames) =
+    let (result, frames, elapsed) =
         result.unwrap_or_else(|_| received.recv_timeout(Duration::from_secs(5)).unwrap());
     command.send(()).unwrap();
     worker.join().unwrap();
     assert_released();
-    assert!(completed_before_pcm, "input start waited for captured PCM");
+    assert!(
+        completed_before_pcm,
+        "input start waited for captured PCM: {elapsed:?}"
+    );
     result.unwrap();
     assert_eq!(frames, 0, "the suspended source unexpectedly delivered PCM");
 }

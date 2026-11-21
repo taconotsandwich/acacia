@@ -1,5 +1,3 @@
-mod measurement_timer;
-pub use measurement_timer::MeasurementTimer;
 mod record;
 pub use record::{record_context, record_measurement, set_case};
 

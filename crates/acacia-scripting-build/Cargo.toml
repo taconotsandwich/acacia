@@ -27,7 +27,6 @@ ureq.workspace = true
 zip = { version = "=9.4.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 tempfile.workspace = true
 
 [features]

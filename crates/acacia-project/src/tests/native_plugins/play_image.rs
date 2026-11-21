@@ -249,7 +249,6 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     let original = b"fn main() {}\n";
     std::fs::write(&source, original).unwrap();
     let started = Instant::now();
-    let measurement = acacia_benchmark_support::MeasurementTimer::since(started);
     let error = ProjectImageBuild::generate(
         temp.path(),
         &[],
@@ -265,7 +264,7 @@ fn waiting_for_an_image_build_lock_obeys_the_original_deadline() {
     )
     .err()
     .expect("second build must wait for the held lock");
-    measurement.finish("project.play-image.lock-deadline");
+    assert!(started.elapsed() < Duration::from_secs(5));
     assert_process_error(
         &error,
         acacia_process_supervisor::ProcessRunErrorKind::Deadline,

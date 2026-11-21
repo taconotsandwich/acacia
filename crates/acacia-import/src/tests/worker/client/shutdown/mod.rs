@@ -1,5 +1,4 @@
 use super::*;
-use acacia_benchmark_support::MeasurementTimer;
 
 #[test]
 fn failed_retirement_remains_visible_after_the_pool_becomes_idle() {
@@ -32,7 +31,7 @@ fn retirement_wait_is_bounded_when_an_active_request_never_returns() {
         pool.wait_for_retirements(started + Duration::from_millis(40))
             .is_err()
     );
-    MeasurementTimer::since(started).finish("latency.import.retirement-deadline");
+    assert!(started.elapsed() < Duration::from_secs(5));
     retirement.complete(Ok(()));
     pool.wait_for_retirements(Instant::now()).unwrap();
 }

@@ -2,6 +2,7 @@
 
 use std::os::unix::net::UnixListener;
 use std::process::Command;
+use std::time::{Duration, Instant};
 
 use acacia_audio::{AudioBackend, AudioDevices};
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -69,10 +70,9 @@ fn remote_probe() {
             assert!(cpal::host_from_id(cpal::HostId::PipeWire).is_err());
         }
         "silent" => {
-            let timer = acacia_benchmark_support::MeasurementTimer::start();
-            let result = cpal::host_from_id(cpal::HostId::PipeWire);
-            timer.finish("audio.pipewire.authentication");
-            assert!(result.is_err());
+            let started = Instant::now();
+            assert!(cpal::host_from_id(cpal::HostId::PipeWire).is_err());
+            assert!(started.elapsed() < Duration::from_secs(5));
         }
         other => panic!("unknown PipeWire remote probe {other}"),
     }

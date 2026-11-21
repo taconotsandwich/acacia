@@ -93,7 +93,7 @@ fn metallib_uses_the_remaining_budget_after_air_compilation() {
             .saturating_duration_since(Instant::now())
             .saturating_sub(Duration::from_secs(1)),
     );
-    let measurement = acacia_benchmark_support::MeasurementTimer::start();
+    let started = Instant::now();
     let error = link_metallib(
         &mut fixture_command(&executable),
         &[air],
@@ -102,8 +102,8 @@ fn metallib_uses_the_remaining_budget_after_air_compilation() {
         &|| false,
     )
     .unwrap_err();
-    measurement.finish("shader.metal.shared-budget-cleanup");
     process(error, ProcessRunErrorKind::Deadline);
+    assert!(started.elapsed() < Duration::from_secs(2));
     assert_tool_exited(&executable);
 }
 

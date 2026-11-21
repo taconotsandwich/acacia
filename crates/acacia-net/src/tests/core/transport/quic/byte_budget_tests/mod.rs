@@ -88,14 +88,12 @@ fn disconnect_is_nonblocking_when_command_queue_is_saturated() {
 
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let handle = std::thread::spawn(move || {
-        let timer = acacia_benchmark_support::MeasurementTimer::start();
         transport.disconnect(conn);
-        timer.finish("net.quic.saturated-disconnect");
         let _ = done_tx.send(());
         transport
     });
     assert!(
-        done_rx.recv_timeout(Duration::from_secs(10)).is_ok(),
+        done_rx.recv_timeout(Duration::from_secs(1)).is_ok(),
         "disconnect blocked on a saturated command queue"
     );
     assert!(*shutdown_rx.borrow_and_update());
@@ -135,7 +133,7 @@ fn transport_drop_is_nonblocking_when_command_queue_is_saturated() {
         )
         .expect("fill one-slot command queue");
 
-    for extra_conn in [9005, 9006] {
+    for extra_conn in 9005..9025 {
         let (commands, _commands_rx) = flume::bounded(1);
         let (driver_finished_tx, driver_finished_rx) = mpsc::channel();
         stalled_driver_txs.push(driver_finished_tx);
@@ -153,17 +151,15 @@ fn transport_drop_is_nonblocking_when_command_queue_is_saturated() {
 
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let handle = std::thread::spawn(move || {
-        let timer = acacia_benchmark_support::MeasurementTimer::start();
         drop(transport);
-        timer.finish("net.quic.saturated-drop");
         let _ = done_tx.send(());
     });
-    let finished_before_driver_release = done_rx.recv_timeout(Duration::from_secs(10)).is_ok();
+    let finished_within_aggregate_deadline = done_rx.recv_timeout(Duration::from_secs(3)).is_ok();
     drop(stalled_driver_txs);
     handle.join().expect("drop thread");
     assert!(
-        finished_before_driver_release,
-        "transport drop waited for stalled drivers to be released"
+        finished_within_aggregate_deadline,
+        "transport drop multiplied the shared deadline across stalled drivers"
     );
     drop(command_rx);
     assert_eq!(byte_budget.reserved_bytes(), 0);
@@ -175,12 +171,16 @@ fn transport_drop_inside_unrelated_tokio_context_is_bounded() {
         .enable_all()
         .build()
         .expect("outer Tokio runtime");
-    let transport = inert_client();
-    let timer = acacia_benchmark_support::MeasurementTimer::start();
+    let started = Instant::now();
+
     outer_runtime.block_on(async {
-        drop(transport);
+        drop(inert_client());
     });
-    timer.finish("net.quic.tokio-drop");
+
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "dropping QUIC transport inside Tokio exceeded the shutdown bound"
+    );
 }
 
 #[test]
