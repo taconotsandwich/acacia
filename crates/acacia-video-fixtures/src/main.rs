@@ -41,7 +41,7 @@ impl From<String> for RunError {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    match with_codec_stack(run) {
         Ok(()) => ExitCode::SUCCESS,
         Err(RunError::Unavailable(reason)) => {
             eprintln!("acacia-video-fixtures: unavailable: {reason}");
@@ -51,6 +51,22 @@ fn main() -> ExitCode {
             eprintln!("acacia-video-fixtures: {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+fn with_codec_stack(
+    operation: impl FnOnce() -> Result<(), RunError> + Send + 'static,
+) -> Result<(), RunError> {
+    // Native codec work exceeds the Windows executable's default 1 MiB stack.
+    // Match the 2 MiB stack used by the generator's passing libtest fixtures.
+    let worker = std::thread::Builder::new()
+        .name("video-fixtures".into())
+        .stack_size(2 * 1024 * 1024)
+        .spawn(operation)
+        .map_err(|error| RunError::Failure(format!("start fixture worker: {error}")))?;
+    match worker.join() {
+        Ok(result) => result,
+        Err(panic) => std::panic::resume_unwind(panic),
     }
 }
 

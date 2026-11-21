@@ -92,6 +92,42 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
 }
 
 #[test]
+fn large_fixture_generation_does_not_depend_on_the_callers_stack() {
+    if let Err(reason) = crate::large_fixture_support() {
+        eprintln!("skipped large fixture stack regression: {reason}");
+        return;
+    }
+    std::thread::Builder::new()
+        .stack_size(64 * 1024)
+        .spawn(|| {
+            let result = crate::with_codec_stack(|| {
+                let directory = TempDirectory::new("small-caller-stack").unwrap();
+                let requested = spec::large_specs();
+                let mut generated =
+                    crate::generate::generate_all(directory.path(), requested.clone())?;
+                crate::reference::generate_all(&mut generated)?;
+                assert_requested_fixtures_are_accounted_for(&requested, &generated);
+                assert_eq!(generated.fixtures.len(), 2);
+                assert!(generated.fixtures.iter().all(|fixture| {
+                    fixture
+                        .reference
+                        .as_ref()
+                        .is_some_and(|reference| reference.path.is_file())
+                }));
+                Ok(())
+            });
+            if let Err(crate::RunError::Failure(error) | crate::RunError::Unavailable(error)) =
+                result
+            {
+                panic!("generate fixtures from a small caller stack: {error}");
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
 fn large_resolution_fixtures_are_generated_on_demand_when_the_encoder_is_available() {
     if let Err(reason) = crate::large_fixture_support() {
         eprintln!("skipped on-demand 1080p and 4K fixture generation: {reason}");
