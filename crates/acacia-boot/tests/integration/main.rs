@@ -10,6 +10,9 @@ use acacia_app::{App, DefaultPlugins};
 use acacia_boot::{native_data_registry, native_script_registry, wire_scripts};
 use acacia_node::NodePlugin;
 
+#[cfg(feature = "bare")]
+mod host_callbacks;
+
 #[test]
 fn a_host_with_no_linked_scripts_installs_empty_registries_and_runs() {
     let mut app = App::new();

@@ -5,6 +5,7 @@ acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3
 acacia-audio	integration	audio_parameters	+convolution
 acacia-audio	integration	convolution	+convolution
 acacia-audio	integration	source_graph_replacement	+test-support
+acacia-boot	integration	host_callbacks	+bare
 acacia-cli	integration	project_test_process	+test
 acacia-dylib	integration	native_importer_provenance	+native-importer
 acacia-ecs	integration	transform_2d	+dimension-2d
