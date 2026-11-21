@@ -22,6 +22,7 @@ _test-worker-liveness root directory:
     SH
     chmod +x "$directory/bin/sccache"
     export PATH="$directory/bin:$PATH"
+    export ACACIA_BENCH_HOME=$directory/bench-state
     check() { "$@" >/dev/null || die "worker liveness assertion failed: $*"; }
     for case in stdout stderr detached late failed finalizer; do
         command='trap "" TERM; printf "%s\n" "$$" > held.pid; sleep 30'
@@ -43,6 +44,10 @@ _test-worker-liveness root directory:
         check test "$((SECONDS-start))" -lt 8
         results=("$ACACIA_RESULTS"/*/result.json)
         check test "${#results[@]}" -eq 1
+        attempt=$(jq -r .attempt "${results[0]}")
+        lease=$ACACIA_BENCH_HOME/jobs/$attempt.lock
+        check jq -e --arg attempt "$attempt" '.attempt == $attempt and .operation == "CI worker lifecycle"' "$lease"
+        check flock -n "$lease" true
         if [[ $case == failed ]]; then
             check jq -e '.outcome == "failed" and .metrics[0].exit_code == 7 and .metrics[0].command_outcome == "failed"' "${results[0]}"
         else
