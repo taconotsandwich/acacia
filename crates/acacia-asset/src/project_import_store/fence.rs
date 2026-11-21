@@ -288,7 +288,7 @@ fn validate_open_lock_identity(path: &Path, file: &File) -> Result<(), AssetRegi
 }
 
 #[cfg(unix)]
-fn same_file_identity(
+pub fn same_file_identity(
     _file: &File,
     opened: &std::fs::Metadata,
     _path: &Path,
@@ -303,7 +303,7 @@ fn same_file_identity(
 // handles. The path is reopened the way symlink_metadata opens it, without
 // following a reparse point.
 #[cfg(windows)]
-fn same_file_identity(
+pub fn same_file_identity(
     file: &File,
     _opened: &std::fs::Metadata,
     path: &Path,
@@ -325,7 +325,7 @@ fn same_file_identity(
 }
 
 #[cfg(not(any(unix, windows)))]
-fn same_file_identity(
+pub fn same_file_identity(
     _file: &File,
     _opened: &std::fs::Metadata,
     _path: &Path,

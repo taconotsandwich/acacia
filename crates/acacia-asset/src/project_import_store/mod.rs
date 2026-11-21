@@ -18,7 +18,7 @@ mod secure_fs;
 mod transaction;
 
 pub use baseline::PublishedBaseline;
-pub use fence::ProjectImportWriteFence;
+pub use fence::{ProjectImportWriteFence, same_file_identity};
 pub use transaction::{
     ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
     ProjectImportPreparedSavepoint, ProjectImportSavepoint, ProjectImportWrite,

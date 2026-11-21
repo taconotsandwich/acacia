@@ -347,7 +347,7 @@ fn validate_open_file_identity(path: &Path, file: &File, operation: &str) -> Res
             path.display()
         ));
     }
-    if !same_file_identity(&opened, &named) {
+    if !acacia_asset::same_file_identity(file, &opened, path, &named) {
         return Err(format!(
             "{operation} {}: path changed while it was open",
             path.display()
@@ -356,31 +356,6 @@ fn validate_open_file_identity(path: &Path, file: &File, operation: &str) -> Res
     Ok(())
 }
 
-#[cfg(unix)]
-fn same_file_identity(opened: &std::fs::Metadata, named: &std::fs::Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-
-    opened.dev() == named.dev() && opened.ino() == named.ino()
-}
-
-#[cfg(windows)]
-fn same_file_identity(opened: &std::fs::Metadata, named: &std::fs::Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-
-    match (
-        opened.volume_serial_number(),
-        opened.file_index(),
-        named.volume_serial_number(),
-        named.file_index(),
-    ) {
-        (Some(opened_volume), Some(opened_index), Some(named_volume), Some(named_index)) => {
-            opened_volume == named_volume && opened_index == named_index
-        }
-        _ => false,
-    }
-}
-
-#[cfg(not(any(unix, windows)))]
-fn same_file_identity(_opened: &std::fs::Metadata, _named: &std::fs::Metadata) -> bool {
-    false
-}
+#[cfg(test)]
+#[path = "../../tests/project/package_manifest_refresh/journal_io.rs"]
+mod tests;

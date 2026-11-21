@@ -80,7 +80,7 @@ pub use node_instance::resolve_node_instance_source;
 pub use project_import_store::{
     ProjectImportCommitFailure, ProjectImportCommitLease, ProjectImportPreparedOutput,
     ProjectImportPreparedSavepoint, ProjectImportSavepoint, ProjectImportStore, ProjectImportWrite,
-    ProjectImportWriteFence, PublishedBaseline,
+    ProjectImportWriteFence, PublishedBaseline, same_file_identity,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use registry::{AssetRegistry, ImporterBinding, REGISTRY_SCHEMA, RegistryEntry};
