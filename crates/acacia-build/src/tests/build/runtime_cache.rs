@@ -86,3 +86,63 @@ fn canonical_engine_alias_reuses_the_existing_runtime_cache() {
     assert!(run.status.success());
     assert_eq!(run.stdout, b"same runtime\n");
 }
+
+#[test]
+fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'runtime-cache-fixture'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let ctx = crate::build::BuildContext::new(
+        &project,
+        crate::platform::BuildProfile::Dev,
+        crate::platform::TargetPlatform::detect_host(),
+    )
+    .unwrap();
+    let host = project.join("a-project-with-a-deep-runtime-host-output-directory");
+    fixture_engine(&host, "native runtime");
+    fs::write(
+        host.join("build.rs"),
+        r#"fn main() {
+    std::fs::write(
+        std::env::var_os("ACACIA_RUNTIME_BUILD_PATH_REPORT").unwrap(),
+        std::env::var_os("OUT_DIR").unwrap().to_string_lossy().as_bytes(),
+    ).unwrap();
+}
+"#,
+    )
+    .unwrap();
+    let target =
+        engine_source_cache(&host.join("target"), &super::super::workspace_root()).unwrap();
+    let report = project.join("observed-build-script-directory");
+    let mut command = Command::new("cargo");
+    command
+        .current_dir(&host)
+        .args(["build", "--offline", "--quiet", "--target-dir"])
+        .arg(&target)
+        .env("ACACIA_RUNTIME_BUILD_PATH_REPORT", &report)
+        .env_remove("CARGO_BUILD_TARGET");
+    let shared = configure_shared_host_build(&ctx, &host, None, &mut command).unwrap();
+    let output = ctx
+        .run_command(&mut command, "build deep runtime fixture")
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "deep runtime build failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let intermediate = dunce::canonicalize(fs::read_to_string(report).unwrap()).unwrap();
+    assert!(intermediate.starts_with(dunce::canonicalize(shared.path()).unwrap()));
+    assert!(!intermediate.starts_with(dunce::canonicalize(&project).unwrap()));
+    let artifact = target.join("debug").join(format!(
+        "runtime-cache-fixture{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    let run = Command::new(artifact).output().unwrap();
+    assert!(run.status.success());
+    assert_eq!(run.stdout, b"native runtime\n");
+}

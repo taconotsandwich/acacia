@@ -22,13 +22,13 @@ const LOCK: &str = ".lock";
 
 /// One engine and toolchain's Cargo build directory, kept from pruning while
 /// a build holds it.
-pub(super) struct SharedBuildDir {
+pub struct SharedBuildDir {
     path: PathBuf,
     _lock: FileLock,
 }
 
 impl SharedBuildDir {
-    pub(super) fn path(&self) -> &Path {
+    pub fn path(&self) -> &Path {
         &self.path
     }
 }
@@ -41,7 +41,7 @@ struct Toolchain {
     host: String,
 }
 
-pub(super) fn directory(
+pub fn directory(
     engine: &EngineSource,
     working_dir: &Path,
     target: Option<&str>,

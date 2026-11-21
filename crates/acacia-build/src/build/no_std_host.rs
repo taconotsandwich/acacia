@@ -207,6 +207,12 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         target_args,
     )?;
 
+    let _build_directory = super::runtime_cache::configure_shared_host_build(
+        ctx,
+        &host_dir,
+        target_args.map(|args| args[1]),
+        &mut command,
+    )?;
     let status = command.status().map_err(|error| {
         CliError::Other(format!("failed to run no_std host cargo build: {error}"))
     })?;

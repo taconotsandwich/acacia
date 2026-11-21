@@ -189,6 +189,12 @@ pub(super) fn compile_embedded_host_runtime(
         shader_library,
     )?;
 
+    let _build_directory = super::runtime_cache::configure_shared_host_build(
+        ctx,
+        &host_dir,
+        (!uses_host_default_layout).then_some(target_triple),
+        &mut command,
+    )?;
     let output = ctx.run_command(&mut command, "embedded host cargo build")?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
