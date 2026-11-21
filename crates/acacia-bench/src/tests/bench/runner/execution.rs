@@ -192,6 +192,43 @@ fn reference_uses_its_own_prepared_directory() {
 }
 
 #[test]
+fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs() {
+    let (root, mut target) = setup();
+    let home = tempfile::tempdir().unwrap();
+    target.build = None;
+    let selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let options = BenchOptions::parse("run", vec!["no-build".into(), "--repeat=1".into()]).unwrap();
+    assert!(!run_at(root.path(), &selection, &options, home.path()).unwrap());
+    let run: Run = storage::read(&home.path().join("runs/no-build.json")).unwrap();
+    let original = fs::read(
+        run.artifact.programs[0]
+            .working_directory
+            .join("workload.py"),
+    )
+    .unwrap();
+    let workspace =
+        super::super::super::runner::workspace::Workspace::new(home.path(), "private").unwrap();
+    let programs = workspace.prepare(home.path(), &run.artifact).unwrap();
+    let script = programs[0].working_directory.join("workload.py");
+    fs::write(&script, "mutated working input").unwrap();
+    assert_eq!(
+        fs::read(
+            run.artifact.programs[0]
+                .working_directory
+                .join("workload.py")
+        )
+        .unwrap(),
+        original
+    );
+    super::super::super::prepare::cache::verify_artifact(home.path(), &run.artifact).unwrap();
+    drop(workspace);
+    assert!(!home.path().join("workspaces/private").exists());
+}
+
+#[test]
 fn a_warmup_limit_breach_cannot_be_discarded() {
     let (root, mut target) = setup();
     let home = tempfile::tempdir().unwrap();
@@ -217,4 +254,30 @@ fn a_warmup_limit_breach_cannot_be_discarded() {
     let run: Run = storage::read(&home.path().join("runs/warmup.json")).unwrap();
     assert_eq!(run.samples[0].values[0], 0.0);
     assert!(run.samples[0].values[1] >= 1e6);
+}
+
+#[cfg(unix)]
+#[test]
+fn executable_permission_changes_refresh_a_preparation_that_could_not_start() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, mut target) = setup();
+    let home = tempfile::tempdir().unwrap();
+    let script = root.path().join("workload.py");
+    let text = fs::read_to_string(&script).unwrap();
+    fs::write(&script, format!("#!/usr/bin/env python3\n{text}")).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o644)).unwrap();
+    target.build = None;
+    target.command = Some(vec!["{output}/workload.py".into(), "run".into()]);
+    let selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let options =
+        BenchOptions::parse("run", vec!["permissions".into(), "--repeat=1".into()]).unwrap();
+    assert!(run_at(root.path(), &selection, &options, home.path()).is_err());
+    assert!(!home.path().join("runs/permissions.json").exists());
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(!run_at(root.path(), &selection, &options, home.path()).unwrap());
+    let run: Run = storage::read(&home.path().join("runs/permissions.json")).unwrap();
+    assert_eq!(run.samples[0].values, [1.0]);
 }

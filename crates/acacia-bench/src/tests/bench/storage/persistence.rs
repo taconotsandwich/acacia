@@ -75,7 +75,7 @@ fn completed_history_is_immutable_and_each_new_attempt_has_its_own_identity() {
     let selected: Run = read(&latest).unwrap();
     assert_eq!(selected.id, next.id);
     assert_ne!(selected.id, completed.id);
-    assert_eq!(fs::read(history).unwrap(), snapshot);
+    assert!(!history.exists());
     assert!(
         home.join("history")
             .join(format!("{}.json", next.id))

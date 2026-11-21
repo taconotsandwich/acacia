@@ -1,5 +1,7 @@
 #[path = "runner/context.rs"]
 mod context;
+#[path = "runner/workspace.rs"]
+mod workspace;
 use super::{
     execute::{self, Batch},
     metrics::{Metric, Sample},
@@ -25,6 +27,7 @@ fn run_at(
     options: &BenchOptions,
     home: &Path,
 ) -> Result<bool, String> {
+    let _storage = storage::retention::reserve(home)?;
     let key = &options.set;
     let mut artifact = super::prepare::build_at(root, selection, &options.set, home)?;
     let baseline = options
@@ -55,6 +58,13 @@ fn run_at(
         }
     }
     let attempt_id = storage::identity();
+    let working = workspace::Workspace::new(home, &attempt_id)?;
+    let candidate_programs = working.prepare(home, &artifact)?;
+    let reference_programs = baseline
+        .as_ref()
+        .map(|run| working.prepare(home, &run.artifact))
+        .transpose()?
+        .unwrap_or_default();
     let reservation = selection
         .targets
         .iter()
@@ -74,18 +84,14 @@ fn run_at(
     let mut references = Vec::new();
     let mut sample_targets = BTreeMap::new();
     for target in &selection.targets {
-        let program = artifact
-            .programs
+        let program = candidate_programs
             .iter()
             .find(|program| program.target == target.id)
             .ok_or_else(|| format!("{} is not prepared", target.id))?
             .clone();
-        let reference = baseline.as_ref().and_then(|run| {
-            run.artifact
-                .programs
-                .iter()
-                .find(|program| program.target == target.id)
-        });
+        let reference = reference_programs
+            .iter()
+            .find(|program| program.target == target.id);
         let grouped = target.grouped();
         let groups = if grouped {
             vec![None]

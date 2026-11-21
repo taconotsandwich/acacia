@@ -43,6 +43,17 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
         if file.is_file() {
             digest.update((path.len() as u64).to_le_bytes());
             digest.update(path);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                digest.update(
+                    fs::metadata(&file)
+                        .map_err(|error| error.to_string())?
+                        .permissions()
+                        .mode()
+                        .to_le_bytes(),
+                );
+            }
             let bytes = fs::read(file).map_err(|e| e.to_string())?;
             digest.update((bytes.len() as u64).to_le_bytes());
             digest.update(bytes);

@@ -1,3 +1,5 @@
+#[path = "prepare/cache.rs"]
+pub(in crate::bench) mod cache;
 use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
     storage::{self, Artifact, Program},
@@ -12,7 +14,9 @@ pub(super) fn build(
     name: &str,
 ) -> Result<Artifact, String> {
     let home = storage::home()?;
+    let _reservation = storage::retention::reserve(&home)?;
     let artifact = build_at(root, selection, name, &home)?;
+    storage::retention::prune(&home)?;
     Ok(artifact)
 }
 
@@ -26,6 +30,11 @@ pub(super) fn build_at(
     let available = super::capabilities::available_selection(selection, &availability);
     let fingerprint = super::provenance::environment(root, &available)?;
     let source = super::provenance::source(root)?;
+    let key = cache::key(&source, selection, &fingerprint, &availability)?;
+    let prepared_path = cache::path(home, name);
+    if let Some(artifact) = cache::read(home, &prepared_path, &key)? {
+        return Ok(artifact);
+    }
     let id = storage::identity();
     let directory = home.join("artifacts").join(&id);
     fs::create_dir_all(&directory)
@@ -312,10 +321,7 @@ pub(super) fn build_at(
         fingerprint,
         programs,
     };
-    storage::write(
-        &home.join("prepared").join(format!("{name}.json")),
-        &artifact,
-    )?;
+    cache::store(home, &prepared_path, key, &artifact)?;
     println!(
         "PREPARED {} targets: {}",
         artifact.programs.len(),

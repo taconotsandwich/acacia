@@ -1,3 +1,5 @@
+#[path = "storage/retention.rs"]
+pub(super) mod retention;
 use super::metrics::{Metric, Sample, Verdict};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -188,6 +190,7 @@ pub(super) fn publish_run(home: &Path, selection: &str, run: &Run) -> Result<Pat
     file.sync_all().map_err(|error| error.to_string())?;
     let latest = home.join("runs").join(format!("{selection}.json"));
     write(&latest, run)?;
+    retention::prune(home)?;
     Ok(latest)
 }
 
@@ -231,6 +234,7 @@ pub(super) fn compare_run(
     reason: Option<&str>,
     gate: ComparisonGate,
 ) -> Result<bool, String> {
+    let _reservation = retention::reserve(home)?;
     let mut run: Run = read(&home.join("runs").join(format!("{selection}.json")))?;
     if run.artifact.provenance != provenance {
         return Err(
@@ -302,6 +306,7 @@ pub(super) fn compare_run(
                 run,
             },
         )?;
+        retention::prune(home)?;
         println!("BASELINE {} reason={reason}", path.display());
         return Ok(false);
     }
