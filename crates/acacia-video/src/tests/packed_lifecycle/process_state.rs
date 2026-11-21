@@ -131,6 +131,7 @@ fn thread_count() -> usize {
 #[cfg(target_os = "windows")]
 fn thread_count() -> usize {
     const TH32CS_SNAPTHREAD: u32 = 0x0000_0004;
+    // SAFETY: the snapshot API takes flags and a process ID, with no pointers.
     let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) };
     assert_ne!(
         snapshot,
@@ -150,13 +151,16 @@ fn thread_count() -> usize {
     };
     let process_id = std::process::id();
     let mut count = 0;
+    // SAFETY: snapshot is valid and entry is writable with its size initialized.
     let mut present = unsafe { Thread32First(snapshot, &mut entry) };
     while present != 0 {
         if entry.owner_process_id == process_id {
             count += 1;
         }
+        // SAFETY: the snapshot remains open and entry remains writable.
         present = unsafe { Thread32Next(snapshot, &mut entry) };
     }
+    // SAFETY: this function owns the valid snapshot and closes it exactly once.
     let closed = unsafe { CloseHandle(snapshot) };
     assert_ne!(
         closed,
@@ -165,6 +169,29 @@ fn thread_count() -> usize {
         std::io::Error::last_os_error()
     );
     count
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn windows_thread_snapshot_includes_a_live_worker() {
+    let (ready, started) = std::sync::mpsc::channel();
+    let (release, stopped) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        ready.send(()).unwrap();
+        stopped
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .unwrap();
+    });
+    started
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    let count = thread_count();
+    release.send(()).unwrap();
+    worker.join().unwrap();
+    assert!(
+        count >= 2,
+        "snapshot missed this test or its live worker: {count}"
+    );
 }
 
 #[cfg(target_os = "linux")]
