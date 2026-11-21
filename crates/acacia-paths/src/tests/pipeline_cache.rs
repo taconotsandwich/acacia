@@ -104,3 +104,47 @@ fn concurrent_writers_and_readers_only_observe_complete_records() {
         }
     });
 }
+
+#[test]
+fn loading_a_missing_cache_does_not_create_its_directory_or_lock() {
+    let directory = tempfile::tempdir().unwrap();
+    let missing = directory.path().join("missing");
+    assert!(store(&missing).load().unwrap().is_none());
+    assert!(!missing.exists());
+}
+
+#[test]
+fn cache_reads_wait_for_the_publishers_directory_lock() {
+    let directory = tempfile::tempdir().unwrap();
+    let cache = store(directory.path());
+    cache.save(b"complete").unwrap();
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(directory.path().join(".lock"))
+        .unwrap();
+    let writer = acacia_file_lock::FileLock::lock(file).unwrap();
+    let (started_tx, started_rx) = std::sync::mpsc::channel();
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            started_tx.send(()).unwrap();
+            done_tx.send(cache.load()).unwrap();
+        });
+        let started = started_rx.recv_timeout(std::time::Duration::from_secs(2));
+        let before_unlock = done_rx.recv_timeout(std::time::Duration::from_millis(50));
+        drop(writer);
+        started.unwrap();
+        assert!(matches!(
+            before_unlock,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        ));
+        assert_eq!(
+            done_rx
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .unwrap()
+                .unwrap(),
+            Some(b"complete".to_vec())
+        );
+    });
+}

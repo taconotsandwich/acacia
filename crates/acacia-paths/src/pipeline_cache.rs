@@ -46,6 +46,11 @@ impl DiskPipelineCache {
     }
 
     pub fn load(&self) -> io::Result<Option<Vec<u8>>> {
+        let lock = match File::open(self.path.parent().expect("cache has parent").join(".lock")) {
+            Ok(file) => acacia_file_lock::FileLock::lock_shared(file)?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
         let file = match File::open(&self.path) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -72,6 +77,7 @@ impl DiskPipelineCache {
         {
             return Ok(None);
         }
+        drop(lock);
         Ok(Some(payload.to_vec()))
     }
 
