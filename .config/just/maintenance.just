@@ -122,6 +122,8 @@ clippy-dev:
 clippy-editor:
     @cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets -- -D warnings
 
+warnings_host := os()
+
 warnings-runtime:
     @cargo clippy \
         -p acacia \
@@ -280,7 +282,7 @@ warnings-runtime:
         --features acacia-audio/pipewire \
         --features acacia-audio/pulseaudio \
         --features acacia-boot-linkcheck/bare \
-        --features acacia-boot-linkcheck/desktop \
+        {{ if warnings_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
         --features acacia-cloth/ffi \
         --features acacia-dylib/loader \
         --features acacia-ecs/dimension-2d \

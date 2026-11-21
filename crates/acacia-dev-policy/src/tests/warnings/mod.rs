@@ -23,9 +23,13 @@ fn enabling_features(predicate: &FeaturePredicate, features: &mut BTreeSet<Strin
 }
 
 fn arguments(recipe: &str) -> Vec<String> {
+    arguments_on_host(recipe, std::env::consts::OS)
+}
+
+fn arguments_on_host(recipe: &str, host: &str) -> Vec<String> {
     let output = Command::new("just")
         .current_dir(workspace_root().unwrap())
-        .args(["--dry-run", recipe])
+        .args(["--set", "warnings_host", host, "--dry-run", recipe])
         .output()
         .expect("expand the canonical warning recipe");
     assert!(
@@ -40,6 +44,21 @@ fn arguments(recipe: &str) -> Vec<String> {
         .collect::<Vec<_>>();
     assert_eq!(&words[..2], &["cargo", "clippy"]);
     words
+}
+
+#[test]
+fn runtime_warnings_select_the_libc_desktop_probe_only_on_its_supported_hosts() {
+    for host in ["linux", "macos", "windows"] {
+        let args = arguments_on_host("warnings-runtime", host);
+        let features = values(&args, "--features");
+        assert_eq!(
+            features.contains("acacia-boot-linkcheck/desktop"),
+            matches!(host, "linux" | "macos"),
+            "{host}"
+        );
+        assert!(features.contains("acacia-boot-linkcheck/bare"), "{host}");
+        assert!(values(&args, "-p").contains("acacia-boot-linkcheck"));
+    }
 }
 
 fn values(arguments: &[String], flag: &str) -> BTreeSet<String> {
@@ -96,7 +115,7 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
         assert!(args.iter().any(|arg| arg == "--all-targets"));
         assert!(args.iter().any(|arg| arg == "--locked"));
         assert_eq!(&args[args.len() - 3..], &["--", "-D", "warnings"]);
-        let required = metadata
+        let mut required = metadata
             .packages
             .iter()
             .filter(|package| packages.contains(package.name.as_str()))
@@ -109,6 +128,9 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
                 })
             })
             .collect::<BTreeSet<_>>();
+        if !matches!(std::env::consts::OS, "linux" | "macos") {
+            required.remove("acacia-boot-linkcheck/desktop");
+        }
         let mut module_gated = BTreeSet::new();
         for (name, package) in &inventory.packages {
             if packages.contains(name) {
@@ -127,7 +149,7 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
         let unlinted = required.difference(&listed).collect::<Vec<_>>();
         assert!(
             unlinted.is_empty(),
-            "every feature-gated Cargo target must be linted: {unlinted:?}"
+            "every supported feature-gated Cargo target must be linted: {unlinted:?}"
         );
         let unexplained = listed
             .iter()
