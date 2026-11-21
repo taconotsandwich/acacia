@@ -44,6 +44,12 @@ check *args: vendor-ready
     *) set -- check "$@" ;;
     esac
     . {{ quote(justfile_directory() / ".config/just/host-profile") }} {{ quote(justfile_directory()) }}
+    case "$(uname -s):${1-}" in
+    MINGW*:check | MSYS*:check | CYGWIN*:check)
+        encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@")
+        exec powershell -NoProfile -File "$(cygpath -w {{ quote(justfile_directory() / ".config/just/jobserver-windows.ps1") }})" "$CARGO_BUILD_JOBS" "$(cygpath -w "$BASH")" "$encoded"
+        ;;
+    esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
 # Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
