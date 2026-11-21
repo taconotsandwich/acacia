@@ -155,5 +155,5 @@ fn write_report(path: &Path, measurement: &CargoBloatOutput) -> Result<(), Strin
 }
 
 #[cfg(test)]
-#[path = "../../tests/bench/bundle_size/crate_contributions/mod.rs"]
+#[path = "../../src/tests/bundle_size/crate_contributions/mod.rs"]
 mod tests;

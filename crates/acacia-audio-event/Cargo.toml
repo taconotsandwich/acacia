@@ -275,4 +275,4 @@ required-features = ["test-support", "wav"]
 
 [[example]]
 name = "codec_seek"
-required-features = ["benchmarks", "test-support", "wav", "flac"]
+required-features = ["benchmarks", "flac", "test-support", "wav"]

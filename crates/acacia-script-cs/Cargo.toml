@@ -217,9 +217,9 @@ workspace = true
 [[bench]]
 name = "audio_processors"
 harness = false
-required-features = ["dotnet", "acacia-audio"]
+required-features = ["acacia-audio", "dotnet"]
 
 [[example]]
 name = "managed-audio"
 path = "examples/managed_audio.rs"
-required-features = ["dotnet", "acacia-audio"]
+required-features = ["acacia-audio", "dotnet"]

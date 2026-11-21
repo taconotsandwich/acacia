@@ -3,8 +3,12 @@ use super::*;
 fn batch(context: Option<&str>) -> Batch {
     Batch {
         samples: vec![
-            sample("core.case", Metric::Instructions, 100.0),
-            sample("core.case", Metric::Bytes, 64.0),
+            sample(
+                "core.case",
+                crate::test_support::metric("instructions"),
+                100.0,
+            ),
+            sample("core.case", crate::test_support::metric("bytes"), 64.0),
         ],
         context: context
             .map(|value| BTreeMap::from([("gpu-adapter".into(), value.into())]))
@@ -15,6 +19,7 @@ fn batch(context: Option<&str>) -> Batch {
 fn baseline(context: &str) -> Artifact {
     Artifact {
         id: "baseline".into(),
+        directory: Path::new("baseline").into(),
         provenance: "source".into(),
         fingerprint: BTreeMap::from([("runtime.target.gpu-adapter".into(), context.into())]),
         programs: vec![program("target")],
@@ -28,7 +33,7 @@ fn each_declared_secondary_measurement_must_be_present_for_active_cases() {
         .bounds
         .push(super::super::super::registry::MetricBounds {
             case: "core.case.storage".into(),
-            metric: Metric::Bytes,
+            metric: crate::test_support::metric("bytes"),
             minimum: None,
             maximum: None,
         });
@@ -39,9 +44,11 @@ fn each_declared_secondary_measurement_must_be_present_for_active_cases() {
             .unwrap_err()
             .contains("bounded measurement")
     );
-    measured
-        .samples
-        .push(sample("core.case.storage", Metric::Bytes, 64.0));
+    measured.samples.push(sample(
+        "core.case.storage",
+        crate::test_support::metric("bytes"),
+        64.0,
+    ));
     assert!(validate(&target, &["core.case"], &measured).is_ok());
 
     target.cases.push("inactive.case".into());
@@ -49,7 +56,7 @@ fn each_declared_secondary_measurement_must_be_present_for_active_cases() {
         .bounds
         .push(super::super::super::registry::MetricBounds {
             case: "inactive.case".into(),
-            metric: Metric::Count,
+            metric: crate::test_support::metric("count"),
             minimum: None,
             maximum: Some(0.0),
         });
@@ -128,15 +135,17 @@ fn missing_context_keeps_an_existing_noise_reason() {
 }
 
 #[test]
-fn remote_ci_adapter_owns_quietness_while_local_real_time_still_requires_it() {
+fn real_time_requires_quietness_and_counters_do_not() {
     let mut target = target();
-    target.metric = Metric::Nanoseconds;
+    target.metric = crate::test_support::metric("nanoseconds");
     target.quiet = true;
     assert!(needs_quiet(&target, &["core.case"]));
-    target.runner = Runner::CiBackends;
+    target.timing_source = acacia_bench::registry::TimingSource::Workload;
+    target.quiet = false;
     assert!(!needs_quiet(&target, &["core.case"]));
+    target.timing_source = acacia_bench::registry::TimingSource::Host;
     target.runner = Runner::CargoExample;
-    target.metric = Metric::Bytes;
+    target.metric = crate::test_support::metric("bytes");
     target.quiet = false;
     assert!(!needs_quiet(&target, &["core.case"]));
 }
@@ -147,19 +156,19 @@ fn unavailable_batches_include_required_child_units_and_limits() {
     target.bounds = vec![
         super::super::super::registry::MetricBounds {
             case: "core.case".into(),
-            metric: Metric::Bytes,
+            metric: crate::test_support::metric("bytes"),
             minimum: None,
             maximum: Some(64.0),
         },
         super::super::super::registry::MetricBounds {
             case: "core.case.deadline-misses".into(),
-            metric: Metric::Count,
+            metric: crate::test_support::metric("count"),
             minimum: Some(0.0),
             maximum: Some(0.0),
         },
         super::super::super::registry::MetricBounds {
             case: "inactive.case".into(),
-            metric: Metric::Count,
+            metric: crate::test_support::metric("count"),
             minimum: None,
             maximum: Some(0.0),
         },
@@ -175,13 +184,13 @@ fn unavailable_batches_include_required_child_units_and_limits() {
         .iter()
         .find(|sample| sample.id == "core.case.deadline-misses")
         .unwrap();
-    assert_eq!(child.metric, Metric::Count);
+    assert_eq!(child.metric, crate::test_support::metric("count"));
     assert_eq!(child.minimum_limit, Some(0.0));
     assert_eq!(child.absolute_limit, Some(0.0));
     let bytes = batch
         .samples
         .iter()
-        .find(|sample| sample.metric == Metric::Bytes)
+        .find(|sample| sample.metric == crate::test_support::metric("bytes"))
         .unwrap();
     assert_eq!(bytes.absolute_limit, Some(64.0));
 }

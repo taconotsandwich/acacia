@@ -5,14 +5,15 @@ fn partial_samples() -> Vec<Sample> {
         measurement(),
         Sample {
             id: "gpu.frame".into(),
-            metric: Metric::GpuNanoseconds,
+            metric: crate::test_support::metric("gpu-nanoseconds"),
             values: Vec::new(),
             inconclusive: Some("UNAVAILABLE gpu".into()),
+            failed: None,
             ..measurement()
         },
         Sample {
             id: "time.frame".into(),
-            metric: Metric::Nanoseconds,
+            metric: crate::test_support::metric("nanoseconds"),
             values: vec![100.0],
             ..measurement()
         },
@@ -37,11 +38,11 @@ fn partial_baselines_keep_qualified_samples_and_reasons_for_omissions() {
     assert_eq!(baseline.run.samples.len(), 1);
     assert_eq!(baseline.run.samples[0].id, "cpu.fixed-work");
     assert_eq!(
-        baseline.run.absent["gpu.frame:GpuNanoseconds"],
+        baseline.run.absent["gpu.frame:gpu-nanoseconds"],
         "UNAVAILABLE gpu"
     );
     assert_eq!(
-        baseline.run.absent["time.frame:Nanoseconds"],
+        baseline.run.absent["time.frame:nanoseconds"],
         "need at least five independent repeats"
     );
     assert_eq!(baseline.reason, "Review available fixed work");
@@ -65,7 +66,7 @@ fn newly_available_and_new_cases_have_no_baseline_yet() {
         measurement(),
         Sample {
             id: "gpu.frame".into(),
-            metric: Metric::GpuNanoseconds,
+            metric: crate::test_support::metric("gpu-nanoseconds"),
             values: vec![100.0; 5],
             ..measurement()
         },

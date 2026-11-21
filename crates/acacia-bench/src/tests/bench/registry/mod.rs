@@ -73,7 +73,7 @@ fn missing_bench_example_and_wrong_example_package_are_rejected() {
         ("cargo-example", "example", "missing"),
         ("cargo-example", "package", "wrong-package"),
     ] {
-        let mut registry = BenchmarkRegistry::parse(&text()).unwrap();
+        let mut registry = BenchmarkRegistry::load(&root).unwrap();
         let target = registry
             .targets
             .values_mut()
@@ -182,25 +182,23 @@ fn a_target_can_be_selected_without_building_its_whole_owner_set() {
 #[test]
 fn time_only_adapters_reject_counter_bounds() {
     let registry = BenchmarkRegistry::parse(&text()).unwrap();
-    for runner in [Runner::DotnetExample, Runner::CiBackends] {
-        let mut target = registry
-            .targets
-            .values()
-            .find(|target| target.runner == runner)
-            .unwrap()
-            .clone();
-        target.bounds.push(MetricBounds {
-            case: target.cases[0].clone(),
-            metric: Metric::Bytes,
-            minimum: None,
-            maximum: Some(10.0),
-        });
-        assert!(
-            acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
-                .unwrap_err()
-                .contains("unsupported bound metric")
-        );
-    }
+    let mut target = registry
+        .targets
+        .values()
+        .find(|target| target.runner == Runner::DotnetExample)
+        .unwrap()
+        .clone();
+    target.bounds.push(MetricBounds {
+        case: target.cases[0].clone(),
+        metric: Metric::Bytes.resolve(&registry.metrics).unwrap(),
+        minimum: None,
+        maximum: Some(10.0),
+    });
+    assert!(
+        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
+            .unwrap_err()
+            .contains("unsupported bound metric")
+    );
 }
 
 #[test]
@@ -219,15 +217,11 @@ fn bound_subcase_and_set_typos_are_errors() {
         .find(|target| !target.bounds.is_empty())
         .unwrap()
         .clone();
-    target.bounds[0].case = format!("{}.typo-child", target.cases[0]);
-    assert!(
-        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new()).is_err()
-    );
-    target.subcases = vec!["unrelated.child".into()];
+    target.bounds[0].case = "unrelated.typo-child".into();
     assert!(
         acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
             .unwrap_err()
-            .contains("subcase")
+            .contains("invalid metric bounds")
     );
 }
 
@@ -257,25 +251,63 @@ fn example_manifest_without_package_returns_a_named_error() {
 }
 
 #[test]
-fn ci_case_metadata_is_required_only_for_its_runner() {
+fn cargo_arguments_are_passed_only_to_cargo_workloads() {
     let registry = BenchmarkRegistry::parse(&text()).unwrap();
     let mut target = registry
         .targets
         .values()
-        .find(|target| target.runner == Runner::CiBackends)
+        .find(|target| target.runner == Runner::CargoExample)
         .unwrap()
         .clone();
-    target.runner = Runner::Command;
+    target.args = vec!["selected-workload".into(), "--count=3".into()];
+    acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new()).unwrap();
+    target.runner = Runner::DotnetExample;
     assert!(
         acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
             .unwrap_err()
-            .contains("ci_cases")
+            .contains("args requires a Cargo workload")
     );
-    target.runner = Runner::CiBackends;
-    target.ci_cases.clear();
-    assert!(
-        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
-            .unwrap_err()
-            .contains("requires ci_cases")
-    );
+}
+
+#[test]
+fn quiet_requires_a_target_with_a_time_metric() {
+    let registry = BenchmarkRegistry::parse(&text()).unwrap();
+    for timed in [false, true] {
+        let mut target = registry
+            .targets
+            .values()
+            .find(|target| {
+                if timed {
+                    target.runner == Runner::CargoExample && target.metric.time()
+                } else {
+                    target.runner == Runner::CargoInstructions
+                }
+            })
+            .unwrap()
+            .clone();
+        target.quiet = true;
+        let result =
+            acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new());
+        if timed {
+            result.unwrap();
+        } else {
+            assert!(result.unwrap_err().contains("quiet requires"));
+        }
+    }
+}
+
+#[test]
+fn workload_timing_cannot_claim_the_controllers_quiet_flag() {
+    let mut registry = BenchmarkRegistry::parse(&text()).unwrap();
+    let target = registry
+        .targets
+        .values_mut()
+        .find(|target| target.metric.time())
+        .unwrap();
+    target.timing_source = acacia_bench::registry::TimingSource::Workload;
+    target.quiet = true;
+    let mut cases = BTreeSet::new();
+    let error =
+        acacia_bench::registry::validation::validate_target(target, &mut cases).unwrap_err();
+    assert!(error.contains("quiet"), "{error}");
 }

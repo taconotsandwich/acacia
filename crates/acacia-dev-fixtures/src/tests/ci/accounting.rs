@@ -2,8 +2,8 @@ use super::*;
 use serde_json::json;
 
 const BOOT: &str = "12345678-1234-1234-1234-123456789abc";
-const COLD: &str = "ci.backend.container.cold-worker";
-const SHARED: &str = "ci.backend.kubernetes.shared-cache-worker";
+const COLD: &str = "cold-worker";
+const SHARED: &str = "shared-cache-worker";
 
 fn metadata() -> Value {
     json!({"resource_ratio":"2:1","spec":{
@@ -236,4 +236,20 @@ fn all_resource_ratios_qualify_only_matching_worker_receipts() {
             .is_some()
         );
     }
+}
+
+#[test]
+fn worker_receipt_count_comes_from_cache_mode_instead_of_case_names() {
+    let before = telemetry(100000, 1000.0);
+    let after = telemetry(108000, 1010.0);
+    assert_eq!(
+        measurement_reason(&before, &after, &measured(), &metadata(), COLD),
+        None
+    );
+    assert!(measurement_reason(&before, &after, &measured(), &metadata(), SHARED).is_some());
+    assert!(
+        measurement_reason(&before, &after, &measured(), &metadata(), "typo")
+            .unwrap()
+            .contains("unknown CI worker cache mode")
+    );
 }

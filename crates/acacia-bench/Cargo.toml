@@ -14,15 +14,13 @@ required-features = ["cli"]
 
 [features]
 default = ["cli"]
-cli = ["dep:acacia-file-lock", "dep:sha2", "dep:acacia-dev-support", "dep:acacia-project", "dep:acacia-rhi", "dep:acacia-shader", "dep:clap", "dep:syn"]
+cli = ["dep:acacia-file-lock", "dep:sha2", "dep:acacia-dev-support", "dep:acacia-project", "dep:clap", "dep:syn"]
 
 [dependencies]
 acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 sha2 = { workspace = true, optional = true }
 acacia-dev-support = { path = "../acacia-dev-support", optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
-acacia-rhi = { path = "../acacia-rhi", optional = true }
-acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 clap = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -30,10 +28,6 @@ syn = { version = "=3.0.9", features = ["full", "visit"], optional = true }
 toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]
-acacia-gpu = { path = "../acacia-gpu" }
-# Tests bake their own ACSL container with `ShaderLibrary::encode`, which the
-# runtime dependency above keeps gated behind `authoring`.
-acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 tempfile.workspace = true
 
 [lints]

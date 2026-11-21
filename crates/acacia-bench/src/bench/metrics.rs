@@ -8,6 +8,8 @@ pub(super) struct Sample {
     pub absolute_limit: Option<f64>,
     pub minimum_limit: Option<f64>,
     pub inconclusive: Option<String>,
+    #[serde(default)]
+    pub failed: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -18,6 +20,9 @@ pub(super) enum Verdict {
 }
 
 pub(super) fn absolute(sample: &Sample) -> Result<Option<Verdict>, String> {
+    if sample.failed.is_some() {
+        return Ok(Some(Verdict::Regression));
+    }
     if sample
         .values
         .iter()
@@ -45,6 +50,9 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
         return Ok(verdict);
     }
     for sample in [baseline, current] {
+        if sample.failed.is_some() {
+            return Ok(Verdict::Regression);
+        }
         if let Some(reason) = &sample.inconclusive {
             return Ok(Verdict::Inconclusive(reason.clone()));
         }
@@ -55,7 +63,21 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
             ));
         }
     }
-    let threshold = current.metric.threshold();
+    if baseline.metric.unit() != current.metric.unit() {
+        return Err(format!(
+            "{}: metric {} unit differs: baseline={:?}, current={:?}",
+            current.id,
+            current.metric,
+            baseline.metric.unit(),
+            current.metric.unit()
+        ));
+    }
+    let definition = current
+        .metric
+        .definition()
+        .ok_or_else(|| format!("{}: unresolved metric {}", current.id, current.metric))?;
+    let threshold = definition.relative_threshold;
+    let higher = definition.direction == acacia_bench::registry::Direction::Higher;
     if current.metric.time() {
         if baseline.values.len() < 5 || current.values.len() < 5 {
             return Ok(Verdict::Inconclusive(
@@ -78,7 +100,13 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
             .values
             .iter()
             .zip(&current.values)
-            .map(|(before, after)| after - before * (1.0 + threshold))
+            .map(|(before, after)| {
+                if higher {
+                    before * (1.0 - threshold) - after
+                } else {
+                    after - before * (1.0 + threshold)
+                }
+            })
             .collect::<Vec<_>>();
         let (change, error) = confidence(&paired_changes);
         if change - error > 0.0 {
@@ -94,7 +122,7 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
     } else {
         let before = median(&baseline.values);
         let after = median(&current.values);
-        if current.metric == Metric::Instructions {
+        if current.metric.unit() == Some("instructions") {
             for sample in [baseline, current] {
                 let mid = median(&sample.values);
                 if sample.values.iter().any(|v| (*v - mid).abs() > mid * 0.01) {
@@ -104,11 +132,17 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
                 }
             }
         }
-        Ok(if after > before * (1.0 + threshold) {
-            Verdict::Regression
-        } else {
-            Verdict::Pass
-        })
+        Ok(
+            if if higher {
+                after < before * (1.0 - threshold)
+            } else {
+                after > before * (1.0 + threshold)
+            } {
+                Verdict::Regression
+            } else {
+                Verdict::Pass
+            },
+        )
     }
 }
 

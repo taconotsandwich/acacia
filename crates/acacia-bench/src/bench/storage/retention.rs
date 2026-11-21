@@ -1,5 +1,5 @@
-use super::{Artifact, Baseline, Run, read};
-use acacia_file_lock::FileLock;
+use super::{Artifact, Baseline, Run, namespace, read};
+use acacia_file_lock::{FileLock, TryLockError};
 use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::OsString,
@@ -8,50 +8,62 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-/// Hold across preparation, execution and publication so collection cannot
-/// remove another benchmark process's unpublished inputs.
 pub(in crate::bench) fn reserve(home: &Path) -> Result<FileLock, String> {
-    fs::create_dir_all(home).map_err(|error| error.to_string())?;
-    let file = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(home.join("storage.lock"))
-        .map_err(|error| format!("open benchmark storage reservation: {error}"))?;
-    FileLock::lock(file).map_err(|error| format!("reserve benchmark storage: {error}"))
+    namespace::reserve(home)
+}
+
+struct Namespace {
+    directory: PathBuf,
+    active: bool,
+    stale: bool,
+    _reservation: Option<FileLock>,
 }
 
 #[derive(Default)]
 struct Reachable {
-    artifacts: BTreeSet<OsString>,
+    artifacts: BTreeSet<PathBuf>,
     runs: BTreeSet<OsString>,
     objects: BTreeSet<OsString>,
 }
 
 impl Reachable {
-    fn artifact(&mut self, home: &Path, artifact: &Artifact) -> Result<(), String> {
-        self.artifacts.insert(identity(&artifact.id)?);
+    fn artifact(&mut self, containers: &[PathBuf], artifact: &Artifact) -> Result<(), String> {
+        identity(&artifact.id)?;
+        let valid = containers.iter().any(|container| {
+            artifact
+                .directory
+                .strip_prefix(container)
+                .is_ok_and(|relative| {
+                    let mut components = relative.components();
+                    matches!(components.next(), Some(Component::Normal(_)))
+                        && components.next().is_none()
+                })
+        });
+        if !valid {
+            return Err(format!(
+                "retained artifact {} directory is outside benchmark storage: {}",
+                artifact.id,
+                artifact.directory.display()
+            ));
+        }
+        self.artifacts.insert(artifact.directory.clone());
         for program in &artifact.programs {
             for path in [&program.executable, &program.working_directory] {
-                if let Ok(relative) = path.strip_prefix(home.join("artifacts"))
-                    && let Some(Component::Normal(name)) = relative.components().next()
-                {
-                    self.artifacts.insert(name.to_owned());
-                }
-                if let Ok(relative) = path.strip_prefix(home.join("objects"))
-                    && let Some(Component::Normal(name)) = relative.components().next()
-                {
-                    self.objects.insert(name.to_owned());
+                for container in containers {
+                    if let Ok(relative) = path.strip_prefix(container)
+                        && let Some(Component::Normal(name)) = relative.components().next()
+                    {
+                        self.artifacts.insert(container.join(name));
+                    }
                 }
             }
         }
         Ok(())
     }
 
-    fn run(&mut self, home: &Path, run: &Run) -> Result<(), String> {
+    fn run(&mut self, containers: &[PathBuf], run: &Run) -> Result<(), String> {
         self.runs.insert(identity(&run.id)?);
-        self.artifact(home, &run.artifact)
+        self.artifact(containers, &run.artifact)
     }
 }
 
@@ -66,22 +78,169 @@ fn identity(value: &str) -> Result<OsString, String> {
     Ok(value.into())
 }
 
-/// Retain current preparations, the latest result for each selection, and
-/// every named baseline. Baseline reason history does not own old binaries.
-/// The caller holds the storage reservation for its entire operation.
+/// Collect only under the short shared-store lock. Other active namespaces
+/// retain their unpublished preparations as well as their published roots.
 pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
+    let global = namespace::global(home);
+    let _shared = namespace::reserve_shared(&global)?;
+    let namespaces = namespaces(&global, home)?;
+    let mut containers = vec![global.join("artifacts"), global.join("baseline-inputs")];
+    containers.extend(
+        namespaces
+            .iter()
+            .map(|scope| scope.directory.join("artifacts")),
+    );
     let mut reachable = Reachable::default();
+    for path in manifests(&global.join("baselines"), true)? {
+        reachable.run(&containers, &read::<Baseline>(&path)?.run)?;
+    }
+    for scope in &namespaces {
+        if scope.active {
+            for entry in entries(&scope.directory.join("artifacts"))? {
+                reachable.artifacts.insert(entry.path());
+            }
+        } else if !scope.stale {
+            roots(&scope.directory, &containers, &mut reachable)?;
+        }
+    }
+    if global == home {
+        roots(home, &containers, &mut reachable)?;
+    }
+    collect_objects(&mut reachable)?;
+    for scope in namespaces {
+        if scope.active {
+            continue;
+        }
+        if scope.stale {
+            if reachable
+                .artifacts
+                .iter()
+                .any(|path| path.starts_with(&scope.directory))
+            {
+                return Err(format!(
+                    "cannot prune stale namespace {}: a live baseline still references its inputs",
+                    scope.directory.display()
+                ));
+            }
+            let directory = scope.directory.clone();
+            drop(scope);
+            fs::remove_dir_all(&directory).map_err(|error| {
+                format!("prune stale namespace {}: {error}", directory.display())
+            })?;
+        } else {
+            sweep_namespace(&scope.directory, &reachable)?;
+        }
+    }
+    if global == home {
+        sweep_namespace(home, &reachable)?;
+    }
+    sweep_paths(&global.join("baseline-inputs"), &reachable.artifacts)?;
+    sweep(&global.join("objects"), &reachable.objects)?;
+    Ok(())
+}
+
+fn namespaces(global: &Path, current: &Path) -> Result<Vec<Namespace>, String> {
+    let mut scopes = Vec::new();
+    for entry in entries(&global.join("namespaces"))? {
+        let directory = entry.path();
+        let kind = entry
+            .file_type()
+            .map_err(|error| format!("inspect namespace {}: {error}", directory.display()))?;
+        if !kind.is_dir() || kind.is_symlink() {
+            return Err(format!(
+                "benchmark namespace is not a real directory: {}",
+                directory.display()
+            ));
+        }
+        let reservation = if directory == current {
+            None
+        } else {
+            namespace::try_reserve(&directory)?
+        };
+        let active = directory != current && reservation.is_none();
+        let stale = directory != current && !active && missing_worktree(&directory)?;
+        scopes.push(Namespace {
+            directory,
+            active,
+            stale,
+            _reservation: reservation,
+        });
+    }
+    Ok(scopes)
+}
+
+fn missing_worktree(directory: &Path) -> Result<bool, String> {
+    if let Some(lease) = namespace::registered_job_lease(directory)? {
+        let file = match fs::OpenOptions::new().read(true).write(true).open(&lease) {
+            Ok(file) => file,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(true),
+            Err(error) => {
+                return Err(format!(
+                    "open CI job lease {} for namespace {}: {error}",
+                    lease.display(),
+                    directory.display()
+                ));
+            }
+        };
+        return match FileLock::try_lock(file) {
+            Ok(_) => Ok(true),
+            Err(TryLockError::WouldBlock(_)) => Ok(false),
+            Err(TryLockError::Error(error)) => Err(format!(
+                "probe CI job lease {} for namespace {}: {error}",
+                lease.display(),
+                directory.display()
+            )),
+        };
+    }
+    let root = namespace::worktree(directory)?;
+    match fs::metadata(&root) {
+        Ok(metadata) => Ok(!metadata.is_dir()),
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            let Some(directory) = namespace::registered_git_directory(directory)? else {
+                return Ok(true);
+            };
+            match fs::metadata(&directory) {
+                Ok(metadata) => Ok(!metadata.is_dir()),
+                Err(error) if error.kind() == ErrorKind::NotFound => Ok(true),
+                Err(error) => Err(format!(
+                    "inspect worktree {} Git directory {}: {error}",
+                    root.display(),
+                    directory.display()
+                )),
+            }
+        }
+        Err(error) => Err(format!(
+            "inspect namespace {} worktree {}: {error}",
+            directory.display(),
+            root.display()
+        )),
+    }
+}
+
+fn roots(home: &Path, containers: &[PathBuf], reachable: &mut Reachable) -> Result<(), String> {
     for path in manifests(&home.join("prepared"), false)? {
-        reachable.artifact(home, &read::<Artifact>(&path)?)?;
+        reachable.artifact(containers, &read::<Artifact>(&path)?)?;
     }
     for path in manifests(&home.join("runs"), false)? {
-        reachable.run(home, &read::<Run>(&path)?)?;
+        reachable.run(containers, &read::<Run>(&path)?)?;
     }
-    for path in manifests(&home.join("baselines"), true)? {
-        reachable.run(home, &read::<Baseline>(&path)?.run)?;
-    }
+    Ok(())
+}
+
+fn collect_objects(reachable: &mut Reachable) -> Result<(), String> {
     for artifact in &reachable.artifacts {
-        let inventory = home.join("artifacts").join(artifact).join("objects.json");
+        match fs::symlink_metadata(artifact) {
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => return Err(format!("inspect {}: {error}", artifact.display())),
+            Ok(metadata) if !metadata.is_dir() || metadata.file_type().is_symlink() => {
+                return Err(format!(
+                    "retained artifact is not a real directory: {}",
+                    artifact.display()
+                ));
+            }
+            Ok(_) => {}
+        }
+        let inventory = artifact.join("objects.json");
         match fs::symlink_metadata(&inventory) {
             Err(error) if error.kind() == ErrorKind::NotFound => continue,
             Err(error) => return Err(format!("inspect {}: {error}", inventory.display())),
@@ -104,13 +263,13 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
             reachable.objects.insert(object.into());
         }
     }
-    sweep(&home.join("artifacts"), &reachable.artifacts, false)?;
-    sweep(&home.join("preflight"), &reachable.artifacts, false)?;
-    sweep(&home.join("raw"), &reachable.runs, false)?;
-    sweep(&home.join("history"), &reachable.runs, true)?;
-    sweep(&home.join("workspaces"), &BTreeSet::new(), false)?;
-    sweep(&home.join("objects"), &reachable.objects, false)?;
     Ok(())
+}
+
+fn sweep_namespace(home: &Path, reachable: &Reachable) -> Result<(), String> {
+    sweep_paths(&home.join("artifacts"), &reachable.artifacts)?;
+    sweep(&home.join("raw"), &reachable.runs)?;
+    sweep(&home.join("workspaces"), &BTreeSet::new())
 }
 
 fn entries(directory: &Path) -> Result<Vec<fs::DirEntry>, String> {
@@ -157,30 +316,35 @@ fn manifests(directory: &Path, recursive: bool) -> Result<Vec<PathBuf>, String> 
     Ok(paths)
 }
 
-fn sweep(directory: &Path, keep: &BTreeSet<OsString>, json: bool) -> Result<(), String> {
+fn sweep_paths(directory: &Path, keep: &BTreeSet<PathBuf>) -> Result<(), String> {
     for entry in entries(directory)? {
-        let path = entry.path();
-        let retained = if json {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-                && path.file_stem().is_some_and(|name| keep.contains(name))
-        } else {
-            keep.contains(&entry.file_name())
-        };
-        if retained {
-            continue;
+        if !keep.contains(&entry.path()) {
+            remove(entry)?;
         }
-        let kind = entry
-            .file_type()
-            .map_err(|error| format!("inspect {}: {error}", path.display()))?;
-        if kind.is_dir() {
-            fs::remove_dir_all(&path)
-        } else {
-            fs::remove_file(&path)
-        }
-        .map_err(|error| format!("prune benchmark storage {}: {error}", path.display()))?;
     }
     Ok(())
+}
+
+fn sweep(directory: &Path, keep: &BTreeSet<OsString>) -> Result<(), String> {
+    for entry in entries(directory)? {
+        if !keep.contains(&entry.file_name()) {
+            remove(entry)?;
+        }
+    }
+    Ok(())
+}
+
+fn remove(entry: fs::DirEntry) -> Result<(), String> {
+    let path = entry.path();
+    let kind = entry
+        .file_type()
+        .map_err(|error| format!("inspect {}: {error}", path.display()))?;
+    if kind.is_dir() {
+        fs::remove_dir_all(&path)
+    } else {
+        fs::remove_file(&path)
+    }
+    .map_err(|error| format!("prune benchmark storage {}: {error}", path.display()))
 }
 
 #[cfg(test)]

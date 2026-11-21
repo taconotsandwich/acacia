@@ -4,16 +4,17 @@ pub fn validate_target(
     target: &BenchmarkTarget,
     cases: &mut BTreeSet<String>,
 ) -> Result<(), String> {
+    let arguments = if target.runner == Runner::Command {
+        target.command.as_deref().unwrap_or_default()
+    } else {
+        &target.args
+    };
+    target
+        .cases
+        .arguments(arguments)
+        .map_err(|error| format!("{}: {error}", target.id))?;
+
     validate_id("target", &target.id)?;
-    if target.runner != Runner::CiBackends && !target.ci_cases.is_empty() {
-        return Err(format!(
-            "{}: ci_cases requires the ci-backends runner",
-            target.id
-        ));
-    }
-    if target.runner == Runner::CiBackends && target.ci_cases.is_empty() {
-        return Err(format!("{}: ci-backends requires ci_cases", target.id));
-    }
     if target.runner != Runner::Command
         && (target.command.is_some() || target.build.is_some() || target.source.is_some())
     {
@@ -25,8 +26,19 @@ pub fn validate_target(
     for set in &target.sets {
         validate_id("set", set)?;
         if set == "all" {
-            return Err("all membership is derived".into());
+            return Err(format!("{}: all membership is derived", target.id));
         }
+    }
+    let cargo = matches!(
+        target.runner,
+        Runner::CargoCriterion
+            | Runner::CargoInstructions
+            | Runner::CargoCallgrind
+            | Runner::CargoCounter
+            | Runner::CargoExample
+    );
+    if !cargo && !target.args.is_empty() {
+        return Err(format!("{}: args requires a Cargo workload", target.id));
     }
     match target.runner {
         Runner::CargoCriterion
@@ -35,7 +47,7 @@ pub fn validate_target(
         | Runner::CargoCounter => {
             if target.package.is_none()
                 || target.bench.is_none()
-                || target.project.is_some()
+                || target.example.is_some()
                 || target.filter.is_some()
             {
                 return Err(format!(
@@ -47,8 +59,8 @@ pub fn validate_target(
         Runner::CargoExample => {
             if target.package.is_none()
                 || target.example.is_none()
-                || target.project.is_none()
                 || target.bench.is_some()
+                || target.filter.is_some()
             {
                 return Err(format!(
                     "example target '{}' has invalid runner fields",
@@ -61,44 +73,11 @@ pub fn validate_target(
                 || (target.runner == Runner::DotnetCallgrind) != target.filter.is_some()
                 || target.package.is_some()
                 || target.bench.is_some()
+                || target.example.is_some()
                 || !target.features.is_empty()
             {
                 return Err(format!(
                     "dotnet target '{}' has invalid runner fields",
-                    target.id
-                ));
-            }
-        }
-        Runner::CiBackends => {
-            if target.package.is_some()
-                || target.bench.is_some()
-                || target.project.is_some()
-                || target.example.is_some()
-                || !target.samples.is_empty()
-                || !target.features.is_empty()
-            {
-                return Err("CI adapter must declare frozen CI input, not a Cargo target".into());
-            }
-        }
-        Runner::BundleSize => {
-            if target.package.is_some()
-                || target.bench.is_some()
-                || target.project.is_some()
-                || target.filter.is_some()
-                || !target.features.is_empty()
-                || target
-                    .capabilities
-                    .iter()
-                    .any(|capability| capability != "macos")
-            {
-                return Err(format!(
-                    "bundle-size target '{}' has invalid runner fields",
-                    target.id
-                ));
-            }
-            if !target.samples.is_empty() {
-                return Err(format!(
-                    "bundle-size target '{}' must not declare samples; it scaffolds its own project",
                     target.id
                 ));
             }
@@ -143,7 +122,10 @@ pub fn validate_target(
                 | Runner::CargoCounter
         )
     {
-        return Err("prepare hooks require a Cargo workload".into());
+        return Err(format!(
+            "{}: prepare hooks require a Cargo workload",
+            target.id
+        ));
     }
     let mut features = BTreeSet::new();
     for feature in &target.features {
@@ -163,41 +145,51 @@ pub fn validate_target(
             return Err(format!("{}: metric for unknown case {case}", target.id));
         }
     }
-    for metric in std::iter::once(target.metric).chain(target.case_metrics.values().copied()) {
-        if !target.runner.supports(metric) {
+    for metric in std::iter::once(&target.metric).chain(target.case_metrics.values()) {
+        if !supports(target.runner, metric, false) {
             return Err(format!(
                 "{}: runner {} cannot produce {metric:?}",
                 target.id, target.runner
             ));
         }
     }
-    if target
-        .counter_metrics
-        .iter()
-        .any(|metric| !matches!(metric, Metric::Count | Metric::Bytes))
-    {
+    let timed = std::iter::once(&target.metric)
+        .chain(target.case_metrics.values())
+        .chain(target.bounds.iter().map(|bound| &bound.metric))
+        .chain(target.required_outputs.iter().map(|output| &output.metric))
+        .any(Metric::time);
+    if target.timing_source == TimingSource::Workload {
+        if target.quiet {
+            return Err(format!(
+                "{}: quiet cannot be honoured with timing_source = workload",
+                target.id
+            ));
+        }
+        if !timed {
+            return Err(format!(
+                "{}: timing_source = workload requires a time metric",
+                target.id
+            ));
+        }
+        if !matches!(
+            target.runner,
+            Runner::CargoExample | Runner::Command | Runner::DotnetExample
+        ) {
+            return Err(format!(
+                "{}: timing_source = workload requires a measurement-protocol runner",
+                target.id
+            ));
+        }
+    }
+    if target.quiet && !timed {
         return Err(format!(
-            "{}: counter metrics must be bytes or count",
+            "{}: quiet requires a target that produces a time metric",
             target.id
         ));
     }
-    let mut subcases = BTreeSet::new();
-    for case in &target.subcases {
-        validate_id("subcase", case)?;
-        if !target
-            .cases
-            .iter()
-            .any(|parent| case.starts_with(&format!("{parent}.")))
-            || !subcases.insert(case)
-        {
-            return Err(format!("{}: invalid subcase {case}", target.id));
-        }
-    }
     let mut outputs = BTreeSet::new();
     for output in &target.required_outputs {
-        if !target.runner.supports(output.metric)
-            && !(target.instructions() && target.counter_metrics.contains(&output.metric))
-        {
+        if !supports(target.runner, &output.metric, true) {
             return Err(format!(
                 "{}: unsupported required output metric {:?}",
                 target.id, output.metric
@@ -208,19 +200,12 @@ pub fn validate_target(
             .cases
             .iter()
             .any(|parent| output.case == *parent || output.case.starts_with(&format!("{parent}.")))
-            || !outputs.insert((&output.case, format!("{:?}", output.metric)))
+            || !outputs.insert((&output.case, &output.metric))
         {
             return Err(format!(
                 "{}: invalid required output {}",
                 target.id, output.case
             ));
-        }
-    }
-    for spec in target.ci_cases.values() {
-        if !matches!(spec.backend.as_str(), "container" | "kubernetes")
-            || !matches!(spec.cache.as_str(), "cold-worker" | "shared-cache-worker")
-        {
-            return Err(format!("{}: invalid CI backend/cache", target.id));
         }
     }
     let mut declared_bounds = BTreeSet::new();
@@ -233,30 +218,18 @@ pub fn validate_target(
         }
         let minimum = bound.minimum;
         let maximum = bound.maximum;
-        if !(target.runner.supports(bound.metric)
-            || target.instructions() && target.counter_metrics.contains(&bound.metric))
-        {
+        if !supports(target.runner, &bound.metric, true) {
             return Err(format!(
                 "{}: unsupported bound metric {:?}",
                 target.id, bound.metric
             ));
         }
-        if target.instructions()
-            && bound.metric != Metric::Instructions
-            && !target.counter_metrics.contains(&bound.metric)
-        {
-            return Err(format!(
-                "{}: instruction runner cannot declare counter bounds",
-                target.id
-            ));
-        }
+        validate_id("bound", &bound.case)?;
         if !target
             .cases
             .iter()
-            .chain(&target.subcases)
-            .chain(target.required_outputs.iter().map(|output| &output.case))
-            .any(|case| bound.case == *case)
-            || !declared_bounds.insert((&bound.case, format!("{:?}", bound.metric)))
+            .any(|case| bound.case == *case || bound.case.starts_with(&format!("{case}.")))
+            || !declared_bounds.insert((&bound.case, &bound.metric))
             || bound
                 .minimum
                 .into_iter()
@@ -284,6 +257,21 @@ pub fn validate_target(
         }
     }
     Ok(())
+}
+
+fn supports(runner: Runner, metric: &Metric, auxiliary: bool) -> bool {
+    let Some(unit) = metric.unit() else {
+        return false;
+    };
+    match runner {
+        Runner::Command => true,
+        Runner::CargoInstructions | Runner::CargoCallgrind | Runner::DotnetCallgrind => {
+            unit == "instructions" || auxiliary && matches!(unit, "bytes" | "count")
+        }
+        Runner::CargoCounter => matches!(unit, "bytes" | "count"),
+        Runner::DotnetExample => unit == "ns",
+        Runner::CargoCriterion | Runner::CargoExample => unit != "instructions",
+    }
 }
 
 pub(super) fn collect_unique<T>(

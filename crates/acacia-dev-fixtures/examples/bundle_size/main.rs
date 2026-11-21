@@ -3,22 +3,16 @@
 //! builds the app and diagnostic reports; collection reads their exact counters
 //! for the unified benchmark comparison.
 
-#[path = "bundle_size/crate_contributions.rs"]
 mod crate_contributions;
-#[path = "bundle_size/fixture.rs"]
 mod fixture;
-#[path = "bundle_size/measurement.rs"]
 mod measurement;
-#[path = "bundle_size/prepared.rs"]
 mod prepared;
-
-pub(super) use prepared::{collect, prepare};
 
 use std::{
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, ExitCode},
 };
 
 use self::{
@@ -27,6 +21,19 @@ use self::{
 };
 
 const ENGINE_ROOT_ENV: &str = "ACACIA_BUNDLE_SIZE_ENGINE_ROOT";
+
+fn main() -> ExitCode {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let result = match args.as_slice() {
+        [action, root, destination] if action == "prepare" => {
+            prepared::prepare(Path::new(root), Path::new(destination))
+        }
+        [action, destination] if action == "run" => prepared::collect(Path::new(destination)),
+        _ => Err("expected prepare ROOT DEST or run DEST".into()),
+    };
+    acacia_dev_support::task_exit(result)
+}
+
 fn scaffold_project(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
     let dir = utf8_path(project_dir)?;
     run_cli(
@@ -177,5 +184,5 @@ fn prepare_workdir(root: &Path, configured: Option<OsString>) -> Result<Prepared
 }
 
 #[cfg(test)]
-#[path = "../tests/bench/bundle_size/mod.rs"]
+#[path = "../../src/tests/bundle_size/mod.rs"]
 mod tests;

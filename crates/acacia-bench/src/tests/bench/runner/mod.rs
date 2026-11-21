@@ -1,8 +1,11 @@
 use super::*;
 
 fn target() -> BenchmarkTarget {
-    toml::from_str(
+    crate::test_support::registry(
         r#"
+schema_version = 1
+sets = ["core"]
+[[targets]]
 id = "target"
 sets = ["core"]
 runner = "cargo-instructions"
@@ -12,6 +15,10 @@ samples = ["sample-core"]
 cases = ["core.case"]
 "#,
     )
+    .unwrap()
+    .targets
+    .into_values()
+    .next()
     .unwrap()
 }
 
@@ -28,34 +35,59 @@ fn program(name: &str) -> Program {
 fn sample(id: &str, metric: Metric, value: f64) -> Sample {
     Sample {
         id: id.into(),
-        metric,
+        metric: metric.clone(),
         values: vec![value],
         absolute_limit: None,
         minimum_limit: None,
         inconclusive: None,
+        failed: None,
     }
 }
 
 #[test]
-fn quiet_process_failures_remain_errors() {
-    let error = warmup(&program("candidate"), None, |_, _| Err("wrong PCM".into())).unwrap_err();
-    assert_eq!(error, "wrong PCM");
-    assert_eq!(failure_reason(&target(), &error), None);
-}
-
-#[test]
-fn busy_hosts_do_not_reclassify_workload_failures() {
-    assert_eq!(failure_reason(&target(), "incorrect PCM"), None);
-}
-
-#[test]
-fn missing_capabilities_are_reported_without_an_opt_in() {
-    let mut target = target();
-    target.capabilities = vec!["audio-output-device".into()];
+fn workload_failures_override_noisy_relative_measurements() {
+    let target = target();
+    let case = &target.cases[0];
+    let mut value = sample(case, target.metric.clone(), 10.0);
+    value.inconclusive = Some("busy host".into());
+    let baseline = value.clone();
+    let mut samples = vec![value];
+    mark_failed(&target, &[case], "incorrect PCM", &mut samples);
+    assert_eq!(samples[0].failed.as_deref(), Some("incorrect PCM"));
+    assert_eq!(samples[0].values, [10.0]);
     assert_eq!(
-        failure_reason(&target, "ACACIA_BENCH_UNAVAILABLE:audio-output-device"),
-        Some("UNAVAILABLE audio-output-device".into())
+        super::super::metrics::absolute(&samples[0]).unwrap(),
+        Some(super::super::metrics::Verdict::Regression)
     );
+    assert_eq!(
+        super::super::metrics::compare(&baseline, &samples[0]).unwrap(),
+        super::super::metrics::Verdict::Regression
+    );
+}
+
+#[test]
+fn a_failed_case_preserves_other_cases() {
+    let mut target = target();
+    target.cases.push("core.other".into());
+    let mut samples = target
+        .cases
+        .iter()
+        .map(|case| sample(case, target.metric.clone(), 10.0))
+        .collect::<Vec<_>>();
+    mark_failed(&target, &[&target.cases[0]], "incorrect PCM", &mut samples);
+    assert!(samples[0].failed.is_some());
+    assert!(samples[1].failed.is_none());
+    assert_eq!(samples[1].values, [10.0]);
+}
+
+#[test]
+fn runtime_capability_errors_are_failures_after_preflight() {
+    let target = target();
+    let reason = "ACACIA_BENCH_UNAVAILABLE:audio-output-device";
+    let mut samples = Vec::new();
+    mark_failed(&target, &[&target.cases[0]], reason, &mut samples);
+    assert_eq!(samples[0].failed.as_deref(), Some(reason));
+    assert!(samples[0].inconclusive.is_none());
 }
 
 mod context;
@@ -64,12 +96,16 @@ mod context;
 fn bounded_cases_require_the_exact_measurement_identity() {
     let mut target = target();
     let batch = Batch {
-        samples: vec![sample("core.case.child", Metric::Instructions, 10.0)],
+        samples: vec![sample(
+            "core.case.child",
+            crate::test_support::metric("instructions"),
+            10.0,
+        )],
         context: BTreeMap::new(),
     };
     target.bounds.push(super::super::registry::MetricBounds {
         case: "core.case".into(),
-        metric: Metric::Instructions,
+        metric: crate::test_support::metric("instructions"),
         minimum: None,
         maximum: Some(100.0),
     });
@@ -81,11 +117,15 @@ fn bounds_are_the_only_source_of_absolute_thresholds() {
     let mut target = target();
     target.bounds.push(super::super::registry::MetricBounds {
         case: "core.case".into(),
-        metric: Metric::Instructions,
+        metric: crate::test_support::metric("instructions"),
         minimum: Some(10.0),
         maximum: Some(20.0),
     });
-    let mut samples = vec![sample("core.case", Metric::Instructions, 15.0)];
+    let mut samples = vec![sample(
+        "core.case",
+        crate::test_support::metric("instructions"),
+        15.0,
+    )];
     apply_limits(&target, &mut samples);
     assert_eq!(samples[0].minimum_limit, Some(10.0));
     assert_eq!(samples[0].absolute_limit, Some(20.0));
@@ -95,8 +135,12 @@ fn bounds_are_the_only_source_of_absolute_thresholds() {
 fn concurrent_report_order_does_not_change_a_repeat_identity() {
     let first = Batch {
         samples: vec![
-            sample("parallel.a", Metric::Nanoseconds, 10.0),
-            sample("parallel.b", Metric::Count, 2.0),
+            sample(
+                "parallel.a",
+                crate::test_support::metric("nanoseconds"),
+                10.0,
+            ),
+            sample("parallel.b", crate::test_support::metric("count"), 2.0),
         ],
         context: BTreeMap::new(),
     };
@@ -113,10 +157,10 @@ fn concurrent_report_order_does_not_change_a_repeat_identity() {
 #[test]
 fn secondary_latency_on_a_counter_workload_requires_a_quiet_host() {
     let mut target = target();
-    target.metric = Metric::Bytes;
+    target.metric = crate::test_support::metric("bytes");
     target.bounds.push(super::super::registry::MetricBounds {
         case: "core.case.latency".into(),
-        metric: Metric::Nanoseconds,
+        metric: crate::test_support::metric("nanoseconds"),
         minimum: None,
         maximum: Some(10.0),
     });

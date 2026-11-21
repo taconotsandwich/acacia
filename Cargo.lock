@@ -622,10 +622,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-dev-support",
  "acacia-file-lock",
- "acacia-gpu",
  "acacia-project",
- "acacia-rhi",
- "acacia-shader",
  "clap",
  "serde",
  "serde_json",
@@ -992,8 +989,14 @@ dependencies = [
 name = "acacia-dev-fixtures"
 version = "0.1.0"
 dependencies = [
+ "acacia-benchmark-support",
  "acacia-dev-support",
+ "acacia-file-lock",
+ "acacia-gpu",
+ "acacia-rhi",
+ "acacia-shader",
  "acacia-validation",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",

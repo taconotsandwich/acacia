@@ -71,9 +71,9 @@ pub(super) fn measurement_reason(
     after: &Value,
     measured: &Value,
     metadata: &Value,
-    case: &str,
+    cache: &str,
 ) -> Option<String> {
-    qualify(before, after, measured, metadata, case).err()
+    qualify(before, after, measured, metadata, cache).err()
 }
 
 pub(super) fn allocation(metadata: &Value) -> Result<(u64, u64), String> {
@@ -96,7 +96,7 @@ fn qualify(
     after: &Value,
     measured: &Value,
     metadata: &Value,
-    case: &str,
+    cache: &str,
 ) -> Result<(), String> {
     let (cpus, memory) = allocation(metadata)?;
     let before = host(before, cpus)?;
@@ -120,10 +120,10 @@ fn qualify(
     let workers = measured["worker_runs"]
         .as_array()
         .ok_or("CI worker CPU receipts are missing")?;
-    let expected_workers = if case.ends_with(".shared-cache-worker") {
-        2
-    } else {
-        1
+    let expected_workers = match cache {
+        "shared-cache-worker" => 2,
+        "cold-worker" => 1,
+        _ => return Err(format!("unknown CI worker cache mode: {cache}")),
     };
     if workers.len() != expected_workers {
         return Err("CI worker CPU receipts omit a warmup or measured worker".into());
@@ -207,5 +207,5 @@ fn qualify(
 }
 
 #[cfg(test)]
-#[path = "../../tests/bench/ci/accounting.rs"]
+#[path = "../../src/tests/ci/accounting.rs"]
 mod tests;

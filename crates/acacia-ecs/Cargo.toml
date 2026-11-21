@@ -60,6 +60,7 @@ harness = false
 
 [[bench]]
 name = "schedule_bench"
+required-features = ["parallel"]
 harness = false
 
 [[bench]]

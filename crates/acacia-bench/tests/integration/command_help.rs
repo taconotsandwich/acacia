@@ -1,5 +1,18 @@
 use std::process::Command;
 
+pub(super) fn benchmark_command() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-bench"));
+    for (name, _) in std::env::vars_os() {
+        if name
+            .to_str()
+            .is_some_and(|name| name.starts_with("ACACIA_"))
+        {
+            command.env_remove(name);
+        }
+    }
+    command
+}
+
 #[test]
 fn command_help_works_without_a_workspace_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
@@ -13,7 +26,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
             vec!["check"],
         ],
         |arguments, help| {
-            Command::new(env!("CARGO_BIN_EXE_acacia-bench"))
+            benchmark_command()
                 .current_dir(directory.path())
                 .env("PATH", directory.path())
                 .args(arguments)
@@ -27,7 +40,7 @@ fn command_help_works_without_a_workspace_or_external_tools() {
 #[test]
 fn check_rejects_extra_arguments_before_starting_tools() {
     let directory = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_acacia-bench"))
+    let output = benchmark_command()
         .current_dir(directory.path())
         .env("PATH", directory.path())
         .args(["check", "unexpected"])

@@ -9,7 +9,7 @@ fn set_os(home: &Path, os: &str) {
 
 fn candidate(home: &Path, metric: Metric, os: &str, inconclusive: Option<&str>) {
     let baseline = Sample {
-        metric,
+        metric: metric.clone(),
         values: vec![100.0; 5],
         ..measurement()
     };
@@ -26,6 +26,7 @@ fn candidate(home: &Path, metric: Metric, os: &str, inconclusive: Option<&str>) 
     let current = Sample {
         values: vec![120.0; 5],
         inconclusive: inconclusive.map(str::to_owned),
+        failed: None,
         ..baseline.clone()
     };
     store_paired_run(home, vec![current], vec![baseline], "reviewed");
@@ -36,14 +37,14 @@ fn candidate(home: &Path, metric: Metric, os: &str, inconclusive: Option<&str>) 
 fn local_comparisons_fail_every_conclusive_regression() {
     for os in ["linux", "windows", "macos"] {
         for metric in [
-            Metric::Instructions,
-            Metric::Bytes,
-            Metric::Count,
-            Metric::Nanoseconds,
-            Metric::GpuNanoseconds,
+            crate::test_support::metric("instructions"),
+            crate::test_support::metric("bytes"),
+            crate::test_support::metric("count"),
+            crate::test_support::metric("nanoseconds"),
+            crate::test_support::metric("gpu-nanoseconds"),
         ] {
             let home = tempfile::tempdir().unwrap();
-            candidate(home.path(), metric, os, None);
+            candidate(home.path(), metric.clone(), os, None);
             assert_eq!(
                 compare_run(
                     home.path(),
@@ -64,14 +65,14 @@ fn local_comparisons_fail_every_conclusive_regression() {
 fn ci_comparisons_gate_only_linux_instruction_regressions() {
     for os in ["linux", "windows", "macos"] {
         for metric in [
-            Metric::Instructions,
-            Metric::Bytes,
-            Metric::Count,
-            Metric::Nanoseconds,
-            Metric::GpuNanoseconds,
+            crate::test_support::metric("instructions"),
+            crate::test_support::metric("bytes"),
+            crate::test_support::metric("count"),
+            crate::test_support::metric("nanoseconds"),
+            crate::test_support::metric("gpu-nanoseconds"),
         ] {
             let home = tempfile::tempdir().unwrap();
-            candidate(home.path(), metric, os, None);
+            candidate(home.path(), metric.clone(), os, None);
             let result = compare_run(
                 home.path(),
                 "core",
@@ -80,7 +81,7 @@ fn ci_comparisons_gate_only_linux_instruction_regressions() {
                 None,
                 ComparisonGate::LinuxInstructions,
             );
-            if os == "linux" && metric == Metric::Instructions {
+            if os == "linux" && metric == crate::test_support::metric("instructions") {
                 assert_eq!(result, Err("benchmark regression".into()));
             } else {
                 assert_eq!(result, Ok(false), "{os} {metric:?} must be advisory");
@@ -91,11 +92,15 @@ fn ci_comparisons_gate_only_linux_instruction_regressions() {
 
 #[test]
 fn ci_advisories_do_not_reclassify_noisy_measurements() {
-    for metric in [Metric::Instructions, Metric::Bytes, Metric::Nanoseconds] {
+    for metric in [
+        crate::test_support::metric("instructions"),
+        crate::test_support::metric("bytes"),
+        crate::test_support::metric("nanoseconds"),
+    ] {
         let home = tempfile::tempdir().unwrap();
         candidate(
             home.path(),
-            metric,
+            metric.clone(),
             "linux",
             Some("busy qualification host"),
         );
@@ -111,9 +116,12 @@ fn ci_advisories_do_not_reclassify_noisy_measurements() {
             Ok(true)
         );
     }
-    for metric in [Metric::Instructions, Metric::Nanoseconds] {
+    for metric in [
+        crate::test_support::metric("instructions"),
+        crate::test_support::metric("nanoseconds"),
+    ] {
         let home = tempfile::tempdir().unwrap();
-        candidate(home.path(), metric, "linux", None);
+        candidate(home.path(), metric.clone(), "linux", None);
         let path = home.path().join("runs/core.json");
         let mut run: Run = read(&path).unwrap();
         run.samples[0].values = vec![100.0, 200.0, 800.0, 1.0, 350.0];

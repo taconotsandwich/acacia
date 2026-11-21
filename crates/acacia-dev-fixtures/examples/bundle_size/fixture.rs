@@ -215,5 +215,5 @@ impl Update for BundleProbe {\n\
 }\n";
 
 #[cfg(test)]
-#[path = "../../tests/bench/bundle_size/fixture/mod.rs"]
+#[path = "../../src/tests/bundle_size/fixture/mod.rs"]
 mod tests;

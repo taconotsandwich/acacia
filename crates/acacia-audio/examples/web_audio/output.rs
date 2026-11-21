@@ -60,10 +60,12 @@ pub(crate) fn prepare(root: &Path, destination: &Path) {
 }
 
 pub(crate) fn execute(root: &Path, destination: &Path, timed: bool) {
-    assert!(
-        root.join(FIXTURE).is_dir(),
-        "the output fixture belongs to this workspace"
-    );
+    if !timed {
+        assert!(
+            root.join(FIXTURE).is_dir(),
+            "the output fixture belongs to this workspace"
+        );
+    }
     let chrome = chrome_for_testing().unwrap_or_else(|missing| panic!("{missing}"));
     let site = destination.join("site");
     for file in PAGE_FILES {

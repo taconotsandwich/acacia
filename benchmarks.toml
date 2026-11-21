@@ -1,10 +1,115 @@
 schema_version = 1
-
 sets = ["audio", "build", "ci-infrastructure", "core", "editor", "gpu", "loader", "network", "scripting-cs", "scripting-rs", "terrain", "tilemap", "video", "web"]
+
+targets = [
+  {"id" = "ecs-core", "runner" = "cargo-instructions", "package" = "acacia-ecs", "bench" = "ecs_bench", "samples" = ["sample-core"], "cases" = ["ecs.iterate-10k-position-velocity", "ecs.change-readers.0", "ecs.change-readers.32", "ecs.change-readers.1024", "ecs.change-readers.16384", "ecs.mutable-rows.1000", "ecs.mutable-rows.10000", "ecs.mutable-rows.100000", "ecs.high-water-churn.100", "ecs.high-water-churn.1000", "ecs.high-water-churn.10000", "ecs.unrelated-change-scan.0", "ecs.unrelated-change-scan.100000", "ecs.unrelated-change-scan.1000000", "ecs.structural-spawn.one-transition-bundle", "ecs.structural-spawn.sequential-components", "ecs.dynamic-component.insert-10k", "ecs.dynamic-component.read-10k", "ecs.dynamic-component.despawn-10k", "ecs.dynamic-component.snapshot-10k", "ecs.query-param.iter-10k", "ecs.query-param.iter-mut-10k", "ecs.query-param.par-each-10k", "ecs.query-param.par-each-mut-10k", "ecs.query-param.build-64-tables", "ecs.query-param.iter-64-tables", "ecs.query-param.iter-active-10k", "ecs.query-param.iter-active-sparse-10k"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "ecs-schedule", "runner" = "cargo-instructions", "package" = "acacia-ecs", "bench" = "schedule_bench", "samples" = ["sample-core"], "cases" = ["ecs.phase-executor.declared.1", "ecs.phase-executor.declared.4", "ecs.phase-executor.declared.16", "ecs.phase-executor.schedule-thread.1", "ecs.phase-executor.schedule-thread.4", "ecs.phase-executor.schedule-thread.16", "ecs.phase-executor.serialized.1", "ecs.phase-executor.serialized.4", "ecs.phase-executor.serialized.16", "ecs.phase-executor.barriers.1", "ecs.phase-executor.barriers.4", "ecs.phase-executor.barriers.16", "ecs.phase-executor.exclusive-only.16"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "transform-scale", "runner" = "cargo-instructions", "package" = "acacia-ecs", "bench" = "transform_scale", "samples" = ["sample-2d-minimal", "sample-3d-minimal"], "cases" = ["transform.deep-chain-8192.2d", "transform.deep-chain-8192.3d"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "navigation-hot-paths", "runner" = "cargo-instructions", "package" = "acacia-navigation-core", "bench" = "navigation_hot_paths", "samples" = ["sample-3d-minimal"], "cases" = ["navigation.rvo-step.100-agents", "navigation.rvo-step.1000-agents", "navigation.pathfind.1000-polygons", "navigation.bake.10000-triangles", "navigation.recarve.100-obstacles", "navigation.full-bake.with-obstacle", "navigation.rebake.full", "navigation.rebake.incremental", "navigation.tiled-pathfind.10x10-grid"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "gpu-hot-paths", "case_metrics" = {"gpu.frame-small-writes.32" = "count", "gpu.frame-batched-writes.32" = "count", "gpu.buffer-workload.unpooled" = "count", "gpu.buffer-workload.pooled" = "count"}, "metric" = "gpu-nanoseconds", "runner" = "cargo-criterion", "package" = "acacia-gpu", "bench" = "gpu_hot_paths", "samples" = ["sample-3d-minimal"], "capabilities" = ["gpu"], "cases" = ["gpu.render-clear-loop", "gpu.ordered-transfer-loop", "gpu.frame-small-writes.32", "gpu.frame-batched-writes.32", "gpu.buffer-workload.unpooled", "gpu.buffer-workload.pooled"], "sets" = ["core", "gpu"], "required_outputs" = [{"case" = "gpu.frame-small-writes.32", "metric" = "bytes"}, {"case" = "gpu.frame-batched-writes.32", "metric" = "bytes"}, {"case" = "gpu.buffer-workload.unpooled", "metric" = "bytes"}, {"case" = "gpu.buffer-workload.pooled", "metric" = "bytes"}]},
+  {"id" = "render-pass-costs", "prepare" = true, "metric" = "gpu-nanoseconds", "runner" = "cargo-criterion", "package" = "acacia-shader-aot", "bench" = "render_pass_costs", "samples" = ["sample-3d-minimal"], "capabilities" = ["gpu"], "cases" = ["render-pass.directional-pcss.cascade-maps", "render-pass.directional-pcss.lighting", "render-pass.directional-pcss.lighting-unshadowed", "render-pass.contact-shadows.compute", "render-pass.rect-lights.deferred", "render-pass.rect-lights.deferred-baseline", "render-pass.rect-lights.forward", "render-pass.rect-lights.forward-baseline", "render-pass.subsurface.gather", "render-pass.subsurface.lighting", "render-pass.subsurface.lighting-baseline"], "sets" = ["core", "gpu"]},
+  {"id" = "render3d-frame-preparation", "runner" = "cargo-instructions", "package" = "acacia-render3d", "bench" = "frame_preparation", "samples" = ["sample-3d-minimal"], "cases" = ["render3d.skinning.static-inputs.16384", "render3d.skinning.input-update.16384", "render3d.morph.aggregate-update.16384"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "package-resolver", "runner" = "cargo-instructions", "package" = "acacia-pkg", "bench" = "resolver_cycles", "samples" = ["sample-core"], "cases" = ["package-resolver.cycle-detection"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "network-replication", "runner" = "cargo-instructions", "package" = "acacia-net", "bench" = "replication_sparse", "samples" = ["sample-core"], "cases" = ["network.replication-sparse.16k-entities-32-changed"], "sets" = ["network"], "capabilities" = ["linux-instructions"]},
+  {"id" = "network-replication-delta", "runner" = "cargo-instructions", "package" = "acacia-net", "bench" = "replication_delta_dense", "samples" = ["sample-core"], "cases" = ["network.replication-delta-encode.16k-dense"], "sets" = ["network"], "capabilities" = ["linux-instructions"]},
+  {"id" = "network-authority-validation", "runner" = "cargo-instructions", "package" = "acacia-net", "bench" = "authority_validation", "samples" = ["sample-core"], "cases" = ["network.authority-validation.16k-owned"], "sets" = ["network"], "capabilities" = ["linux-instructions"]},
+  {"id" = "network-replay-cache", "runner" = "dotnet-callgrind", "project" = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj", "filter" = "*JoinTicketReplayCacheBenchmarks*", "samples" = ["sample-core"], "cases" = ["network.replay-cache.fill", "network.replay-cache.replacement"], "sets" = ["network"], "capabilities" = ["linux-instructions"], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "scripting-cs-managed", "runner" = "dotnet-callgrind", "project" = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj", "filter" = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*|*UiCommandEncodingBenchmarks*", "samples" = ["sample-core"], "cases" = ["scripting-cs.profiler.disabled-guard", "scripting-cs.profiler.record-and-capture", "scripting-cs.transform-cache.queue-and-read", "scripting-cs.transform-phase.coalesce-4096", "scripting-cs.dispatch-update.1024", "scripting-cs.dispatch-update.8192", "scripting-cs.ui-command.number", "scripting-cs.ui-command.text", "scripting-cs.ui-command.style", "scripting-cs.ui-command.bindings16", "scripting-cs.ui-command.collection100"], "sets" = ["scripting-cs"], "capabilities" = ["linux-instructions"], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "scripting-rs-command-queue", "runner" = "cargo-instructions", "package" = "acacia-scripting-core", "bench" = "script_command_queue", "samples" = ["sample-core"], "cases" = ["scripting-rs.command-queue.transform-1024", "scripting-rs.marker.direct-scalar.32", "scripting-rs.marker.world-insert-batch.32", "scripting-rs.marker.commands-scalar.32", "scripting-rs.marker.commands-batch.32", "scripting-rs.marker.direct-scalar.256", "scripting-rs.marker.world-insert-batch.256", "scripting-rs.marker.commands-scalar.256", "scripting-rs.marker.commands-batch.256", "scripting-rs.marker.direct-scalar.1024", "scripting-rs.marker.world-insert-batch.1024", "scripting-rs.marker.commands-scalar.1024", "scripting-rs.marker.commands-batch.1024", "scripting-rs.managed.empty-fields.32", "scripting-rs.managed.fixed-16.32", "scripting-rs.managed.two-fixed-16.32", "scripting-rs.managed.empty-fields.256", "scripting-rs.managed.fixed-16.256", "scripting-rs.managed.two-fixed-16.256", "scripting-rs.managed.empty-fields.1024", "scripting-rs.managed.fixed-16.1024", "scripting-rs.managed.two-fixed-16.1024"], "sets" = ["scripting-rs"], "required_outputs" = [{"case" = "scripting-rs.marker.direct-scalar.32", "metric" = "count"}, {"case" = "scripting-rs.marker.direct-scalar.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.world-insert-batch.32", "metric" = "count"}, {"case" = "scripting-rs.marker.world-insert-batch.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-scalar.32", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-scalar.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-batch.32", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-batch.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.direct-scalar.256", "metric" = "count"}, {"case" = "scripting-rs.marker.direct-scalar.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.world-insert-batch.256", "metric" = "count"}, {"case" = "scripting-rs.marker.world-insert-batch.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-scalar.256", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-scalar.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-batch.256", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-batch.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.direct-scalar.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.direct-scalar.1024", "metric" = "bytes"}, {"case" = "scripting-rs.marker.world-insert-batch.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.world-insert-batch.1024", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-scalar.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-scalar.1024", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-batch.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-batch.1024", "metric" = "bytes"}, {"case" = "scripting-rs.managed.empty-fields.32", "metric" = "count"}, {"case" = "scripting-rs.managed.empty-fields.32", "metric" = "bytes"}, {"case" = "scripting-rs.managed.fixed-16.32", "metric" = "count"}, {"case" = "scripting-rs.managed.fixed-16.32", "metric" = "bytes"}, {"case" = "scripting-rs.managed.two-fixed-16.32", "metric" = "count"}, {"case" = "scripting-rs.managed.two-fixed-16.32", "metric" = "bytes"}, {"case" = "scripting-rs.managed.empty-fields.256", "metric" = "count"}, {"case" = "scripting-rs.managed.empty-fields.256", "metric" = "bytes"}, {"case" = "scripting-rs.managed.fixed-16.256", "metric" = "count"}, {"case" = "scripting-rs.managed.fixed-16.256", "metric" = "bytes"}, {"case" = "scripting-rs.managed.two-fixed-16.256", "metric" = "count"}, {"case" = "scripting-rs.managed.two-fixed-16.256", "metric" = "bytes"}, {"case" = "scripting-rs.managed.empty-fields.1024", "metric" = "count"}, {"case" = "scripting-rs.managed.empty-fields.1024", "metric" = "bytes"}, {"case" = "scripting-rs.managed.fixed-16.1024", "metric" = "count"}, {"case" = "scripting-rs.managed.fixed-16.1024", "metric" = "bytes"}, {"case" = "scripting-rs.managed.two-fixed-16.1024", "metric" = "count"}, {"case" = "scripting-rs.managed.two-fixed-16.1024", "metric" = "bytes"}], "capabilities" = ["linux-instructions"]},
+  {"id" = "scripting-rs-dispatch", "runner" = "cargo-instructions", "package" = "acacia-scripting-ffi", "bench" = "dispatch_index", "samples" = ["sample-core"], "cases" = ["scripting-rs.dispatch.native-update.128", "scripting-rs.dispatch.native-update.1024", "scripting-rs.dispatch.native-update.8192", "scripting-rs.dispatch.mixed-frame.64", "scripting-rs.dispatch.mixed-frame.256", "scripting-rs.dispatch.mixed-frame.1024"], "sets" = ["scripting-rs"], "capabilities" = ["linux-instructions"]},
+  {"id" = "tilemap-collision", "runner" = "cargo-instructions", "package" = "acacia-tilemap", "bench" = "collision_regeneration", "samples" = ["sample-2d-minimal"], "cases" = ["tilemap.collider.initial.32", "tilemap.collider.initial.128", "tilemap.collider.initial.512", "tilemap.collider.unchanged.32", "tilemap.collider.unchanged.128", "tilemap.collider.unchanged.512", "tilemap.collider.single-cell.32", "tilemap.collider.single-cell.128", "tilemap.collider.single-cell.512", "tilemap.collider.bulk-data.32", "tilemap.collider.bulk-data.128", "tilemap.collider.bulk-data.512"], "sets" = ["tilemap"], "capabilities" = ["linux-instructions"]},
+  {"id" = "terrain-hot-paths", "runner" = "cargo-instructions", "package" = "acacia-terrain", "bench" = "terrain_hot_paths", "samples" = ["sample-3d-minimal"], "cases" = ["terrain.sample-height-bilinear.1025", "terrain.sample-height-holes.1025", "terrain.sample-world-height.513", "terrain.compute-clipmap.6-levels", "terrain.encode-tile.65", "terrain.decode-tile.65"], "sets" = ["terrain"], "capabilities" = ["linux-instructions"]},
+  {"id" = "bundle-size", "capabilities" = ["macos"], "case_metrics" = {"build.bundle-size.metal-2d-rust-z.shader-variants" = "count"}, "metric" = "bytes", "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "bundle-size", "prepare" = true, "cases" = ["build.bundle-size.metal-2d-rust-z.total-bytes", "build.bundle-size.metal-2d-rust-z.exe-bytes", "build.bundle-size.metal-2d-rust-z.shader-library-bytes", "build.bundle-size.metal-2d-rust-z.shader-variants"], "sets" = ["build"]},
+  {"id" = "loader-eviction", "runner" = "cargo-callgrind", "package" = "acacia-loader", "bench" = "eviction", "cases" = ["loader.eviction"], "sets" = ["loader"], "capabilities" = ["linux-instructions"]},
+  {"id" = "loader-allocations", "metric" = "count", "runner" = "cargo-counter", "package" = "acacia-loader", "bench" = "eviction_allocations", "cases" = ["loader.allocations"], "sets" = ["loader"]},
+  {"id" = "zone-evaluation", "runner" = "cargo-instructions", "package" = "acacia-zone", "bench" = "zone_budget", "cases" = ["zone.evaluate-256.3d", "zone.evaluate-256.2d"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-pitch-shift", "runner" = "cargo-instructions", "package" = "acacia-audio-dsp", "bench" = "pitch_shift", "cases" = ["audio.pitch-shift.-24", "audio.pitch-shift.-7", "audio.pitch-shift.7", "audio.pitch-shift.24"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-multiband", "runner" = "cargo-instructions", "package" = "acacia-audio-dsp", "bench" = "multiband", "cases" = ["audio.multiband.0", "audio.multiband.5", "audio.multiband.10"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-resampling", "runner" = "cargo-instructions", "package" = "acacia-audio-core", "bench" = "resampling", "cases" = ["audio.resample.44100", "audio.resample.96000", "audio.resample.192000", "audio.resample.763200", "audio.resample.765017", "audio.resample.768000"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-multiband-transitions", "runner" = "cargo-instructions", "package" = "acacia-audio-dsp", "bench" = "multiband_transitions", "cases" = ["audio.multiband-transition.low-crossover-hz", "audio.multiband-transition.low-gain-db", "audio.multiband-transition.none"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-constant-q", "runner" = "cargo-instructions", "package" = "acacia-audio-mixer", "bench" = "constant_q", "cases" = ["audio.constant-q.default"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-playback-rate", "runner" = "cargo-instructions", "package" = "acacia-audio-event", "bench" = "playback_rate", "cases" = ["audio.playback-rate.1", "audio.playback-rate.16", "audio.playback-rate.64"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-source-graph", "runner" = "cargo-instructions", "package" = "acacia-audio-event", "bench" = "source_graph", "cases" = ["audio.source-graph.1.processed", "audio.source-graph.12.processed", "audio.source-graph.2.processed", "audio.source-graph.64.identity-matrix", "audio.source-graph.64.processed", "audio.source-graph.64.unprocessed"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "editor-perf", "fixtures" = ["import-worker"], "metric" = "nanoseconds", "runner" = "cargo-example", "package" = "acacia-editor-ui", "example" = "editor-perf", "capabilities" = ["gpu"], "cases" = ["editor.perf.idle", "editor.perf.profiler", "editor.perf.orbit", "editor.perf.inspector", "editor.perf.hierarchy"], "prepare" = true, "sets" = ["editor", "gpu"], "required_outputs" = [{"case" = "editor.perf.idle.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.frames", "metric" = "count"}, {"case" = "editor.perf.idle.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.idle.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.idle.ui.style", "metric" = "count"}, {"case" = "editor.perf.idle.ui.layout", "metric" = "count"}, {"case" = "editor.perf.idle.ui.shape", "metric" = "count"}, {"case" = "editor.perf.idle.ui.structure", "metric" = "count"}, {"case" = "editor.perf.idle.ui.children", "metric" = "count"}, {"case" = "editor.perf.idle.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.idle.ui.placement", "metric" = "count"}, {"case" = "editor.perf.idle.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.idle.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.profiler.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.frames", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.style", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.layout", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.shape", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.structure", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.children", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.placement", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.profiler.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.orbit.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.frames", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.style", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.layout", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.shape", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.structure", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.children", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.placement", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.orbit.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.inspector.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.frames", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.style", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.layout", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.shape", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.structure", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.children", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.placement", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.inspector.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.hierarchy.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.frames", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.style", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.layout", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.shape", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.structure", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.children", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.placement", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.hierarchy.style.match_attempts", "metric" = "count"}]},
+  {"id" = "editor-spikes", "fixtures" = ["import-worker"], "metric" = "nanoseconds", "runner" = "cargo-example", "package" = "acacia-editor-ui", "example" = "ui-spikes", "cases" = ["editor.spikes.hierarchy", "editor.spikes.inspector", "editor.spikes.scene", "editor.spikes.orbit", "editor.spikes.transition", "editor.spikes.profiler"], "prepare" = true, "sets" = ["editor"], "required_outputs" = [{"case" = "editor.spikes.hierarchy.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.hierarchy.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.hierarchy.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.hierarchy.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.hierarchy.frames", "metric" = "count"}, {"case" = "editor.spikes.inspector.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.inspector.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.inspector.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.inspector.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.inspector.frames", "metric" = "count"}, {"case" = "editor.spikes.scene.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.scene.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.scene.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.scene.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.scene.frames", "metric" = "count"}, {"case" = "editor.spikes.orbit.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.orbit.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.orbit.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.orbit.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.orbit.frames", "metric" = "count"}, {"case" = "editor.spikes.transition.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.transition.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.transition.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.transition.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.transition.frames", "metric" = "count"}, {"case" = "editor.spikes.profiler.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.profiler.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.profiler.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.profiler.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.profiler.frames", "metric" = "count"}]},
+  {"id" = "video-release-workload", "prepare" = true, "case_metrics" = {"video.release-workload.deadline-misses" = "count", "video.release-workload.underrun-frames" = "count", "video.release-workload.stream-underrun-frames" = "count"}, "metric" = "nanoseconds", "runner" = "cargo-example", "package" = "acacia-video", "example" = "release-workload", "cases" = ["video.release-workload.callback", "video.release-workload.unload", "video.release-workload.deadline-misses", "video.release-workload.underrun-frames", "video.release-workload.stream-underrun-frames"], "sets" = ["video"], "bounds" = [{"case" = "video.release-workload.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666668}, {"case" = "video.release-workload.unload", "metric" = "nanoseconds", "maximum" = 50000000.0}, {"case" = "video.release-workload.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.release-workload.underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.release-workload.stream-underrun-frames", "metric" = "count", "maximum" = 0.0}], "tools" = {"ffmpeg" = ["-version"]}},
+  {"id" = "audio-time-stretch", "runner" = "cargo-instructions", "package" = "acacia-audio-event", "bench" = "time_stretch", "cases" = ["audio.time-stretch.balanced.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-60", "audio.time-stretch.balanced.tempo-1.transpose-0.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-1.transpose-0.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-1.transpose-0.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-midi-sampler", "runner" = "cargo-instructions", "package" = "acacia-audio-event", "bench" = "midi_sampler", "cases" = ["audio.midi-sampler.render.1", "audio.midi-sampler.render.16", "audio.midi-sampler.render.32", "audio.midi-sampler.render.64", "audio.midi-sampler.seek.30s.1", "audio.midi-sampler.seek.30s.32", "audio.midi-sampler.seek.600s.0"], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-timing-meter", "runner" = "cargo-example", "package" = "acacia-audio-dsp", "example" = "timing_meter", "cases" = ["audio.timer.stopwatch", "audio.timer.io-call", "audio.timer.between-calls"], "metric" = "nanoseconds", "sets" = ["audio"], "bounds" = [{"case" = "audio.timer.stopwatch", "metric" = "nanoseconds", "minimum" = 2000000.0}, {"case" = "audio.timer.io-call", "metric" = "nanoseconds", "minimum" = 2000000.0}, {"case" = "audio.timer.between-calls", "metric" = "nanoseconds", "minimum" = 2000000.0}]},
+  {"id" = "audio-realtime", "prepare" = true, "runner" = "cargo-example", "package" = "acacia-audio-event", "example" = "realtime", "cases" = ["audio.realtime.96000.callback", "audio.realtime.96000.apply", "audio.realtime.96000.deadline-misses", "audio.realtime.96000.underrun-frames", "audio.realtime.96000.starvations", "audio.realtime.191254.callback", "audio.realtime.191254.apply", "audio.realtime.191254.deadline-misses", "audio.realtime.191254.underrun-frames", "audio.realtime.191254.starvations", "audio.realtime.matrix.96000.callback", "audio.realtime.matrix.96000.apply", "audio.realtime.matrix.96000.deadline-misses", "audio.realtime.matrix.96000.underrun-frames", "audio.realtime.matrix.96000.starvations", "audio.realtime.matrix.191254.callback", "audio.realtime.matrix.191254.apply", "audio.realtime.matrix.191254.deadline-misses", "audio.realtime.matrix.191254.underrun-frames", "audio.realtime.matrix.191254.starvations"], "metric" = "nanoseconds", "case_metrics" = {"audio.realtime.96000.deadline-misses" = "count", "audio.realtime.96000.underrun-frames" = "count", "audio.realtime.96000.starvations" = "count", "audio.realtime.191254.deadline-misses" = "count", "audio.realtime.191254.underrun-frames" = "count", "audio.realtime.191254.starvations" = "count", "audio.realtime.matrix.96000.deadline-misses" = "count", "audio.realtime.matrix.96000.underrun-frames" = "count", "audio.realtime.matrix.96000.starvations" = "count", "audio.realtime.matrix.191254.deadline-misses" = "count", "audio.realtime.matrix.191254.underrun-frames" = "count", "audio.realtime.matrix.191254.starvations" = "count"}, "sets" = ["audio"], "bounds" = [{"case" = "audio.realtime.96000.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.96000.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.96000.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.96000.starvations", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.191254.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.191254.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.191254.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.191254.starvations", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.96000.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.matrix.96000.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.96000.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.96000.starvations", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.191254.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.matrix.191254.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.191254.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.191254.starvations", "metric" = "count", "maximum" = 0}], "tools" = {"ffmpeg" = ["-version"]}},
+  {"id" = "video-audio-sync-device", "prepare" = true, "runner" = "cargo-example", "package" = "acacia-video", "example" = "audio-sync-device", "cases" = ["video.audio-sync.rate-mismatch", "video.audio-sync.pause-resume", "video.audio-sync.seek", "video.audio-sync.looping"], "metric" = "nanoseconds", "capabilities" = ["audio-output-device"], "bounds" = [{"case" = "video.audio-sync.rate-mismatch.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.rate-mismatch.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.pause-resume.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.pause-resume.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.looping.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.looping.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.rate-mismatch.cursor-duration", "metric" = "nanoseconds", "minimum" = 29000000000.0}, {"case" = "video.audio-sync.looping.cursor-duration", "metric" = "nanoseconds", "minimum" = 120000000000.0}, {"case" = "video.audio-sync.pause-resume.paused-movement-samples", "metric" = "count", "maximum" = 1.0}, {"case" = "video.audio-sync.pause-resume.held-drift-excess", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.pause-resume.resume-jump", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.seek.landing-advance", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.rate-mismatch", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.seek", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.looping", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.pause-resume", "metric" = "nanoseconds", "maximum" = 25000000.0}], "sets" = ["video"], "tools" = {"ffmpeg" = ["-version"]}, "required_outputs" = [{"case" = "video.audio-sync.rate-mismatch.source-underrun-frames", "metric" = "count"}, {"case" = "video.audio-sync.rate-mismatch.raw-gap", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.rate-mismatch.observation-span", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.pause-resume.source-underrun-frames", "metric" = "count"}, {"case" = "video.audio-sync.pause-resume.raw-gap", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.pause-resume.observation-span", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.looping.source-underrun-frames", "metric" = "count"}, {"case" = "video.audio-sync.looping.raw-gap", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.looping.observation-span", "metric" = "nanoseconds"}]},
+  {"id" = "web-audio-output", "args" = ["output"], "runner" = "cargo-example", "package" = "acacia-audio", "example" = "browser-audio", "cases" = ["web.audio-output.audioworklet", "web.audio-output.webaudio"], "metric" = "nanoseconds", "capabilities" = ["chrome-for-testing"], "fixtures" = ["wasm-bindgen"], "prepare" = true, "quiet" = true, "bounds" = [{"case" = "web.audio-output.audioworklet.suspended-clock-movement", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0}, {"case" = "web.audio-output.audioworklet.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0}, {"case" = "web.audio-output.audioworklet.stall-advance", "metric" = "nanoseconds", "minimum" = 400000000.0}, {"case" = "web.audio-output.audioworklet.stall-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.callback-deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.silent-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.discontinuities", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.webaudio.suspended-clock-movement", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.webaudio.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0}, {"case" = "web.audio-output.webaudio.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0}, {"case" = "web.audio-output.webaudio.stall-advance", "metric" = "nanoseconds", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet", "metric" = "nanoseconds", "maximum" = 20000000.0}, {"case" = "web.audio-output.webaudio", "metric" = "nanoseconds", "maximum" = 20000000.0}], "sets" = ["web"]},
+  {"id" = "web-audio-input", "args" = ["input"], "runner" = "cargo-example", "package" = "acacia-audio", "example" = "browser-audio", "cases" = ["web.audio-input.audioworklet", "web.audio-input.webaudio"], "metric" = "bytes", "capabilities" = ["chrome-for-testing"], "fixtures" = ["wasm-bindgen"], "prepare" = true, "sets" = ["web"]},
+  {"id" = "video-packaged-player", "runner" = "cargo-example", "package" = "acacia-test-runner", "example" = "video-packaged", "cases" = ["video.packaged-player"], "metric" = "nanoseconds", "capabilities" = ["gpu", "audio-output-device"], "prepare" = true, "quiet" = true, "sets" = ["video", "gpu"]},
+  {"id" = "audio-device-deadlines", "runner" = "cargo-example", "package" = "acacia-audio-device", "example" = "output_deadlines", "capabilities" = ["audio-output-device"], "quiet" = true, "metric" = "nanoseconds", "cases" = ["audio.device.command-lead", "audio.device.command-lead-samples", "audio.device.deadline-misses", "audio.device.underrun-frames"], "case_metrics" = {"audio.device.command-lead-samples" = "count", "audio.device.deadline-misses" = "count", "audio.device.underrun-frames" = "count"}, "sets" = ["audio"], "bounds" = [{"case" = "audio.device.command-lead-samples", "metric" = "count", "maximum" = 512.0}, {"case" = "audio.device.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.device.underrun-frames", "metric" = "count", "maximum" = 0.0}]},
+  {"id" = "animation-playback", "runner" = "cargo-instructions", "package" = "acacia-animation3d", "bench" = "state_playback", "cases" = ["animation.playback.decisions.1024", "animation.playback.decisions.4096", "animation.playback.decisions.64", "animation.playback.every-update.1024", "animation.playback.every-update.4096", "animation.playback.every-update.64", "animation.playback.held.1024", "animation.playback.held.4096", "animation.playback.held.64", "animation.playback.idle.1024", "animation.playback.idle.4096", "animation.playback.idle.64", "animation.playback.requests.1024", "animation.playback.requests.4096", "animation.playback.requests.64", "animation.playback.snapshot.channel", "animation.playback.snapshot.empty", "animation.playback.waiting.1024", "animation.playback.waiting.4096", "animation.playback.waiting.64"], "sets" = ["core"], "required_outputs" = [{"case" = "animation.playback.snapshot.channel", "metric" = "bytes"}, {"case" = "animation.playback.snapshot.empty", "metric" = "bytes"}], "capabilities" = ["linux-instructions"]},
+  {"id" = "animation-lod-crowd", "runner" = "cargo-instructions", "package" = "acacia-animation3d", "bench" = "lod_crowd", "cases" = ["animation.lod.cold.independent.1.0", "animation.lod.cold.independent.1.1", "animation.lod.cold.independent.1.2", "animation.lod.cold.independent.64.0", "animation.lod.cold.independent.64.1", "animation.lod.cold.independent.64.2", "animation.lod.cold.shared.1.0", "animation.lod.cold.shared.1.1", "animation.lod.cold.shared.1.2", "animation.lod.cold.shared.64.0", "animation.lod.cold.shared.64.1", "animation.lod.cold.shared.64.2", "animation.lod.steady.independent.1.0", "animation.lod.steady.independent.1.1", "animation.lod.steady.independent.1.2", "animation.lod.steady.independent.64.0", "animation.lod.steady.independent.64.1", "animation.lod.steady.independent.64.2", "animation.lod.steady.shared.1.0", "animation.lod.steady.shared.1.1", "animation.lod.steady.shared.1.2", "animation.lod.steady.shared.64.0", "animation.lod.steady.shared.64.1", "animation.lod.steady.shared.64.2"], "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-editor-profiler", "runner" = "cargo-instructions", "package" = "acacia-audio-editor", "bench" = "live_profiler", "cases" = ["audio-editor.profiler.decode", "audio-editor.profiler.draw", "audio-editor.profiler.inspect"], "bounds" = [{"case" = "audio-editor.profiler.inspect", "metric" = "bytes", "maximum" = 16777216.0}, {"case" = "audio-editor.profiler.draw", "metric" = "bytes", "maximum" = 32768.0}], "sets" = ["audio"], "capabilities" = ["linux-instructions"]},
+  {"id" = "audio-editor-analysis", "runner" = "cargo-instructions", "package" = "acacia-audio-editor", "bench" = "analysis_draw", "cases" = ["audio-editor.analysis.draw"], "sets" = ["audio"], "required_outputs" = [{"case" = "audio-editor.analysis.draw", "metric" = "bytes"}], "capabilities" = ["linux-instructions"]},
+  {"id" = "editor-play-tick", "runner" = "cargo-instructions", "package" = "acacia-editor-host", "bench" = "play_tick", "cases" = ["editor.play-tick.1280x720.gpu.idle", "editor.play-tick.1280x720.gpu.new-frame", "editor.play-tick.1280x720.memory.idle", "editor.play-tick.1280x720.memory.new-frame", "editor.play-tick.1920x1080.gpu.idle", "editor.play-tick.1920x1080.gpu.new-frame", "editor.play-tick.1920x1080.memory.idle", "editor.play-tick.1920x1080.memory.new-frame"], "capabilities" = ["linux-instructions", "gpu"], "sets" = ["editor", "gpu"]},
+  {"id" = "scripting-animation-playback", "runner" = "cargo-instructions", "package" = "acacia-scripting-ffi", "bench" = "animation_state_playback", "cases" = ["scripting-rs.animation-playback.deferred.1024", "scripting-rs.animation-playback.deferred.4096", "scripting-rs.animation-playback.deferred.64", "scripting-rs.animation-playback.immediate.1024", "scripting-rs.animation-playback.immediate.4096", "scripting-rs.animation-playback.immediate.64"], "sets" = ["scripting-rs"], "capabilities" = ["linux-instructions"]},
+  {"id" = "play-pacing", "runner" = "cargo-example", "package" = "acacia-play-child", "example" = "play-pacing", "quiet" = true, "metric" = "nanoseconds", "cases" = ["play.pacing.three-frames-100hz"], "sets" = ["editor"], "bounds" = [{"case" = "play.pacing.three-frames-100hz", "metric" = "nanoseconds", "minimum" = 20000000.0}]},
+  {"id" = "audio-editor-live", "runner" = "cargo-example", "package" = "acacia-audio-editor", "example" = "live_timing", "quiet" = true, "metric" = "nanoseconds", "cases" = ["audio-editor.live.stalled-frame", "audio-editor.live.stalled-drop", "audio-editor.live.pacing-30ms", "audio-editor.live.pacing-minimum"], "bounds" = [{"case" = "audio-editor.live.pacing-30ms", "metric" = "count", "minimum" = 2.0, "maximum" = 21.0}, {"case" = "audio-editor.live.pacing-minimum", "metric" = "count", "maximum" = 21.0}, {"case" = "audio-editor.live.stalled-frame", "metric" = "nanoseconds", "maximum" = 50000000.0}, {"case" = "audio-editor.live.stalled-drop", "metric" = "nanoseconds", "maximum" = 50000000.0}], "sets" = ["audio"]},
+  {"id" = "audio-editor-grain", "runner" = "cargo-example", "package" = "acacia-audio-editor", "example" = "grain_timing", "cases" = ["audio-editor.timeline.grain-span"], "metric" = "nanoseconds", "prepare" = true, "quiet" = true, "bounds" = [{"case" = "audio-editor.timeline.grain-span", "metric" = "nanoseconds", "minimum" = 120000000.0}], "sets" = ["audio"], "required_outputs" = [{"case" = "audio-editor.timeline.grain-span", "metric" = "count"}]},
+  {"id" = "editor-session-latency", "runner" = "cargo-example", "package" = "acacia-editor-host", "example" = "session_latency", "cases" = ["editor.session.query-burst.median", "editor.session.query-burst.max", "editor.session.queued-command.wait", "editor.session.queued-command.wait-shortfall"], "metric" = "nanoseconds", "prepare" = true, "quiet" = true, "sets" = ["editor"], "bounds" = [{"case" = "editor.session.query-burst.max", "metric" = "nanoseconds", "maximum" = 100000000.0}, {"case" = "editor.session.queued-command.wait-shortfall", "metric" = "nanoseconds", "maximum" = 0.0}]},
+  {"id" = "editor-startup-latency", "runner" = "cargo-example", "package" = "acacia-editor-host", "example" = "startup_latency", "cases" = ["editor.startup.initialize", "editor.startup.first-frame"], "metric" = "nanoseconds", "prepare" = true, "quiet" = true, "capabilities" = ["gpu"], "sets" = ["editor", "gpu"]},
+  {"id" = "editor-audio-live", "runner" = "cargo-example", "package" = "acacia-editor-ui", "example" = "audio-live", "cases" = ["editor.audio-live.frame", "editor.audio-live.stop"], "prepare" = true, "metric" = "nanoseconds", "quiet" = true, "fixtures" = ["import-worker"], "sets" = ["editor"], "bounds" = [{"case" = "editor.audio-live.frame", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.audio-live.stop", "metric" = "nanoseconds", "maximum" = 10000000000.0}]},
+  {"id" = "editor-tearoff-latency", "runner" = "cargo-example", "package" = "acacia-editor-app", "example" = "tearoff_latency", "cases" = ["editor.tearoff.first-layout", "editor.tearoff.first-paint", "editor.tearoff.first-content", "editor.tearoff.first-presentable"], "prepare" = true, "metric" = "nanoseconds", "quiet" = true, "sets" = ["editor"]},
+  {"id" = "video-resource-soak", "runner" = "cargo-example", "package" = "acacia-video", "example" = "resource-soak", "cases" = ["video.resources.churn.live-growth", "video.resources.churn.thread-growth", "video.resources.churn.handle-growth", "video.resources.churn.footprint-growth", "video.resources.loop.live-range", "video.resources.loop.live-growth", "video.resources.loop.footprint-range", "video.resources.loop.footprint-growth", "video.resources.loop.thread-growth", "video.resources.loop.handle-growth"], "prepare" = true, "metric" = "bytes", "capabilities" = ["process-metrics"], "case_metrics" = {"video.resources.churn.thread-growth" = "count", "video.resources.churn.handle-growth" = "count", "video.resources.loop.thread-growth" = "count", "video.resources.loop.handle-growth" = "count"}, "sets" = ["video"], "bounds" = [{"case" = "video.resources.churn.live-growth", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.resources.churn.thread-growth", "metric" = "count", "maximum" = 0.0}, {"case" = "video.resources.churn.handle-growth", "metric" = "count", "maximum" = 0.0}, {"case" = "video.resources.churn.footprint-growth", "metric" = "bytes", "maximum" = 1048576.0}, {"case" = "video.resources.loop.live-range", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.resources.loop.live-growth", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.resources.loop.footprint-range", "metric" = "bytes", "maximum" = 1048576.0}, {"case" = "video.resources.loop.footprint-growth", "metric" = "bytes", "maximum" = 1048576.0}, {"case" = "video.resources.loop.thread-growth", "metric" = "count", "maximum" = 0.0}, {"case" = "video.resources.loop.handle-growth", "metric" = "count", "maximum" = 0.0}], "tools" = {"ffmpeg" = ["-version"]}},
+  {"id" = "audio-codec-seek", "runner" = "cargo-example", "package" = "acacia-audio-event", "example" = "codec_seek", "cases" = ["audio.codec-seek.48000.2.seek", "audio.codec-seek.48000.2.callback-gap", "audio.codec-seek.48000.2.missing-frames", "audio.codec-seek.96000.8.seek", "audio.codec-seek.96000.8.callback-gap", "audio.codec-seek.96000.8.missing-frames", "audio.codec-seek.192000.8.seek", "audio.codec-seek.192000.8.callback-gap", "audio.codec-seek.192000.8.missing-frames"], "prepare" = true, "metric" = "nanoseconds", "quiet" = true, "case_metrics" = {"audio.codec-seek.48000.2.missing-frames" = "count", "audio.codec-seek.96000.8.missing-frames" = "count", "audio.codec-seek.192000.8.missing-frames" = "count"}, "sets" = ["audio"], "bounds" = [{"case" = "audio.codec-seek.48000.2.missing-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.codec-seek.96000.8.missing-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.codec-seek.192000.8.missing-frames", "metric" = "count", "maximum" = 0.0}], "tools" = {"ffmpeg" = ["-version"]}},
+  {"id" = "editor-tearoff-cpu", "runner" = "cargo-instructions", "package" = "acacia-editor-app", "bench" = "tearoff", "prepare" = true, "cases" = ["editor.tearoff.create-canvas", "editor.tearoff.attach-scripts", "editor.tearoff.update", "editor.tearoff.render"], "sets" = ["editor"], "capabilities" = ["linux-instructions"]},
+  {"id" = "pipeline-warmup-cpu", "runner" = "cargo-instructions", "package" = "acacia-shader-aot", "bench" = "pipeline_warmup", "cases" = ["pipeline.scene.warm.cpu", "pipeline.scene.frame.cpu", "pipeline.scene.miss-frame.cpu"], "prepare" = true, "capabilities" = ["linux-instructions", "gpu"], "sets" = ["core", "gpu"]},
+  {"id" = "pipeline-warmup-latency", "runner" = "cargo-example", "package" = "acacia-shader-aot", "example" = "pipeline_warmup_latency", "cases" = ["pipeline.scene.warm.latency", "pipeline.scene.first-frame.latency", "pipeline.scene.compile.latency", "pipeline.scene.miss-stall.latency", "pipeline.scene.frame.gpu", "pipeline.scene.miss-frame.gpu", "pipeline.scene.recovery-frame.gpu", "pipeline.scene.warm-pipelines", "pipeline.scene.misses", "pipeline.scene.hits", "pipeline.scene.native-builds", "pipeline.scene.dropped-gpu-frames"], "prepare" = true, "metric" = "nanoseconds", "quiet" = true, "capabilities" = ["gpu"], "case_metrics" = {"pipeline.scene.frame.gpu" = "gpu-nanoseconds", "pipeline.scene.miss-frame.gpu" = "gpu-nanoseconds", "pipeline.scene.recovery-frame.gpu" = "gpu-nanoseconds", "pipeline.scene.warm-pipelines" = "count", "pipeline.scene.misses" = "count", "pipeline.scene.hits" = "count", "pipeline.scene.native-builds" = "count", "pipeline.scene.dropped-gpu-frames" = "count"}, "sets" = ["core", "gpu"], "bounds" = [{"case" = "pipeline.scene.dropped-gpu-frames", "metric" = "count", "maximum" = 0.0}]},
+  {"id" = "subsurface-oracle", "runner" = "cargo-instructions", "package" = "acacia-shader-aot", "bench" = "subsurface_oracle", "cases" = ["shader.subsurface.source", "shader.subsurface.reference.compact", "shader.subsurface.reference.c0", "shader.subsurface.reference.c1", "shader.subsurface.reference.c2", "shader.subsurface.oracle.c0", "shader.subsurface.oracle.c1", "shader.subsurface.oracle.c2"], "prepare" = true, "sets" = ["core"], "capabilities" = ["linux-instructions"]},
+  {"id" = "subsurface-counters", "runner" = "cargo-example", "package" = "acacia-shader-aot", "example" = "subsurface_counters", "cases" = ["shader.subsurface.reference.vector-storage", "shader.subsurface.oracle.signal-storage"], "prepare" = true, "metric" = "bytes", "sets" = ["core"]},
+  {"id" = "managed-audio-dsp-bus", "args" = ["dsp-bus"], "runner" = "cargo-callgrind", "package" = "acacia-script-cs", "bench" = "audio_processors", "cases" = ["managed.audio.dsp-bus"], "prepare" = true, "bounds" = [{"case" = "managed.audio.dsp-bus", "metric" = "bytes", "maximum" = 0.0}], "sets" = ["scripting-cs"], "capabilities" = ["linux-instructions"], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "managed-audio-dsp-voice", "args" = ["dsp-voice"], "runner" = "cargo-callgrind", "package" = "acacia-script-cs", "bench" = "audio_processors", "cases" = ["managed.audio.dsp-voice"], "prepare" = true, "bounds" = [{"case" = "managed.audio.dsp-voice", "metric" = "bytes", "maximum" = 0.0}], "sets" = ["scripting-cs"], "capabilities" = ["linux-instructions"], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "managed-audio-spatializer", "args" = ["spatializer"], "runner" = "cargo-callgrind", "package" = "acacia-script-cs", "bench" = "audio_processors", "cases" = ["managed.audio.spatializer"], "prepare" = true, "bounds" = [{"case" = "managed.audio.spatializer", "metric" = "bytes", "maximum" = 0.0}], "sets" = ["scripting-cs"], "capabilities" = ["linux-instructions"], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "managed-audio-realtime", "args" = ["realtime"], "runner" = "cargo-example", "package" = "acacia-script-cs", "example" = "managed-audio", "cases" = ["managed.audio.dsp-bus.callback", "managed.audio.dsp-voice.callback", "managed.audio.spatializer.callback"], "prepare" = true, "metric" = "nanoseconds", "quiet" = true, "bounds" = [{"case" = "managed.audio.dsp-bus.callback", "metric" = "bytes", "maximum" = 0}, {"case" = "managed.audio.dsp-voice.callback", "metric" = "bytes", "maximum" = 0}, {"case" = "managed.audio.spatializer.callback", "metric" = "bytes", "maximum" = 0}, {"case" = "managed.audio.dsp-bus.callback", "metric" = "count", "maximum" = 0}, {"case" = "managed.audio.dsp-voice.callback", "metric" = "count", "maximum" = 0}, {"case" = "managed.audio.spatializer.callback", "metric" = "count", "maximum" = 0}], "sets" = ["scripting-cs"], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "network-workloads", "runner" = "cargo-example", "package" = "acacia-cli", "example" = "network_workloads", "cases" = ["network.impairment.baseline", "network.impairment.latency", "network.impairment.loss", "network.impairment.constrained", "network.impairment.partition", "network.impairment.burst-loss", "network.impairment.reorder", "network.impairment.duplicate", "network.impairment.corrupt", "network.impairment.asymmetric-rate", "network.impairment.mtu-1280", "network.impairment.higher-client-count", "network.impairment.long-soak", "network.impairment.netem-delta", "network.soak.quic", "network.soak.websocket"], "prepare" = true, "metric" = "nanoseconds", "quiet" = true, "capabilities" = ["gpu", "linux-network-isolation"], "sets" = ["network", "gpu"], "bounds" = [{"case" = "network.impairment.baseline", "metric" = "nanoseconds", "maximum" = 15000000000.0}, {"case" = "network.impairment.latency", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.loss", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.constrained", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.partition", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.burst-loss", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.reorder", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.duplicate", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.corrupt", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.asymmetric-rate", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.mtu-1280", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.higher-client-count", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.long-soak", "metric" = "nanoseconds", "maximum" = 45000000000.0, "minimum" = 15000000000.0}, {"case" = "network.soak.quic", "metric" = "nanoseconds", "minimum" = 15000000000.0}, {"case" = "network.soak.websocket", "metric" = "nanoseconds", "minimum" = 15000000000.0}, {"case" = "network.impairment.netem-delta", "metric" = "nanoseconds", "minimum" = 320000000.0}]},
+  {"id" = "ci-backends", "timing_source" = "workload", "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "ci-backends", "prepare" = true, "args" = ["{cases}"], "cases" = {"ci.backend.container.cold-worker" = {"backend" = "container", "cache" = "cold-worker"}, "ci.backend.container.shared-cache-worker" = {"backend" = "container", "cache" = "shared-cache-worker"}, "ci.backend.kubernetes.cold-worker" = {"backend" = "kubernetes", "cache" = "cold-worker"}, "ci.backend.kubernetes.shared-cache-worker" = {"backend" = "kubernetes", "cache" = "shared-cache-worker"}}, "metric" = "nanoseconds", "capabilities" = ["ci-workers"], "sets" = ["ci-infrastructure"]},
+  {"id" = "mobile-ios-notifications", "args" = ["ios"], "runner" = "cargo-example", "package" = "acacia-audio", "example" = "mobile-audio", "prepare" = true, "quiet" = true, "metric" = "nanoseconds", "capabilities" = ["ios-simulator"], "cases" = ["audio.ios.notification-wake"], "sets" = ["audio"], "bounds" = [{"case" = "audio.ios.notification-wake", "metric" = "nanoseconds", "maximum" = 1000000000.0}]},
+  {"id" = "mobile-android-close", "args" = ["android"], "runner" = "cargo-example", "package" = "acacia-audio", "example" = "mobile-audio", "prepare" = true, "quiet" = true, "metric" = "nanoseconds", "capabilities" = ["android-emulator"], "cases" = ["audio.android.input-close"], "sets" = ["audio"], "bounds" = [{"case" = "audio.android.input-close", "metric" = "nanoseconds", "maximum" = 1000000000.0}]},
+  {"id" = "play-image-reuse", "runner" = "cargo-example", "package" = "acacia-project", "example" = "play_image_reuse", "prepare" = true, "quiet" = true, "metric" = "nanoseconds", "cases" = ["build.play-image.first", "build.play-image.reuse"], "sets" = ["build"]},
+  {"id" = "managed-network-close", "runner" = "dotnet-example", "project" = "dotnet/Acacia/Engine/LatencyBenchmarks/Acacia.Engine.LatencyBenchmarks.csproj", "metric" = "nanoseconds", "quiet" = true, "cases" = ["network.managed-websocket.browser-stop", "network.managed-websocket.disconnect"], "sets" = ["network"], "bounds" = [{"case" = "network.managed-websocket.browser-stop", "metric" = "nanoseconds", "maximum" = 200000000.0}, {"case" = "network.managed-websocket.disconnect", "metric" = "nanoseconds", "maximum" = 1500000000.0, "minimum" = 125000000.0}], "tools" = {"dotnet" = ["--info"]}},
+  {"id" = "editor-control-shutdown", "runner" = "cargo-example", "package" = "acacia-editor-host", "example" = "control_shutdown", "capabilities" = ["unix"], "metric" = "nanoseconds", "quiet" = true, "cases" = ["editor.control.shutdown"], "sets" = ["editor"], "bounds" = [{"case" = "editor.control.shutdown", "metric" = "nanoseconds", "maximum" = 500000000.0}]},
+  {"id" = "video-clip-allocations", "runner" = "cargo-example", "package" = "acacia-video", "example" = "clip-allocations", "metric" = "bytes", "cases" = ["video.clip.long-header", "video.clip.residency"], "bounds" = [{"case" = "video.clip.long-header.growth", "metric" = "bytes", "maximum" = 262144.0}, {"case" = "video.clip.residency.copy-overhead", "metric" = "bytes", "maximum" = 262144.0}, {"case" = "video.clip.residency.ownership-shortfall", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.clip.residency.clones", "metric" = "bytes", "maximum" = 4095.0}, {"case" = "video.clip.long-header", "metric" = "bytes", "maximum" = 2097152.0}], "sets" = ["video"], "required_outputs" = [{"case" = "video.clip.long-header.short-bytes", "metric" = "bytes"}, {"case" = "video.clip.residency.baseline", "metric" = "bytes"}, {"case" = "video.clip.residency.payload-growth", "metric" = "bytes"}, {"case" = "video.clip.residency.allocation-growth", "metric" = "bytes"}]},
+  {"id" = "audio-midi-output-soak", "runner" = "cargo-example", "package" = "acacia-audio", "example" = "midi-output-soak", "capabilities" = ["audio-output-device"], "quiet" = true, "metric" = "nanoseconds", "cases" = ["audio.midi-output.observation-span", "audio.midi-output.position-duration", "audio.midi-output.underrun-frames", "audio.midi-output.starvations"], "case_metrics" = {"audio.midi-output.underrun-frames" = "count", "audio.midi-output.starvations" = "count"}, "sets" = ["audio"], "bounds" = [{"case" = "audio.midi-output.underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.midi-output.starvations", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.midi-output.observation-span", "metric" = "nanoseconds", "minimum" = 6000000000.0}, {"case" = "audio.midi-output.position-duration", "metric" = "nanoseconds", "minimum" = 5000000000.0}]},
+  {"id" = "audio-editor-media-close", "runner" = "cargo-example", "package" = "acacia-audio-editor", "example" = "media_close", "prepare" = true, "quiet" = true, "metric" = "nanoseconds", "cases" = ["audio-editor.media.midi-long-release-close", "audio-editor.media.midi-worker-drop", "audio-editor.media.input-worker-drop"], "sets" = ["audio"], "bounds" = [{"case" = "audio-editor.media.midi-long-release-close", "metric" = "nanoseconds", "maximum" = 10000000000.0}, {"case" = "audio-editor.media.midi-worker-drop", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "audio-editor.media.input-worker-drop", "metric" = "nanoseconds", "maximum" = 2000000000.0}]},
+  {"id" = "video-decoder-shutdown", "runner" = "cargo-example", "package" = "acacia-video", "example" = "decoder-shutdown", "quiet" = true, "metric" = "nanoseconds", "cases" = ["video.shutdown.interruptible", "video.shutdown.detached", "video.shutdown.failure-races"], "sets" = ["video"], "bounds" = [{"case" = "video.shutdown.interruptible", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.shutdown.detached", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.shutdown.failure-races", "metric" = "nanoseconds", "maximum" = 1000000000.0}]},
+  {"id" = "editor-ipc-latency", "runner" = "cargo-example", "package" = "acacia-editor-play", "example" = "ipc_latency", "capabilities" = ["unix"], "prepare" = true, "quiet" = true, "metric" = "nanoseconds", "cases" = ["editor.ipc.cancel-answer", "editor.ipc.descendant-deadline", "editor.ipc.blocked-write", "editor.ipc.crashed-descendant", "editor.ipc.inspection-deadline", "editor.ipc.snapshot-deadline"], "sets" = ["editor"], "bounds" = [{"case" = "editor.ipc.cancel-answer", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.descendant-deadline", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.blocked-write", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.crashed-descendant", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.inspection-deadline", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.snapshot-deadline", "metric" = "nanoseconds", "maximum" = 2000000000.0}]},
+  {"id" = "play-child-inspection-latency", "runner" = "cargo-example", "package" = "acacia-play-child", "example" = "inspection_latency", "capabilities" = ["unix"], "prepare" = true, "quiet" = true, "metric" = "nanoseconds", "cases" = ["editor.play-child.inspection-deadline"], "sets" = ["editor"], "bounds" = [{"case" = "editor.play-child.inspection-deadline", "metric" = "nanoseconds", "maximum" = 60000000000.0}]},
+  {"id" = "audio-custom-effect-meter", "runner" = "cargo-example", "package" = "acacia-audio-device", "example" = "custom_effect_meter", "quiet" = true, "metric" = "nanoseconds", "cases" = ["audio.custom-effect.effect-average", "audio.custom-effect.effect-maximum", "audio.custom-effect.bypassed-average", "audio.custom-effect.bypass-shortfall", "audio.custom-effect.bypass-peak-change", "audio.custom-effect.graph-reset-peak"], "sets" = ["audio"], "bounds" = [{"case" = "audio.custom-effect.bypass-shortfall", "metric" = "nanoseconds", "maximum" = 0}, {"case" = "audio.custom-effect.bypass-peak-change", "metric" = "nanoseconds", "maximum" = 0}, {"case" = "audio.custom-effect.effect-average", "metric" = "nanoseconds", "minimum" = 2000000}, {"case" = "audio.custom-effect.effect-maximum", "metric" = "nanoseconds", "minimum" = 2000000}, {"case" = "audio.custom-effect.graph-reset-peak", "metric" = "nanoseconds", "minimum" = 2000000}]},
+]
+
+[metrics.instructions]
+unit = "instructions"
+direction = "lower"
+relative_threshold = 0.05
+
+[metrics.nanoseconds]
+unit = "ns"
+direction = "lower"
+relative_threshold = 0.1
+
+[metrics.gpu-nanoseconds]
+unit = "ns"
+direction = "lower"
+relative_threshold = 0.1
+
+[metrics.bytes]
+unit = "bytes"
+direction = "lower"
+relative_threshold = 0.05
+
+[metrics.count]
+unit = "count"
+direction = "lower"
+relative_threshold = 0.0
 
 [capabilities.linux-instructions]
 platforms = ["linux"]
-tools = { valgrind = ["--version"] }
+tools = {"valgrind" = ["--version"]}
 
 [capabilities.gpu]
 probe = "gpu-adapter"
@@ -42,7 +147,6 @@ tools = {"node" = ["--version"]}
 [capabilities.process-metrics]
 platforms = ["linux", "macos", "windows"]
 
-
 [fixtures.wasm-bindgen]
 build = ["acceptance-wasm-bindgen"]
 output = "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen{exe}"
@@ -60,942 +164,3 @@ build = ["fixture", "play-child"]
 output = "target/acacia-dev/play-child-fixture/debug/acacia-play-child{exe}"
 destination = "acacia-play-child{exe}"
 environment = "ACACIA_PLAY_CHILD_PATH"
-
-[[targets]]
-id = "ecs-core"
-runner = "cargo-instructions"
-package = "acacia-ecs"
-bench = "ecs_bench"
-samples = ["sample-core"]
-cases = ["ecs.iterate-10k-position-velocity", "ecs.change-readers.0", "ecs.change-readers.32", "ecs.change-readers.1024", "ecs.change-readers.16384", "ecs.mutable-rows.1000", "ecs.mutable-rows.10000", "ecs.mutable-rows.100000", "ecs.high-water-churn.100", "ecs.high-water-churn.1000", "ecs.high-water-churn.10000", "ecs.unrelated-change-scan.0", "ecs.unrelated-change-scan.100000", "ecs.unrelated-change-scan.1000000", "ecs.structural-spawn.one-transition-bundle", "ecs.structural-spawn.sequential-components", "ecs.dynamic-component.insert-10k", "ecs.dynamic-component.read-10k", "ecs.dynamic-component.despawn-10k", "ecs.dynamic-component.snapshot-10k", "ecs.query-param.iter-10k", "ecs.query-param.iter-mut-10k", "ecs.query-param.par-each-10k", "ecs.query-param.par-each-mut-10k", "ecs.query-param.build-64-tables", "ecs.query-param.iter-64-tables", "ecs.query-param.iter-active-10k", "ecs.query-param.iter-active-sparse-10k"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "ecs-schedule"
-runner = "cargo-instructions"
-package = "acacia-ecs"
-bench = "schedule_bench"
-features = ["parallel"]
-samples = ["sample-core"]
-cases = ["ecs.phase-executor.declared.1", "ecs.phase-executor.declared.4", "ecs.phase-executor.declared.16", "ecs.phase-executor.schedule-thread.1", "ecs.phase-executor.schedule-thread.4", "ecs.phase-executor.schedule-thread.16", "ecs.phase-executor.serialized.1", "ecs.phase-executor.serialized.4", "ecs.phase-executor.serialized.16", "ecs.phase-executor.barriers.1", "ecs.phase-executor.barriers.4", "ecs.phase-executor.barriers.16", "ecs.phase-executor.exclusive-only.16"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "transform-scale"
-runner = "cargo-instructions"
-package = "acacia-ecs"
-bench = "transform_scale"
-features = ["dimension-2d", "dimension-3d"]
-samples = ["sample-2d-minimal", "sample-3d-minimal"]
-cases = ["transform.deep-chain-8192.2d", "transform.deep-chain-8192.3d"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "navigation-hot-paths"
-runner = "cargo-instructions"
-package = "acacia-navigation-core"
-bench = "navigation_hot_paths"
-samples = ["sample-3d-minimal"]
-cases = ["navigation.rvo-step.100-agents", "navigation.rvo-step.1000-agents", "navigation.pathfind.1000-polygons", "navigation.bake.10000-triangles", "navigation.recarve.100-obstacles", "navigation.full-bake.with-obstacle", "navigation.rebake.full", "navigation.rebake.incremental", "navigation.tiled-pathfind.10x10-grid"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "gpu-hot-paths"
-case_metrics = {"gpu.frame-small-writes.32" = "count", "gpu.frame-batched-writes.32" = "count", "gpu.buffer-workload.unpooled" = "count", "gpu.buffer-workload.pooled" = "count"}
-metric = "gpu-nanoseconds"
-runner = "cargo-criterion"
-package = "acacia-gpu"
-bench = "gpu_hot_paths"
-samples = ["sample-3d-minimal"]
-capabilities = ["gpu"]
-cases = ["gpu.render-clear-loop", "gpu.ordered-transfer-loop", "gpu.frame-small-writes.32", "gpu.frame-batched-writes.32", "gpu.buffer-workload.unpooled", "gpu.buffer-workload.pooled"]
-bounds = []
-sets = ["core", "gpu"]
-required_outputs = [{"case" = "gpu.frame-small-writes.32", "metric" = "bytes"}, {"case" = "gpu.frame-batched-writes.32", "metric" = "bytes"}, {"case" = "gpu.buffer-workload.unpooled", "metric" = "bytes"}, {"case" = "gpu.buffer-workload.pooled", "metric" = "bytes"}]
-
-[[targets]]
-id = "render-pass-costs"
-prepare = true
-metric = "gpu-nanoseconds"
-runner = "cargo-criterion"
-package = "acacia-shader-aot"
-bench = "render_pass_costs"
-features = ["gpu-timings"]
-samples = ["sample-3d-minimal"]
-capabilities = ["gpu"]
-cases = ["render-pass.directional-pcss.cascade-maps", "render-pass.directional-pcss.lighting", "render-pass.directional-pcss.lighting-unshadowed", "render-pass.contact-shadows.compute", "render-pass.rect-lights.deferred", "render-pass.rect-lights.deferred-baseline", "render-pass.rect-lights.forward", "render-pass.rect-lights.forward-baseline", "render-pass.subsurface.gather", "render-pass.subsurface.lighting", "render-pass.subsurface.lighting-baseline"]
-sets = ["core", "gpu"]
-
-[[targets]]
-id = "render3d-frame-preparation"
-runner = "cargo-instructions"
-package = "acacia-render3d"
-bench = "frame_preparation"
-samples = ["sample-3d-minimal"]
-cases = ["render3d.skinning.static-inputs.16384", "render3d.skinning.input-update.16384", "render3d.morph.aggregate-update.16384"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "package-resolver"
-runner = "cargo-instructions"
-package = "acacia-pkg"
-bench = "resolver_cycles"
-samples = ["sample-core"]
-cases = ["package-resolver.cycle-detection"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "network-replication"
-runner = "cargo-instructions"
-package = "acacia-net"
-bench = "replication_sparse"
-samples = ["sample-core"]
-cases = ["network.replication-sparse.16k-entities-32-changed"]
-sets = ["network"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "network-replication-delta"
-runner = "cargo-instructions"
-package = "acacia-net"
-bench = "replication_delta_dense"
-samples = ["sample-core"]
-cases = ["network.replication-delta-encode.16k-dense"]
-sets = ["network"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "network-authority-validation"
-runner = "cargo-instructions"
-package = "acacia-net"
-bench = "authority_validation"
-samples = ["sample-core"]
-cases = ["network.authority-validation.16k-owned"]
-sets = ["network"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "network-replay-cache"
-runner = "dotnet-callgrind"
-project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
-filter = "*JoinTicketReplayCacheBenchmarks*"
-samples = ["sample-core"]
-cases = ["network.replay-cache.fill", "network.replay-cache.replacement"]
-sets = ["network"]
-capabilities = ["linux-instructions"]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "scripting-cs-managed"
-runner = "dotnet-callgrind"
-project = "dotnet/Acacia/Engine/Benchmarks/Acacia.Engine.Benchmarks.csproj"
-filter = "*FfiBoundaryBenchmarks*|*ManagedScriptDispatchBenchmarks*|*UiCommandEncodingBenchmarks*"
-samples = ["sample-core"]
-cases = ["scripting-cs.profiler.disabled-guard", "scripting-cs.profiler.record-and-capture", "scripting-cs.transform-cache.queue-and-read", "scripting-cs.transform-phase.coalesce-4096", "scripting-cs.dispatch-update.1024", "scripting-cs.dispatch-update.8192", "scripting-cs.ui-command.number", "scripting-cs.ui-command.text", "scripting-cs.ui-command.style", "scripting-cs.ui-command.bindings16", "scripting-cs.ui-command.collection100"]
-sets = ["scripting-cs"]
-capabilities = ["linux-instructions"]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "scripting-rs-command-queue"
-runner = "cargo-instructions"
-package = "acacia-scripting-core"
-bench = "script_command_queue"
-features = ["managed", "dimension-2d", "dimension-3d"]
-samples = ["sample-core"]
-cases = ["scripting-rs.command-queue.transform-1024", "scripting-rs.marker.direct-scalar.32", "scripting-rs.marker.world-insert-batch.32", "scripting-rs.marker.commands-scalar.32", "scripting-rs.marker.commands-batch.32", "scripting-rs.marker.direct-scalar.256", "scripting-rs.marker.world-insert-batch.256", "scripting-rs.marker.commands-scalar.256", "scripting-rs.marker.commands-batch.256", "scripting-rs.marker.direct-scalar.1024", "scripting-rs.marker.world-insert-batch.1024", "scripting-rs.marker.commands-scalar.1024", "scripting-rs.marker.commands-batch.1024", "scripting-rs.managed.empty-fields.32", "scripting-rs.managed.fixed-16.32", "scripting-rs.managed.two-fixed-16.32", "scripting-rs.managed.empty-fields.256", "scripting-rs.managed.fixed-16.256", "scripting-rs.managed.two-fixed-16.256", "scripting-rs.managed.empty-fields.1024", "scripting-rs.managed.fixed-16.1024", "scripting-rs.managed.two-fixed-16.1024"]
-bounds = []
-sets = ["scripting-rs"]
-counter_metrics = ["bytes", "count"]
-required_outputs = [{"case" = "scripting-rs.marker.direct-scalar.32", "metric" = "count"}, {"case" = "scripting-rs.marker.direct-scalar.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.world-insert-batch.32", "metric" = "count"}, {"case" = "scripting-rs.marker.world-insert-batch.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-scalar.32", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-scalar.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-batch.32", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-batch.32", "metric" = "bytes"}, {"case" = "scripting-rs.marker.direct-scalar.256", "metric" = "count"}, {"case" = "scripting-rs.marker.direct-scalar.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.world-insert-batch.256", "metric" = "count"}, {"case" = "scripting-rs.marker.world-insert-batch.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-scalar.256", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-scalar.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-batch.256", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-batch.256", "metric" = "bytes"}, {"case" = "scripting-rs.marker.direct-scalar.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.direct-scalar.1024", "metric" = "bytes"}, {"case" = "scripting-rs.marker.world-insert-batch.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.world-insert-batch.1024", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-scalar.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-scalar.1024", "metric" = "bytes"}, {"case" = "scripting-rs.marker.commands-batch.1024", "metric" = "count"}, {"case" = "scripting-rs.marker.commands-batch.1024", "metric" = "bytes"}, {"case" = "scripting-rs.managed.empty-fields.32", "metric" = "count"}, {"case" = "scripting-rs.managed.empty-fields.32", "metric" = "bytes"}, {"case" = "scripting-rs.managed.fixed-16.32", "metric" = "count"}, {"case" = "scripting-rs.managed.fixed-16.32", "metric" = "bytes"}, {"case" = "scripting-rs.managed.two-fixed-16.32", "metric" = "count"}, {"case" = "scripting-rs.managed.two-fixed-16.32", "metric" = "bytes"}, {"case" = "scripting-rs.managed.empty-fields.256", "metric" = "count"}, {"case" = "scripting-rs.managed.empty-fields.256", "metric" = "bytes"}, {"case" = "scripting-rs.managed.fixed-16.256", "metric" = "count"}, {"case" = "scripting-rs.managed.fixed-16.256", "metric" = "bytes"}, {"case" = "scripting-rs.managed.two-fixed-16.256", "metric" = "count"}, {"case" = "scripting-rs.managed.two-fixed-16.256", "metric" = "bytes"}, {"case" = "scripting-rs.managed.empty-fields.1024", "metric" = "count"}, {"case" = "scripting-rs.managed.empty-fields.1024", "metric" = "bytes"}, {"case" = "scripting-rs.managed.fixed-16.1024", "metric" = "count"}, {"case" = "scripting-rs.managed.fixed-16.1024", "metric" = "bytes"}, {"case" = "scripting-rs.managed.two-fixed-16.1024", "metric" = "count"}, {"case" = "scripting-rs.managed.two-fixed-16.1024", "metric" = "bytes"}]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "scripting-rs-dispatch"
-runner = "cargo-instructions"
-package = "acacia-scripting-ffi"
-bench = "dispatch_index"
-samples = ["sample-core"]
-cases = ["scripting-rs.dispatch.native-update.128", "scripting-rs.dispatch.native-update.1024", "scripting-rs.dispatch.native-update.8192", "scripting-rs.dispatch.mixed-frame.64", "scripting-rs.dispatch.mixed-frame.256", "scripting-rs.dispatch.mixed-frame.1024"]
-sets = ["scripting-rs"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "tilemap-collision"
-runner = "cargo-instructions"
-package = "acacia-tilemap"
-bench = "collision_regeneration"
-features = ["physics-2d"]
-samples = ["sample-2d-minimal"]
-cases = ["tilemap.collider.initial.32", "tilemap.collider.initial.128", "tilemap.collider.initial.512", "tilemap.collider.unchanged.32", "tilemap.collider.unchanged.128", "tilemap.collider.unchanged.512", "tilemap.collider.single-cell.32", "tilemap.collider.single-cell.128", "tilemap.collider.single-cell.512", "tilemap.collider.bulk-data.32", "tilemap.collider.bulk-data.128", "tilemap.collider.bulk-data.512"]
-sets = ["tilemap"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "terrain-hot-paths"
-runner = "cargo-instructions"
-package = "acacia-terrain"
-bench = "terrain_hot_paths"
-features = ["terrain3d", "authoring"]
-samples = ["sample-3d-minimal"]
-cases = ["terrain.sample-height-bilinear.1025", "terrain.sample-height-holes.1025", "terrain.sample-world-height.513", "terrain.compute-clipmap.6-levels", "terrain.encode-tile.65", "terrain.decode-tile.65"]
-sets = ["terrain"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "bundle-size"
-capabilities = ["macos"]
-case_metrics = {"build.bundle-size.metal-2d-rust-z.shader-variants" = "count"}
-metric = "bytes"
-runner = "bundle-size"
-cases = ["build.bundle-size.metal-2d-rust-z.total-bytes", "build.bundle-size.metal-2d-rust-z.exe-bytes", "build.bundle-size.metal-2d-rust-z.shader-library-bytes", "build.bundle-size.metal-2d-rust-z.shader-variants"]
-sets = ["build"]
-
-[[targets]]
-id = "loader-eviction"
-runner = "cargo-callgrind"
-package = "acacia-loader"
-bench = "eviction"
-cases = ["loader.eviction"]
-sets = ["loader"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "loader-allocations"
-metric = "count"
-runner = "cargo-counter"
-package = "acacia-loader"
-bench = "eviction_allocations"
-cases = ["loader.allocations"]
-sets = ["loader"]
-
-[[targets]]
-id = "zone-evaluation"
-runner = "cargo-instructions"
-package = "acacia-zone"
-bench = "zone_budget"
-features = ["dimension-2d", "dimension-3d"]
-cases = ["zone.evaluate-256.3d", "zone.evaluate-256.2d"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-pitch-shift"
-runner = "cargo-instructions"
-package = "acacia-audio-dsp"
-bench = "pitch_shift"
-cases = ["audio.pitch-shift.-24", "audio.pitch-shift.-7", "audio.pitch-shift.7", "audio.pitch-shift.24"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-multiband"
-runner = "cargo-instructions"
-package = "acacia-audio-dsp"
-bench = "multiband"
-cases = ["audio.multiband.0", "audio.multiband.5", "audio.multiband.10"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-resampling"
-runner = "cargo-instructions"
-package = "acacia-audio-core"
-bench = "resampling"
-cases = ["audio.resample.44100", "audio.resample.96000", "audio.resample.192000", "audio.resample.763200", "audio.resample.765017", "audio.resample.768000"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-multiband-transitions"
-runner = "cargo-instructions"
-package = "acacia-audio-dsp"
-bench = "multiband_transitions"
-features = []
-cases = ["audio.multiband-transition.low-crossover-hz", "audio.multiband-transition.low-gain-db", "audio.multiband-transition.none"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-constant-q"
-runner = "cargo-instructions"
-package = "acacia-audio-mixer"
-bench = "constant_q"
-features = ["analysis", "test-support"]
-cases = ["audio.constant-q.default"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-playback-rate"
-runner = "cargo-instructions"
-package = "acacia-audio-event"
-bench = "playback_rate"
-features = []
-cases = ["audio.playback-rate.1", "audio.playback-rate.16", "audio.playback-rate.64"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-source-graph"
-runner = "cargo-instructions"
-package = "acacia-audio-event"
-bench = "source_graph"
-features = ["test-support"]
-cases = ["audio.source-graph.1.processed", "audio.source-graph.12.processed", "audio.source-graph.2.processed", "audio.source-graph.64.identity-matrix", "audio.source-graph.64.processed", "audio.source-graph.64.unprocessed"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "editor-perf"
-fixtures = ["import-worker"]
-metric = "nanoseconds"
-runner = "cargo-example"
-package = "acacia-editor-ui"
-example = "editor-perf"
-project = "crates/acacia-editor-app/assets/scripts/rust/Cargo.toml"
-features = []
-capabilities = ["gpu"]
-cases = ["editor.perf.idle", "editor.perf.profiler", "editor.perf.orbit", "editor.perf.inspector", "editor.perf.hierarchy"]
-prepare = true
-bounds = []
-sets = ["editor", "gpu"]
-subcases = []
-required_outputs = [{"case" = "editor.perf.idle.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.idle.frames", "metric" = "count"}, {"case" = "editor.perf.idle.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.idle.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.idle.ui.style", "metric" = "count"}, {"case" = "editor.perf.idle.ui.layout", "metric" = "count"}, {"case" = "editor.perf.idle.ui.shape", "metric" = "count"}, {"case" = "editor.perf.idle.ui.structure", "metric" = "count"}, {"case" = "editor.perf.idle.ui.children", "metric" = "count"}, {"case" = "editor.perf.idle.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.idle.ui.placement", "metric" = "count"}, {"case" = "editor.perf.idle.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.idle.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.profiler.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.profiler.frames", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.style", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.layout", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.shape", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.structure", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.children", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.placement", "metric" = "count"}, {"case" = "editor.perf.profiler.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.profiler.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.orbit.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.orbit.frames", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.style", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.layout", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.shape", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.structure", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.children", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.placement", "metric" = "count"}, {"case" = "editor.perf.orbit.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.orbit.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.inspector.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.inspector.frames", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.style", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.layout", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.shape", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.structure", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.children", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.placement", "metric" = "count"}, {"case" = "editor.perf.inspector.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.inspector.style.match_attempts", "metric" = "count"}, {"case" = "editor.perf.hierarchy.mean", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.p50", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.p90", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.stdev", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.worst-after-settle", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.update", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.style", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.layout", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.paint", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.phase.present", "metric" = "nanoseconds"}, {"case" = "editor.perf.hierarchy.frames", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.scaffold", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.layout_node", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.style", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.layout", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.shape", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.structure", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.children", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.inline_key", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.placement", "metric" = "count"}, {"case" = "editor.perf.hierarchy.ui.structural_probe", "metric" = "count"}, {"case" = "editor.perf.hierarchy.style.match_attempts", "metric" = "count"}]
-
-[[targets]]
-id = "editor-spikes"
-fixtures = ["import-worker"]
-metric = "nanoseconds"
-runner = "cargo-example"
-package = "acacia-editor-ui"
-example = "ui-spikes"
-project = "crates/acacia-editor-app/assets/scripts/rust/Cargo.toml"
-features = []
-capabilities = []
-cases = ["editor.spikes.hierarchy", "editor.spikes.inspector", "editor.spikes.scene", "editor.spikes.orbit", "editor.spikes.transition", "editor.spikes.profiler"]
-prepare = true
-bounds = []
-sets = ["editor"]
-subcases = []
-required_outputs = [{"case" = "editor.spikes.hierarchy.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.hierarchy.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.hierarchy.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.hierarchy.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.hierarchy.frames", "metric" = "count"}, {"case" = "editor.spikes.inspector.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.inspector.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.inspector.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.inspector.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.inspector.frames", "metric" = "count"}, {"case" = "editor.spikes.scene.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.scene.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.scene.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.scene.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.scene.frames", "metric" = "count"}, {"case" = "editor.spikes.orbit.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.orbit.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.orbit.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.orbit.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.orbit.frames", "metric" = "count"}, {"case" = "editor.spikes.transition.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.transition.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.transition.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.transition.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.transition.frames", "metric" = "count"}, {"case" = "editor.spikes.profiler.mean", "metric" = "nanoseconds"}, {"case" = "editor.spikes.profiler.p99", "metric" = "nanoseconds"}, {"case" = "editor.spikes.profiler.max", "metric" = "nanoseconds"}, {"case" = "editor.spikes.profiler.over-100ms", "metric" = "count"}, {"case" = "editor.spikes.profiler.frames", "metric" = "count"}]
-
-[[targets]]
-id = "video-release-workload"
-prepare = true
-case_metrics = {"video.release-workload.deadline-misses" = "count", "video.release-workload.underrun-frames" = "count", "video.release-workload.stream-underrun-frames" = "count"}
-metric = "nanoseconds"
-runner = "cargo-example"
-package = "acacia-video"
-example = "release-workload"
-project = "crates/acacia-video/Cargo.toml"
-features = ["benchmarks"]
-capabilities = []
-cases = ["video.release-workload.callback", "video.release-workload.unload", "video.release-workload.deadline-misses", "video.release-workload.underrun-frames", "video.release-workload.stream-underrun-frames"]
-sets = ["video"]
-bounds = [{"case" = "video.release-workload.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666668}, {"case" = "video.release-workload.unload", "metric" = "nanoseconds", "maximum" = 50000000.0}, {"case" = "video.release-workload.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.release-workload.underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.release-workload.stream-underrun-frames", "metric" = "count", "maximum" = 0.0}]
-tools = {"ffmpeg" = ["-version"]}
-
-[[targets]]
-id = "audio-time-stretch"
-runner = "cargo-instructions"
-package = "acacia-audio-event"
-bench = "time_stretch"
-features = []
-cases = ["audio.time-stretch.balanced.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-60", "audio.time-stretch.balanced.tempo-1.transpose-0.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4", "audio.time-stretch.balanced.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4", "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-1.transpose-0.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4", "audio.time-stretch.high-quality.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4", "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-1.transpose-0.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4", "audio.time-stretch.low-latency.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-midi-sampler"
-runner = "cargo-instructions"
-package = "acacia-audio-event"
-bench = "midi_sampler"
-features = ["test-support"]
-cases = ["audio.midi-sampler.render.1", "audio.midi-sampler.render.16", "audio.midi-sampler.render.32", "audio.midi-sampler.render.64", "audio.midi-sampler.seek.30s.1", "audio.midi-sampler.seek.30s.32", "audio.midi-sampler.seek.600s.0"]
-sets = ["audio"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-timing-meter"
-runner = "cargo-example"
-package = "acacia-audio-dsp"
-example = "timing_meter"
-project = "crates/acacia-audio-dsp/Cargo.toml"
-features = []
-cases = ["audio.timer.stopwatch", "audio.timer.io-call", "audio.timer.between-calls"]
-metric = "nanoseconds"
-sets = ["audio"]
-bounds = [{"case" = "audio.timer.stopwatch", "metric" = "nanoseconds", "minimum" = 2000000.0}, {"case" = "audio.timer.io-call", "metric" = "nanoseconds", "minimum" = 2000000.0}, {"case" = "audio.timer.between-calls", "metric" = "nanoseconds", "minimum" = 2000000.0}]
-
-[[targets]]
-id = "audio-realtime"
-prepare = true
-runner = "cargo-example"
-package = "acacia-audio-event"
-example = "realtime"
-project = "crates/acacia-audio-event/Cargo.toml"
-features = ["test-support", "wav"]
-cases = ["audio.realtime.96000.callback", "audio.realtime.96000.apply", "audio.realtime.96000.deadline-misses", "audio.realtime.96000.underrun-frames", "audio.realtime.96000.starvations", "audio.realtime.191254.callback", "audio.realtime.191254.apply", "audio.realtime.191254.deadline-misses", "audio.realtime.191254.underrun-frames", "audio.realtime.191254.starvations", "audio.realtime.matrix.96000.callback", "audio.realtime.matrix.96000.apply", "audio.realtime.matrix.96000.deadline-misses", "audio.realtime.matrix.96000.underrun-frames", "audio.realtime.matrix.96000.starvations", "audio.realtime.matrix.191254.callback", "audio.realtime.matrix.191254.apply", "audio.realtime.matrix.191254.deadline-misses", "audio.realtime.matrix.191254.underrun-frames", "audio.realtime.matrix.191254.starvations"]
-metric = "nanoseconds"
-case_metrics = {"audio.realtime.96000.deadline-misses" = "count", "audio.realtime.96000.underrun-frames" = "count", "audio.realtime.96000.starvations" = "count", "audio.realtime.191254.deadline-misses" = "count", "audio.realtime.191254.underrun-frames" = "count", "audio.realtime.191254.starvations" = "count", "audio.realtime.matrix.96000.deadline-misses" = "count", "audio.realtime.matrix.96000.underrun-frames" = "count", "audio.realtime.matrix.96000.starvations" = "count", "audio.realtime.matrix.191254.deadline-misses" = "count", "audio.realtime.matrix.191254.underrun-frames" = "count", "audio.realtime.matrix.191254.starvations" = "count"}
-sets = ["audio"]
-bounds = [{"case" = "audio.realtime.96000.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.96000.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.96000.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.96000.starvations", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.191254.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.191254.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.191254.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.191254.starvations", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.96000.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.matrix.96000.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.96000.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.96000.starvations", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.191254.callback", "metric" = "nanoseconds", "maximum" = 10666666.666666666}, {"case" = "audio.realtime.matrix.191254.deadline-misses", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.191254.underrun-frames", "metric" = "count", "maximum" = 0}, {"case" = "audio.realtime.matrix.191254.starvations", "metric" = "count", "maximum" = 0}]
-tools = {"ffmpeg" = ["-version"]}
-
-[[targets]]
-id = "video-audio-sync-device"
-prepare = true
-runner = "cargo-example"
-package = "acacia-video"
-example = "audio-sync-device"
-project = "crates/acacia-video/Cargo.toml"
-features = ["benchmarks"]
-cases = ["video.audio-sync.rate-mismatch", "video.audio-sync.pause-resume", "video.audio-sync.seek", "video.audio-sync.looping"]
-metric = "nanoseconds"
-capabilities = ["audio-output-device"]
-bounds = [{"case" = "video.audio-sync.rate-mismatch.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.rate-mismatch.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.pause-resume.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.pause-resume.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.looping.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.looping.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "video.audio-sync.rate-mismatch.cursor-duration", "metric" = "nanoseconds", "minimum" = 29000000000.0}, {"case" = "video.audio-sync.looping.cursor-duration", "metric" = "nanoseconds", "minimum" = 120000000000.0}, {"case" = "video.audio-sync.pause-resume.paused-movement-samples", "metric" = "count", "maximum" = 1.0}, {"case" = "video.audio-sync.pause-resume.held-drift-excess", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.pause-resume.resume-jump", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.seek.landing-advance", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.rate-mismatch", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.seek", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.looping", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.audio-sync.pause-resume", "metric" = "nanoseconds", "maximum" = 25000000.0}]
-sets = ["video"]
-subcases = ["video.audio-sync.looping.cursor-duration", "video.audio-sync.looping.deadline-misses", "video.audio-sync.looping.output-underrun-frames", "video.audio-sync.pause-resume.deadline-misses", "video.audio-sync.pause-resume.held-drift-excess", "video.audio-sync.pause-resume.output-underrun-frames", "video.audio-sync.pause-resume.paused-movement-samples", "video.audio-sync.pause-resume.resume-jump", "video.audio-sync.rate-mismatch.cursor-duration", "video.audio-sync.rate-mismatch.deadline-misses", "video.audio-sync.rate-mismatch.output-underrun-frames", "video.audio-sync.seek.landing-advance"]
-tools = {"ffmpeg" = ["-version"]}
-required_outputs = [{"case" = "video.audio-sync.rate-mismatch.source-underrun-frames", "metric" = "count"}, {"case" = "video.audio-sync.rate-mismatch.raw-gap", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.rate-mismatch.observation-span", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.pause-resume.source-underrun-frames", "metric" = "count"}, {"case" = "video.audio-sync.pause-resume.raw-gap", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.pause-resume.observation-span", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.looping.source-underrun-frames", "metric" = "count"}, {"case" = "video.audio-sync.looping.raw-gap", "metric" = "nanoseconds"}, {"case" = "video.audio-sync.looping.observation-span", "metric" = "nanoseconds"}]
-
-[[targets]]
-id = "web-audio-output"
-runner = "cargo-example"
-package = "acacia-audio"
-example = "browser-audio"
-project = "crates/acacia-audio/Cargo.toml"
-features = []
-cases = ["web.audio-output.audioworklet", "web.audio-output.webaudio"]
-metric = "nanoseconds"
-capabilities = ["chrome-for-testing"]
-fixtures = ["wasm-bindgen"]
-prepare = true
-quiet = true
-bounds = [{"case" = "web.audio-output.audioworklet.suspended-clock-movement", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0}, {"case" = "web.audio-output.audioworklet.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0}, {"case" = "web.audio-output.audioworklet.stall-advance", "metric" = "nanoseconds", "minimum" = 400000000.0}, {"case" = "web.audio-output.audioworklet.stall-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.callback-deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.silent-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.discontinuities", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.webaudio.suspended-clock-movement", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.webaudio.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0}, {"case" = "web.audio-output.webaudio.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0}, {"case" = "web.audio-output.webaudio.stall-advance", "metric" = "nanoseconds", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet", "metric" = "nanoseconds", "maximum" = 20000000.0}, {"case" = "web.audio-output.webaudio", "metric" = "nanoseconds", "maximum" = 20000000.0}]
-sets = ["web"]
-subcases = ["web.audio-output.audioworklet.callback-deadline-misses", "web.audio-output.audioworklet.discontinuities", "web.audio-output.audioworklet.output-underrun-frames", "web.audio-output.audioworklet.processing-elapsed-max", "web.audio-output.audioworklet.processing-elapsed-min", "web.audio-output.audioworklet.silent-frames", "web.audio-output.audioworklet.stall-advance", "web.audio-output.audioworklet.stall-underrun-frames", "web.audio-output.audioworklet.suspended-clock-movement", "web.audio-output.webaudio.processing-elapsed-max", "web.audio-output.webaudio.processing-elapsed-min", "web.audio-output.webaudio.stall-advance", "web.audio-output.webaudio.suspended-clock-movement"]
-
-[[targets]]
-id = "web-audio-input"
-runner = "cargo-example"
-package = "acacia-audio"
-example = "browser-audio"
-project = "crates/acacia-audio/Cargo.toml"
-features = []
-cases = ["web.audio-input.audioworklet", "web.audio-input.webaudio"]
-metric = "bytes"
-capabilities = ["chrome-for-testing"]
-fixtures = ["wasm-bindgen"]
-prepare = true
-quiet = true
-sets = ["web"]
-
-[[targets]]
-id = "video-packaged-player"
-runner = "cargo-example"
-package = "acacia-test-runner"
-example = "video-packaged"
-project = "crates/acacia-test-runner/Cargo.toml"
-features = ["build"]
-cases = ["video.packaged-player"]
-metric = "nanoseconds"
-capabilities = ["gpu", "audio-output-device"]
-fixtures = []
-prepare = true
-quiet = true
-sets = ["video", "gpu"]
-
-[[targets]]
-id = "audio-device-deadlines"
-runner = "cargo-example"
-package = "acacia-audio-device"
-example = "output_deadlines"
-project = "crates/acacia-audio-device/Cargo.toml"
-features = ["benchmarks"]
-capabilities = ["audio-output-device"]
-quiet = true
-metric = "nanoseconds"
-cases = ["audio.device.command-lead", "audio.device.command-lead-samples", "audio.device.deadline-misses", "audio.device.underrun-frames"]
-case_metrics = {"audio.device.command-lead-samples" = "count", "audio.device.deadline-misses" = "count", "audio.device.underrun-frames" = "count"}
-sets = ["audio"]
-bounds = [{"case" = "audio.device.command-lead-samples", "metric" = "count", "maximum" = 512.0}, {"case" = "audio.device.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.device.underrun-frames", "metric" = "count", "maximum" = 0.0}]
-
-[[targets]]
-id = "animation-playback"
-runner = "cargo-instructions"
-package = "acacia-animation3d"
-bench = "state_playback"
-features = ["benchmarks"]
-cases = ["animation.playback.decisions.1024", "animation.playback.decisions.4096", "animation.playback.decisions.64", "animation.playback.every-update.1024", "animation.playback.every-update.4096", "animation.playback.every-update.64", "animation.playback.held.1024", "animation.playback.held.4096", "animation.playback.held.64", "animation.playback.idle.1024", "animation.playback.idle.4096", "animation.playback.idle.64", "animation.playback.requests.1024", "animation.playback.requests.4096", "animation.playback.requests.64", "animation.playback.snapshot.channel", "animation.playback.snapshot.empty", "animation.playback.waiting.1024", "animation.playback.waiting.4096", "animation.playback.waiting.64"]
-bounds = []
-sets = ["core"]
-counter_metrics = ["bytes"]
-required_outputs = [{"case" = "animation.playback.snapshot.channel", "metric" = "bytes"}, {"case" = "animation.playback.snapshot.empty", "metric" = "bytes"}]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "animation-lod-crowd"
-runner = "cargo-instructions"
-package = "acacia-animation3d"
-bench = "lod_crowd"
-features = ["benchmarks"]
-cases = ["animation.lod.cold.independent.1.0", "animation.lod.cold.independent.1.1", "animation.lod.cold.independent.1.2", "animation.lod.cold.independent.64.0", "animation.lod.cold.independent.64.1", "animation.lod.cold.independent.64.2", "animation.lod.cold.shared.1.0", "animation.lod.cold.shared.1.1", "animation.lod.cold.shared.1.2", "animation.lod.cold.shared.64.0", "animation.lod.cold.shared.64.1", "animation.lod.cold.shared.64.2", "animation.lod.steady.independent.1.0", "animation.lod.steady.independent.1.1", "animation.lod.steady.independent.1.2", "animation.lod.steady.independent.64.0", "animation.lod.steady.independent.64.1", "animation.lod.steady.independent.64.2", "animation.lod.steady.shared.1.0", "animation.lod.steady.shared.1.1", "animation.lod.steady.shared.1.2", "animation.lod.steady.shared.64.0", "animation.lod.steady.shared.64.1", "animation.lod.steady.shared.64.2"]
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-editor-profiler"
-runner = "cargo-instructions"
-package = "acacia-audio-editor"
-bench = "live_profiler"
-features = ["benchmarks"]
-cases = ["audio-editor.profiler.decode", "audio-editor.profiler.draw", "audio-editor.profiler.inspect"]
-bounds = [{"case" = "audio-editor.profiler.inspect", "metric" = "bytes", "maximum" = 16777216.0}, {"case" = "audio-editor.profiler.draw", "metric" = "bytes", "maximum" = 32768.0}]
-sets = ["audio"]
-counter_metrics = ["bytes"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "audio-editor-analysis"
-runner = "cargo-instructions"
-package = "acacia-audio-editor"
-bench = "analysis_draw"
-features = ["benchmarks"]
-cases = ["audio-editor.analysis.draw"]
-bounds = []
-sets = ["audio"]
-counter_metrics = ["bytes"]
-required_outputs = [{"case" = "audio-editor.analysis.draw", "metric" = "bytes"}]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "editor-play-tick"
-runner = "cargo-instructions"
-package = "acacia-editor-host"
-bench = "play_tick"
-features = ["benchmarks"]
-cases = ["editor.play-tick.1280x720.gpu.idle", "editor.play-tick.1280x720.gpu.new-frame", "editor.play-tick.1280x720.memory.idle", "editor.play-tick.1280x720.memory.new-frame", "editor.play-tick.1920x1080.gpu.idle", "editor.play-tick.1920x1080.gpu.new-frame", "editor.play-tick.1920x1080.memory.idle", "editor.play-tick.1920x1080.memory.new-frame"]
-capabilities = ["linux-instructions", "gpu"]
-sets = ["editor", "gpu"]
-
-[[targets]]
-id = "scripting-animation-playback"
-runner = "cargo-instructions"
-package = "acacia-scripting-ffi"
-bench = "animation_state_playback"
-features = ["benchmarks"]
-cases = ["scripting-rs.animation-playback.deferred.1024", "scripting-rs.animation-playback.deferred.4096", "scripting-rs.animation-playback.deferred.64", "scripting-rs.animation-playback.immediate.1024", "scripting-rs.animation-playback.immediate.4096", "scripting-rs.animation-playback.immediate.64"]
-sets = ["scripting-rs"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "play-pacing"
-runner = "cargo-example"
-package = "acacia-play-child"
-example = "play-pacing"
-project = "crates/acacia-play-child/Cargo.toml"
-features = ["benchmarks"]
-quiet = true
-metric = "nanoseconds"
-cases = ["play.pacing.three-frames-100hz"]
-sets = ["editor"]
-bounds = [{"case" = "play.pacing.three-frames-100hz", "metric" = "nanoseconds", "minimum" = 20000000.0}]
-
-[[targets]]
-id = "audio-editor-live"
-runner = "cargo-example"
-package = "acacia-audio-editor"
-example = "live_timing"
-project = "crates/acacia-audio-editor/Cargo.toml"
-features = ["benchmarks"]
-quiet = true
-metric = "nanoseconds"
-cases = ["audio-editor.live.stalled-frame", "audio-editor.live.stalled-drop", "audio-editor.live.pacing-30ms", "audio-editor.live.pacing-minimum"]
-bounds = [{"case" = "audio-editor.live.pacing-30ms", "metric" = "count", "minimum" = 2.0, "maximum" = 21.0}, {"case" = "audio-editor.live.pacing-minimum", "metric" = "count", "maximum" = 21.0}, {"case" = "audio-editor.live.stalled-frame", "metric" = "nanoseconds", "maximum" = 50000000.0}, {"case" = "audio-editor.live.stalled-drop", "metric" = "nanoseconds", "maximum" = 50000000.0}]
-sets = ["audio"]
-
-[[targets]]
-id = "audio-editor-grain"
-runner = "cargo-example"
-package = "acacia-audio-editor"
-example = "grain_timing"
-project = "crates/acacia-audio-editor/Cargo.toml"
-features = ["benchmarks", "timeline"]
-cases = ["audio-editor.timeline.grain-span"]
-metric = "nanoseconds"
-prepare = true
-quiet = true
-bounds = [{"case" = "audio-editor.timeline.grain-span", "metric" = "nanoseconds", "minimum" = 120000000.0}]
-sets = ["audio"]
-required_outputs = [{"case" = "audio-editor.timeline.grain-span", "metric" = "count"}]
-
-[[targets]]
-id = "editor-session-latency"
-runner = "cargo-example"
-package = "acacia-editor-host"
-example = "session_latency"
-project = "crates/acacia-editor-host/Cargo.toml"
-features = ["benchmarks"]
-cases = ["editor.session.query-burst.median", "editor.session.query-burst.max", "editor.session.queued-command.wait", "editor.session.queued-command.wait-shortfall"]
-metric = "nanoseconds"
-prepare = true
-quiet = true
-sets = ["editor"]
-bounds = [{"case" = "editor.session.query-burst.max", "metric" = "nanoseconds", "maximum" = 100000000.0}, {"case" = "editor.session.queued-command.wait-shortfall", "metric" = "nanoseconds", "maximum" = 0.0}]
-
-[[targets]]
-id = "editor-startup-latency"
-runner = "cargo-example"
-package = "acacia-editor-host"
-example = "startup_latency"
-project = "crates/acacia-editor-host/Cargo.toml"
-features = ["benchmarks"]
-cases = ["editor.startup.initialize", "editor.startup.first-frame"]
-metric = "nanoseconds"
-prepare = true
-quiet = true
-capabilities = ["gpu"]
-sets = ["editor", "gpu"]
-
-[[targets]]
-id = "editor-audio-live"
-runner = "cargo-example"
-package = "acacia-editor-ui"
-example = "audio-live"
-project = "crates/acacia-editor-app/assets/scripts/rust/Cargo.toml"
-features = []
-cases = ["editor.audio-live.frame", "editor.audio-live.stop"]
-prepare = true
-metric = "nanoseconds"
-quiet = true
-fixtures = ["import-worker"]
-sets = ["editor"]
-bounds = [{"case" = "editor.audio-live.frame", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.audio-live.stop", "metric" = "nanoseconds", "maximum" = 10000000000.0}]
-
-[[targets]]
-id = "editor-tearoff-latency"
-runner = "cargo-example"
-package = "acacia-editor-app"
-example = "tearoff_latency"
-project = "crates/acacia-editor-app/Cargo.toml"
-features = ["benchmarks"]
-cases = ["editor.tearoff.first-layout", "editor.tearoff.first-paint", "editor.tearoff.first-content", "editor.tearoff.first-presentable"]
-prepare = true
-metric = "nanoseconds"
-quiet = true
-sets = ["editor"]
-
-[[targets]]
-id = "video-resource-soak"
-runner = "cargo-example"
-package = "acacia-video"
-example = "resource-soak"
-project = "crates/acacia-video/Cargo.toml"
-features = ["counter-benchmarks"]
-cases = ["video.resources.churn.live-growth", "video.resources.churn.thread-growth", "video.resources.churn.handle-growth", "video.resources.churn.footprint-growth", "video.resources.loop.live-range", "video.resources.loop.live-growth", "video.resources.loop.footprint-range", "video.resources.loop.footprint-growth", "video.resources.loop.thread-growth", "video.resources.loop.handle-growth"]
-prepare = true
-metric = "bytes"
-capabilities = ["process-metrics"]
-case_metrics = {"video.resources.churn.thread-growth" = "count", "video.resources.churn.handle-growth" = "count", "video.resources.loop.thread-growth" = "count", "video.resources.loop.handle-growth" = "count"}
-sets = ["video"]
-bounds = [{"case" = "video.resources.churn.live-growth", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.resources.churn.thread-growth", "metric" = "count", "maximum" = 0.0}, {"case" = "video.resources.churn.handle-growth", "metric" = "count", "maximum" = 0.0}, {"case" = "video.resources.churn.footprint-growth", "metric" = "bytes", "maximum" = 1048576.0}, {"case" = "video.resources.loop.live-range", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.resources.loop.live-growth", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.resources.loop.footprint-range", "metric" = "bytes", "maximum" = 1048576.0}, {"case" = "video.resources.loop.footprint-growth", "metric" = "bytes", "maximum" = 1048576.0}, {"case" = "video.resources.loop.thread-growth", "metric" = "count", "maximum" = 0.0}, {"case" = "video.resources.loop.handle-growth", "metric" = "count", "maximum" = 0.0}]
-tools = {"ffmpeg" = ["-version"]}
-
-[[targets]]
-id = "audio-codec-seek"
-runner = "cargo-example"
-package = "acacia-audio-event"
-example = "codec_seek"
-project = "crates/acacia-audio-event/Cargo.toml"
-features = ["benchmarks", "test-support", "wav", "flac"]
-cases = ["audio.codec-seek.48000.2.seek", "audio.codec-seek.48000.2.callback-gap", "audio.codec-seek.48000.2.missing-frames", "audio.codec-seek.96000.8.seek", "audio.codec-seek.96000.8.callback-gap", "audio.codec-seek.96000.8.missing-frames", "audio.codec-seek.192000.8.seek", "audio.codec-seek.192000.8.callback-gap", "audio.codec-seek.192000.8.missing-frames"]
-prepare = true
-metric = "nanoseconds"
-quiet = true
-case_metrics = {"audio.codec-seek.48000.2.missing-frames" = "count", "audio.codec-seek.96000.8.missing-frames" = "count", "audio.codec-seek.192000.8.missing-frames" = "count"}
-sets = ["audio"]
-bounds = [{"case" = "audio.codec-seek.48000.2.missing-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.codec-seek.96000.8.missing-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.codec-seek.192000.8.missing-frames", "metric" = "count", "maximum" = 0.0}]
-tools = {"ffmpeg" = ["-version"]}
-
-[[targets]]
-id = "editor-tearoff-cpu"
-runner = "cargo-instructions"
-package = "acacia-editor-app"
-bench = "tearoff"
-features = ["benchmarks"]
-prepare = true
-cases = ["editor.tearoff.create-canvas", "editor.tearoff.attach-scripts", "editor.tearoff.update", "editor.tearoff.render"]
-sets = ["editor"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "pipeline-warmup-cpu"
-runner = "cargo-instructions"
-package = "acacia-shader-aot"
-bench = "pipeline_warmup"
-features = []
-cases = ["pipeline.scene.warm.cpu", "pipeline.scene.frame.cpu", "pipeline.scene.miss-frame.cpu"]
-prepare = true
-capabilities = ["linux-instructions", "gpu"]
-sets = ["core", "gpu"]
-
-[[targets]]
-id = "pipeline-warmup-latency"
-runner = "cargo-example"
-package = "acacia-shader-aot"
-example = "pipeline_warmup_latency"
-project = "crates/acacia-shader-aot/Cargo.toml"
-features = ["gpu-timings"]
-cases = ["pipeline.scene.warm.latency", "pipeline.scene.first-frame.latency", "pipeline.scene.compile.latency", "pipeline.scene.miss-stall.latency", "pipeline.scene.frame.gpu", "pipeline.scene.miss-frame.gpu", "pipeline.scene.recovery-frame.gpu", "pipeline.scene.warm-pipelines", "pipeline.scene.misses", "pipeline.scene.hits", "pipeline.scene.native-builds", "pipeline.scene.dropped-gpu-frames"]
-prepare = true
-metric = "nanoseconds"
-quiet = true
-capabilities = ["gpu"]
-case_metrics = {"pipeline.scene.frame.gpu" = "gpu-nanoseconds", "pipeline.scene.miss-frame.gpu" = "gpu-nanoseconds", "pipeline.scene.recovery-frame.gpu" = "gpu-nanoseconds", "pipeline.scene.warm-pipelines" = "count", "pipeline.scene.misses" = "count", "pipeline.scene.hits" = "count", "pipeline.scene.native-builds" = "count", "pipeline.scene.dropped-gpu-frames" = "count"}
-sets = ["core", "gpu"]
-bounds = [{"case" = "pipeline.scene.dropped-gpu-frames", "metric" = "count", "maximum" = 0.0}]
-
-[[targets]]
-id = "subsurface-oracle"
-runner = "cargo-instructions"
-package = "acacia-shader-aot"
-bench = "subsurface_oracle"
-features = []
-cases = ["shader.subsurface.source", "shader.subsurface.reference.compact", "shader.subsurface.reference.c0", "shader.subsurface.reference.c1", "shader.subsurface.reference.c2", "shader.subsurface.oracle.c0", "shader.subsurface.oracle.c1", "shader.subsurface.oracle.c2"]
-prepare = true
-sets = ["core"]
-capabilities = ["linux-instructions"]
-[[targets]]
-id = "subsurface-counters"
-runner = "cargo-example"
-package = "acacia-shader-aot"
-example = "subsurface_counters"
-project = "crates/acacia-shader-aot/Cargo.toml"
-features = []
-cases = ["shader.subsurface.reference.vector-storage", "shader.subsurface.oracle.signal-storage"]
-prepare = true
-metric = "bytes"
-sets = ["core"]
-
-[[targets]]
-id = "managed-audio-dsp-bus"
-runner = "cargo-callgrind"
-package = "acacia-script-cs"
-bench = "audio_processors"
-features = ["dotnet", "acacia-audio"]
-cases = ["managed.audio.dsp-bus"]
-prepare = true
-bounds = [{"case" = "managed.audio.dsp-bus", "metric" = "bytes", "maximum" = 0.0}]
-sets = ["scripting-cs"]
-counter_metrics = ["bytes"]
-capabilities = ["linux-instructions"]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "managed-audio-dsp-voice"
-runner = "cargo-callgrind"
-package = "acacia-script-cs"
-bench = "audio_processors"
-features = ["dotnet", "acacia-audio"]
-cases = ["managed.audio.dsp-voice"]
-prepare = true
-bounds = [{"case" = "managed.audio.dsp-voice", "metric" = "bytes", "maximum" = 0.0}]
-sets = ["scripting-cs"]
-counter_metrics = ["bytes"]
-capabilities = ["linux-instructions"]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "managed-audio-spatializer"
-runner = "cargo-callgrind"
-package = "acacia-script-cs"
-bench = "audio_processors"
-features = ["dotnet", "acacia-audio"]
-cases = ["managed.audio.spatializer"]
-prepare = true
-bounds = [{"case" = "managed.audio.spatializer", "metric" = "bytes", "maximum" = 0.0}]
-sets = ["scripting-cs"]
-counter_metrics = ["bytes"]
-capabilities = ["linux-instructions"]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "managed-audio-realtime"
-runner = "cargo-example"
-package = "acacia-script-cs"
-example = "managed-audio"
-project = "crates/acacia-script-cs/Cargo.toml"
-features = ["dotnet", "acacia-audio"]
-cases = ["managed.audio.dsp-bus.callback", "managed.audio.dsp-voice.callback", "managed.audio.spatializer.callback"]
-prepare = true
-metric = "nanoseconds"
-quiet = true
-bounds = [{"case" = "managed.audio.dsp-bus.callback", "metric" = "bytes", "maximum" = 0}, {"case" = "managed.audio.dsp-voice.callback", "metric" = "bytes", "maximum" = 0}, {"case" = "managed.audio.spatializer.callback", "metric" = "bytes", "maximum" = 0}, {"case" = "managed.audio.dsp-bus.callback", "metric" = "count", "maximum" = 0}, {"case" = "managed.audio.dsp-voice.callback", "metric" = "count", "maximum" = 0}, {"case" = "managed.audio.spatializer.callback", "metric" = "count", "maximum" = 0}]
-sets = ["scripting-cs"]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "network-workloads"
-runner = "cargo-example"
-package = "acacia-cli"
-example = "network_workloads"
-project = "crates/acacia-cli/Cargo.toml"
-features = []
-cases = ["network.impairment.baseline", "network.impairment.latency", "network.impairment.loss", "network.impairment.constrained", "network.impairment.partition", "network.impairment.burst-loss", "network.impairment.reorder", "network.impairment.duplicate", "network.impairment.corrupt", "network.impairment.asymmetric-rate", "network.impairment.mtu-1280", "network.impairment.higher-client-count", "network.impairment.long-soak", "network.impairment.netem-delta", "network.soak.quic", "network.soak.websocket"]
-prepare = true
-metric = "nanoseconds"
-quiet = true
-capabilities = ["gpu", "linux-network-isolation"]
-sets = ["network", "gpu"]
-bounds = [{"case" = "network.impairment.baseline", "metric" = "nanoseconds", "maximum" = 15000000000.0}, {"case" = "network.impairment.latency", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.loss", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.constrained", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.partition", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.burst-loss", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.reorder", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.duplicate", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.corrupt", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.asymmetric-rate", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.mtu-1280", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.higher-client-count", "metric" = "nanoseconds", "maximum" = 30000000000.0}, {"case" = "network.impairment.long-soak", "metric" = "nanoseconds", "maximum" = 45000000000.0, "minimum" = 15000000000.0}, {"case" = "network.soak.quic", "metric" = "nanoseconds", "minimum" = 15000000000.0}, {"case" = "network.soak.websocket", "metric" = "nanoseconds", "minimum" = 15000000000.0}, {"case" = "network.impairment.netem-delta", "metric" = "nanoseconds", "minimum" = 320000000.0}]
-
-[[targets]]
-id = "ci-backends"
-runner = "ci-backends"
-metric = "nanoseconds"
-capabilities = ["ci-workers"]
-quiet = true
-sets = ["ci-infrastructure"]
-ci_cases = {"ci.backend.container.cold-worker" = {"backend" = "container", "cache" = "cold-worker"}, "ci.backend.container.shared-cache-worker" = {"backend" = "container", "cache" = "shared-cache-worker"}, "ci.backend.kubernetes.cold-worker" = {"backend" = "kubernetes", "cache" = "cold-worker"}, "ci.backend.kubernetes.shared-cache-worker" = {"backend" = "kubernetes", "cache" = "shared-cache-worker"}}
-
-[[targets]]
-id = "mobile-ios-notifications"
-runner = "cargo-example"
-package = "acacia-audio"
-example = "mobile-audio"
-project = "crates/acacia-audio/Cargo.toml"
-prepare = true
-quiet = true
-metric = "nanoseconds"
-capabilities = ["ios-simulator"]
-cases = ["audio.ios.notification-wake"]
-sets = ["audio"]
-bounds = [{"case" = "audio.ios.notification-wake", "metric" = "nanoseconds", "maximum" = 1000000000.0}]
-
-[[targets]]
-id = "mobile-android-close"
-runner = "cargo-example"
-package = "acacia-audio"
-example = "mobile-audio"
-project = "crates/acacia-audio/Cargo.toml"
-prepare = true
-quiet = true
-metric = "nanoseconds"
-capabilities = ["android-emulator"]
-cases = ["audio.android.input-close"]
-sets = ["audio"]
-bounds = [{"case" = "audio.android.input-close", "metric" = "nanoseconds", "maximum" = 1000000000.0}]
-
-[[targets]]
-id = "play-image-reuse"
-runner = "cargo-example"
-package = "acacia-project"
-example = "play_image_reuse"
-project = "crates/acacia-project/Cargo.toml"
-features = ["benchmarks"]
-prepare = true
-quiet = true
-metric = "nanoseconds"
-cases = ["build.play-image.first", "build.play-image.reuse"]
-sets = ["build"]
-
-[[targets]]
-id = "managed-network-close"
-runner = "dotnet-example"
-project = "dotnet/Acacia/Engine/LatencyBenchmarks/Acacia.Engine.LatencyBenchmarks.csproj"
-metric = "nanoseconds"
-quiet = true
-cases = ["network.managed-websocket.browser-stop", "network.managed-websocket.disconnect"]
-sets = ["network"]
-bounds = [{"case" = "network.managed-websocket.browser-stop", "metric" = "nanoseconds", "maximum" = 200000000.0}, {"case" = "network.managed-websocket.disconnect", "metric" = "nanoseconds", "maximum" = 1500000000.0, "minimum" = 125000000.0}]
-tools = { dotnet = ["--info"] }
-
-[[targets]]
-id = "editor-control-shutdown"
-runner = "cargo-example"
-package = "acacia-editor-host"
-example = "control_shutdown"
-project = "crates/acacia-editor-host/Cargo.toml"
-features = ["benchmarks"]
-capabilities = ["unix"]
-metric = "nanoseconds"
-quiet = true
-cases = ["editor.control.shutdown"]
-sets = ["editor"]
-bounds = [{"case" = "editor.control.shutdown", "metric" = "nanoseconds", "maximum" = 500000000.0}]
-
-[[targets]]
-id = "video-clip-allocations"
-runner = "cargo-example"
-package = "acacia-video"
-example = "clip-allocations"
-project = "crates/acacia-video/Cargo.toml"
-features = ["counter-benchmarks"]
-metric = "bytes"
-cases = ["video.clip.long-header", "video.clip.residency"]
-bounds = [{"case" = "video.clip.long-header.growth", "metric" = "bytes", "maximum" = 262144.0}, {"case" = "video.clip.residency.copy-overhead", "metric" = "bytes", "maximum" = 262144.0}, {"case" = "video.clip.residency.ownership-shortfall", "metric" = "bytes", "maximum" = 0.0}, {"case" = "video.clip.residency.clones", "metric" = "bytes", "maximum" = 4095.0}, {"case" = "video.clip.long-header", "metric" = "bytes", "maximum" = 2097152.0}]
-sets = ["video"]
-subcases = ["video.clip.long-header.growth", "video.clip.residency.clones", "video.clip.residency.copy-overhead", "video.clip.residency.ownership-shortfall"]
-required_outputs = [{"case" = "video.clip.long-header.short-bytes", "metric" = "bytes"}, {"case" = "video.clip.residency.baseline", "metric" = "bytes"}, {"case" = "video.clip.residency.payload-growth", "metric" = "bytes"}, {"case" = "video.clip.residency.allocation-growth", "metric" = "bytes"}]
-
-[[targets]]
-id = "audio-midi-output-soak"
-runner = "cargo-example"
-package = "acacia-audio"
-example = "midi-output-soak"
-project = "crates/acacia-audio/Cargo.toml"
-capabilities = ["audio-output-device"]
-quiet = true
-metric = "nanoseconds"
-cases = ["audio.midi-output.observation-span", "audio.midi-output.position-duration", "audio.midi-output.underrun-frames", "audio.midi-output.starvations"]
-case_metrics = {"audio.midi-output.underrun-frames" = "count", "audio.midi-output.starvations" = "count"}
-sets = ["audio"]
-bounds = [{"case" = "audio.midi-output.underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.midi-output.starvations", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.midi-output.observation-span", "metric" = "nanoseconds", "minimum" = 6000000000.0}, {"case" = "audio.midi-output.position-duration", "metric" = "nanoseconds", "minimum" = 5000000000.0}]
-
-[[targets]]
-id = "audio-editor-media-close"
-runner = "cargo-example"
-package = "acacia-audio-editor"
-example = "media_close"
-project = "crates/acacia-audio-editor/Cargo.toml"
-features = ["benchmarks"]
-prepare = true
-quiet = true
-metric = "nanoseconds"
-cases = ["audio-editor.media.midi-long-release-close", "audio-editor.media.midi-worker-drop", "audio-editor.media.input-worker-drop"]
-sets = ["audio"]
-bounds = [{"case" = "audio-editor.media.midi-long-release-close", "metric" = "nanoseconds", "maximum" = 10000000000.0}, {"case" = "audio-editor.media.midi-worker-drop", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "audio-editor.media.input-worker-drop", "metric" = "nanoseconds", "maximum" = 2000000000.0}]
-
-[[targets]]
-id = "video-decoder-shutdown"
-runner = "cargo-example"
-package = "acacia-video"
-example = "decoder-shutdown"
-project = "crates/acacia-video/Cargo.toml"
-features = ["benchmarks"]
-quiet = true
-metric = "nanoseconds"
-cases = ["video.shutdown.interruptible", "video.shutdown.detached", "video.shutdown.failure-races"]
-sets = ["video"]
-bounds = [{"case" = "video.shutdown.interruptible", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.shutdown.detached", "metric" = "nanoseconds", "maximum" = 25000000.0}, {"case" = "video.shutdown.failure-races", "metric" = "nanoseconds", "maximum" = 1000000000.0}]
-
-[[targets]]
-id = "editor-ipc-latency"
-runner = "cargo-example"
-package = "acacia-editor-play"
-example = "ipc_latency"
-project = "crates/acacia-editor-play/Cargo.toml"
-features = ["benchmarks"]
-capabilities = ["unix"]
-prepare = true
-quiet = true
-metric = "nanoseconds"
-cases = ["editor.ipc.cancel-answer", "editor.ipc.descendant-deadline", "editor.ipc.blocked-write", "editor.ipc.crashed-descendant", "editor.ipc.inspection-deadline", "editor.ipc.snapshot-deadline"]
-sets = ["editor"]
-bounds = [{"case" = "editor.ipc.cancel-answer", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.descendant-deadline", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.blocked-write", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.crashed-descendant", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.inspection-deadline", "metric" = "nanoseconds", "maximum" = 2000000000.0}, {"case" = "editor.ipc.snapshot-deadline", "metric" = "nanoseconds", "maximum" = 2000000000.0}]
-
-[[targets]]
-id = "play-child-inspection-latency"
-runner = "cargo-example"
-package = "acacia-play-child"
-example = "inspection_latency"
-project = "crates/acacia-play-child/Cargo.toml"
-features = ["benchmarks"]
-capabilities = ["unix"]
-prepare = true
-quiet = true
-metric = "nanoseconds"
-cases = ["editor.play-child.inspection-deadline"]
-sets = ["editor"]
-bounds = [{"case" = "editor.play-child.inspection-deadline", "metric" = "nanoseconds", "maximum" = 60000000000.0}]
-
-[[targets]]
-id = "audio-custom-effect-meter"
-runner = "cargo-example"
-package = "acacia-audio-device"
-example = "custom_effect_meter"
-project = "crates/acacia-audio-device/Cargo.toml"
-features = ["benchmarks", "test-support"]
-quiet = true
-metric = "nanoseconds"
-cases = ["audio.custom-effect.effect-average", "audio.custom-effect.effect-maximum", "audio.custom-effect.bypassed-average", "audio.custom-effect.bypass-shortfall", "audio.custom-effect.bypass-peak-change", "audio.custom-effect.graph-reset-peak"]
-sets = ["audio"]
-bounds = [{"case" = "audio.custom-effect.bypass-shortfall", "metric" = "nanoseconds", "maximum" = 0}, {"case" = "audio.custom-effect.bypass-peak-change", "metric" = "nanoseconds", "maximum" = 0}, {"case" = "audio.custom-effect.effect-average", "metric" = "nanoseconds", "minimum" = 2000000}, {"case" = "audio.custom-effect.effect-maximum", "metric" = "nanoseconds", "minimum" = 2000000}, {"case" = "audio.custom-effect.graph-reset-peak", "metric" = "nanoseconds", "minimum" = 2000000}]

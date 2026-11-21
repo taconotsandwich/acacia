@@ -8,7 +8,6 @@ import { createInterface } from "node:readline";
 
 type Platform = "ios" | "android";
 interface Device {
-  target: string;
   platform: Platform;
   device: string;
   bundle: string;
@@ -21,12 +20,11 @@ interface Measurement {
   metric: "nanoseconds";
   value: number;
 }
-const IOS = "mobile-ios-notifications";
-const ANDROID = "mobile-android-close";
 const MARKER = "ACACIA_BENCH ";
 const args = process.argv.slice(2);
-const target = process.env.ACACIA_BENCH_TARGET;
-assert(target === IOS || target === ANDROID, "unknown mobile benchmark target");
+const mode = args.at(-1);
+assert(mode === "ios" || mode === "android", "unknown mobile benchmark platform");
+const platform: Platform = mode;
 
 function object(value: unknown): Record<string, unknown> {
   assert(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -69,7 +67,6 @@ function simulatorRuntime(device: string): string {
 function prepare(root: string, destination: string): void {
   assert(process.env.ACACIA_BENCH_RUN === undefined, "mobile preparation is forbidden during benchmark execution");
   mkdirSync(destination, { recursive: true });
-  const platform: Platform = target === IOS ? "ios" : "android";
   const device = ownedDevice(platform);
   const bundle = "com.acacia.audio.bench.b" + randomBytes(8).toString("hex");
   let launcher: string;
@@ -106,13 +103,13 @@ function prepare(root: string, destination: string): void {
     run(launcher, ["-s", device, "install", "-r", "--no-streaming", artifact]);
     run(launcher, ["-s", device, "shell", "pm", "grant", bundle, "android.permission.RECORD_AUDIO"]);
   }
-  const metadata: Device = { target: platform === "ios" ? IOS : ANDROID, platform, device, bundle, launcher, runtime, sdk };
+  const metadata: Device = { platform, device, bundle, launcher, runtime, sdk };
   writeFileSync(join(destination, "device.json"), JSON.stringify(metadata));
   copyFileSync(join(root, "crates/acacia-audio/tests/fixtures/mobile-benchmark.ts"), join(destination, "mobile-benchmark.ts"));
 }
 function load(destination: string): Device {
   const value = object(JSON.parse(readFileSync(join(destination, "device.json"), "utf8")) as unknown);
-  assert.equal(value.target, target, "prepared mobile target changed");
+  assert.equal(value.platform, platform, "prepared mobile platform changed");
   assert(value.platform === "ios" || value.platform === "android");
   const string = (key: string): string => {
     const item = value[key];
@@ -122,7 +119,6 @@ function load(destination: string): Device {
   const bundle = string("bundle");
   assert(/^com\.acacia\.audio\.bench\.b[0-9a-f]+$/.test(bundle), "only a prepared dedicated app may be launched");
   return {
-    target: string("target"),
     platform: value.platform,
     device: string("device"),
     bundle,
@@ -227,10 +223,10 @@ async function execute(destination: string): Promise<void> {
     }
   }
 }
-if (args[0] === "prepare" && args.length === 3) {
+if (args[0] === "prepare" && args.length === 4) {
   prepare(resolve(args[1]), resolve(args[2]));
-} else if (args[0] === "run" && args.length === 2) {
+} else if (args[0] === "run" && args.length === 3) {
   await execute(resolve(args[1]));
 } else {
-  throw new Error("expected prepare ROOT DEST or run DEST");
+  throw new Error("expected prepare ROOT DEST ios|android or run DEST ios|android");
 }

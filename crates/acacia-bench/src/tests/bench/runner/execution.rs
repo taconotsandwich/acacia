@@ -14,8 +14,11 @@ fn setup() -> (tempfile::TempDir, BenchmarkTarget) {
     );
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/command-workload.py");
     fs::copy(fixture, root.join("workload.py")).unwrap();
-    let target = toml::from_str(
+    let target = crate::test_support::registry(
         r#"
+schema_version = 1
+sets = ["external-set"]
+[[targets]]
 id = "external"
 sets = ["external-set"]
 runner = "command"
@@ -26,6 +29,10 @@ metric = "count"
 cases = ["external.work"]
 "#,
     )
+    .unwrap()
+    .targets
+    .into_values()
+    .next()
     .unwrap();
     (directory, target)
 }
@@ -60,7 +67,7 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
         .bounds
         .push(super::super::super::registry::MetricBounds {
             case: "external.work".into(),
-            metric: Metric::Count,
+            metric: crate::test_support::metric("count"),
             minimum: None,
             maximum: Some(0.0),
         });
@@ -76,9 +83,146 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
             .unwrap_err()
             .contains("absolute limit")
     );
+    let run: Run = storage::read(
+        &home
+            .path()
+            .join("runs")
+            .join(format!("{}.json", options.set)),
+    )
+    .unwrap();
+    assert!(
+        super::super::super::metrics::absolute(&run.samples[0])
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn failed_workloads_publish_completed_targets_and_continue_repeats() {
+    let (root, target) = setup();
+    let home = tempfile::tempdir().unwrap();
+    let mut broken = target.clone();
+    broken.id = format!("{}-broken", target.id);
+    broken.cases = vec![format!("{}.broken", target.cases[0])].into();
+    broken.source = Some("broken.py".into());
+    broken.build = None;
+    broken.command = Some(vec!["python3".into(), "{output}/broken.py".into()]);
+    fs::write(
+        root.path().join("broken.py"),
+        "raise RuntimeError('deliberate workload failure')\n",
+    )
+    .unwrap();
+    let mut after = target.clone();
+    after.id = format!("{}-after", target.id);
+    after.cases = vec![format!("{}.after", target.cases[0])].into();
+    after.source = Some("after.py".into());
+    after.build = None;
+    after.command = Some(vec![
+        "python3".into(),
+        "{output}/after.py".into(),
+        "run".into(),
+    ]);
+    let script = fs::read_to_string(root.path().join("workload.py"))
+        .unwrap()
+        .replace(&target.cases[0], &after.cases[0]);
+    fs::write(root.path().join("after.py"), script).unwrap();
+    let selection = BenchmarkSelection {
+        targets: vec![target.clone(), broken.clone(), after.clone()],
+        ..Default::default()
+    };
+    let options =
+        BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
+    assert!(
+        run_at(root.path(), &selection, &options, home.path())
+            .unwrap_err()
+            .contains("workload failed")
+    );
+    let run: Run = storage::read(
+        &home
+            .path()
+            .join("runs")
+            .join(format!("{}.json", options.set)),
+    )
+    .unwrap();
+    for complete in [&target, &after] {
+        let sample = run
+            .samples
+            .iter()
+            .find(|sample| sample.id == complete.cases[0])
+            .unwrap();
+        assert_eq!(sample.values, [1.0, 1.0]);
+        assert!(sample.failed.is_none());
+    }
+    let failure = run
+        .samples
+        .iter()
+        .find(|sample| sample.id == broken.cases[0])
+        .unwrap();
+    assert!(
+        failure
+            .failed
+            .as_ref()
+            .unwrap()
+            .contains("deliberate workload failure")
+    );
+    assert!(failure.inconclusive.is_none());
+    for repeat in 0..options.repeat {
+        assert!(
+            home.path()
+                .join("raw")
+                .join(&run.id)
+                .join(&broken.id)
+                .join(&broken.id)
+                .join(repeat.to_string())
+                .join("candidate/stderr.txt")
+                .is_file()
+        );
+    }
+}
+
+#[test]
+fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
+    let (root, mut target) = setup();
+    let home = tempfile::tempdir().unwrap();
+    target.metric = crate::test_support::metric("nanoseconds");
+    target.cases = vec!["external.timed".into()].into();
+    target.command.as_mut().unwrap()[2] = "timed".into();
+    let script = root.path().join("workload.py");
+    let text = fs::read_to_string(&script).unwrap();
+    fs::write(&script, format!("{text}\nif sys.argv[1] == 'timed':\n    marker=Path.cwd() / 'failed-warmup'\n    if not marker.exists():\n        marker.write_text('attempted')\n        raise RuntimeError('deliberate warmup failure')\n")).unwrap();
+    let case = target.cases[0].clone();
+    let options =
+        BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
+    let selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    assert!(
+        run_at(root.path(), &selection, &options, home.path())
+            .unwrap_err()
+            .contains("workload failed")
+    );
+    let run: Run = storage::read(
+        &home
+            .path()
+            .join("runs")
+            .join(format!("{}.json", options.set)),
+    )
+    .unwrap();
+    let sample = run.samples.iter().find(|sample| sample.id == case).unwrap();
+    assert!(
+        sample
+            .failed
+            .as_ref()
+            .unwrap()
+            .contains("deliberate warmup failure")
+    );
+    assert!(sample.inconclusive.is_some());
+    assert_eq!(sample.values.len(), options.repeat);
+    assert!(sample.values.iter().all(|value| *value > 0.0));
     assert_eq!(
-        fs::read_dir(home.path().join("history")).unwrap().count(),
-        1
+        super::super::super::metrics::absolute(sample).unwrap(),
+        Some(super::super::super::metrics::Verdict::Regression)
     );
 }
 
@@ -89,7 +233,7 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
     let home = tempfile::tempdir().unwrap();
     let mut unavailable = target.clone();
     unavailable.id = "mac-only".into();
-    unavailable.cases = vec!["mac.work".into()];
+    unavailable.cases = vec!["mac.work".into()].into();
     unavailable.capabilities = vec!["macos".into()];
     let selection = BenchmarkSelection {
         targets: vec![unavailable, target],
@@ -132,12 +276,12 @@ fn timed_targets_execute_without_quiet_and_enforce_both_bounds() {
     ] {
         let (root, mut target) = setup();
         let home = tempfile::tempdir().unwrap();
-        target.metric = Metric::Nanoseconds;
-        target.cases = vec!["external.timed".into()];
+        target.metric = crate::test_support::metric("nanoseconds");
+        target.cases = vec!["external.timed".into()].into();
         target.command.as_mut().unwrap()[2] = "timed".into();
         target.bounds = vec![super::super::super::registry::MetricBounds {
             case: target.cases[0].clone(),
-            metric: Metric::Nanoseconds,
+            metric: crate::test_support::metric("nanoseconds"),
             minimum,
             maximum,
         }];
@@ -211,7 +355,9 @@ fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs(
     .unwrap();
     let workspace =
         super::super::super::runner::workspace::Workspace::new(home.path(), "private").unwrap();
-    let programs = workspace.prepare(home.path(), &run.artifact).unwrap();
+    let programs = workspace
+        .prepare(home.path(), &run.artifact, "candidate")
+        .unwrap();
     let script = programs[0].working_directory.join("workload.py");
     fs::write(&script, "mutated working input").unwrap();
     assert_eq!(
@@ -232,12 +378,12 @@ fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs(
 fn a_warmup_limit_breach_cannot_be_discarded() {
     let (root, mut target) = setup();
     let home = tempfile::tempdir().unwrap();
-    target.metric = Metric::Nanoseconds;
-    target.cases = vec!["external.timed".into()];
+    target.metric = crate::test_support::metric("nanoseconds");
+    target.cases = vec!["external.timed".into()].into();
     target.command.as_mut().unwrap()[2] = "timed-warmup-breach".into();
     target.bounds = vec![acacia_bench::registry::MetricBounds {
         case: target.cases[0].clone(),
-        metric: Metric::Nanoseconds,
+        metric: crate::test_support::metric("nanoseconds"),
         minimum: Some(1e6),
         maximum: None,
     }];

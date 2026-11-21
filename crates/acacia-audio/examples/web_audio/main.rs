@@ -3,29 +3,28 @@ mod output;
 mod shared;
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let kind = std::env::var("ACACIA_BENCH_TARGET").expect("registry target is required");
     match args.as_slice() {
-        [action, root, destination] if action == "prepare" => {
+        [action, root, destination, kind] if action == "prepare" => {
             let root = std::path::Path::new(root);
             let destination = std::path::Path::new(destination);
             match kind.as_str() {
-                "web-audio-output" => output::prepare(root, destination),
-                "web-audio-input" => input::prepare(root, destination),
-                _ => panic!("unknown browser audio target"),
+                "output" => output::prepare(root, destination),
+                "input" => input::prepare(root, destination),
+                _ => panic!("unknown browser audio workload: {kind}"),
             }
         }
-        [action, destination] if action == "run" => {
-            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../..")
-                .canonicalize()
-                .unwrap();
+        [action, destination, kind] if action == "run" => {
+            let root = std::path::PathBuf::from(
+                std::env::var_os("ACACIA_BENCH_WORKSPACE")
+                    .expect("ACACIA_BENCH_WORKSPACE is required for prepared browser audio"),
+            );
             let destination = std::path::Path::new(destination);
             match kind.as_str() {
-                "web-audio-output" => output::execute(&root, destination, true),
-                "web-audio-input" => input::execute(&root, destination, true),
-                _ => panic!("unknown browser audio target"),
+                "output" => output::execute(&root, destination, true),
+                "input" => input::execute(&root, destination, true),
+                _ => panic!("unknown browser audio workload: {kind}"),
             }
         }
-        _ => panic!("expected prepare ROOT DEST or run DEST"),
+        _ => panic!("expected prepare ROOT DEST output|input or run DEST output|input"),
     }
 }

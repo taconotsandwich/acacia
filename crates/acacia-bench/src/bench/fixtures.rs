@@ -7,7 +7,7 @@ pub(super) fn prepare(
     target: &BenchmarkTarget,
     destination: &Path,
     definitions: &BTreeMap<String, Fixture>,
-    environment: &mut BTreeMap<String, String>,
+    environment: &mut BTreeMap<String, super::storage::ProgramValue>,
 ) -> Result<(), String> {
     for name in &target.fixtures {
         let fixture = &definitions[name];
@@ -30,7 +30,7 @@ pub(super) fn prepare(
             .map_err(|error| format!("{}: fixture program {name}: {error}", target.id))?;
         environment.insert(
             fixture.environment.clone(),
-            retained.to_string_lossy().into_owned(),
+            super::storage::ProgramValue::path(retained),
         );
     }
     Ok(())

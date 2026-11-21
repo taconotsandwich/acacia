@@ -5,18 +5,18 @@ fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() 
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path();
     let time = Sample {
-        metric: Metric::Nanoseconds,
+        metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
         ..measurement()
     };
     let counter = Sample {
-        metric: Metric::Count,
+        metric: crate::test_support::metric("count"),
         values: vec![0.0; 5],
         ..measurement()
     };
     let independent = Sample {
         id: "independent.bytes".into(),
-        metric: Metric::Bytes,
+        metric: crate::test_support::metric("bytes"),
         values: vec![100.0; 5],
         ..measurement()
     };
@@ -79,12 +79,12 @@ fn inconclusive_time_does_not_hide_a_missing_counter_with_the_same_case_id() {
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path();
     let time = Sample {
-        metric: Metric::Nanoseconds,
+        metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
         ..measurement()
     };
     let bytes = Sample {
-        metric: Metric::Bytes,
+        metric: crate::test_support::metric("bytes"),
         values: vec![100.0; 5],
         ..measurement()
     };
@@ -101,6 +101,7 @@ fn inconclusive_time_does_not_hide_a_missing_counter_with_the_same_case_id() {
         home,
         vec![Sample {
             inconclusive: Some("busy host".into()),
+            failed: None,
             ..time
         }],
     );
@@ -109,4 +110,128 @@ fn inconclusive_time_does_not_hide_a_missing_counter_with_the_same_case_id() {
             .unwrap_err()
             .contains("disappeared")
     );
+}
+
+#[test]
+fn noisy_candidates_cannot_hide_failed_or_out_of_bounds_paired_references() {
+    for gate in [ComparisonGate::All, ComparisonGate::LinuxInstructions] {
+        for metric in ["nanoseconds", "bytes"] {
+            for workload_failed in [true, false] {
+                let directory = tempfile::tempdir().unwrap();
+                let home = directory.path();
+                let sample = Sample {
+                    metric: crate::test_support::metric(metric),
+                    values: vec![100.0; 5],
+                    ..measurement()
+                };
+                store_run(home, vec![sample.clone()]);
+                compare_all(
+                    home,
+                    "core",
+                    "source-inputs",
+                    "reviewed",
+                    Some("Accepted fixed work"),
+                )
+                .unwrap();
+                let reference = Sample {
+                    failed: workload_failed
+                        .then(|| "reference workload exited unsuccessfully".into()),
+                    absolute_limit: (!workload_failed).then_some(50.0),
+                    ..sample.clone()
+                };
+                let current = Sample {
+                    inconclusive: Some("busy host".into()),
+                    ..sample
+                };
+                store_paired_run(home, vec![current], vec![reference], "reviewed");
+                let path = home.join("runs/core.json");
+                let mut run: Run = read(&path).unwrap();
+                run.artifact.fingerprint.insert("os".into(), "linux".into());
+                let baseline_path = home.join("baselines/core/reviewed.json");
+                let mut baseline: Baseline = read(&baseline_path).unwrap();
+                baseline
+                    .run
+                    .artifact
+                    .fingerprint
+                    .insert("os".into(), "linux".into());
+                write(&path, &run).unwrap();
+                write(&baseline_path, &baseline).unwrap();
+                assert!(
+                    super::super::compare_run(
+                        home,
+                        "core",
+                        "source-inputs",
+                        "reviewed",
+                        None,
+                        gate
+                    )
+                    .unwrap_err()
+                    .contains("regression"),
+                    "gate={gate:?}, metric={metric}, workload_failed={workload_failed}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_missing_baseline_cannot_hide_a_failed_paired_reference() {
+    for gate in [ComparisonGate::All, ComparisonGate::LinuxInstructions] {
+        let directory = tempfile::tempdir().unwrap();
+        let home = directory.path();
+        let sample = Sample {
+            metric: crate::test_support::metric("nanoseconds"),
+            values: vec![100.0; 5],
+            ..measurement()
+        };
+        store_paired_run(
+            home,
+            vec![Sample {
+                inconclusive: Some("busy host".into()),
+                ..sample.clone()
+            }],
+            vec![Sample {
+                failed: Some("reference program failed".into()),
+                ..sample
+            }],
+            "missing",
+        );
+        assert!(
+            super::super::compare_run(home, "core", "source-inputs", "missing", None, gate)
+                .unwrap_err()
+                .contains("reference program failed")
+        );
+    }
+}
+
+#[test]
+fn accepting_conclusive_candidates_does_not_retain_a_failed_paired_reference() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = directory.path();
+    let sample = Sample {
+        metric: crate::test_support::metric("nanoseconds"),
+        values: vec![100.0; 5],
+        ..measurement()
+    };
+    store_paired_run(
+        home,
+        vec![sample.clone()],
+        vec![Sample {
+            failed: Some("old reference failed".into()),
+            ..sample.clone()
+        }],
+        "reviewed",
+    );
+    compare_all(
+        home,
+        "core",
+        "source-inputs",
+        "reviewed",
+        Some("Accept conclusive candidate work"),
+    )
+    .unwrap();
+    let baseline: Baseline = read(&home.join("baselines/core/reviewed.json")).unwrap();
+    assert_eq!(baseline.run.samples.len(), 1);
+    assert_eq!(baseline.run.samples[0].values, sample.values);
+    assert!(baseline.run.reference.is_none());
 }

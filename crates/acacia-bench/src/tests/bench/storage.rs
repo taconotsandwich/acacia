@@ -24,15 +24,23 @@ fn compare_all(
 fn measurement() -> Sample {
     Sample {
         id: "cpu.fixed-work".into(),
-        metric: Metric::Instructions,
+        metric: crate::test_support::metric("instructions"),
         values: vec![1_000.0; 5],
         absolute_limit: None,
         minimum_limit: None,
         inconclusive: None,
+        failed: None,
     }
 }
 
 fn store_run(home: &Path, samples: Vec<Sample>) {
+    let directory = home.join("artifacts/prepared-core");
+    fs::create_dir_all(&directory).unwrap();
+    write(
+        &directory.join("objects.json"),
+        &BTreeMap::<String, String>::new(),
+    )
+    .unwrap();
     let sample_targets = samples
         .iter()
         .map(|sample| (sample.id.clone(), "core".into()))
@@ -43,6 +51,7 @@ fn store_run(home: &Path, samples: Vec<Sample>) {
             id: identity(),
             artifact: Artifact {
                 id: "prepared-core".into(),
+                directory,
                 provenance: "source-inputs".into(),
                 fingerprint: BTreeMap::from([("toolchain".into(), "fixed".into())]),
                 programs: Vec::new(),
@@ -254,11 +263,14 @@ fn store_paired_run(home: &Path, samples: Vec<Sample>, reference: Vec<Sample>, n
 
 #[test]
 fn timing_uses_the_freshly_paired_reference_instead_of_historical_values() {
-    for metric in [Metric::Nanoseconds, Metric::GpuNanoseconds] {
+    for metric in [
+        crate::test_support::metric("nanoseconds"),
+        crate::test_support::metric("gpu-nanoseconds"),
+    ] {
         let directory = tempfile::tempdir().unwrap();
         let home = directory.path();
         let original = Sample {
-            metric,
+            metric: metric.clone(),
             values: vec![100.0; 5],
             ..measurement()
         };
@@ -275,12 +287,12 @@ fn timing_uses_the_freshly_paired_reference_instead_of_historical_values() {
         );
 
         let reference = Sample {
-            metric,
+            metric: metric.clone(),
             values: vec![200.0; 5],
             ..measurement()
         };
         let current = Sample {
-            metric,
+            metric: metric.clone(),
             values: vec![210.0; 5],
             ..measurement()
         };
@@ -288,7 +300,7 @@ fn timing_uses_the_freshly_paired_reference_instead_of_historical_values() {
         assert!(!compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
 
         let regressed = Sample {
-            metric,
+            metric: metric.clone(),
             values: vec![225.0; 5],
             ..measurement()
         };
@@ -302,7 +314,7 @@ fn timing_without_a_reference_for_the_requested_baseline_is_inconclusive() {
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path();
     let sample = Sample {
-        metric: Metric::Nanoseconds,
+        metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
         ..measurement()
     };
@@ -337,11 +349,15 @@ fn timing_without_a_reference_for_the_requested_baseline_is_inconclusive() {
 
 #[test]
 fn instruction_and_counter_comparisons_keep_the_stored_reference() {
-    for metric in [Metric::Instructions, Metric::Bytes, Metric::Count] {
+    for metric in [
+        crate::test_support::metric("instructions"),
+        crate::test_support::metric("bytes"),
+        crate::test_support::metric("count"),
+    ] {
         let directory = tempfile::tempdir().unwrap();
         let home = directory.path();
         let sample = Sample {
-            metric,
+            metric: metric.clone(),
             values: vec![100.0; 5],
             ..measurement()
         };
@@ -379,7 +395,7 @@ fn paired_comparisons_require_the_same_environment_fingerprint() {
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path();
     let sample = Sample {
-        metric: Metric::Nanoseconds,
+        metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
         ..measurement()
     };
@@ -443,12 +459,12 @@ fn measurements_with_shared_case_ids_are_matched_by_unit() {
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path();
     let count = Sample {
-        metric: Metric::Count,
+        metric: crate::test_support::metric("count"),
         values: vec![5.0; 5],
         ..measurement()
     };
     let bytes = Sample {
-        metric: Metric::Bytes,
+        metric: crate::test_support::metric("bytes"),
         values: vec![100.0; 5],
         ..measurement()
     };
@@ -471,7 +487,7 @@ fn a_missing_counter_cannot_silently_pass_comparison() {
     let home = directory.path().join("state");
     let extra = Sample {
         id: "cpu.fixed-work.storage".into(),
-        metric: Metric::Bytes,
+        metric: crate::test_support::metric("bytes"),
         values: vec![512.0; 5],
         ..measurement()
     };
@@ -498,7 +514,7 @@ fn missing_runtime_identity_only_disqualifies_its_own_target() {
     let home = directory.path();
     let bytes = Sample {
         id: "bytes.independent".into(),
-        metric: Metric::Bytes,
+        metric: crate::test_support::metric("bytes"),
         values: vec![100.0; 5],
         ..measurement()
     };

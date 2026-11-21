@@ -236,24 +236,38 @@ impl LinuxSession {
         isolated(&cgroup)?;
         let quota_text = read(cgroup.join("cpu.max"))?;
         let effective = std::thread::available_parallelism()
-            .map_err(|e| e.to_string())?
+            .map_err(|error| {
+                format!(
+                    "cannot verify quiet host: read effective CPU count for {}: {error}",
+                    cgroup.display()
+                )
+            })?
             .get();
         let (allocated, period) = quota(&quota_text, effective)?;
         let output = std::process::Command::new("getconf")
             .arg("CLK_TCK")
             .output()
-            .map_err(|e| format!("read CLK_TCK: {e}"))?;
+            .map_err(|error| {
+                format!("cannot verify quiet host: program getconf CLK_TCK: {error}")
+            })?;
         if !output.status.success() {
             return Err("cannot read actual CLK_TCK".into());
         }
         let clock_ticks = String::from_utf8(output.stdout)
-            .map_err(|e| e.to_string())?
+            .map_err(|error| {
+                format!("cannot verify quiet host: decode program getconf CLK_TCK output: {error}")
+            })?
             .trim()
             .parse::<u64>()
             .ok()
             .filter(|n| *n > 0)
             .ok_or("invalid CLK_TCK")?;
-        let metadata = std::fs::metadata(&cgroup).map_err(|e| e.to_string())?;
+        let metadata = std::fs::metadata(&cgroup).map_err(|error| {
+            format!(
+                "cannot verify quiet host: read cgroup metadata {}: {error}",
+                cgroup.display()
+            )
+        })?;
         let boot = read("/proc/sys/kernel/random/boot_id")?;
         let (cpu, host_cpus) = host_stat(&read("/proc/stat")?)?;
         let previous = Snapshot {
@@ -291,13 +305,23 @@ impl LinuxSession {
         use std::os::unix::fs::MetadataExt;
         let beginning = Instant::now();
         isolated(&self.cgroup)?;
-        let metadata = std::fs::metadata(&self.cgroup).map_err(|e| e.to_string())?;
+        let metadata = std::fs::metadata(&self.cgroup).map_err(|error| {
+            format!(
+                "cannot verify quiet host: read cgroup metadata {}: {error}",
+                self.cgroup.display()
+            )
+        })?;
         if read("/proc/self/cgroup")? != self.membership
             || (metadata.dev(), metadata.ino()) != self.inode
             || read("/proc/sys/kernel/random/boot_id")? != self.boot
             || read(self.cgroup.join("cpu.max"))? != self.quota
             || std::thread::available_parallelism()
-                .map_err(|e| e.to_string())?
+                .map_err(|error| {
+                    format!(
+                        "cannot verify quiet host: read effective CPU count for {}: {error}",
+                        self.cgroup.display()
+                    )
+                })?
                 .get()
                 != self.effective
         {
@@ -361,8 +385,18 @@ fn isolated(path: &std::path::Path) -> Result<(), String> {
     {
         return Err("CPU accounting cgroup does not contain this worker".into());
     }
-    for entry in std::fs::read_dir(path).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
+    for entry in std::fs::read_dir(path).map_err(|error| {
+        format!(
+            "cannot verify quiet host: list cgroup {}: {error}",
+            path.display()
+        )
+    })? {
+        let entry = entry.map_err(|error| {
+            format!(
+                "cannot verify quiet host: read entry in cgroup {}: {error}",
+                path.display()
+            )
+        })?;
         if entry.path().join("cgroup.procs").is_file() {
             return Err("CPU accounting cgroup contains other worker groups".into());
         }
@@ -436,16 +470,3 @@ fn mount_path(text: &str) -> Result<std::path::PathBuf, String> {
 #[cfg(test)]
 #[path = "../tests/bench/quiet.rs"]
 mod tests;
-
-pub(super) fn reserve(home: &std::path::Path) -> Result<acacia_file_lock::FileLock, String> {
-    std::fs::create_dir_all(home).map_err(|e| e.to_string())?;
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(home.join("quiet.lock"))
-        .map_err(|e| e.to_string())?;
-    acacia_file_lock::FileLock::try_lock(file)
-        .map_err(|e| format!("benchmark reservation unavailable: {e:?}"))
-}

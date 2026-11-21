@@ -30,3 +30,7 @@ fn main() -> ExitCode {
         Err(error) => acacia_dev_support::task_exit(Err(error)),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/support.rs"]
+mod test_support;

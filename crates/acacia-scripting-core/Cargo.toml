@@ -57,7 +57,7 @@ toml = { workspace = true, features = ["parse", "display"] }
 [[bench]]
 name = "script_command_queue"
 harness = false
-required-features = ["managed", "dimension-2d", "dimension-3d"]
+required-features = ["dimension-2d", "dimension-3d", "managed"]
 
 [lints]
 workspace = true

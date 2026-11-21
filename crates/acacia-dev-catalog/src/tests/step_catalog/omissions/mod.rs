@@ -1,6 +1,24 @@
 use super::*;
 use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_test};
 
+fn benchmark_fixture(text: &str) -> String {
+    let committed = acacia_bench::registry::BenchmarkRegistry::load(
+        &acacia_dev_support::workspace_root().unwrap(),
+    )
+    .unwrap();
+    let mut fixture = text.to_owned();
+    for (id, definition) in committed.metrics {
+        let id = serde_json::to_string(id.as_str()).unwrap();
+        let unit = serde_json::to_string(&definition.unit).unwrap();
+        let direction = serde_json::to_string(&definition.direction).unwrap();
+        fixture.push_str(&format!(
+            "\n[metrics.{id}]\nunit={unit}\ndirection={direction}\nrelative_threshold={}\n",
+            definition.relative_threshold
+        ));
+    }
+    fixture
+}
+
 #[test]
 fn global_omissions_inventory_is_complete_and_deterministic() {
     let inventory = fixture_inventory(vec![
@@ -91,11 +109,10 @@ sets = ["fixture-set"]
 runner = "cargo-example"
 metric = "nanoseconds"
 cases = ["fixture.meter"]
-project = "Cargo.toml"
 package = "fixture"
 example = "meter"
 "#;
-    let covered = benchmark_coverage(&inventory, registry).unwrap();
+    let covered = benchmark_coverage(&inventory, &benchmark_fixture(registry)).unwrap();
     assert_eq!(covered.len(), 2);
     assert!(
         covered
@@ -109,7 +126,14 @@ example = "meter"
 #[test]
 fn benchmark_coverage_rejects_unknown_packages_and_targets() {
     let inventory = fixture_inventory(vec![]);
-    for (package, bench) in [("missing", "hot"), ("fixture", "missing")] {
+    for (package, bench, expected) in [
+        ("missing", "hot", "unknown Cargo package missing"),
+        (
+            "fixture",
+            "missing",
+            "unknown Cargo target fixture:bench:missing",
+        ),
+    ] {
         let registry = format!(
             r#"schema_version = 1
 sets = ["fixture-set"]
@@ -122,10 +146,7 @@ package = "{package}"
 bench = "{bench}"
 "#
         );
-        assert!(
-            benchmark_coverage(&inventory, &registry)
-                .unwrap_err()
-                .contains("unknown Cargo")
-        );
+        let error = benchmark_coverage(&inventory, &benchmark_fixture(&registry)).unwrap_err();
+        assert!(error.contains(expected), "{error}");
     }
 }

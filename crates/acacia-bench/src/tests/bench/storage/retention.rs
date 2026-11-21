@@ -6,6 +6,7 @@ fn run(home: &Path, run: &str, artifact: &str) -> Run {
         "id": run,
         "artifact": {
             "id": artifact,
+            "directory": home.join("artifacts").join(artifact),
             "provenance": "test-source",
             "fingerprint": {},
             "programs": [{
@@ -60,36 +61,18 @@ fn retain_latest_results_live_baselines_and_current_preparations() {
             "obsolete",
         ],
     );
-    directories(
-        home,
-        "preflight",
-        &[
-            "latest-artifact",
-            "baseline-artifact",
-            "prepared-artifact",
-            "obsolete",
-        ],
-    );
     directories(home, "raw", &["latest-run", "baseline-run", "obsolete"]);
-    fs::create_dir_all(home.join("history")).unwrap();
-    for name in ["latest-run", "baseline-run", "obsolete"] {
-        fs::write(home.join("history").join(format!("{name}.json")), "{}").unwrap();
-    }
 
     prune(home).unwrap();
 
-    for category in ["artifacts", "preflight"] {
-        for name in ["latest-artifact", "baseline-artifact", "prepared-artifact"] {
-            assert!(home.join(category).join(name).is_dir());
-        }
-        assert!(!home.join(category).join("obsolete").exists());
+    for name in ["latest-artifact", "baseline-artifact", "prepared-artifact"] {
+        assert!(home.join("artifacts").join(name).is_dir());
     }
+    assert!(!home.join("artifacts/obsolete").exists());
     for name in ["latest-run", "baseline-run"] {
         assert!(home.join("raw").join(name).is_dir());
-        assert!(home.join("history").join(format!("{name}.json")).is_file());
     }
     assert!(!home.join("raw/obsolete").exists());
-    assert!(!home.join("history/obsolete.json").exists());
 }
 
 #[test]

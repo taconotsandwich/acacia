@@ -62,13 +62,13 @@ fn retain_exports() {
     std::hint::black_box(acacia_script_cs::acacia_clear_error as extern "C" fn());
 }
 
-fn execute(destination: &Path, target: &str) {
+fn execute(destination: &Path, kind: &str) {
     let (assembly, config) = prepare::paths(destination);
     retain_exports();
     let host = CoreClrHost::init(&config, ManagedHostKind::Editor)
         .expect("initialize the prepared managed processor host");
     prepare::record_runtime(destination, host.runtime(), &assembly, &config);
-    if target == "managed-audio-realtime" {
+    if kind == "realtime" {
         for kind in ["dsp-bus", "dsp-voice", "spatializer"] {
             let result = probe(kind, host.runtime(), &assembly, true, realtime);
             set_case(&format!("managed.audio.{kind}.callback"));
@@ -77,9 +77,6 @@ fn execute(destination: &Path, target: &str) {
             record_measurement("bytes", result.allocated_bytes as f64);
         }
     } else {
-        let kind = target
-            .strip_prefix("managed-audio-")
-            .expect("managed audio target prefix");
         set_case(&format!("managed.audio.{kind}"));
         let result = probe(kind, host.runtime(), &assembly, false, counted);
         record_measurement("bytes", result.allocated_bytes as f64);
@@ -88,24 +85,26 @@ fn execute(destination: &Path, target: &str) {
 
 pub(crate) fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let target = std::env::var("ACACIA_BENCH_TARGET").expect("benchmark target is required");
     match args.as_slice() {
-        [action, root, destination] if action == "prepare" => {
-            prepare::prepare(
-                Path::new(root),
-                Path::new(destination),
-                target == "managed-audio-realtime",
-            );
+        [action, root, destination, kind] if action == "prepare" => {
+            validate_kind(kind);
+            prepare::prepare(Path::new(root), Path::new(destination), kind == "realtime");
         }
-        [action, destination] if action == "run" => execute(Path::new(destination), &target),
-        [] | [_] if args.is_empty() || args[0] == "--test" => {
-            let destination = std::env::var_os("ACACIA_BENCH_FIXTURE")
-                .expect("ACACIA_BENCH_FIXTURE is required for prepared instruction runs");
-            execute(Path::new(&destination), &target);
+        [action, destination, kind] if action == "run" => {
+            validate_kind(kind);
+            execute(Path::new(destination), kind);
         }
-        [action, destination, flag] if action == "run" && flag == "--test" => {
-            execute(Path::new(destination), &target);
+        [action, destination, kind, flag] if action == "run" && flag == "--test" => {
+            validate_kind(kind);
+            execute(Path::new(destination), kind);
         }
-        _ => panic!("expected prepare ROOT DEST, run DEST or --test with ACACIA_BENCH_FIXTURE"),
+        _ => panic!("expected prepare ROOT DEST MODE or run DEST MODE [--test]"),
     }
+}
+
+fn validate_kind(kind: &str) {
+    assert!(
+        matches!(kind, "dsp-bus" | "dsp-voice" | "spatializer" | "realtime"),
+        "unknown managed audio workload: {kind}"
+    );
 }

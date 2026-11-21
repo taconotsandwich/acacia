@@ -9,6 +9,7 @@ use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
     storage::{self, Artifact, Program, Run},
 };
+#[cfg(test)]
 use acacia_bench::registry::Runner;
 use context::qualify_context;
 use std::{collections::BTreeMap, path::Path};
@@ -18,7 +19,12 @@ pub(super) fn run(
     selection: &BenchmarkSelection,
     options: &BenchOptions,
 ) -> Result<bool, String> {
-    run_at(root, selection, options, &storage::home()?)
+    run_at(
+        root,
+        selection,
+        options,
+        &storage::namespace::Namespace::open(&storage::home()?, root, "run")?.directory,
+    )
 }
 
 fn run_at(
@@ -33,15 +39,9 @@ fn run_at(
     let baseline = options
         .baseline
         .as_deref()
-        .and_then(|name| {
-            if storage::baseline_path(home, &options.set, name).is_file() {
-                Some(storage::baseline_run(home, &options.set, name))
-            } else {
-                println!("NO BASELINE YET {}: {name}", options.set);
-                None
-            }
-        })
-        .transpose()?;
+        .map(|name| storage::reference_run(home, &options.set, name))
+        .transpose()?
+        .flatten();
     if let Some(baseline) = &baseline {
         for (field, value) in &artifact.fingerprint {
             if baseline
@@ -59,13 +59,13 @@ fn run_at(
     }
     let attempt_id = storage::identity();
     let working = workspace::Workspace::new(home, &attempt_id)?;
-    let candidate_programs = working.prepare(home, &artifact)?;
+    let candidate_programs = working.prepare(home, &artifact, "candidate")?;
     let reference_programs = baseline
         .as_ref()
-        .map(|run| working.prepare(home, &run.artifact))
+        .map(|run| working.prepare(home, &run.artifact, "reference"))
         .transpose()?
         .unwrap_or_default();
-    let reservation = selection
+    let mut quiet_session = selection
         .targets
         .iter()
         .any(|target| {
@@ -74,11 +74,7 @@ fn run_at(
                 &target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
             )
         })
-        .then(|| super::quiet::reserve(home));
-    let mut quiet_session = reservation.as_ref().map(|reservation| match reservation {
-        Ok(_) => super::quiet::Session::begin(options.quiet),
-        Err(error) => Err(error.clone()),
-    });
+        .then(|| super::quiet::Session::begin(options.quiet));
     let raw = home.join("raw").join(&attempt_id);
     let mut samples = Vec::new();
     let mut references = Vec::new();
@@ -103,19 +99,17 @@ fn run_at(
                 .collect()
         };
         for case in groups {
-            let reference = reference.filter(|_| {
-                case.is_none_or(|case| {
-                    baseline.as_ref().is_some_and(|run| {
-                        run.samples.iter().any(|sample| {
-                            sample.id == case || sample.id.starts_with(&format!("{case}."))
-                        })
-                    })
-                })
-            });
             let cases = case.map_or_else(
                 || target.cases.iter().map(String::as_str).collect::<Vec<_>>(),
                 |case| vec![case],
             );
+            let reference = reference.filter(|_| {
+                baseline.as_ref().is_some_and(|run| {
+                    run.samples
+                        .iter()
+                        .any(|sample| within_cases(&sample.id, &cases))
+                })
+            });
             let timed = needs_quiet(target, &cases);
             for sample in unqualified(target, &cases, "").samples {
                 sample_targets.insert(sample.id, target.id.clone());
@@ -140,11 +134,18 @@ fn run_at(
                     continue;
                 }
                 if timed && repeat == 0 {
-                    let result = warmup(&program, reference, |executable, kind| {
-                        let mut batch =
-                            execute::collect(root, target, executable, case, &folder.join(kind))?;
-                        if kind == "warmup-candidate" {
-                            validate(target, &cases, &batch)?;
+                    warmup(&program, reference, |executable, kind| {
+                        let result: Result<(), String> = (|| {
+                            let mut batch = execute::collect(
+                                root,
+                                target,
+                                executable,
+                                case,
+                                &folder.join(kind),
+                            )?;
+                            if kind == "warmup-candidate" {
+                                validate(target, &cases, &batch)?;
+                            }
                             apply_limits(target, &mut batch.samples);
                             let mut failures = Vec::new();
                             for sample in batch.samples {
@@ -155,24 +156,28 @@ fn run_at(
                                     failures.push(sample);
                                 }
                             }
-                            merge(&mut samples, failures);
+                            if kind == "warmup-candidate" {
+                                merge(&mut samples, failures);
+                            } else {
+                                merge(&mut references, failures);
+                            }
+                            Ok(())
+                        })();
+                        if let Err(error) = result {
+                            mark_failed(
+                                target,
+                                &cases,
+                                &error,
+                                if kind == "warmup-candidate" {
+                                    &mut samples
+                                } else {
+                                    &mut references
+                                },
+                            );
+                            println!("FAILED {label} {kind}: {error}; raw: {}", folder.display());
                         }
                         Ok(())
-                    });
-                    if let Err(error) = result {
-                        let Some(reason) = failure_reason(target, &error) else {
-                            return Err(error);
-                        };
-                        mark_unqualified(
-                            target,
-                            &cases,
-                            &reason,
-                            &mut samples,
-                            reference.map(|_| &mut references),
-                        );
-                        println!("INCONCLUSIVE {label}: {reason}; raw: {}", folder.display());
-                        continue 'repeats;
-                    }
+                    })?;
                 }
                 let mut current = None;
                 let mut previous = None;
@@ -191,48 +196,56 @@ fn run_at(
                         executable,
                         case,
                         &folder.join(if candidate { "candidate" } else { "reference" }),
-                    );
+                    )
+                    .and_then(|batch| {
+                        if candidate {
+                            validate(target, &cases, &batch)?;
+                        }
+                        Ok(batch)
+                    });
                     let batch = match result {
                         Ok(batch) => batch,
                         Err(error) => {
-                            let Some(reason) = failure_reason(target, &error) else {
-                                return Err(error);
-                            };
-                            mark_unqualified(
+                            mark_failed(
                                 target,
                                 &cases,
-                                &reason,
-                                &mut samples,
-                                reference.map(|_| &mut references),
+                                &error,
+                                if candidate {
+                                    &mut samples
+                                } else {
+                                    &mut references
+                                },
                             );
-                            println!("INCONCLUSIVE {label}: {reason}; raw: {}", folder.display());
-                            continue 'repeats;
+                            println!("FAILED {label}: {error}; raw: {}", folder.display());
+                            continue;
                         }
                     };
-                    if candidate {
-                        validate(target, &cases, &batch)?;
-                    }
                     if candidate {
                         current = Some(batch);
                     } else {
                         previous = Some(batch);
                     }
                 }
-                let mut current = current.ok_or("candidate batch was not executed")?;
+                let Some(mut current) = current else {
+                    if let Some(mut previous) = previous {
+                        apply_limits(target, &mut previous.samples);
+                        merge(&mut references, previous.samples);
+                    }
+                    continue 'repeats;
+                };
                 if let Some(reason) = if timed {
                     quiet_reason(&mut quiet_session)
                 } else {
                     None
                 } {
                     for sample in &mut current.samples {
-                        if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds) {
+                        if sample.metric.time() {
                             sample.inconclusive = Some(reason.clone());
                         }
                     }
                     if let Some(previous) = &mut previous {
                         for sample in &mut previous.samples {
-                            if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds)
-                            {
+                            if sample.metric.time() {
                                 sample.inconclusive = Some(reason.clone());
                             }
                         }
@@ -255,7 +268,12 @@ fn run_at(
                             .any(|field| field.starts_with(&runtime_prefix))
                             .then_some(&artifact)
                     });
-                qualify_context(target, expected_context, &mut current, previous.as_mut())?;
+                if let Err(error) =
+                    qualify_context(target, expected_context, &mut current, previous.as_mut())
+                {
+                    mark_failed(target, &cases, &error, &mut samples);
+                    println!("FAILED {label}: {error}; raw: {}", folder.display());
+                }
                 for batch in std::iter::once(&current).chain(previous.as_ref()) {
                     for sample in &batch.samples {
                         sample_targets.insert(sample.id.clone(), target.id.clone());
@@ -271,12 +289,15 @@ fn run_at(
                                 || matches!((old.2, new.2), (Some(a), Some(b)) if a != b)
                         })
                     {
-                        return Err(format!(
+                        let error = format!(
                             "{label}: measurement identities or counts changed between repeats"
-                        ));
-                    }
-                    for (old, new) in expected.iter_mut().zip(signature) {
-                        old.2 = old.2.or(new.2);
+                        );
+                        mark_failed(target, &cases, &error, &mut samples);
+                        println!("FAILED {label}: {error}; raw: {}", folder.display());
+                    } else {
+                        for (old, new) in expected.iter_mut().zip(signature) {
+                            old.2 = old.2.or(new.2);
+                        }
                     }
                 } else {
                     expected = Some(signature);
@@ -312,14 +333,22 @@ fn run_at(
     let result = storage::publish_run(home, key, &completed)?;
     println!("RESULT {}", result.display());
     let mut failed = false;
-    for sample in &completed.samples {
+    for sample in completed
+        .samples
+        .iter()
+        .chain(completed.reference.iter().flatten())
+    {
         if super::metrics::absolute(sample)? == Some(super::metrics::Verdict::Regression) {
-            println!("LIMIT {} ({:?})", sample.id, sample.metric);
+            if let Some(error) = &sample.failed {
+                println!("FAILED {} ({:?}): {error}", sample.id, sample.metric);
+            } else {
+                println!("LIMIT {} ({:?})", sample.id, sample.metric);
+            }
             failed = true;
         }
     }
     if failed {
-        Err("benchmark absolute limit breached".into())
+        Err("benchmark workload failed or absolute limit breached".into())
     } else {
         Ok(inconclusive)
     }
@@ -333,7 +362,8 @@ fn repeat_signature(batch: &Batch) -> Vec<(String, String, Option<usize>)> {
             (
                 sample.id.clone(),
                 format!("{:?}", sample.metric),
-                sample.inconclusive.is_none().then_some(sample.values.len()),
+                (sample.inconclusive.is_none() && sample.failed.is_none())
+                    .then_some(sample.values.len()),
             )
         })
         .collect::<Vec<_>>();
@@ -361,26 +391,29 @@ fn warmup(
 }
 
 fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
-    target.runner != Runner::CiBackends
-        && (target.quiet
-            || target.bounds.iter().any(|bound| {
-                within_cases(&bound.case, cases)
-                    && matches!(bound.metric, Metric::Nanoseconds | Metric::GpuNanoseconds)
-            })
-            || cases.iter().any(|case| {
-                matches!(
-                    metric(target, case),
-                    Metric::Nanoseconds | Metric::GpuNanoseconds
-                )
-            }))
+    if target.timing_source == acacia_bench::registry::TimingSource::Workload {
+        return false;
+    }
+    target.quiet
+        || target
+            .bounds
+            .iter()
+            .any(|bound| within_cases(&bound.case, cases) && bound.metric.time())
+        || cases.iter().any(|case| metric(target, case).time())
 }
 
-fn failure_reason(target: &BenchmarkTarget, error: &str) -> Option<String> {
-    target
-        .capabilities
-        .iter()
-        .find(|capability| error.contains(&format!("ACACIA_BENCH_UNAVAILABLE:{capability}")))
-        .map(|capability| format!("UNAVAILABLE {capability}"))
+fn mark_failed(target: &BenchmarkTarget, cases: &[&str], reason: &str, samples: &mut Vec<Sample>) {
+    for sample in &mut *samples {
+        if within_cases(&sample.id, cases) {
+            sample.failed.get_or_insert_with(|| reason.into());
+        }
+    }
+    let mut failures = unqualified(target, cases, "").samples;
+    for sample in &mut failures {
+        sample.inconclusive = None;
+        sample.failed = Some(reason.into());
+    }
+    merge(samples, failures);
 }
 
 fn mark_unqualified(
@@ -407,8 +440,8 @@ fn metric(target: &BenchmarkTarget, case: &str) -> Metric {
     target
         .case_metrics
         .get(case)
-        .copied()
-        .unwrap_or(target.metric)
+        .cloned()
+        .unwrap_or_else(|| target.metric.clone())
 }
 
 fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str) -> Batch {
@@ -421,6 +454,7 @@ fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str) -> Batch 
             absolute_limit: None,
             minimum_limit: None,
             inconclusive: Some(reason.into()),
+            failed: None,
         })
         .collect();
     for bound in target
@@ -429,7 +463,7 @@ fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str) -> Batch 
         .map(|bound| {
             (
                 bound.case.as_str(),
-                bound.metric,
+                bound.metric.clone(),
                 bound.maximum,
                 bound.minimum,
             )
@@ -438,7 +472,7 @@ fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str) -> Batch 
             target
                 .required_outputs
                 .iter()
-                .map(|output| (output.case.as_str(), output.metric, None, None)),
+                .map(|output| (output.case.as_str(), output.metric.clone(), None, None)),
         )
     {
         let (case, metric, maximum, minimum) = bound;
@@ -454,6 +488,7 @@ fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str) -> Batch 
                 absolute_limit: maximum,
                 minimum_limit: minimum,
                 inconclusive: Some(reason.into()),
+                failed: None,
             });
         }
     }
@@ -532,6 +567,9 @@ fn merge(destination: &mut Vec<Sample>, source: Vec<Sample>) {
             previous.values.append(&mut sample.values);
             if sample.inconclusive.is_some() {
                 previous.inconclusive = sample.inconclusive;
+            }
+            if previous.failed.is_none() {
+                previous.failed = sample.failed;
             }
         } else {
             destination.push(sample);

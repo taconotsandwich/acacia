@@ -2,7 +2,7 @@
 pub(in crate::bench) mod cache;
 use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
-    storage::{self, Artifact, Program},
+    storage::{self, Artifact, Program, ProgramValue},
 };
 use acacia_bench::registry::Runner;
 use serde_json::Value;
@@ -13,7 +13,7 @@ pub(super) fn build(
     selection: &BenchmarkSelection,
     name: &str,
 ) -> Result<Artifact, String> {
-    let home = storage::home()?;
+    let home = storage::namespace::Namespace::open(&storage::home()?, root, "build")?.directory;
     let _reservation = storage::retention::reserve(&home)?;
     let artifact = build_at(root, selection, name, &home)?;
     storage::retention::prune(&home)?;
@@ -46,10 +46,19 @@ pub(super) fn build_at(
         .flat_map(|target| &target.samples)
         .collect::<std::collections::BTreeSet<_>>()
     {
-        super::inspect_sample(root, sample)?;
+        let owners = available
+            .targets
+            .iter()
+            .filter(|target| target.samples.contains(sample))
+            .map(|target| target.id.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        super::inspect_sample(root, sample)
+            .map_err(|error| format!("targets [{owners}] sample {sample}: {error}"))?;
         let source = acacia_project::scaffold::sample_project_path(sample)
-            .map_err(|error| error.to_string())?;
-        copy_fixture(&source, &sample_root.join(sample))?;
+            .map_err(|error| format!("sample {sample} under {}: {error}", root.display()))?;
+        copy_fixture(&source, &sample_root.join(sample))
+            .map_err(|error| format!("targets [{owners}] sample {sample}: {error}"))?;
     }
     let mut programs = Vec::new();
     for target in &selection.targets {
@@ -60,25 +69,23 @@ pub(super) fn build_at(
                 target: target.id.clone(),
                 executable: Default::default(),
                 arguments: vec![],
-                environment: BTreeMap::from([("ACACIA_BENCH_UNAVAILABLE".into(), reason.clone())]),
+                environment: BTreeMap::from([(
+                    "ACACIA_BENCH_UNAVAILABLE".into(),
+                    reason.clone().into(),
+                )]),
             });
             continue;
         }
         println!("BUILD {}", target.id);
-        if target.runner == Runner::CiBackends {
-            programs.push(Program {
-                working_directory: directory.clone(),
-                target: target.id.clone(),
-                executable: super::ci::prepare(root, &directory.join(&target.id))
-                    .map_err(|error| format!("{}: program just: {error}", target.id))?,
-                arguments: vec![],
-                environment: BTreeMap::new(),
-            });
-            continue;
-        }
         if target.runner == Runner::Command {
             let destination = directory.join(&target.id);
-            fs::create_dir_all(&destination).map_err(|error| error.to_string())?;
+            fs::create_dir_all(&destination).map_err(|error| {
+                format!(
+                    "{}: create program directory {}: {error}",
+                    target.id,
+                    destination.display()
+                )
+            })?;
             if let Some(source) = &target.source {
                 let source_path = root.join(source);
                 let filename = source_path
@@ -106,7 +113,10 @@ pub(super) fn build_at(
                     ));
                 }
             }
-            let argv = target.command.as_ref().ok_or("command missing")?;
+            let argv = target
+                .cases
+                .arguments(target.command.as_deref().ok_or("command missing")?)
+                .map_err(|error| format!("{}: {error}", target.id))?;
             let executable = expand(&argv[0]);
             let executable = if Path::new(&executable).is_absolute() {
                 Path::new(&executable).to_path_buf()
@@ -120,19 +130,10 @@ pub(super) fn build_at(
                 working_directory: destination.clone(),
                 target: target.id.clone(),
                 executable,
-                arguments: argv[1..].iter().map(|arg| expand(arg)).collect(),
-                environment: BTreeMap::new(),
-            });
-            continue;
-        }
-        if target.runner == Runner::BundleSize {
-            let prepared = super::bundle_size::prepare(root, target, &directory.join(&target.id))
-                .map_err(|error| format!("{}: program cargo: {error}", target.id))?;
-            programs.push(Program {
-                working_directory: directory.clone(),
-                target: target.id.clone(),
-                executable: prepared,
-                arguments: vec![],
+                arguments: argv[1..]
+                    .iter()
+                    .map(|arg| ProgramValue::output_template(arg, &destination))
+                    .collect(),
                 environment: BTreeMap::new(),
             });
             continue;
@@ -184,7 +185,7 @@ pub(super) fn build_at(
             if target.runner == Runner::DotnetCallgrind {
                 environment.insert(
                     "ACACIA_BENCH_CALLGRIND_LIBRARY".into(),
-                    library.to_string_lossy().into_owned(),
+                    ProgramValue::path(library),
                 );
             }
             environment.insert("DOTNET_TieredCompilation".into(), "0".into());
@@ -205,7 +206,6 @@ pub(super) fn build_at(
             continue;
         }
         let mut environment = sample_environment(target, &sample_root)?;
-        environment.insert("ACACIA_BENCH_TARGET".into(), target.id.clone());
         super::fixtures::prepare(
             root,
             target,
@@ -282,6 +282,10 @@ pub(super) fn build_at(
         let retained = directory.join(format!("{}{}", target.id, env::consts::EXE_SUFFIX));
         fs::copy(&executable, &retained)
             .map_err(|e| format!("{}: program {}: {e}", target.id, retained.display()))?;
+        let workload_args = target
+            .cases
+            .arguments(&target.args)
+            .map_err(|error| format!("{}: {error}", target.id))?;
         let mut arguments = vec![];
         if target.prepare {
             let fixture = directory.join(format!("{}-fixture", target.id));
@@ -289,7 +293,13 @@ pub(super) fn build_at(
                 .args(["prepare"])
                 .arg(root)
                 .arg(&fixture)
-                .envs(&environment)
+                .args(&workload_args)
+                .envs(
+                    environment
+                        .iter()
+                        .map(|(key, value)| Ok((key.clone(), value.render()?)))
+                        .collect::<Result<BTreeMap<_, _>, String>>()?,
+                )
                 .current_dir(root)
                 .status()
                 .map_err(|e| format!("{}: program {}: {e}", target.id, retained.display()))?;
@@ -299,14 +309,12 @@ pub(super) fn build_at(
                     target.id
                 ));
             }
-            environment.insert(
-                "ACACIA_BENCH_FIXTURE".into(),
-                fixture.to_string_lossy().into_owned(),
-            );
-            if target.runner == Runner::CargoExample {
-                arguments = vec!["run".into(), fixture.to_string_lossy().into_owned()];
+            environment.insert("ACACIA_BENCH_FIXTURE".into(), ProgramValue::path(&fixture));
+            if matches!(target.runner, Runner::CargoExample | Runner::CargoCallgrind) {
+                arguments = vec!["run".into(), ProgramValue::path(fixture)];
             }
         }
+        arguments.extend(workload_args.iter().cloned().map(ProgramValue::from));
         programs.push(Program {
             working_directory: directory.clone(),
             target: target.id.clone(),
@@ -317,10 +325,41 @@ pub(super) fn build_at(
     }
     let artifact = Artifact {
         id,
+        directory: directory.clone(),
         provenance: source,
         fingerprint,
         programs,
     };
+    for program in &artifact.programs {
+        if program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE") {
+            continue;
+        }
+        let metadata = fs::metadata(&program.executable).map_err(|error| {
+            format!(
+                "{}: inspect prepared program {}: {error}",
+                program.target,
+                program.executable.display()
+            )
+        })?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return Err(format!(
+                    "{}: prepared program {} is not executable",
+                    program.target,
+                    program.executable.display()
+                ));
+            }
+        }
+        if !metadata.is_file() {
+            return Err(format!(
+                "{}: prepared program {} is not a file",
+                program.target,
+                program.executable.display()
+            ));
+        }
+    }
     cache::store(home, &prepared_path, key, &artifact)?;
     println!(
         "PREPARED {} targets: {}",
@@ -333,35 +372,79 @@ pub(super) fn build_at(
 fn sample_environment(
     target: &BenchmarkTarget,
     sample_root: &Path,
-) -> Result<BTreeMap<String, String>, String> {
+) -> Result<BTreeMap<String, ProgramValue>, String> {
     let mut samples = BTreeMap::new();
     for id in &target.samples {
         let path = sample_root.join(id);
-        let path = fs::canonicalize(path).map_err(|e| e.to_string())?;
-        samples.insert(id, path.to_string_lossy().into_owned());
+        let path = fs::canonicalize(&path)
+            .map_err(|e| format!("{}: canonicalize sample {}: {e}", target.id, path.display()))?;
+        samples.insert(id.clone(), path);
     }
     Ok(BTreeMap::from([(
         "ACACIA_BENCH_SAMPLES".into(),
-        serde_json::to_string(&samples).map_err(|e| e.to_string())?,
+        ProgramValue::Paths { paths: samples },
     )]))
 }
 
 fn copy_fixture(source: &Path, destination: &Path) -> Result<(), String> {
     if source.is_file() {
         if let Some(parent) = destination.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            fs::create_dir_all(parent).map_err(|e| {
+                format!(
+                    "copy fixture {} to {}: {e}",
+                    source.display(),
+                    destination.display()
+                )
+            })?;
         }
-        fs::copy(source, destination).map_err(|e| e.to_string())?;
+        fs::copy(source, destination).map_err(|e| {
+            format!(
+                "copy fixture {} to {}: {e}",
+                source.display(),
+                destination.display()
+            )
+        })?;
         return Ok(());
     }
-    fs::create_dir_all(destination).map_err(|e| e.to_string())?;
-    for entry in fs::read_dir(source).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
+    fs::create_dir_all(destination).map_err(|e| {
+        format!(
+            "copy fixture {} to {}: {e}",
+            source.display(),
+            destination.display()
+        )
+    })?;
+    for entry in fs::read_dir(source).map_err(|e| {
+        format!(
+            "copy fixture {} to {}: {e}",
+            source.display(),
+            destination.display()
+        )
+    })? {
+        let entry = entry.map_err(|e| {
+            format!(
+                "copy fixture {} to {}: {e}",
+                source.display(),
+                destination.display()
+            )
+        })?;
         if entry.file_name() == "target" || entry.file_name() == ".git" {
             continue;
         }
-        if entry.file_type().map_err(|e| e.to_string())?.is_symlink() {
-            return Err("sample fixture contains a symlink".into());
+        if entry
+            .file_type()
+            .map_err(|e| {
+                format!(
+                    "copy fixture {} to {}: {e}",
+                    source.display(),
+                    destination.display()
+                )
+            })?
+            .is_symlink()
+        {
+            return Err(format!(
+                "sample fixture contains a symlink: {}",
+                entry.path().display()
+            ));
         }
         copy_fixture(&entry.path(), &destination.join(entry.file_name()))?;
     }

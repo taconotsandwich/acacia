@@ -13,9 +13,19 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
             "--exclude-standard",
         ])
         .output()
-        .map_err(|e| e.to_string())?;
+        .map_err(|error| {
+            format!(
+                "inventory source in {}: program git ls-files: {error}",
+                root.display()
+            )
+        })?;
     if !output.status.success() {
-        return Err("cannot inventory prepared source inputs".into());
+        return Err(format!(
+            "inventory source in {}: program git ls-files failed with {}: {}",
+            root.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        ));
     }
     let mut paths = output
         .stdout
@@ -29,13 +39,24 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
         .current_dir(root)
         .args(["rev-parse", "--verify", "HEAD"])
         .output()
-        .map_err(|error| format!("source revision program git: {error}"))?;
+        .map_err(|error| {
+            format!(
+                "source revision in {}: program git rev-parse: {error}",
+                root.display()
+            )
+        })?;
     if revision.status.success() {
         digest.update(&revision.stdout);
     }
     digest.update(root.as_os_str().as_encoded_bytes());
     for path in paths {
-        let name = std::str::from_utf8(path).map_err(|e| e.to_string())?;
+        let name = std::str::from_utf8(path).map_err(|error| {
+            format!(
+                "decode source path {} in {}: {error}",
+                String::from_utf8_lossy(path),
+                root.display()
+            )
+        })?;
         if name.ends_with(".md") || name.ends_with("/Cargo.lock") {
             continue;
         }
@@ -48,13 +69,16 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
                 use std::os::unix::fs::PermissionsExt;
                 digest.update(
                     fs::metadata(&file)
-                        .map_err(|error| error.to_string())?
+                        .map_err(|error| {
+                            format!("read source permissions {}: {error}", file.display())
+                        })?
                         .permissions()
                         .mode()
                         .to_le_bytes(),
                 );
             }
-            let bytes = fs::read(file).map_err(|e| e.to_string())?;
+            let bytes = fs::read(&file)
+                .map_err(|error| format!("read source input {}: {error}", file.display()))?;
             digest.update((bytes.len() as u64).to_le_bytes());
             digest.update(bytes);
         }
@@ -66,10 +90,20 @@ pub(super) fn environment(
     root: &Path,
     selection: &BenchmarkSelection,
 ) -> Result<BTreeMap<String, String>, String> {
+    let targets = selection
+        .targets
+        .iter()
+        .map(|target| target.id.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
     let mut fields = BTreeMap::from([
         ("os".into(), std::env::consts::OS.into()),
         ("arch".into(), std::env::consts::ARCH.into()),
-        ("rustc".into(), version(root, "rustc", &["-vV"])?),
+        (
+            "rustc".into(),
+            version(root, "rustc", &["-vV"])
+                .map_err(|error| format!("benchmark targets [{targets}]: {error}"))?,
+        ),
     ]);
     for file in [
         ".config/dev-tools.toml",
@@ -81,9 +115,12 @@ pub(super) fn environment(
         if path.is_file() {
             fields.insert(
                 format!("configuration.{file}"),
-                hex(&Sha256::digest(
-                    fs::read(path).map_err(|error| error.to_string())?,
-                )),
+                hex(&Sha256::digest(fs::read(&path).map_err(|error| {
+                    format!(
+                        "benchmark targets [{targets}]: read environment configuration {}: {error}",
+                        path.display()
+                    )
+                })?)),
             );
         }
     }
@@ -184,9 +221,19 @@ fn version(root: &Path, program: &str, args: &[&str]) -> Result<String, String> 
         .current_dir(root)
         .args(args)
         .output()
-        .map_err(|e| format!("{program}: {e}"))?;
+        .map_err(|error| {
+            format!(
+                "identify benchmark tool: program {program} {args:?} in {}: {error}",
+                root.display()
+            )
+        })?;
     if !output.status.success() {
-        return Err(format!("cannot identify {program}"));
+        return Err(format!(
+            "identify benchmark tool: program {program} {args:?} in {} failed with {}: {}",
+            root.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().into())
 }

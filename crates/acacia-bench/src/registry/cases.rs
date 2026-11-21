@@ -1,0 +1,132 @@
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Value;
+use std::{
+    collections::BTreeMap,
+    ops::{Deref, DerefMut},
+};
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cases {
+    ids: Vec<String>,
+    parameters: Option<BTreeMap<String, Value>>,
+}
+
+impl Cases {
+    pub fn arguments(&self, arguments: &[String]) -> Result<Vec<String>, String> {
+        if arguments
+            .iter()
+            .any(|argument| argument != "{cases}" && argument.contains("{cases}"))
+        {
+            return Err("{cases} must occupy an entire workload argument".into());
+        }
+        let used = arguments.iter().any(|argument| argument == "{cases}");
+        let encoded = match (&self.parameters, used) {
+            (Some(parameters), true) => {
+                self.validate_parameters()?;
+                Some(
+                    serde_json::to_string(parameters)
+                        .map_err(|error| format!("serialize workload case parameters: {error}"))?,
+                )
+            }
+            (Some(_), false) => {
+                return Err(
+                    "case parameter map is unused; add an exact {cases} workload argument".into(),
+                );
+            }
+            (None, true) => {
+                return Err("{cases} requires cases declared as a parameter map".into());
+            }
+            (None, false) => None,
+        };
+        Ok(arguments
+            .iter()
+            .map(|argument| {
+                if argument == "{cases}" {
+                    encoded.as_deref().unwrap_or_default().to_owned()
+                } else {
+                    argument.clone()
+                }
+            })
+            .collect())
+    }
+
+    fn validate_parameters(&self) -> Result<(), String> {
+        if let Some(parameters) = &self.parameters
+            && !parameters.keys().eq(self.ids.iter())
+        {
+            return Err("case ids differ from their parameter map".into());
+        }
+        Ok(())
+    }
+}
+
+impl From<Vec<String>> for Cases {
+    fn from(ids: Vec<String>) -> Self {
+        Self {
+            ids,
+            parameters: None,
+        }
+    }
+}
+
+impl Deref for Cases {
+    type Target = Vec<String>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.ids
+    }
+}
+
+impl DerefMut for Cases {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.ids
+    }
+}
+
+impl<'a> IntoIterator for &'a Cases {
+    type Item = &'a String;
+    type IntoIter = std::slice::Iter<'a, String>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.ids.iter()
+    }
+}
+
+impl Serialize for Cases {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        self.validate_parameters()
+            .map_err(serde::ser::Error::custom)?;
+        match &self.parameters {
+            Some(parameters) => parameters.serialize(serializer),
+            None => self.ids.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Cases {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Declaration {
+            Ids(Vec<String>),
+            Parameters(BTreeMap<String, Value>),
+        }
+        Ok(match Declaration::deserialize(deserializer)? {
+            Declaration::Ids(ids) => Self::from(ids),
+            Declaration::Parameters(parameters) => Self {
+                ids: parameters.keys().cloned().collect(),
+                parameters: Some(parameters),
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/registry/cases.rs"]
+mod tests;

@@ -64,8 +64,12 @@ pub(super) fn validate_rust_discovery(
         let manifest = package.join("Cargo.toml");
         if manifest.is_file() {
             let manifest: toml::Value =
-                toml::from_str(&fs::read_to_string(&manifest).map_err(|error| error.to_string())?)
-                    .map_err(|error| error.to_string())?;
+                toml::from_str(&fs::read_to_string(&manifest).map_err(|error| {
+                    format!("read benchmark manifest {}: {error}", manifest.display())
+                })?)
+                .map_err(|error| {
+                    format!("parse benchmark manifest {}: {error}", manifest.display())
+                })?;
             for bench in manifest
                 .get("bench")
                 .and_then(toml::Value::as_array)

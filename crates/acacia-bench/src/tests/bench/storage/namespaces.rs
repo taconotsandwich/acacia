@@ -46,6 +46,6 @@ fn new_cases_have_an_explicit_no_baseline_outcome() {
     };
     assert_eq!(
         sample_verdict(&current, &run, &previous, "main").unwrap(),
-        Verdict::Inconclusive("no baseline yet for new.case (Instructions)".into())
+        Verdict::Inconclusive("no baseline yet for new.case (instructions)".into())
     );
 }

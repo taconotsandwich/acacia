@@ -1,10 +1,13 @@
-use super::{BenchmarkTarget, Metric, Runner};
+use super::{BenchmarkTarget, Runner};
 use std::{
     collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
 };
-use syn::visit::{self, Visit};
+use syn::{
+    parse::Parser,
+    visit::{self, Visit},
+};
 
 pub(super) fn validate(
     root: &Path,
@@ -13,7 +16,9 @@ pub(super) fn validate(
     package: &Path,
 ) -> Result<(), String> {
     let mut graph = Sources::default();
-    graph.read(root, entry)?;
+    graph
+        .read(root, entry)
+        .map_err(|error| format!("{}: {error}", target.id))?;
     if entry.extension().is_some_and(|extension| extension == "rs") {
         let entry_text = fs::read_to_string(entry)
             .map_err(|error| format!("{} source {}: {error}", target.id, entry.display()))?;
@@ -40,7 +45,9 @@ pub(super) fn validate(
                     .unwrap_or("src/lib.rs"),
             );
             if library.is_file() {
-                graph.read(root, &library)?;
+                graph
+                    .read(root, &library)
+                    .map_err(|error| format!("{}: {error}", target.id))?;
             }
         }
     }
@@ -91,22 +98,33 @@ pub(super) fn validate(
         }
         _ => return Ok(()),
     }
-    if matches!(target.runner, Runner::CargoExample | Runner::CargoCallgrind)
-        && !contract.dynamic_cases
+    if matches!(
+        target.runner,
+        Runner::CargoExample | Runner::CargoCallgrind | Runner::Command
+    ) && !contract.dynamic_cases
         && !contract.cases.is_empty()
     {
-        for case in &target.cases {
+        for case in target
+            .cases
+            .iter()
+            .chain(target.bounds.iter().map(|bound| &bound.case))
+            .chain(target.required_outputs.iter().map(|output| &output.case))
+        {
             if !contract.cases.contains(case) {
                 return fail(&format!("does not declare registered case {case}"));
             }
         }
     }
-    if matches!(target.runner, Runner::CargoExample)
+    if matches!(target.runner, Runner::CargoExample | Runner::Command)
         && !contract.dynamic_metrics
         && !contract.metrics.is_empty()
     {
-        for metric in std::iter::once(target.metric).chain(target.case_metrics.values().copied()) {
-            if !contract.metrics.contains(&format!("{metric:?}")) {
+        for metric in std::iter::once(&target.metric)
+            .chain(target.case_metrics.values())
+            .chain(target.bounds.iter().map(|bound| &bound.metric))
+            .chain(target.required_outputs.iter().map(|output| &output.metric))
+        {
+            if !contract.metrics.contains(metric.as_str()) {
                 return fail(&format!("does not emit registered metric {metric:?}"));
             }
         }
@@ -134,29 +152,26 @@ impl Sources {
             && ["case", "size", "allocations", "allocated_bytes"]
                 .iter()
                 .all(|field| text.contains(field));
-        if text.contains("ACACIA_BENCH_OUTPUT")
-            && ["case", "metric", "value"]
-                .iter()
-                .all(|field| text.contains(field))
-        {
-            self.contract.measurements = true;
-            self.contract.dynamic_cases = true;
-            self.contract.dynamic_metrics = true;
-        }
         if path.extension().is_none_or(|extension| extension != "rs") {
+            self.contract.foreign_protocol(&text);
             return Ok(());
         }
         let file = syn::parse_file(&text)
             .map_err(|error| format!("parse benchmark source {}: {error}", path.display()))?;
         self.contract.visit_file(&file);
-        let parent = path.parent().ok_or("source file has no parent")?;
+        let parent = path
+            .parent()
+            .ok_or_else(|| format!("benchmark source has no parent: {}", path.display()))?;
         let base = if matches!(
             path.file_name().and_then(|name| name.to_str()),
             Some("mod.rs" | "lib.rs" | "main.rs")
         ) {
             parent.to_path_buf()
         } else {
-            parent.join(path.file_stem().ok_or("source file has no stem")?)
+            parent.join(
+                path.file_stem()
+                    .ok_or_else(|| format!("benchmark source has no stem: {}", path.display()))?,
+            )
         };
         let mut modules = Vec::new();
         modules_in(&file.items, parent, &base, &mut modules)?;
@@ -244,6 +259,110 @@ struct Contract {
     errors: Vec<String>,
 }
 
+impl Contract {
+    fn json_protocol(&mut self, node: &syn::Macro) {
+        let parse = |input: syn::parse::ParseStream<'_>| {
+            let body;
+            syn::braced!(body in input);
+            let mut fields = Vec::new();
+            while !body.is_empty() {
+                let key: syn::LitStr = body.parse()?;
+                body.parse::<syn::Token![:]>()?;
+                let value: syn::Expr = body.parse()?;
+                fields.push((key.value(), value));
+                if body.is_empty() {
+                    break;
+                }
+                body.parse::<syn::Token![,]>()?;
+            }
+            Ok::<_, syn::Error>(fields)
+        };
+        let Ok(fields) = parse.parse2(node.tokens.clone()) else {
+            return;
+        };
+        if !["case", "metric", "value"]
+            .iter()
+            .all(|key| fields.iter().any(|(name, _)| name == key))
+        {
+            return;
+        }
+        self.measurements = true;
+        let mut names = BTreeSet::new();
+        for (key, value) in fields {
+            if !names.insert(key.clone()) {
+                self.errors
+                    .push(format!("duplicate JSON measurement field {key}"));
+            }
+            if !matches!(key.as_str(), "case" | "metric") {
+                continue;
+            }
+            if let Some(value) = literal(&value) {
+                match acacia_bench::registry::validate_id(&key, &value) {
+                    Ok(()) if key == "case" => {
+                        self.cases.insert(value);
+                    }
+                    Ok(()) => {
+                        self.metrics.insert(value);
+                    }
+                    Err(error) => self.errors.push(error),
+                }
+            } else if key == "case" {
+                self.dynamic_cases = true;
+            } else {
+                self.dynamic_metrics = true;
+            }
+        }
+    }
+
+    fn foreign_protocol(&mut self, text: &str) {
+        if !(text.contains("JSON.stringify") || text.contains("json.dumps"))
+            || !["case", "metric", "value"]
+                .iter()
+                .all(|field| text.contains(field))
+            || !(text.contains("write") || text.contains("appendFileSync"))
+        {
+            return;
+        }
+        self.measurements = true;
+        let (cases, dynamic_cases) = field_values(text, "case");
+        self.cases.extend(cases);
+        self.dynamic_cases |= dynamic_cases;
+        let (metrics, dynamic_metrics) = field_values(text, "metric");
+        self.metrics.extend(metrics);
+        self.dynamic_metrics |= dynamic_metrics;
+    }
+}
+
+fn field_values(text: &str, field: &str) -> (BTreeSet<String>, bool) {
+    let mut literals = BTreeSet::new();
+    let mut dynamic = false;
+    for (offset, _) in text.match_indices(field) {
+        let previous = text[..offset].chars().next_back();
+        if previous.is_some_and(|character| character.is_alphanumeric() || character == '_') {
+            continue;
+        }
+        let mut suffix = &text[offset + field.len()..];
+        if let Some(quote @ ('\'' | '"')) = previous {
+            let Some(rest) = suffix.strip_prefix(quote) else {
+                continue;
+            };
+            suffix = rest;
+        }
+        let Some(value) = suffix.trim_start().strip_prefix(':') else {
+            continue;
+        };
+        let value = value.trim_start();
+        if let Some(quote @ ('\'' | '"')) = value.chars().next()
+            && let Some((literal, _)) = value[1..].split_once(quote)
+        {
+            literals.insert(literal.to_owned());
+        } else {
+            dynamic = true;
+        }
+    }
+    (literals, dynamic)
+}
+
 impl<'ast> Visit<'ast> for Contract {
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
         self.entry |= node.sig.ident == "main";
@@ -254,6 +373,9 @@ impl<'ast> Visit<'ast> for Contract {
             self.criterion |= name.ident == "criterion_main";
             self.entry |= name.ident == "criterion_main";
             self.instructions |= name.ident == "instruction_group";
+            if name.ident == "json" {
+                self.json_protocol(node);
+            }
         }
         if let Ok(file) = syn::parse2::<syn::File>(node.tokens.clone()) {
             let mut nested = Contract::default();
@@ -299,11 +421,9 @@ impl<'ast> Visit<'ast> for Contract {
             if name.ident == "record_measurement" {
                 self.measurements = true;
                 if let Some(metric) = node.args.first().and_then(literal) {
-                    match serde_json::from_value::<Metric>(serde_json::Value::String(
-                        metric.clone(),
-                    )) {
-                        Ok(metric) => {
-                            self.metrics.insert(format!("{metric:?}"));
+                    match acacia_bench::registry::validate_id("metric", &metric) {
+                        Ok(()) => {
+                            self.metrics.insert(metric);
                         }
                         Err(error) => self
                             .errors

@@ -3,24 +3,28 @@ use super::*;
 fn sample(metric: Metric, values: Vec<f64>) -> Sample {
     Sample {
         id: "case".into(),
-        metric,
+        metric: metric.clone(),
         values,
         absolute_limit: None,
         minimum_limit: None,
         inconclusive: None,
+        failed: None,
     }
 }
 
 #[test]
 fn instruction_and_byte_regressions_use_five_percent() {
-    for metric in [Metric::Instructions, Metric::Bytes] {
-        let baseline = sample(metric, vec![100.0; 5]);
+    for metric in [
+        crate::test_support::metric("instructions"),
+        crate::test_support::metric("bytes"),
+    ] {
+        let baseline = sample(metric.clone(), vec![100.0; 5]);
         assert_eq!(
-            compare(&baseline, &sample(metric, vec![105.0; 5])).unwrap(),
+            compare(&baseline, &sample(metric.clone(), vec![105.0; 5])).unwrap(),
             Verdict::Pass
         );
         assert_eq!(
-            compare(&baseline, &sample(metric, vec![106.0; 5])).unwrap(),
+            compare(&baseline, &sample(metric.clone(), vec![106.0; 5])).unwrap(),
             Verdict::Regression
         );
     }
@@ -28,23 +32,31 @@ fn instruction_and_byte_regressions_use_five_percent() {
 
 #[test]
 fn stable_timing_requires_confident_ten_percent_change() {
-    let baseline = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    let baseline = sample(crate::test_support::metric("nanoseconds"), vec![100.0; 5]);
     assert_eq!(
-        compare(&baseline, &sample(Metric::Nanoseconds, vec![109.0; 5])).unwrap(),
+        compare(
+            &baseline,
+            &sample(crate::test_support::metric("nanoseconds"), vec![109.0; 5])
+        )
+        .unwrap(),
         Verdict::Pass
     );
     assert_eq!(
-        compare(&baseline, &sample(Metric::Nanoseconds, vec![112.0; 5])).unwrap(),
+        compare(
+            &baseline,
+            &sample(crate::test_support::metric("nanoseconds"), vec![112.0; 5])
+        )
+        .unwrap(),
         Verdict::Regression
     );
 }
 
 #[test]
 fn noisy_timing_is_inconclusive_even_if_it_looks_faster_or_slower() {
-    let baseline = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    let baseline = sample(crate::test_support::metric("nanoseconds"), vec![100.0; 5]);
     for scale in [0.1, 10.0] {
         let current = sample(
-            Metric::Nanoseconds,
+            crate::test_support::metric("nanoseconds"),
             vec![
                 10.0 * scale,
                 200.0 * scale,
@@ -62,8 +74,8 @@ fn noisy_timing_is_inconclusive_even_if_it_looks_faster_or_slower() {
 
 #[test]
 fn environmental_noise_and_absolute_limits_cannot_pass() {
-    let baseline = sample(Metric::Nanoseconds, vec![100.0; 5]);
-    let mut current = sample(Metric::Nanoseconds, vec![100.0; 5]);
+    let baseline = sample(crate::test_support::metric("nanoseconds"), vec![100.0; 5]);
+    let mut current = sample(crate::test_support::metric("nanoseconds"), vec![100.0; 5]);
     current.absolute_limit = Some(90.0);
     assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
     current.inconclusive = Some("busy host".into());
@@ -72,43 +84,64 @@ fn environmental_noise_and_absolute_limits_cannot_pass() {
 
 #[test]
 fn rejects_wrong_units_and_invalid_samples() {
-    let baseline = sample(Metric::Instructions, vec![100.0; 5]);
-    assert!(compare(&baseline, &sample(Metric::Bytes, vec![100.0; 5])).is_err());
-    assert!(compare(&baseline, &sample(Metric::Instructions, vec![f64::NAN])).is_err());
+    let baseline = sample(crate::test_support::metric("instructions"), vec![100.0; 5]);
+    assert!(
+        compare(
+            &baseline,
+            &sample(crate::test_support::metric("bytes"), vec![100.0; 5])
+        )
+        .is_err()
+    );
+    assert!(
+        compare(
+            &baseline,
+            &sample(crate::test_support::metric("instructions"), vec![f64::NAN])
+        )
+        .is_err()
+    );
 }
 
 #[test]
 fn absolute_minimums_and_single_counter_violations_are_kept() {
-    let baseline = sample(Metric::Nanoseconds, vec![30.0; 5]);
+    let baseline = sample(crate::test_support::metric("nanoseconds"), vec![30.0; 5]);
     let current = Sample {
         minimum_limit: Some(20.0),
-        ..sample(Metric::Nanoseconds, vec![19.0; 5])
+        ..sample(crate::test_support::metric("nanoseconds"), vec![19.0; 5])
     };
     assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
-    let count = sample(Metric::Count, vec![0.0; 5]);
+    let count = sample(crate::test_support::metric("count"), vec![0.0; 5]);
     let current = Sample {
         absolute_limit: Some(0.0),
-        ..sample(Metric::Count, vec![0.0, 0.0, 1.0, 0.0, 0.0])
+        ..sample(
+            crate::test_support::metric("count"),
+            vec![0.0, 0.0, 1.0, 0.0, 0.0],
+        )
     };
     assert_eq!(compare(&count, &current).unwrap(), Verdict::Regression);
 }
 
 #[test]
 fn time_outliers_cannot_hide_behind_a_mean_below_the_absolute_limit() {
-    let baseline = sample(Metric::Nanoseconds, vec![99.0; 5]);
+    let baseline = sample(crate::test_support::metric("nanoseconds"), vec![99.0; 5]);
     let current = Sample {
         absolute_limit: Some(100.0),
-        ..sample(Metric::Nanoseconds, vec![99.0, 99.0, 99.0, 99.0, 100.01])
+        ..sample(
+            crate::test_support::metric("nanoseconds"),
+            vec![99.0, 99.0, 99.0, 99.0, 100.01],
+        )
     };
     assert_eq!(compare(&baseline, &current).unwrap(), Verdict::Regression);
 }
 
 #[test]
 fn correlated_quiet_pairs_use_the_confidence_of_their_actual_changes() {
-    let baseline = sample(Metric::Nanoseconds, vec![98.0, 99.0, 100.0, 101.0, 102.0]);
+    let baseline = sample(
+        crate::test_support::metric("nanoseconds"),
+        vec![98.0, 99.0, 100.0, 101.0, 102.0],
+    );
     for (factor, verdict) in [(1.09, Verdict::Pass), (1.11, Verdict::Regression)] {
         let current = sample(
-            Metric::Nanoseconds,
+            crate::test_support::metric("nanoseconds"),
             baseline
                 .values
                 .iter()
@@ -118,7 +151,7 @@ fn correlated_quiet_pairs_use_the_confidence_of_their_actual_changes() {
         assert_eq!(compare(&baseline, &current).unwrap(), verdict);
     }
     let current = sample(
-        Metric::Nanoseconds,
+        crate::test_support::metric("nanoseconds"),
         baseline
             .values
             .iter()
@@ -134,15 +167,29 @@ fn correlated_quiet_pairs_use_the_confidence_of_their_actual_changes() {
 
 #[test]
 fn time_comparison_requires_complete_pairs_and_handles_zero_observations() {
-    let baseline = sample(Metric::Nanoseconds, vec![0.0; 5]);
+    let baseline = sample(crate::test_support::metric("nanoseconds"), vec![0.0; 5]);
     assert_eq!(compare(&baseline, &baseline).unwrap(), Verdict::Pass);
     assert_eq!(
-        compare(&baseline, &sample(Metric::Nanoseconds, vec![1.0; 5])).unwrap(),
+        compare(
+            &baseline,
+            &sample(crate::test_support::metric("nanoseconds"), vec![1.0; 5])
+        )
+        .unwrap(),
         Verdict::Regression
     );
-    let baseline = sample(Metric::GpuNanoseconds, vec![100.0; 5]);
+    let baseline = sample(
+        crate::test_support::metric("gpu-nanoseconds"),
+        vec![100.0; 5],
+    );
     assert!(matches!(
-        compare(&baseline, &sample(Metric::GpuNanoseconds, vec![100.0; 6])).unwrap(),
+        compare(
+            &baseline,
+            &sample(
+                crate::test_support::metric("gpu-nanoseconds"),
+                vec![100.0; 6]
+            )
+        )
+        .unwrap(),
         Verdict::Inconclusive(_)
     ));
 }
@@ -150,15 +197,39 @@ fn time_comparison_requires_complete_pairs_and_handles_zero_observations() {
 #[test]
 fn one_noisy_time_observation_still_enforces_absolute_bounds() {
     for metric in [
-        Metric::Nanoseconds,
-        Metric::GpuNanoseconds,
-        Metric::Bytes,
-        Metric::Count,
-        Metric::Instructions,
+        crate::test_support::metric("nanoseconds"),
+        crate::test_support::metric("gpu-nanoseconds"),
+        crate::test_support::metric("bytes"),
+        crate::test_support::metric("count"),
+        crate::test_support::metric("instructions"),
     ] {
-        let mut current = sample(metric, vec![101.0]);
+        let mut current = sample(metric.clone(), vec![101.0]);
         current.absolute_limit = Some(100.0);
         current.inconclusive = Some("busy host".into());
         assert_eq!(absolute(&current).unwrap(), Some(Verdict::Regression));
     }
+}
+
+#[test]
+fn a_custom_metric_uses_its_declared_direction_and_threshold() {
+    use acacia_bench::registry::{Direction, MetricDefinition, MetricTable};
+    let id = Metric::from("completed-work");
+    let definitions = MetricTable::from([(
+        id.clone(),
+        MetricDefinition {
+            unit: "jobs".into(),
+            direction: Direction::Higher,
+            relative_threshold: 0.05,
+        },
+    )]);
+    let metric = id.resolve(&definitions).unwrap();
+    let before = sample(metric.clone(), vec![100.0; 5]);
+    assert_eq!(
+        compare(&before, &sample(metric.clone(), vec![96.0; 5])).unwrap(),
+        Verdict::Pass
+    );
+    assert_eq!(
+        compare(&before, &sample(metric, vec![94.0; 5])).unwrap(),
+        Verdict::Regression
+    );
 }

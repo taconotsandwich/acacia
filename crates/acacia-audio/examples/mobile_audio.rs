@@ -1,8 +1,6 @@
 use std::{fs::OpenOptions, path::Path, process::Command};
 
-fn device_lock(destination: &Path, preparing: bool) -> acacia_file_lock::FileLock {
-    let target = std::env::var("ACACIA_BENCH_TARGET").expect("mobile benchmark target is required");
-    let ios = target == "mobile-ios-notifications";
+fn device_lock(destination: &Path, preparing: bool, ios: bool) -> acacia_file_lock::FileLock {
     let device = if preparing {
         std::env::var(if ios {
             "ACACIA_BENCH_IOS_SIMULATOR"
@@ -40,20 +38,27 @@ fn device_lock(destination: &Path, preparing: bool) -> acacia_file_lock::FileLoc
 
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let (driver, destination, preparing) = match args.as_slice() {
-        [action, root, destination] if action == "prepare" => (
+    let (driver, destination, preparing, platform) = match args.as_slice() {
+        [action, root, destination, platform] if action == "prepare" => (
             Path::new(root).join("crates/acacia-audio/tests/fixtures/mobile-benchmark.ts"),
             Path::new(destination),
             true,
+            platform.as_str(),
         ),
-        [action, destination] if action == "run" => (
+        [action, destination, platform] if action == "run" => (
             Path::new(destination).join("mobile-benchmark.ts"),
             Path::new(destination),
             false,
+            platform.as_str(),
         ),
-        _ => panic!("expected prepare ROOT DEST or run DEST"),
+        _ => panic!("expected prepare ROOT DEST ios|android or run DEST ios|android"),
     };
-    let _lease = device_lock(destination, preparing);
+    let ios = match platform {
+        "ios" => true,
+        "android" => false,
+        _ => panic!("unknown mobile benchmark platform: {platform}"),
+    };
+    let _lease = device_lock(destination, preparing, ios);
     let status = Command::new("node")
         .arg(driver)
         .args(&args)

@@ -4,13 +4,35 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+benchmarks = ["dep:acacia-benchmark-support", "dep:acacia-rhi", "dep:acacia-shader", "dep:acacia-file-lock"]
+
+[[example]]
+name = "bundle-size"
+path = "examples/bundle_size/main.rs"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "ci-backends"
+path = "examples/ci_backends/main.rs"
+required-features = ["benchmarks"]
+
 [dependencies]
+serde.workspace = true
+acacia-benchmark-support = {path = "../acacia-benchmark-support", optional = true}
+acacia-file-lock = {path = "../acacia-file-lock", optional = true}
+acacia-rhi = {path = "../acacia-rhi", optional = true}
+acacia-shader = {path = "../acacia-shader", default-features = false, optional = true}
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-validation = { path = "../acacia-validation" }
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["parse"] }
+
+[dev-dependencies]
+acacia-gpu = {path = "../acacia-gpu"}
+acacia-shader = {path = "../acacia-shader", features = ["authoring"]}
 
 [lints]
 workspace = true

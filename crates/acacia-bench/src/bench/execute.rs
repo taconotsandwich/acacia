@@ -14,13 +14,13 @@ pub(super) struct Batch {
 }
 
 pub(super) fn collect(
-    root: &Path,
+    _root: &Path,
     target: &BenchmarkTarget,
     program: &Program,
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
-    collect_inner(root, target, program, case, raw).map_err(|error| {
+    collect_inner(_root, target, program, case, raw).map_err(|error| {
         format!(
             "{}: program {}: {error}",
             target.id,
@@ -30,13 +30,13 @@ pub(super) fn collect(
 }
 
 fn collect_inner(
-    root: &Path,
+    _root: &Path,
     target: &BenchmarkTarget,
     program: &Program,
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
-    fs::create_dir_all(raw).map_err(|e| e.to_string())?;
+    fs::create_dir_all(raw).map_err(|e| format!("create raw directory {}: {e}", raw.display()))?;
     if !program.executable.is_file() {
         return Err(format!(
             "{}: prepared program is missing: {}",
@@ -44,25 +44,7 @@ fn collect_inner(
             program.executable.display()
         ));
     }
-    if target.runner == Runner::CiBackends {
-        return super::ci::collect(root, &program.executable, &target.ci_cases, case, raw);
-    }
     let mut batch = Batch::default();
-    if target.runner == Runner::BundleSize {
-        for (id, value) in super::bundle_size::collect(&program.executable, &target.cases)? {
-            row(
-                &mut batch,
-                id.clone(),
-                target
-                    .case_metrics
-                    .get(&id)
-                    .copied()
-                    .unwrap_or(target.metric),
-                value as f64,
-            )?;
-        }
-        return Ok(batch);
-    }
     let counted = target.instructions();
     let mut command = if counted {
         let mut command = Command::new("valgrind");
@@ -81,10 +63,7 @@ fn collect_inner(
     } else {
         Command::new(&program.executable)
     };
-    command.args(&program.arguments);
-    command
-        .envs(&program.environment)
-        .current_dir(&program.working_directory);
+    program.configure(&mut command)?;
     let result_file = raw.join("measurements.jsonl");
     command
         .env("ACACIA_BENCH_OUTPUT", &result_file)
@@ -99,7 +78,7 @@ fn collect_inner(
             command.arg("--test");
             if target.runner != Runner::CargoCallgrind {
                 command.arg(format!(
-                    "{}$",
+                    "^(.*/)?{}$",
                     case.ok_or("CPU case missing")?.replace('.', "\\.")
                 ));
             }
@@ -111,7 +90,7 @@ fn collect_inner(
     } else if target.runner == Runner::CargoCriterion {
         command.arg("--test");
         if let Some(case) = case {
-            command.arg(format!("{}$", case.replace('.', "\\.")));
+            command.arg(format!("^(.*/)?{}$", case.replace('.', "\\.")));
         }
     }
     let output = command.output().map_err(|e| {
@@ -121,8 +100,10 @@ fn collect_inner(
             command.get_program().to_string_lossy()
         )
     })?;
-    fs::write(raw.join("stdout.txt"), &output.stdout).map_err(|e| e.to_string())?;
-    fs::write(raw.join("stderr.txt"), &output.stderr).map_err(|e| e.to_string())?;
+    fs::write(raw.join("stdout.txt"), &output.stdout)
+        .map_err(|e| format!("write {}/stdout.txt: {e}", raw.display()))?;
+    fs::write(raw.join("stderr.txt"), &output.stderr)
+        .map_err(|e| format!("write {}/stderr.txt: {e}", raw.display()))?;
     if !output.status.success() {
         return Err(format!(
             "{} failed: {}\n{}\n{}",
@@ -137,24 +118,45 @@ fn collect_inner(
         if instructions == 0 {
             return Err(format!("{}: no measured instructions", target.id));
         }
+        let case = case.ok_or("instruction case missing")?;
         row(
             &mut batch,
-            case.ok_or("instruction case missing")?.into(),
-            Metric::Instructions,
+            case.into(),
+            target
+                .case_metrics
+                .get(case)
+                .cloned()
+                .unwrap_or_else(|| target.metric.clone()),
             instructions as f64,
         )?;
         if result_file.is_file() {
             measurements(
-                &fs::read(&result_file).map_err(|e| e.to_string())?,
+                &fs::read(&result_file)
+                    .map_err(|e| format!("read {}: {e}", result_file.display()))?,
                 &mut batch,
             )?;
         }
     } else if target.runner == Runner::CargoCounter {
         counters(target, &output.stdout, &mut batch)?;
     } else {
-        let data = fs::read(&result_file)
-            .map_err(|e| format!("{} emitted no measurement records: {e}", target.id))?;
+        let data = fs::read(&result_file).map_err(|e| {
+            format!(
+                "{} emitted no measurement records at {}: {e}",
+                target.id,
+                result_file.display()
+            )
+        })?;
         measurements(&data, &mut batch)?;
+    }
+    for sample in &mut batch.samples {
+        sample.metric = sample.metric.resolve(&target.metrics)?;
+        if let Some(error) = &mut sample.failed {
+            *error = format!(
+                "{}: program {}: {error}",
+                target.id,
+                program.executable.display()
+            );
+        }
     }
     reduce_time_observations(target, &mut batch);
     Ok(batch)
@@ -162,8 +164,11 @@ fn collect_inner(
 
 fn instruction_total(directory: &Path) -> Result<u64, String> {
     let mut total = 0_u64;
-    for entry in fs::read_dir(directory).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
+    for entry in fs::read_dir(directory)
+        .map_err(|e| format!("read Callgrind directory {}: {e}", directory.display()))?
+    {
+        let entry =
+            entry.map_err(|e| format!("read Callgrind entry in {}: {e}", directory.display()))?;
         if !entry
             .file_name()
             .to_string_lossy()
@@ -171,28 +176,30 @@ fn instruction_total(directory: &Path) -> Result<u64, String> {
         {
             continue;
         }
-        let content = fs::read_to_string(entry.path()).map_err(|e| e.to_string())?;
+        let path = entry.path();
+        let content = fs::read_to_string(&path)
+            .map_err(|e| format!("read Callgrind input {}: {e}", path.display()))?;
         let events = content
             .lines()
             .find_map(|line| line.strip_prefix("events:"))
-            .ok_or("Callgrind events missing")?;
+            .ok_or_else(|| format!("Callgrind events missing in {}", path.display()))?;
         let index = events
             .split_whitespace()
             .position(|event| event == "Ir")
-            .ok_or("Callgrind Ir event missing")?;
+            .ok_or_else(|| format!("Callgrind Ir event missing in {}", path.display()))?;
         let summary = content
             .lines()
             .find_map(|line| line.strip_prefix("totals:"))
-            .ok_or("Callgrind totals missing")?;
+            .ok_or_else(|| format!("Callgrind totals missing in {}", path.display()))?;
         let value = summary
             .split_whitespace()
             .nth(index)
-            .ok_or("Callgrind Ir total missing")?
+            .ok_or_else(|| format!("Callgrind Ir total missing in {}", path.display()))?
             .parse::<u64>()
-            .map_err(|e| e.to_string())?;
+            .map_err(|error| format!("parse Callgrind Ir total in {}: {error}", path.display()))?;
         total = total
             .checked_add(value)
-            .ok_or("instruction total overflow")?;
+            .ok_or_else(|| format!("instruction total overflow reading {}", path.display()))?;
     }
     Ok(total)
 }
@@ -216,12 +223,37 @@ fn measurements(output: &[u8], batch: &mut Batch) -> Result<(), String> {
         let id = value["case"].as_str().ok_or("measurement case missing")?;
         let metric: Metric =
             serde_json::from_value(value["metric"].clone()).map_err(|e| e.to_string())?;
-        row(
-            batch,
-            id.into(),
-            metric,
-            value["value"].as_f64().ok_or("metric value missing")?,
-        )?;
+        let reason = value["inconclusive"].as_str();
+        let failed = value["failed"].as_str();
+        if let Some(number) = value["value"].as_f64() {
+            row(batch, id.into(), metric.clone(), number)?;
+        } else if reason.is_some() || failed.is_some() {
+            batch.samples.push(Sample {
+                id: id.into(),
+                metric: metric.clone(),
+                values: Vec::new(),
+                absolute_limit: None,
+                minimum_limit: None,
+                inconclusive: reason.map(str::to_owned),
+                failed: failed.map(str::to_owned),
+            });
+        } else {
+            return Err(format!(
+                "measurement {id} ({metric}) has no numeric value or absence reason"
+            ));
+        }
+        for sample in batch
+            .samples
+            .iter_mut()
+            .filter(|sample| sample.id == id && sample.metric == metric)
+        {
+            if let Some(reason) = reason {
+                sample.inconclusive = Some(reason.into());
+            }
+            if let Some(failed) = failed {
+                sample.failed = Some(failed.into());
+            }
+        }
     }
     Ok(())
 }
@@ -234,20 +266,17 @@ fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Resul
         };
         let case = value["case"].as_str().ok_or("counter operation missing")?;
         let size = value["size"].as_u64().ok_or("counter size missing")?;
-        for (field, metric) in [
-            ("allocations", Metric::Count),
-            ("allocated_bytes", Metric::Bytes),
-            ("deallocations", Metric::Count),
-            ("freed_bytes", Metric::Bytes),
-            ("pool_inline_bytes", Metric::Bytes),
+        for (field, unit) in [
+            ("allocations", "count"),
+            ("allocated_bytes", "bytes"),
+            ("deallocations", "count"),
+            ("freed_bytes", "bytes"),
+            ("pool_inline_bytes", "bytes"),
         ] {
             if let Some(value) = value[field].as_u64() {
-                row(
-                    batch,
-                    format!("{prefix}.{case}.{size}.{field}"),
-                    metric,
-                    value as f64,
-                )?;
+                let id = format!("{prefix}.{case}.{size}.{field}");
+                let metric = counter_metric(target, &id, unit)?;
+                row(batch, id, metric, value as f64)?;
             }
         }
     }
@@ -256,6 +285,40 @@ fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Resul
     } else {
         Ok(())
     }
+}
+
+fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str) -> Result<Metric, String> {
+    let declared = target
+        .bounds
+        .iter()
+        .filter(|bound| bound.case == case)
+        .map(|bound| &bound.metric)
+        .chain(
+            target
+                .required_outputs
+                .iter()
+                .filter(|output| output.case == case)
+                .map(|output| &output.metric),
+        )
+        .chain(target.case_metrics.get(case))
+        .chain(std::iter::once(&target.metric))
+        .find(|metric| metric.unit() == Some(unit));
+    if let Some(metric) = declared {
+        return Ok(metric.clone());
+    }
+    let candidates: Vec<_> = target
+        .metrics
+        .iter()
+        .filter(|(_, definition)| definition.unit == unit)
+        .collect();
+    if let [(metric, _)] = candidates.as_slice() {
+        return metric.resolve(&target.metrics);
+    }
+    Err(format!(
+        "{}: counter {case} needs one declared metric for unit {unit}; found {}",
+        target.id,
+        candidates.len()
+    ))
 }
 
 fn row(batch: &mut Batch, id: String, metric: Metric, value: f64) -> Result<(), String> {
@@ -276,6 +339,7 @@ fn row(batch: &mut Batch, id: String, metric: Metric, value: f64) -> Result<(), 
             absolute_limit: None,
             minimum_limit: None,
             inconclusive: None,
+            failed: None,
         });
     }
     Ok(())
@@ -287,9 +351,7 @@ mod tests;
 
 fn reduce_time_observations(target: &BenchmarkTarget, batch: &mut Batch) {
     for sample in &mut batch.samples {
-        if matches!(sample.metric, Metric::Nanoseconds | Metric::GpuNanoseconds)
-            && !sample.values.is_empty()
-        {
+        if sample.metric.time() && !sample.values.is_empty() {
             let bound = target
                 .bounds
                 .iter()

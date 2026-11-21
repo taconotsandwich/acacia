@@ -18,9 +18,15 @@ pub enum Runner {
     CargoExample,
     DotnetCallgrind,
     DotnetExample,
-    CiBackends,
-    BundleSize,
     Command,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum TimingSource {
+    #[default]
+    Host,
+    Workload,
 }
 
 impl Runner {
@@ -29,23 +35,6 @@ impl Runner {
             self,
             Self::CargoInstructions | Self::CargoCallgrind | Self::DotnetCallgrind
         )
-    }
-    pub fn supports(self, metric: Metric) -> bool {
-        match self {
-            Self::CargoInstructions | Self::CargoCallgrind | Self::DotnetCallgrind => {
-                metric == Metric::Instructions
-            }
-            Self::Command => true,
-            Self::CiBackends | Self::DotnetExample => metric == Metric::Nanoseconds,
-            Self::CargoCriterion => matches!(
-                metric,
-                Metric::GpuNanoseconds | Metric::Count | Metric::Bytes
-            ),
-            Self::CargoCounter | Self::BundleSize => {
-                matches!(metric, Metric::Bytes | Metric::Count)
-            }
-            _ => metric != Metric::Instructions,
-        }
     }
 }
 impl std::fmt::Display for Runner {
@@ -58,47 +47,21 @@ impl std::fmt::Display for Runner {
             Self::CargoExample => "cargo-example",
             Self::DotnetCallgrind => "dotnet-callgrind",
             Self::DotnetExample => "dotnet-example",
-            Self::CiBackends => "ci-backends",
-            Self::BundleSize => "bundle-size",
             Self::Command => "command",
         })
     }
 }
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Metric {
-    #[default]
-    Instructions,
-    Nanoseconds,
-    GpuNanoseconds,
-    Bytes,
-    Count,
-}
-
-impl Metric {
-    pub fn threshold(self) -> f64 {
-        match self {
-            Self::Instructions | Self::Bytes => 0.05,
-            Self::Count => 0.0,
-            _ => 0.10,
-        }
-    }
-    pub fn time(self) -> bool {
-        matches!(self, Self::Nanoseconds | Self::GpuNanoseconds)
-    }
-}
+mod cargo;
+mod cases;
+mod metric;
+pub use cases::Cases;
+pub use metric::{Direction, Metric, MetricDefinition, MetricTable};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Output {
     pub case: String,
     pub metric: Metric,
-}
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct CiCase {
-    pub backend: String,
-    pub cache: String,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -126,6 +89,8 @@ const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;
 #[serde(deny_unknown_fields)]
 struct RegistryFile {
     schema_version: u32,
+    #[serde(default)]
+    metrics: MetricTable,
     #[serde(default)]
     manual_experiments: Vec<ManualExperiment>,
     targets: Vec<BenchmarkTarget>,
@@ -158,8 +123,12 @@ pub struct BenchmarkTarget {
     pub source: Option<String>,
     #[serde(default)]
     pub tools: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
+    #[serde(skip)]
     pub features: Vec<String>,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(skip)]
+    pub metrics: MetricTable,
     pub project: Option<String>,
     pub filter: Option<String>,
     #[serde(default)]
@@ -167,15 +136,9 @@ pub struct BenchmarkTarget {
     #[serde(default)]
     pub capabilities: Vec<String>,
     #[serde(default)]
-    pub cases: Vec<String>,
-    #[serde(default)]
-    pub ci_cases: BTreeMap<String, CiCase>,
+    pub cases: Cases,
     #[serde(default)]
     pub required_outputs: Vec<Output>,
-    #[serde(default)]
-    pub subcases: Vec<String>,
-    #[serde(default)]
-    pub counter_metrics: Vec<Metric>,
     #[serde(default)]
     pub metric: Metric,
     #[serde(default)]
@@ -184,6 +147,8 @@ pub struct BenchmarkTarget {
     pub fixtures: Vec<String>,
     #[serde(default)]
     pub prepare: bool,
+    #[serde(default)]
+    pub timing_source: TimingSource,
     #[serde(default)]
     pub quiet: bool,
     #[serde(default)]
@@ -198,14 +163,12 @@ impl BenchmarkTarget {
                 Runner::Command
                     | Runner::CargoExample
                     | Runner::CargoCounter
-                    | Runner::BundleSize
-                    | Runner::CiBackends
                     | Runner::DotnetExample
             )
     }
     pub fn instructions(&self) -> bool {
         self.runner.instructions()
-            || self.runner == Runner::Command && self.metric == Metric::Instructions
+            || self.runner == Runner::Command && self.metric.unit() == Some("instructions")
     }
 }
 
@@ -221,6 +184,7 @@ pub struct MetricBounds {
 #[derive(Debug)]
 pub struct BenchmarkRegistry {
     pub targets: BTreeMap<String, BenchmarkTarget>,
+    pub metrics: MetricTable,
     pub manual_experiments: Vec<ManualExperiment>,
     sets: BTreeSet<String>,
     set_order: Vec<String>,
@@ -247,7 +211,8 @@ impl BenchmarkRegistry {
         let path = root.join("benchmarks.toml");
         let text = fs::read_to_string(&path)
             .map_err(|err| format!("read benchmark registry {}: {err}", path.display()))?;
-        let registry = Self::parse(&text)?;
+        let mut registry = Self::parse(&text)?;
+        cargo::hydrate(root, &mut registry.targets)?;
         Ok(registry)
     }
 
@@ -261,15 +226,43 @@ impl BenchmarkRegistry {
             ));
         }
         let mut targets = collect_unique(file.targets, |target| &target.id, "target")?;
+        for (name, definition) in &file.metrics {
+            validate_id("metric", name.as_str())?;
+            definition
+                .validate()
+                .map_err(|error| format!("metric {name}: {error}"))?;
+        }
         for target in targets.values_mut() {
-            if !target.ci_cases.is_empty() {
-                if !target.cases.is_empty() {
-                    return Err(format!(
-                        "{}: CI cases must be declared only in ci_cases",
-                        target.id
-                    ));
-                }
-                target.cases = target.ci_cases.keys().cloned().collect();
+            if target.project.is_some()
+                && matches!(
+                    target.runner,
+                    Runner::CargoCriterion
+                        | Runner::CargoInstructions
+                        | Runner::CargoCallgrind
+                        | Runner::CargoCounter
+                        | Runner::CargoExample
+                )
+            {
+                return Err(format!(
+                    "{}: Cargo project is derived from its package manifest; remove project",
+                    target.id
+                ));
+            }
+            target.metrics = file.metrics.clone();
+            let resolve = |metric: &Metric| {
+                metric
+                    .resolve(&file.metrics)
+                    .map_err(|error| format!("{}: {error}", target.id))
+            };
+            target.metric = resolve(&target.metric)?;
+            for metric in target.case_metrics.values_mut() {
+                *metric = resolve(metric)?;
+            }
+            for bound in &mut target.bounds {
+                bound.metric = resolve(&bound.metric)?;
+            }
+            for output in &mut target.required_outputs {
+                output.metric = resolve(&output.metric)?;
             }
         }
         let mut sets = file.sets.iter().cloned().collect::<BTreeSet<_>>();
@@ -283,6 +276,7 @@ impl BenchmarkRegistry {
         let set_order = sets.iter().cloned().collect();
         let registry = Self {
             targets,
+            metrics: file.metrics,
             manual_experiments: file.manual_experiments,
             sets,
             set_order,

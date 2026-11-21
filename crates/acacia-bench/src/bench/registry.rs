@@ -6,15 +6,14 @@ use std::{
 };
 
 mod managed_discovery;
-mod required_features;
 mod rust_discovery;
 #[path = "registry/source.rs"]
 mod source;
 
 use managed_discovery::{ManagedTargetContract, validate_managed_discovery};
-use required_features::validate_required_features;
 use rust_discovery::{validate_rust_discovery, validate_rust_source};
 
+#[cfg(test)]
 use super::metrics::Metric;
 pub(super) use acacia_bench::registry::{
     BenchmarkRegistry, BenchmarkSelection, BenchmarkTarget, ManualExperiment,
@@ -26,8 +25,11 @@ pub(super) fn load(root: &Path) -> Result<BenchmarkRegistry, String> {
     Ok(registry)
 }
 pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Result<(), String> {
-    for sample in registry.targets.values().flat_map(|target| &target.samples) {
-        acacia_project::scaffold::sample_project_path(sample).map_err(|error| error.to_string())?;
+    for target in registry.targets.values() {
+        for sample in &target.samples {
+            acacia_project::scaffold::sample_project_path(sample)
+                .map_err(|error| format!("{}: sample {sample}: {error}", target.id))?;
+        }
     }
     let mut registered_rust = BTreeSet::new();
     let mut managed_contracts = Vec::new();
@@ -40,16 +42,33 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
             | Runner::CargoCounter => {
                 let package = target.package.as_deref().expect("validated package");
                 let bench = target.bench.as_deref().expect("validated bench");
-                let crate_root = root.join("crates").join(package);
+                let manifest = root.join(
+                    target
+                        .project
+                        .as_deref()
+                        .ok_or_else(|| format!("{}: Cargo manifest missing", target.id))?,
+                );
+                let crate_root = manifest
+                    .parent()
+                    .ok_or_else(|| {
+                        format!(
+                            "{}: Cargo manifest {} has no parent",
+                            target.id,
+                            manifest.display()
+                        )
+                    })?
+                    .to_path_buf();
                 let manifest_path = crate_root.join("Cargo.toml");
                 let manifest = fs::read_to_string(&manifest_path).map_err(|err| {
                     format!(
-                        "read benchmark package manifest {}: {err}",
+                        "{}: read benchmark package manifest {}: {err}",
+                        target.id,
                         manifest_path.display()
                     )
                 })?;
-                let parsed: toml::Value = toml::from_str(&manifest)
-                    .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
+                let parsed: toml::Value = toml::from_str(&manifest).map_err(|err| {
+                    format!("{}: parse {}: {err}", target.id, manifest_path.display())
+                })?;
                 if parsed
                     .get("package")
                     .and_then(|value| value.get("name"))
@@ -70,14 +89,6 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                         manifest_path.display()
                     ));
                 }
-                validate_required_features(
-                    &target.id,
-                    &manifest_path,
-                    &manifest,
-                    "bench",
-                    bench,
-                    &target.features,
-                )?;
                 let entry = parsed
                     .get("bench")
                     .and_then(toml::Value::as_array)
@@ -103,7 +114,8 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                     target.runner,
                     Runner::CargoCriterion | Runner::CargoInstructions
                 ) {
-                    validate_rust_source(&source_path, &target.cases, &target.samples)?;
+                    validate_rust_source(&source_path, &target.cases, &target.samples)
+                        .map_err(|error| format!("{}: {error}", target.id))?;
                 }
                 if matches!(target.runner, Runner::CargoCallgrind | Runner::CargoCounter) {
                     source::validate(root, target, &source_path, &crate_root)?;
@@ -117,8 +129,20 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                         .as_deref()
                         .expect("validated example manifest"),
                 );
-                let text = fs::read_to_string(&project).map_err(|e| e.to_string())?;
-                let manifest: toml::Value = toml::from_str(&text).map_err(|e| e.to_string())?;
+                let text = fs::read_to_string(&project).map_err(|error| {
+                    format!(
+                        "{}: read example manifest {}: {error}",
+                        target.id,
+                        project.display()
+                    )
+                })?;
+                let manifest: toml::Value = toml::from_str(&text).map_err(|error| {
+                    format!(
+                        "{}: parse example manifest {}: {error}",
+                        target.id,
+                        project.display()
+                    )
+                })?;
                 let example = target.example.as_deref().expect("validated example");
                 if manifest
                     .get("package")
@@ -145,7 +169,13 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                             project.display()
                         )
                     })?;
-                let crate_root = project.parent().ok_or("example manifest has no parent")?;
+                let crate_root = project.parent().ok_or_else(|| {
+                    format!(
+                        "{}: example manifest has no parent: {}",
+                        target.id,
+                        project.display()
+                    )
+                })?;
                 let source_path = crate_root.join(
                     entry
                         .get("path")
@@ -160,26 +190,34 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                         source_path.display()
                     ));
                 }
-                validate_required_features(
-                    &target.id,
-                    &project,
-                    &text,
-                    "example",
-                    example,
-                    &target.features,
-                )?;
                 source::validate(root, target, &source_path, crate_root)?;
             }
             Runner::DotnetExample => {
                 let project = root.join(target.project.as_deref().expect("validated project"));
                 if !project.is_file() {
                     return Err(format!(
-                        "managed latency project missing: {}",
+                        "{}: managed latency project missing: {}",
+                        target.id,
                         project.display()
                     ));
                 }
-                let program = project.parent().expect("project parent").join("Program.cs");
-                let text = fs::read_to_string(&program).map_err(|error| error.to_string())?;
+                let program = project
+                    .parent()
+                    .ok_or_else(|| {
+                        format!(
+                            "{}: managed project has no parent: {}",
+                            target.id,
+                            project.display()
+                        )
+                    })?
+                    .join("Program.cs");
+                let text = fs::read_to_string(&program).map_err(|error| {
+                    format!(
+                        "{}: read managed benchmark program {}: {error}",
+                        target.id,
+                        program.display()
+                    )
+                })?;
                 let cases = text
                     .lines()
                     .filter_map(|line| {
@@ -191,8 +229,9 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                     .collect::<BTreeSet<_>>();
                 if cases != target.cases.iter().cloned().collect() {
                     return Err(format!(
-                        "{}: managed latency cases do not match its program",
-                        target.id
+                        "{}: managed latency cases do not match program {}",
+                        target.id,
+                        program.display()
                     ));
                 }
             }
@@ -201,7 +240,8 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                 let project_path = root.join(project);
                 if !project_path.is_file() {
                     return Err(format!(
-                        "benchmark project does not exist: {}",
+                        "{}: benchmark project does not exist: {}",
+                        target.id,
                         project_path.display()
                     ));
                 }
@@ -234,14 +274,23 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                 );
                 source::validate(root, target, &path, root)?;
             }
-            Runner::CiBackends | Runner::BundleSize => {}
         }
     }
     for experiment in &registry.manual_experiments {
         registered_rust.insert(validate_manual_experiment(root, experiment)?);
     }
-    validate_rust_discovery(root, &registered_rust)?;
-    validate_managed_discovery(root, &managed_projects, &managed_contracts)
+    validate_rust_discovery(root, &registered_rust).map_err(|error| {
+        format!(
+            "benchmark Rust source discovery in {}: {error}",
+            root.display()
+        )
+    })?;
+    validate_managed_discovery(root, &managed_projects, &managed_contracts).map_err(|error| {
+        format!(
+            "benchmark managed source discovery in {}: {error}",
+            root.display()
+        )
+    })
 }
 fn validate_manual_experiment(
     root: &Path,
@@ -251,13 +300,17 @@ fn validate_manual_experiment(
     let manifest_path = crate_root.join("Cargo.toml");
     let source = fs::read_to_string(&manifest_path).map_err(|err| {
         format!(
-            "read manual benchmark manifest {}: {err}",
+            "manual benchmark {}:{}: read manifest {}: {err}",
+            experiment.package,
+            experiment.bench,
             manifest_path.display()
         )
     })?;
     let manifest: toml::Value = toml::from_str(&source).map_err(|err| {
         format!(
-            "parse manual benchmark manifest {}: {err}",
+            "manual benchmark {}:{}: parse manifest {}: {err}",
+            experiment.package,
+            experiment.bench,
             manifest_path.display()
         )
     })?;

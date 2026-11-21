@@ -8,6 +8,7 @@ fn artifact(home: &Path, id: &str) -> Artifact {
     fs::write(directory.join("fixture/input"), b"prepared bytes").unwrap();
     Artifact {
         id: id.into(),
+        directory: directory.clone(),
         provenance: "source".into(),
         fingerprint: BTreeMap::new(),
         programs: vec![Program {

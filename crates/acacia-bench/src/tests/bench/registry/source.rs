@@ -1,18 +1,22 @@
 use super::*;
 
 fn target(runner: Runner) -> BenchmarkTarget {
-    let mut target: BenchmarkTarget = toml::from_str(
+    let mut registry = crate::test_support::registry(
         r#"
+schema_version = 1
+sets = ["fixture-set"]
+[[targets]]
 id = "fixture-target"
 sets = ["fixture-set"]
 runner = "command"
 metric = "nanoseconds"
 cases = ["fixture.case"]
-command = ["python3", "{root}/workload.py"]
+command = ["python3", "{output}/workload.py"]
 source = "workload.py"
 "#,
     )
     .unwrap();
+    let mut target = registry.targets.pop_first().unwrap().1;
     target.runner = runner;
     target
 }
@@ -130,7 +134,112 @@ fn static_cases_and_metrics_must_match_the_workload() {
     )
     .unwrap_err();
     assert!(
-        error.contains("does not emit registered metric Nanoseconds"),
+        error.contains("does not emit registered metric nanoseconds"),
+        "{error}"
+    );
+}
+
+#[test]
+fn an_output_environment_marker_does_not_bypass_rust_source_checks() {
+    let marker = r#"let _protocol = ("ACACIA_BENCH_OUTPUT", "case", "metric", "value");"#;
+    let source = EXAMPLE
+        .replace("fixture.case", "fixture.other")
+        .replace("fn main() {", &format!("fn main() {{ {marker}"));
+    let error = check(Runner::CargoExample, &source).unwrap_err();
+    assert!(error.contains("registered case fixture.case"), "{error}");
+
+    let source = EXAMPLE
+        .replace("nanoseconds", "bytes")
+        .replace("fn main() {", &format!("fn main() {{ {marker}"));
+    let error = check(Runner::CargoExample, &source).unwrap_err();
+    assert!(error.contains("registered metric nanoseconds"), "{error}");
+}
+
+#[test]
+fn rust_json_measurement_objects_are_cross_checked_without_a_support_wrapper() {
+    let source = r#"
+fn main() {
+    let record = serde_json::json!({
+        "case": "fixture.case", "metric": "nanoseconds", "value": 1.0
+    });
+    println!("{record}");
+}
+"#;
+    check(Runner::CargoExample, source).unwrap();
+    for (changed, expected) in [
+        (
+            source.replace("fixture.case", "fixture.other"),
+            "registered case fixture.case",
+        ),
+        (
+            source.replace("nanoseconds", "bytes"),
+            "registered metric nanoseconds",
+        ),
+    ] {
+        let error = check(Runner::CargoExample, &changed).unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn rust_json_measurement_objects_can_have_dynamic_case_and_metric_expressions() {
+    let source = r#"
+fn main() {
+    let case = "fixture.case";
+    let metric = "nanoseconds";
+    let record = json!({"case": case, "metric": metric, "value": 1.0});
+    println!("{record}");
+}
+"#;
+    check(Runner::CargoExample, source).unwrap();
+}
+
+#[test]
+fn nested_json_fields_are_not_a_measurement_object() {
+    let source = r#"
+fn main() {
+    let record = serde_json::json!({"nested": {
+        "case": "fixture.case", "metric": "nanoseconds", "value": 1.0
+    }});
+    println!("{record}");
+}
+"#;
+    let error = check(Runner::CargoExample, source).unwrap_err();
+    assert!(error.contains("measurement protocol"), "{error}");
+}
+
+#[test]
+fn static_command_outputs_are_checked_against_registered_cases_and_metrics() {
+    for (source, expected) in [
+        (
+            COMMAND.replace("fixture.case", "fixture.other"),
+            "registered case fixture.case",
+        ),
+        (
+            COMMAND.replace("nanoseconds", "bytes"),
+            "registered metric nanoseconds",
+        ),
+    ] {
+        let error = check(Runner::Command, &source).unwrap_err();
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn a_bound_on_an_unknown_static_subcase_is_rejected() {
+    let directory = tempfile::tempdir().unwrap();
+    let entry = directory.path().join("main.rs");
+    fs::write(&entry, EXAMPLE).unwrap();
+    let mut target = target(Runner::CargoExample);
+    target.bounds.push(acacia_bench::registry::MetricBounds {
+        case: "fixture.case.unknown".into(),
+        metric: target.metric.clone(),
+        minimum: None,
+        maximum: Some(1.0),
+    });
+    let error = validate(directory.path(), &target, &entry, directory.path()).unwrap_err();
+    assert!(
+        error.contains("registered case fixture.case.unknown"),
         "{error}"
     );
 }

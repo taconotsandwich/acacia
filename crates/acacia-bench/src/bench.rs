@@ -1,10 +1,6 @@
 #[path = "bench/capabilities.rs"]
 mod capabilities;
 use std::{env, path::Path, process::Command};
-#[path = "bench/bundle_size.rs"]
-mod bundle_size;
-#[path = "bench/ci.rs"]
-mod ci;
 #[path = "bench/command_status.rs"]
 pub(super) mod command_status;
 #[path = "bench/execute.rs"]
@@ -87,7 +83,8 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
                 .as_deref()
                 .ok_or("compare requires --baseline NAME")?;
             return storage::compare_run(
-                &storage::home()?,
+                &storage::namespace::Namespace::open(&storage::home()?, &root, "compare")?
+                    .directory,
                 &options.set,
                 &provenance::source(&root)?,
                 name,
@@ -107,7 +104,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
 fn print_help() {
     println!("just bench list|check|build|run|compare [SET|TARGET]");
     println!("  build prepares every binary and fixture before a run can start");
-    println!("  run [--repeat 5] [--quiet]");
+    println!("  run [--repeat 5] [--quiet] [--baseline NAME]");
     println!("  Available timed targets always execute; absolute bounds apply on every host.");
     println!("  --quiet qualifies relative timing comparisons only.");
     println!("  Baselines retain conclusive samples and reasons for absent measurements.");
@@ -126,7 +123,7 @@ fn inspect_sample(root: &Path, sample: &str) -> Result<(), String> {
         .current_dir(root)
         .args(["run", "--quiet", "-p", "acacia-dev-inspect", "--", sample])
         .status()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| format!("sample {sample}: program cargo in {}: {e}", root.display()))?;
     if status.success() {
         Ok(())
     } else {

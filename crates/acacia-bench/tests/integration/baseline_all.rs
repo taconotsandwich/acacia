@@ -6,7 +6,7 @@ use std::{
 };
 
 fn invoke(root: &Path, home: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_acacia-bench"))
+    super::command_help::benchmark_command()
         .current_dir(root)
         .env("ACACIA_BENCH_HOME", home)
         .args(args)
@@ -86,12 +86,27 @@ cases=["absent.work"]
 metric="count"
 capabilities=["absent-host"]
 "#;
-    fs::write(root.join("benchmarks.toml"), registry).unwrap();
+    let registry = crate::test_support::registry_text(registry).unwrap();
+    let declared = crate::test_support::registry(&registry).unwrap();
+    let timed = declared
+        .targets
+        .values()
+        .find(|target| !target.bounds.is_empty())
+        .unwrap();
+    let counter = declared
+        .targets
+        .values()
+        .find(|target| target.bounds.is_empty() && target.capabilities.is_empty())
+        .unwrap();
+    assert_eq!(counter.metric, crate::test_support::metric("count"));
+    let timed_case = &timed.cases[0];
+    let counter_case = &counter.cases[0];
+    fs::write(root.join("benchmarks.toml"), &registry).unwrap();
     expected(&invoke(root, home, &["check"]), 0);
     expected(&invoke(root, home, &["build", "all"]), 0);
     let run = invoke(root, home, &["run", "all", "--repeat=1"]);
     expected(&run, 3);
-    assert!(String::from_utf8_lossy(&run.stdout).contains("MEASURE timed"));
+    assert!(String::from_utf8_lossy(&run.stdout).contains(&format!("MEASURE {}", timed.id)));
     expected(
         &invoke(
             root,
@@ -111,21 +126,37 @@ capabilities=["absent-host"]
     let path = home.join("baselines/all/round-three.json");
     let baseline: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(baseline["run"]["samples"].as_array().unwrap().len(), 1);
-    assert_eq!(baseline["run"]["samples"][0]["id"], "portable.count");
-    assert_eq!(baseline["run"]["absent"].as_object().unwrap().len(), 2);
+    assert_eq!(baseline["run"]["samples"][0]["id"], *counter_case);
+    assert_eq!(
+        baseline["run"]["absent"].as_object().unwrap().len(),
+        declared.targets.len() - 1
+    );
     let compared = invoke(root, home, &["compare", "all", "--baseline", "round-three"]);
     expected(&compared, 3);
     let text = String::from_utf8_lossy(&compared.stdout);
-    assert!(text.contains("PASS portable.count"), "{text}");
-    assert!(text.contains("no baseline yet for timed.latency"), "{text}");
+    assert!(text.contains(&format!("PASS {counter_case}")), "{text}");
+    assert!(
+        text.contains(&format!("no baseline yet for {timed_case}")),
+        "{text}"
+    );
     let original = fs::read(&path).unwrap();
+    let mut changed: toml::Value = toml::from_str(&registry).unwrap();
+    let target = changed["targets"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|target| target["id"].as_str() == Some(&timed.id))
+        .unwrap();
+    let bound = target["bounds"][0].as_table_mut().unwrap();
+    bound.remove("minimum");
+    bound.insert("maximum".into(), toml::Value::Integer(0));
     fs::write(
         root.join("benchmarks.toml"),
-        registry.replace("minimum=1", "maximum=0"),
+        toml::to_string(&changed).unwrap(),
     )
     .unwrap();
     let failed = invoke(root, home, &["run", "all", "--repeat=1"]);
     expected(&failed, 1);
-    assert!(String::from_utf8_lossy(&failed.stdout).contains("LIMIT timed.latency"));
+    assert!(String::from_utf8_lossy(&failed.stdout).contains(&format!("LIMIT {timed_case}")));
     assert_eq!(fs::read(path).unwrap(), original);
 }

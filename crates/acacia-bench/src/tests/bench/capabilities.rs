@@ -2,7 +2,7 @@ use super::*;
 use acacia_bench::registry::{BenchmarkRegistry, Capability};
 
 fn registry() -> BenchmarkRegistry {
-    BenchmarkRegistry::parse(
+    crate::test_support::registry(
         r#"
 schema_version=1
 sets=["smoke"]
