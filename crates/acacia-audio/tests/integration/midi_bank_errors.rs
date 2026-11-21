@@ -242,7 +242,7 @@ fn midi_bank_bad_pointers_counts_and_import_limits_leave_handle_unmodified() {
 
 #[test]
 fn midi_bank_read_errors_keep_outputs_and_released_handles_fail() {
-    let bank = imported(&dls::simple());
+    let bank = query_bank();
     let untouched = FfiMidiRegion {
         sample: 99,
         ..NO_REGION

@@ -131,19 +131,30 @@ pub(super) fn articulation() -> FfiMidiArticulation {
 }
 
 fn sample() -> Sample {
+    pcm_sample(&[0.25; 8])
+}
+
+fn pcm_sample(pcm: &[f32]) -> Sample {
     let mut id = [0; 16];
     let (code, handle) = kept(0, |out| {
-        // SAFETY: the eight samples are readable for the length passed.
+        // SAFETY: the sample slice is readable for the length passed.
         unsafe {
-            acacia_audio_clip_buffered([0.25; 8].as_ptr(), 8, 48_000, 1, Out::from(&mut id), out)
+            acacia_audio_clip_buffered(
+                pcm.as_ptr(),
+                pcm.len() as u32,
+                48_000,
+                1,
+                Out::from(&mut id),
+                out,
+            )
         }
     });
     assert_eq!(code, StatusCode::Ok);
     Sample(handle)
 }
 
-fn imported(bytes: &[u8]) -> Bank {
-    let (code, handle) = kept(0, |out| {
+fn imported(bytes: &[u8]) -> (StatusCode, u64) {
+    kept(99, |out| {
         // SAFETY: `bytes` is a live slice of the length passed with it.
         unsafe {
             acacia_audio_midi_bank_from_dls(
@@ -154,9 +165,7 @@ fn imported(bytes: &[u8]) -> Bank {
                 out,
             )
         }
-    });
-    assert_eq!(code, StatusCode::Ok);
-    Bank(handle)
+    })
 }
 
 fn region() -> FfiMidiRegion {
@@ -243,14 +252,72 @@ fn bank_sample(bank: u64, index: u32) -> Sample {
     Sample(handle)
 }
 
+fn assert_dls_unavailable(code: StatusCode, handle: u64) {
+    assert_eq!((code, handle), (StatusCode::InvalidArgument, 99));
+    assert!(
+        acacia_scripting_core::error_buffer::peek_last_error()
+            .contains("DLS loading requires the wav feature")
+    );
+}
+
+/// The same bank as the DLS query fixture, built without a file decoder.
+fn query_bank() -> Bank {
+    let source = pcm_sample(&[-1.0, 0.0, 127.0 / 128.0, -0.5]);
+    let mut definition = instrument();
+    definition.bank = 130;
+    definition.program = 7;
+    definition.drums = 1;
+    definition.name_length = 15;
+    let mut region = region();
+    region.velocity_low = 64;
+    region.key_group = 5;
+    region.self_non_exclusive = 1;
+    region.has_articulation = 1;
+    region.articulation.pan = 0.5;
+    region.sample_options = FfiMidiSampleOptions {
+        root_key: 64,
+        fine_tune_cents: -13.0,
+        gain_db: -3.0,
+        looping: 1,
+        loop_start: 1,
+        loop_length: 3,
+    };
+    let mut handle = 99;
+    assert_eq!(
+        create(
+            &[source.0],
+            &[definition],
+            &[region],
+            b"test instrument",
+            &limits(),
+            &mut handle
+        ),
+        StatusCode::Ok
+    );
+    Bank(handle)
+}
+
 #[test]
 fn midi_bank_dls_queries_preserve_articulation_and_independent_sample_ownership() {
     let options = dls::sample_options(64, -13, -3, Some((1, 3)));
     let art = dls::articulation(&[(0, 0, 4, 0, 250 * 65536)]);
     let pcm = dls::wave(8, &[0, 128, 255, 64], &options);
     let mut bytes = dls::collection(&[dls::region(0, &[], &art)], &[], &[0], &pcm);
-    let bank = imported(&bytes);
+    let mut banks = vec![query_bank()];
+    let (code, handle) = imported(&bytes);
+    if cfg!(feature = "wav") {
+        assert_eq!(code, StatusCode::Ok);
+        banks.push(Bank(handle));
+    } else {
+        assert_dls_unavailable(code, handle);
+    }
     bytes.fill(0);
+    for bank in banks {
+        assert_bank_queries(bank);
+    }
+}
+
+fn assert_bank_queries(bank: Bank) {
     let info = info(bank.0);
     assert_eq!(
         (info.decoded_bytes, info.samples, info.instruments),
