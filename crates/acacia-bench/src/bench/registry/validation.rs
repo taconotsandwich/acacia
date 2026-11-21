@@ -167,8 +167,8 @@ pub(super) fn validate_target(
     for bound in &target.bounds {
         let minimum = bound.minimum;
         let maximum = bound.maximum;
-        if !target.runner.supports(bound.metric)
-            && !matches!(bound.metric, Metric::Bytes | Metric::Count)
+        if !(target.runner.supports(bound.metric)
+            || target.instructions() && target.counter_metrics.contains(&bound.metric))
         {
             return Err(format!(
                 "{}: unsupported bound metric {:?}",

@@ -109,7 +109,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
 fn print_help() {
     println!("just bench list|check|build|run|compare [SET|TARGET]");
     println!("  build prepares every binary and fixture before a run can start");
-    println!("  run [--repeat 5] [--quiet] [--allow-unavailable CAPABILITY]");
+    println!("  run [--repeat 5] [--quiet]");
     println!("  compare --baseline NAME [--set-baseline --reason TEXT]");
     println!("Results, prepared binaries and reasoned baselines persist outside target.");
     println!(

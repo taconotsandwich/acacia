@@ -194,3 +194,27 @@ fn a_target_can_be_selected_without_building_its_whole_owner_set() {
     assert_eq!(selection.targets[0].id, "scripting-cs-managed");
     assert_eq!(selection.samples, ["sample-core"]);
 }
+
+#[test]
+fn time_only_adapters_reject_counter_bounds() {
+    let registry = BenchmarkRegistry::parse(&text()).unwrap();
+    for runner in [Runner::DotnetExample, Runner::CiBackends] {
+        let mut target = registry
+            .targets
+            .values()
+            .find(|target| target.runner == runner)
+            .unwrap()
+            .clone();
+        target.bounds.push(MetricBounds {
+            case: target.cases[0].clone(),
+            metric: Metric::Bytes,
+            minimum: None,
+            maximum: Some(10.0),
+        });
+        assert!(
+            validation::validate_target(&target, &mut BTreeSet::new())
+                .unwrap_err()
+                .contains("unsupported bound metric")
+        );
+    }
+}

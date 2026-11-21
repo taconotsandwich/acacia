@@ -205,12 +205,7 @@ fn run_at(
                             .map(|_| ())
                     });
                     if let Err(error) = result {
-                        let Some(reason) = failure_reason(
-                            target,
-                            options,
-                            quiet_reason(&mut quiet_session),
-                            &error,
-                        ) else {
+                        let Some(reason) = failure_reason(target, &error) else {
                             return Err(error);
                         };
                         mark_unqualified(
@@ -245,13 +240,7 @@ fn run_at(
                     let batch = match result {
                         Ok(batch) => batch,
                         Err(error) => {
-                            let noise = if timed {
-                                quiet_reason(&mut quiet_session)
-                            } else {
-                                None
-                            };
-                            let Some(reason) = failure_reason(target, options, noise, &error)
-                            else {
+                            let Some(reason) = failure_reason(target, &error) else {
                                 return Err(error);
                             };
                             mark_unqualified(
@@ -436,12 +425,7 @@ fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
             }))
 }
 
-fn failure_reason(
-    target: &BenchmarkTarget,
-    _options: &BenchOptions,
-    _noise: Option<String>,
-    error: &str,
-) -> Option<String> {
+fn failure_reason(target: &BenchmarkTarget, error: &str) -> Option<String> {
     target
         .capabilities
         .iter()

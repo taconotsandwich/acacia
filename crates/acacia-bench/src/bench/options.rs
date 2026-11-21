@@ -1,7 +1,4 @@
-use std::collections::BTreeSet;
-
-const BENCH_VALUE_OPTIONS: &[&str] = &["--allow-unavailable", "--repeat", "--baseline", "--reason"];
-use super::schema::CAPABILITIES;
+const BENCH_VALUE_OPTIONS: &[&str] = &["--repeat", "--baseline", "--reason"];
 const DEFAULT_REPEAT: usize = 5;
 const MAX_REPEAT: usize = 30;
 
@@ -12,8 +9,6 @@ const MAX_REPEAT: usize = 30;
     color = clap::ColorChoice::Never
 )]
 struct BenchArgs {
-    #[arg(long = "allow-unavailable")]
-    allowed_unavailable: Vec<String>,
     #[arg(long, value_parser = parse_repeat)]
     repeat: Option<usize>,
     #[arg(long, value_parser = parse_baseline_name)]
@@ -33,7 +28,6 @@ struct BenchArgs {
 #[derive(Debug, PartialEq)]
 pub(super) struct BenchOptions {
     pub(super) set: String,
-    pub(super) allowed_unavailable: BTreeSet<String>,
     pub(super) repeat: usize,
     pub(super) baseline: Option<String>,
     pub(super) reason: Option<String>,
@@ -48,11 +42,7 @@ impl BenchOptions {
         let parsed =
             acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)?;
         if !parsed.help {
-            if action != "run"
-                && (parsed.repeat.is_some()
-                    || parsed.quiet
-                    || !parsed.allowed_unavailable.is_empty())
-            {
+            if action != "run" && (parsed.repeat.is_some() || parsed.quiet) {
                 return Err(format!("bench {action} does not use run options"));
             }
             if !matches!(action, "run" | "compare") && parsed.baseline.is_some() {
@@ -72,18 +62,8 @@ impl BenchOptions {
         if parsed.set_baseline && reason.as_deref().is_none_or(str::is_empty) && !parsed.help {
             return Err("--set-baseline requires a nonempty --reason".to_owned());
         }
-        let mut allowed_unavailable = BTreeSet::new();
-        for capability in parsed.allowed_unavailable {
-            if !CAPABILITIES.contains(&capability.as_str()) {
-                return Err(format!("unknown unavailable capability '{capability}'"));
-            }
-            if !allowed_unavailable.insert(capability.clone()) {
-                return Err(format!("duplicate --allow-unavailable {capability}"));
-            }
-        }
         Ok(Self {
             set: parsed.set.unwrap_or_else(|| "all".to_owned()),
-            allowed_unavailable,
             repeat: parsed.repeat.unwrap_or(DEFAULT_REPEAT),
             baseline: parsed.baseline,
             reason,

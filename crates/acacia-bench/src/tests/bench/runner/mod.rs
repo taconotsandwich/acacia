@@ -37,38 +37,22 @@ fn sample(id: &str, metric: Metric, value: f64) -> Sample {
 
 #[test]
 fn quiet_process_failures_remain_errors() {
-    let options = BenchOptions::parse("run", vec![]).unwrap();
     let error = warmup(&program("candidate"), None, |_, _| Err("wrong PCM".into())).unwrap_err();
     assert_eq!(error, "wrong PCM");
-    assert_eq!(failure_reason(&target(), &options, None, &error), None);
+    assert_eq!(failure_reason(&target(), &error), None);
 }
 
 #[test]
 fn busy_hosts_do_not_reclassify_workload_failures() {
-    let options = BenchOptions::parse("run", vec![]).unwrap();
-    assert_eq!(
-        failure_reason(
-            &target(),
-            &options,
-            Some("CPU pressure".into()),
-            "incorrect PCM"
-        ),
-        None
-    );
+    assert_eq!(failure_reason(&target(), "incorrect PCM"), None);
 }
 
 #[test]
 fn missing_capabilities_are_reported_without_an_opt_in() {
     let mut target = target();
     target.capabilities = vec!["audio-output-device".into()];
-    let options = BenchOptions::parse("run", vec![]).unwrap();
     assert_eq!(
-        failure_reason(
-            &target,
-            &options,
-            None,
-            "ACACIA_BENCH_UNAVAILABLE:audio-output-device"
-        ),
+        failure_reason(&target, "ACACIA_BENCH_UNAVAILABLE:audio-output-device"),
         Some("UNAVAILABLE audio-output-device".into())
     );
 }

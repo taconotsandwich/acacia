@@ -9,7 +9,6 @@ fn defaults_select_every_case_and_five_repeats() {
     let options = BenchOptions::parse("run", Vec::new()).unwrap();
     assert_eq!(options.set, "all");
     assert_eq!(options.repeat, 5);
-    assert!(options.allowed_unavailable.is_empty());
     assert_eq!(options.baseline, None);
     assert_eq!(options.reason, None);
     assert!(!options.set_baseline);
@@ -18,34 +17,11 @@ fn defaults_select_every_case_and_five_repeats() {
 }
 
 #[test]
-fn parses_selection_capabilities_and_quiet_measurement() {
-    let options = BenchOptions::parse(
-        "run",
-        strings([
-            "--",
-            "core",
-            "--",
-            "--allow-unavailable=gpu",
-            "--allow-unavailable",
-            "audio-output-device",
-            "--quiet",
-            "--repeat=7",
-        ]),
-    )
-    .unwrap();
+fn parses_selection_and_quiet_repeats() {
+    let options = BenchOptions::parse("run", strings(["core", "--quiet", "--repeat=7"])).unwrap();
     assert_eq!(options.set, "core");
     assert_eq!(options.repeat, 7);
     assert!(options.quiet);
-    assert_eq!(
-        options.allowed_unavailable,
-        BTreeSet::from(["gpu".to_owned(), "audio-output-device".to_owned()])
-    );
-    for capability in CAPABILITIES {
-        assert!(
-            BenchOptions::parse("run", strings(["--allow-unavailable", capability]),).is_ok(),
-            "{capability}"
-        );
-    }
 }
 
 #[test]
@@ -129,16 +105,15 @@ fn repeats_are_bounded_and_single_value_options_cannot_be_repeated() {
     ] {
         assert!(BenchOptions::parse("compare", args).is_err());
     }
-    let error = BenchOptions::parse("run", strings(["--allow-unavailable=cpu"])).unwrap_err();
-    assert!(
-        error.contains("unknown unavailable capability 'cpu'"),
-        "{error}"
-    );
 }
 
 #[test]
 fn removed_flags_are_rejected_and_help_needs_no_runtime_or_reason() {
-    for flag in ["--regression-threshold=5", "--spread-bound=15"] {
+    for flag in [
+        "--regression-threshold=5",
+        "--spread-bound=15",
+        "--allow-unavailable=gpu",
+    ] {
         assert!(BenchOptions::parse("compare", strings([flag])).is_err());
     }
     for flag in ["-h", "--help"] {
