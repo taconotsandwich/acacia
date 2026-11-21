@@ -7,7 +7,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use super::DotnetSdkError;
-#[cfg(unix)]
 use super::install;
 #[cfg(unix)]
 use super::manifest::ResolvedManifest;
@@ -54,6 +53,34 @@ fn host_detection_rejects_unpublished_operating_systems_and_architectures() {
         Host::from_os_arch("linux", "riscv64"),
         Err(DotnetSdkError::UnsupportedHost { .. })
     ));
+}
+
+#[test]
+fn completion_marker_does_not_replace_required_sdk_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let resolved = manifest::load_embedded(Host::detect().unwrap()).unwrap();
+    let root = directory.path().join("root");
+    let cli_home = directory.path().join("cli-home");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(&cli_home).unwrap();
+    std::fs::write(
+        root.join(".acacia-dotnet-sdk-complete"),
+        install::marker_for(&resolved),
+    )
+    .unwrap();
+    for missing in [
+        root.join(resolved.host.executable_name()),
+        root.join("sdk").join(&resolved.version).join("dotnet.dll"),
+    ] {
+        let error = install::resolve_for_test(&root, &cli_home, &resolved, &Default::default())
+            .unwrap_err();
+        let DotnetSdkError::InvalidInstall(message) = error else {
+            panic!("expected a missing SDK file, got {error}");
+        };
+        assert_eq!(message, format!("archive omitted {}", missing.display()));
+        std::fs::create_dir_all(missing.parent().unwrap()).unwrap();
+        std::fs::write(missing, b"not an executable SDK").unwrap();
+    }
 }
 
 #[test]
