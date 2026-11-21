@@ -21,7 +21,9 @@ if(DEFINED NATIVE_CASE OR DEFINED COMMIT_CHILD)
 endif()
 
 if(DEFINED CHILD)
-    set(ACACIA_VENDOR_ROOT "${TEST_ROOT}/vendor")
+    if(NOT DEFINED ACACIA_VENDOR_ROOT)
+        set(ACACIA_VENDOR_ROOT "${TEST_ROOT}/vendor")
+    endif()
     acacia_native_source(fixture
         REPOSITORY "file://${TEST_ROOT}/upstream"
         TAG "${PIN_TAG}"
@@ -99,6 +101,26 @@ run_case(pass)
 file(READ "${TEST_ROOT}/vendor/fixture/includes/fixture/value.h" value)
 if(NOT value STREQUAL "after\n" OR EXISTS "${TEST_ROOT}/vendor/fixture/tools")
     message(FATAL_ERROR "Setup did not prepare only the pinned release inputs")
+endif()
+
+# A prepared tree inside a checkout must apply patches relative to its export,
+# without letting git apply discover that checkout and silently skip them.
+set(outer "${TEST_ROOT}/containing-checkout")
+execute_process(COMMAND "${GIT_EXECUTABLE}" init --quiet "${outer}"
+    COMMAND_ERROR_IS_FATAL ANY)
+file(MAKE_DIRECTORY "${outer}/includes/fixture")
+file(WRITE "${outer}/includes/fixture/value.h" "outside\n")
+run_case(pass "-DACACIA_VENDOR_ROOT=${outer}/vendor")
+file(READ "${outer}/vendor/fixture/includes/fixture/value.h" nested_value)
+file(READ "${outer}/includes/fixture/value.h" outside_value)
+if(NOT nested_value STREQUAL "after\n" OR NOT outside_value STREQUAL "outside\n")
+    message(FATAL_ERROR "Containing checkout changed patch scope")
+endif()
+file(RELATIVE_PATH relative_root "${CMAKE_CURRENT_SOURCE_DIR}" "${outer}/relative-vendor")
+run_case(pass "-DACACIA_VENDOR_ROOT=${relative_root}")
+file(READ "${outer}/relative-vendor/fixture/includes/fixture/value.h" nested_value)
+if(NOT nested_value STREQUAL "after\n")
+    message(FATAL_ERROR "Relative vendor root changed patch scope")
 endif()
 file(READ "${TEST_ROOT}/vendor/fixture/LICENSE" license)
 if(NOT license STREQUAL "test fixture license\n")

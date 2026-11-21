@@ -1,4 +1,4 @@
-# Third-party C++ sources live only under the workspace's ignored vendor/.
+# Third-party sources live only under the workspace's ignored vendor/.
 function(acacia_native_source name)
     set_property(GLOBAL APPEND PROPERTY ACACIA_NATIVE_SOURCE_NAMES "${name}")
     if(DEFINED ACACIA_VENDOR_SOURCES AND NOT name IN_LIST ACACIA_VENDOR_SOURCES)
@@ -26,7 +26,8 @@ function(acacia_native_source name)
     endif()
     foreach(path SOURCE_DIR HEADER)
         if(IS_ABSOLUTE "${SOURCE_${path}}"
-                OR SOURCE_${path} MATCHES "(^|/)\\.\\.?(/|$)|//|/$|\\\\")
+                OR (NOT (path STREQUAL "SOURCE_DIR" AND SOURCE_${path} STREQUAL ".")
+                    AND SOURCE_${path} MATCHES "(^|/)\\.\\.?(/|$)|//|/$|\\\\"))
             message(FATAL_ERROR "${name}: ${path} must be a relative upstream path")
         endif()
     endforeach()
@@ -35,6 +36,11 @@ function(acacia_native_source name)
     # Preserve receipts for existing tagged dependencies byte for byte.
     if(NOT SOURCE_SOURCE_DIR STREQUAL "includes")
         string(APPEND receipt "SOURCE_DIR ${SOURCE_SOURCE_DIR}\n")
+    endif()
+    if(SOURCE_PATCHES)
+        # Older preparation could discover a containing checkout and skip a
+        # patch as outside its subdirectory. Regenerate those prepared sources.
+        string(APPEND receipt "PATCH_ROOT .\n")
     endif()
     foreach(patch IN LISTS SOURCE_PATCHES)
         file(SHA256 "${patch}" digest)
@@ -146,7 +152,11 @@ function(acacia_native_source name)
         message(FATAL_ERROR "${name}: pinned commit is missing the declared header or license")
     endif()
     if(SOURCE_PATCHES)
-        execute_process(COMMAND "${GIT_EXECUTABLE}" -c core.autocrlf=false -c core.eol=lf
+        file(REAL_PATH "${staging}" patch_ceiling)
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env
+            --unset=GIT_DIR --unset=GIT_WORK_TREE --unset=GIT_INDEX_FILE
+            "GIT_CEILING_DIRECTORIES=${patch_ceiling}"
+            "${GIT_EXECUTABLE}" -c core.autocrlf=false -c core.eol=lf
             apply --whitespace=nowarn ${SOURCE_PATCHES}
             WORKING_DIRECTORY "${source}" RESULT_VARIABLE result ERROR_VARIABLE error)
         if(NOT result EQUAL 0)

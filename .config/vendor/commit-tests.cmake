@@ -11,10 +11,14 @@ if(DEFINED COMMIT_CHILD)
     if(COMMIT_SOURCE_DIR)
         list(APPEND directory_arguments SOURCE_DIR "${COMMIT_SOURCE_DIR}")
     endif()
+    set(header fixture/value.h)
+    if(COMMIT_SOURCE_DIR STREQUAL ".")
+        set(header includes/fixture/value.h)
+    endif()
     acacia_native_source(fixture
         REPOSITORY "file://${commit_root}/upstream"
         REVISION "${COMMIT_REVISION}"
-        HEADER fixture/value.h
+        HEADER "${header}"
         ${tag_arguments} ${directory_arguments})
     if(FILTER_CASE)
         acacia_native_source(skipped
@@ -67,7 +71,7 @@ function(run_commit_case expected)
 endfunction()
 
 set(commit_cases commit-pin warm-online warm-offline check-only wrong-commit
-    source-directory missing-header filter-selected filter-skipped filter-unknown stamp shared-cache)
+    source-directory source-root missing-header filter-selected filter-skipped filter-unknown stamp shared-cache)
 if(DEFINED NATIVE_CASE)
     if(NOT NATIVE_CASE IN_LIST commit_cases)
         message(FATAL_ERROR "Unknown native test case: ${NATIVE_CASE}")
@@ -152,6 +156,18 @@ foreach(case IN LISTS commit_cases)
             message(FATAL_ERROR "SOURCE_DIR export changed layout or included other trees")
         endif()
         run_commit_case(pass -DCOMMIT_SOURCE_DIR=source/custom -DACACIA_VENDOR_CHECK_ONLY=ON)
+    elseif(case STREQUAL "source-root")
+        run_commit_case(pass -DCOMMIT_SOURCE_DIR=.)
+        foreach(input includes/fixture/value.h source/custom/fixture/value.h LICENSE)
+            if(NOT EXISTS "${prepared}/${input}")
+                message(FATAL_ERROR "Root source export lost ${input}")
+            endif()
+        endforeach()
+        set(shared "${commit_root}/${case}/vendor")
+        run_commit_case(pass -DCOMMIT_SOURCE_DIR=. -DACACIA_VENDOR_CHECK_ONLY=ON)
+        run_commit_case(pass -DCOMMIT_SOURCE_DIR=. -DACACIA_VENDOR_OFFLINE=ON
+            "-DACACIA_VENDOR_CACHE_ROOT=${shared}"
+            "-DACACIA_VENDOR_ROOT=${commit_root}/${case}/copy")
     elseif(case STREQUAL "missing-header")
         run_commit_case(pass)
         file(WRITE "${prepared}/warm-marker" "preserve\n")
