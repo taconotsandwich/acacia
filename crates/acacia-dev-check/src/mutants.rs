@@ -1,6 +1,5 @@
 use std::{fs, path::Path, process::Command};
 
-use acacia_engine_identity::capture;
 use serde::Deserialize;
 
 use acacia_dev_support::dev_tools::{INSTALL_HINT, PINS};
@@ -125,13 +124,12 @@ fn run_diff(root: &Path, base: &str) -> Result<(), String> {
 fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
     require_mutants()?;
     let mut command = cargo_subcommand_command("mutants");
-    hand_engine_identity(&mut command, root)?;
+    let snapshot = configure_mutants(&mut command, root)?;
     let status = command
-        .current_dir(root)
         .args(scope)
-        .args(["--output", "target/mutants", "--config", "mutants.toml"])
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
+    snapshot.finish(status.success() || status.code() == Some(2))?;
     if status.success() {
         Ok(())
     } else {
@@ -144,9 +142,8 @@ fn run_scope(root: &Path, scope: &[&std::ffi::OsStr]) -> Result<(), String> {
 
 fn run_mutants(root: &Path) -> Result<(), String> {
     let mut command = cargo_subcommand_command("mutants");
-    hand_engine_identity(&mut command, root)?;
+    let snapshot = configure_mutants(&mut command, root)?;
     let status = command
-        .current_dir(root)
         .args([
             "--package",
             "acacia-render",
@@ -154,14 +151,11 @@ fn run_mutants(root: &Path) -> Result<(), String> {
             "crates/acacia-render/src/config/merge.rs",
             "--file",
             "crates/acacia-render/src/config/registry.rs",
-            "--output",
-            "target/mutants",
             "--no-shuffle",
-            "--config",
-            "mutants.toml",
         ])
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
+    snapshot.finish(status.success() || status.code() == Some(2))?;
     if status.success() || status.code() == Some(2) {
         Ok(())
     } else {
@@ -172,18 +166,27 @@ fn run_mutants(root: &Path) -> Result<(), String> {
     }
 }
 
-// cargo-mutants builds a copy of the workspace without .git, where the
-// engine identity's build script cannot read Git, so it gets this checkout's
-// identity. Workspaces without the identity package need none.
-fn hand_engine_identity(command: &mut Command, root: &Path) -> Result<(), String> {
-    if root
-        .join("crates/acacia-engine-identity/Cargo.toml")
-        .is_file()
-    {
-        let identity = capture::from_source(root)?;
-        capture::configure(command, &identity)?;
-    }
-    Ok(())
+// Use the same isolated, prepared source tree as feature checks. A gitignore
+// copy drops vendored dependencies; an unfiltered copy takes build outputs.
+fn configure_mutants(
+    command: &mut Command,
+    root: &Path,
+) -> Result<crate::cargo_hack::SourceSnapshot, String> {
+    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, Command::output)?;
+    snapshot.configure(command);
+    // Mutants leave binaries built from modified source behind. They must not
+    // enter the feature cache, whose next snapshot restores original mtimes.
+    let target = command
+        .get_current_dir()
+        .expect("snapshot working directory")
+        .join("target");
+    command
+        .env("CARGO_TARGET_DIR", &target)
+        .env("CARGO_BUILD_BUILD_DIR", target.join("build"));
+    command
+        .args(["--in-place", "--config", "mutants.toml", "--output"])
+        .arg(root.join("target/mutants"));
+    Ok(snapshot)
 }
 
 fn enforce_mutation_score(root: &Path) -> Result<(), String> {
