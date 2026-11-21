@@ -142,10 +142,10 @@ fn legacy_call_site_ledger_is_sorted_and_unique() {
 }
 
 fn repository_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
-    let sources = repository_parsed_sources(root)?;
+    let sources = repository_sources(root)?;
     let files = workspace_files(root, [])?;
     let modules = repository_modules(root)?;
-    Ok(source_inputs::inventory(&sources, &files, &modules))
+    source_inputs::inventory(&sources, &files, &modules)
 }
 
 // Where the workspace's crate roots declare each file they reach.
@@ -166,21 +166,16 @@ fn owned_modules(sources: &[(PathBuf, String)]) -> Result<DeclaredModules, Strin
     })
 }
 
-fn repository_parsed_sources(root: &Path) -> Result<Vec<ParsedSource>, String> {
-    let paths = workspace_files(root, ["*.rs"])?;
-    let mut sources = Vec::with_capacity(paths.len());
-    for relative in paths {
-        let path = root.join(&relative);
-        let source = std::fs::read_to_string(&path)
-            .map_err(|err| format!("read {}: {err}", path.display()))?;
-        let syntax = syn::parse_file(&source)
-            .map_err(|err| format!("parse {}: {err}", relative.display()))?;
-        sources.push(ParsedSource {
-            path: relative,
-            syntax,
-        });
-    }
-    Ok(sources)
+fn repository_sources(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
+    workspace_files(root, ["*.rs"])?
+        .into_iter()
+        .map(|relative| {
+            let path = root.join(&relative);
+            let source = std::fs::read_to_string(&path)
+                .map_err(|error| format!("read {}: {error}", path.display()))?;
+            Ok((relative, source))
+        })
+        .collect()
 }
 
 fn inventory_from_sources(sources: &[(&str, &str)]) -> Result<Vec<(String, String)>, String> {
@@ -195,26 +190,45 @@ fn inventory_from_owned_sources(
     sources: &[(PathBuf, String)],
 ) -> Result<Vec<(String, String)>, String> {
     let modules = owned_modules(sources)?;
-    let sources = parse_owned_sources(sources)?;
     let files = sources
         .iter()
-        .map(|source| source.path.clone())
+        .map(|(path, _)| path.clone())
         .collect::<Vec<_>>();
-    Ok(source_inputs::inventory(&sources, &files, &modules))
+    source_inputs::inventory(sources, &files, &modules)
 }
 
-fn parse_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<ParsedSource>, String> {
-    sources
-        .iter()
-        .map(|(path, source)| {
-            let syntax = syn::parse_file(source)
-                .map_err(|err| format!("parse {}: {err}", path.display()))?;
-            Ok(ParsedSource {
-                path: path.clone(),
-                syntax,
+// Call and import identities include their source scope. Keep that scope's
+// syntax alive for analysis, then release it before parsing the next one.
+fn for_each_source_scope(
+    sources: &[(PathBuf, String)],
+    mut visit: impl FnMut(&[ParsedSource], &[String]),
+) -> Result<(), String> {
+    let mut scopes = BTreeMap::<String, Vec<_>>::new();
+    for source in sources {
+        scopes
+            .entry(source_scope(&source.0).0)
+            .or_default()
+            .push(source);
+    }
+    for scope in scopes.into_values() {
+        let parsed = scope
+            .iter()
+            .map(|(path, source)| {
+                let syntax = syn::parse_file(source)
+                    .map_err(|error| format!("parse {}: {error}", path.display()))?;
+                Ok(ParsedSource {
+                    path: path.clone(),
+                    syntax,
+                })
             })
-        })
-        .collect()
+            .collect::<Result<Vec<_>, String>>()?;
+        let texts = scope
+            .into_iter()
+            .map(|(_, text)| text.clone())
+            .collect::<Vec<_>>();
+        visit(&parsed, &texts);
+    }
+    Ok(())
 }
 
 // A file sits in the module its declaration establishes, not the one its directory spells: a

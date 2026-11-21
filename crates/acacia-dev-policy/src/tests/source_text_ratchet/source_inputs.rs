@@ -4,17 +4,21 @@ use std::{
 };
 
 use super::{
-    ParsedSource, functions_with_declared_modules, source_text_inventory,
+    for_each_source_scope, functions_with_declared_modules, source_text_inventory,
     test_inventory::{DeclaredModules, normalized_path},
 };
 
 pub(super) fn inventory(
-    sources: &[ParsedSource],
+    sources: &[(PathBuf, String)],
     files: &[PathBuf],
     modules: &DeclaredModules,
-) -> Vec<(String, String)> {
-    let mut functions = functions_with_declared_modules(sources, modules);
-    let apis = super::api_boundary::production_apis(sources, modules);
+) -> Result<Vec<(String, String)>, String> {
+    let mut functions = Vec::new();
+    let mut apis = BTreeSet::new();
+    for_each_source_scope(sources, |parsed, _| {
+        functions.extend(functions_with_declared_modules(parsed, modules));
+        apis.extend(super::api_boundary::production_apis(parsed, modules));
+    })?;
     let test_files = functions
         .iter()
         .filter(|function| function.test_call_site.is_some())
@@ -62,7 +66,7 @@ pub(super) fn inventory(
             included == function.source_path || !fixtures.contains(&included)
         });
     }
-    source_text_inventory(&functions)
+    Ok(source_text_inventory(&functions))
 }
 
 #[cfg(test)]

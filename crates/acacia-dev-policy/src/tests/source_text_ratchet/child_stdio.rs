@@ -13,8 +13,8 @@ use self::{
     source_location::{FunctionLocation, function_locations, terminal_line},
 };
 use super::{
-    FunctionFacts, FunctionId, ParsedSource, function_index, functions_with_declared_modules,
-    owned_modules, parse_owned_sources, repository_modules, repository_parsed_sources,
+    FunctionFacts, FunctionId, ParsedSource, for_each_source_scope, function_index,
+    functions_with_declared_modules, owned_modules, repository_modules, repository_sources,
     resolve_call, source_scope, test_inventory::DeclaredModules,
 };
 
@@ -211,16 +211,9 @@ fn launch_fixture() {{
 }
 
 fn repository_violations(root: &Path) -> Result<Vec<ChildStdioViolation>, String> {
-    let sources = repository_parsed_sources(root)?;
-    let source_texts = sources
-        .iter()
-        .map(|source| {
-            std::fs::read_to_string(root.join(&source.path))
-                .map_err(|error| format!("read {}: {error}", source.path.display()))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let sources = repository_sources(root)?;
     let modules = repository_modules(root)?;
-    Ok(child_stdio_violations(&sources, &source_texts, &modules))
+    violations_in_scopes(&sources, &modules)
 }
 
 fn violations_from_sources(sources: &[(&str, &str)]) -> Result<Vec<ChildStdioViolation>, String> {
@@ -228,13 +221,19 @@ fn violations_from_sources(sources: &[(&str, &str)]) -> Result<Vec<ChildStdioVio
         .iter()
         .map(|(path, source)| (PathBuf::from(path), (*source).to_string()))
         .collect::<Vec<_>>();
-    let parsed = parse_owned_sources(&owned)?;
-    let source_texts = owned
-        .iter()
-        .map(|(_, source)| source.clone())
-        .collect::<Vec<_>>();
     let modules = owned_modules(&owned)?;
-    Ok(child_stdio_violations(&parsed, &source_texts, &modules))
+    violations_in_scopes(&owned, &modules)
+}
+
+fn violations_in_scopes(
+    sources: &[(PathBuf, String)],
+    modules: &DeclaredModules,
+) -> Result<Vec<ChildStdioViolation>, String> {
+    let mut violations = BTreeSet::new();
+    for_each_source_scope(sources, |parsed, texts| {
+        violations.extend(child_stdio_violations(parsed, texts, modules));
+    })?;
+    Ok(violations.into_iter().collect())
 }
 
 fn child_stdio_violations(
