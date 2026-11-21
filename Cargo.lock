@@ -2878,6 +2878,7 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-scripting-core",
  "clap",
+ "dunce",
  "flate2",
  "serde",
  "serde_json",

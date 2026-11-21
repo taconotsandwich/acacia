@@ -80,6 +80,12 @@ impl NativeAotBuilder {
         self
     }
 
+    fn resolved_project_path(&self) -> std::io::Result<PathBuf> {
+        // NuGet rejects verbatim Windows project paths. Keep canonical paths
+        // in ordinary form whenever they can name the same file.
+        dunce::canonicalize(&self.project_path)
+    }
+
     /// Build only if source files have changed since the last build.
     ///
     /// Returns the cached output path immediately when nothing has changed.
@@ -102,7 +108,7 @@ impl NativeAotBuilder {
                 self.project_path.display().to_string(),
             ));
         }
-        let project_path = self.project_path.canonicalize()?;
+        let project_path = self.resolved_project_path()?;
         let project_directory = if project_path.is_dir() {
             project_path.as_path()
         } else {

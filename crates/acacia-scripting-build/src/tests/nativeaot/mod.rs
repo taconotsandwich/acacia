@@ -1,6 +1,22 @@
 use super::*;
 
 #[test]
+fn nativeaot_project_paths_are_canonical_and_accepted_by_external_tools() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("Game.csproj");
+    std::fs::write(&path, "<Project />").unwrap();
+    let canonical = path.canonicalize().unwrap();
+    let resolved = NativeAotBuilder::new(&canonical)
+        .resolved_project_path()
+        .unwrap();
+    assert!(resolved.is_absolute());
+    assert_eq!(std::fs::read(&resolved).unwrap(), b"<Project />");
+    #[cfg(windows)]
+    assert!(!resolved.as_os_str().to_string_lossy().starts_with(r"\\?\"));
+    assert_eq!(resolved.canonicalize().unwrap(), canonical);
+}
+
+#[test]
 fn detect_rid_is_not_unknown() {
     let rid = detect_rid();
     assert_ne!(rid, "unknown", "RID should be detected on this platform");
