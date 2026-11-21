@@ -129,7 +129,13 @@ pub(super) fn validate_target(
         "fixtures",
         &target.id,
         &target.fixtures,
-        &["wasm-bindgen", "import-worker", "pulseaudio", "pipewire"],
+        &[
+            "wasm-bindgen",
+            "import-worker",
+            "play-child",
+            "pulseaudio",
+            "pipewire",
+        ],
     )?;
     if target.prepare
         && !matches!(

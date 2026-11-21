@@ -8,6 +8,10 @@ pub(super) fn resizes(render: &RenderCoordinator) {
     let root = temp.path();
     std::fs::write(root.join("acacia.toml"), "[project]\nname = \"view-sizes\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-window\"]\n").unwrap();
     acacia_gpu_test_support::play_project_on_linked_gpu(root);
+    if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
+        let evidence = acacia_gpu_test_support::linked_gpu_evidence().expect("GPU evidence");
+        acacia_benchmark_support::record_context("gpu", &format!("{evidence:?}"));
+    }
     let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
@@ -30,13 +34,21 @@ pub(super) fn resizes(render: &RenderCoordinator) {
         root.join("editor-state"),
     )));
     session
-        .install_play_backend(IpcPlayBackend::spawn(&child).unwrap())
+        .install_play_backend(
+            IpcPlayBackend::spawn_with_timeout(
+                &child,
+                crate::render_coordinator::TEST_CAPTURE_TIMEOUT,
+            )
+            .unwrap(),
+        )
         .unwrap();
     let panel = RenderBufferMetrics::new(96, 80, 1.0);
     session
         .set_play_viewport(panel.play_viewport(session.play_viewport()))
         .unwrap();
+    let startup = acacia_benchmark_support::MeasurementTimer::start();
     session.enter_play_mode().unwrap();
+    startup.finish("editor.game-view.child-startup");
     session.pause_play_mode().unwrap();
     let mut dock = DockState::new();
     dock.select_panel(GAME_VIEW);

@@ -2182,6 +2182,20 @@ cases = [
 minimums = {"audio.custom-effect.effect-average" = 2000000, "audio.custom-effect.effect-maximum" = 2000000, "audio.custom-effect.graph-reset-peak" = 2000000}
 limits = {"audio.custom-effect.bypass-shortfall" = 0, "audio.custom-effect.bypass-peak-change" = 0}
 
+[[targets]]
+id = "editor-game-view-startup"
+owner = "editor"
+runner = "cargo-test"
+package = "acacia-editor-host"
+features = ["benchmarks"]
+filter = "render_coordinator::tick::tests::game_view_sizes_resize_the_compiled_child_and_scale_keeps_its_present_target"
+fixtures = ["import-worker", "play-child"]
+capabilities = ["gpu"]
+quiet = true
+metric = "nanoseconds"
+cases = ["editor.game-view.child-startup"]
+limits = {"editor.game-view.child-startup" = 10000000000.0}
+
 [[sets]]
 id = "core"
 expected_count = 145
@@ -2326,8 +2340,9 @@ targets = [
 
 [[sets]]
 id = "editor"
-expected_count = 47
+expected_count = 48
 targets = [
+    "editor-game-view-startup",
     "editor-perf",
     "editor-spikes",
     "editor-play-tick",
@@ -2369,7 +2384,7 @@ targets = ["ci-backends"]
 
 [[sets]]
 id = "all"
-expected_count = 516
+expected_count = 517
 sets = [
     "core",
     "network",

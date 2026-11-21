@@ -21,6 +21,14 @@ pub(super) fn prepare(
                 ),
                 "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
             ),
+            "play-child" => (
+                vec!["fixture", "play-child"],
+                format!(
+                    "target/acacia-dev/play-child-fixture/debug/acacia-play-child{}",
+                    std::env::consts::EXE_SUFFIX
+                ),
+                "ACACIA_PLAY_CHILD_PATH",
+            ),
             "import-worker" => (
                 vec!["fixture", "import-worker"],
                 format!(
@@ -40,7 +48,12 @@ pub(super) fn prepare(
         if !status.success() {
             return Err(format!("fixture {fixture} preparation failed: {status}"));
         }
-        let retained = destination.join(format!("{fixture}{}", std::env::consts::EXE_SUFFIX));
+        let filename = match fixture.as_str() {
+            "import-worker" => "acacia-import-worker",
+            "play-child" => "acacia-play-child",
+            _ => fixture,
+        };
+        let retained = destination.join(format!("{filename}{}", std::env::consts::EXE_SUFFIX));
         std::fs::copy(root.join(source), &retained).map_err(|e| e.to_string())?;
         environment.insert(variable.into(), retained.to_string_lossy().into_owned());
     }
