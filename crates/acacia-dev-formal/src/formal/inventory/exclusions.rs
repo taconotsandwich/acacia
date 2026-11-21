@@ -54,6 +54,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-editor build script compiles the acacia-audio editor windows' HTML and images into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
+        package: "acacia-boot-linkcheck",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-boot-linkcheck build script retains the external host ABI symbols in the bare linkcheck image under LTO; it has no independent Cargo target selector and the bare_link integration tests inspect that image's exported ABI.",
+    },
+    ExclusionRow {
         package: "acacia-cli",
         target: "build-script-build",
         target_kind: "custom-build",
