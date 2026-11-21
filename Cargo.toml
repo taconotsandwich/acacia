@@ -336,7 +336,7 @@ js-sys = "=0.3.107"
 web-sys = "=0.3.107"
 cucumber = "=0.23.0"
 futures = "=0.3.34"
-chromiumoxide = "=0.9.1"
+tungstenite = { version = "=0.30.0", default-features = false, features = ["handshake"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

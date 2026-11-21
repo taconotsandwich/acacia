@@ -80,6 +80,10 @@ fn the_pinned_browser_drives_a_loopback_page_and_leaves_nothing_running() {
         "{}",
         browser.product()
     );
+    assert_eq!(
+        browser.evaluate("[innerWidth, innerHeight, devicePixelRatio]"),
+        json!([800, 600, 1])
+    );
     let processes = descendants();
     assert!(
         !processes.is_empty(),
