@@ -159,7 +159,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
 }
 
 #[test]
-fn only_editor_play_links_the_backend_and_exports_host_symbols() {
+fn generated_images_share_registration_linking_and_only_play_links_the_backend() {
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
         let (manifest, _) = render(
             &EngineSource::editor_root().unwrap(),
@@ -181,10 +181,7 @@ fn only_editor_play_links_the_backend_and_exports_host_symbols() {
             vec![]
         };
         assert_eq!(features, &expected);
-        assert_eq!(
-            manifest["package"].get("build").is_some(),
-            mode == ScriptImageMode::Play
-        );
+        assert!(manifest["package"].get("build").is_some());
     }
 }
 

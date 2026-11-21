@@ -22,16 +22,14 @@ pub(super) fn render(
         ("edition".into(), "2021".into()),
         ("publish".into(), false.into()),
     ]);
-    if mode == ScriptImageMode::Play {
-        package.insert(
-            "build".into(),
-            crates
-                .join("acacia-play-child/build.rs")
-                .display()
-                .to_string()
-                .into(),
-        );
-    }
+    package.insert(
+        "build".into(),
+        crates
+            .join("acacia-play-child/build.rs")
+            .display()
+            .to_string()
+            .into(),
+    );
     manifest.insert("package".into(), toml::Value::Table(package));
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
     manifest.insert(
