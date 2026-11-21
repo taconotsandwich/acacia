@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use crate::clock::DspClock;
 use crate::voice::stream::StreamingVoiceProducer;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(feature = "test-support")]
 use super::AudioTimestampSource;
 use super::timestamp::{CaptureBlock, CaptureTimestamp};
 use super::{AudioInputDiagnostics, AudioInputPosition, AudioPcmRead};
@@ -311,7 +311,7 @@ impl CaptureWriter {
         /// find no room are dropped and counted. Nothing here allocates or
         /// blocks: a monitor being installed or taken at this moment misses the
         /// block, which counts as monitor overflow.
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn write(&mut self, block: &[f32]) {
             self.write_at(
                 block,
@@ -441,7 +441,7 @@ impl CaptureWriter {
     test_access! {
 
         /// Whether the reader has gone, with whatever session held it.
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(feature = "test-support")]
         pub(super) fn abandoned(&self) -> bool {
             self.producer.is_abandoned()
         }

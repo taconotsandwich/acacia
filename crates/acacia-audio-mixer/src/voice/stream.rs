@@ -191,7 +191,7 @@ impl StreamingVoiceProducer {
     }
     test_access! {
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn flush_with_test_hook(&mut self, published: impl FnOnce()) -> u64 {
             self.flush_after_publish(published)
         }
@@ -284,7 +284,7 @@ impl StreamingVoiceProducer {
     }
     test_access! {
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn allocated_sample_bytes(&self) -> usize {
             std::mem::size_of_val(&*self.buffer.slots)
         }
@@ -294,7 +294,7 @@ impl StreamingVoiceProducer {
 
         /// Starts this empty, unclaimed ring at `position` instead of 0, as if
         /// that many frames had already streamed through it.
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn seed_position(&mut self, position: u64) {
             assert_eq!(self.buffered_frames(), 0, "only an empty ring is seeded");
             assert!(
@@ -345,7 +345,7 @@ pub struct StreamingVoiceConsumer {
 impl StreamingVoiceConsumer {
     test_access! {
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn allocated_sample_bytes(&self) -> usize {
             std::mem::size_of_val(&*self.decoded)
         }

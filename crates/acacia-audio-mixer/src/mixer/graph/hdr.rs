@@ -271,7 +271,7 @@ impl HdrWindows {
 
     test_access! {
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn chunk_frames(&self) -> usize {
             self.frames
         }

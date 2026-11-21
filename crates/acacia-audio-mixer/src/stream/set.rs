@@ -37,7 +37,7 @@ impl StreamCounter {
     }
     test_access! {
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
         pub(crate) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Arc<Self>, AudioError> {
             Ok(Self::with_storage(memory.reserve(
                 acacia_audio_core::AudioMemoryCategory::Streams,
@@ -48,7 +48,7 @@ impl StreamCounter {
     test_access! {
 
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(any(feature = "test-support", all(test, feature = "wav")))]
         pub(crate) fn load(&self, ordering: Ordering) -> usize {
             self.value.load(ordering)
         }

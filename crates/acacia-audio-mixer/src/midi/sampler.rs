@@ -62,7 +62,7 @@ impl std::fmt::Debug for Sampler {
 impl Sampler {
     test_access! {
 
-        #[cfg(any(test,feature="test-support"))]
+        #[cfg(feature = "test-support")]
         pub(crate) fn message(&mut self, bytes: &[u8]) {
             if !self.keyed_off {
                 self.decoder
