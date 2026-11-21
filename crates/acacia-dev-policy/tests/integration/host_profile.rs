@@ -221,10 +221,28 @@ fn invalid_ratios_and_job_caps_fail_before_starting_a_run() {
 #[test]
 fn native_jobserver_preserves_arguments_and_shares_its_pool() {
     let temporary = tempfile::tempdir().unwrap();
+    let token_probe = temporary.path().join("token.ps1");
+    fs::write(
+        &token_probe,
+        r#"
+$ErrorActionPreference = "Stop"
+$name = ($env:CARGO_MAKEFLAGS -split "--jobserver-auth=")[1]
+$sem = [Threading.Semaphore]::OpenExisting($name)
+try {
+    [void]$sem.Release()
+    if (-not $sem.WaitOne(0)) { throw "cannot reacquire implicit token" }
+}
+finally { $sem.Dispose() }
+"#,
+    )
+    .unwrap();
     let probe = temporary.path().join("argv.sh");
     fs::write(
         &probe,
         r#"
+set -eu
+powershell -NoProfile -ExecutionPolicy Bypass -File "$1"
+shift
 case "$CARGO_MAKEFLAGS" in
 *--jobserver-auth=acacia-check-*) ;;
 *) exit 9 ;;
@@ -237,11 +255,12 @@ printf '%s\0' "$@"
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/jobserver-windows.ps1");
     let mut command = super::line_endings::bash_command();
     let output = command.args(["-ec", r#"
-encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- "$2" "$3" "$4" "$5" "$6")
+encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- "$2" "$3" "$4" "$5" "$6" "$7")
 exec powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$1")" 8 "$(cygpath -w "$BASH")" "$encoded"
 "#, "jobserver-test"])
         .arg(helper.to_string_lossy().replace('\\', "/"))
         .arg(probe.to_string_lossy().replace('\\', "/"))
+        .arg(token_probe.to_string_lossy().replace('\\', "/"))
         .args(["with spaces", "literal\"quotes\"", "", "literal$argument"])
         .env_remove("BASH_ENV").stdin(Stdio::null()).output().unwrap();
     assert!(

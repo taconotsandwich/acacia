@@ -7,11 +7,11 @@ $ErrorActionPreference = "Stop"
 if ($Jobs -lt 1) { throw "jobserver requires a positive job count" }
 
 $name = "acacia-check-" + [Guid]::NewGuid().ToString("N")
-$semaphore = [Threading.Semaphore]::new(($Jobs - 1), [Math]::Max(1, ($Jobs - 1)), $name)
+$semaphore = [Threading.Semaphore]::new(($Jobs - 1), [int]::MaxValue, $name)
 $launcher = $null
 $status = 1
 try {
-    # Cargo also owns an implicit token in addition to this shared pool.
+    # Cargo can return its implicit token while idle, then reacquire it.
     $env:CARGO_MAKEFLAGS = "-j --jobserver-auth=$name"
     $env:ACACIA_CHECK_ARGUMENTS = $EncodedArguments
     $launcher = [IO.Path]::GetTempFileName()
