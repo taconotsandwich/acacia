@@ -17,8 +17,10 @@ use acacia_import_protocol::{
 use crate::ImportBatchCancellation;
 use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
+#[cfg(unix)]
+use crate::worker::WorkerStartupError;
 use crate::worker::test_importers::PACKAGE_PROGRESS_REPORTING;
-use crate::worker::{WorkerPoolConfig, WorkerStartupError, WorkerSupervisor};
+use crate::worker::{WorkerPoolConfig, WorkerSupervisor};
 
 const IMPORTER_ID: &str = "test-supervisor-probe";
 const PACKAGE_ID: &str = "acacia-test-import-supervisor-probe";

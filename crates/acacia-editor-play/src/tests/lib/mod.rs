@@ -4,6 +4,7 @@ use std::fmt::Debug;
 
 mod backend_contract_suite;
 mod backend_equivalence;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod frame_handles;
 mod frame_ring;
 mod input_diff;

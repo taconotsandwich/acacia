@@ -537,3 +537,18 @@ fn a_resize_moves_gpu_frames_to_a_ring_of_the_next_generation() {
     old.release_slot(held);
     assert_eq!(old.newest_sequence(), 1, "the old ring stays readable");
 }
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[test]
+fn unsupported_frame_handle_platforms_do_not_offer_a_channel() {
+    use crate::frame_handles::{FRAME_HANDLES_ENV, FrameHandleReceiver, FrameHandleSender};
+
+    let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+    let error = FrameHandleSender::for_child(&mut command).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::Unsupported);
+    assert!(
+        command
+            .get_envs()
+            .all(|(name, _)| name != FRAME_HANDLES_ENV)
+    );
+    assert!(FrameHandleReceiver::from_env().unwrap().is_none());
+}

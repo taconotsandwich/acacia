@@ -22,7 +22,7 @@
 
 use std::cell::RefCell;
 use std::ffi::OsString;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus};
@@ -139,7 +139,7 @@ impl IpcPlayBackend {
     /// `answers` carries the child's frames in, `requests` carries this host's
     /// frames out. Tests pass a socket pair to pin forwarding rules without
     /// starting an engine. `timeout` bounds the wait for each answer.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn over_transport(
         answers: impl Read + Send + 'static,
         requests: impl Write + Send + 'static,
