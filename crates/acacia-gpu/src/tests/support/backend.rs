@@ -7,7 +7,7 @@ use super::gpu;
 
 pub struct Fixture {
     pub gpu: gpu::GpuDevice,
-    pub raw: Arc<TimestampDevice>,
+    pub raw: Arc<TestDevice>,
 }
 
 #[derive(Debug, Clone)]
@@ -17,6 +17,7 @@ pub struct RecordedSubmission {
 }
 
 pub struct State {
+    pub retired: HashSet<ObjectHandle>,
     pub queries: Vec<(QuerySetHandle, QuerySetDescriptor)>,
     pub destroyed: Vec<QuerySetHandle>,
     pub submissions: Vec<RecordedSubmission>,
@@ -37,11 +38,11 @@ impl Fixture {
     }
 
     pub fn with_capabilities(features: GraphicsFeatures, period: Fact<u64>) -> Self {
-        let raw = Arc::new(TimestampDevice {
+        let raw = Arc::new(TestDevice {
             adapter: AdapterInfo {
                 backend: BackendId::new(0x74657374).unwrap(),
                 backend_adapter_index: 0,
-                name: "timestamp unit-test device".into(),
+                name: "graphics unit-test device".into(),
                 vendor_id: None,
                 device_id: None,
                 driver: None,
@@ -61,6 +62,7 @@ impl Fixture {
                 },
             },
             state: Mutex::new(State {
+                retired: HashSet::new(),
                 queries: Vec::new(),
                 destroyed: Vec::new(),
                 submissions: Vec::new(),
@@ -77,7 +79,7 @@ impl Fixture {
         let gpu = gpu::GpuDevice::new_with_backend_factory(
             None,
             &config,
-            "timestamp-mock",
+            "graphics-mock",
             Arc::new(Factory(Arc::clone(&raw))),
         )
         .expect("mock backend must initialize without probing native adapters");
@@ -111,12 +113,23 @@ impl Fixture {
     }
 }
 
-pub struct TimestampDevice {
+pub struct TestDevice {
     adapter: AdapterInfo,
     state: Mutex<State>,
 }
 
-impl TimestampDevice {
+impl TestDevice {
+    fn require_live(&self, object: ObjectHandle) -> RhiResult<()> {
+        if self.state().retired.contains(&object) {
+            Err(RhiError::InvalidHandle {
+                kind: object.kind(),
+                bits: object.bits(),
+            })
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap()
     }
@@ -144,7 +157,7 @@ impl TimestampDevice {
     }
 }
 
-struct Factory(Arc<TimestampDevice>);
+struct Factory(Arc<TestDevice>);
 
 impl RhiBackendFactory for Factory {
     fn backend_id(&self) -> BackendId {
@@ -169,7 +182,7 @@ impl RhiBackendFactory for Factory {
     }
 }
 
-impl RhiDevice for TimestampDevice {
+impl RhiDevice for TestDevice {
     fn as_any(&self) -> &(dyn std::any::Any + Send + Sync) {
         self
     }
@@ -190,12 +203,18 @@ impl RhiDevice for TimestampDevice {
     }
 
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
-        let ObjectHandle::QuerySet(handle) = object else {
-            panic!("unexpected destruction: {object:?}")
-        };
         // Do not panic during unwinding if a different mock assertion poisoned the lock.
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
-        state.destroyed.push(handle);
+        match object {
+            ObjectHandle::QuerySet(handle) => state.destroyed.push(handle),
+            ObjectHandle::Shader(_)
+            | ObjectHandle::BindGroupLayout(_)
+            | ObjectHandle::RenderPipeline(_)
+            | ObjectHandle::ComputePipeline(_) => {
+                state.retired.insert(object);
+            }
+            _ => panic!("unexpected destruction: {object:?}"),
+        }
         Ok(())
     }
 
@@ -318,22 +337,33 @@ impl RhiDevice for TimestampDevice {
         &self,
         _: &BindGroupLayoutDescriptor,
     ) -> RhiResult<BindGroupLayoutHandle> {
-        panic!("unexpected bind layout")
+        Ok(BindGroupLayoutHandle::from_parts(0, 1).unwrap())
     }
     fn create_bind_group(&self, _: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
         panic!("unexpected bind group")
     }
     fn create_render_pipeline(
         &self,
-        _: &RenderPipelineDescriptor,
+        descriptor: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        panic!("unexpected render pipeline")
+        self.require_live(ObjectHandle::Shader(descriptor.vertex.shader))?;
+        if let Some(fragment) = &descriptor.fragment {
+            self.require_live(ObjectHandle::Shader(fragment.shader))?;
+        }
+        for &layout in &descriptor.bind_group_layouts {
+            self.require_live(ObjectHandle::BindGroupLayout(layout))?;
+        }
+        Ok(RenderPipelineHandle::from_parts(0, 1).unwrap())
     }
     fn create_compute_pipeline(
         &self,
-        _: &ComputePipelineDescriptor,
+        descriptor: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
-        panic!("unexpected compute pipeline")
+        self.require_live(ObjectHandle::Shader(descriptor.shader))?;
+        for &layout in &descriptor.bind_group_layouts {
+            self.require_live(ObjectHandle::BindGroupLayout(layout))?;
+        }
+        Ok(ComputePipelineHandle::from_parts(0, 1).unwrap())
     }
     fn create_surface(&self, _: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
         panic!("unexpected surface")

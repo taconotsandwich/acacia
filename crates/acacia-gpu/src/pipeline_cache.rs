@@ -379,6 +379,8 @@ impl PipelineCache {
                 let result = gpu
                     .checked(gpu.raw_device().create_render_pipeline(&request.descriptor))
                     .map(|raw| api::RenderPipeline::new(raw, gpu.raw_device().clone()));
+                // Capture the whole request so queued work retains its shaders and layouts.
+                drop(request);
                 timing.success = result.is_ok();
                 result
             });
@@ -503,6 +505,8 @@ impl PipelineCache {
                             .create_compute_pipeline(&request.descriptor),
                     )
                     .map(|raw| api::ComputePipeline::new(raw, gpu.raw_device().clone()));
+                // Capture the whole request so queued work retains its shaders and layouts.
+                drop(request);
                 timing.success = result.is_ok();
                 result
             });
@@ -589,3 +593,7 @@ impl Default for PipelineCache {
         Self::new()
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/pipeline_cache/lifetimes.rs"]
+mod lifetime_tests;

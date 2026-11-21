@@ -96,7 +96,7 @@ pub use view_history::{
 use acacia_gpu as gpu;
 #[cfg(test)]
 #[allow(dead_code)]
-#[path = "../../acacia-gpu/src/tests/timestamp_query/support.rs"]
+#[path = "../../acacia-gpu/src/tests/support/backend.rs"]
 mod timestamp_test_support;
 
 mod zones;

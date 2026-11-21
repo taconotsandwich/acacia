@@ -1,11 +1,7 @@
 use super::*;
-use crate as gpu;
 
-#[allow(dead_code)]
-mod support;
-
+use crate::test_helpers::backend::Fixture;
 use acacia_rhi::{Fact, RhiError};
-use support::Fixture;
 
 #[test]
 fn completed_readback_preserves_query_range_submission_and_counter_width() {
