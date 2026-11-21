@@ -149,10 +149,10 @@ pub fn validate_layout_entry(
             BindingType::Texture { .. } => (
                 GraphicsFeatures::TEXTURE_BINDING_ARRAY,
                 "TEXTURE_BINDING_ARRAY",
-                "max_binding_array_elements_per_shader_stage",
+                "max_binding_array_sampled_image_elements_per_shader_stage",
                 capabilities
                     .limits
-                    .max_binding_array_elements_per_shader_stage,
+                    .max_binding_array_sampled_image_elements_per_shader_stage,
             ),
             BindingType::Buffer {
                 ty: BufferBindingType::Uniform,
@@ -160,28 +160,28 @@ pub fn validate_layout_entry(
             } => (
                 GraphicsFeatures::BUFFER_BINDING_ARRAY,
                 "BUFFER_BINDING_ARRAY",
-                "max_binding_array_elements_per_shader_stage",
+                "max_binding_array_uniform_buffer_elements_per_shader_stage",
                 capabilities
                     .limits
-                    .max_binding_array_elements_per_shader_stage,
+                    .max_binding_array_uniform_buffer_elements_per_shader_stage,
             ),
             BindingType::Buffer { .. } => (
                 GraphicsFeatures::BUFFER_BINDING_ARRAY
                     | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
                 "BUFFER_BINDING_ARRAY and STORAGE_RESOURCE_BINDING_ARRAY",
-                "max_binding_array_elements_per_shader_stage",
+                "max_binding_array_storage_buffer_elements_per_shader_stage",
                 capabilities
                     .limits
-                    .max_binding_array_elements_per_shader_stage,
+                    .max_binding_array_storage_buffer_elements_per_shader_stage,
             ),
             BindingType::StorageTexture { .. } => (
                 GraphicsFeatures::TEXTURE_BINDING_ARRAY
                     | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
                 "TEXTURE_BINDING_ARRAY and STORAGE_RESOURCE_BINDING_ARRAY",
-                "max_binding_array_elements_per_shader_stage",
+                "max_binding_array_storage_image_elements_per_shader_stage",
                 capabilities
                     .limits
-                    .max_binding_array_elements_per_shader_stage,
+                    .max_binding_array_storage_image_elements_per_shader_stage,
             ),
         };
         if !capabilities.features.contains(feature) {

@@ -13,21 +13,8 @@ pub(crate) fn graphics_limits(
     let max_compute_workgroups_per_dimension = limits.max_compute_work_group_count[0]
         .min(limits.max_compute_work_group_count[1])
         .min(limits.max_compute_work_group_count[2]);
-    // These layouts use ordinary descriptors, not update-after-bind descriptors. The one RHI
-    // non-sampler array limit must therefore fit every descriptor class it can represent.
-    let (
-        max_binding_array_elements_per_shader_stage,
-        max_binding_array_sampler_elements_per_shader_stage,
-    ) = descriptor_indexing_properties.map_or((0, 0), |_| {
-        (
-            limits
-                .max_per_stage_descriptor_sampled_images
-                .min(limits.max_per_stage_descriptor_uniform_buffers)
-                .min(limits.max_per_stage_descriptor_storage_buffers)
-                .min(limits.max_per_stage_descriptor_storage_images),
-            limits.max_per_stage_descriptor_samplers,
-        )
-    });
+    // Ordinary descriptor arrays use their own descriptor class's core limits.
+    let array_limit = |limit| descriptor_indexing_properties.map_or(0, |_| limit);
 
     GraphicsLimits {
         max_texture_dimension_1d: limits.max_image_dimension1_d,
@@ -36,8 +23,21 @@ pub(crate) fn graphics_limits(
         max_texture_array_layers: limits.max_image_array_layers,
         max_bind_groups: limits.max_bound_descriptor_sets,
         max_bindings_per_bind_group: limits.max_per_stage_resources,
-        max_binding_array_elements_per_shader_stage,
-        max_binding_array_sampler_elements_per_shader_stage,
+        max_binding_array_sampled_image_elements_per_shader_stage: array_limit(
+            limits.max_per_stage_descriptor_sampled_images,
+        ),
+        max_binding_array_storage_image_elements_per_shader_stage: array_limit(
+            limits.max_per_stage_descriptor_storage_images,
+        ),
+        max_binding_array_uniform_buffer_elements_per_shader_stage: array_limit(
+            limits.max_per_stage_descriptor_uniform_buffers,
+        ),
+        max_binding_array_storage_buffer_elements_per_shader_stage: array_limit(
+            limits.max_per_stage_descriptor_storage_buffers,
+        ),
+        max_binding_array_sampler_elements_per_shader_stage: array_limit(
+            limits.max_per_stage_descriptor_samplers,
+        ),
         max_sampled_textures_per_shader_stage: limits.max_per_stage_descriptor_sampled_images,
         max_samplers_per_shader_stage: limits.max_per_stage_descriptor_samplers,
         max_storage_buffers_per_shader_stage: limits.max_per_stage_descriptor_storage_buffers,

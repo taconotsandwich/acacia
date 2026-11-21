@@ -373,7 +373,9 @@ fn binding_array_preference_remains_texture_feature_gated() {
     supported.features =
         GraphicsFeatures::TEXTURE_BINDING_ARRAY | GraphicsFeatures::BUFFER_BINDING_ARRAY;
     supported.limits.max_sampled_textures_per_shader_stage = 128;
-    supported.limits.max_binding_array_elements_per_shader_stage = 128;
+    supported
+        .limits
+        .max_binding_array_sampled_image_elements_per_shader_stage = 128;
     let requirements = GraphicsRequirements::default();
 
     let buffer_only = requirements
@@ -382,7 +384,7 @@ fn binding_array_preference_remains_texture_feature_gated() {
     assert_eq!(
         buffer_only
             .limits
-            .max_binding_array_elements_per_shader_stage,
+            .max_binding_array_sampled_image_elements_per_shader_stage,
         0
     );
 
@@ -390,7 +392,9 @@ fn binding_array_preference_remains_texture_feature_gated() {
         .normalized_for_device_request(GraphicsFeatures::TEXTURE_BINDING_ARRAY, &supported);
     assert_eq!(texture.limits.max_sampled_textures_per_shader_stage, 64);
     assert_eq!(
-        texture.limits.max_binding_array_elements_per_shader_stage,
+        texture
+            .limits
+            .max_binding_array_sampled_image_elements_per_shader_stage,
         64
     );
 }

@@ -17,7 +17,10 @@ fn capabilities() -> GraphicsCapabilities {
         features: GraphicsFeatures::empty(),
         limits: GraphicsLimits {
             max_bindings_per_bind_group: 8,
-            max_binding_array_elements_per_shader_stage: 8,
+            max_binding_array_sampled_image_elements_per_shader_stage: 8,
+            max_binding_array_storage_image_elements_per_shader_stage: 8,
+            max_binding_array_uniform_buffer_elements_per_shader_stage: 8,
+            max_binding_array_storage_buffer_elements_per_shader_stage: 8,
             max_binding_array_sampler_elements_per_shader_stage: 8,
             max_dynamic_uniform_buffers_per_pipeline_layout: 4,
             max_dynamic_storage_buffers_per_pipeline_layout: 4,
@@ -222,7 +225,7 @@ fn binding_array_limit_is_typed() {
     assert!(matches!(
         validate_bind_group_layout(&layout(vec![buffer_array]), &caps),
         Err(RhiError::LimitExceeded {
-            name: "max_binding_array_elements_per_shader_stage",
+            name: "max_binding_array_uniform_buffer_elements_per_shader_stage",
             required: 9,
             supported: 8,
         })
@@ -519,4 +522,82 @@ fn private_mapped_buffer_is_rejected() {
         memory: MemoryIntent::GpuOnly,
     };
     assert!(validate_buffer_descriptor(&descriptor, &capabilities()).is_err());
+}
+
+#[test]
+fn binding_arrays_preserve_descriptor_class_capacity_and_stage_totals() {
+    let mut caps = capabilities();
+    caps.features = GraphicsFeatures::all();
+    caps.limits
+        .max_binding_array_sampled_image_elements_per_shader_stage = 200;
+    caps.limits
+        .max_binding_array_storage_image_elements_per_shader_stage = 16;
+    let mut image = sampled(TextureSampleType::Float { filterable: true });
+    image.count = Some(64);
+    let large_sampled = layout(vec![image.clone()]);
+    assert!(validate_bind_group_layout(&large_sampled, &caps).is_ok());
+    assert!(crate::validation::validate_stage_binding_limits(&[&large_sampled], &caps).is_ok());
+
+    let cases = [
+        (
+            BindingType::StorageTexture {
+                access: StorageTextureAccess::WriteOnly,
+                format: TextureFormat::Rgba8Unorm,
+                view_dimension: TextureViewDimension::D2,
+            },
+            "max_binding_array_storage_image_elements_per_shader_stage",
+            16,
+        ),
+        (
+            uniform(false, None),
+            "max_binding_array_uniform_buffer_elements_per_shader_stage",
+            8,
+        ),
+        (
+            storage(false, None),
+            "max_binding_array_storage_buffer_elements_per_shader_stage",
+            8,
+        ),
+        (
+            BindingType::Sampler(SamplerBindingType::Filtering),
+            "max_binding_array_sampler_elements_per_shader_stage",
+            8,
+        ),
+        (
+            image.ty,
+            "max_binding_array_sampled_image_elements_per_shader_stage",
+            200,
+        ),
+    ];
+    for (ty, name, capacity) in cases {
+        let mut array = entry(0, ty);
+        array.count = Some(capacity + 1);
+        let oversized = layout(vec![array.clone()]);
+        let assert_limit = |result: crate::RhiResult<()>| {
+            let Err(RhiError::LimitExceeded {
+                name: actual_name,
+                required,
+                supported,
+            }) = result
+            else {
+                panic!("expected {name} limit error, got {result:?}");
+            };
+            assert_eq!(
+                (actual_name, required, supported),
+                (name, u64::from(capacity + 1), u64::from(capacity))
+            );
+        };
+        assert_limit(validate_bind_group_layout(&oversized, &caps));
+        array.count = Some(capacity);
+        let full = layout(vec![array]);
+        assert!(validate_bind_group_layout(&full, &caps).is_ok());
+        assert!(crate::validation::validate_stage_binding_limits(&[&full], &caps).is_ok());
+        let mut scalar = entry(0, ty);
+        scalar.count = Some(1);
+        let extra = layout(vec![scalar]);
+        assert_limit(crate::validation::validate_stage_binding_limits(
+            &[&full, &extra],
+            &caps,
+        ));
+    }
 }

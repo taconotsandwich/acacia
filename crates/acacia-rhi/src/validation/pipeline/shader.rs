@@ -12,7 +12,10 @@ struct StageBindingCounts {
     storage_buffers: [u64; 3],
     storage_textures: [u64; 3],
     uniform_buffers: [u64; 3],
-    array_elements: [u64; 3],
+    sampled_image_array_elements: [u64; 3],
+    storage_image_array_elements: [u64; 3],
+    uniform_buffer_array_elements: [u64; 3],
+    storage_buffer_array_elements: [u64; 3],
     sampler_array_elements: [u64; 3],
 }
 
@@ -23,18 +26,17 @@ pub fn validate_stage_binding_limits(
     let mut counts = StageBindingCounts::default();
     for entry in layouts.iter().flat_map(|layout| &layout.entries) {
         if let Some(count) = entry.count {
-            add_stages(
-                &mut counts.array_elements,
-                entry.visibility,
-                u64::from(count),
-            );
-            if matches!(entry.ty, BindingType::Sampler(_)) {
-                add_stages(
-                    &mut counts.sampler_array_elements,
-                    entry.visibility,
-                    u64::from(count),
-                );
-            }
+            let destination = match entry.ty {
+                BindingType::Buffer {
+                    ty: BufferBindingType::Uniform,
+                    ..
+                } => &mut counts.uniform_buffer_array_elements,
+                BindingType::Buffer { .. } => &mut counts.storage_buffer_array_elements,
+                BindingType::Sampler(_) => &mut counts.sampler_array_elements,
+                BindingType::Texture { .. } => &mut counts.sampled_image_array_elements,
+                BindingType::StorageTexture { .. } => &mut counts.storage_image_array_elements,
+            };
+            add_stages(destination, entry.visibility, u64::from(count));
             continue;
         }
         let destination = match entry.ty {
@@ -77,9 +79,24 @@ pub fn validate_stage_binding_limits(
             limits.max_uniform_buffers_per_shader_stage,
         ),
         (
-            "max_binding_array_elements_per_shader_stage",
-            stage_max(counts.array_elements),
-            limits.max_binding_array_elements_per_shader_stage,
+            "max_binding_array_sampled_image_elements_per_shader_stage",
+            stage_max(counts.sampled_image_array_elements),
+            limits.max_binding_array_sampled_image_elements_per_shader_stage,
+        ),
+        (
+            "max_binding_array_storage_image_elements_per_shader_stage",
+            stage_max(counts.storage_image_array_elements),
+            limits.max_binding_array_storage_image_elements_per_shader_stage,
+        ),
+        (
+            "max_binding_array_uniform_buffer_elements_per_shader_stage",
+            stage_max(counts.uniform_buffer_array_elements),
+            limits.max_binding_array_uniform_buffer_elements_per_shader_stage,
+        ),
+        (
+            "max_binding_array_storage_buffer_elements_per_shader_stage",
+            stage_max(counts.storage_buffer_array_elements),
+            limits.max_binding_array_storage_buffer_elements_per_shader_stage,
         ),
         (
             "max_binding_array_sampler_elements_per_shader_stage",

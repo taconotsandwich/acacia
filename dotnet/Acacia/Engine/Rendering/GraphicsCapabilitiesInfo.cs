@@ -200,7 +200,10 @@ public sealed record GraphicsLimitsInfo
     public uint MaxTextureArrayLayers { get; init; }
     public uint MaxBindGroups { get; init; }
     public uint MaxBindingsPerBindGroup { get; init; }
-    public uint MaxBindingArrayElementsPerShaderStage { get; init; }
+    public uint MaxBindingArraySampledImageElementsPerShaderStage { get; init; }
+    public uint MaxBindingArrayStorageImageElementsPerShaderStage { get; init; }
+    public uint MaxBindingArrayUniformBufferElementsPerShaderStage { get; init; }
+    public uint MaxBindingArrayStorageBufferElementsPerShaderStage { get; init; }
     public uint MaxBindingArraySamplerElementsPerShaderStage { get; init; }
     public uint MaxSampledTexturesPerShaderStage { get; init; }
     public uint MaxSamplersPerShaderStage { get; init; }

@@ -4,7 +4,7 @@ fn capable() -> GraphicsCapabilities {
     GraphicsCapabilities {
         features: GraphicsFeatures::all(),
         limits: acacia_gpu::GraphicsLimits {
-            max_binding_array_elements_per_shader_stage: 64,
+            max_binding_array_sampled_image_elements_per_shader_stage: 64,
             max_sampled_textures_per_shader_stage: 64,
             ..Default::default()
         },
@@ -26,7 +26,7 @@ fn bindless_rows_require_their_actual_features_and_array_capacity() {
         } else {
             capabilities
                 .limits
-                .max_binding_array_elements_per_shader_stage = 16;
+                .max_binding_array_sampled_image_elements_per_shader_stage = 16;
         }
         let CapabilityPreflight::Unavailable(reason) = bindless_capabilities(&capabilities) else {
             panic!("an undersized array must leave the GPU row unavailable");

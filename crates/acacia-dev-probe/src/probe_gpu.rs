@@ -59,7 +59,7 @@ fn bindless_capabilities(capabilities: &GraphicsCapabilities) -> CapabilityPrefl
     let count = acacia_gpu::BINDLESS_TEXTURE_ARRAY_SIZE;
     let arrays = capabilities
         .limits
-        .max_binding_array_elements_per_shader_stage;
+        .max_binding_array_sampled_image_elements_per_shader_stage;
     let textures = capabilities.limits.max_sampled_textures_per_shader_stage;
     if capabilities.features.contains(required) && arrays >= count && textures >= count {
         CapabilityPreflight::Ready

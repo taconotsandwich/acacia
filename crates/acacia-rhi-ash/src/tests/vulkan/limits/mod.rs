@@ -50,7 +50,22 @@ fn limits_translation_preserves_direct_and_derived_limits() {
 
     assert_eq!(translated.max_texture_dimension_2d, 16_384);
     assert_eq!(translated.max_bindings_per_bind_group, 192);
-    assert_eq!(translated.max_binding_array_elements_per_shader_stage, 16);
+    assert_eq!(
+        translated.max_binding_array_sampled_image_elements_per_shader_stage,
+        72
+    );
+    assert_eq!(
+        translated.max_binding_array_storage_image_elements_per_shader_stage,
+        16
+    );
+    assert_eq!(
+        translated.max_binding_array_uniform_buffer_elements_per_shader_stage,
+        20
+    );
+    assert_eq!(
+        translated.max_binding_array_storage_buffer_elements_per_shader_stage,
+        24
+    );
     assert_eq!(
         translated.max_binding_array_sampler_elements_per_shader_stage,
         28
@@ -78,7 +93,22 @@ fn unavailable_descriptor_indexing_and_multiview_use_conservative_limits() {
         false,
     );
 
-    assert_eq!(translated.max_binding_array_elements_per_shader_stage, 0);
+    assert_eq!(
+        translated.max_binding_array_sampled_image_elements_per_shader_stage,
+        0
+    );
+    assert_eq!(
+        translated.max_binding_array_storage_image_elements_per_shader_stage,
+        0
+    );
+    assert_eq!(
+        translated.max_binding_array_uniform_buffer_elements_per_shader_stage,
+        0
+    );
+    assert_eq!(
+        translated.max_binding_array_storage_buffer_elements_per_shader_stage,
+        0
+    );
     assert_eq!(
         translated.max_binding_array_sampler_elements_per_shader_stage,
         0

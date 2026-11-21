@@ -94,9 +94,18 @@ internal static class GraphicsRuntimeInfoJson
         MaxTextureArrayLayers = UInt32(element, "max_texture_array_layers"),
         MaxBindGroups = UInt32(element, "max_bind_groups"),
         MaxBindingsPerBindGroup = UInt32(element, "max_bindings_per_bind_group"),
-        MaxBindingArrayElementsPerShaderStage = UInt32(
+        MaxBindingArraySampledImageElementsPerShaderStage = UInt32(
             element,
-            "max_binding_array_elements_per_shader_stage"),
+            "max_binding_array_sampled_image_elements_per_shader_stage"),
+        MaxBindingArrayStorageImageElementsPerShaderStage = UInt32(
+            element,
+            "max_binding_array_storage_image_elements_per_shader_stage"),
+        MaxBindingArrayUniformBufferElementsPerShaderStage = UInt32(
+            element,
+            "max_binding_array_uniform_buffer_elements_per_shader_stage"),
+        MaxBindingArrayStorageBufferElementsPerShaderStage = UInt32(
+            element,
+            "max_binding_array_storage_buffer_elements_per_shader_stage"),
         MaxBindingArraySamplerElementsPerShaderStage = UInt32(
             element,
             "max_binding_array_sampler_elements_per_shader_stage"),

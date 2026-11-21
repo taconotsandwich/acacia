@@ -143,7 +143,10 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
             // the material stack requires at least seven.
             max_bind_groups: 8,
             max_bindings_per_bind_group: 96,
-            max_binding_array_elements_per_shader_stage: 0,
+            max_binding_array_sampled_image_elements_per_shader_stage: 0,
+            max_binding_array_storage_image_elements_per_shader_stage: 0,
+            max_binding_array_uniform_buffer_elements_per_shader_stage: 0,
+            max_binding_array_storage_buffer_elements_per_shader_stage: 0,
             max_binding_array_sampler_elements_per_shader_stage: 0,
             max_sampled_textures_per_shader_stage: 128,
             max_samplers_per_shader_stage: 16,

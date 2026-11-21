@@ -321,7 +321,14 @@ fn rhi_limits(value: &wgpu::Limits) -> GraphicsLimits {
         max_texture_array_layers: value.max_texture_array_layers,
         max_bind_groups: value.max_bind_groups,
         max_bindings_per_bind_group: value.max_bindings_per_bind_group,
-        max_binding_array_elements_per_shader_stage: value
+        // wgpu shares one budget across non-sampler arrays and enforces the aggregate itself.
+        max_binding_array_sampled_image_elements_per_shader_stage: value
+            .max_binding_array_elements_per_shader_stage,
+        max_binding_array_storage_image_elements_per_shader_stage: value
+            .max_binding_array_elements_per_shader_stage,
+        max_binding_array_uniform_buffer_elements_per_shader_stage: value
+            .max_binding_array_elements_per_shader_stage,
+        max_binding_array_storage_buffer_elements_per_shader_stage: value
             .max_binding_array_elements_per_shader_stage,
         max_binding_array_sampler_elements_per_shader_stage: value
             .max_binding_array_sampler_elements_per_shader_stage,

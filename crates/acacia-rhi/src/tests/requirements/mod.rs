@@ -31,6 +31,8 @@ fn union_uses_requirement_semantics() {
         features: GraphicsFeatures::SHADER_F16,
         limits: GraphicsLimitRequirements {
             max_bind_groups: 2,
+            max_binding_array_sampled_image_elements_per_shader_stage: 200,
+            max_binding_array_storage_buffer_elements_per_shader_stage: 8,
             min_uniform_buffer_offset_alignment: Some(256),
             ..GraphicsLimitRequirements::default()
         },
@@ -44,6 +46,9 @@ fn union_uses_requirement_semantics() {
         features: GraphicsFeatures::IMMEDIATE_DATA,
         limits: GraphicsLimitRequirements {
             max_bind_groups: 3,
+            max_binding_array_storage_image_elements_per_shader_stage: 16,
+            max_binding_array_uniform_buffer_elements_per_shader_stage: 32,
+            max_binding_array_sampler_elements_per_shader_stage: 64,
             min_uniform_buffer_offset_alignment: Some(128),
             ..GraphicsLimitRequirements::default()
         },
@@ -55,6 +60,37 @@ fn union_uses_requirement_semantics() {
     };
     let union = left.union(&right);
     assert_eq!(union.limits.max_bind_groups, 3);
+    assert_eq!(
+        union
+            .limits
+            .max_binding_array_sampled_image_elements_per_shader_stage,
+        200
+    );
+    assert_eq!(
+        union
+            .limits
+            .max_binding_array_storage_image_elements_per_shader_stage,
+        16
+    );
+    assert_eq!(
+        union
+            .limits
+            .max_binding_array_uniform_buffer_elements_per_shader_stage,
+        32
+    );
+    assert_eq!(
+        union
+            .limits
+            .max_binding_array_storage_buffer_elements_per_shader_stage,
+        8
+    );
+    assert_eq!(
+        union
+            .limits
+            .max_binding_array_sampler_elements_per_shader_stage,
+        64
+    );
+
     assert_eq!(union.limits.min_uniform_buffer_offset_alignment, Some(128));
     assert!(
         union

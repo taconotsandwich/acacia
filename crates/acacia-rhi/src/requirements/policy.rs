@@ -73,12 +73,14 @@ impl GraphicsRequirements {
             );
             normalized
                 .limits
-                .max_binding_array_elements_per_shader_stage = with_preference(
+                .max_binding_array_sampled_image_elements_per_shader_stage = with_preference(
                 normalized
                     .limits
-                    .max_binding_array_elements_per_shader_stage,
+                    .max_binding_array_sampled_image_elements_per_shader_stage,
                 PREFERRED_BINDING_ARRAY_ELEMENTS_PER_SHADER_STAGE,
-                supported.limits.max_binding_array_elements_per_shader_stage,
+                supported
+                    .limits
+                    .max_binding_array_sampled_image_elements_per_shader_stage,
             );
         }
         normalized
@@ -145,7 +147,10 @@ pub(super) fn validate_limits(
         max_texture_array_layers,
         max_bind_groups,
         max_bindings_per_bind_group,
-        max_binding_array_elements_per_shader_stage,
+        max_binding_array_sampled_image_elements_per_shader_stage,
+        max_binding_array_storage_image_elements_per_shader_stage,
+        max_binding_array_uniform_buffer_elements_per_shader_stage,
+        max_binding_array_storage_buffer_elements_per_shader_stage,
         max_binding_array_sampler_elements_per_shader_stage,
         max_sampled_textures_per_shader_stage,
         max_samplers_per_shader_stage,

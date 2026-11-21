@@ -63,3 +63,35 @@ fn formats_requiring_unavailable_native_features_are_omitted() {
     assert!(!formats.contains(&TextureFormat::Etc2Rgb8Unorm));
     assert!(!formats.contains(&TextureFormat::Depth32FloatStencil8));
 }
+
+#[test]
+fn array_limits_preserve_wgpu_budgets_without_collapsing_to_storage_image_limits() {
+    let native = wgpu::Limits {
+        max_binding_array_elements_per_shader_stage: 512,
+        max_binding_array_sampler_elements_per_shader_stage: 32,
+        max_sampled_textures_per_shader_stage: 200,
+        max_storage_textures_per_shader_stage: 16,
+        ..wgpu::Limits::default()
+    };
+    let limits = rhi_limits(&native);
+    assert_eq!(
+        limits.max_binding_array_sampled_image_elements_per_shader_stage,
+        512
+    );
+    assert_eq!(
+        limits.max_binding_array_storage_image_elements_per_shader_stage,
+        512
+    );
+    assert_eq!(
+        limits.max_binding_array_uniform_buffer_elements_per_shader_stage,
+        512
+    );
+    assert_eq!(
+        limits.max_binding_array_storage_buffer_elements_per_shader_stage,
+        512
+    );
+    assert_eq!(
+        limits.max_binding_array_sampler_elements_per_shader_stage,
+        32
+    );
+}

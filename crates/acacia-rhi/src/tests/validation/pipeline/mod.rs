@@ -193,14 +193,14 @@ layout_limit_tests! {
     uniform_buffer_per_stage_limit_is_portable_and_typed =>
         max_uniform_buffers_per_shader_stage, entry(uniform(false), None);
     binding_array_element_per_stage_limit_is_portable_and_typed =>
-        max_binding_array_elements_per_shader_stage, sampled_texture_entry(Some(1));
+        max_binding_array_sampled_image_elements_per_shader_stage, sampled_texture_entry(Some(1));
 }
 
 #[test]
 fn sampler_array_element_per_stage_limit_is_portable_and_typed() {
     let mut capabilities = capabilities();
     let limits = &mut capabilities.limits;
-    limits.max_binding_array_elements_per_shader_stage = 1;
+    limits.max_binding_array_sampled_image_elements_per_shader_stage = 1;
     limits.max_binding_array_sampler_elements_per_shader_stage = 0;
     let layout = layout(vec![entry(
         BindingType::Sampler(SamplerBindingType::Filtering),

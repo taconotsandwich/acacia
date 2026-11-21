@@ -40,7 +40,10 @@ public sealed class GraphicsRuntimeInfoTests
                 "max_texture_array_layers":256,
                 "max_bind_groups":8,
                 "max_bindings_per_bind_group":1000,
-                "max_binding_array_elements_per_shader_stage":64,
+                "max_binding_array_sampled_image_elements_per_shader_stage":200,
+                "max_binding_array_storage_image_elements_per_shader_stage":16,
+                "max_binding_array_uniform_buffer_elements_per_shader_stage":180,
+                "max_binding_array_storage_buffer_elements_per_shader_stage":160,
                 "max_binding_array_sampler_elements_per_shader_stage":64,
                 "max_sampled_textures_per_shader_stage":64,
                 "max_samplers_per_shader_stage":16,
@@ -107,6 +110,11 @@ public sealed class GraphicsRuntimeInfoTests
                 | GraphicsQueueCapabilities.Present,
             Assert.Single(info.Adapter.Queues).Capabilities);
         Assert.Equal(8U, info.Adapter.Capabilities.Limits.MaxBindGroups);
+        Assert.Equal(200U, info.Adapter.Capabilities.Limits.MaxBindingArraySampledImageElementsPerShaderStage);
+        Assert.Equal(16U, info.Adapter.Capabilities.Limits.MaxBindingArrayStorageImageElementsPerShaderStage);
+        Assert.Equal(180U, info.Adapter.Capabilities.Limits.MaxBindingArrayUniformBufferElementsPerShaderStage);
+        Assert.Equal(160U, info.Adapter.Capabilities.Limits.MaxBindingArrayStorageBufferElementsPerShaderStage);
+        Assert.Equal(64U, info.Adapter.Capabilities.Limits.MaxBindingArraySamplerElementsPerShaderStage);
         Assert.Equal(
             GraphicsTextureFormat.Rgba8Unorm,
             Assert.Single(info.Adapter.Capabilities.Formats).Format);
