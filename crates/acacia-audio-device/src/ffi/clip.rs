@@ -16,6 +16,7 @@ use acacia_audio_core::{AudioClip, Waveform};
 /// # Safety
 ///
 /// `samples` points to `len` readable floats, or `len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_clip_buffered(
     samples: *const f32,
@@ -58,6 +59,7 @@ pub unsafe extern "C" fn acacia_audio_clip_buffered(
 }
 
 /// The returned asset handle owns the clip until released with `acacia_handle_release`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_generated(
     waveform: u8,

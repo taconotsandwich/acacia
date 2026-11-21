@@ -42,6 +42,7 @@ pub fn selection(mask: u8, blend: u8) -> Result<ListenerSelection, AudioError> {
 }
 
 /// Sets listener slot `index`; a null `listener` removes it.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_listener(
     index: u32,
@@ -53,6 +54,7 @@ pub extern "C" fn acacia_audio_set_listener(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_listener(
     index: u32,
@@ -80,6 +82,7 @@ pub extern "C" fn acacia_audio_get_listener(
 /// # Safety
 ///
 /// `listeners` is null or points to `count` writable listener slots.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_listeners(
     listeners: *mut FfiAudioListener,
@@ -115,11 +118,13 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: u8) -> StatusCode {
     with_audio_state_mut(|audio| audio.set_voice_listeners(VoiceId(voice), selection(mask, blend)?))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_listeners(
     voice: u32,

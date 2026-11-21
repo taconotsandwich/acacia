@@ -21,6 +21,7 @@ fn disabled() -> StatusCode {
     value::invalid("constant-Q analysis requires the audio_analysis build feature")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_constant_q(
     bus: u32,
@@ -52,6 +53,7 @@ pub extern "C" fn acacia_audio_mixer_start_constant_q(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_constant_q(bus: u32) -> StatusCode {
     #[cfg(feature = "analysis")]
@@ -65,6 +67,7 @@ pub extern "C" fn acacia_audio_mixer_stop_constant_q(bus: u32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_constant_q_running(bus: u32) -> u8 {
     #[cfg(feature = "analysis")]
@@ -91,6 +94,7 @@ pub extern "C" fn acacia_audio_mixer_is_constant_q_running(bus: u32) -> u8 {
 /// `magnitudes` must be null or writable for `capacity` floats. `phases` may
 /// be null to skip phase output, otherwise writable for `capacity` floats and
 /// disjoint from `magnitudes`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_read_constant_q(
     bus: u32,

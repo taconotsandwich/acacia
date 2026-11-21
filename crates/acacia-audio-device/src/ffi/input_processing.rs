@@ -27,6 +27,7 @@ pub(super) fn options(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_processing_capabilities(
     out: Out<'_, FfiAudioInputProcessingCapabilities>,
@@ -42,6 +43,7 @@ pub extern "C" fn acacia_audio_input_get_processing_capabilities(
 }
 
 /// Return 1 with actual processing settings, 0 for an idle session, or -1 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_processing_status(
     session: u64,

@@ -39,6 +39,7 @@ unsafe fn write_matrix(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_ambisonic_encoding_matrix(
     format: u8,
@@ -59,6 +60,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_encoding_matrix(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_ambisonic_conversion_matrix(
     source: u8,
@@ -79,6 +81,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_conversion_matrix(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_ambisonic_rotation_matrix(
     format: u8,
@@ -100,6 +103,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_rotation_matrix(
 /// # Safety
 ///
 /// `gains` is null or points to `count` writable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_ambisonic_decoding_matrix(
     format: u8,
@@ -150,6 +154,7 @@ pub(super) fn resolve(
 }
 
 /// Read a voice's accepted ambisonic playback options, if it has any.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
     voice: u32,
@@ -184,6 +189,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
 }
 
 /// Rotate a playing soundfield by a finite, nonzero quaternion.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_ambisonic_rotation(
     voice: u32,

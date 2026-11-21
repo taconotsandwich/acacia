@@ -31,6 +31,7 @@ name = "acacia-audio"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-event",
+ "acacia-ffi-abi",
 ]
 
 [[package]]
@@ -38,6 +39,7 @@ name = "acacia-audio-core"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
+ "acacia-ffi-abi",
  "glam",
  "realfft",
  "serde",
@@ -55,6 +57,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
  "block2",
  "coreaudio-rs",
@@ -92,6 +95,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
  "bitflags",
  "crossbeam-channel",
@@ -122,6 +126,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
  "bitflags",
  "block2",
@@ -167,6 +172,7 @@ dependencies = [
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",
+ "acacia-ffi-abi",
  "acacia-loader",
  "bitflags",
  "cpal",
@@ -236,6 +242,7 @@ dependencies = [
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
+ "acacia-ffi-abi",
  "libloading 0.9.0",
  "linkme",
  "spin",
@@ -265,6 +272,13 @@ dependencies = [
  "serde_json",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-ffi-abi"
+version = "0.1.0"
+dependencies = [
+ "acacia-derive",
 ]
 
 [[package]]

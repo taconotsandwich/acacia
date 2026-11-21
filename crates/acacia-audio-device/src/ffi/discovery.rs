@@ -13,11 +13,13 @@ fn missing_vca() -> AudioError {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_count() -> i32 {
     mixer::read(|mixer| Ok(mixer.buses().len() as i32)).unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: Out<'_, u32>) -> StatusCode {
     value::write(
@@ -32,6 +34,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_at(index: u32, out: Out<'_, u32>) -
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_info(
     bus_id: u32,
@@ -54,6 +57,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_info(
 /// Returns the required UTF-8 byte count, or -1 on failure; writes only when capacity suffices.
 /// # Safety
 /// `out` must be null or point to `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
     bus_id: u32,
@@ -72,6 +76,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_get_bus_path(
 
 /// # Safety
 /// `path` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_find_bus(
     path: *const u8,
@@ -87,6 +92,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_find_bus(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_meter(
     bus_id: u32,
@@ -105,6 +111,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_meter(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_count() -> i32 {
     mixer::read(|mixer| Ok(mixer.vcas().len() as i32)).unwrap_or(-1)
@@ -112,6 +119,7 @@ pub extern "C" fn acacia_audio_vca_count() -> i32 {
 
 /// # Safety
 /// `name` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_vca_find(
     name: *const u8,
@@ -130,6 +138,7 @@ pub unsafe extern "C" fn acacia_audio_vca_find(
 /// Returns the required UTF-8 byte count, or -1 on failure; writes only when capacity suffices.
 /// # Safety
 /// `out` must be null or point to `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capacity: i32) -> i32 {
     mixer::read(|mixer| {
@@ -142,6 +151,7 @@ pub unsafe extern "C" fn acacia_audio_vca_get_name(vca: u32, out: *mut u8, capac
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_get_volume(vca: u32) -> f32 {
     mixer::read(|mixer| {
@@ -153,6 +163,7 @@ pub extern "C" fn acacia_audio_vca_get_volume(vca: u32) -> f32 {
     .unwrap_or(f32::NAN)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_vca_set_volume(
     vca: u32,

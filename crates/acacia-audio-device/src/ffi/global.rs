@@ -7,6 +7,7 @@ use crate::{AudioClock, AudioConfig, AudioState};
 
 use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
     match read_resource_optional::<AudioState, _>(AudioState::master_volume) {
@@ -22,11 +23,13 @@ pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
     with_state_update(|state| state.set_master_volume(volume))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_paused() -> u8 {
     match read_resource_optional::<AudioState, _>(|state| u8::from(state.paused())) {
@@ -42,6 +45,7 @@ pub extern "C" fn acacia_audio_get_paused() -> u8 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
     if paused > 1 {
@@ -56,6 +60,7 @@ pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
 ///
 /// # Safety
 /// `name` must be null or point to `length` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_set_default_spatializer(
     name: *const u8,
@@ -70,6 +75,7 @@ pub unsafe extern "C" fn acacia_audio_set_default_spatializer(
     with_state_update(|state| state.set_default_spatializer(name))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
     match read_resource_optional::<AudioState, _>(AudioState::speed_of_sound) {
@@ -85,6 +91,7 @@ pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     match with_world_mut(|world| {
@@ -102,6 +109,7 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
     match read_resource_optional::<AudioClock, _>(|clock| clock.0.current_seconds()) {

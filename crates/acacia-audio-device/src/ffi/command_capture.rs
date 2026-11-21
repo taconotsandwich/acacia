@@ -101,6 +101,7 @@ fn release<T>(registry: &Registry<T>, handle: u64) -> StatusCode {
 
 /// Starts capture on the current runtime. Release stops capture; existing log
 /// snapshots have independent ownership. Only one capture can record at a time.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_start(
     options: In<'_, FfiAudioCommandCaptureOptions>,
@@ -134,6 +135,7 @@ pub extern "C" fn acacia_audio_command_capture_start(
 
 /// Stops new submissions. Snapshot again after in-flight blocks and queued
 /// receipts settle to obtain their final dispositions.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_stop(handle: u64) -> StatusCode {
     match get(&CAPTURES, handle) {
@@ -146,6 +148,7 @@ pub extern "C" fn acacia_audio_command_capture_stop(handle: u64) -> StatusCode {
 }
 
 /// Writes an owned log handle for the capture's current state to `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_snapshot(
     handle: u64,
@@ -172,6 +175,7 @@ pub extern "C" fn acacia_audio_command_capture_snapshot(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_release(handle: u64) -> StatusCode {
     match get(&CAPTURES, handle) {

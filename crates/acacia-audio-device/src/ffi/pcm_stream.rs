@@ -43,6 +43,7 @@ fn change<T>(
 ///
 /// A non-null `concurrency` has a group array that is null or points to
 /// `group_count` readable groups, each naming `length` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     options: In<'_, FfiAudioPcmStreamOptions>,
@@ -105,6 +106,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
 
 /// # Safety
 /// `samples` must be null with zero `len`, or point to `len` readable floats.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_pcm_stream_write(
     id: u64,
@@ -128,6 +130,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_write(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_get_status(
     id: u64,
@@ -158,6 +161,7 @@ pub extern "C" fn acacia_audio_pcm_stream_get_status(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
     id: u64,
@@ -178,6 +182,7 @@ pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_flush(id: u64, generation: Out<'_, u64>) -> StatusCode {
     let generation = match value::output(generation) {
@@ -187,6 +192,7 @@ pub extern "C" fn acacia_audio_pcm_stream_flush(id: u64, generation: Out<'_, u64
     value::write(generation, change(id, AudioPcmStream::flush))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_finish(id: u64) -> StatusCode {
     change(id, |stream| {
@@ -197,6 +203,7 @@ pub extern "C" fn acacia_audio_pcm_stream_finish(id: u64) -> StatusCode {
     .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_release(id: u64) -> StatusCode {
     write_resource_optional::<ManagedSubscriptions, _>(|registry| {

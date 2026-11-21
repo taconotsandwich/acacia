@@ -47,6 +47,7 @@ fn progress(value: AudioClipAnalysisProgress) -> FfiAudioClipAnalysisProgress {
 
 /// Create an independent offline job. It keeps its own PCM/decoder ownership;
 /// releasing the source asset does not invalidate it. Release with analysis_release.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_create(
     memory: u64,
@@ -90,6 +91,7 @@ pub extern "C" fn acacia_audio_analysis_create(
 }
 
 /// Null `out` is rejected before processing.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_step(
     id: u64,
@@ -106,6 +108,7 @@ pub extern "C" fn acacia_audio_analysis_step(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_get_progress(
     id: u64,
@@ -118,6 +121,7 @@ pub extern "C" fn acacia_audio_analysis_get_progress(
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_analysis_get_error(
     id: u64,
@@ -133,6 +137,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_get_error(
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_release(id: u64) -> StatusCode {
     let removed = JOBS

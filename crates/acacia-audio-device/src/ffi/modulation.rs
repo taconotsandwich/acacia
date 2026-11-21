@@ -221,6 +221,7 @@ fn empty() -> FfiAudioModulator {
 }
 
 /// Fixed sidechain modulation key delay in DSP samples, or -1 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_modulation_latency_frames() -> i32 {
     acacia_scripting_core::ffi::access::read_resource::<AudioState, _>(

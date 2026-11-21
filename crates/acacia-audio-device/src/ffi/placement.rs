@@ -70,6 +70,7 @@ pub fn attached(entity: FfiEntity, dimension: u8) -> Result<crate::Placement, St
 }
 
 #[cfg(feature = "dimension-3d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_position3d(
     voice_id: u32,
@@ -84,6 +85,7 @@ pub extern "C" fn acacia_audio_voice_set_position3d(
 }
 
 #[cfg(feature = "dimension-2d")]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_position2d(
     voice_id: u32,
@@ -97,6 +99,7 @@ pub extern "C" fn acacia_audio_voice_set_position2d(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_attach(
     voice_id: u32,

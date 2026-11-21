@@ -7,6 +7,7 @@ use acacia_audio_core::VoiceId;
 
 use super::status_from_audio_error;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_tape_speed(
     voice: u32,
@@ -23,6 +24,7 @@ pub extern "C" fn acacia_audio_voice_set_tape_speed(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_tape_speed(voice: u32) -> f32 {
     read_voice_value(
@@ -32,6 +34,7 @@ pub extern "C" fn acacia_audio_voice_get_tape_speed(voice: u32) -> f32 {
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8) -> StatusCode {
     with_audio_state_mut(|state| {
@@ -42,21 +45,25 @@ pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_pause(voice_id: u32) -> StatusCode {
     with_audio_state_mut(|state| state.pause(VoiceId(voice_id)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_resume(voice_id: u32) -> StatusCode {
     with_audio_state_mut(|state| state.resume(VoiceId(voice_id)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_key_off(voice_id: u32) -> StatusCode {
     with_audio_state_mut(|state| state.key_off(VoiceId(voice_id)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_volume(
     voice_id: u32,
@@ -73,6 +80,7 @@ pub extern "C" fn acacia_audio_voice_set_volume(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_playback_rate(
     voice_id: u32,
@@ -81,11 +89,13 @@ pub extern "C" fn acacia_audio_voice_set_playback_rate(
     with_audio_state_mut(|state| state.set_playback_rate(VoiceId(voice_id), playback_rate))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusCode {
     with_audio_state_mut(|state| state.set_pan(VoiceId(voice_id), pan))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     with_world(|world| {
@@ -102,11 +112,13 @@ pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     .unwrap_or(2)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
     read_voice_value(voice_id, AudioState::voice_volume, "audio voice not found")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
     read_voice_value(
@@ -116,6 +128,7 @@ pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
     let position = with_world(|world| {
@@ -131,11 +144,13 @@ pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
     read_voice_value(voice_id, AudioState::voice_pan, "audio voice not found")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
     with_world(|world| {

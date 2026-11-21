@@ -34,6 +34,7 @@ use super::{
 /// `curve_len` is 0.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_play(
     asset_handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
@@ -198,6 +199,7 @@ fn play_spatial_audio_at(
 #[cfg(feature = "dimension-3d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_play_at(
     asset_handle: u64,
     position: FfiVec3,
@@ -280,6 +282,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
 #[cfg(feature = "dimension-2d")]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_play_at_2d(
     asset_handle: u64,
     position: FfiVec2,

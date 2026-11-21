@@ -8,6 +8,7 @@ use acacia_scripting_core::{
 };
 
 /// A null `options` disables automatic occlusion.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_geometry_occlusion(
     voice: u32,
@@ -23,6 +24,7 @@ pub extern "C" fn acacia_audio_voice_set_geometry_occlusion(
 }
 
 /// Outputs keep their values when the read fails.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_geometry_occlusion(
     voice: u32,

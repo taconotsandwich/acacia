@@ -31,6 +31,7 @@ fn programs() -> Result<MutexGuard<'static, BTreeMap<u64, SourceGraph>>, StatusC
 /// bindings, each binding's key for its `key_length` bytes.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
     memory: u64,
     data: *const u8,
@@ -81,6 +82,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
 }
 
 /// Releases a prepared program. Playing voices retain their own processors and assets.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source_graph_release(handle: u64) -> StatusCode {
     match programs().map(|mut programs| programs.remove(&handle)) {
@@ -92,6 +94,7 @@ pub extern "C" fn acacia_audio_source_graph_release(handle: u64) -> StatusCode {
 
 /// Installs a fresh graph on the same voice at a DSP sample. The replacement
 /// temporarily requires resources for both programs; failure keeps the old one.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_graph_replace(
     voice: u32,
@@ -119,6 +122,7 @@ pub extern "C" fn acacia_audio_graph_replace(
 }
 
 /// Reports Idle=0, Pending=1, Active=2, Complete=3, Rejected=4.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_graph_replacement_state(
     voice: u32,
@@ -258,6 +262,7 @@ unsafe fn play(
 /// `curve_len` is 0.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_play_source_graph(
     handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
@@ -297,6 +302,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
 /// The contract of [`acacia_audio_play_source_graph`].
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_play_source_graph_at(
     handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
@@ -374,6 +380,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph_at(
 /// The contract of [`acacia_audio_play_source_graph`].
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 pub unsafe extern "C" fn acacia_audio_play_source_graph_attached(
     handle: u64,
     options: In<'_, FfiAudioPlayOptions>,
@@ -463,6 +470,7 @@ unsafe fn control(
 /// # Safety
 ///
 /// `name` must be readable for `length` bytes of UTF-8.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_graph_set_float(
     voice: u32,
@@ -478,6 +486,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_float(
 /// # Safety
 ///
 /// `name` must be readable for `length` bytes of UTF-8.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_graph_set_integer(
     voice: u32,
@@ -493,6 +502,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_integer(
 /// # Safety
 ///
 /// `name` must be readable for `length` bytes of UTF-8. `value` must be 0 or 1.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
     voice: u32,
@@ -519,6 +529,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
 /// # Safety
 ///
 /// `name` must be readable for `length` bytes of UTF-8.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_graph_trigger(
     voice: u32,

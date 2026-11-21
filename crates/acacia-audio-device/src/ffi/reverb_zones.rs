@@ -7,6 +7,7 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioReverbZone, StatusCode, ffi::access::read_resource};
 
 /// Adds `zone` and writes its ID to `id`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reverb_zone_create(
     zone: In<'_, FfiAudioReverbZone>,
@@ -25,6 +26,7 @@ pub extern "C" fn acacia_audio_reverb_zone_create(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reverb_zone_get(
     id: u64,
@@ -41,6 +43,7 @@ pub extern "C" fn acacia_audio_reverb_zone_get(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reverb_zone_set(
     id: u64,
@@ -55,6 +58,7 @@ pub extern "C" fn acacia_audio_reverb_zone_set(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reverb_zone_remove(id: u64) -> StatusCode {
     with_audio_state_mut(|audio| audio.remove_reverb_zone(ReverbZoneId(id)))
@@ -65,6 +69,7 @@ pub extern "C" fn acacia_audio_reverb_zone_remove(id: u64) -> StatusCode {
 ///
 /// # Safety
 /// With nonzero `capacity`, `ids` points to that many writable IDs.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_reverb_zone_list(
     ids: *mut u64,
@@ -91,11 +96,13 @@ pub unsafe extern "C" fn acacia_audio_reverb_zone_list(
     value::write(count, listed)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_reverb_level(voice: u32, level: f32) -> StatusCode {
     with_audio_state_mut(|audio| audio.set_reverb_level(VoiceId(voice), level))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_reverb_level(
     voice: u32,

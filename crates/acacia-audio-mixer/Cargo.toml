@@ -80,3 +80,6 @@ hound = { workspace = true }
 toml = { workspace = true, features = ["parse"] }
 uuid = { workspace = true }
 tempfile = { workspace = true }
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }

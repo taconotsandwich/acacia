@@ -57,6 +57,7 @@ pub(super) fn encode(status: AudioRecordingStatus) -> FfiAudioRecordingStatus {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_recording(
     bus: u32,
@@ -75,6 +76,7 @@ pub extern "C" fn acacia_audio_mixer_start_recording(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_start_recording(
     voice: u32,
@@ -93,6 +95,7 @@ pub extern "C" fn acacia_audio_voice_start_recording(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_start_recording(
     session: u64,
@@ -110,6 +113,7 @@ pub extern "C" fn acacia_audio_input_start_recording(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_get_format(
     id: u64,
@@ -125,6 +129,7 @@ pub extern "C" fn acacia_audio_recording_get_format(
     value::write(out, result)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_get_status(
     id: u64,
@@ -136,6 +141,7 @@ pub extern "C" fn acacia_audio_recording_get_status(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_set_paused(id: u64, paused: u8) -> StatusCode {
     if paused > 1 {
@@ -146,6 +152,7 @@ pub extern "C" fn acacia_audio_recording_set_paused(id: u64, paused: u8) -> Stat
         .unwrap_or(StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_stop(id: u64) -> StatusCode {
     with_recording(id, |recording| {
@@ -158,6 +165,7 @@ pub extern "C" fn acacia_audio_recording_stop(id: u64) -> StatusCode {
 
 /// Consume this take and publish an owned audio asset. Null outputs leave
 /// the recording intact. Release the resulting asset with `acacia_handle_release`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_finish(
     id: u64,
@@ -195,6 +203,7 @@ pub extern "C" fn acacia_audio_recording_finish(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_release(id: u64) -> StatusCode {
     change_recordings(|registry| {

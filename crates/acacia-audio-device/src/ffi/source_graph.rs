@@ -96,6 +96,7 @@ pub(super) unsafe fn clip_bindings<'a>(
 /// `data` must be readable for `length` bytes and `clips` for `clip_count`
 /// bindings, each binding's key for its `key_length` bytes. `out` must be null
 /// or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_validate(
     data: *const u8,
@@ -152,6 +153,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
 ///
 /// # Safety
 /// `data` must be readable for `length` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_create(
     data: *const u8,
@@ -190,6 +192,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_read(
     handle: u64,

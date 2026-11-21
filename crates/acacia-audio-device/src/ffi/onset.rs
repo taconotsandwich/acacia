@@ -10,6 +10,7 @@ fn disabled() -> StatusCode {
     value::invalid("onset detection requires the audio_analysis build feature")
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_onset(
     bus: u32,
@@ -54,6 +55,7 @@ pub extern "C" fn acacia_audio_mixer_start_onset(
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_onset(bus: u32) -> StatusCode {
     #[cfg(feature = "analysis")]
@@ -67,6 +69,7 @@ pub extern "C" fn acacia_audio_mixer_stop_onset(bus: u32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
     #[cfg(feature = "analysis")]
@@ -82,6 +85,7 @@ pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
     }
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
     #[cfg(feature = "analysis")]
@@ -98,6 +102,7 @@ pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
 }
 
 /// Returns 1 with a snapshot, 0 before publication or without a tap, -1 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_onset(
     bus: u32,
@@ -135,6 +140,7 @@ pub extern "C" fn acacia_audio_mixer_get_onset(
 
 /// Consume one queued event: 1 when written, 0 when empty, -1 on error. A
 /// null `out` is rejected without consuming.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_poll_onset(bus: u32, out: Out<'_, FfiAudioOnsetEvent>) -> i32 {
     let Ok(out) = value::output(out) else {

@@ -131,6 +131,7 @@ fn edit(
 ///
 /// # Safety
 /// `pointer` must be null or point to `count` readable elements.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_automation_schedule(
     target: In<'_, FfiAudioAutomationTarget>,
@@ -170,6 +171,7 @@ pub unsafe extern "C" fn acacia_audio_automation_schedule(
 ///
 /// # Safety
 /// `pointer` must be null or point to `count` readable elements.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_automation_replace(
     target: In<'_, FfiAudioAutomationTarget>,
@@ -195,6 +197,7 @@ pub unsafe extern "C" fn acacia_audio_automation_replace(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_automation_add_point(
     target: In<'_, FfiAudioAutomationTarget>,
@@ -219,6 +222,7 @@ pub extern "C" fn acacia_audio_automation_add_point(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_automation_remove_points(
     target: In<'_, FfiAudioAutomationTarget>,
@@ -234,6 +238,7 @@ pub extern "C" fn acacia_audio_automation_remove_points(
     )
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_automation_cancel(
     target: In<'_, FfiAudioAutomationTarget>,
@@ -251,6 +256,7 @@ pub extern "C" fn acacia_audio_automation_cancel(
 ///
 /// # Safety
 /// `out` must be null or point to `capacity` writable elements.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_automation_get_points(
     target: In<'_, FfiAudioAutomationTarget>,

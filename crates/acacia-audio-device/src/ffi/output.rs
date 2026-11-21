@@ -14,6 +14,7 @@ use super::{status, status_from_audio_error, value};
 use crate::AudioState;
 
 /// Backend code, 255 for no fallback, or -1 without readable state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_output_fallback_backend() -> i32 {
     status::read(|state| {
@@ -24,6 +25,7 @@ pub extern "C" fn acacia_audio_get_output_fallback_backend() -> i32 {
     .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_output_fallback_backend(backend: u8) -> StatusCode {
     let backend = match backend {
@@ -44,6 +46,7 @@ pub extern "C" fn acacia_audio_set_output_fallback_backend(backend: u8) -> Statu
 }
 
 /// AudioSessionState discriminant, or -1 when the state is unavailable.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_session_state() -> i32 {
     status::read(|state| state.session_state() as i32).unwrap_or(-1)
@@ -53,6 +56,7 @@ pub extern "C" fn acacia_audio_get_session_state() -> i32 {
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_session_error(out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -62,6 +66,7 @@ pub unsafe extern "C" fn acacia_audio_get_session_error(out: *mut u8, capacity: 
         .unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_resume_session() -> StatusCode {
     match status::read(AudioState::resume_session) {
@@ -72,17 +77,20 @@ pub extern "C" fn acacia_audio_resume_session() -> StatusCode {
 }
 
 /// 1 if the runtime supports device selection, 0 otherwise, or 255 without state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_device_selection_supported() -> u8 {
     status::read(|state| u8::from(state.output_device_selection_supported())).unwrap_or(255)
 }
 
 /// 0 realtime, 1 manual, 255 without a renderer, or -1 without readable state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_output_mode() -> i32 {
     status::read(|state| state.output_mode().map_or(255, |mode| mode as i32)).unwrap_or(-1)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_output_mode(mode: u8) -> StatusCode {
     let mode = match crate::AudioOutputMode::try_from(mode) {
@@ -100,6 +108,7 @@ pub extern "C" fn acacia_audio_set_output_mode(mode: u8) -> StatusCode {
 }
 
 /// 0 or 1, or 255 without readable state.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_mode_pending() -> u8 {
     status::read(|state| u8::from(state.output_mode_pending())).unwrap_or(255)
@@ -110,6 +119,7 @@ pub extern "C" fn acacia_audio_output_mode_pending() -> u8 {
 ///
 /// # Safety
 /// `samples` must hold `sample_count` writable floats; null is allowed for zero.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_render(samples: *mut f32, sample_count: u32) -> StatusCode {
     // SAFETY: the caller passes `samples` as writable for `sample_count`
@@ -135,6 +145,7 @@ fn copy_state_text(
 
 /// Returns 1 with `out` written when an output is open, 0 when none is,
 /// and -1 when the state cannot be read.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputFormat>) -> i32 {
     let format = status::read(|state| {
@@ -149,6 +160,7 @@ pub extern "C" fn acacia_audio_get_output_format(out: Out<'_, FfiAudioOutputForm
 }
 
 /// Returns 1 with the fixed mixer format, 0 without a renderer, or -1 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_mix_format(out: Out<'_, FfiAudioPcmFormat>) -> i32 {
     let format = status::read(|state| {
@@ -161,6 +173,7 @@ pub extern "C" fn acacia_audio_get_mix_format(out: Out<'_, FfiAudioPcmFormat>) -
 }
 
 /// Returns 1 with the mixer speaker layout, 0 without a renderer, or -1 on error.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_mix_layout(out: Out<'_, FfiAudioSpeakerLayout>) -> i32 {
     let layout = status::read(|state| {
@@ -175,6 +188,7 @@ pub extern "C" fn acacia_audio_get_mix_layout(out: Out<'_, FfiAudioSpeakerLayout
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_output_device_id(out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -190,6 +204,7 @@ pub unsafe extern "C" fn acacia_audio_get_output_device_id(out: *mut u8, capacit
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_output_device_name(out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -209,6 +224,7 @@ pub unsafe extern "C" fn acacia_audio_get_output_device_name(out: *mut u8, capac
 ///
 /// # Safety
 /// `out` must be null or point to at least `capacity` writable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_get_output_error(out: *mut u8, capacity: i32) -> i32 {
     // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -223,6 +239,7 @@ pub unsafe extern "C" fn acacia_audio_get_output_error(out: *mut u8, capacity: i
 ///
 /// # Safety
 /// `device` must be null or point to `len` readable bytes.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_switch_output_device(
     device: *const u8,

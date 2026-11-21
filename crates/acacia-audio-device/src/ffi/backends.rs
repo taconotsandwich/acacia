@@ -7,6 +7,7 @@ use acacia_scripting_core::error_buffer::report;
 ///
 /// # Safety
 /// `out` must be null or point to `capacity` writable entries.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_backends_list(
     out: *mut FfiAudioBackendInfo,

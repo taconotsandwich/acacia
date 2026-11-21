@@ -5,6 +5,7 @@ use super::{FFI_ERROR_BOOL, mixer, value};
 use crate::{EnvelopeMode, EnvelopeOptions};
 use acacia_audio_core::BusId;
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_envelope(
     bus: u32,
@@ -31,17 +32,20 @@ pub extern "C" fn acacia_audio_mixer_start_envelope(
     })
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_envelope(bus: u32) -> StatusCode {
     mixer::mutate(|mixer| mixer.stop_envelope(BusId(bus)))
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_envelope(bus: u32) -> StatusCode {
     mixer::read(|mixer| mixer.reset_envelope(BusId(bus)))
         .map_or_else(|error| error, |()| StatusCode::Ok)
 }
 
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_envelope_running(bus: u32) -> u8 {
     mixer::read(|mixer| Ok(u8::from(mixer.envelope_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
@@ -49,6 +53,7 @@ pub extern "C" fn acacia_audio_mixer_is_envelope_running(bus: u32) -> u8 {
 
 /// Returns 1 with the newest reading written to `out`, 0 before publication
 /// or without a tap, and -1 on failure.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_envelope(
     bus: u32,
