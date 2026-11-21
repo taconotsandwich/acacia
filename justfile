@@ -47,7 +47,7 @@ check *args: vendor-ready
     case "$(uname -s):${1-}" in
     MINGW*:check | MSYS*:check | CYGWIN*:check)
         encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@")
-        exec powershell -NoProfile -File "$(cygpath -w {{ quote(justfile_directory() / ".config/just/jobserver-windows.ps1") }})" "$CARGO_BUILD_JOBS" "$(cygpath -w "$BASH")" "$encoded"
+        exec powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w {{ quote(justfile_directory() / ".config/just/jobserver-windows.ps1") }})" "$CARGO_BUILD_JOBS" "$(cygpath -w "$BASH")" "$encoded"
         ;;
     esac
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
