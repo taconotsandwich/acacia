@@ -11,9 +11,9 @@
 //! panel, with one fixed-shape detail, since the headless driver draws no
 //! scene frames of its own to capture.
 //!
-//! `ACACIA_UI_SPIKES_PROJECT` stages that project during preparation; the
-//! benchmark runs the staged project at full length and records its measurements
-//! through the shared benchmark writer. The correctness check uses shorter windows on
+//! Preparation creates the benchmark's fixed project. The benchmark runs it
+//! at full length and records measurements through the shared benchmark writer.
+//! The correctness check uses shorter windows on
 //! a new project and checks that every window drives what it names.
 
 #[cfg(test)]
@@ -313,30 +313,24 @@ fn prepare(destination: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
     support::prepare_document(destination)?;
     let project = destination.join("project");
-    if let Some(source) =
-        std::env::var_os("ACACIA_UI_SPIKES_PROJECT").filter(|value| !value.is_empty())
-    {
-        fixture::stage_project(std::path::Path::new(&source), &project)?;
-    } else {
-        let mut session = fixture_session(&project);
-        let world = session
-            .world_document_path()
-            .ok_or("the spikes fixture has no world")?
-            .to_owned();
-        let saved = session.save_world();
-        if !saved.is_success() {
-            return Err(format!("save the spikes fixture world: {saved:?}"));
-        }
-        drop(session);
-        let manifest = project.join("acacia.toml");
-        let mut document = std::fs::read_to_string(&manifest)
-            .map_err(|error| error.to_string())?
-            .parse::<toml_edit::DocumentMut>()
-            .map_err(|error| error.to_string())?;
-        document["build"]["startup_world"] = toml_edit::value(world);
-        std::fs::write(manifest, document.to_string()).map_err(|error| error.to_string())?;
-        fixture::prepare_project(&project)?;
+    let mut session = fixture_session(&project);
+    let world = session
+        .world_document_path()
+        .ok_or("the spikes fixture has no world")?
+        .to_owned();
+    let saved = session.save_world();
+    if !saved.is_success() {
+        return Err(format!("save the spikes fixture world: {saved:?}"));
     }
+    drop(session);
+    let manifest = project.join("acacia.toml");
+    let mut document = std::fs::read_to_string(&manifest)
+        .map_err(|error| error.to_string())?
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|error| error.to_string())?;
+    document["build"]["startup_world"] = toml_edit::value(world);
+    std::fs::write(manifest, document.to_string()).map_err(|error| error.to_string())?;
+    fixture::prepare_project(&project)?;
     Ok(())
 }
 

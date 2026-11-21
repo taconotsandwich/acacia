@@ -21,7 +21,7 @@ use acacia_benchmark_support::{record_measurement, set_case};
 use report::Report;
 use scenarios::Scenario;
 
-const USAGE: &str = "usage: editor-perf prepare ROOT DEST [--project <dir>]\n\
+const USAGE: &str = "usage: editor-perf prepare ROOT DEST\n\
                      editor-perf run DEST";
 const FRAMES: usize = 120;
 
@@ -33,23 +33,16 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         if !root.is_dir() {
             return Err("prepare requires an engine root".into());
         }
-        let project = match args.next() {
-            Some(flag) if flag == "--project" => Some(PathBuf::from(
-                args.next().ok_or("--project needs a directory")?,
-            )),
-            None => None,
-            Some(argument) => return Err(format!("unknown preparation argument {argument}")),
-        };
         if args.next().is_some() {
             return Err("unexpected preparation argument".into());
         }
-        return rig::prepare(&destination, project.as_deref());
+        return rig::prepare(&destination);
     }
     if action != "run" {
         return Err(format!("unknown action {action}"));
     }
     let directory = PathBuf::from(args.next().ok_or("missing prepared fixture directory")?);
-    let project = rig::prepared_project(&directory)?;
+    rig::require_fixture(&directory)?;
     let configured = std::env::var_os("ACACIA_BENCH_FIXTURE")
         .map(PathBuf::from)
         .ok_or("the benchmark registry must provide ACACIA_BENCH_FIXTURE")?;
@@ -65,7 +58,7 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("no GPU adapter to draw the editor with".into());
     };
     acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
-    let report = Report::measure(&gpu, project.as_deref(), &Scenario::ALL, FRAMES);
+    let report = Report::measure(&gpu, None, &Scenario::ALL, FRAMES);
     print!("{}", report.table());
     for scenario in &report.scenarios {
         set_case(&format!("editor.perf.{}", scenario.name));

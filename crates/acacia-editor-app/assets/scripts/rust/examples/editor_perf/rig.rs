@@ -17,11 +17,7 @@ use acacia_ui::{UiDocumentStore, UiElementId};
 use crate::support;
 
 #[cfg_attr(test, allow(dead_code))]
-#[path = "../editor_fixture/mod.rs"]
-mod fixture;
-
-#[cfg_attr(test, allow(dead_code))]
-pub fn prepare(destination: &Path, project: Option<&Path>) -> Result<(), String> {
+pub fn prepare(destination: &Path) -> Result<(), String> {
     if std::env::var_os("ACACIA_BENCH_RUN").is_some()
         || !destination.is_absolute()
         || destination.exists()
@@ -30,54 +26,36 @@ pub fn prepare(destination: &Path, project: Option<&Path>) -> Result<(), String>
     }
     std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
     support::prepare_document(destination)?;
-    let kind = if let Some(source) = project {
-        fixture::stage_project(source, &destination.join("project"))?;
-        "project"
-    } else {
-        let session = fixture_session();
-        let world = session.to_node_file().map_err(|error| error.to_string())?;
-        std::fs::write(
-            destination.join("world.acacianode"),
-            acacia_node::binary::write_binary(&world).map_err(|error| error.to_string())?,
+    let session = fixture_session();
+    let world = session.to_node_file().map_err(|error| error.to_string())?;
+    std::fs::write(
+        destination.join("world.acacianode"),
+        acacia_node::binary::write_binary(&world).map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+    std::fs::write(
+        destination.join("manifest.json"),
+        serde_json::to_vec(
+            session
+                .component_manifest()
+                .ok_or("fixture component manifest missing")?,
         )
-        .map_err(|error| error.to_string())?;
-        std::fs::write(
-            destination.join("manifest.json"),
-            serde_json::to_vec(
-                session
-                    .component_manifest()
-                    .ok_or("fixture component manifest missing")?,
-            )
-            .map_err(|error| error.to_string())?,
-        )
-        .map_err(|error| error.to_string())?;
-        "fixture"
-    };
-    std::fs::write(destination.join("fixture-kind"), kind).map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 #[cfg_attr(test, allow(dead_code))]
-pub fn prepared_project(directory: &Path) -> Result<Option<std::path::PathBuf>, String> {
-    if !directory.is_absolute() || !directory.join("editor.acaciaui").is_file() {
-        return Err("editor-perf requires the prepared absolute fixture directory".into());
-    }
-    match std::fs::read_to_string(directory.join("fixture-kind"))
-        .map_err(|error| error.to_string())?
-        .as_str()
+pub fn require_fixture(directory: &Path) -> Result<(), String> {
+    if !directory.is_absolute()
+        || ["editor.acaciaui", "world.acacianode", "manifest.json"]
+            .iter()
+            .any(|file| !directory.join(file).is_file())
     {
-        "fixture"
-            if directory.join("world.acacianode").is_file()
-                && directory.join("manifest.json").is_file() =>
-        {
-            Ok(None)
-        }
-        "project" => {
-            let project = directory.join("project");
-            fixture::require_project(&project)?;
-            Ok(Some(project))
-        }
-        _ => Err("editor-perf fixture is incomplete or invalid".into()),
+        return Err("editor-perf fixture is incomplete or invalid".into());
     }
+    Ok(())
 }
 
 /// The offscreen target's size, the size of the driver's window.
