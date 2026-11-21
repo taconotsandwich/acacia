@@ -55,12 +55,6 @@ impl Scenario {
             Scenario::Hierarchy => "hierarchy",
         }
     }
-
-    pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|scenario| scenario.name() == name)
-    }
 }
 
 /// The fewest frames every scenario's script fits in.

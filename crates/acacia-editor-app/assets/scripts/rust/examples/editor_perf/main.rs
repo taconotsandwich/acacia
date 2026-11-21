@@ -19,64 +19,11 @@ use std::process::ExitCode;
 use acacia_benchmark_support::{record_measurement, set_case};
 
 use report::Report;
-use scenarios::{MIN_FRAMES, Scenario};
+use scenarios::Scenario;
 
 const USAGE: &str = "usage: editor-perf prepare ROOT DEST [--project <dir>]\n\
-                     editor-perf run DEST [--scenario <name>]... \
-                     [--frames <n>] [--out <report.json>]\n\
-                     scenarios: idle profiler orbit inspector hierarchy";
-
-struct Options {
-    scenarios: Vec<Scenario>,
-    frames: usize,
-    out: PathBuf,
-}
-
-impl Options {
-    fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
-        let mut scenarios = Vec::new();
-        let mut frames = 120;
-        let mut out = None;
-        while let Some(arg) = args.next() {
-            let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
-            match arg.as_str() {
-                "--scenario" => {
-                    let name = value()?;
-                    let scenario =
-                        Scenario::parse(&name).ok_or_else(|| format!("no scenario `{name}`"))?;
-                    if scenarios.contains(&scenario) {
-                        return Err(format!("duplicate scenario `{name}`"));
-                    }
-                    scenarios.push(scenario);
-                }
-                "--frames" => {
-                    frames = value()?
-                        .parse()
-                        .ok()
-                        .filter(|frames| *frames >= MIN_FRAMES)
-                        .ok_or_else(|| format!("--frames takes a count of {MIN_FRAMES} or more"))?;
-                }
-                "--out" => out = Some(PathBuf::from(value()?)),
-                _ => return Err(format!("unknown argument `{arg}`")),
-            }
-        }
-        if scenarios.is_empty() {
-            scenarios = Scenario::ALL.to_vec();
-        }
-        let out = out
-            .or_else(|| {
-                std::env::var_os("ACACIA_BENCH_OUTPUT")
-                    .filter(|value| !value.is_empty())
-                    .map(|path| PathBuf::from(path).with_extension("editor-perf.json"))
-            })
-            .ok_or("ACACIA_BENCH_OUTPUT or --out is required for the report")?;
-        Ok(Self {
-            scenarios,
-            frames,
-            out,
-        })
-    }
-}
+                     editor-perf run DEST";
+const FRAMES: usize = 120;
 
 fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let action = args.next().ok_or("missing action")?;
@@ -111,16 +58,15 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "run requires the registry's prepared fixture and execution environment".into(),
         );
     }
-    let options = Options::parse(args)?;
+    if let Some(argument) = args.next() {
+        return Err(format!("unexpected run argument {argument}"));
+    }
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return Err("no GPU adapter to draw the editor with".into());
     };
     acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
-    let report = Report::measure(&gpu, project.as_deref(), &options.scenarios, options.frames);
+    let report = Report::measure(&gpu, project.as_deref(), &Scenario::ALL, FRAMES);
     print!("{}", report.table());
-    report
-        .write(&options.out)
-        .map_err(|error| format!("writing {}: {error}", options.out.display()))?;
     for scenario in &report.scenarios {
         set_case(&format!("editor.perf.{}", scenario.name));
         record_measurement("nanoseconds", scenario.frame_us.p99 * 1_000.0);
@@ -163,7 +109,6 @@ fn execute(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             record_measurement("count", count as f64);
         }
     }
-    println!("report {}", options.out.display());
     Ok(())
 }
 

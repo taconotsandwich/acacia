@@ -12,8 +12,8 @@
 //! scene frames of its own to capture.
 //!
 //! `ACACIA_UI_SPIKES_PROJECT` stages that project during preparation; the
-//! benchmark runs the staged project at full length; `ACACIA_UI_SPIKES_REPORT` names a file that gets
-//! one JSON line per window. The correctness check uses shorter windows on
+//! benchmark runs the staged project at full length and records its measurements
+//! through the shared benchmark writer. The correctness check uses shorter windows on
 //! a new project and checks that every window drives what it names.
 
 #[cfg(test)]
@@ -468,7 +468,7 @@ pub fn check() {
 
 #[cfg(not(test))]
 fn main() -> Result<(), String> {
-    use std::io::Write;
+    use acacia_benchmark_support::{record_measurement, set_case};
 
     let mut arguments = std::env::args_os().skip(1);
     let action = arguments.next().ok_or("missing action")?;
@@ -520,50 +520,22 @@ fn main() -> Result<(), String> {
             report.over_100ms
         );
     }
-    if let Some(path) =
-        std::env::var_os("ACACIA_UI_SPIKES_REPORT").filter(|value| !value.is_empty())
-    {
-        let lines: String = reports
-            .iter()
-            .map(|report| serde_json::to_string(report).unwrap() + "\n")
-            .collect();
-        std::fs::write(path, lines).unwrap();
-    }
-    if let Some(path) = std::env::var_os("ACACIA_BENCH_OUTPUT") {
-        let mut output = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .expect("open benchmark output");
-        let mut emit = |case: String, metric: &str, value: f64| {
-            let row = serde_json::json!({
-                "case": case,
-                "metric": metric,
-                "value": value,
-            });
-            writeln!(output, "{row}").expect("write benchmark measurement");
-        };
-        for report in reports {
-            let case = format!("editor.spikes.{}", report.window);
-            emit(case.clone(), "nanoseconds", report.p95_ms * 1_000_000.0);
-            for (statistic, milliseconds) in [
-                ("mean", report.mean_ms),
-                ("p99", report.p99_ms),
-                ("max", report.max_ms),
-            ] {
-                emit(
-                    format!("{case}.{statistic}"),
-                    "nanoseconds",
-                    milliseconds * 1_000_000.0,
-                );
-            }
-            emit(
-                format!("{case}.over-100ms"),
-                "count",
-                report.over_100ms as f64,
-            );
-            emit(format!("{case}.frames"), "count", report.frames as f64);
+    for report in reports {
+        let case = format!("editor.spikes.{}", report.window);
+        set_case(&case);
+        record_measurement("nanoseconds", report.p95_ms * 1_000_000.0);
+        for (statistic, milliseconds) in [
+            ("mean", report.mean_ms),
+            ("p99", report.p99_ms),
+            ("max", report.max_ms),
+        ] {
+            set_case(&format!("{case}.{statistic}"));
+            record_measurement("nanoseconds", milliseconds * 1_000_000.0);
         }
+        set_case(&format!("{case}.over-100ms"));
+        record_measurement("count", report.over_100ms as f64);
+        set_case(&format!("{case}.frames"));
+        record_measurement("count", report.frames as f64);
     }
     Ok(())
 }
