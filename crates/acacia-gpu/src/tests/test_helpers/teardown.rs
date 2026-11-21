@@ -8,7 +8,8 @@ fn later_devices_release_before_backend_exit_handlers() {
         // A later device can initialize backend globals after the first device's hook.
         register_backend_exit();
         register_exit_teardown(release_second_device);
-        std::process::exit(0);
+        // Return through the harness so Windows runs the CRT exit handlers.
+        return;
     }
 
     let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -43,7 +44,7 @@ fn cached_devices_release_before_lazily_initialized_backend_state() {
         })
         .join()
         .unwrap();
-        std::process::exit(0);
+        return;
     }
 
     let output = std::process::Command::new(std::env::current_exe().unwrap())
@@ -61,6 +62,29 @@ fn cached_devices_release_before_lazily_initialized_backend_state() {
         .filter_map(|line| line.strip_prefix("gpu-exit-order:"))
         .collect();
     assert_eq!(order, ["first-device", "backend"]);
+}
+
+#[test]
+fn backend_exit_handlers_run_after_the_child_harness_returns() {
+    const CHILD: &str = "ACACIA_GPU_CRT_EXIT_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        register_backend_exit();
+        return;
+    }
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "backend_exit_handlers_run_after_the_child_harness_returns",
+            "--nocapture",
+        ])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("gpu-exit-order:backend")
+    );
 }
 
 fn release_first_device() {
