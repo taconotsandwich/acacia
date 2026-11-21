@@ -115,6 +115,10 @@ fn zone_core_excludes_render_audio_and_physics() {
 }
 
 fn zone_core_forbids(name: &str) -> bool {
+    // The shared callback ABI carries no audio backend or implementation.
+    if name == "acacia-audio-plugin-api" {
+        return false;
+    }
     const FIRST_PARTY: [&str; 10] = [
         "acacia-audio",
         "acacia-gpu",
@@ -131,6 +135,27 @@ fn zone_core_forbids(name: &str) -> bool {
     FIRST_PARTY.iter().any(|prefix| name.starts_with(prefix))
         || THIRD_PARTY.contains(&name)
         || is_rapier(name)
+}
+
+#[test]
+fn audio_plugin_abi_has_no_production_dependencies() {
+    let metadata = metadata();
+    let root = workspace_member(metadata, "acacia-audio-plugin-api");
+    let package = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == root)
+        .unwrap();
+    let dependencies = package
+        .dependencies
+        .iter()
+        .filter(|dependency| dependency.kind != DependencyKind::Development)
+        .map(|dependency| dependency.name.as_str())
+        .collect::<Vec<_>>();
+    assert!(
+        dependencies.is_empty(),
+        "shared callback ABI must stay dependency-free: {dependencies:?}"
+    );
 }
 
 #[test]
