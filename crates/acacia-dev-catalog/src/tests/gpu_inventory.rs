@@ -59,7 +59,9 @@ fn every_discovered_gpu_source_has_one_required_step() {
         .filter(|step| {
             step.probes
                 .iter()
-                .any(|probe| probe.starts_with("gpu-adapter-"))
+                .any(|probe| {
+                    probe.starts_with("gpu-adapter-") || probe == "gpu-bindless-textures"
+                })
                 && step.kind.as_deref() == Some("libtest")
         })
         .collect::<Vec<_>>();
@@ -154,9 +156,9 @@ fn every_discovered_gpu_source_has_one_required_step() {
         {
             assert_eq!(ids.len(), 1, "{source} needs one adapter-neutral GPU step");
             let step = steps.iter().find(|step| step.id == ids[0]).unwrap();
-            assert_eq!(
-                step.probes,
-                ["gpu-adapter-any"],
+            assert!(
+                step.probes == ["gpu-adapter-any"]
+                    || step.probes == ["gpu-bindless-textures"],
                 "{source} needs an adapter-neutral correctness owner"
             );
         }

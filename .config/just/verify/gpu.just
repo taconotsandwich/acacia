@@ -121,7 +121,7 @@ gpu-phase-gate:
 
 # GPU particle kernels against the CPU backend, in 3D and 2D
 [group("gpu"), group("host")]
-[metadata("id=gpu.particle-parity", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.particle-parity", "timeout=600", "host=per-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
@@ -129,7 +129,7 @@ gpu-particle-parity:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- vfx_particles
 
 [group("gpu"), group("host")]
-[metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=per-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]

@@ -23,6 +23,10 @@ gpu-adapter-software:
 gpu-adapter-any:
     @cargo run -p acacia-dev-probe -- gpu-adapter
 
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+gpu-bindless-textures:
+    @cargo run -p acacia-dev-probe -- gpu-bindless-textures
+
 # Ready when the Vulkan AV1 decoder accepts the hardware GPU adapter.
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 vulkan-av1-decoder:

@@ -15,6 +15,10 @@ use acacia_dev_support::cargo_target::current_host_triple;
 
 use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable};
 
+#[path = "probe_gpu.rs"]
+mod gpu;
+use gpu::{probe_gpu_adapter, report_adapter};
+
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const REQUIRE_AV1_DECODE_ENV: &str = "ACACIA_REQUIRE_AV1_DECODE";
 const IOS_DEVICE_ID_ENV: &str = "ACACIA_ACCEPTANCE_IOS_DEVICE_ID";
@@ -67,6 +71,7 @@ enum CapabilityPreflight {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ProbeKind {
     GpuAdapter,
+    GpuBindlessTextures,
     VulkanAv1Decoder,
     AppleHardwareAv1Decoder,
     AudioOutputDevice,
@@ -84,8 +89,9 @@ enum ProbeKind {
 }
 
 impl ProbeKind {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::GpuAdapter,
+        Self::GpuBindlessTextures,
         Self::VulkanAv1Decoder,
         Self::AppleHardwareAv1Decoder,
         Self::AudioOutputDevice,
@@ -105,6 +111,7 @@ impl ProbeKind {
     const fn name(self) -> &'static str {
         match self {
             Self::GpuAdapter => "gpu-adapter",
+            Self::GpuBindlessTextures => "gpu-bindless-textures",
             Self::VulkanAv1Decoder => "vulkan-av1-decoder",
             Self::AppleHardwareAv1Decoder => "apple-hardware-av1-decoder",
             Self::AudioOutputDevice => "audio-output-device",
@@ -132,6 +139,7 @@ impl ProbeKind {
             Self::GpuAdapter => classify_gpu_adapter(
                 cached_gpu_device(adapter).map(|device| report_adapter(&device)),
             ),
+            Self::GpuBindlessTextures => gpu::bindless_preflight(cached_gpu_device(adapter)),
             Self::VulkanAv1Decoder => require_av1_decode(
                 av1_requirement.as_deref(),
                 vulkan_av1_decoder_preflight(adapter),
@@ -269,21 +277,6 @@ fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure
     }
 }
 
-/// Prints the adapter a device opened on. The probe's output lands in the
-/// step log, so a GPU step's failure names the adapter it ran on.
-fn report_adapter(device: &GpuDevice) {
-    let info = device.adapter_info();
-    eprintln!(
-        "{}",
-        gpu_adapter_line(
-            &device.backend().name,
-            &info.name,
-            info.driver.as_deref(),
-            info.device_class
-        )
-    );
-}
-
 /// The Vulkan AV1 decoder's answer for the adapter the step's tests open: the
 /// native Vulkan backend's device, which the decoder borrows.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -408,32 +401,6 @@ fn packed_player_host_preflight_for(current_host: Option<&str>) -> CapabilityPre
             std::env::consts::ARCH
         )),
     }
-}
-
-fn probe_gpu_adapter(
-    adapter: &str,
-    mut config: GraphicsConfig,
-) -> Result<GpuDevice, GpuProbeFailure> {
-    let expected = match adapter {
-        "hardware" => SoftwareAdapterPolicy::Forbid,
-        "software" => SoftwareAdapterPolicy::Require,
-        "any" => SoftwareAdapterPolicy::Allow,
-        _ => unreachable!("validated GPU adapter policy"),
-    };
-    config.adapter.software = expected;
-    GpuDevice::new_with_config(&config)
-        .and_then(|device| {
-            let selected = device.adapter_info().device_class;
-            if expected.admits(selected) {
-                Ok(device)
-            } else {
-                Err(GpuError::Command(format!(
-                    "required {adapter} adapter, selected '{}' with class {selected:?}",
-                    device.adapter_info().name
-                )))
-            }
-        })
-        .map_err(GpuProbeFailure::from)
 }
 
 /// A device the decoder declines leaves the capability unavailable. Any other
