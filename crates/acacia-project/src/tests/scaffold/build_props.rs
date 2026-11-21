@@ -248,15 +248,20 @@ fn generates_directory_build_props_when_paths_provided() {
     // Plural descriptor sources reach Roslyn as globs and naturally contribute
     // no items when their trees are empty.
     for generator_input in [
-        "assets/**/*.acaciadata",
-        "caches/bindings/morphs/**/*.acaciadata",
+        Path::new("assets").join("**").join("*.acaciadata"),
+        Path::new("caches")
+            .join("bindings")
+            .join("morphs")
+            .join("**")
+            .join("*.acaciadata"),
     ] {
         assert!(
             content.contains(&format!(
                 "<AdditionalFiles Include=\"{}\" />",
-                project_path.join(generator_input).display()
+                project_path.join(&generator_input).display()
             )),
-            "Directory.Build.props must expose {generator_input} to the generators"
+            "Directory.Build.props must expose {} to the generators",
+            generator_input.display()
         );
     }
     assert!(!content.contains(PROJECT_AUDIO_MIXER_CONFIG));
