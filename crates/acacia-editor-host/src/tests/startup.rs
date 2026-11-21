@@ -501,6 +501,7 @@ fn the_scene_view_draws_with_the_authored_renderer() {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn four_renderer_startup_reaches_first_frame() {
     use crate::{render_coordinator::VisibleRenderers, viewport_contract::ViewportRenderer};
