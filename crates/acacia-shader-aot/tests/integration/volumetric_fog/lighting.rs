@@ -42,7 +42,8 @@ fn fog_reads_sky_irradiance_and_clears_it_when_the_sky_disappears() {
         return;
     };
     let shaders = shader_library(&gpu);
-    for samples in [1, 4] {
+    // Recreate each sample count while retaining the device and its pipeline cache.
+    for samples in [1, 1, 4, 4] {
         let mut dark = SUN;
         dark[2][3] = 0.0;
         let (mut app, pixels) = fog_app(&gpu, &shaders, samples, scene(dark), fog());

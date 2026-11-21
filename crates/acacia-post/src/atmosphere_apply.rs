@@ -160,29 +160,34 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
         inputs.push((FOG, 5));
     }
     let snapshot_ready = graph.has_resource("scene_color_ready");
-    graph.add_pass("atmosphere_apply", |builder| {
-        if snapshot_ready {
-            builder.read_buffer("scene_color_ready");
-        }
-        for (name, _) in &inputs {
-            builder.read(name);
-        }
-        if target.samples > 1 {
-            builder.read_depth("depth");
-        }
-        builder.write_color(&scene, target.color);
-        builder.set_execute_with_world(move |context, world, resources| {
-            let Some(camera) = world.get_resource::<SceneCameraBuffer>() else {
-                return;
-            };
-            let Some(cache) = world.get_resource::<AtmosphereApplyPipelines>() else {
-                return;
-            };
-            let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
-                return;
-            };
-            let mut draw =
-                || -> Result<(), ShaderError> {
+    // Let the graph record the color dependency between multiply and add.
+    for (component, name) in ["atmosphere_apply_transmittance", "atmosphere_apply"]
+        .into_iter()
+        .enumerate()
+    {
+        let inputs = inputs.clone();
+        graph.add_pass(name, |builder| {
+            if snapshot_ready {
+                builder.read_buffer("scene_color_ready");
+            }
+            for (name, _) in &inputs {
+                builder.read(name);
+            }
+            if target.samples > 1 {
+                builder.read_depth("depth");
+            }
+            builder.write_color(&scene, target.color);
+            builder.set_execute_with_world(move |context, world, resources| {
+                let Some(camera) = world.get_resource::<SceneCameraBuffer>() else {
+                    return;
+                };
+                let Some(cache) = world.get_resource::<AtmosphereApplyPipelines>() else {
+                    return;
+                };
+                let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
+                    return;
+                };
+                let mut draw = || -> Result<(), ShaderError> {
                     let pipeline = cache.get(resources.gpu, shaders.library(), target, media)?;
                     let mut views = Vec::new();
                     for (name, binding) in &inputs {
@@ -226,21 +231,18 @@ pub fn build_atmosphere_apply(graph: &mut RenderGraph, world: &World) {
                     })?;
                     let pass = context.pass();
                     pass.set_bind_group(0, &group, &[]);
-                    for pipeline in &pipeline.surface {
-                        pass.set_pipeline(pipeline);
-                        pass.draw(0..3, 0..1);
-                    }
+                    pass.set_pipeline(&pipeline.surface[component]);
+                    pass.draw(0..3, 0..1);
                     if let Some(background) = &pipeline.background {
-                        for pipeline in background {
-                            pass.set_pipeline(pipeline);
-                            pass.draw(0..3, 0..1);
-                        }
+                        pass.set_pipeline(&background[component]);
+                        pass.draw(0..3, 0..1);
                     }
                     Ok(())
                 };
-            if let Err(error) = draw() {
-                tracing::error!("Atmosphere apply: {error}");
-            }
+                if let Err(error) = draw() {
+                    tracing::error!("Atmosphere apply: {error}");
+                }
+            });
         });
-    });
+    }
 }
