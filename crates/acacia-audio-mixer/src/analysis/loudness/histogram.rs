@@ -108,11 +108,11 @@ impl Histogram {
     }
 
     fn percentile(&self, first: usize, mut rank: u64) -> f32 {
-        for bin in first..BINS {
-            if rank < self.counts[bin] {
+        for (bin, &count) in self.counts.iter().enumerate().skip(first) {
+            if rank < count {
                 return MIN_LUFS + (bin as f32 + 0.5) * BIN_WIDTH_LU;
             }
-            rank = rank.saturating_sub(self.counts[bin]);
+            rank = rank.saturating_sub(count);
         }
         f32::NEG_INFINITY
     }

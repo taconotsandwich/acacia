@@ -345,10 +345,13 @@ impl AudioInput {
     /// A real device keeps to real time, and a test's microphone to the test.
     fn runs_beside_a_manual_render(&self) -> bool {
         #[cfg(any(test, feature = "test-support"))]
-        if self.microphone.is_some() {
-            return true;
+        {
+            self.microphone.is_some()
         }
-        false
+        #[cfg(not(any(test, feature = "test-support")))]
+        {
+            false
+        }
     }
 
     /// Answer for the platform and open `microphone` in place of a device, from

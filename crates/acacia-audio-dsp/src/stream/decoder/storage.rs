@@ -53,8 +53,8 @@ impl PreparedDecoder {
         // Synchronous bank imports do not know their format yet. Reserve the
         // supported codec width before opening; queued playback supplies its
         // known format and pays only for that channel count.
-        let channels = format.map_or_else(
-            || match codec {
+        let channels = format.map_or(
+            match codec {
                 AudioCodec::Wav => acacia_audio_core::MAX_AUDIO_CHANNELS,
                 AudioCodec::Opus | AudioCodec::Mp3 => 2,
                 _ => 8,
