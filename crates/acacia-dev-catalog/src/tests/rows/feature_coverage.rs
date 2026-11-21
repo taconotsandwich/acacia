@@ -264,7 +264,7 @@ fn rows_with_twelve_or_fewer_feature_sets_keep_their_identity() {
         row.name,
         "acacia-editor-host aarch64-apple-darwin each feature coverage"
     );
-    assert!(!row.args.iter().any(|arg| *arg == "--partition"));
+    assert!(!row.args.contains(&"--partition"));
 }
 
 #[test]

@@ -246,7 +246,7 @@ fn parallel_roots_match_the_serial_walk_including_errors() {
     .map(|(path, source)| (PathBuf::from(path), source))
     .collect::<std::collections::BTreeMap<_, _>>();
     let read = |path: &Path| sources.get(path).map(|source| source.to_string());
-    let serial = walk_serial(&roots, &read);
+    let serial = walk_serial(&roots, read);
     let parallel = walk(&roots, read);
     assert_eq!(parallel.wiring, serial.wiring);
     assert_eq!(parallel.tests, serial.tests);
