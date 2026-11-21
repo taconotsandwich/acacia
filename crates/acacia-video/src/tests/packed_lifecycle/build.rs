@@ -151,9 +151,7 @@ pub(super) fn build_current_package() -> BuiltPackage {
 }
 
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
+    dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
         .expect("canonical workspace root")
 }
 
@@ -203,7 +201,7 @@ fn stage_host_binary(
         .args(["build", "--locked"])
         .args(selection)
         .arg("--target-dir")
-        .arg(workspace.join(CLI_TARGET_DIR))
+        .arg(CLI_TARGET_DIR)
         .status()
         .unwrap_or_else(|error| panic!("build {label}: {error}"));
     cargo_lock.assert_unchanged();

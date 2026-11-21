@@ -24,7 +24,7 @@ fn native_only_test_build_clears_stale_managed_payload_without_a_managed_project
         Instant::now() + Duration::from_secs(30),
     )
     .unwrap();
-    assert_eq!(built, output.canonicalize().unwrap());
+    assert_eq!(built, dunce::canonicalize(&output).unwrap());
     assert_eq!(std::fs::read_dir(output).unwrap().count(), 0);
     assert!(!directory.path().join("Directory.Build.props").exists());
 }

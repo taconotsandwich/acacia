@@ -102,10 +102,7 @@ fn qualification_revision() -> String {
 }
 
 fn write_project(project: &Path) {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .unwrap();
+    let root = dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     for directory in ["scripts/src", "assets/worlds", "assets/ui", "assets/videos"] {
         fs::create_dir_all(project.join(directory)).unwrap();
     }

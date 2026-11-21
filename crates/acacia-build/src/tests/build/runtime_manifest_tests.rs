@@ -389,7 +389,7 @@ enabled = []
     let ctx = BuildContext::new(&noncanonical, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
     assert!(ctx.project_dir.is_absolute());
-    assert_eq!(ctx.project_dir, dir.path().canonicalize().unwrap());
+    assert_eq!(ctx.project_dir, dunce::canonicalize(dir.path()).unwrap());
     assert!(ctx.build_dir.is_absolute());
     assert!(ctx.cache_dir.is_absolute());
     assert!(ctx.asset_dir.is_absolute());

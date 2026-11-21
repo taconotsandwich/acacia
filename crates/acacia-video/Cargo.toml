@@ -71,6 +71,7 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 crossbeam-channel.workspace = true
+dunce = "=1.0.5"
 tempfile.workspace = true
 
 [target.'cfg(any(target_arch = "x86", target_arch = "x86_64"))'.dependencies]

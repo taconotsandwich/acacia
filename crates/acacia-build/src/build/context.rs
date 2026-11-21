@@ -155,7 +155,10 @@ impl BuildContext {
         // msbuild resolves against the SDK directory instead of the project: the
         // generated Directory.Build.props is silently not imported and the C#
         // compile fails with CS0246.
-        let project_dir = project_dir.canonicalize().unwrap_or_else(|_| {
+        // Native build tools also consume these paths. Keep ordinary Windows
+        // paths rather than the verbatim prefix returned by std::canonicalize,
+        // which tools such as MSVC and NASM do not consistently accept.
+        let project_dir = dunce::canonicalize(project_dir).unwrap_or_else(|_| {
             std::env::current_dir()
                 .map(|cwd| cwd.join(project_dir))
                 .unwrap_or_else(|_| project_dir.to_path_buf())

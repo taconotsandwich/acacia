@@ -18,10 +18,18 @@ enabled = []
     )
     .unwrap();
 
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    // Feed back std's canonical spelling too: on Windows it has a verbatim
+    // prefix, even when the original project path did not.
+    let ctx = BuildContext::new(
+        &project_dir.canonicalize().unwrap(),
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+    )
+    .unwrap();
     // BuildContext canonicalizes the project dir up front, so all derived paths
     // hang off the canonical form rather than the raw (possibly symlinked) input.
-    let canonical = project_dir.canonicalize().unwrap();
+    let canonical = dunce::canonicalize(project_dir).unwrap();
+    assert_eq!(ctx.project_dir, canonical);
     assert_eq!(ctx.manifest.project.name, "test-game");
     assert_eq!(
         ctx.build_dir,
@@ -66,8 +74,7 @@ target = "aarch64-unknown-none"
     );
     assert_eq!(
         ctx.build_dir,
-        dir.path()
-            .canonicalize()
+        dunce::canonicalize(dir.path())
             .unwrap()
             .join("builds/bare/handheld")
     );
@@ -151,7 +158,7 @@ enabled = []
     let server =
         BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
-    let canonical = project_dir.canonicalize().unwrap();
+    let canonical = dunce::canonicalize(project_dir).unwrap();
     assert_eq!(server.build_dir, client.build_dir.join("server"));
     assert_eq!(
         client.cache_dir,

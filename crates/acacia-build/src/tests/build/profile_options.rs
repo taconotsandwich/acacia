@@ -17,7 +17,9 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
         apply(&mut ctx, &options).unwrap(),
         Some(ManagedRuntimeRequest::NativeAot)
     );
-    let expected_bundle = root.path().canonicalize().unwrap().join("artifacts/player");
+    let expected_bundle = dunce::canonicalize(root.path())
+        .unwrap()
+        .join("artifacts/player");
     assert_eq!(ctx.bundle_dir, Some(expected_bundle));
     assert_eq!(
         ctx.manifest.build.startup_world.as_deref(),
