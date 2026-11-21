@@ -29,6 +29,8 @@ internal static partial class ConformanceClientRole
     private static long s_primaryElapsedMilliseconds;
     private static TimeSpan s_pongTimeout = TimeSpan.FromSeconds(5);
     private static TimeSpan s_soakDuration;
+    private static string? s_releaseFile;
+    private static bool s_measure;
     private static string s_transport = "";
     private static string s_baseUrl = "";
     private static string s_subject = "";
@@ -57,6 +59,9 @@ internal static partial class ConformanceClientRole
         ResetState();
         try
         {
+            s_measure = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_MEASURE") == "1";
+            s_releaseFile = Environment.GetEnvironmentVariable("ACACIA_CONFORMANCE_RELEASE_FILE");
+            if (string.IsNullOrWhiteSpace(s_releaseFile)) s_releaseFile = null;
             s_pongTimeout = ReadPongTimeout();
             s_waitForServerClose = Environment.GetEnvironmentVariable(
                 "ACACIA_CONFORMANCE_WAIT_FOR_SERVER_CLOSE") == "1";
@@ -271,14 +276,16 @@ internal static partial class ConformanceClientRole
         }
 
         bool minimumPingsComplete = s_pongs.Count >= s_iterations;
-        bool soakComplete = stopwatch.Elapsed >= s_soakDuration;
+        bool soakComplete = s_releaseFile is string releaseFile
+            ? File.Exists(releaseFile)
+            : s_soakDuration == TimeSpan.Zero || stopwatch.Elapsed >= s_soakDuration;
         if (minimumPingsComplete && soakComplete && s_pendingPing is null)
         {
             if (!s_primaryTrafficComplete)
             {
                 s_primaryTrafficComplete = true;
                 s_primaryPongCount = s_pongs.Count;
-                s_primaryElapsedMilliseconds = stopwatch.ElapsedMilliseconds;
+                s_primaryElapsedMilliseconds = s_measure ? stopwatch.ElapsedMilliseconds : 0;
                 s_broadcastWaitStartedAt = Stopwatch.GetTimestamp();
             }
             if (!s_broadcast)
@@ -300,8 +307,8 @@ internal static partial class ConformanceClientRole
             return;
 
         bool minimumPingsRemain = s_sent < s_iterations;
-        bool soakPingDue = s_sent < MaxPings
-            && stopwatch.ElapsedMilliseconds >= s_nextSoakPingMilliseconds;
+        bool soakPingDue = !minimumPingsRemain && s_sent < MaxPings
+            && (s_releaseFile is not null || stopwatch.ElapsedMilliseconds >= s_nextSoakPingMilliseconds);
         if (!minimumPingsRemain && !soakPingDue)
             return;
 
@@ -547,6 +554,8 @@ internal static partial class ConformanceClientRole
             && s_broadcast
             && s_replayRejected
             && stopped;
+        if (s_measure && s_primaryElapsedMilliseconds == 0 && s_primaryStopwatch is not null)
+            s_primaryElapsedMilliseconds = s_primaryStopwatch.ElapsedMilliseconds;
         Cleanup();
         var result = new ClientResult(
             succeeded,
@@ -596,6 +605,8 @@ internal static partial class ConformanceClientRole
         s_phaseStartedAt = 0;
         s_nextSoakPingMilliseconds = 0;
         s_primaryElapsedMilliseconds = 0;
+        s_releaseFile = null;
+        s_measure = false;
         s_transport = "";
         s_baseUrl = "";
         s_subject = "";

@@ -799,6 +799,7 @@ name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-benchmark-support",
  "acacia-browser-test-support",
  "acacia-build",
  "acacia-editor-cli",
@@ -822,6 +823,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.21",
  "toml",

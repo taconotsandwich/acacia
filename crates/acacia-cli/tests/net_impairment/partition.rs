@@ -24,12 +24,14 @@ pub(super) fn run(
 ) {
     wait_for_connection_count(server, http_port, profile.client_count, state_timeout);
     let dropped_before = qdisc.dropped_packets();
-    let partition_started = Instant::now();
+    let partition_started = (!partition_duration.is_zero()).then(Instant::now);
     qdisc.activate_partition(profile);
     qdisc.wait_for_additional_drop(dropped_before, Duration::from_secs(10));
-    let remaining = partition_duration.saturating_sub(partition_started.elapsed());
-    if !remaining.is_zero() {
-        thread::sleep(remaining);
+    if let Some(started) = partition_started {
+        let remaining = partition_duration.saturating_sub(started.elapsed());
+        if !remaining.is_zero() {
+            thread::sleep(remaining);
+        }
     }
     qdisc.lift_partition();
     wait_for_partition_recovery(

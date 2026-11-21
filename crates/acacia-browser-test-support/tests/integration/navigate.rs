@@ -4,16 +4,21 @@
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, Sender, TryRecvError},
+    },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use acacia_browser_test_support::{Browser, Launch, Missing, chrome_for_testing};
 use serde_json::json;
 
-/// How long the server holds back each page's stylesheet, which delays the
-/// page's load event.
-const DELAY: Duration = Duration::from_secs(1);
+const WATCHDOG: Duration = Duration::from_secs(30);
+
+type HeldStylesheet = (String, Sender<()>);
 
 #[test]
 fn navigate_returns_after_the_load_event() {
@@ -25,37 +30,88 @@ fn navigate_returns_after_the_load_event() {
         }
         Err(missing) => panic!("{missing}"),
     };
-    let port = serve_slow_stylesheets();
+    let server = PageServer::start();
+    let port = server.port;
     let mut browser = Browser::launch(&chrome, Launch::default());
     for page in ["first", "second"] {
-        let started = Instant::now();
-        browser.navigate(&format!("http://127.0.0.1:{port}/{page}"));
-        let took = started.elapsed();
-        assert!(
-            took >= DELAY,
-            "navigating to {page} returned after {took:?}, before its stylesheet arrived"
-        );
-        assert_eq!(
-            browser.evaluate("[document.title, document.readyState]"),
-            json!([page, "complete"])
-        );
+        thread::scope(|scope| {
+            let released = Arc::new(AtomicBool::new(false));
+            let observed_release = Arc::clone(&released);
+            let (returned, completed) = mpsc::channel();
+            let browser = &mut browser;
+            let navigation = scope.spawn(move || {
+                browser.navigate(&format!("http://127.0.0.1:{port}/{page}"));
+                let after_release = observed_release.load(Ordering::Acquire);
+                let state = browser
+                    .evaluate("[document.title, document.readyState, document.styleSheets.length]");
+                returned.send((after_release, state)).unwrap();
+            });
+            let (stylesheet, release) = server.requested.recv_timeout(WATCHDOG).unwrap();
+            assert_eq!(stylesheet, format!("{page}.css"));
+            assert!(matches!(completed.try_recv(), Err(TryRecvError::Empty)));
+            released.store(true, Ordering::Release);
+            release.send(()).unwrap();
+            let (after_release, state) = completed.recv_timeout(WATCHDOG).unwrap();
+            assert!(
+                after_release,
+                "navigation returned before releasing {stylesheet}"
+            );
+            assert_eq!(state, json!([page, "complete", 1]));
+            navigation.join().unwrap();
+        });
+    }
+    drop(browser);
+    drop(server);
+}
+
+struct PageServer {
+    port: u16,
+    requested: Receiver<HeldStylesheet>,
+    stop: Arc<AtomicBool>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+
+impl PageServer {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
+        let port = listener.local_addr().expect("the bound address").port();
+        let (requested, receiver) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = Arc::clone(&stop);
+        let worker = thread::spawn(move || {
+            let mut handlers = Vec::new();
+            for stream in listener.incoming() {
+                if stopped.load(Ordering::Acquire) {
+                    break;
+                }
+                let requested = requested.clone();
+                handlers.push(thread::spawn(move || respond(stream.unwrap(), &requested)));
+            }
+            for handler in handlers {
+                handler.join().unwrap();
+            }
+        });
+        Self {
+            port,
+            requested: receiver,
+            stop,
+            worker: Some(worker),
+        }
     }
 }
 
-/// Serves `/<name>`, a page titled `<name>` whose stylesheet `/<name>.css`
-/// arrives after DELAY, on a loopback port it returns.
-fn serve_slow_stylesheets() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback port");
-    let port = listener.local_addr().expect("the bound address").port();
-    thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            thread::spawn(move || respond(stream));
+impl Drop for PageServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        let _ = TcpStream::connect(("127.0.0.1", self.port));
+        if let Some(worker) = self.worker.take() {
+            worker.join().unwrap();
         }
-    });
-    port
+    }
 }
 
-fn respond(mut stream: TcpStream) {
+fn respond(mut stream: TcpStream, requested: &Sender<HeldStylesheet>) {
+    stream.set_read_timeout(Some(WATCHDOG)).unwrap();
     let mut request = Vec::new();
     let mut buffer = [0; 1024];
     while !request.windows(4).any(|end| end == b"\r\n\r\n") {
@@ -70,8 +126,11 @@ fn respond(mut stream: TcpStream) {
         .nth(1)
         .unwrap_or_default()
         .trim_start_matches('/');
-    let (kind, body) = if name.ends_with(".css") {
-        thread::sleep(DELAY);
+    let stylesheet = name.ends_with(".css");
+    let (kind, body) = if stylesheet {
+        let (release, released) = mpsc::channel();
+        requested.send((name.to_owned(), release)).unwrap();
+        released.recv_timeout(WATCHDOG).unwrap();
         ("text/css", String::new())
     } else {
         (

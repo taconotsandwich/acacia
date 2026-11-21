@@ -18,6 +18,11 @@ use super::{
     support::Transport,
 };
 
+#[path = "scenario/control.rs"]
+mod control;
+use control::{assert_remote_server_shutdown, instance_token, request_readiness, spawn_server};
+pub(super) use control::{state_u64, wait_for_connection_count};
+
 const CLIENT_RESULT_MARKER: &str = "ACACIA_BACKEND_CONFORMANCE_CLIENT ";
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 const CLIENT_TIMEOUT: Duration = Duration::from_secs(90);
@@ -32,6 +37,7 @@ pub(super) struct ProfileMeasurement {
     pub(super) max_elapsed_ms: u64,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn run_profile(
     profile: &Profile,
     client_executable: &Path,
@@ -40,9 +46,12 @@ pub(super) fn run_profile(
     http_port: u16,
     network_port: u16,
     qdisc: &NetemGuard,
+    timed: bool,
 ) -> ProfileMeasurement {
     let scenario_dir = staging_root.join(profile.name);
     fs::create_dir_all(&scenario_dir).expect("create net impairment scenario directory");
+    let release_file = (!timed && profile.behavior == Behavior::Partition)
+        .then(|| scenario_dir.join("release-clients"));
     let display = Display::start(&scenario_dir);
     let server_working_dir = server_executable
         .parent()
@@ -79,6 +88,8 @@ pub(super) fn run_profile(
         &scenario_dir,
         &base_url,
         network_port,
+        timed,
+        release_file.as_deref(),
     );
     if profile.behavior == Behavior::Partition {
         partition::run(
@@ -87,13 +98,21 @@ pub(super) fn run_profile(
             &mut clients,
             http_port,
             qdisc,
-            PARTITION_DURATION,
+            if timed {
+                PARTITION_DURATION
+            } else {
+                Duration::ZERO
+            },
             STATE_TIMEOUT,
         );
     } else {
         wait_for_connection_count(&mut server, http_port, profile.client_count, STATE_TIMEOUT);
     }
 
+    if let Some(path) = &release_file {
+        fs::write(path, b"partition delivery and recovery observed")
+            .expect("release partition correctness clients");
+    }
     let client_timeout = CLIENT_TIMEOUT
         .checked_add(Duration::from_secs(profile.soak_seconds))
         .expect("client timeout overflow");
@@ -106,12 +125,14 @@ pub(super) fn run_profile(
     let settled = wait_for_connection_count(&mut server, http_port, 0, STATE_TIMEOUT);
     assert_server_state(profile, &outcomes, &settled);
 
-    let measurement = measurement(&outcomes);
-    assert!(
-        measurement.max_elapsed_ms <= profile.elapsed_deadline_ms,
-        "profile {:?} exceeded its scaled round-trip deadline: {measurement:?}",
-        profile.name
-    );
+    let measurement = if timed {
+        measurement(&outcomes)
+    } else {
+        ProfileMeasurement {
+            min_elapsed_ms: 0,
+            max_elapsed_ms: 0,
+        }
+    };
 
     if let Some(client_count) = profile.live_client_probe {
         assert_higher_client_count(
@@ -140,6 +161,7 @@ pub(super) fn run_profile(
     measurement
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_clients(
     display: &Display,
     profile: &Profile,
@@ -148,6 +170,8 @@ fn spawn_clients(
     log_dir: &Path,
     base_url: &str,
     network_port: u16,
+    timed: bool,
+    release_file: Option<&Path>,
 ) -> Vec<ProcessGuard> {
     let pong_timeout =
         (profile.behavior == Behavior::Partition).then_some(PARTITION_CLIENT_PONG_TIMEOUT);
@@ -166,6 +190,8 @@ fn spawn_clients(
                 profile.soak_seconds,
                 pong_timeout,
                 false,
+                timed,
+                release_file,
             )
         })
         .collect()
@@ -185,6 +211,8 @@ fn spawn_client(
     soak_seconds: u64,
     pong_timeout: Option<Duration>,
     wait_for_server_close: bool,
+    timed: bool,
+    release_file: Option<&Path>,
 ) -> ProcessGuard {
     let mut variables = vec![
         ("ACACIA_CONFORMANCE_ROLE", "client".to_string()),
@@ -202,6 +230,16 @@ fn spawn_client(
             if wait_for_server_close { "1" } else { "0" }.to_string(),
         ),
     ];
+    variables.push((
+        "ACACIA_CONFORMANCE_MEASURE",
+        if timed { "1" } else { "0" }.into(),
+    ));
+    variables.push((
+        "ACACIA_CONFORMANCE_RELEASE_FILE",
+        release_file
+            .map(|path| path.display().to_string())
+            .unwrap_or_default(),
+    ));
     if let Some(timeout) = pong_timeout {
         variables.push((
             "ACACIA_CONFORMANCE_CLIENT_PONG_TIMEOUT_SECONDS",
@@ -277,6 +315,8 @@ fn assert_higher_client_count(
                 0,
                 None,
                 false,
+                false,
+                None,
             )
         })
         .collect();
@@ -343,7 +383,7 @@ fn assert_clean_client_result(profile: &Profile, result: &Value) {
     );
     let pongs = result["Pongs"].as_u64().expect("client Pongs must be u64");
     let minimum = u64::try_from(profile.iterations).expect("iterations fit u64");
-    if profile.soak_seconds == 0 {
+    if profile.soak_seconds == 0 && profile.behavior != Behavior::Partition {
         // The fixture advances only after the preceding sequence arrives and
         // reports its unique sequence set, so exact equality covers complete
         // unique sequence delivery with serial ordering.
@@ -351,19 +391,11 @@ fn assert_clean_client_result(profile: &Profile, result: &Value) {
     } else {
         assert!(pongs >= minimum, "soak delivered too few pongs: {result}");
     }
-    let elapsed = result["ElapsedMilliseconds"]
-        .as_u64()
-        .expect("client elapsed time must be u64");
-    assert!(
-        elapsed >= profile.soak_seconds.saturating_mul(1_000),
-        "client ended before its soak budget: {result}"
-    );
 }
 
 fn measurement(outcomes: &[Value]) -> ProfileMeasurement {
     let elapsed: Vec<u64> = outcomes
         .iter()
-        .filter(|result| result["Succeeded"].as_bool() == Some(true))
         .map(|result| {
             result["ElapsedMilliseconds"]
                 .as_u64()
@@ -441,199 +473,4 @@ fn assert_server_state(profile: &Profile, outcomes: &[Value], state: &Value) {
             assert_eq!(value, 0, "{field} was nonzero: {state}");
         }
     }
-}
-
-pub(super) fn state_u64(state: &Value, field: &str) -> u64 {
-    state[field]
-        .as_u64()
-        .unwrap_or_else(|| panic!("state field {field:?} is not an unsigned integer: {state}"))
-}
-
-fn wait_for_state(
-    server: &mut ProcessGuard,
-    http_port: u16,
-    timeout: Duration,
-    target: &str,
-    reached: impl Fn(&Value) -> bool,
-) -> Value {
-    let deadline = Instant::now() + timeout;
-    let mut last = Value::Null;
-    while Instant::now() < deadline {
-        if let Some(status) = server.try_wait() {
-            panic!("server exited with {status}\n{}", server.logs());
-        }
-        if let Some(response) = try_http_request(http_port, "GET", "/state", b"")
-            && response.status == 200
-        {
-            last = response.json();
-            if reached(&last) {
-                return last;
-            }
-        }
-        thread::sleep(Duration::from_millis(25));
-    }
-    panic!(
-        "server did not reach {target} within {timeout:?}: {last}\n{}",
-        server.logs()
-    );
-}
-
-pub(super) fn wait_for_connection_count(
-    server: &mut ProcessGuard,
-    http_port: u16,
-    expected: usize,
-    timeout: Duration,
-) -> Value {
-    let expected = u64::try_from(expected).expect("connection count fits u64");
-    let reached = |state: &Value| {
-        let active = state_u64(state, "ActiveConnections");
-        let opened = state_u64(state, "ConnectionsOpened");
-        let closed = state_u64(state, "ConnectionsClosed");
-        opened >= closed && active == expected && opened - closed == expected
-    };
-    wait_for_state(
-        server,
-        http_port,
-        timeout,
-        &format!("{expected} live connections"),
-        reached,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn assert_remote_server_shutdown(
-    display: &Display,
-    server: &mut ProcessGuard,
-    client_executable: &Path,
-    client_working_dir: &Path,
-    log_dir: &Path,
-    base_url: &str,
-    network_port: u16,
-    http_port: u16,
-) {
-    let state = http_request(http_port, "GET", "/state", b"").json();
-    let ready_clients = state_u64(&state, "ReadyClients");
-    let client = spawn_client(
-        display,
-        client_executable,
-        client_working_dir,
-        log_dir,
-        "remote-shutdown-client",
-        base_url,
-        network_port,
-        0xA11C_EFFF,
-        SHUTDOWN_CLIENT_ITERATIONS,
-        0,
-        None,
-        true,
-    );
-    wait_for_connection_count(server, http_port, 1, STATE_TIMEOUT);
-    // Wait until the client has published its identity and ConformanceReady.
-    // This probe then idles: sending while the server closes may legitimately
-    // fail before the peer-close event reaches the managed client.
-    let client_ready = |state: &Value| state_u64(state, "ReadyClients") > ready_clients;
-    wait_for_state(
-        server,
-        http_port,
-        STATE_TIMEOUT,
-        "shutdown client readiness",
-        client_ready,
-    );
-    let status = server.terminate(Duration::from_secs(10));
-    assert!(
-        status.success(),
-        "server did not shut down cleanly: {status}\n{}",
-        server.logs()
-    );
-    let result = wait_for_client(client, Duration::from_secs(20));
-    assert_eq!(result["Succeeded"].as_bool(), Some(false), "{result}");
-    let error = result["Error"]
-        .as_str()
-        .expect("remote shutdown client must report an error")
-        .to_ascii_lowercase();
-    assert!(
-        error.contains("disconnected: closedbypeer"),
-        "server shutdown did not produce a clean remote disconnect: {result}"
-    );
-}
-
-fn spawn_server(
-    executable: &Path,
-    working_dir: &Path,
-    log_dir: &Path,
-    http_port: u16,
-    network_port: u16,
-    instance_token: &str,
-) -> ProcessGuard {
-    let variables = [
-        ("ACACIA_CONFORMANCE_ROLE", "server".to_string()),
-        (
-            "ACACIA_CONFORMANCE_TRANSPORT",
-            Transport::Quic.name().to_string(),
-        ),
-        ("ACACIA_CONFORMANCE_HTTP_PORT", http_port.to_string()),
-        ("ACACIA_CONFORMANCE_NETWORK_PORT", network_port.to_string()),
-        (
-            "ACACIA_CONFORMANCE_INSTANCE_TOKEN",
-            instance_token.to_string(),
-        ),
-        ("ACACIA_CONFORMANCE_GAME_HOST", "127.0.0.1".to_string()),
-        ("ACACIA_CONFORMANCE_HTTP_HOST", "127.0.0.1".to_string()),
-    ];
-    let mut server = ProcessGuard::spawn(executable, working_dir, log_dir, "server", &variables);
-    wait_for_running_server(&mut server, http_port, instance_token, STARTUP_TIMEOUT);
-    server
-}
-
-fn wait_for_running_server(
-    server: &mut ProcessGuard,
-    http_port: u16,
-    instance_token: &str,
-    timeout: Duration,
-) {
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if let Some(status) = server.try_wait() {
-            panic!(
-                "server exited during startup with {status}\n{}",
-                server.logs()
-            );
-        }
-        let owns_state = try_http_request(http_port, "GET", "/state", b"")
-            .filter(|response| response.status == 200)
-            .and_then(|response| serde_json::from_slice::<Value>(&response.body).ok())
-            .and_then(|state| state["InstanceToken"].as_str().map(str::to_owned))
-            .is_some_and(|token| token == instance_token);
-        let live = try_http_request(http_port, "GET", "/health/live", b"")
-            .is_some_and(|response| response.status == 200);
-        if owns_state && live && server.try_wait().is_none() {
-            return;
-        }
-        thread::sleep(Duration::from_millis(25));
-    }
-    panic!(
-        "server did not expose owned state within {timeout:?}\n{}",
-        server.logs()
-    );
-}
-
-fn request_readiness(port: u16) {
-    let response = http_request(port, "POST", "/control/ready", b"");
-    assert_eq!(
-        response.status,
-        202,
-        "readiness transition failed: {}",
-        response.text()
-    );
-}
-
-fn instance_token(profile: &str) -> String {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system clock precedes Unix epoch")
-        .as_nanos();
-    format!(
-        "net-impairment-{profile}-{}-{timestamp}",
-        std::process::id()
-    )
 }

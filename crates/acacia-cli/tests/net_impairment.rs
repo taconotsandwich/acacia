@@ -15,6 +15,8 @@ mod http;
 mod netns;
 #[path = "net_impairment/partition.rs"]
 mod partition;
+#[path = "product_harness/prepared.rs"]
+mod prepared;
 #[path = "product_harness/process.rs"]
 mod process;
 #[path = "net_impairment/profile.rs"]
@@ -32,10 +34,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use build::{CargoLockSnapshot, assert_dependency_slices, build_cli, build_product};
+use build::CargoLockSnapshot;
 use process::ProcessGuard;
 use scenario::ProfileMeasurement;
-use support::{Transport, copy_dir_recursive, fixture_root, free_service_ports, workspace_root};
+use support::{Transport, free_service_ports, workspace_root};
 
 const CHILD_SENTINEL_ENV: &str = "ACACIA_NET_IMPAIRMENT_CHILD";
 const CHILD_PROFILE_ENV: &str = "ACACIA_NET_IMPAIRMENT_PROFILE";
@@ -50,49 +52,25 @@ fn net_impairment() {
     netns::preflight();
     let workspace = workspace_root();
     let staged = support::staging_directory("net-impairment");
-    let project = staged.path().join("project");
-    copy_dir_recursive(&fixture_root("backend-conformance"), &project);
-    acacia_gpu_test_support::play_project_on_linked_gpu(&project);
-
+    let products = prepared::prepare(&workspace, staged.path());
     let cargo_lock = CargoLockSnapshot::capture(&workspace);
-    build_cli(&workspace, &cargo_lock);
-    build_product(&workspace, &project, false, &cargo_lock);
-    build_product(&workspace, &project, true, &cargo_lock);
-
-    let client_build = project.join("builds/x86_64-unknown-linux-gnu/dev");
-    let server_build = client_build.join("server");
-    let client = client_build.join("linked/backend-conformance");
-    let server = server_build.join("linked/backend-conformanceServer");
-    assert_product_paths(&client, &server);
-    assert_dependency_slices(&workspace, &client_build, &server_build, &cargo_lock);
-    cargo_lock.assert_unchanged();
-
-    let child_logs = staged.path().join("child-logs");
-    let scenario_staging = staged.path().join("profiles");
+    let client = &products.client;
+    let server = &products.server;
+    let child_logs = products.root.join("child-logs");
+    let scenario_staging = products.root.join("profiles");
     fs::create_dir_all(&child_logs).expect("create child log directory");
     fs::create_dir_all(&scenario_staging).expect("create profile staging directory");
 
-    let mut baseline = None;
-    let mut latency = None;
     for selected in profile::selected() {
-        let measured = run_profile_child(
+        run_profile_child(
             selected,
             &workspace,
-            &client,
-            &server,
+            client,
+            server,
             &scenario_staging,
             &child_logs,
         );
-        match selected.name {
-            "baseline" => baseline = Some(measured),
-            "latency" => latency = Some(measured),
-            _ => {}
-        }
     }
-    assert_latency_observed(
-        baseline.expect("baseline profile did not run"),
-        latency.expect("latency profile did not run"),
-    );
     cargo_lock.assert_unchanged();
 }
 
@@ -108,22 +86,24 @@ fn net_impairment_child() {
     };
     assert_eq!(sentinel, "1", "{CHILD_SENTINEL_ENV} must be exactly \"1\"");
 
-    let selected = profile::required(&required_env(CHILD_PROFILE_ENV));
+    let mut selected = *profile::required(&required_env(CHILD_PROFILE_ENV));
+    selected.soak_seconds = 0;
     let client = required_file(CHILD_CLIENT_ENV);
     let server = required_file(CHILD_SERVER_ENV);
     let staging = required_directory(CHILD_STAGING_ENV);
 
     netns::bring_loopback_up();
     let (http_port, network_port) = free_service_ports(Transport::Quic);
-    let qdisc = netns::NetemGuard::apply(selected, network_port);
+    let qdisc = netns::NetemGuard::apply(&selected, network_port);
     let measured = scenario::run_profile(
-        selected,
+        &selected,
         &client,
         &server,
         &staging,
         http_port,
         network_port,
         &qdisc,
+        false,
     );
     println!(
         "{RESULT_MARKER}{} {}",
@@ -224,35 +204,6 @@ fn read_result_marker(child: &ProcessGuard, profile_name: &str) -> ProfileMeasur
             .as_u64()
             .expect("profile marker max_elapsed_ms must be u64"),
     }
-}
-
-fn assert_latency_observed(baseline: ProfileMeasurement, latency: ProfileMeasurement) {
-    let minimum_delta_ms = 16_u64 * 20;
-    let threshold = baseline
-        .max_elapsed_ms
-        .checked_add(minimum_delta_ms)
-        .expect("latency comparison overflow");
-    assert!(
-        latency.min_elapsed_ms >= threshold,
-        "latency qdisc was not measurable: baseline={baseline:?}, latency={latency:?}, required aggregate delta={minimum_delta_ms}ms"
-    );
-}
-
-fn assert_product_paths(client: &Path, server: &Path) {
-    assert!(
-        client.is_file(),
-        "missing client product {}",
-        client.display()
-    );
-    assert!(
-        server.is_file(),
-        "missing server product {}",
-        server.display()
-    );
-    assert_ne!(
-        fs::canonicalize(client).expect("canonical client product"),
-        fs::canonicalize(server).expect("canonical server product")
-    );
 }
 
 fn required_env(name: &str) -> String {

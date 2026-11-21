@@ -1369,6 +1369,39 @@ bounds = [
 ]
 
 [[targets]]
+id = "network-workloads"
+owner = "network"
+runner = "cargo-example"
+package = "acacia-cli"
+example = "network_workloads"
+project = "crates/acacia-cli/Cargo.toml"
+features = []
+cases = [
+    "network.impairment.baseline",
+    "network.impairment.latency",
+    "network.impairment.loss",
+    "network.impairment.constrained",
+    "network.impairment.partition",
+    "network.impairment.burst-loss",
+    "network.impairment.reorder",
+    "network.impairment.duplicate",
+    "network.impairment.corrupt",
+    "network.impairment.asymmetric-rate",
+    "network.impairment.mtu-1280",
+    "network.impairment.higher-client-count",
+    "network.impairment.long-soak",
+    "network.impairment.netem-delta",
+    "network.soak.quic",
+    "network.soak.websocket",
+]
+prepare = true
+metric = "nanoseconds"
+quiet = true
+capabilities = ["gpu", "linux-network-isolation"]
+limits = {"network.impairment.baseline" = 15000000000.0, "network.impairment.latency" = 30000000000.0, "network.impairment.loss" = 30000000000.0, "network.impairment.constrained" = 30000000000.0, "network.impairment.partition" = 30000000000.0, "network.impairment.burst-loss" = 30000000000.0, "network.impairment.reorder" = 30000000000.0, "network.impairment.duplicate" = 30000000000.0, "network.impairment.corrupt" = 30000000000.0, "network.impairment.asymmetric-rate" = 30000000000.0, "network.impairment.mtu-1280" = 30000000000.0, "network.impairment.higher-client-count" = 30000000000.0, "network.impairment.long-soak" = 45000000000.0}
+minimums = {"network.impairment.long-soak" = 15000000000.0, "network.soak.quic" = 15000000000.0, "network.soak.websocket" = 15000000000.0, "network.impairment.netem-delta" = 320000000.0}
+
+[[targets]]
 id = "ci-backends"
 owner = "ci-infrastructure"
 runner = "ci-backends"
@@ -1409,6 +1442,17 @@ metric = "nanoseconds"
 capabilities = ["android-emulator"]
 cases = ["audio.android.input-close"]
 limits = {"audio.android.input-close" = 1000000000.0}
+
+[[targets]]
+id = "net-quic-silent-peer"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "silent_tls_peer_times_out_without_connected_publication"
+metric = "nanoseconds"
+quiet = true
+cases = ["net.quic.silent-peer-timeout"]
+limits = {"net.quic.silent-peer-timeout" = 5100000000.0}
 
 [[targets]]
 id = "managed-network-close"
@@ -1592,6 +1636,74 @@ quiet = true
 metric = "nanoseconds"
 cases = ["shader.metal.shared-budget-cleanup"]
 limits = {"shader.metal.shared-budget-cleanup" = 2000000000.0}
+
+[[targets]]
+id = "net-quic-bind-failure"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "quic_authority_ffi_reports_bind_failure_before_returning"
+quiet = true
+metric = "nanoseconds"
+cases = ["net.quic.bind-failure"]
+limits = {"net.quic.bind-failure" = 2000000000}
+test = "integration"
+features = ["ffi-quic"]
+
+[[targets]]
+id = "net-websocket-shutdown"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "shutdown_releases_listener_inside_another_tokio_runtime"
+quiet = true
+metric = "nanoseconds"
+cases = ["net.websocket.shutdown"]
+limits = {"net.websocket.shutdown" = 1000000000}
+
+[[targets]]
+id = "net-quic-saturated-disconnect"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "disconnect_is_nonblocking_when_command_queue_is_saturated"
+quiet = true
+metric = "nanoseconds"
+cases = ["net.quic.saturated-disconnect"]
+limits = {"net.quic.saturated-disconnect" = 1000000000}
+
+[[targets]]
+id = "net-quic-saturated-drop"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "transport_drop_is_nonblocking_when_command_queue_is_saturated"
+quiet = true
+metric = "nanoseconds"
+cases = ["net.quic.saturated-drop"]
+limits = {"net.quic.saturated-drop" = 900000000}
+
+[[targets]]
+id = "net-quic-tokio-drop"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "transport_drop_inside_unrelated_tokio_context_is_bounded"
+quiet = true
+metric = "nanoseconds"
+cases = ["net.quic.tokio-drop"]
+limits = {"net.quic.tokio-drop" = 900000000}
+
+[[targets]]
+id = "net-quic-verifier-drop"
+owner = "network"
+runner = "cargo-test"
+package = "acacia-net"
+filter = "verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop"
+quiet = true
+metric = "nanoseconds"
+cases = ["net.quic.verifier-saturated-drop"]
+limits = {"net.quic.verifier-saturated-drop" = 900000000}
 
 [[targets]]
 id = "browser-incomplete-header-close"
@@ -1779,8 +1891,8 @@ targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths"
 
 [[sets]]
 id = "network"
-expected_count = 7
-targets = ["network-replication", "network-replication-delta", "network-authority-validation", "network-replay-cache", "managed-network-close"]
+expected_count = 30
+targets = ["network-replication", "network-replication-delta", "network-authority-validation", "network-replay-cache", "network-workloads", "net-quic-silent-peer", "managed-network-close", "net-quic-bind-failure", "net-websocket-shutdown", "net-quic-saturated-disconnect", "net-quic-saturated-drop", "net-quic-tokio-drop", "net-quic-verifier-drop"]
 
 [[sets]]
 id = "scripting-cs"
@@ -1839,5 +1951,5 @@ targets = ["ci-backends"]
 
 [[sets]]
 id = "all"
-expected_count = 464
+expected_count = 487
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build", "loader", "audio", "editor", "video", "web", "ci-infrastructure"]

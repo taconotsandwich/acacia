@@ -9,9 +9,7 @@ mod process;
 mod publish;
 #[path = "server_images/registry.rs"]
 mod registry;
-#[allow(dead_code)]
-#[path = "../product_harness/support.rs"]
-mod support;
+use super::product_support as support;
 
 use std::{ffi::OsString, fs, path::Path, process::Command, time::Duration};
 

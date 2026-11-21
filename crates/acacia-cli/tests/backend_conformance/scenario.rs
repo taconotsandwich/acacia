@@ -31,7 +31,7 @@ pub(super) fn run_transport_scenario(
     staging_root: &Path,
     iterations: usize,
     soak_seconds: u64,
-) {
+) -> [Value; 2] {
     let scenario_dir = staging_root.join(transport.name());
     fs::create_dir_all(&scenario_dir).expect("create scenario log directory");
     let server_working_dir = server_executable
@@ -149,6 +149,7 @@ pub(super) fn run_transport_scenario(
         "relaunched server did not stop cleanly: {status}\n{}",
         relaunched.logs()
     );
+    [first_result, second_result]
 }
 
 fn assert_runtime_client_state(port: u16) {
@@ -204,6 +205,11 @@ fn spawn_client(
             ("ACACIA_CONFORMANCE_CLIENT_NONCE", nonce.to_string()),
             ("ACACIA_CONFORMANCE_ITERATIONS", iterations.to_string()),
             ("ACACIA_CONFORMANCE_SOAK_SECONDS", soak_seconds.to_string()),
+            (
+                "ACACIA_CONFORMANCE_MEASURE",
+                if soak_seconds > 0 { "1" } else { "0" }.into(),
+            ),
+            ("ACACIA_CONFORMANCE_RELEASE_FILE", String::new()),
         ],
     )
 }
@@ -310,10 +316,6 @@ fn wait_for_client(mut client: ProcessGuard, iterations: usize, soak_seconds: u6
         result["Pongs"].as_u64().unwrap_or(0)
             >= u64::try_from(iterations).expect("iterations fit u64"),
         "client result: {result}"
-    );
-    assert!(
-        result["ElapsedMilliseconds"].as_u64().unwrap_or(0) >= soak_seconds.saturating_mul(1_000),
-        "client ended before its {soak_seconds}s soak budget: {result}"
     );
     result
 }

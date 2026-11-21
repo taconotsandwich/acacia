@@ -20,7 +20,6 @@ pub(super) struct Profile {
     pub(super) soak_seconds: u64,
     pub(super) loopback_mtu: Option<u16>,
     pub(super) live_client_probe: Option<usize>,
-    pub(super) elapsed_deadline_ms: u64,
     extended: bool,
 }
 
@@ -65,7 +64,6 @@ static REQUIRED_PROFILES: [Profile; 5] = [
         soak_seconds: 0,
         loopback_mtu: None,
         live_client_probe: None,
-        elapsed_deadline_ms: 15_000,
         extended: false,
     },
     Profile {
@@ -78,7 +76,6 @@ static REQUIRED_PROFILES: [Profile; 5] = [
         soak_seconds: 0,
         loopback_mtu: None,
         live_client_probe: None,
-        elapsed_deadline_ms: 30_000,
         extended: false,
     },
     Profile {
@@ -91,7 +88,6 @@ static REQUIRED_PROFILES: [Profile; 5] = [
         soak_seconds: 0,
         loopback_mtu: None,
         live_client_probe: None,
-        elapsed_deadline_ms: 30_000,
         extended: false,
     },
     Profile {
@@ -104,7 +100,6 @@ static REQUIRED_PROFILES: [Profile; 5] = [
         soak_seconds: 0,
         loopback_mtu: None,
         live_client_probe: None,
-        elapsed_deadline_ms: 30_000,
         extended: false,
     },
     Profile {
@@ -117,7 +112,6 @@ static REQUIRED_PROFILES: [Profile; 5] = [
         soak_seconds: 5,
         loopback_mtu: None,
         live_client_probe: None,
-        elapsed_deadline_ms: 30_000,
         extended: false,
     },
 ];
@@ -149,7 +143,6 @@ static EXTENDED_PROFILES: [Profile; 8] = [
     Profile {
         name: "long-soak",
         soak_seconds: 15,
-        elapsed_deadline_ms: 45_000,
         ..extended_profile("long-soak", &[], &[])
     },
 ];
@@ -169,7 +162,6 @@ const fn extended_profile(
         soak_seconds: 0,
         loopback_mtu: None,
         live_client_probe: None,
-        elapsed_deadline_ms: 30_000,
         extended: true,
     }
 }
@@ -182,12 +174,16 @@ pub(super) fn selected() -> Vec<&'static Profile> {
     profiles
 }
 
-pub(super) fn required(name: &str) -> &'static Profile {
-    let profile = REQUIRED_PROFILES
+pub(super) fn lookup(name: &str) -> &'static Profile {
+    REQUIRED_PROFILES
         .iter()
         .chain(EXTENDED_PROFILES.iter())
         .find(|profile| profile.name == name)
-        .unwrap_or_else(|| panic!("unknown net impairment profile {name:?}"));
+        .unwrap_or_else(|| panic!("unknown net impairment profile {name:?}"))
+}
+
+pub(super) fn required(name: &str) -> &'static Profile {
+    let profile = lookup(name);
     assert!(
         !profile.extended || extended_enabled(),
         "profile {name:?} requires {EXTENDED_ENV}=1"

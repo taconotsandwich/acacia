@@ -32,6 +32,8 @@ thiserror.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+sha2.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
@@ -61,3 +63,7 @@ dotnet-sdk-acceptance = ["acacia-build/dotnet-sdk-acceptance"]
 
 [lints]
 workspace = true
+
+[[example]]
+name = "network_workloads"
+required-features = []

@@ -114,7 +114,11 @@ fn oversized_first_stream_credential_is_rejected_before_connected() {
         }
     });
 
-    std::thread::sleep(Duration::from_millis(20));
+    runtime.block_on(async {
+        tokio::time::timeout(Duration::from_secs(10), connection.closed())
+            .await
+            .expect("rejected credential connection did not close");
+    });
     assert!(
         !poll_events(&mut server)
             .iter()
@@ -129,10 +133,15 @@ fn silent_tls_peer_times_out_without_connected_publication() {
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let mut server = local_server(&development.server_identity());
     let address = server.local_addr().expect("server address");
-    let (_runtime, _endpoint, connection) =
-        raw_tls_connection(address, &development.client_trust());
+    let (runtime, _endpoint, connection) = raw_tls_connection(address, &development.client_trust());
 
-    std::thread::sleep(AUTH_HANDSHAKE_TIMEOUT + Duration::from_millis(100));
+    let timer = acacia_benchmark_support::MeasurementTimer::start();
+    runtime.block_on(async {
+        tokio::time::timeout(Duration::from_secs(10), connection.closed())
+            .await
+            .expect("silent authentication connection did not close");
+    });
+    timer.finish("net.quic.silent-peer-timeout");
     assert!(
         !poll_events(&mut server)
             .iter()
@@ -215,11 +224,13 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
 
     let (drop_finished_tx, drop_finished_rx) = mpsc::channel();
     let drop_handle = std::thread::spawn(move || {
+        let timer = acacia_benchmark_support::MeasurementTimer::start();
         drop(server);
+        timer.finish("net.quic.verifier-saturated-drop");
         let _ = drop_finished_tx.send(());
     });
-    let finished_within_deadline = drop_finished_rx
-        .recv_timeout(Duration::from_millis(900))
+    let finished_before_callback_release = drop_finished_rx
+        .recv_timeout(Duration::from_secs(10))
         .is_ok();
     for _ in 0..WORKERS {
         let _ = release_tx.send(());
@@ -246,8 +257,8 @@ fn verifier_pool_bounds_stuck_callbacks_queue_and_transport_drop() {
         AuthResult::Accept(_)
     ));
     assert!(
-        finished_within_deadline,
-        "saturated verifier pool made QUIC transport drop unbounded"
+        finished_before_callback_release,
+        "QUIC transport drop waited for blocked verifier callbacks to be released"
     );
     assert_eq!(verifier_pool.started_workers(), WORKERS);
     assert_eq!(invocations.load(Ordering::Acquire), WORKERS);

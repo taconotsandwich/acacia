@@ -243,11 +243,11 @@ fn malformed_application_frame_disconnects_without_delivering_payload() {
 fn shutdown_releases_listener_inside_another_tokio_runtime() {
     let (server, _, runtime) = listener();
     let address = server.local_addr();
-    let started = Instant::now();
+    let timer = acacia_benchmark_support::MeasurementTimer::start();
     runtime.block_on(async {
         drop(server);
     });
-    assert!(started.elapsed() < Duration::from_secs(1));
+    timer.finish("net.websocket.shutdown");
     let listener = std::net::TcpListener::bind(address).unwrap();
     drop(listener);
 }

@@ -1,7 +1,12 @@
 //! The crate's one integration test binary.
 
 mod command_output;
+mod network_manifest;
 #[cfg(all(unix, feature = "test"))]
 mod project_test_process;
 
 mod server_images;
+
+#[allow(dead_code)]
+#[path = "../product_harness/support.rs"]
+mod product_support;
