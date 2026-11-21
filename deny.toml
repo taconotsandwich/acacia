@@ -17,6 +17,8 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant is an unmaintained Linux accessibility/file-reveal dependency without a compatible replacement" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names is an unmaintained Linux accessibility/file-reveal dependency without a compatible replacement" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is an unmaintained Linux accessibility/file-reveal dependency without a compatible replacement" },
+    { id = "RUSTSEC-2026-0542", reason = "humantime is locked transitively through cucumber pending upstream migration" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono is locked transitively through rmcp, schemars and trash pending upstream migration" },
 ]
 
 [licenses]
