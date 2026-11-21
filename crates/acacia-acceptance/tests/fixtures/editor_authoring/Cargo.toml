@@ -7,13 +7,13 @@ debug = 1
 opt-level = 0
 incremental = false
 
-# Release prioritizes runtime speed with full optimization, fat LTO and one
+# Release prioritizes runtime speed with full optimization, thin LTO and one
 # codegen unit. Symbols are stripped from shipping artifacts. Unwinding stays
 # enabled: the scripting FFI uses catch_unwind across the C ABI boundary, and
 # the ECS relies on unwind-driven ownership transfer.
 [profile.release]
 opt-level = 3
-lto = "fat"
+lto = "thin"
 codegen-units = 1
 strip = "symbols"
 panic = "unwind"

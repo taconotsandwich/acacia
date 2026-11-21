@@ -199,7 +199,7 @@ fn cargo_profile_fields_are_rejected_in_acacia_manifest() {
     for field in [
         "opt_level = 0",
         "panic_immediate_abort = true",
-        "lto = 'fat'",
+        "lto = 'thin'",
         "strip = 'none'",
         "panic = 'abort'",
         "codegen_units = 1",

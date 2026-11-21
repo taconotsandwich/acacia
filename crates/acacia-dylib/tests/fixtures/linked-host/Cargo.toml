@@ -12,5 +12,5 @@ linked-plugin-a = { path = "linked-plugin-a" }
 linked-plugin-b = { path = "linked-plugin-b" }
 
 [profile.release]
-lto = "fat"
+lto = "thin"
 codegen-units = 1

@@ -115,7 +115,7 @@ fn new_project_sample_fixture_and_plugin_build_with_owned_profiles() {
             }
             if profile == "release" {
                 let arguments = String::from_utf8_lossy(&output.stderr);
-                for flag in ["lto=fat", "codegen-units=1", "strip=symbols"] {
+                for flag in ["lto=thin", "codegen-units=1", "strip=symbols"] {
                     assert!(
                         arguments.contains(flag),
                         "{name} release missing {flag}: {arguments}"

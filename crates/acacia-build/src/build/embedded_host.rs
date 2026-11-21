@@ -6,7 +6,7 @@
 //! plugin crate as a path dependency, and retains the plugin's ABI entry
 //! symbols. One cargo graph means one `acacia-script-rs` instance and shares
 //! the engine closure exactly once, while the release
-//! profile's fat LTO drops every engine symbol the plugin does not use.
+//! profile's thin LTO drops every engine symbol the plugin does not use.
 //!
 //! Rust scripts use this graph in development and release game builds. The
 //! editor runs its separately generated project Play executable.
