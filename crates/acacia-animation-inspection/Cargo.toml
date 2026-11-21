@@ -22,3 +22,6 @@ uuid.workspace = true
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
