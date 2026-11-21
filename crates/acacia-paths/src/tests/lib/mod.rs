@@ -83,6 +83,59 @@ fn explicit_root_partitions_settings_state_data_cache_and_logs() {
 }
 
 #[test]
+fn portable_discovery_keeps_every_directory_below_the_explicit_root() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("portable Acacia");
+    let paths = AcaciaPaths::discover_with_root(Some(&root)).unwrap();
+    assert_eq!(paths, AcaciaPaths::from_root(&root));
+    for path in [
+        paths.settings_dir(),
+        paths.state_dir(),
+        paths.data_dir(),
+        paths.cache_dir(),
+        paths.logs_dir(),
+        &paths.native_build_cache_dir(),
+    ] {
+        assert!(path.starts_with(&root), "{}", path.display());
+    }
+}
+
+#[test]
+fn invalid_portable_roots_do_not_fall_back_to_platform_directories() {
+    for root in ["", "relative", "../outside"] {
+        assert!(matches!(
+            AcaciaPaths::discover_with_root(Some(Path::new(root))),
+            Err(AcaciaPathError::InvalidPortableRoot(path)) if path == Path::new(root)
+        ));
+    }
+}
+
+#[test]
+fn discovery_reads_the_portable_root_from_the_child_environment() {
+    const CHILD: &str = "ACACIA_PATHS_HOME_FIXTURE";
+    if std::env::var_os(CHILD).is_some() {
+        let root = PathBuf::from(std::env::var_os("ACACIA_HOME").unwrap());
+        assert_eq!(
+            AcaciaPaths::discover().unwrap(),
+            AcaciaPaths::from_root(root)
+        );
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "tests::discovery_reads_the_portable_root_from_the_child_environment",
+        ])
+        .env(CHILD, "1")
+        .env("ACACIA_HOME", directory.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("1 passed"));
+}
+
+#[test]
 fn canonical_project_paths_share_one_state_key() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("project");

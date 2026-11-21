@@ -75,6 +75,8 @@ pub fn project_bindings_dir(project_root: &Path) -> PathBuf {
 pub enum AcaciaPathError {
     #[error("the platform {0} directory is unavailable")]
     MissingPlatformDirectory(&'static str),
+    #[error("ACACIA_HOME must name an absolute directory: {}", .0.display())]
+    InvalidPortableRoot(PathBuf),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,6 +90,17 @@ pub struct AcaciaPaths {
 
 impl AcaciaPaths {
     pub fn discover() -> Result<Self, AcaciaPathError> {
+        let root = std::env::var_os("ACACIA_HOME").map(PathBuf::from);
+        Self::discover_with_root(root.as_deref())
+    }
+
+    fn discover_with_root(root: Option<&Path>) -> Result<Self, AcaciaPathError> {
+        if let Some(root) = root {
+            if !root.is_absolute() {
+                return Err(AcaciaPathError::InvalidPortableRoot(root.to_owned()));
+            }
+            return Ok(Self::from_root(root));
+        }
         let local_data_root = dirs::data_local_dir()
             .or_else(dirs::config_local_dir)
             .or_else(dirs::state_dir)

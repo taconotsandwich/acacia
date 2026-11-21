@@ -148,6 +148,7 @@ esac
         // Selecting a directory prunes the user cache, so the fixture keeps its own.
         .env("HOME", root.path())
         .env("XDG_CACHE_HOME", root.path().join("cache"))
+        .env("ACACIA_HOME", root.path().join("portable"))
         .env_remove("CARGO_BUILD_BUILD_DIR");
     let output = acacia_process_supervisor::run_captured(
         &mut command,
