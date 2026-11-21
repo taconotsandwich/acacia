@@ -16,6 +16,17 @@ use crate::ProcessContainmentGuarantee;
 pub(super) const GUARANTEE: ProcessContainmentGuarantee =
     ProcessContainmentGuarantee::ProcessGroupOnly;
 
+pub(super) fn process_is_running(pid: u32) -> std::io::Result<bool> {
+    let Ok(pid) = process_id(pid) else {
+        return Ok(false);
+    };
+    match rustix::process::test_kill_process(pid) {
+        Ok(()) | Err(Errno::PERM) => Ok(true),
+        Err(Errno::SRCH) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
 pub(super) fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
     waitid(
         WaitId::Pid(process_id(child.id())?),

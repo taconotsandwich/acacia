@@ -5,8 +5,8 @@ use std::{
 
 use windows_sys::Win32::{
     Foundation::{
-        CloseHandle, ERROR_NO_MORE_FILES, HANDLE, INVALID_HANDLE_VALUE, WAIT_FAILED, WAIT_OBJECT_0,
-        WAIT_TIMEOUT,
+        CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, HANDLE,
+        INVALID_HANDLE_VALUE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
     },
     System::{
         Diagnostics::ToolHelp::{
@@ -20,7 +20,8 @@ use windows_sys::Win32::{
             TerminateJobObject,
         },
         Threading::{
-            CREATE_SUSPENDED, OpenThread, ResumeThread, THREAD_SUSPEND_RESUME, WaitForSingleObject,
+            CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_SYNCHRONIZE, ResumeThread,
+            THREAD_SUSPEND_RESUME, WaitForSingleObject,
         },
     },
 };
@@ -33,6 +34,27 @@ mod tests;
 
 pub(super) const GUARANTEE: ProcessContainmentGuarantee =
     ProcessContainmentGuarantee::CompleteDescendantTree;
+
+pub(super) fn process_is_running(pid: u32) -> std::io::Result<bool> {
+    // SAFETY: OpenProcess takes an access mask, an inheritance flag and a PID;
+    // null indicates failure and is checked before taking ownership.
+    let raw = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+    if raw.is_null() {
+        let error = std::io::Error::last_os_error();
+        return match error.raw_os_error().map(|code| code as u32) {
+            Some(ERROR_INVALID_PARAMETER) => Ok(false),
+            Some(ERROR_ACCESS_DENIED) => Ok(true),
+            _ => Err(error),
+        };
+    }
+    let handle = OwnedHandle { raw };
+    // SAFETY: handle owns the open process handle with SYNCHRONIZE access.
+    match unsafe { WaitForSingleObject(handle.raw(), 0) } {
+        WAIT_TIMEOUT => Ok(true),
+        WAIT_OBJECT_0 => Ok(false),
+        _ => Err(std::io::Error::last_os_error()),
+    }
+}
 
 pub(super) fn prepare(command: &mut Command) {
     command.creation_flags(CREATE_SUSPENDED);

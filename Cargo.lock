@@ -1853,6 +1853,7 @@ dependencies = [
  "acacia-engine-identity",
  "acacia-engine-packages",
  "acacia-paths",
+ "acacia-process-supervisor",
  "acacia-project",
  "dirs",
  "objc2-foundation 0.3.2",

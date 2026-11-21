@@ -87,19 +87,8 @@ pub(super) fn clean_inactive_sessions(config: &mut LauncherConfig) -> bool {
     config.active_sessions.len() != before
 }
 
-#[cfg(unix)]
 fn process_is_running(pid: u32) -> bool {
-    Command::new("kill")
-        .arg("-0")
-        .arg(pid.to_string())
-        .status()
-        .map(|status| status.success())
-        .unwrap_or(false)
-}
-
-#[cfg(not(unix))]
-fn process_is_running(_pid: u32) -> bool {
-    false
+    acacia_process_supervisor::process_is_running(pid).unwrap_or(true)
 }
 
 pub(super) fn sanitize_filename(path: &Path) -> String {

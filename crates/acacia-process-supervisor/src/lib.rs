@@ -26,6 +26,33 @@ mod windows;
 const SPAWN_ABORT_TIMEOUT: Duration = Duration::from_secs(5);
 const SPAWN_ABORT_POLL: Duration = Duration::from_millis(10);
 
+/// Whether a process ID still names a live process. Permission denial counts
+/// as live so callers never discard a session they cannot inspect.
+pub fn process_is_running(pid: u32) -> std::io::Result<bool> {
+    if pid == 0 {
+        return Ok(false);
+    }
+    #[cfg(unix)]
+    {
+        unix::process_is_running(pid)
+    }
+    #[cfg(windows)]
+    {
+        windows::process_is_running(pid)
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "process queries are unavailable",
+        ))
+    }
+}
+
+#[cfg(all(test, any(unix, windows)))]
+#[path = "tests/liveness.rs"]
+mod liveness_tests;
+
 pub fn child_has_exited(child: &mut Child) -> std::io::Result<bool> {
     #[cfg(unix)]
     {
