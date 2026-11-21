@@ -53,7 +53,7 @@ fn worker_cleanup_does_not_join_a_driver_that_keeps_waiting() {
     let (release, wait) = mpsc::channel();
     let (finished, completion) = mpsc::channel();
     let driver = std::thread::spawn(move || {
-        let _ = wait.recv_timeout(Duration::from_secs(2));
+        let _ = wait.recv_timeout(Duration::from_secs(30));
         let _ = finished.send(());
     });
     let retirement = ProcessRetirement::new(|| {});
