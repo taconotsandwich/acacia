@@ -1,29 +1,5 @@
+pub(super) use acacia_bench::registry::Metric;
 use serde::{Deserialize, Serialize};
-
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub(super) enum Metric {
-    #[default]
-    Instructions,
-    Nanoseconds,
-    GpuNanoseconds,
-    Bytes,
-    Count,
-}
-
-impl Metric {
-    pub(super) fn threshold(self) -> f64 {
-        match self {
-            Self::Instructions | Self::Bytes => 0.05,
-            Self::Count => 0.0,
-            _ => 0.10,
-        }
-    }
-    fn time(self) -> bool {
-        matches!(self, Self::Nanoseconds | Self::GpuNanoseconds)
-    }
-}
-
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(super) struct Sample {
     pub id: String,
@@ -128,20 +104,11 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
                 }
             }
         }
-        Ok(
-            if current
-                .absolute_limit
-                .is_some_and(|limit| current.values.iter().any(|value| *value > limit))
-                || current
-                    .minimum_limit
-                    .is_some_and(|limit| current.values.iter().any(|value| *value < limit))
-                || after > before * (1.0 + threshold)
-            {
-                Verdict::Regression
-            } else {
-                Verdict::Pass
-            },
-        )
+        Ok(if after > before * (1.0 + threshold) {
+            Verdict::Regression
+        } else {
+            Verdict::Pass
+        })
     }
 }
 

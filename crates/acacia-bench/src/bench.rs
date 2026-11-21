@@ -1,7 +1,5 @@
 #[path = "bench/capabilities.rs"]
 mod capabilities;
-#[path = "bench/schema.rs"]
-mod schema;
 use std::{env, path::Path, process::Command};
 #[path = "bench/bundle_size.rs"]
 mod bundle_size;
@@ -54,7 +52,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         return Ok(false);
     }
     let root = acacia_dev_support::workspace_root()?;
-    let registry = registry::BenchmarkRegistry::load(&root)?;
+    let registry = registry::load(&root)?;
     if action == "check" {
         for set in registry.public_sets() {
             println!("{set}: {} cases", registry.select(set)?.case_count());
@@ -90,7 +88,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
                 .ok_or("compare requires --baseline NAME")?;
             return storage::compare_run(
                 &storage::home()?,
-                &format!("{}-{}", provenance::workspace_key(&root), options.set),
+                &options.set,
                 &provenance::source(&root)?,
                 name,
                 if options.set_baseline {
@@ -110,6 +108,9 @@ fn print_help() {
     println!("just bench list|check|build|run|compare [SET|TARGET]");
     println!("  build prepares every binary and fixture before a run can start");
     println!("  run [--repeat 5] [--quiet]");
+    println!("  Available timed targets always execute; absolute bounds apply on every host.");
+    println!("  --quiet qualifies relative timing comparisons only.");
+    println!("  Baselines retain conclusive samples and reasons for absent measurements.");
     println!("  compare --baseline NAME [--set-baseline --reason TEXT]");
     println!("Results, prepared binaries and reasoned baselines persist outside target.");
     println!(

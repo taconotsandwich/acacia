@@ -934,6 +934,7 @@ dependencies = [
 name = "acacia-dev-catalog"
 version = "0.1.0"
 dependencies = [
+ "acacia-bench",
  "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-module-files",

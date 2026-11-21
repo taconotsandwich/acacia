@@ -21,6 +21,7 @@ fn program(name: &str) -> Program {
         executable: std::path::PathBuf::from(name),
         arguments: Vec::new(),
         environment: BTreeMap::new(),
+        working_directory: std::env::temp_dir(),
     }
 }
 

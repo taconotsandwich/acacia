@@ -18,8 +18,8 @@ _benchmark-telemetry prepared backend:
     @bash "$ACACIA_CI_RECIPES/benchmark-runtime" telemetry "$1" "$2"
 
 [private]
-_benchmark-execute prepared case token:
-    @bash "$ACACIA_CI_RECIPES/benchmark-runtime" execute "$1" "$2" "$3"
+_benchmark-execute prepared case token backend cache:
+    @bash "$ACACIA_CI_RECIPES/benchmark-runtime" execute "$1" "$2" "$3" "$4" "$5"
 
 [private]
 _benchmark-verify-reservation prepared token:

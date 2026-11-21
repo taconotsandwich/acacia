@@ -27,6 +27,7 @@ fn check(bench: &str, features: &[&str]) -> Result<(), String> {
         "probe-target",
         Path::new("crates/probe/Cargo.toml"),
         MANIFEST,
+        "bench",
         bench,
         &features,
     )
@@ -48,6 +49,7 @@ fn a_feature_implied_by_a_requested_one_counts() {
         "probe-target",
         Path::new("crates/probe/Cargo.toml"),
         &manifest,
+        "bench",
         "hot_paths",
         &["authoring".to_string()],
     )
@@ -73,6 +75,7 @@ fn dependency_items_enable_no_package_feature() {
         "probe-target",
         Path::new("crates/probe/Cargo.toml"),
         &manifest,
+        "bench",
         "hot_paths",
         &["authoring".to_string()],
     )
@@ -86,5 +89,22 @@ fn an_undeclared_bench_is_rejected() {
     assert_eq!(
         error,
         "benchmark target 'probe-target' names bench 'missing', which crates/probe/Cargo.toml does not declare"
+    );
+}
+
+#[test]
+fn example_feature_gate_is_checked() {
+    let manifest = MANIFEST.replace("[[bench]]", "[[example]]");
+    assert!(
+        validate_required_features(
+            "probe",
+            Path::new("Cargo.toml"),
+            &manifest,
+            "example",
+            "hot_paths",
+            &[]
+        )
+        .unwrap_err()
+        .contains("missing authoring")
     );
 }

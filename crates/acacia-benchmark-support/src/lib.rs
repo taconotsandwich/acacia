@@ -17,13 +17,6 @@ pub mod counting_alloc;
 pub use counting_alloc::{ThreadCountingAllocator, allocations_during, bytes_allocated_during};
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
-const SAMPLE_IDS: [&str; 5] = [
-    "sample-core",
-    "sample-2d-minimal",
-    "sample-3d-minimal",
-    "sample-rust-minimal",
-    "sample-nostd-minimal",
-];
 const NODE_FILE_FORMAT: i64 = 1;
 
 #[macro_export]
@@ -97,8 +90,17 @@ impl BenchmarkSamples {
 fn validate_requested_ids(ids: &[&str]) -> Result<(), String> {
     let mut requested = BTreeSet::new();
     for id in ids {
-        if !SAMPLE_IDS.contains(id) {
-            return Err(format!("unknown benchmark sample id '{id}'"));
+        if !id
+            .as_bytes()
+            .first()
+            .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+            || !id.bytes().all(|byte| {
+                byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || matches!(byte, b'-' | b'_' | b'.')
+            })
+        {
+            return Err(format!("invalid benchmark sample id '{id}'"));
         }
         if !requested.insert(*id) {
             return Err(format!(
@@ -113,11 +115,6 @@ fn validate_requested_ids(ids: &[&str]) -> Result<(), String> {
 }
 
 fn validate_keys(values: &BTreeMap<String, String>, ids: &[&str]) -> Result<(), String> {
-    for id in values.keys() {
-        if !SAMPLE_IDS.contains(&id.as_str()) {
-            return Err(format!("{ENVIRONMENT} contains unknown sample '{id}'"));
-        }
-    }
     let actual = values.keys().map(String::as_str).collect::<BTreeSet<_>>();
     let expected = ids.iter().copied().collect::<BTreeSet<_>>();
     if actual != expected {

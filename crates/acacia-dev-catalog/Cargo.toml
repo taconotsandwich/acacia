@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-bench = { path = "../acacia-bench", default-features = false }
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-module-files = { path = "../acacia-module-files" }

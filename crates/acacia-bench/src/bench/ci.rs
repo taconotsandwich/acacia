@@ -5,6 +5,7 @@ use super::{
 #[path = "ci/accounting.rs"]
 mod accounting;
 
+use acacia_bench::registry::CiCase;
 use acacia_file_lock::{FileLock, TryLockError};
 use accounting::{measurement_reason, quiet_reason};
 use serde_json::Value;
@@ -51,14 +52,14 @@ pub(super) fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String
 pub(super) fn collect(
     _root: &Path,
     prepared: &Path,
-    cases: &[String],
+    cases: &BTreeMap<String, CiCase>,
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
     let selected = match case {
-        Some(case) if cases.iter().any(|id| id == case) => vec![case],
+        Some(case) if cases.contains_key(case) => vec![case],
         Some(case) => return Err(format!("unknown CI benchmark case {case}")),
-        None => cases.iter().map(String::as_str).collect(),
+        None => cases.keys().map(String::as_str).collect(),
     };
     fs::create_dir_all(raw).map_err(|e| e.to_string())?;
     let metadata = read(prepared)?;
@@ -125,11 +126,8 @@ pub(super) fn collect(
     }
     let mut batch = Batch::default();
     for id in selected {
-        let backend = if id.contains(".container.") {
-            "container"
-        } else {
-            "kubernetes"
-        };
+        let workload = &cases[id];
+        let backend = workload.backend.as_str();
         let case_raw = raw.join(id.replace('.', "-"));
         fs::create_dir_all(&case_raw).map_err(|error| error.to_string())?;
         let before = invoke(
@@ -157,7 +155,7 @@ pub(super) fn collect(
         let measured = invoke(
             prepared,
             "_benchmark-execute",
-            &[id, &token],
+            &[id, &token, backend, &workload.cache],
             &case_raw,
             &id.replace('.', "-"),
         )?;

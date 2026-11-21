@@ -4,17 +4,29 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[lib]
+doctest = false
+
+[[bin]]
+name = "acacia-bench"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+cli = ["dep:acacia-file-lock", "dep:sha2", "dep:acacia-dev-support", "dep:acacia-project", "dep:acacia-rhi", "dep:acacia-shader", "dep:clap", "dep:syn"]
+
 [dependencies]
-acacia-file-lock = { path = "../acacia-file-lock" }
-sha2.workspace = true
-acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-project = { path = "../acacia-project" }
-acacia-rhi = { path = "../acacia-rhi" }
-acacia-shader = { path = "../acacia-shader", default-features = false }
-clap = { workspace = true }
+acacia-file-lock = { path = "../acacia-file-lock", optional = true }
+sha2 = { workspace = true, optional = true }
+acacia-dev-support = { path = "../acacia-dev-support", optional = true }
+acacia-project = { path = "../acacia-project", optional = true }
+acacia-rhi = { path = "../acacia-rhi", optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+clap = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
-syn = { version = "=3.0.9", features = ["full", "visit"] }
+syn = { version = "=3.0.9", features = ["full", "visit"], optional = true }
 toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]

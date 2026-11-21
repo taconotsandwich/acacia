@@ -7,7 +7,9 @@ pub(super) struct Session {
 impl Session {
     pub(super) fn begin(attested: bool) -> Result<Self, String> {
         if !attested {
-            return Err("real-time benchmarks require --quiet confirming a reserved host".into());
+            return Err(
+                "relative timing comparisons require --quiet confirming a reserved host".into(),
+            );
         }
         #[cfg(target_os = "linux")]
         {

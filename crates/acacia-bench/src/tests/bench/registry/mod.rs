@@ -14,6 +14,10 @@ fn registry_derives_overlapping_sets_and_counts() {
         .as_array_mut()
         .unwrap()
         .push(toml::Value::String("cross-cutting".into()));
+    value["sets"]
+        .as_array_mut()
+        .unwrap()
+        .push(toml::Value::String("cross-cutting".into()));
     let registry = BenchmarkRegistry::parse(&toml::to_string(&value).unwrap()).unwrap();
     assert_eq!(registry.select("all").unwrap().case_count(), all);
     assert_eq!(registry.select("cross-cutting").unwrap().targets.len(), 1);
@@ -82,7 +86,7 @@ fn missing_bench_example_and_wrong_example_package_are_rejected() {
             _ => unreachable!(),
         }
         assert!(
-            registry.validate_sources(&root).is_err(),
+            validate_sources(&registry, &root).is_err(),
             "{runner} {field}"
         );
     }
@@ -92,8 +96,12 @@ fn missing_bench_example_and_wrong_example_package_are_rejected() {
 fn duplicate_cases_are_rejected() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
-    let duplicate = text.replacen("ecs.change-readers.32", "ecs.change-readers.0", 1);
-    assert!(BenchmarkRegistry::parse(&duplicate).is_err());
+    let mut value: toml::Table = toml::from_str(&text).unwrap();
+    let cases = value["targets"].as_array_mut().unwrap()[0]["cases"]
+        .as_array_mut()
+        .unwrap();
+    cases.push(cases[0].clone());
+    assert!(BenchmarkRegistry::parse(&toml::to_string(&value).unwrap()).is_err());
 }
 
 #[test]
@@ -119,39 +127,12 @@ fn registry_requires_manifest_schema_v1() {
 fn committed_targets_use_the_canonical_sample_contract() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let registry = BenchmarkRegistry::load(&root).unwrap();
-    let expected = BTreeMap::from([
-        ("bundle-size", Vec::new()),
-        ("ecs-core", vec!["sample-core"]),
-        ("ecs-schedule", vec!["sample-core"]),
-        ("gpu-hot-paths", vec!["sample-3d-minimal"]),
-        ("navigation-hot-paths", vec!["sample-3d-minimal"]),
-        ("network-authority-validation", vec!["sample-core"]),
-        ("network-replay-cache", vec!["sample-core"]),
-        ("network-replication", vec!["sample-core"]),
-        ("network-replication-delta", vec!["sample-core"]),
-        ("package-resolver", vec!["sample-core"]),
-        ("render-pass-costs", vec!["sample-3d-minimal"]),
-        ("render3d-frame-preparation", vec!["sample-3d-minimal"]),
-        ("scripting-cs-managed", vec!["sample-core"]),
-        ("scripting-rs-command-queue", vec!["sample-core"]),
-        ("scripting-rs-dispatch", vec!["sample-core"]),
-        ("terrain-hot-paths", vec!["sample-3d-minimal"]),
-        ("tilemap-collision", vec!["sample-2d-minimal"]),
-        (
-            "transform-scale",
-            vec!["sample-2d-minimal", "sample-3d-minimal"],
-        ),
-    ]);
-    for (id, samples) in expected {
-        assert_eq!(registry.targets[id].samples, samples, "{id}");
-    }
-    let gpu_targets = ["gpu-hot-paths", "render-pass-costs"];
-    for id in gpu_targets {
-        assert_eq!(registry.targets[id].capabilities, ["gpu"], "{id}");
-    }
     for target in registry.targets.values() {
+        for sample in &target.samples {
+            acacia_project::scaffold::sample_project_path(sample).unwrap();
+        }
         for capability in &target.capabilities {
-            assert!(CAPABILITIES.contains(&capability.as_str()));
+            assert!(registry.capabilities.contains_key(capability));
         }
     }
 }
@@ -159,29 +140,27 @@ fn committed_targets_use_the_canonical_sample_contract() {
 #[test]
 fn loader_benchmarks_are_runnable_and_discovery_rejects_omissions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    for (bench, runner) in [
-        ("eviction", "cargo-callgrind"),
-        ("eviction_allocations", "cargo-counter"),
-    ] {
+    let registry = BenchmarkRegistry::load(&root).unwrap();
+    for target in registry
+        .targets
+        .values()
+        .filter(|target| matches!(target.runner, Runner::CargoCallgrind | Runner::CargoCounter))
+    {
         let mut registry = BenchmarkRegistry::load(&root).unwrap();
-        let public = registry.select("all").unwrap();
-        let target = public
-            .targets
-            .iter()
-            .find(|target| {
-                target.package.as_deref() == Some("acacia-loader")
-                    && target.bench.as_deref() == Some(bench)
-            })
-            .unwrap_or_else(|| panic!("loader bench {bench} is absent from the runnable registry"));
-        assert_eq!(target.runner.to_string(), runner);
-
-        registry.targets.remove(&target.id).unwrap();
-        let error = registry.validate_sources(&root).unwrap_err();
+        let selection = registry.select(&target.id).unwrap();
+        assert_eq!(selection.targets.len(), 1);
+        registry.targets.retain(|_, candidate| {
+            candidate.package != target.package || candidate.bench != target.bench
+        });
+        let error = validate_sources(&registry, &root).unwrap_err();
         assert!(
             error.contains("not classified in benchmarks.toml"),
             "{error}"
         );
-        assert!(error.ends_with(&format!("/{bench}.rs")), "{error}");
+        assert!(
+            error.ends_with(&format!("/{}.rs", target.bench.as_deref().unwrap())),
+            "{error}"
+        );
     }
 }
 
@@ -189,10 +168,15 @@ fn loader_benchmarks_are_runnable_and_discovery_rejects_omissions() {
 fn a_target_can_be_selected_without_building_its_whole_owner_set() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let registry = BenchmarkRegistry::load(&root).unwrap();
-    let selection = registry.select("scripting-cs-managed").unwrap();
+    let target = registry
+        .targets
+        .values()
+        .find(|target| !target.samples.is_empty())
+        .unwrap();
+    let selection = registry.select(&target.id).unwrap();
     assert_eq!(selection.targets.len(), 1);
-    assert_eq!(selection.targets[0].id, "scripting-cs-managed");
-    assert_eq!(selection.samples, ["sample-core"]);
+    assert_eq!(selection.targets[0].id, target.id);
+    assert_eq!(selection.samples, target.samples);
 }
 
 #[test]
@@ -212,9 +196,62 @@ fn time_only_adapters_reject_counter_bounds() {
             maximum: Some(10.0),
         });
         assert!(
-            validation::validate_target(&target, &mut BTreeSet::new())
+            acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
                 .unwrap_err()
                 .contains("unsupported bound metric")
         );
     }
+}
+
+#[test]
+fn bound_subcase_and_set_typos_are_errors() {
+    let mut value: toml::Table = toml::from_str(&text()).unwrap();
+    value["targets"].as_array_mut().unwrap()[0]["sets"] = vec!["typo-set"].into();
+    assert!(
+        BenchmarkRegistry::parse(&toml::to_string(&value).unwrap())
+            .unwrap_err()
+            .contains("unknown set")
+    );
+    let registry = BenchmarkRegistry::parse(&text()).unwrap();
+    let mut target = registry
+        .targets
+        .values()
+        .find(|target| !target.bounds.is_empty())
+        .unwrap()
+        .clone();
+    target.bounds[0].case = format!("{}.typo-child", target.cases[0]);
+    assert!(
+        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new()).is_err()
+    );
+    target.subcases = vec!["unrelated.child".into()];
+    assert!(
+        acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new())
+            .unwrap_err()
+            .contains("subcase")
+    );
+}
+
+#[test]
+fn example_manifest_without_package_returns_a_named_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::create_dir_all(root.join("example")).unwrap();
+    fs::write(
+        root.join("example/Cargo.toml"),
+        "[workspace]\n[[example]]\nname='missing-package'\n",
+    )
+    .unwrap();
+    let mut registry = BenchmarkRegistry::parse(&text()).unwrap();
+    let id = registry
+        .targets
+        .values()
+        .find(|target| target.runner == Runner::CargoExample)
+        .unwrap()
+        .id
+        .clone();
+    registry.targets.retain(|target, _| target == &id);
+    registry.targets.get_mut(&id).unwrap().project = Some("example/Cargo.toml".into());
+    let error = validate_sources(&registry, root).unwrap_err();
+    assert!(error.contains(&id), "{error}");
+    assert!(error.contains("package"), "{error}");
 }

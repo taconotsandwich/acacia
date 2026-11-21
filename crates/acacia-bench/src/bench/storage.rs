@@ -41,6 +41,7 @@ pub(super) struct Program {
     pub executable: PathBuf,
     pub arguments: Vec<String>,
     pub environment: BTreeMap<String, String>,
+    pub working_directory: PathBuf,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -59,6 +60,8 @@ pub(super) struct Run {
     pub reference: Option<Vec<Sample>>,
     pub baseline_name: Option<String>,
     pub sample_targets: BTreeMap<String, String>,
+    #[serde(default)]
+    pub absent: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -193,11 +196,13 @@ pub(super) fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, Strin
         .map_err(|e| format!("parse {}: {e}", path.display()))
 }
 
-fn read_baseline(home: &Path, selection: &str, name: &str) -> Result<Baseline, String> {
-    let path = home
-        .join("baselines")
+pub(super) fn baseline_path(home: &Path, selection: &str, name: &str) -> PathBuf {
+    home.join("baselines")
         .join(selection)
-        .join(format!("{name}.json"));
+        .join(format!("{name}.json"))
+}
+fn read_baseline(home: &Path, selection: &str, name: &str) -> Result<Baseline, String> {
+    let path = baseline_path(home, selection, name);
     let baseline: Baseline = read(&path)?;
     if baseline.reason.trim().is_empty() {
         return Err(format!("baseline {} has an empty reason", path.display()));
@@ -226,13 +231,6 @@ pub(super) fn compare_run(
     reason: Option<&str>,
     gate: ComparisonGate,
 ) -> Result<bool, String> {
-    let namespace = selection
-        .get(65..)
-        .filter(|_| {
-            selection.as_bytes().get(64) == Some(&b'-')
-                && selection[..64].bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
-        .unwrap_or(selection);
     let mut run: Run = read(&home.join("runs").join(format!("{selection}.json")))?;
     if run.artifact.provenance != provenance {
         return Err(
@@ -243,30 +241,45 @@ pub(super) fn compare_run(
         return Err("latest benchmark attempt has no completed measurements".into());
     }
     validate_sample_targets(&run)?;
-    let path = home
-        .join("baselines")
-        .join(namespace)
-        .join(format!("{name}.json"));
+    let path = baseline_path(home, selection, name);
     if let Some(reason) = reason {
         if reason.trim().is_empty() {
             return Err("baseline reason must not be empty".into());
         }
+        let mut conclusive = Vec::new();
         for sample in &run.samples {
+            if super::metrics::absolute(sample)? == Some(Verdict::Regression) {
+                return Err(format!(
+                    "cannot set baseline: absolute limit breached for {} ({:?})",
+                    sample.id, sample.metric
+                ));
+            }
             match super::metrics::compare(sample, sample)? {
-                Verdict::Pass => {}
+                Verdict::Pass => conclusive.push(sample.clone()),
                 Verdict::Inconclusive(reason) => {
-                    return Err(format!(
-                        "cannot set a baseline from inconclusive measurements: {reason}"
-                    ));
+                    run.absent
+                        .insert(format!("{}:{:?}", sample.id, sample.metric), reason);
                 }
-                Verdict::Regression => {
-                    return Err(format!(
-                        "cannot set a baseline above the absolute limit: {}",
-                        sample.id
-                    ));
-                }
+                Verdict::Regression => unreachable!("absolute bounds checked above"),
             }
         }
+        run.samples = conclusive;
+        let targets: std::collections::BTreeSet<_> = run
+            .samples
+            .iter()
+            .filter_map(|sample| run.sample_targets.get(&sample.id))
+            .cloned()
+            .collect();
+        run.artifact
+            .programs
+            .retain(|program| targets.contains(&program.target));
+        run.artifact.fingerprint.retain(|key, _| {
+            !["runtime.", "tool.", "capability."]
+                .iter()
+                .any(|prefix| key.starts_with(prefix))
+                || targets.iter().any(|target| owned_field(key, target))
+        });
+        run.reference = None;
         write(
             &path,
             &Baseline {
@@ -307,13 +320,18 @@ pub(super) fn compare_run(
         }
         return Ok(true);
     }
-    let baseline = read_baseline(home, namespace, name)?;
+    let baseline = read_baseline(home, selection, name)?;
     validate_sample_targets(&baseline.run)?;
     let mut missing_runtime = Vec::new();
     for (key, value) in &baseline.run.artifact.fingerprint {
         match run.artifact.fingerprint.get(key) {
             Some(current) if current == value => {}
-            None if key.starts_with("runtime.") => missing_runtime.push(key),
+            None if ["runtime.", "tool.", "capability."]
+                .iter()
+                .any(|prefix| key.starts_with(prefix)) =>
+            {
+                missing_runtime.push(key)
+            }
             current => {
                 return Err(format!(
                     "baseline environment differs at {key}: baseline={value:?}, current={current:?}"
@@ -325,9 +343,9 @@ pub(super) fn compare_run(
         let target = run
             .sample_targets
             .values()
-            .filter(|target| key.starts_with(&format!("runtime.{target}.")))
+            .filter(|target| owned_field(key, target))
             .max_by_key(|target| target.len())
-            .ok_or_else(|| format!("runtime context {key} has no benchmark target"))?;
+            .ok_or_else(|| format!("target environment field {key} has no benchmark target"))?;
         let reason = format!("runtime context missing for target {target}: {key}");
         for sample in run
             .samples
@@ -345,7 +363,8 @@ pub(super) fn compare_run(
             .iter()
             .any(|sample| sample.id == previous.id && sample.metric == previous.metric);
         let unavailable = run.samples.iter().any(|sample| {
-            sample.inconclusive.is_some()
+            sample.values.is_empty()
+                && sample.inconclusive.is_some()
                 && (sample.id == previous.id || previous.id.starts_with(&format!("{}.", sample.id)))
         });
         if !present && !unavailable {
@@ -396,6 +415,12 @@ pub(super) fn compare_run(
     } else {
         Ok(inconclusive > 0)
     }
+}
+
+fn owned_field(field: &str, target: &str) -> bool {
+    ["runtime", "tool", "capability"]
+        .iter()
+        .any(|prefix| field.starts_with(&format!("{prefix}.{target}.")))
 }
 
 fn sample_verdict(

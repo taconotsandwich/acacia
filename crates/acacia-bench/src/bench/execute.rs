@@ -1,9 +1,9 @@
-use super::schema::Runner;
 use super::{
     metrics::{Metric, Sample},
     registry::BenchmarkTarget,
     storage::Program,
 };
+use acacia_bench::registry::Runner;
 use serde_json::Value;
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -20,15 +20,32 @@ pub(super) fn collect(
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
+    collect_inner(root, target, program, case, raw).map_err(|error| {
+        format!(
+            "{}: program {}: {error}",
+            target.id,
+            program.executable.display()
+        )
+    })
+}
+
+fn collect_inner(
+    root: &Path,
+    target: &BenchmarkTarget,
+    program: &Program,
+    case: Option<&str>,
+    raw: &Path,
+) -> Result<Batch, String> {
     fs::create_dir_all(raw).map_err(|e| e.to_string())?;
     if !program.executable.is_file() {
         return Err(format!(
-            "prepared binary is missing: {}",
+            "{}: prepared program is missing: {}",
+            target.id,
             program.executable.display()
         ));
     }
     if target.runner == Runner::CiBackends {
-        return super::ci::collect(root, &program.executable, &target.cases, case, raw);
+        return super::ci::collect(root, &program.executable, &target.ci_cases, case, raw);
     }
     let mut batch = Batch::default();
     if target.runner == Runner::BundleSize {
@@ -65,7 +82,9 @@ pub(super) fn collect(
         Command::new(&program.executable)
     };
     command.args(&program.arguments);
-    command.envs(&program.environment).current_dir(root);
+    command
+        .envs(&program.environment)
+        .current_dir(&program.working_directory);
     let result_file = raw.join("measurements.jsonl");
     command
         .env("ACACIA_BENCH_OUTPUT", &result_file)
@@ -95,9 +114,13 @@ pub(super) fn collect(
             command.arg(format!("{}$", case.replace('.', "\\.")));
         }
     }
-    let output = command
-        .output()
-        .map_err(|e| format!("start {}: {e}", target.id))?;
+    let output = command.output().map_err(|e| {
+        format!(
+            "{}: program {}: {e}",
+            target.id,
+            command.get_program().to_string_lossy()
+        )
+    })?;
     fs::write(raw.join("stdout.txt"), &output.stdout).map_err(|e| e.to_string())?;
     fs::write(raw.join("stderr.txt"), &output.stderr).map_err(|e| e.to_string())?;
     if !output.status.success() {

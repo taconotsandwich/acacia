@@ -58,10 +58,40 @@ pub(super) fn validate_rust_discovery(
     for entry in fs::read_dir(&crates)
         .map_err(|err| format!("read benchmark crate directory {}: {err}", crates.display()))?
     {
-        let benches = entry
+        let package = entry
             .map_err(|err| format!("read benchmark crate entry: {err}"))?
-            .path()
-            .join("benches");
+            .path();
+        let manifest = package.join("Cargo.toml");
+        if manifest.is_file() {
+            let manifest: toml::Value =
+                toml::from_str(&fs::read_to_string(&manifest).map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())?;
+            for bench in manifest
+                .get("bench")
+                .and_then(toml::Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                let name = bench
+                    .get("name")
+                    .and_then(toml::Value::as_str)
+                    .ok_or("Cargo bench has no name")?;
+                let source = package.join(
+                    bench
+                        .get("path")
+                        .and_then(toml::Value::as_str)
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| format!("benches/{name}.rs")),
+                );
+                if !registered.contains(&source) {
+                    return Err(format!(
+                        "benchmark is not classified in benchmarks.toml: {}",
+                        source.display()
+                    ));
+                }
+            }
+        }
+        let benches = package.join("benches");
         let Ok(sources) = fs::read_dir(&benches) else {
             continue;
         };

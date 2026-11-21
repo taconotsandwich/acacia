@@ -21,6 +21,7 @@ sets = ["external-set"]
 runner = "command"
 build = ["python3", "{root}/workload.py", "build", "{output}"]
 command = ["python3", "{output}/workload.py", "run"]
+source = "workload.py"
 metric = "count"
 cases = ["external.work"]
 "#,
@@ -36,14 +37,12 @@ fn fresh_run_builds_and_a_failed_build_preserves_the_latest_result() {
     let mut selection = BenchmarkSelection {
         targets: vec![target],
         samples: vec![],
+        ..Default::default()
     };
     let options =
         BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(!run_at(directory.path(), &selection, &options, home.path()).unwrap());
-    let key = format!(
-        "{}-external-set",
-        super::super::super::provenance::workspace_key(directory.path())
-    );
+    let key = "external-set";
     let path = home.path().join("runs").join(format!("{key}.json"));
     let previous = fs::read(&path).unwrap();
     let run: Run = storage::read(&path).unwrap();
@@ -68,6 +67,7 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
     let selection = BenchmarkSelection {
         targets: vec![target],
         samples: vec![],
+        ..Default::default()
     };
     let options =
         BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
@@ -94,14 +94,19 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
     let selection = BenchmarkSelection {
         targets: vec![unavailable, target],
         samples: vec![],
+        capabilities: BTreeMap::from([(
+            "macos".into(),
+            acacia_bench::registry::Capability {
+                platforms: vec!["macos".into()],
+                ..Default::default()
+            },
+        )]),
+        ..Default::default()
     };
     let options =
         BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(run_at(directory.path(), &selection, &options, home.path()).unwrap());
-    let key = format!(
-        "{}-external-set",
-        super::super::super::provenance::workspace_key(directory.path())
-    );
+    let key = "external-set";
     let run: Run = storage::read(&home.path().join("runs").join(format!("{key}.json"))).unwrap();
     assert!(
         run.samples
@@ -116,4 +121,100 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
                 .unwrap()
                 .contains("UNAVAILABLE macos")
     }));
+}
+
+#[test]
+fn timed_targets_execute_without_quiet_and_enforce_both_bounds() {
+    for (minimum, maximum, fails) in [
+        (Some(1.0), None, false),
+        (Some(1e15), None, true),
+        (None, Some(0.0), true),
+    ] {
+        let (root, mut target) = setup();
+        let home = tempfile::tempdir().unwrap();
+        target.metric = Metric::Nanoseconds;
+        target.cases = vec!["external.timed".into()];
+        target.command.as_mut().unwrap()[2] = "timed".into();
+        target.bounds = vec![super::super::super::registry::MetricBounds {
+            case: target.cases[0].clone(),
+            metric: Metric::Nanoseconds,
+            minimum,
+            maximum,
+        }];
+        let selection = BenchmarkSelection {
+            targets: vec![target],
+            ..Default::default()
+        };
+        let options =
+            BenchOptions::parse("run", vec!["timed-set".into(), "--repeat=1".into()]).unwrap();
+        let result = run_at(root.path(), &selection, &options, home.path());
+        if fails {
+            assert!(result.unwrap_err().contains("absolute limit"));
+        } else {
+            assert!(result.unwrap());
+        }
+        let key = "timed-set";
+        let run: Run =
+            storage::read(&home.path().join("runs").join(format!("{key}.json"))).unwrap();
+        assert!(run.samples[0].values[0] > 0.0);
+        assert!(run.samples[0].inconclusive.is_some());
+    }
+}
+
+#[test]
+fn reference_uses_its_own_prepared_directory() {
+    let (root, target) = setup();
+    let home = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("value.txt"), "1").unwrap();
+    let selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let mut options =
+        BenchOptions::parse("run", vec!["paired".into(), "--repeat=1".into()]).unwrap();
+    run_at(root.path(), &selection, &options, home.path()).unwrap();
+    let key = "paired";
+    storage::compare_run(
+        home.path(),
+        key,
+        &super::super::super::provenance::source(root.path()).unwrap(),
+        "reviewed",
+        Some("Validate reference input isolation"),
+        storage::ComparisonGate::All,
+    )
+    .unwrap();
+    fs::write(root.path().join("value.txt"), "2").unwrap();
+    options.baseline = Some("reviewed".into());
+    run_at(root.path(), &selection, &options, home.path()).unwrap();
+    let run: Run = storage::read(&home.path().join("runs").join(format!("{key}.json"))).unwrap();
+    assert_eq!(run.samples[0].values, [2.0]);
+    assert_eq!(run.reference.unwrap()[0].values, [1.0]);
+}
+
+#[test]
+fn a_warmup_limit_breach_cannot_be_discarded() {
+    let (root, mut target) = setup();
+    let home = tempfile::tempdir().unwrap();
+    target.metric = Metric::Nanoseconds;
+    target.cases = vec!["external.timed".into()];
+    target.command.as_mut().unwrap()[2] = "timed-warmup-breach".into();
+    target.bounds = vec![acacia_bench::registry::MetricBounds {
+        case: target.cases[0].clone(),
+        metric: Metric::Nanoseconds,
+        minimum: Some(1e6),
+        maximum: None,
+    }];
+    let selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let options = BenchOptions::parse("run", vec!["warmup".into(), "--repeat=1".into()]).unwrap();
+    assert!(
+        run_at(root.path(), &selection, &options, home.path())
+            .unwrap_err()
+            .contains("absolute limit")
+    );
+    let run: Run = storage::read(&home.path().join("runs/warmup.json")).unwrap();
+    assert_eq!(run.samples[0].values[0], 0.0);
+    assert!(run.samples[0].values[1] >= 1e6);
 }

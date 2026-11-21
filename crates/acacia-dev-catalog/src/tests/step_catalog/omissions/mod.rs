@@ -76,10 +76,22 @@ fn registered_bench_and_example_coverage_uses_metadata_feature_gates() {
     example.kind = InventoryKind::Example;
     let inventory = fixture_inventory(vec![bench, example]);
     let registry = r#"
+schema_version = 1
+sets = ["fixture-set"]
 [[targets]]
+id = "fixture-hot"
+sets = ["fixture-set"]
+runner = "cargo-instructions"
+cases = ["fixture.hot"]
 package = "fixture"
 bench = "hot"
 [[targets]]
+id = "fixture-meter"
+sets = ["fixture-set"]
+runner = "cargo-example"
+metric = "nanoseconds"
+cases = ["fixture.meter"]
+project = "Cargo.toml"
 package = "fixture"
 example = "meter"
 "#;
@@ -97,12 +109,21 @@ example = "meter"
 #[test]
 fn benchmark_coverage_rejects_unknown_packages_and_targets() {
     let inventory = fixture_inventory(vec![]);
-    for registry in [
-        "[[targets]]\npackage = \"missing\"\nbench = \"hot\"",
-        "[[targets]]\npackage = \"fixture\"\nexample = \"missing\"",
-    ] {
+    for (package, bench) in [("missing", "hot"), ("fixture", "missing")] {
+        let registry = format!(
+            r#"schema_version = 1
+sets = ["fixture-set"]
+[[targets]]
+id = "fixture-target"
+sets = ["fixture-set"]
+runner = "cargo-instructions"
+cases = ["fixture.case"]
+package = "{package}"
+bench = "{bench}"
+"#
+        );
         assert!(
-            benchmark_coverage(&inventory, registry)
+            benchmark_coverage(&inventory, &registry)
                 .unwrap_err()
                 .contains("unknown Cargo")
         );

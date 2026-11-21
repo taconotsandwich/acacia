@@ -73,3 +73,40 @@ fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() 
             .contains("regression")
     );
 }
+
+#[test]
+fn inconclusive_time_does_not_hide_a_missing_counter_with_the_same_case_id() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = directory.path();
+    let time = Sample {
+        metric: Metric::Nanoseconds,
+        values: vec![100.0; 5],
+        ..measurement()
+    };
+    let bytes = Sample {
+        metric: Metric::Bytes,
+        values: vec![100.0; 5],
+        ..measurement()
+    };
+    store_run(home, vec![time.clone(), bytes]);
+    compare_all(
+        home,
+        "core",
+        "source-inputs",
+        "reviewed",
+        Some("Reviewed time and byte outputs"),
+    )
+    .unwrap();
+    store_run(
+        home,
+        vec![Sample {
+            inconclusive: Some("busy host".into()),
+            ..time
+        }],
+    );
+    assert!(
+        compare_all(home, "core", "source-inputs", "reviewed", None)
+            .unwrap_err()
+            .contains("disappeared")
+    );
+}

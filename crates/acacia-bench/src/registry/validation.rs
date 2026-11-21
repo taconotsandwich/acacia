@@ -1,11 +1,13 @@
 use super::*;
 
-pub(super) fn validate_target(
+pub fn validate_target(
     target: &BenchmarkTarget,
     cases: &mut BTreeSet<String>,
 ) -> Result<(), String> {
     validate_id("target", &target.id)?;
-    if target.runner != Runner::Command && (target.command.is_some() || target.build.is_some()) {
+    if target.runner != Runner::Command
+        && (target.command.is_some() || target.build.is_some() || target.source.is_some())
+    {
         return Err(format!(
             "{}: build/command fields require command runner",
             target.id
@@ -93,17 +95,30 @@ pub(super) fn validate_target(
             }
         }
         Runner::Command => {
-            if target
-                .command
-                .as_ref()
-                .is_none_or(|command| command.is_empty())
+            if target.source.as_deref().is_none_or(str::is_empty)
+                || target
+                    .command
+                    .as_ref()
+                    .is_some_and(|args| args.iter().any(|arg| arg.contains("{root}")))
+                || target
+                    .command
+                    .as_ref()
+                    .is_none_or(|command| command.is_empty())
                 || target
                     .build
                     .as_ref()
-                    .is_none_or(|command| command.is_empty())
+                    .is_some_and(|command| command.is_empty())
+                || !target.samples.is_empty()
+                || !target.fixtures.is_empty()
+                || !target.features.is_empty()
+                || target.package.is_some()
+                || target.project.is_some()
+                || target.bench.is_some()
+                || target.example.is_some()
+                || target.filter.is_some()
             {
                 return Err(format!(
-                    "{}: command runner requires build and command arrays",
+                    "{}: command runner requires source and a nonempty command, accepts an optional build, and runtime inputs must use {{output}}",
                     target.id
                 ));
             }
@@ -131,12 +146,6 @@ pub(super) fn validate_target(
             ));
         }
     }
-    require_known(
-        "capabilities",
-        &target.id,
-        &target.capabilities,
-        CAPABILITIES,
-    )?;
     if target.cases.is_empty() {
         return Err(format!("benchmark target '{}' has no cases", target.id));
     }
@@ -163,8 +172,56 @@ pub(super) fn validate_target(
             target.id
         ));
     }
+    let mut subcases = BTreeSet::new();
+    for case in &target.subcases {
+        validate_id("subcase", case)?;
+        if !target
+            .cases
+            .iter()
+            .any(|parent| case.starts_with(&format!("{parent}.")))
+            || !subcases.insert(case)
+        {
+            return Err(format!("{}: invalid subcase {case}", target.id));
+        }
+    }
+    let mut outputs = BTreeSet::new();
+    for output in &target.required_outputs {
+        if !target.runner.supports(output.metric)
+            && !(target.instructions() && target.counter_metrics.contains(&output.metric))
+        {
+            return Err(format!(
+                "{}: unsupported required output metric {:?}",
+                target.id, output.metric
+            ));
+        }
+        validate_id("output", &output.case)?;
+        if !target
+            .cases
+            .iter()
+            .any(|parent| output.case == *parent || output.case.starts_with(&format!("{parent}.")))
+            || !outputs.insert((&output.case, format!("{:?}", output.metric)))
+        {
+            return Err(format!(
+                "{}: invalid required output {}",
+                target.id, output.case
+            ));
+        }
+    }
+    for spec in target.ci_cases.values() {
+        if !matches!(spec.backend.as_str(), "container" | "kubernetes")
+            || !matches!(spec.cache.as_str(), "cold-worker" | "shared-cache-worker")
+        {
+            return Err(format!("{}: invalid CI backend/cache", target.id));
+        }
+    }
     let mut declared_bounds = BTreeSet::new();
     for bound in &target.bounds {
+        if bound.minimum.is_none() && bound.maximum.is_none() {
+            return Err(format!(
+                "{}: use required_outputs for limit-less bounds",
+                target.id
+            ));
+        }
         let minimum = bound.minimum;
         let maximum = bound.maximum;
         if !(target.runner.supports(bound.metric)
@@ -188,6 +245,7 @@ pub(super) fn validate_target(
             .cases
             .iter()
             .chain(&target.subcases)
+            .chain(target.required_outputs.iter().map(|output| &output.case))
             .any(|case| bound.case == *case)
             || !declared_bounds.insert((&bound.case, format!("{:?}", bound.metric)))
             || bound
@@ -235,7 +293,7 @@ pub(super) fn collect_unique<T>(
     Ok(map)
 }
 
-pub(crate) fn validate_id(kind: &str, value: &str) -> Result<(), String> {
+pub fn validate_id(kind: &str, value: &str) -> Result<(), String> {
     let valid = value
         .as_bytes()
         .first()
@@ -245,28 +303,6 @@ pub(crate) fn validate_id(kind: &str, value: &str) -> Result<(), String> {
         });
     if !valid {
         return Err(format!("invalid benchmark {kind} id '{value}'"));
-    }
-    Ok(())
-}
-
-pub(super) fn require_known(
-    label: &str,
-    target: &str,
-    values: &[String],
-    known: &[&str],
-) -> Result<(), String> {
-    let mut unique = BTreeSet::new();
-    for value in values {
-        if !known.contains(&value.as_str()) {
-            return Err(format!(
-                "benchmark target '{target}' has unknown {label} value '{value}'"
-            ));
-        }
-        if !unique.insert(value) {
-            return Err(format!(
-                "benchmark target '{target}' repeats {label} value '{value}'"
-            ));
-        }
     }
     Ok(())
 }

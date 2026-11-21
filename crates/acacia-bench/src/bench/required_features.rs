@@ -3,28 +3,28 @@ use std::{collections::BTreeSet, path::Path};
 use toml::{Table, Value};
 
 /// Fails unless the target's features, with the package's default features,
-/// enable every feature its `[[bench]]` entry requires. Cargo otherwise skips
-/// such a bench under `cargo bench --bench`, and the run fails only when it
-/// starts.
+/// enable every feature its Cargo target entry requires. A gated target must
+/// be buildable before measurement starts.
 pub(super) fn validate_required_features(
     target: &str,
     manifest_path: &Path,
     manifest: &str,
-    bench: &str,
+    kind: &str,
+    name: &str,
     features: &[String],
 ) -> Result<(), String> {
     let manifest: Table = toml::from_str(manifest)
         .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
     let entry = manifest
-        .get("bench")
+        .get(kind)
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(Value::as_table)
-        .find(|entry| entry.get("name").and_then(Value::as_str) == Some(bench))
+        .find(|entry| entry.get("name").and_then(Value::as_str) == Some(name))
         .ok_or_else(|| {
             format!(
-                "benchmark target '{target}' names bench '{bench}', which {} does not declare",
+                "benchmark target '{target}' names {kind} '{name}', which {} does not declare",
                 manifest_path.display()
             )
         })?;
@@ -37,7 +37,7 @@ pub(super) fn validate_required_features(
         return Ok(());
     }
     Err(format!(
-        "benchmark target '{target}' does not enable the features bench '{bench}' requires in {}: missing {}",
+        "benchmark target '{target}' does not enable the features {kind} '{name}' requires in {}: missing {}",
         manifest_path.display(),
         missing.join(", ")
     ))

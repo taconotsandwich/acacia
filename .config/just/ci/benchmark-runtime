@@ -109,12 +109,15 @@ case "$operation" in
             '{boot_id:$boot,cpus:($cpus|tonumber),load_1m:($load|tonumber),cpu_pressure_avg10:($pressure|tonumber),busy_ticks:($ticks|tonumber),clk_tck:($hz|tonumber),uptime_seconds:($uptime|tonumber)}'
         ;;
     execute)
-        validate "${1:?}"; case_id=${2:?}; token=${3:?}; live_reservation "$token"
-        case "$case_id" in
-            ci.backend.container.cold-worker|ci.backend.container.shared-cache-worker|ci.backend.kubernetes.cold-worker|ci.backend.kubernetes.shared-cache-worker) ;;
-            *) die "unknown CI benchmark case" ;;
+        validate "${1:?}"; case_id=${2:?}; token=${3:?}; backend=${4:?}; temperature=${5:?}; live_reservation "$token"
+        case "$backend" in
+            container|kubernetes) ;;
+            *) die "unknown CI benchmark backend: $backend" ;;
         esac
-        suffix=${case_id#ci.backend.}; backend=${suffix%%.*}; temperature=${suffix#*.}
+        case "$temperature" in
+            cold-worker|shared-cache-worker) ;;
+            *) die "unknown CI benchmark cache mode: $temperature" ;;
+        esac
         raw=${ACACIA_BENCH_CI_RAW:?}; mkdir -p "$raw"
         prefix=$(identity bench-cache)
         active_run=

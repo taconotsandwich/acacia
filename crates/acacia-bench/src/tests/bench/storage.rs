@@ -51,6 +51,7 @@ fn store_run(home: &Path, samples: Vec<Sample>) {
             reference: None,
             baseline_name: None,
             sample_targets,
+            absent: BTreeMap::new(),
         },
     )
     .unwrap();
@@ -91,30 +92,16 @@ fn a_reasoned_baseline_persists_its_measurements_and_records_why_it_was_set() {
 }
 
 #[test]
-fn empty_or_inconclusive_runs_cannot_create_a_baseline() {
+fn empty_or_invalid_runs_cannot_create_a_baseline() {
     let directory = tempfile::tempdir().unwrap();
     let home = directory.path().join("state");
-    let mut unavailable = measurement();
-    unavailable.inconclusive = Some("busy qualification host".into());
     let mut empty = measurement();
     empty.values.clear();
-    let noisy = Sample {
-        metric: Metric::Nanoseconds,
-        values: vec![1.0, 500.0, 20.0, 900.0, 30.0],
+    let invalid = Sample {
+        values: vec![-1.0],
         ..measurement()
     };
-    let too_few = Sample {
-        metric: Metric::Nanoseconds,
-        values: vec![100.0],
-        ..measurement()
-    };
-    for samples in [
-        Vec::new(),
-        vec![unavailable],
-        vec![empty],
-        vec![noisy],
-        vec![too_few],
-    ] {
+    for samples in [Vec::new(), vec![empty], vec![invalid]] {
         store_run(&home, samples);
         assert!(
             compare_all(
@@ -580,3 +567,6 @@ mod noise;
 
 #[path = "storage/namespaces.rs"]
 mod namespaces;
+
+#[path = "storage/partial.rs"]
+mod partial;

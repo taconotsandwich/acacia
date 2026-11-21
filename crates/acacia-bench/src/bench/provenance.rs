@@ -1,11 +1,6 @@
 use super::registry::BenchmarkSelection;
-use super::schema::Runner;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
-
-pub(super) fn workspace_key(root: &Path) -> String {
-    hex(&Sha256::digest(root.as_os_str().as_encoded_bytes()))
-}
 
 pub(super) fn source(root: &Path) -> Result<String, String> {
     let output = Command::new("git")
@@ -30,6 +25,14 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
     paths.sort_unstable();
     paths.dedup();
     let mut digest = Sha256::new();
+    let revision = Command::new("git")
+        .current_dir(root)
+        .args(["rev-parse", "--verify", "HEAD"])
+        .output()
+        .map_err(|error| format!("source revision program git: {error}"))?;
+    if revision.status.success() {
+        digest.update(&revision.stdout);
+    }
     digest.update(root.as_os_str().as_encoded_bytes());
     for path in paths {
         let name = std::str::from_utf8(path).map_err(|e| e.to_string())?;
@@ -57,34 +60,6 @@ pub(super) fn environment(
         ("arch".into(), std::env::consts::ARCH.into()),
         ("rustc".into(), version(root, "rustc", &["-vV"])?),
     ]);
-    if selection.targets.iter().any(|target| {
-        matches!(
-            target.runner,
-            Runner::DotnetCallgrind | Runner::DotnetExample
-        )
-    }) {
-        fields.insert(
-            "dotnet-sdk".into(),
-            version(root, "dotnet", &["--version"])?,
-        );
-        fields.insert(
-            "dotnet".into(),
-            version(root, "dotnet", &["--list-runtimes"])?,
-        );
-    }
-    if cfg!(target_os = "linux")
-        && selection.targets.iter().any(|target| {
-            target.instructions()
-                || target.runner == Runner::CargoCallgrind
-                || target.runner == Runner::DotnetCallgrind
-                || target.runner == Runner::CargoCriterion && target.capabilities.is_empty()
-        })
-    {
-        fields.insert(
-            "valgrind".into(),
-            version(root, "valgrind", &["--version"])?,
-        );
-    }
     for file in [
         ".config/dev-tools.toml",
         "global.json",
@@ -104,24 +79,44 @@ pub(super) fn environment(
     for target in &selection.targets {
         for (program, arguments) in &target.tools {
             fields.insert(
-                format!("tool.{program}"),
+                format!("tool.{}.{program}", target.id),
                 version(
                     root,
                     program,
                     &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
-                )?,
+                )
+                .map_err(|error| format!("{}: program {program}: {error}", target.id))?,
             );
         }
     }
-    if selection.targets.iter().any(|target| {
-        target.capabilities.iter().any(|capability| {
-            matches!(
-                capability.as_str(),
-                "chrome-for-testing" | "android-emulator" | "ios-simulator"
-            )
-        })
-    }) {
-        fields.insert("node".into(), version(root, "node", &["--version"])?);
+    for target in &selection.targets {
+        for capability in &target.capabilities {
+            if let Some(variable) = &selection.capabilities[capability].environment {
+                fields.insert(
+                    format!(
+                        "capability.{}.{capability}.environment.{variable}",
+                        target.id
+                    ),
+                    std::env::var(variable).map_err(|error| {
+                        format!(
+                            "{}: capability {capability} environment {variable}: {error}",
+                            target.id
+                        )
+                    })?,
+                );
+            }
+            for (program, arguments) in &selection.capabilities[capability].tools {
+                fields.insert(
+                    format!("tool.{}.{program}", target.id),
+                    version(
+                        root,
+                        program,
+                        &arguments.iter().map(String::as_str).collect::<Vec<_>>(),
+                    )
+                    .map_err(|error| format!("{}: program {program}: {error}", target.id))?,
+                );
+            }
+        }
     }
     if let Ok(cpu) = fs::read_to_string("/proc/cpuinfo") {
         let identity = cpu

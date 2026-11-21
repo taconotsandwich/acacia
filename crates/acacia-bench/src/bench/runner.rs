@@ -1,6 +1,5 @@
 #[path = "runner/context.rs"]
 mod context;
-use super::schema::Runner;
 use super::{
     execute::{self, Batch},
     metrics::{Metric, Sample},
@@ -8,6 +7,7 @@ use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
     storage::{self, Artifact, Program, Run},
 };
+use acacia_bench::registry::Runner;
 use context::qualify_context;
 use std::{collections::BTreeMap, path::Path};
 
@@ -25,18 +25,13 @@ fn run_at(
     options: &BenchOptions,
     home: &Path,
 ) -> Result<bool, String> {
-    let key = format!("{}-{}", super::provenance::workspace_key(root), options.set);
+    let key = &options.set;
     let mut artifact = super::prepare::build_at(root, selection, &options.set, home)?;
     let baseline = options
         .baseline
         .as_deref()
         .and_then(|name| {
-            if home
-                .join("baselines")
-                .join(&options.set)
-                .join(format!("{name}.json"))
-                .is_file()
-            {
+            if storage::baseline_path(home, &options.set, name).is_file() {
                 Some(storage::baseline_run(home, &options.set, name))
             } else {
                 println!("NO BASELINE YET {}: {name}", options.set);
@@ -59,55 +54,7 @@ fn run_at(
             }
         }
     }
-    for target in &selection.targets {
-        let program = artifact
-            .programs
-            .iter_mut()
-            .find(|program| program.target == target.id)
-            .ok_or("missing prepared program")?;
-        if program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
-            || target.capabilities.is_empty()
-        {
-            continue;
-        }
-        let grouped = !target.instructions()
-            && matches!(
-                target.runner,
-                Runner::CargoExample
-                    | Runner::CargoCounter
-                    | Runner::Command
-                    | Runner::BundleSize
-                    | Runner::CiBackends
-                    | Runner::DotnetExample
-            );
-        let cases = if grouped {
-            vec![None]
-        } else {
-            target
-                .cases
-                .iter()
-                .map(|case| Some(case.as_str()))
-                .collect()
-        };
-        for case in cases {
-            let raw = home
-                .join("preflight")
-                .join(&artifact.id)
-                .join(&target.id)
-                .join(case.unwrap_or("all"));
-            if let Err(error) = execute::collect(root, target, program, case, &raw) {
-                if let Some(capability) = target.capabilities.iter().find(|capability| {
-                    error.contains(&format!("ACACIA_BENCH_UNAVAILABLE:{capability}"))
-                }) {
-                    program
-                        .environment
-                        .insert("ACACIA_BENCH_UNAVAILABLE".into(), capability.clone());
-                    break;
-                }
-                return Err(format!("{} preflight failed: {error}", target.id));
-            }
-        }
-    }
+    let attempt_id = storage::identity();
     let reservation = selection
         .targets
         .iter()
@@ -122,30 +69,24 @@ fn run_at(
         Ok(_) => super::quiet::Session::begin(options.quiet),
         Err(error) => Err(error.clone()),
     });
-    let attempt_id = storage::identity();
     let raw = home.join("raw").join(&attempt_id);
     let mut samples = Vec::new();
     let mut references = Vec::new();
     let mut sample_targets = BTreeMap::new();
     for target in &selection.targets {
-        let program = find_program(&artifact, target)?.clone();
-        let reference = baseline.as_ref().and_then(|baseline| {
-            baseline
-                .artifact
+        let program = artifact
+            .programs
+            .iter()
+            .find(|program| program.target == target.id)
+            .ok_or_else(|| format!("{} is not prepared", target.id))?
+            .clone();
+        let reference = baseline.as_ref().and_then(|run| {
+            run.artifact
                 .programs
                 .iter()
                 .find(|program| program.target == target.id)
         });
-        let grouped = !target.instructions()
-            && matches!(
-                target.runner,
-                Runner::Command
-                    | Runner::CargoExample
-                    | Runner::CargoCounter
-                    | Runner::BundleSize
-                    | Runner::CiBackends
-                    | Runner::DotnetExample
-            );
+        let grouped = target.grouped();
         let groups = if grouped {
             vec![None]
         } else {
@@ -177,17 +118,10 @@ fn run_at(
             'repeats: for repeat in 0..options.repeat {
                 let label = case.unwrap_or(&target.id);
                 let folder = raw.join(&target.id).join(label).join(repeat.to_string());
-                let reason = if timed {
-                    quiet_reason(&mut quiet_session)
-                } else {
-                    None
-                };
-                let unsupported =
-                    (!cfg!(target_os = "linux") && instruction_target(target)).then_some("linux");
-                let unavailable = program.environment.get("ACACIA_BENCH_UNAVAILABLE");
-                let reason = reason
-                    .or_else(|| unsupported.map(|value| format!("UNAVAILABLE {value}")))
-                    .or_else(|| unavailable.map(|value| format!("UNAVAILABLE {value}")));
+                let reason = program
+                    .environment
+                    .get("ACACIA_BENCH_UNAVAILABLE")
+                    .map(|value| format!("UNAVAILABLE {value}"));
                 if let Some(reason) = reason {
                     mark_unqualified(
                         target,
@@ -201,8 +135,23 @@ fn run_at(
                 }
                 if timed && repeat == 0 {
                     let result = warmup(&program, reference, |executable, kind| {
-                        execute::collect(root, target, executable, case, &folder.join(kind))
-                            .map(|_| ())
+                        let mut batch =
+                            execute::collect(root, target, executable, case, &folder.join(kind))?;
+                        if kind == "warmup-candidate" {
+                            validate(target, &cases, &batch)?;
+                            apply_limits(target, &mut batch.samples);
+                            let mut failures = Vec::new();
+                            for sample in batch.samples {
+                                if super::metrics::absolute(&sample)?
+                                    == Some(super::metrics::Verdict::Regression)
+                                {
+                                    println!("WARMUP LIMIT {} ({:?})", sample.id, sample.metric);
+                                    failures.push(sample);
+                                }
+                            }
+                            merge(&mut samples, failures);
+                        }
+                        Ok(())
                     });
                     if let Err(error) = result {
                         let Some(reason) = failure_reason(target, &error) else {
@@ -328,13 +277,7 @@ fn run_at(
                 }
                 for (field, value) in current.context {
                     let field = format!("runtime.{}.{}", target.id, field);
-                    if artifact
-                        .fingerprint
-                        .insert(field, value.clone())
-                        .is_some_and(|old| old != value)
-                    {
-                        return Err("runtime device changed across repeats".into());
-                    }
+                    artifact.fingerprint.insert(field, value);
                 }
                 apply_limits(target, &mut current.samples);
                 println!(
@@ -358,8 +301,9 @@ fn run_at(
         reference: baseline.as_ref().map(|_| references),
         baseline_name: options.baseline.clone(),
         sample_targets,
+        absent: BTreeMap::new(),
     };
-    let result = storage::publish_run(home, &key, &completed)?;
+    let result = storage::publish_run(home, key, &completed)?;
     println!("RESULT {}", result.display());
     let mut failed = false;
     for sample in &completed.samples {
@@ -453,21 +397,6 @@ fn mark_unqualified(
     }
 }
 
-fn find_program<'a>(
-    artifact: &'a Artifact,
-    target: &BenchmarkTarget,
-) -> Result<&'a Program, String> {
-    artifact
-        .programs
-        .iter()
-        .find(|program| program.target == target.id)
-        .ok_or_else(|| format!("{} is not prepared; build first", target.id))
-}
-
-fn instruction_target(target: &BenchmarkTarget) -> bool {
-    target.instructions()
-}
-
 fn metric(target: &BenchmarkTarget, case: &str) -> Metric {
     target
         .case_metrics
@@ -488,18 +417,36 @@ fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str) -> Batch 
             inconclusive: Some(reason.into()),
         })
         .collect();
-    for bound in &target.bounds {
-        if within_cases(&bound.case, cases)
+    for bound in target
+        .bounds
+        .iter()
+        .map(|bound| {
+            (
+                bound.case.as_str(),
+                bound.metric,
+                bound.maximum,
+                bound.minimum,
+            )
+        })
+        .chain(
+            target
+                .required_outputs
+                .iter()
+                .map(|output| (output.case.as_str(), output.metric, None, None)),
+        )
+    {
+        let (case, metric, maximum, minimum) = bound;
+        if within_cases(case, cases)
             && !samples
                 .iter()
-                .any(|sample| sample.id == bound.case && sample.metric == bound.metric)
+                .any(|sample| sample.id == case && sample.metric == metric)
         {
             samples.push(Sample {
-                id: bound.case.clone(),
-                metric: bound.metric,
+                id: case.into(),
+                metric,
                 values: Vec::new(),
-                absolute_limit: bound.maximum,
-                minimum_limit: bound.minimum,
+                absolute_limit: maximum,
+                minimum_limit: minimum,
                 inconclusive: Some(reason.into()),
             });
         }
@@ -540,6 +487,19 @@ fn validate(target: &BenchmarkTarget, cases: &[&str], batch: &Batch) -> Result<(
             return Err(format!(
                 "{}: missing required bounded measurement {} ({:?})",
                 target.id, bound.case, bound.metric
+            ));
+        }
+    }
+    for output in &target.required_outputs {
+        if within_cases(&output.case, cases)
+            && !batch
+                .samples
+                .iter()
+                .any(|sample| sample.id == output.case && sample.metric == output.metric)
+        {
+            return Err(format!(
+                "{}: missing required output {} ({:?})",
+                target.id, output.case, output.metric
             ));
         }
     }

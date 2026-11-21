@@ -67,3 +67,16 @@ fn requires_the_target_sample_set_exactly() {
     assert!(validate_keys(&values, &["sample-core"]).is_err());
     assert!(validate_requested_ids(&["sample-core", "sample-core"]).is_err());
 }
+
+#[test]
+fn accepts_registry_selected_sample_ids_without_an_allowlist() {
+    assert!(validate_requested_ids(&["sample-new-workload"]).is_ok());
+    let values = BTreeMap::from([(
+        "sample-new-workload".to_string(),
+        "/tmp/sample-new-workload".to_string(),
+    )]);
+    assert!(validate_keys(&values, &["sample-new-workload"]).is_ok());
+    for id in ["", "../sample", "sample/subdir", "Sample"] {
+        assert!(validate_requested_ids(&[id]).is_err(), "{id}");
+    }
+}
