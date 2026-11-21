@@ -349,3 +349,66 @@ fn multiple_plugins_are_linked_into_the_same_host_graph() {
         Some("other-scripts")
     );
 }
+
+#[test]
+fn windows_host_exports_only_for_managed_scripting() {
+    let compiler = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    for (plugins, selected, managed) in [
+        (Vec::new(), Vec::new(), false),
+        (vec![plugin()], vec!["scripting-rs"], false),
+        (Vec::new(), vec!["scripting"], true),
+        (vec![plugin()], vec!["scripting-rs", "scripting"], true),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let features = selected
+            .iter()
+            .map(|feature| (*feature).to_string())
+            .collect::<Vec<_>>();
+        generate_embedded_host_crate(
+            &plugins,
+            directory.path(),
+            &features,
+            &default_profiles(),
+            false,
+            TargetPlatform::Windows,
+        )
+        .unwrap();
+        let binary = directory
+            .path()
+            .join(format!("build-script{}", std::env::consts::EXE_SUFFIX));
+        let compiled = std::process::Command::new(&compiler)
+            .args([
+                "--edition=2021",
+                "--crate-name",
+                "embedded_host_build_script",
+            ])
+            .arg(directory.path().join("build.rs"))
+            .arg("-o")
+            .arg(&binary)
+            .output()
+            .unwrap();
+        assert!(
+            compiled.status.success(),
+            "generated build script did not compile for {selected:?}: {}",
+            String::from_utf8_lossy(&compiled.stderr)
+        );
+        let output = std::process::Command::new(&binary)
+            .env("CARGO_CFG_TARGET_OS", "windows")
+            .env("CARGO_CFG_TARGET_ENV", "gnu")
+            .env_remove("CARGO_FEATURE_SCRIPTING")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "generated build script failed for {selected:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let mut expected = vec!["cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS"];
+        if managed {
+            expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-all-symbols");
+        }
+        expected.push("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--no-gc-sections");
+        assert_eq!(stdout.lines().collect::<Vec<_>>(), expected, "{selected:?}");
+    }
+}
