@@ -506,12 +506,23 @@ public sealed partial class NetworkingIntegrationTests {
         public void Dispose() { }
     }
 
-    private static ushort PickFreePort()
+    private static ushort PickFreePort(IEnumerable<ushort>? candidates = null)
     {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
+        foreach (ushort candidate in candidates ?? Enumerable.Repeat((ushort)0, 32))
+        {
+            try
+            {
+                using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, candidate));
+                ushort port = (ushort)((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+                using var tcp = new TcpListener(IPAddress.Loopback, port);
+                tcp.Start();
+                return port;
+            }
+            catch (SocketException error) when (error.SocketErrorCode is
+                SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+            {
+            }
+        }
+        throw new InvalidOperationException("No loopback port is available for both TCP and UDP.");
     }
 }

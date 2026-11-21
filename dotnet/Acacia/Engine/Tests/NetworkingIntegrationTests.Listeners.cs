@@ -9,6 +9,23 @@ namespace Acacia.Engine.Tests;
 public sealed partial class NetworkingIntegrationTests
 {
     [Fact]
+    public void NativeListenerPortSelection_RejectsPortsOccupiedByEitherProtocol()
+    {
+        using var tcp = new TcpListener(IPAddress.Loopback, 0);
+        tcp.Start();
+        ushort tcpPort = (ushort)((IPEndPoint)tcp.LocalEndpoint).Port;
+        using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        ushort udpPort = (ushort)((IPEndPoint)udp.Client.LocalEndPoint!).Port;
+        ushort[] occupied = [tcpPort, udpPort];
+        Assert.Throws<InvalidOperationException>(() => PickFreePort(occupied));
+        ushort available = PickFreePort([tcpPort, udpPort, 0]);
+        Assert.DoesNotContain(available, occupied);
+        using var udpCheck = new UdpClient(new IPEndPoint(IPAddress.Loopback, available));
+        using var tcpCheck = new TcpListener(IPAddress.Loopback, available);
+        tcpCheck.Start();
+    }
+
+    [Fact]
     public async Task NativeListeners_QuicAndWebSocketShareIdentityAndMessageRouting()
     {
         ushort port = (ushort)PickFreePort();
