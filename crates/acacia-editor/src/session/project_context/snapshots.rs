@@ -1,0 +1,99 @@
+use std::sync::Arc;
+
+use super::super::{EditorSession, file_facts::FileFacts};
+use crate::state::{EditorPanelSnapshot, SnapshotHandle};
+
+#[cfg(any(test, feature = "test-support"))]
+thread_local! {
+    static SNAPSHOT_BUILDS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+impl EditorSession {
+    /// The current panel snapshot, as an owned value.
+    ///
+    /// Building one publishes nothing: readers of [`Self::snapshot_handle`]
+    /// see what the session publishes once a change is complete, through
+    /// [`Self::publish_snapshot`], not every value someone built to read a
+    /// field.
+    pub fn snapshot(&self) -> EditorPanelSnapshot {
+        self.build_snapshot(FileFacts::read(self))
+    }
+
+    /// A cheap, `Send + Sync` handle onto the latest published snapshot. Clone
+    /// it to read the snapshot and its version from another thread.
+    ///
+    /// Handing out the handle publishes first. The handle is seeded at
+    /// construction with the panel state alone, so without this a reader that
+    /// only ever reads the handle would answer from a snapshot missing every
+    /// session-owned field until the session happened to publish.
+    pub fn snapshot_handle(&self) -> SnapshotHandle {
+        self.publish_snapshot();
+        self.snapshots.clone()
+    }
+
+    /// Build the current panel snapshot, publish it through the shared handle,
+    /// and return the published value. The version rises on every call.
+    pub fn publish_snapshot(&self) -> Arc<EditorPanelSnapshot> {
+        let snapshot = self.build_snapshot(FileFacts::read(self));
+        self.snapshots.publish(snapshot)
+    }
+
+    /// How many panel snapshots sessions have built on this thread, for tests
+    /// that check a path builds none.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn snapshot_builds() -> u64 {
+        SNAPSHOT_BUILDS.with(std::cell::Cell::get)
+    }
+
+    pub(in crate::session) fn build_snapshot(&self, files: FileFacts) -> EditorPanelSnapshot {
+        #[cfg(any(test, feature = "test-support"))]
+        SNAPSHOT_BUILDS.with(|builds| builds.set(builds.get() + 1));
+        let mut snapshot = self.workspace.state.snapshot();
+        snapshot.presentation = self.presentation.clone();
+        let search = self.presentation.inspector.settings_search.trim();
+        if snapshot.inspector_target_type == "project-settings" && !search.is_empty() {
+            let state = &self.workspace.state;
+            snapshot
+                .inspector_sections
+                .retain(|section| state.settings_section_matches(section, search));
+            snapshot.inspector_fields = snapshot
+                .inspector_sections
+                .iter()
+                .flat_map(|section| section.fields.iter().cloned())
+                .collect();
+        }
+        // The state snapshot defaults `jobs` empty; the session owns the queue, so
+        // override it here. The shell's Jobs refresh hint reads this to feed the
+        // Tasks panel without poking the private job list directly.
+        snapshot.jobs = self.jobs();
+        snapshot.component_editor_guis = self.component_editor_guis().to_vec();
+        snapshot.script_reload_state = self.script_reload_state();
+        snapshot.script_change_policy = self.script_change_policy();
+        // Query routes are answered from the published snapshot alone, so every
+        // session-owned fact a query reads has to travel with it.
+        snapshot.play_session_state = self.play_session_state();
+        snapshot.play_cursor = self.play_cursor();
+        snapshot.play_text_input = self.play_text_input();
+        snapshot.play_input_state = self.play_input_snapshot();
+        snapshot.play_input_error = self.play_input_error().map(str::to_owned);
+        snapshot.play_input_trace_paused = self.play_input_trace_paused();
+        snapshot.script_reload_locked = self.script_reload_locked();
+        snapshot.console_collapse_enabled = self.console_collapse_enabled();
+        snapshot.package_refresh_recovery_pending = self.package_refresh_recovery_pending();
+        snapshot.package_refresh_recovery_message = if snapshot.package_refresh_recovery_pending {
+            self.package_refresh_recovery_message()
+        } else {
+            String::new()
+        };
+        self.fill_query_facts(&mut snapshot);
+        // What it shows from files the session does not own comes as read,
+        // so a build from facts it already has touches no disk.
+        files.fill(&mut snapshot);
+        // Before the views: a preview can supply the panel one of them reads.
+        self.project_previews(&mut snapshot);
+        snapshot.log_panel = self.log_view.project(&snapshot);
+        snapshot.animation_selection = self.animation_view.project(&snapshot);
+        snapshot.timeline_selection = self.timeline_view.project(&snapshot);
+        snapshot
+    }
+}
