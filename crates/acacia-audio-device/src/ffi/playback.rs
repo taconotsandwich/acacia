@@ -1,6 +1,7 @@
 use crate::AudioState;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::Placement;
+use crate::ffi::types::FfiAudioPreset;
 #[cfg(feature = "dimension-2d")]
 use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
@@ -10,7 +11,7 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiAudioPreset, StatusCode,
+    FfiAudioMixMatrix, StatusCode,
 };
 
 use super::{

@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+use crate::ffi::types::FfiAudioPreset;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::handle_ids::alloc_handle;
 use acacia_scripting_core::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioGraphClip, FfiAudioMixMatrix, FfiAudioPreset, StatusCode,
+    FfiAudioGraphClip, FfiAudioMixMatrix, StatusCode,
 };
 
 use super::{FfiAudioPlayOptions, status_from_audio_error, value};

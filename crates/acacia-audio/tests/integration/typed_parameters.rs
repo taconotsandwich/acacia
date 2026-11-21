@@ -1,3 +1,4 @@
+use acacia_audio::ffi::types::FfiAudioDspParam;
 use acacia_audio::ffi::*;
 use acacia_audio::{
     AudioClip, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
@@ -5,7 +6,7 @@ use acacia_audio::{
 };
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiAudioDspParam, FfiAudioEffectHandle, StatusCode};
+use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
 
 use super::support::kept;
 

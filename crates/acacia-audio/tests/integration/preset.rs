@@ -1,10 +1,10 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
+use acacia_audio::ffi::types::{FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioPreset};
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, DspEffectKind};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{
-    FfiAudioEffectHandle, FfiAudioEffectParameter, FfiAudioEffectPreset, FfiAudioModulator,
-    FfiAudioModulatorHandle, FfiAudioPreset, FfiAudioVoiceSend, StatusCode,
+    FfiAudioEffectHandle, FfiAudioModulator, FfiAudioModulatorHandle, FfiAudioVoiceSend, StatusCode,
 };
 
 #[test]
@@ -12,7 +12,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
     let (mut world, rx) = audio_world();
     let parameter = FfiAudioEffectParameter {
         index: 0,
-        value: acacia_scripting_core::FfiAudioProcessorValue {
+        value: acacia_audio::ffi::types::FfiAudioProcessorValue {
             kind: 0,
             float_value: -6.0,
             int_value: 0,

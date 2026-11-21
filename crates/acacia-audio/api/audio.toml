@@ -897,6 +897,7 @@ doc = "Invalidate the handle and restore the underlying control. Stale handles a
 
 [[types]]
 name = "AudioEffectParameter"
+rust_module = "audio"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiAudioEffectParameter"
@@ -907,6 +908,7 @@ fields = [
 
 [[types]]
 name = "AudioEffectPreset"
+rust_module = "audio"
 web_borrows = [{ pointer = "parameters", length = "parameter_count" }, { pointer = "impulse", length = "impulse_length" }, { pointer = "processor", length = "processor_length" }]
 kind = "struct"
 generate_ffi = true
@@ -937,6 +939,7 @@ fields = [
 
 [[types]]
 name = "AudioPreset"
+rust_module = "audio"
 web_borrows = [{ pointer = "effects", length = "effect_count" }, { pointer = "sends", length = "send_count" }, { pointer = "modulators", length = "modulator_count" }]
 kind = "struct"
 generate_ffi = true
@@ -4829,6 +4832,7 @@ name = "AudioDspParam"
 kind = "struct"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
+rust_module = "audio"
 csharp_name = "FfiAudioDspParam"
 fields = [
     { name = "kind", type = "u32" },

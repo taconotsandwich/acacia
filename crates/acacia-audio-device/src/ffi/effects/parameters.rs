@@ -1,8 +1,9 @@
 use super::{missing_effect, mixer, value, voice};
+use crate::ffi::types::FfiAudioDspParam;
 use crate::{DspParamKind, DspValue};
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::{FfiAudioDspParam, FfiAudioEffectHandle, StatusCode};
+use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
 
 pub(super) fn invalid_parameter() -> acacia_audio_core::AudioError {
     acacia_audio_core::AudioError::InvalidParameter {

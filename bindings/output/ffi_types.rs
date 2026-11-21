@@ -321,43 +321,10 @@ pub struct FfiAudioAutomationTarget {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioEffectParameter {
-    pub index: u32,
-    pub value: FfiAudioProcessorValue,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioEffectPreset {
-    pub parameters: *const FfiAudioEffectParameter,
-    pub impulse: *const u8,
-    pub processor: *const u8,
-    pub processor_length: u32,
-    pub parameter_count: u32,
-    pub impulse_length: u32,
-    pub kind: u8,
-    pub bypass: u8,
-    pub has_sidechain: u8,
-    pub sidechain: u32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioVoiceSend {
     pub bus: u32,
     pub level: f32,
     pub pre_fader: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioPreset {
-    pub effects: *const FfiAudioEffectPreset,
-    pub sends: *const FfiAudioVoiceSend,
-    pub effect_count: u32,
-    pub send_count: u32,
-    pub modulators: *const FfiAudioModulator,
-    pub modulator_count: u32,
 }
 
 #[repr(C)]
@@ -928,8 +895,6 @@ pub struct FfiAudioGraphClip {
     pub handle: u64,
 }
 
-pub use acacia_audio_plugin_api::FfiAudioDspParam;
-
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioAmbisonicOptions {
@@ -1239,32 +1204,6 @@ pub struct FfiAudioMusicTriggerStatus {
     pub has_error: u8,
 }
 
-pub use acacia_audio_plugin_api::FfiAudioProcessorFormat;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorValue;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorParameter;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorDescriptor;
-
-pub use acacia_audio_plugin_api::FfiAudioDspDescriptor;
-
-pub use acacia_audio_plugin_api::FfiAudioSpatializerDescriptor;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorCreate;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorDestroy;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorProcess;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorReset;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorFrames;
-
-pub use acacia_audio_plugin_api::FfiAudioProcessorSetParam;
-
-pub use acacia_audio_plugin_api::FfiAudioSpatializerDirection;
-
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioProcessorInfo {
@@ -1274,14 +1213,6 @@ pub struct FfiAudioProcessorInfo {
     pub kind: u32,
     pub parameter_count: u32,
 }
-
-pub use acacia_audio_plugin_api::FfiAudioPluginDescriptor;
-
-pub use acacia_audio_plugin_api::FfiAudioPluginProcessor;
-
-pub use acacia_audio_plugin_api::FfiAudioPluginCreateDsp;
-
-pub use acacia_audio_plugin_api::FfiAudioPluginCreateSpatializer;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

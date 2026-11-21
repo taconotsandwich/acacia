@@ -1,6 +1,6 @@
 use super::*;
+use crate::ffi::types::FfiAudioEffectParameter;
 use crate::test_allocation::measure_memory_operations;
-use acacia_scripting_core::FfiAudioEffectParameter;
 
 /// Checks and copies `raw` with `memory`.
 ///

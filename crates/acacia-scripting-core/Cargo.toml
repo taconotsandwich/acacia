@@ -32,7 +32,6 @@ dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
 
 [dependencies]
-acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-app = { path = "../acacia-app", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
 acacia-binary = { path = "../acacia-binary", default-features = false }

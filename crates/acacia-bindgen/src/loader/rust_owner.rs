@@ -1,6 +1,43 @@
 use super::{ApiModel, LoadError, TypeKind};
 
 pub(super) fn validate(model: &ApiModel) -> Result<(), LoadError> {
+    for ty in &model.types {
+        let module = &ty.rust_module;
+        if !module.is_empty()
+            && (!module.starts_with(|c: char| c.is_ascii_lowercase())
+                || !module
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_'))
+        {
+            return Err(LoadError::InvalidRustOwner {
+                ty: ty.name.clone(),
+                reason: "expected a Rust module identifier".into(),
+            });
+        }
+        if ty.generate_ffi {
+            for reference in ty
+                .fields
+                .iter()
+                .map(|field| field.ty.as_str())
+                .chain((ty.kind == TypeKind::Callback).then_some(ty.returns.as_str()))
+            {
+                let base = super::strip_pointer(reference);
+                if let Some(dependency) = model.types.iter().find(|dependency| {
+                    dependency.name == base
+                        && !dependency.rust_module.is_empty()
+                        && dependency.rust_module != *module
+                }) {
+                    return Err(LoadError::InvalidRustOwner {
+                        ty: ty.name.clone(),
+                        reason: format!(
+                            "{reference} requires consumer module {}",
+                            dependency.rust_module
+                        ),
+                    });
+                }
+            }
+        }
+    }
     for ty in model.types.iter().filter(|ty| !ty.rust_owner.is_empty()) {
         let fail = |reason: String| LoadError::InvalidRustOwner {
             ty: ty.name.clone(),

@@ -38,6 +38,9 @@ pub struct TypeDef {
     /// reexports the identical type instead of defining a second ABI struct.
     #[serde(default)]
     pub rust_owner: String,
+    /// Rust consumer module for the definition or external-owner reexport.
+    #[serde(default)]
+    pub rust_module: String,
     #[serde(default)]
     pub layout_hash: bool,
     #[serde(default)]

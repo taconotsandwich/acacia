@@ -15,6 +15,8 @@ use acacia_audio_core::ffi::{channels, status_from_audio_error, value};
 pub(crate) use clip::resolve_audio_clip_handle;
 pub(crate) use options::{marker_positions, resolve_play_options};
 
+pub mod types;
+
 pub mod concurrency;
 
 pub mod ambisonics;

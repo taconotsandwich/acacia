@@ -1,5 +1,6 @@
 use super::*;
 use crate::ffi::FfiAudioPlayOptions;
+use crate::ffi::types::FfiAudioPreset;
 use crate::ffi::voice::with_audio_state_mut;
 use crate::{AudioState, Placement};
 use acacia_audio_core::VoiceId;
@@ -7,7 +8,7 @@ use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioMixMatrix, FfiAudioPreset, FfiEntity, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
+    FfiAudioMixMatrix, FfiEntity, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 

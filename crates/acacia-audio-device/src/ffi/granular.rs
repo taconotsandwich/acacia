@@ -1,9 +1,10 @@
+use crate::ffi::types::FfiAudioPreset;
 use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions,
-    FfiAudioGranularOptions, FfiAudioGranularStatus, FfiAudioMixMatrix, FfiAudioPreset, StatusCode,
+    FfiAudioGranularOptions, FfiAudioGranularStatus, FfiAudioMixMatrix, StatusCode,
 };
 
 use super::{FfiAudioPlayOptions, status_from_audio_error, value};

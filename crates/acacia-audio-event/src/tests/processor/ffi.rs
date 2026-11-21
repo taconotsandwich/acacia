@@ -18,12 +18,11 @@ use acacia_audio_device::ffi::processors::acacia_audio_voice_add_processor;
 use acacia_audio_device::ffi::processors::parameters::acacia_audio_processor_get_param_data_default;
 use acacia_audio_device::ffi::processors::parameters::acacia_audio_processor_get_param_info;
 use acacia_audio_device::ffi::processors::parameters::acacia_audio_processor_get_param_name;
+use acacia_audio_device::ffi::types::FfiAudioDspParam;
 use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{
-    FfiAudioDspParam, FfiAudioEffectHandle, FfiAudioProcessorInfo, StatusCode,
-};
+use acacia_scripting_core::{FfiAudioEffectHandle, FfiAudioProcessorInfo, StatusCode};
 
 const BLANK_INFO: FfiAudioProcessorInfo = FfiAudioProcessorInfo {
     id: u64::MAX,
