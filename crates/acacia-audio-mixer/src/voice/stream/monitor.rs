@@ -53,7 +53,7 @@ impl StreamingVoiceMonitor {
     /// not publish a generation here.
     pub fn ended_generation(&self) -> Option<u64> {
         let generation = self.ring.consumer_ended_generation.load(Ordering::Acquire);
-        if self.ring.deferred_playback.load(Ordering::Acquire) {
+        if self.ring.deferred_playback.load(Ordering::Acquire) && self.is_active() {
             let cursor = self.cursor()?;
             if cursor.generation != generation
                 || cursor.consumed_frames < self.ring.consumed_frames.load(Ordering::Acquire)

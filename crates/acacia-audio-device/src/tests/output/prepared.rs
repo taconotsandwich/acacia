@@ -390,6 +390,57 @@ fn stream_end_waits_until_its_last_pcm_is_consumed_and_recycled() {
 }
 
 #[test]
+fn a_discarded_resampled_tail_still_retires_its_natural_stream_end() {
+    for discard_tail in [false, true] {
+        let (mut producer, mut consumer, sender, control) = bridge_with_callback(512, 480);
+        let (mut source, stream) = crate::streaming_voice_with_latency(48_000, 1, 500).unwrap();
+        let observed = stream.monitor();
+        assert_eq!(source.write_interleaved(&vec![0.25; 12_384]), 12_384);
+        source.prime();
+        source.finish();
+        sender
+            .try_send(RuntimeAudioCommand {
+                generation: control.current_generation(),
+                command: AudioCommand::PlayStream {
+                    voice_id: VoiceId(1),
+                    stream,
+                    release: None,
+                    start: VoiceStart {
+                        playback_rate: 1.25,
+                        ..Default::default()
+                    },
+                },
+            })
+            .unwrap();
+        producer.pump();
+        for _ in 0..20 {
+            consumer.render(&mut [0.0; 480]);
+            producer.pump();
+        }
+        consumer.render(&mut [0.0; 128]);
+        producer.pump();
+        assert_eq!(observed.cursor().unwrap().consumed_frames, 12_160);
+        assert!(observed.is_active());
+        assert_eq!(observed.ended_generation(), None);
+        if discard_tail {
+            // A late device callback skips the queued final partial block.
+            consumer.clock.advance_rendered(1024);
+        }
+        for _ in 0..4 {
+            consumer.render(&mut [0.0; 480]);
+            producer.pump();
+        }
+        assert!(!observed.is_active());
+        assert_eq!(observed.ended_generation(), Some(source.generation()));
+        assert_eq!(
+            observed.cursor().unwrap().consumed_frames,
+            if discard_tail { 12_160 } else { 12_384 },
+            "discarded PCM must not advance the heard cursor"
+        );
+    }
+}
+
+#[test]
 fn the_clock_estimates_output_latency_from_the_queued_blocks_and_the_device_buffer() {
     let (mut producer, mut consumer, _sender, _control) = bridge(256);
     let clock = Arc::clone(&producer.clock);
