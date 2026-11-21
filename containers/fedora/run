@@ -38,7 +38,7 @@ set -euo pipefail
 #   session bus and the audio device are the session's own.
 # - CARGO_BUILD_JOBS and RUST_TEST_THREADS, when the caller sets them.
 # - a CPU quota of ACACIA_CONTAINER_CPUS cores and a memory and swap ceiling of
-#   ACACIA_CONTAINER_MEMORY, 8 cores and 4g unless the caller sets them: the
+#   ACACIA_CONTAINER_MEMORY, 8 cores and 8g unless the caller sets them: the
 #   unit every build and test runs in. The kernel holds the whole container to
 #   them, the sccache server and the compilers it starts included, and Rust's
 #   available_parallelism reads the quota, so cargo and the test harnesses size
@@ -129,7 +129,7 @@ if [[ -n "${ACACIA_CACHE_NETWORK:-}" ]]; then
     args+=(--network "$ACACIA_CACHE_NETWORK")
 fi
 args+=(--cpus "${ACACIA_CONTAINER_CPUS:-8}")
-args+=(--memory "${ACACIA_CONTAINER_MEMORY:-4g}" --memory-swap "${ACACIA_CONTAINER_MEMORY:-4g}")
+args+=(--memory "${ACACIA_CONTAINER_MEMORY:-8g}" --memory-swap "${ACACIA_CONTAINER_MEMORY:-8g}")
 dirs=("$top")
 case "$common/" in
     "$top"/*) ;;

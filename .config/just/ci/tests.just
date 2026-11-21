@@ -183,8 +183,8 @@ test:
     check jq -e --argjson first "$spec" '.tiers == ["host"] and .skip_tiers == ["any"] and .source == $first.source' <<<"$shared"
     check test "$CI_STATE/runs/$name/input/source.tar" -ef "$CI_STATE/runs/$(jq -r .id <<<"$shared")/input/source.tar"
     record 'a later tier skips the earlier ones and shares their snapshot'
-    check jq -e '.workers == 4 and .worker_cpus == 8 and .worker_memory_mib == 4096 and .worker_disk_mib == 16384 and .gpu_shares == 8' <<<"$(ACACIA_CI_STATE=$temporary/unset ci _settings)"
-    record 'the CI starts with 4 workers of 8 CPUs, 4 GiB and 16 GiB of disk'
+    check jq -e '.workers == 4 and .worker_cpus == 8 and .worker_memory_mib == 8192 and .worker_disk_mib == 16384 and .gpu_shares == 8' <<<"$(ACACIA_CI_STATE=$temporary/unset ci _settings)"
+    record 'the CI starts with 4 workers of 8 CPUs, 8 GiB and 16 GiB of disk'
     check jq -e '.workers == 4 and .worker_cpus == 6 and .worker_memory_mib == 3072 and .worker_disk_mib == 20480 and .gpu_shares == 12 and .owner == "test"' \
         <<<"$(ci _settings --workers 4 --cpus 6 --memory-mib 3072 --disk-mib 20480 --gpu-shares 12)"
     reject ci _settings --cluster other
