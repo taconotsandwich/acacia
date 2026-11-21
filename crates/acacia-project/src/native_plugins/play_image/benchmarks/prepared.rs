@@ -38,13 +38,18 @@ impl Prepared {
                 let output = destination.join("projects").join(&relative);
                 fs::create_dir_all(output.parent().unwrap()).unwrap();
                 fs::copy(project.join(relative.strip_prefix(name).unwrap()), &output).unwrap();
+                if relative.ends_with("scripts/Cargo.toml") {
+                    set_engine_path(&output, Path::new("../../../engine"));
+                }
                 fixtures.insert(relative, hash_file(&output).unwrap().to_string());
             }
         }
-        let engine = source().unwrap();
+        let mut engine = source().unwrap();
+        let sources = inventory(&engine.root).unwrap();
+        engine.root = PathBuf::from("engine");
         let prepared = Self {
             version: 1,
-            sources: inventory(&engine.root).unwrap(),
+            sources,
             engine,
             fixtures,
         };
@@ -61,11 +66,12 @@ impl Prepared {
     }
 
     pub fn load(destination: &Path) -> Result<Self, String> {
-        let prepared: Self = serde_json::from_slice(
+        let mut prepared: Self = serde_json::from_slice(
             &fs::read(destination.join("manifest.json")).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
         if prepared.version != 1
+            || prepared.engine.root != Path::new("engine")
             || prepared.fixtures.len() != FILES.len() * 2
             || prepared.sources.is_empty()
         {
@@ -87,6 +93,10 @@ impl Prepared {
                 }
             }
         }
+        prepared.engine.root = destination
+            .canonicalize()
+            .map_err(|error| error.to_string())?
+            .join("engine");
         Ok(prepared)
     }
 
@@ -107,7 +117,10 @@ impl Prepared {
         for relative in self.fixtures.keys() {
             let output = home.join(relative);
             fs::create_dir_all(output.parent().unwrap()).unwrap();
-            fs::copy(destination.join("projects").join(relative), output).unwrap();
+            fs::copy(destination.join("projects").join(relative), &output).unwrap();
+            if relative.ends_with("scripts/Cargo.toml") {
+                set_engine_path(&output, &self.engine.root);
+            }
         }
         [home.join("first"), home.join("second")]
     }
@@ -133,6 +146,16 @@ impl Prepared {
         assert_reuse(&first, &second);
         [first, second]
     }
+}
+
+fn set_engine_path(path: &Path, engine: &Path) {
+    let mut manifest: toml::Table = toml::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    manifest["dependencies"]["acacia-script-rs"]["path"] = engine
+        .join("crates/acacia-script-rs")
+        .to_string_lossy()
+        .into_owned()
+        .into();
+    fs::write(path, toml::to_string(&manifest).unwrap()).unwrap();
 }
 
 #[cfg(test)]

@@ -26,7 +26,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
         return Err("retained benchmark source must live outside the checkout".into());
     }
     let engine = destination.join("engine");
-    let (engine_source, files) = retain(&root, &engine)?;
+    let (mut engine_source, files) = retain(&root, &engine)?;
     let build = destination.join("host-build");
     fs::create_dir(&build).map_err(|e| e.to_string())?;
     let mut command = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
@@ -75,6 +75,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
         &executable,
     )
     .map_err(|e| e.to_string())?;
+    engine_source.root = PathBuf::from("engine");
     let snapshot = Snapshot {
         version: 1,
         engine: engine_source,
@@ -134,7 +135,7 @@ pub fn retained_host(destination: &Path) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())?;
     let executable = destination.join(host_name());
     if snapshot.version != 1
-        || snapshot.engine.root != engine
+        || snapshot.engine.root != Path::new("engine")
         || snapshot.files.is_empty()
         || inventory(&engine)? != snapshot.files
         || hash_file(&executable)

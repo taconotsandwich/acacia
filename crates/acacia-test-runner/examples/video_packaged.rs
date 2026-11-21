@@ -1,6 +1,6 @@
 use std::{
     env, fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::atomic::Ordering,
     time::Instant,
 };
@@ -17,11 +17,9 @@ mod pictures;
 
 #[derive(Deserialize, Serialize)]
 struct Prepared {
-    root: PathBuf,
     project: PathBuf,
     native: TestImage,
     player: TestImage,
-    import_worker: PathBuf,
     revision: String,
 }
 
@@ -56,7 +54,9 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
         ));
     }
     stage_fresh_import_worker(&project);
-    let import_worker = staged_import_worker()?;
+    if !staged_import_worker()?.is_file() {
+        return Err("prepared import worker is missing".into());
+    }
     let player = acacia_test_runner::project_image(
         &project,
         TestBuildRequest {
@@ -69,31 +69,28 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     .map_err(|error| format!("prepare packaged video Player: {error}"))?;
     let prepared = Prepared {
         revision: qualification_revision(&root)?,
-        root,
-        project,
-        native,
-        player,
-        import_worker,
+        project: PathBuf::from("project"),
+        native: retain_image(&native, destination, "native")?,
+        player: retain_image(&player, destination, "player")?,
     };
-    validate_images(&prepared)?;
     let path = destination.join("prepared.json");
     fs::write(
         &path,
         serde_json::to_vec_pretty(&prepared).map_err(|error| error.to_string())?,
     )
     .map_err(|error| error.to_string())?;
+    validate_images(&load_prepared(&path)?)?;
     Ok(path)
 }
 
 pub fn execute(path: &Path, measured: bool) -> Result<(), String> {
-    let prepared: Prepared =
-        serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
-            .map_err(|error| error.to_string())?;
+    let prepared = load_prepared(path)?;
     validate_images(&prepared)?;
-    if prepared.import_worker != staged_import_worker()? || !prepared.import_worker.is_file() {
-        return Err("prepared import worker is missing or the benchmark executable moved".into());
+    if !staged_import_worker()?.is_file() {
+        return Err("prepared import worker is missing beside the current executable".into());
     }
-    if prepared.revision != qualification_revision(&prepared.root)? {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    if !measured && prepared.revision != qualification_revision(&source)? {
         return Err("source revision changed after preparing packaged video".into());
     }
     let project = prepared
@@ -139,7 +136,7 @@ pub fn execute(path: &Path, measured: bool) -> Result<(), String> {
         .run(&request, |_| {})
         .map_err(|error| format!("run prepared packaged video Player: {error}"))?;
     let elapsed = started.map(|started| started.elapsed());
-    if prepared.revision != qualification_revision(&prepared.root)? {
+    if !measured && prepared.revision != qualification_revision(&source)? {
         return Err("source revision changed during packaged video qualification".into());
     }
     println!("Packaged video report: {}", report.artifact_root.display());
@@ -191,6 +188,107 @@ pub fn execute(path: &Path, measured: bool) -> Result<(), String> {
     if let Some(elapsed) = elapsed {
         acacia_benchmark_support::set_case("video.packaged-player");
         acacia_benchmark_support::record_measurement("nanoseconds", elapsed.as_secs_f64() * 1e9);
+    }
+    Ok(())
+}
+
+fn load_prepared(path: &Path) -> Result<Prepared, String> {
+    let mut prepared: Prepared =
+        serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+            .map_err(|error| error.to_string())?;
+    let directory = path.parent().ok_or("prepared video marker has no parent")?;
+    prepared.project = resolve_relative(directory, &prepared.project)?;
+    prepared.native = resolve_image(directory, &prepared.native)?;
+    prepared.player = resolve_image(directory, &prepared.player)?;
+    Ok(prepared)
+}
+
+pub fn retain_image(
+    image: &TestImage,
+    destination: &Path,
+    name: &str,
+) -> Result<TestImage, String> {
+    let source = if image.artifact.is_dir() {
+        image.artifact.as_path()
+    } else {
+        image.artifact.parent().ok_or("video image has no directory")?
+    };
+    let relative = PathBuf::from("images").join(name);
+    copy_image_tree(source, source, &destination.join(&relative))?;
+    let map = |path: &Path| {
+        path.strip_prefix(source)
+            .map(|path| relative.join(path))
+            .map_err(|_| "video image executable is outside its artifact".to_owned())
+    };
+    Ok(TestImage {
+        target: image.target,
+        artifact: map(&image.artifact)?,
+        executable: image.executable.as_deref().map(map).transpose()?,
+        bundle_id: image.bundle_id.clone(),
+    })
+}
+
+pub fn resolve_image(directory: &Path, image: &TestImage) -> Result<TestImage, String> {
+    Ok(TestImage {
+        target: image.target,
+        artifact: resolve_relative(directory, &image.artifact)?,
+        executable: image
+            .executable
+            .as_deref()
+            .map(|path| resolve_relative(directory, path))
+            .transpose()?,
+        bundle_id: image.bundle_id.clone(),
+    })
+}
+
+fn resolve_relative(directory: &Path, relative: &Path) -> Result<PathBuf, String> {
+    if relative.as_os_str().is_empty()
+        || relative
+            .components()
+            .any(|part| !matches!(part, Component::Normal(_)))
+    {
+        return Err("prepared video path is not fixture-relative".into());
+    }
+    let directory = dunce::canonicalize(directory).map_err(|error| error.to_string())?;
+    let path =
+        dunce::canonicalize(directory.join(relative)).map_err(|error| error.to_string())?;
+    if !path.starts_with(&directory) {
+        return Err("prepared video path escapes the fixture".into());
+    }
+    Ok(path)
+}
+
+fn copy_image_tree(root: &Path, source: &Path, destination: &Path) -> Result<(), String> {
+    let metadata = fs::symlink_metadata(source).map_err(|error| error.to_string())?;
+    if metadata.file_type().is_symlink() {
+        let target = fs::read_link(source).map_err(|error| error.to_string())?;
+        if target.is_absolute()
+            || !dunce::canonicalize(source)
+                .map_err(|error| error.to_string())?
+                .starts_with(dunce::canonicalize(root).map_err(|error| error.to_string())?)
+        {
+            return Err("video image contains a nonrelocatable symlink".into());
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, destination).map_err(|error| error.to_string())?;
+        #[cfg(windows)]
+        if source.is_dir() {
+            std::os::windows::fs::symlink_dir(target, destination)
+                .map_err(|error| error.to_string())?;
+        } else {
+            std::os::windows::fs::symlink_file(target, destination)
+                .map_err(|error| error.to_string())?;
+        }
+    } else if metadata.is_dir() {
+        fs::create_dir_all(destination).map_err(|error| error.to_string())?;
+        for entry in fs::read_dir(source).map_err(|error| error.to_string())? {
+            let entry = entry.map_err(|error| error.to_string())?;
+            copy_image_tree(root, &entry.path(), &destination.join(entry.file_name()))?;
+        }
+    } else if metadata.is_file() {
+        fs::copy(source, destination).map_err(|error| error.to_string())?;
+    } else {
+        return Err("video image contains an unsupported artifact".into());
     }
     Ok(())
 }

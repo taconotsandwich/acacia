@@ -36,7 +36,10 @@ fn snapshot(root: &Path, destination: &Path) -> PathBuf {
     fs::write(&host, "retained host payload").unwrap();
     let snapshot = Snapshot {
         version: 1,
-        engine,
+        engine: EngineSource {
+            root: PathBuf::from("engine"),
+            ..engine
+        },
         files,
         host_sha256: hash_file(&host).unwrap().to_string(),
     };
@@ -132,4 +135,21 @@ fn unexpected_source_files_are_rejected() {
             .unwrap_err()
             .contains("host or engine source changed")
     );
+}
+
+#[test]
+fn retained_host_survives_relocation_and_checks_its_new_source_tree() {
+    let original = tempfile::tempdir().unwrap();
+    fixture(original.path());
+    let destination = tempfile::tempdir().unwrap();
+    snapshot(original.path(), destination.path());
+    let parent = tempfile::tempdir().unwrap();
+    let relocated = parent.path().join("relocated");
+    fs::rename(destination.path(), &relocated).unwrap();
+    assert_eq!(
+        retained_host(&relocated).unwrap(),
+        relocated.join(host_name())
+    );
+    fs::write(relocated.join("engine/Cargo.toml"), "changed").unwrap();
+    assert!(retained_host(&relocated).is_err());
 }

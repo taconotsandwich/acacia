@@ -7,14 +7,19 @@ fn fixture(destination: &Path) {
             let relative = PathBuf::from(name).join(relative);
             let path = destination.join("projects").join(&relative);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(&path, "prepared project input").unwrap();
+            let text = if relative.ends_with("scripts/Cargo.toml") {
+                "[dependencies]\nacacia-script-rs = { path = '../../../engine/crates/acacia-script-rs' }"
+            } else {
+                "prepared project input"
+            };
+            fs::write(&path, text).unwrap();
             fixtures.insert(relative, hash_file(&path).unwrap().to_string());
         }
     }
     let prepared = Prepared {
         version: 1,
         engine: EngineSource {
-            root: destination.join("no-longer-present-engine"),
+            root: PathBuf::from("engine"),
             identity: acacia_engine_identity::EngineBuildIdentity::new(
                 "0.1.0".into(),
                 "1".repeat(40),
@@ -41,10 +46,26 @@ fn retained_projects_load_and_copy_without_the_preparation_build_directory() {
     let projects = prepared.copy_projects(destination.path(), home.path());
     for project in projects {
         for relative in FILES {
-            assert_eq!(
-                fs::read_to_string(project.join(relative)).unwrap(),
-                "prepared project input"
-            );
+            if relative == "scripts/Cargo.toml" {
+                let manifest: toml::Value =
+                    toml::from_str(&fs::read_to_string(project.join(relative)).unwrap()).unwrap();
+                assert_eq!(
+                    manifest["dependencies"]["acacia-script-rs"]["path"]
+                        .as_str()
+                        .unwrap(),
+                    prepared
+                        .engine
+                        .root
+                        .join("crates/acacia-script-rs")
+                        .to_str()
+                        .unwrap()
+                );
+            } else {
+                assert_eq!(
+                    fs::read_to_string(project.join(relative)).unwrap(),
+                    "prepared project input"
+                );
+            }
         }
     }
     assert!(!prepared.engine.root.exists());
@@ -85,6 +106,7 @@ fn manifest_cannot_substitute_a_project_path() {
     prepared
         .fixtures
         .insert(PathBuf::from("../Cargo.toml"), hash);
+    prepared.engine.root = PathBuf::from("engine");
     fs::write(
         destination.path().join("manifest.json"),
         serde_json::to_vec(&prepared).unwrap(),
@@ -96,4 +118,37 @@ fn manifest_cannot_substitute_a_project_path() {
             .unwrap()
             .contains("missing prepared project file")
     );
+}
+
+#[test]
+fn prepared_fixture_relocates_without_its_original_directory() {
+    let original = tempfile::tempdir().unwrap();
+    fixture(original.path());
+    let old = Prepared::load(original.path()).unwrap();
+    let parent = tempfile::tempdir().unwrap();
+    let moved = parent.path().join("moved");
+    fs::rename(original.path(), &moved).unwrap();
+    let relocated = Prepared::load(&moved).unwrap();
+    assert_eq!(old.source_digest(), relocated.source_digest());
+    assert_eq!(
+        relocated.engine.root,
+        moved.canonicalize().unwrap().join("engine")
+    );
+    let runtime = tempfile::tempdir().unwrap();
+    for project in relocated.copy_projects(&moved, runtime.path()) {
+        let manifest: toml::Value =
+            toml::from_str(&fs::read_to_string(project.join("scripts/Cargo.toml")).unwrap())
+                .unwrap();
+        assert_eq!(
+            manifest["dependencies"]["acacia-script-rs"]["path"]
+                .as_str()
+                .unwrap(),
+            relocated
+                .engine
+                .root
+                .join("crates/acacia-script-rs")
+                .to_str()
+                .unwrap()
+        );
+    }
 }

@@ -1,6 +1,6 @@
 use acacia_benchmark_support::{record_measurement, set_case};
 use acacia_project::native_plugins::play_image::benchmarks::{
-    isolate, prepared::Prepared, snapshot,
+    isolate, prepared::Prepared, snapshot, use_source,
 };
 use std::{
     env, fs,
@@ -27,9 +27,11 @@ fn main() {
             child(&host, "run-home", destination, home.path());
         }
         [command, destination, home] if command == "prepare-home" => {
+            use_source(&Path::new(destination).join("engine")).unwrap();
             Prepared::prepare(Path::new(destination), Path::new(home));
         }
         [command, destination, home] if command == "run-home" => {
+            use_source(&Path::new(destination).join("engine")).unwrap();
             let destination = Path::new(destination);
             let prepared = Prepared::load(destination).unwrap();
             if let Err(reason) = prepared.require_source() {

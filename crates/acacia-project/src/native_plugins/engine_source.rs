@@ -21,8 +21,24 @@ pub struct EngineSource {
     pub identity: EngineBuildIdentity,
 }
 
+#[cfg(feature = "benchmarks")]
+static BENCHMARK_ENGINE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
 impl EngineSource {
+    #[cfg(feature = "benchmarks")]
+    pub(super) fn set_benchmark_root(root: &Path) -> Result<(), String> {
+        let root = root
+            .canonicalize()
+            .map_err(|error| format!("benchmark engine root: {error}"))?;
+        BENCHMARK_ENGINE_ROOT
+            .set(root)
+            .map_err(|_| "benchmark source already configured".into())
+    }
     pub(super) fn editor_root() -> Result<PathBuf, String> {
+        #[cfg(feature = "benchmarks")]
+        if let Some(root) = BENCHMARK_ENGINE_ROOT.get() {
+            return Ok(root.clone());
+        }
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(Path::parent)

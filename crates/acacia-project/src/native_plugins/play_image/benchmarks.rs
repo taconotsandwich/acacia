@@ -10,6 +10,10 @@ use std::{
 
 use crate::{manifest::ProjectManifest, native_plugins::resolve_native_plugins};
 
+pub fn use_source(root: &Path) -> Result<(), String> {
+    EngineSource::set_benchmark_root(root)
+}
+
 pub fn source() -> Result<EngineSource, String> {
     let root = EngineSource::editor_root()?;
     let source = EngineSource {
