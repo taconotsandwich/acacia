@@ -169,3 +169,41 @@ fn secondary_latency_on_a_counter_workload_requires_a_quiet_host() {
 }
 
 mod execution;
+
+#[test]
+fn required_secondary_timing_is_prepared_before_measurement() {
+    let mut target = target();
+    target.runner = Runner::CargoExample;
+    target.metric = crate::test_support::metric("bytes");
+    target
+        .required_outputs
+        .push(acacia_bench::registry::Output {
+            case: target.cases[0].clone(),
+            metric: crate::test_support::metric("nanoseconds"),
+        });
+    assert!(needs_quiet(&target, &[&target.cases[0]]));
+}
+
+#[test]
+fn undeclared_timing_cannot_use_an_unprepared_quiet_session() {
+    let mut target = target();
+    target.runner = Runner::CargoExample;
+    target.metric = crate::test_support::metric("bytes");
+    let batch = Batch {
+        samples: vec![sample(
+            &target.cases[0],
+            crate::test_support::metric("nanoseconds"),
+            10.0,
+        )],
+        context: BTreeMap::new(),
+    };
+    let declared = needs_quiet(&target, &[&target.cases[0]]);
+    assert!(!declared);
+    assert!(
+        timing_reason(&target, declared, &batch, None, &mut None)
+            .unwrap()
+            .contains("not declared")
+    );
+    target.timing_source = acacia_bench::registry::TimingSource::Workload;
+    assert!(timing_reason(&target, declared, &batch, None, &mut None).is_none());
+}

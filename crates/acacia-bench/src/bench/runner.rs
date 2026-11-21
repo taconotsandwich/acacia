@@ -1,3 +1,6 @@
+#[path = "runner/timing.rs"]
+mod timing;
+use timing::{needs_quiet, timing_reason};
 #[path = "runner/context.rs"]
 mod context;
 #[path = "runner/workspace.rs"]
@@ -233,11 +236,13 @@ fn run_at(
                     }
                     continue 'repeats;
                 };
-                if let Some(reason) = if timed {
-                    quiet_reason(&mut quiet_session)
-                } else {
-                    None
-                } {
+                if let Some(reason) = timing_reason(
+                    target,
+                    timed,
+                    &current,
+                    previous.as_ref(),
+                    &mut quiet_session,
+                ) {
                     for sample in &mut current.samples {
                         if sample.metric.time() {
                             sample.inconclusive = Some(reason.clone());
@@ -371,13 +376,6 @@ fn repeat_signature(batch: &Batch) -> Vec<(String, String, Option<usize>)> {
     signature
 }
 
-fn quiet_reason(session: &mut Option<Result<super::quiet::Session, String>>) -> Option<String> {
-    match session.as_mut()? {
-        Ok(session) => session.reason(),
-        Err(error) => Some(error.clone()),
-    }
-}
-
 fn warmup(
     candidate: &Program,
     reference: Option<&Program>,
@@ -388,18 +386,6 @@ fn warmup(
         collect(reference, "warmup-reference")?;
     }
     Ok(())
-}
-
-fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
-    if target.timing_source == acacia_bench::registry::TimingSource::Workload {
-        return false;
-    }
-    target.quiet
-        || target
-            .bounds
-            .iter()
-            .any(|bound| within_cases(&bound.case, cases) && bound.metric.time())
-        || cases.iter().any(|case| metric(target, case).time())
 }
 
 fn mark_failed(target: &BenchmarkTarget, cases: &[&str], reason: &str, samples: &mut Vec<Sample>) {

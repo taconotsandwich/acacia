@@ -50,3 +50,45 @@ fn records_keep_units_and_reject_device_changes() {
         .is_err()
     );
 }
+
+#[test]
+fn native_counter_aliases_do_not_change_other_targets_default_outputs() {
+    let registry = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="counter"
+sets=["fixture"]
+runner="cargo-counter"
+package="fixture"
+bench="fixture"
+cases=["counter.case"]
+metric="count"
+"#,
+    )
+    .unwrap();
+    let mut target = registry.targets["counter"].clone();
+    let extra = Metric::from("resident-bytes");
+    target
+        .metrics
+        .insert(extra.clone(), target.metrics[&Metric::Bytes].clone());
+    assert_eq!(
+        counter_metric(&target, "counter.case.allocated_bytes", "bytes").unwrap(),
+        Metric::Bytes
+    );
+    target
+        .required_outputs
+        .push(acacia_bench::registry::Output {
+            case: "counter.case.allocated_bytes".into(),
+            metric: extra.resolve(&target.metrics).unwrap(),
+        });
+    assert_eq!(
+        counter_metric(&target, "counter.case.allocated_bytes", "bytes").unwrap(),
+        extra
+    );
+    assert_eq!(
+        counter_metric(&target, "counter.case.freed_bytes", "bytes").unwrap(),
+        Metric::Bytes
+    );
+}

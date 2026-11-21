@@ -306,6 +306,13 @@ fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str) -> Result<Me
     if let Some(metric) = declared {
         return Ok(metric.clone());
     }
+    if let Some((metric, _)) = target
+        .metrics
+        .iter()
+        .find(|(metric, definition)| metric.as_str() == unit && definition.unit == unit)
+    {
+        return metric.resolve(&target.metrics);
+    }
     let candidates: Vec<_> = target
         .metrics
         .iter()

@@ -3,9 +3,9 @@ use std::sync::OnceLock;
 fn metrics() -> &'static MetricTable {
     static METRICS: OnceLock<MetricTable> = OnceLock::new();
     METRICS.get_or_init(|| {
-        let document: toml::Value =
-            toml::from_str(include_str!("../../../../benchmarks.toml")).unwrap();
-        document["metrics"].clone().try_into().unwrap()
+        BenchmarkRegistry::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .unwrap()
+            .metrics
     })
 }
 pub(crate) fn metric(id: &str) -> Metric {
