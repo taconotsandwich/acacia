@@ -29,6 +29,9 @@ impl EditorArguments {
                 continue;
             }
             if !positional && let Some(socket) = control_socket(&arg)? {
+                if !cfg!(unix) {
+                    return Err("--serve requires Unix-domain sockets, which are unavailable on this platform".into());
+                }
                 if parsed.serve.replace(socket).is_some() {
                     return Err("--serve may only be specified once".into());
                 }

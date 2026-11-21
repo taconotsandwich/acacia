@@ -64,6 +64,7 @@ pub use frame::{AssetPreviewPicture, SessionFrame};
 mod graph;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub use graph::{GraphFrame, GraphNodePreview};
+#[cfg(unix)]
 mod control;
 mod presentation;
 #[cfg(feature = "editor-package-acacia-ui")]

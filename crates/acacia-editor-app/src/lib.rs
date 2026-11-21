@@ -16,6 +16,7 @@ use acacia_runtime::{AppBootInfo, NativeScriptHost};
 mod arguments;
 mod asset_images;
 mod chrome;
+#[cfg(unix)]
 mod control;
 mod native_dialogs;
 mod native_windows;
@@ -73,6 +74,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         .ok_or("the editor needs the application's GPU device")?;
     let (logs, receiver) = acacia_console::LogCollector::channel();
     app.add_resource(acacia_runtime::application::subscribe_logs(logs));
+    #[cfg(unix)]
     let control_project = project.clone();
     let thread =
         SessionThread::spawn_services(move || services::create(&project, receiver, &startup, gpu))
@@ -95,6 +97,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
         }
         Ok(())
     });
+    #[cfg(unix)]
     control::install(app, arguments.serve, &control_project)?;
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_editor_host::play_key_labels::install(app);

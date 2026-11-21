@@ -15,7 +15,7 @@ mod test_import_registry;
 pub mod background_work;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod builds;
-#[cfg(feature = "editor-package-acacia-editor")]
+#[cfg(all(unix, feature = "editor-package-acacia-editor"))]
 pub mod control;
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub mod editor_shaders;
