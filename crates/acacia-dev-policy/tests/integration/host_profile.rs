@@ -255,13 +255,14 @@ printf '%s\0' "$@"
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/jobserver-windows.ps1");
     let mut command = super::line_endings::bash_command();
     let output = command.args(["-ec", r#"
-encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- "$2" "$3" "$4" "$5" "$6" "$7")
+encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- "$2" "$3" "with spaces" "$JOBSERVER_QUOTED_ARGUMENT" "" "$JOBSERVER_LITERAL_ARGUMENT")
 exec powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$1")" 8 "$(cygpath -w "$BASH")" "$encoded"
 "#, "jobserver-test"])
         .arg(helper.to_string_lossy().replace('\\', "/"))
         .arg(probe.to_string_lossy().replace('\\', "/"))
         .arg(token_probe.to_string_lossy().replace('\\', "/"))
-        .args(["with spaces", "literal\"quotes\"", "", "literal$argument"])
+        .env("JOBSERVER_QUOTED_ARGUMENT", "literal\"quotes\"")
+        .env("JOBSERVER_LITERAL_ARGUMENT", "literal$argument")
         .env_remove("BASH_ENV").stdin(Stdio::null()).output().unwrap();
     assert!(
         output.status.success(),
