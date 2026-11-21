@@ -314,3 +314,84 @@ fn a_player_build_that_cannot_start_still_reports_a_failure() {
 #[cfg(unix)]
 #[path = "builds/declaration_reload.rs"]
 mod declaration_reload;
+
+#[test]
+fn script_worker_preserves_the_complete_outcome_when_delivering_success() {
+    struct Builder {
+        project_dir: std::path::PathBuf,
+        outcome: BuildOutcome,
+    }
+    impl ScriptBuilder for Builder {
+        fn run(
+            &self,
+            params: &project::BuildScriptsParams,
+            cancel: &BuildCancelHandle,
+            native_changed: bool,
+        ) -> Result<BuildOutcome, project::EditorProjectError> {
+            assert_eq!(params.project_dir, self.project_dir);
+            assert!(!cancel.is_cancelled());
+            assert!(native_changed);
+            Ok(self.outcome.clone())
+        }
+    }
+
+    let directory = tempfile::tempdir().unwrap();
+    let expected = BuildOutcome {
+        output_dir: directory.path().join("script output"),
+        behaviors: Vec::new(),
+        reference_metadata: acacia_editor::state::SerializedReferenceEditorMetadata::from_field_map(
+            &Default::default(),
+        ),
+        info_message: "Built project scripts".into(),
+        descriptor_warning: Some("Missing field descriptors".into()),
+        descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
+        script_assembly_path: Some(directory.path().join("script output/GameAssembly.dll")),
+    };
+    let mut session = EditorSession::new();
+    let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+    session.start_job(job_id);
+    let mut work = BuildService::new();
+    work.native_script_build = true;
+    work.active = Some(ActiveBuild {
+        job_id,
+        kind: BuildKind::Scripts,
+        cancel: BuildCancelHandle::new(),
+        worker: None,
+    });
+    let worker = spawn_build_scripts_thread(
+        work.script_tx.clone(),
+        job_id,
+        project::BuildScriptsParams {
+            project_dir: directory.path().to_owned(),
+        },
+        BuildCancelHandle::new(),
+        std::sync::Arc::new(Builder {
+            project_dir: directory.path().to_owned(),
+            outcome: expected.clone(),
+        }),
+        true,
+    );
+    worker.join().unwrap();
+    let mut update = BuildCompletions::default();
+    work.drain_scripts(&mut session, &mut update);
+    let [
+        BuildEvent::ScriptsBuilt {
+            job_id: delivered_job,
+            outcome,
+            native_changed,
+        },
+    ] = update.events.as_slice()
+    else {
+        panic!("the successful worker must deliver exactly one script outcome");
+    };
+    assert_eq!(*delivered_job, job_id);
+    assert_eq!(outcome, &expected);
+    assert!(*native_changed);
+    assert!(!work.is_building());
+    println!(
+        "completion layout: path={} outcome={} message={}",
+        std::mem::size_of::<std::path::PathBuf>(),
+        std::mem::size_of::<BuildOutcome>(),
+        std::mem::size_of::<BuildScriptsCompletion>(),
+    );
+}

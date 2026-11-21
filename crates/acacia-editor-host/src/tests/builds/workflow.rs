@@ -38,11 +38,11 @@ fn successful_script_completion_reports_warning_and_play_once_but_cancelled_comp
             .script_tx
             .send(BuildScriptsCompletion::Success {
                 job_id,
-                outcome: BuildOutcome {
+                outcome: Box::new(BuildOutcome {
                     descriptor_warning: Some("Missing field descriptors".into()),
                     descriptor_level: Some(acacia_editor::state::ConsoleLevel::Warn),
                     ..script_outcome()
-                },
+                }),
             })
             .unwrap();
         let mut update = service.poll(&mut session.borrow_mut());
@@ -154,7 +154,7 @@ fn script_rebuild_runs_stop_hooks_before_the_old_editor_code_disconnects() {
         .script_tx
         .send(BuildScriptsCompletion::Success {
             job_id,
-            outcome: script_outcome(),
+            outcome: Box::new(script_outcome()),
         })
         .unwrap();
     let mut update = service.poll(&mut session.borrow_mut());

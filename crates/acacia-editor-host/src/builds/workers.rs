@@ -10,7 +10,7 @@ use acacia_editor::session::EditorJobId;
 pub(super) enum BuildScriptsCompletion {
     Success {
         job_id: EditorJobId,
-        outcome: BuildOutcome,
+        outcome: Box<BuildOutcome>,
     },
     Failure {
         job_id: EditorJobId,
@@ -68,7 +68,10 @@ pub(super) fn spawn_build_scripts_thread(
             }
         }));
         let completion = match result {
-            Ok(Ok(outcome)) => BuildScriptsCompletion::Success { job_id, outcome },
+            Ok(Ok(outcome)) => BuildScriptsCompletion::Success {
+                job_id,
+                outcome: Box::new(outcome),
+            },
             Ok(Err(error)) if matches!(error.as_ref(), EditorProjectError::BuildCancelled) => {
                 BuildScriptsCompletion::Cancelled { job_id }
             }

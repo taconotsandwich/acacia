@@ -22,7 +22,7 @@ impl BuildService {
                 BuildScriptsCompletion::Success { outcome, .. } if !cancelled => {
                     BuildEvent::ScriptsBuilt {
                         job_id,
-                        outcome,
+                        outcome: *outcome,
                         native_changed: self.native_script_build,
                     }
                 }
