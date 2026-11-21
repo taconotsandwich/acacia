@@ -231,11 +231,18 @@ fn audio_output_probe_controls_capability_availability() {
     assert!(reason.contains("injected missing output device"));
 }
 
-fn exited(code: i32, stderr: &str) -> std::process::Output {
+fn exited(code: u8, stderr: &str) -> std::process::Output {
+    #[cfg(unix)]
     use std::os::unix::process::ExitStatusExt;
+    #[cfg(windows)]
+    use std::os::windows::process::ExitStatusExt;
 
+    #[cfg(unix)]
+    let status = std::process::ExitStatus::from_raw(i32::from(code) << 8);
+    #[cfg(windows)]
+    let status = std::process::ExitStatus::from_raw(u32::from(code));
     std::process::Output {
-        status: std::process::ExitStatus::from_raw(code),
+        status,
         stdout: Vec::new(),
         stderr: stderr.as_bytes().to_vec(),
     }
@@ -268,7 +275,7 @@ fn a_tool_is_unavailable_only_when_it_is_not_on_path() {
             )
         );
         for broken in [
-            classify_tool(kind, tool, Ok(exited(1 << 8, ""))),
+            classify_tool(kind, tool, Ok(exited(1, ""))),
             classify_tool(kind, tool, Err(Error::from(ErrorKind::PermissionDenied))),
         ] {
             let CapabilityPreflight::Failed(reason) = broken else {
@@ -308,18 +315,18 @@ fn no_running_oci_engine_is_unavailable_with_what_each_said() {
             (
                 "docker",
                 Ok(exited(
-                    1 << 8,
+                    1,
                     "Client:\nCannot connect to the Docker daemon at unix:///var/run/docker.sock.\n"
                 ))
             ),
             ("podman", Err(Error::from(ErrorKind::NotFound))),
         ]),
-        CapabilityPreflight::Unavailable(
-            "required oci-engine capability is unavailable: docker info exited with exit \
-             status: 1: Cannot connect to the Docker daemon at unix:///var/run/docker.sock.; \
-             podman is not on PATH"
-                .to_owned()
-        )
+        CapabilityPreflight::Unavailable(format!(
+            "required oci-engine capability is unavailable: docker info exited with {}: \
+             Cannot connect to the Docker daemon at unix:///var/run/docker.sock.; \
+             podman is not on PATH",
+            exited(1, "").status
+        ))
     );
     let CapabilityPreflight::Failed(reason) = classify_oci_engines([
         ("docker", Err(Error::from(ErrorKind::PermissionDenied))),
