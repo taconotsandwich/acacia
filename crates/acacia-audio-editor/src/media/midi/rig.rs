@@ -440,7 +440,7 @@ impl MidiRig {
 
     /// Render by hand and run the frame the render asks for, for a test that
     /// reads what comes out.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "benchmarks"))]
     pub(super) fn render_now(&mut self, frames: usize) -> Vec<f32> {
         self.audition
             .as_mut()
@@ -454,7 +454,7 @@ impl MidiRig {
         &mut self.audition.as_mut().expect("an audition").app
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "benchmarks"))]
     pub(super) fn monitor(&self) -> MidiSamplerMonitor {
         self.audition.as_ref().expect("an audition").monitor.clone()
     }

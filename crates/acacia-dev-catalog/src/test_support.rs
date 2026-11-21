@@ -87,7 +87,6 @@ pub fn catalog_step(id: &str, kind: Option<&str>, command: &[&str]) -> CatalogSt
         host: "any".to_owned(),
         probes: Vec::new(),
         resources: Vec::new(),
-        exclusive: false,
         kind: kind.map(str::to_owned),
         env: BTreeMap::new(),
         unset: Vec::new(),

@@ -48,8 +48,6 @@ pub struct CatalogStep {
     /// What it holds while it runs: steps that share a resource never run at
     /// once.
     pub resources: Vec<String>,
-    /// Whether it runs with no other step beside it.
-    pub exclusive: bool,
     /// The runner kind whose zero-test guard judges it.
     pub kind: Option<String>,
     pub env: BTreeMap<String, EnvValue>,
@@ -96,6 +94,7 @@ pub const RESOURCES: &[&str] = &[
     "acacia-dev-test-bin",
     "acacia-play-child-bin",
     "acacia-video-fixtures-bin",
+    "audio-device",
     "dotnet-output",
     "feature-coverage",
     "gpu",
@@ -316,15 +315,6 @@ fn recipe_step(
             return Err(format!("{what}: resource `{name}` is named twice"));
         }
     }
-    let exclusive = match metadata.get("exclusive").map(String::as_str) {
-        None | Some("false") => false,
-        Some("true") => true,
-        Some(other) => {
-            return Err(format!(
-                "{what}: exclusive `{other}` is not `true` or `false`"
-            ));
-        }
-    };
     let kind = metadata.get("kind").cloned();
     if let Some(kind) = kind.as_deref().filter(|kind| !KINDS.contains(kind)) {
         return Err(format!("{what}: kind `{kind}` is not one of {KINDS:?}"));
@@ -365,7 +355,6 @@ fn recipe_step(
         host,
         probes,
         resources,
-        exclusive,
         kind,
         env,
         unset: body.unset,
@@ -453,7 +442,6 @@ fn row_step(row: &Row) -> CatalogStep {
             .iter()
             .map(|name| (*name).to_owned())
             .collect(),
-        exclusive: row.exclusive(),
         kind: row.runner_kind().map(str::to_owned),
         env,
         unset: row.unset().iter().map(|name| (*name).to_owned()).collect(),

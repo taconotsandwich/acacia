@@ -1,19 +1,24 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({ options: {
   device: { type: "boolean", default: false },
   identity: { type: "string" },
   profile: { type: "string" },
+  out: { type: "string" },
+  "bundle-id": { type: "string", default: "com.acacia.audio.checks" },
 } });
 if (values.device !== Boolean(values.identity && values.profile) ||
     (!values.device && (values.identity || values.profile))) {
   throw new Error("Device builds require --device --identity <signing identity> --profile <mobileprovision>");
 }
+if (process.env.ACACIA_BENCH_RUN !== undefined) throw new Error("Mobile builds are forbidden during benchmark execution");
 const root = import.meta.dirname;
-const target = join(root, "target");
+const target = resolve(values.out ?? join(root, "target"));
+const bundle = values["bundle-id"];
+if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/.test(bundle)) throw new Error("Invalid dedicated application ID");
 const sdkName = values.device ? "iphoneos" : "iphonesimulator";
 const rustTarget = values.device ? "aarch64-apple-ios" : "aarch64-apple-ios-sim";
 const app = join(target, ...(values.device ? ["device"] : []), "AudioChecks.app");
@@ -37,7 +42,7 @@ run(["xcrun", "swiftc", "-target", `arm64-apple-ios15.0${values.device ? "" : "-
 writeFileSync(join(app, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>AudioChecks</string>
-<key>CFBundleIdentifier</key><string>com.acacia.audio.checks</string>
+<key>CFBundleIdentifier</key><string>${bundle}</string>
 <key>CFBundleName</key><string>AudioChecks</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -63,8 +68,8 @@ if (values.profile) {
   run(["security", "cms", "-D", "-i", values.profile, "-o", profile]);
   const prefix = output(["plutil", "-extract", "ApplicationIdentifierPrefix.0", "raw", "-o", "-", profile]);
   run(["plutil", "-extract", "Entitlements", "xml1", "-o", entitlements, profile]);
-  run(["plutil", "-replace", "application-identifier", "-string", `${prefix}.com.acacia.audio.checks`, entitlements]);
-  run(["plutil", "-replace", "keychain-access-groups", "-json", JSON.stringify([`${prefix}.com.acacia.audio.checks`]), entitlements]);
+  run(["plutil", "-replace", "application-identifier", "-string", `${prefix}.${bundle}`, entitlements]);
+  run(["plutil", "-replace", "keychain-access-groups", "-json", JSON.stringify([`${prefix}.${bundle}`]), entitlements]);
   copyFileSync(values.profile, join(app, "embedded.mobileprovision"));
   signing.push("--entitlements", entitlements);
 }

@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use acacia_test::{TestHost, TestLanguage};
 use acacia_test_runner::{TestRunRequest, TestRuntime};
 
-use crate::support::import_worker;
+use acacia_test_runner::stage_fresh_import_worker;
 
 #[path = "bank_assets.rs"]
 mod bank_assets;
@@ -58,7 +58,7 @@ fn managed_timeline_audio_renders_through_the_real_binder() {
         .discover(project, Default::default())
         .expect("discover the timeline case beside the audio acceptance cases");
     assert_eq!(discovered.len(), 5, "{discovered:#?}");
-    import_worker::stage_fresh_import_worker(project);
+    stage_fresh_import_worker(project);
     import_assets(project);
     let mut request = TestRunRequest::new(project);
     request.host = Some(TestHost::App);
@@ -92,7 +92,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
         .discover(project, Default::default())
         .expect("discover audio acceptance cases before importing");
     assert_eq!(discovered.len(), 4, "{discovered:#?}");
-    import_worker::stage_fresh_import_worker(project);
+    stage_fresh_import_worker(project);
     if host == TestHost::App {
         import_assets(project);
     }
@@ -236,7 +236,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
                 .observations
                 .iter()
                 .find(|item| item.name == "managed_processor_gc_pressure")
-                .expect("managed real-time limitations are measured under GC pressure")
+                .expect("managed processing preserves PCM under GC pressure")
                 .value;
             assert!(pressure["allocated_bytes"].as_u64().unwrap() > 0);
             assert!(pressure["forced_collections"].as_u64().unwrap() > 0);

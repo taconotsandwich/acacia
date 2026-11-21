@@ -38,6 +38,8 @@ acacia-audio-event = { path = "../acacia-audio-event" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true, features = ["std", "managed"] }
 
 [dev-dependencies]
+acacia-file-lock = { path = "../acacia-file-lock" }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
@@ -122,3 +124,15 @@ midir = { workspace = true }
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[[example]]
+name = "browser-audio"
+path = "examples/web_audio/main.rs"
+
+[[example]]
+name = "mobile-audio"
+path = "examples/mobile_audio.rs"
+
+[[example]]
+name = "midi-output-soak"
+path = "examples/midi_output_soak.rs"

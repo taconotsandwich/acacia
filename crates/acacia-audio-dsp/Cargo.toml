@@ -71,6 +71,8 @@ realfft.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 acacia-audio-core = { path = "../acacia-audio-core", features = ["test-support"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
@@ -90,3 +92,18 @@ workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[[bench]]
+name = "pitch_shift"
+harness = false
+
+[[bench]]
+name = "multiband"
+harness = false
+
+[[bench]]
+name = "multiband_transitions"
+harness = false
+
+[[example]]
+name = "timing_meter"

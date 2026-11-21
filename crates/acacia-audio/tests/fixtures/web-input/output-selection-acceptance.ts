@@ -58,12 +58,13 @@ try {
     const native = context.setSinkId.bind(context);
     globalThis.selectionCalls = [];
     globalThis.selectionPending = [];
+    globalThis.selectionSettled = 0;
     context.setSinkId = function(id) {
       globalThis.selectionCalls.push(id);
       return new Promise((resolve, reject) => globalThis.selectionPending.push({
         finish: () => native(id).then(resolve, reject),
         fail: () => reject(new DOMException('injected selection denial', 'NotAllowedError')),
-      }));
+      })).finally(() => { globalThis.selectionSettled += 1; });
     };
     ${api}.switchOutput(null); ${api}.tick();
   })()`);
@@ -117,7 +118,8 @@ try {
   await end();
   await browser.evaluate(`${api}.start()`);
   await browser.evaluate("globalThis.selectionPending[5].fail()");
-  await browser.run(["wait", "150"]);
+  await browser.waitFor("globalThis.selectionSettled === 6");
+  await browser.evaluate(`${api}.tick()`);
   assert.equal((await browser.read()).outputChanged, 0);
   assert.equal((await browser.read()).outputFailed, 0);
   assert.equal((await browser.read()).outputError, null);

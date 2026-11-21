@@ -9,11 +9,7 @@ use crate::decode::registry::{BackendId, Selection};
 mod robustness;
 mod stress_soak;
 
-const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
-
-fn clip() -> Arc<VideoClip> {
-    Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"))
-}
+use crate::stream::shutdown_workload::{budget, clip, wait_for_budget};
 
 /// One black pixel: a 1x1 frame still carries a full 2x2 chroma block.
 fn frame(pts: f64) -> VideoFrame {
@@ -97,12 +93,6 @@ fn an_unknown_duration_still_decodes_the_first_frame() {
     ));
 }
 
-/// A budget of its own per test, which is what `VideoState` gives each world.
-/// Sharing one would make these tests depend on how many run at once.
-fn budget() -> Arc<DecodeBudget> {
-    Arc::new(DecodeBudget::for_host())
-}
-
 pub(crate) fn stream_over_decoder(
     clip: Arc<VideoClip>,
     budget: &Arc<DecodeBudget>,
@@ -169,24 +159,6 @@ fn take_one_response(stream: &mut StreamState) {
         .expect("stream response mutex is never poisoned")
         .recv()
         .expect("a queued response");
-}
-
-/// Wait for every decode lease this test took to come back.
-fn wait_for_budget(budget: &DecodeBudget) {
-    let timeout = Duration::from_secs(5);
-    let deadline = Instant::now() + timeout;
-    loop {
-        let observed = budget.live_decoders();
-        if observed == 0 {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "decoder leases did not return: expected=0 observed={observed} timeout_ms={}",
-            timeout.as_millis()
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
 }
 
 struct SaturationDecoder {

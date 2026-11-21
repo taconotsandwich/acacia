@@ -95,15 +95,14 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
     // dropped only after the private server has resumed, including on panic.
     let mut results = Vec::new();
     let mut lifetimes = Vec::new();
-    let mut elapsed = Vec::new();
     let stale_callbacks = Arc::new(AtomicUsize::new(0));
     let frozen = FrozenServer::new();
     let before = resources();
-    for _ in 0..3 {
+    for attempt in 1..=3 {
         let lifetime = Arc::new(());
         lifetimes.push(Arc::downgrade(&lifetime));
         let calls = stale_callbacks.clone();
-        let started = Instant::now();
+        let timer = acacia_benchmark_support::MeasurementTimer::start();
         results.push(output_device.build_output_stream(
             config,
             move |pcm: &mut [f32], _| {
@@ -114,11 +113,13 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
             |_| {},
             Some(Duration::from_millis(50)),
         ));
-        elapsed.push(started.elapsed());
+        timer.finish(&format!(
+            "audio.pulseaudio.stalled-output-creation-{attempt}"
+        ));
         let lifetime = Arc::new(());
         lifetimes.push(Arc::downgrade(&lifetime));
         let calls = stale_callbacks.clone();
-        let started = Instant::now();
+        let timer = acacia_benchmark_support::MeasurementTimer::start();
         results.push(input_device.build_input_stream(
             config,
             move |_: &[f32], _| {
@@ -128,7 +129,9 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
             |_| {},
             Some(Duration::from_millis(50)),
         ));
-        elapsed.push(started.elapsed());
+        timer.finish(&format!(
+            "audio.pulseaudio.stalled-input-creation-{attempt}"
+        ));
     }
     let after_timeouts = resources();
     let retained = lifetimes
@@ -142,12 +145,6 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
             Some(cpal::ErrorKind::DeviceNotAvailable)
         );
     }
-    assert!(
-        elapsed
-            .iter()
-            .all(|elapsed| *elapsed < Duration::from_millis(500)),
-        "creation deadlines exceeded: {elapsed:?}"
-    );
 
     let previous_frames = captured.load(Ordering::Relaxed);
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -258,7 +255,9 @@ fn creation_probe() {
     let Ok(direction) = std::env::var(CREATION_PROBE) else {
         return;
     };
+    let timer = acacia_benchmark_support::MeasurementTimer::start();
     let error = acacia_open_error(direction == "input");
+    timer.finish(&format!("audio.pulseaudio.facade-{direction}-creation"));
     assert!(
         error
             .as_deref()
@@ -294,9 +293,9 @@ fn acacia_stream_creation_has_a_deadline_after_successful_discovery() {
         let worker = std::thread::spawn(move || {
             send.send(child.output().unwrap()).unwrap();
         });
-        // Opening a selected output may also try the host default. Each
-        // creation has a two-second deadline; allow both attempts and margin.
-        let result = receive.recv_timeout(Duration::from_secs(6));
+        // Keep the server gated until the child reports its timeout. This
+        // watchdog only prevents a broken child from hanging the fixture.
+        let result = receive.recv_timeout(Duration::from_secs(10));
         let returned_before_release = result.is_ok();
         let state = control(json!({"action": "release_creation"}));
         // Release the delayed command before asserting so the baseline can
@@ -383,16 +382,16 @@ fn closing_streams_releases_workers_and_callbacks_while_server_is_stalled() {
         input.play().unwrap();
         ready.send(()).unwrap();
         commands.recv().unwrap();
-        let start = Instant::now();
+        let timer = acacia_benchmark_support::MeasurementTimer::start();
         drop(input);
         drop(output);
+        timer.finish("audio.pulseaudio.stalled-close");
         result
             .send((
                 before,
                 resources(),
                 input_lifetime.upgrade().is_some() || output_lifetime.upgrade().is_some(),
                 errors.load(Ordering::Relaxed),
-                start.elapsed(),
             ))
             .unwrap();
         commands.recv().unwrap();
@@ -405,17 +404,17 @@ fn closing_streams_releases_workers_and_callbacks_while_server_is_stalled() {
     // Let the periodic timing requests reach the stopped server before close.
     std::thread::sleep(Duration::from_millis(200));
     command.send(()).unwrap();
-    let result = results.recv_timeout(Duration::from_secs(1));
+    let result = results.recv_timeout(Duration::from_secs(10));
     let closed_while_stalled = result.is_ok();
     drop(frozen);
-    let (before, after, retained, errors, elapsed) =
+    let (before, after, retained, errors) =
         result.unwrap_or_else(|_| results.recv_timeout(Duration::from_secs(5)).unwrap());
     command.send(()).unwrap();
     worker.join().unwrap();
     assert_released();
     assert!(
         closed_while_stalled,
-        "closing waited for the server to resume: {elapsed:?}"
+        "closing waited for the server to resume"
     );
     assert!(!retained, "closed streams retained their callbacks");
     assert_eq!(

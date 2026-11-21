@@ -70,7 +70,7 @@ impl Drop for IoMeasure {
     }
 }
 
-fn measured<T>(
+pub fn measured<T>(
     operation: impl FnOnce() -> io::Result<T>,
     bytes: impl FnOnce(&T) -> u64,
 ) -> io::Result<T> {

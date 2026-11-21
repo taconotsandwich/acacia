@@ -8,6 +8,7 @@ publish = false
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
 default = []
+benchmarks = []
 # Internal renderer access for cross-crate integration tests only.
 test-support = ["acacia-audio-mixer/test-support", "acacia-audio-dsp/test-support", "acacia-audio-core/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
@@ -203,6 +204,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 libc.workspace = true
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp", features = ["test-support"] }
@@ -224,3 +226,12 @@ workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[[example]]
+name = "output_deadlines"
+required-features = ["benchmarks"]
+
+
+[[example]]
+name = "custom_effect_meter"
+required-features = ["benchmarks", "test-support"]

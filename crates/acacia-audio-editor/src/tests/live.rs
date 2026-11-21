@@ -111,58 +111,8 @@ fn volume() -> AudioLiveEdit {
 }
 
 #[test]
-fn inspections_arrive_at_a_bounded_rate() {
-    let mut audio = Audio::with_queue(16);
-    let mut service = service();
-    let address = service.status().address;
-    let mut client = LiveClient::connect(endpoint(address, TOKEN), quick()).unwrap();
-
-    run_until(
-        &mut client,
-        || {
-            audio.poll(&mut service);
-        },
-        "a first observation",
-        |client| client.observation().is_some(),
-    );
-    assert!(matches!(client.status(), LiveStatus::Connected { .. }));
-
-    let started = Instant::now();
-    let requests = service.status().requests;
-    while started.elapsed() < Duration::from_millis(600) {
-        audio.poll(&mut service);
-        client.update();
-        sleep(Duration::from_millis(1));
-    }
-    let taken = service.status().requests - requests;
-    // A game polling far faster than this still sees one every 30 ms.
-    assert!((2..=21).contains(&taken), "{taken} inspections in 600 ms");
-    let sequence = client.observation().unwrap().sequence;
-    assert!(
-        sequence >= 3,
-        "The observation keeps refreshing: {sequence}"
-    );
-
-    // Nothing asks for less than the floor, however it is configured.
-    drop(client);
-    let mut hasty = LiveClient::connect(
-        endpoint(address, TOKEN),
-        LiveOptions {
-            inspect_every: Duration::ZERO,
-            ..quick()
-        },
-    )
-    .unwrap();
-    let started = Instant::now();
-    let requests = service.status().requests;
-    while started.elapsed() < Duration::from_millis(400) {
-        audio.poll(&mut service);
-        hasty.update();
-        sleep(Duration::from_millis(1));
-    }
-    let taken = service.status().requests - requests;
-    let most = (400 / MIN_INSPECT_EVERY.as_millis()) as u64 + 1;
-    assert!(taken <= most, "{taken} inspections in 400 ms");
+fn inspections_keep_arriving_with_configured_and_zero_intervals() {
+    crate::workloads::live_timing::inspection_pacing(false);
 }
 
 #[test]
@@ -384,8 +334,7 @@ fn a_refused_token_is_not_offered_again() {
     );
     assert!(client.observation().is_none());
     let requests = service.status().requests;
-    let started = Instant::now();
-    while started.elapsed() < Duration::from_millis(200) {
+    for _ in 0..200 {
         audio.poll(&mut service);
         client.update();
         sleep(Duration::from_millis(1));

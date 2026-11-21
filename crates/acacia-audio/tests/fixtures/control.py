@@ -22,7 +22,7 @@ def serve(listener, server, stop):
             connection.sendall(json.dumps(reply).encode() + b'\n')
 
 
-def run_fixture(server, binary, directory, test_filter='', expect_failure=False, environment=None):
+def run_fixture(server, binary, directory, test_filter='', expect_failure=False, environment=None, exact=False):
     stop = threading.Event()
     try:
         server.start()
@@ -35,7 +35,7 @@ def run_fixture(server, binary, directory, test_filter='', expect_failure=False,
             worker.start()
             try:
                 result = subprocess.run(
-                    [binary, test_filter, '--ignored', '--nocapture'],
+                    [binary, test_filter, '--ignored', '--nocapture', *(['--exact', '--test-threads=1'] if exact else [])],
                     env=dict(os.environ, ACACIA_AUDIO_TEST_CONTROL=address, **(environment or {})), timeout=90,
                 )
             finally:

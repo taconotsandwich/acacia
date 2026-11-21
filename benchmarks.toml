@@ -411,6 +411,453 @@ features = ["dimension-2d", "dimension-3d"]
 cases = ["zone.evaluate-256.3d", "zone.evaluate-256.2d"]
 
 [[targets]]
+id = "audio-pitch-shift"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-dsp"
+bench = "pitch_shift"
+cases = ["audio.pitch-shift.-24", "audio.pitch-shift.-7", "audio.pitch-shift.7", "audio.pitch-shift.24"]
+
+[[targets]]
+id = "audio-multiband"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-dsp"
+bench = "multiband"
+cases = ["audio.multiband.0", "audio.multiband.5", "audio.multiband.10"]
+
+[[targets]]
+id = "audio-resampling"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-core"
+bench = "resampling"
+cases = [
+    "audio.resample.44100",
+    "audio.resample.96000",
+    "audio.resample.192000",
+    "audio.resample.763200",
+    "audio.resample.765017",
+    "audio.resample.768000",
+]
+
+[[targets]]
+id = "audio-multiband-transitions"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-dsp"
+bench = "multiband_transitions"
+features = []
+cases = [
+    "audio.multiband-transition.low-crossover-hz",
+    "audio.multiband-transition.low-gain-db",
+    "audio.multiband-transition.none",
+]
+
+[[targets]]
+id = "audio-constant-q"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-mixer"
+bench = "constant_q"
+features = ["analysis", "test-support"]
+cases = ["audio.constant-q.default"]
+
+[[targets]]
+id = "audio-playback-rate"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-event"
+bench = "playback_rate"
+features = []
+cases = ["audio.playback-rate.1", "audio.playback-rate.16", "audio.playback-rate.64"]
+
+[[targets]]
+id = "audio-source-graph"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-event"
+bench = "source_graph"
+features = ["test-support"]
+cases = [
+    "audio.source-graph.1.processed",
+    "audio.source-graph.12.processed",
+    "audio.source-graph.2.processed",
+    "audio.source-graph.64.identity-matrix",
+    "audio.source-graph.64.processed",
+    "audio.source-graph.64.unprocessed",
+]
+
+[[targets]]
+id = "video-release-workload"
+prepare = true
+case_metrics = {"video.release-workload.deadline-misses" = "count", "video.release-workload.underrun-frames" = "count", "video.release-workload.stream-underrun-frames" = "count"}
+limits = {"video.release-workload.callback" = 10666666.666666668, "video.release-workload.unload" = 50000000.0, "video.release-workload.deadline-misses" = 0.0, "video.release-workload.underrun-frames" = 0.0, "video.release-workload.stream-underrun-frames" = 0.0}
+metric = "nanoseconds"
+owner = "video"
+runner = "cargo-example"
+package = "acacia-video"
+example = "release-workload"
+project = "crates/acacia-video/Cargo.toml"
+features = ["benchmarks"]
+capabilities = []
+cases = [
+    "video.release-workload.callback",
+    "video.release-workload.unload",
+    "video.release-workload.deadline-misses",
+    "video.release-workload.underrun-frames",
+    "video.release-workload.stream-underrun-frames",
+]
+
+[[targets]]
+id = "audio-time-stretch"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-event"
+bench = "time_stretch"
+features = []
+cases = [
+    "audio.time-stretch.balanced.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4",
+    "audio.time-stretch.balanced.tempo-075.transpose-plus7.voices-4.frames-512.seconds-60",
+    "audio.time-stretch.balanced.tempo-1.transpose-0.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.balanced.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.balanced.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4",
+    "audio.time-stretch.high-quality.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-1.transpose-0.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.high-quality.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-025.transpose-plus24.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-1024.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-128.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-256.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-16.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-1024.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-128.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-256.seconds-4",
+    "audio.time-stretch.low-latency.tempo-075.transpose-plus7.voices-4.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-1.transpose-0.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-13.transpose-minus7.voices-1.frames-512.seconds-4",
+    "audio.time-stretch.low-latency.tempo-4.transpose-minus24.voices-1.frames-512.seconds-4",
+]
+
+[[targets]]
+id = "audio-midi-sampler"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-event"
+bench = "midi_sampler"
+features = ["test-support"]
+cases = [
+    "audio.midi-sampler.render.1",
+    "audio.midi-sampler.render.16",
+    "audio.midi-sampler.render.32",
+    "audio.midi-sampler.render.64",
+    "audio.midi-sampler.seek.30s.1",
+    "audio.midi-sampler.seek.30s.32",
+    "audio.midi-sampler.seek.600s.0",
+]
+
+[[targets]]
+id = "audio-timing-meter"
+minimums = {"audio.timer.stopwatch" = 2000000.0, "audio.timer.io-call" = 2000000.0, "audio.timer.between-calls" = 2000000.0}
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-dsp"
+example = "timing_meter"
+project = "crates/acacia-audio-dsp/Cargo.toml"
+features = []
+cases = ["audio.timer.stopwatch", "audio.timer.io-call", "audio.timer.between-calls"]
+metric = "nanoseconds"
+
+[[targets]]
+id = "audio-realtime"
+prepare = true
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-event"
+example = "realtime"
+project = "crates/acacia-audio-event/Cargo.toml"
+features = ["test-support", "wav"]
+cases = [
+    "audio.realtime.96000.callback",
+    "audio.realtime.96000.apply",
+    "audio.realtime.96000.deadline-misses",
+    "audio.realtime.96000.underrun-frames",
+    "audio.realtime.96000.starvations",
+    "audio.realtime.191254.callback",
+    "audio.realtime.191254.apply",
+    "audio.realtime.191254.deadline-misses",
+    "audio.realtime.191254.underrun-frames",
+    "audio.realtime.191254.starvations",
+    "audio.realtime.matrix.96000.callback",
+    "audio.realtime.matrix.96000.apply",
+    "audio.realtime.matrix.96000.deadline-misses",
+    "audio.realtime.matrix.96000.underrun-frames",
+    "audio.realtime.matrix.96000.starvations",
+    "audio.realtime.matrix.191254.callback",
+    "audio.realtime.matrix.191254.apply",
+    "audio.realtime.matrix.191254.deadline-misses",
+    "audio.realtime.matrix.191254.underrun-frames",
+    "audio.realtime.matrix.191254.starvations",
+]
+metric = "nanoseconds"
+limits = {"audio.realtime.96000.callback" = 10666666.666666666, "audio.realtime.96000.deadline-misses" = 0, "audio.realtime.96000.underrun-frames" = 0, "audio.realtime.96000.starvations" = 0, "audio.realtime.191254.callback" = 10666666.666666666, "audio.realtime.191254.deadline-misses" = 0, "audio.realtime.191254.underrun-frames" = 0, "audio.realtime.191254.starvations" = 0, "audio.realtime.matrix.96000.callback" = 10666666.666666666, "audio.realtime.matrix.96000.deadline-misses" = 0, "audio.realtime.matrix.96000.underrun-frames" = 0, "audio.realtime.matrix.96000.starvations" = 0, "audio.realtime.matrix.191254.callback" = 10666666.666666666, "audio.realtime.matrix.191254.deadline-misses" = 0, "audio.realtime.matrix.191254.underrun-frames" = 0, "audio.realtime.matrix.191254.starvations" = 0}
+case_metrics = {"audio.realtime.96000.deadline-misses" = "count", "audio.realtime.96000.underrun-frames" = "count", "audio.realtime.96000.starvations" = "count", "audio.realtime.191254.deadline-misses" = "count", "audio.realtime.191254.underrun-frames" = "count", "audio.realtime.191254.starvations" = "count", "audio.realtime.matrix.96000.deadline-misses" = "count", "audio.realtime.matrix.96000.underrun-frames" = "count", "audio.realtime.matrix.96000.starvations" = "count", "audio.realtime.matrix.191254.deadline-misses" = "count", "audio.realtime.matrix.191254.underrun-frames" = "count", "audio.realtime.matrix.191254.starvations" = "count"}
+
+[[targets]]
+id = "video-audio-sync-device"
+prepare = true
+owner = "video"
+runner = "cargo-example"
+package = "acacia-video"
+example = "audio-sync-device"
+project = "crates/acacia-video/Cargo.toml"
+features = ["benchmarks"]
+cases = [
+    "video.audio-sync.rate-mismatch",
+    "video.audio-sync.pause-resume",
+    "video.audio-sync.seek",
+    "video.audio-sync.looping",
+]
+metric = "nanoseconds"
+limits = {"video.audio-sync.rate-mismatch" = 25000000.0, "video.audio-sync.seek" = 25000000.0, "video.audio-sync.looping" = 25000000.0, "video.audio-sync.pause-resume" = 25000000.0}
+capabilities = ["audio-output-device"]
+bounds = [
+    { "case" = "video.audio-sync.rate-mismatch.output-underrun-frames", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "video.audio-sync.rate-mismatch.deadline-misses", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "video.audio-sync.rate-mismatch.source-underrun-frames", "metric" = "count" },
+    { "case" = "video.audio-sync.rate-mismatch.raw-gap", "metric" = "nanoseconds" },
+    { "case" = "video.audio-sync.rate-mismatch.observation-span", "metric" = "nanoseconds" },
+    { "case" = "video.audio-sync.pause-resume.output-underrun-frames", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "video.audio-sync.pause-resume.deadline-misses", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "video.audio-sync.pause-resume.source-underrun-frames", "metric" = "count" },
+    { "case" = "video.audio-sync.pause-resume.raw-gap", "metric" = "nanoseconds" },
+    { "case" = "video.audio-sync.pause-resume.observation-span", "metric" = "nanoseconds" },
+    { "case" = "video.audio-sync.looping.output-underrun-frames", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "video.audio-sync.looping.deadline-misses", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "video.audio-sync.looping.source-underrun-frames", "metric" = "count" },
+    { "case" = "video.audio-sync.looping.raw-gap", "metric" = "nanoseconds" },
+    { "case" = "video.audio-sync.looping.observation-span", "metric" = "nanoseconds" },
+    { "case" = "video.audio-sync.rate-mismatch.cursor-duration", "metric" = "nanoseconds", "minimum" = 29000000000.0 },
+    { "case" = "video.audio-sync.looping.cursor-duration", "metric" = "nanoseconds", "minimum" = 120000000000.0 },
+    { "case" = "video.audio-sync.pause-resume.paused-movement-samples", "metric" = "count", "maximum" = 1.0 },
+    { "case" = "video.audio-sync.pause-resume.held-drift-excess", "metric" = "nanoseconds", "maximum" = 25000000.0 },
+    { "case" = "video.audio-sync.pause-resume.resume-jump", "metric" = "nanoseconds", "maximum" = 25000000.0 },
+    { "case" = "video.audio-sync.seek.landing-advance", "metric" = "nanoseconds", "maximum" = 25000000.0 },
+]
+
+[[targets]]
+id = "web-audio-output"
+owner = "web"
+runner = "cargo-example"
+package = "acacia-audio"
+example = "browser-audio"
+project = "crates/acacia-audio/Cargo.toml"
+features = []
+cases = ["web.audio-output.audioworklet", "web.audio-output.webaudio"]
+metric = "nanoseconds"
+capabilities = ["chrome-for-testing"]
+fixtures = ["wasm-bindgen"]
+prepare = true
+quiet = true
+limits = {"web.audio-output.audioworklet" = 20000000.0, "web.audio-output.webaudio" = 20000000.0}
+bounds = [
+    { "case" = "web.audio-output.audioworklet.suspended-clock-movement", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.audioworklet.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0 },
+    { "case" = "web.audio-output.audioworklet.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0 },
+    { "case" = "web.audio-output.audioworklet.stall-advance", "metric" = "nanoseconds", "minimum" = 400000000.0 },
+    { "case" = "web.audio-output.audioworklet.stall-underrun-frames", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.audioworklet.callback-deadline-misses", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.audioworklet.output-underrun-frames", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.audioworklet.silent-frames", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.audioworklet.discontinuities", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.webaudio.suspended-clock-movement", "metric" = "count", "maximum" = 0.0 },
+    { "case" = "web.audio-output.webaudio.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0 },
+    { "case" = "web.audio-output.webaudio.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0 },
+    { "case" = "web.audio-output.webaudio.stall-advance", "metric" = "nanoseconds", "maximum" = 0.0 },
+]
+
+[[targets]]
+id = "web-audio-input"
+owner = "web"
+runner = "cargo-example"
+package = "acacia-audio"
+example = "browser-audio"
+project = "crates/acacia-audio/Cargo.toml"
+features = []
+cases = ["web.audio-input.audioworklet", "web.audio-input.webaudio"]
+metric = "bytes"
+capabilities = ["chrome-for-testing"]
+fixtures = ["wasm-bindgen"]
+prepare = true
+quiet = true
+
+[[targets]]
+id = "video-packaged-player"
+owner = "video"
+runner = "cargo-example"
+package = "acacia-test-runner"
+example = "video-packaged"
+project = "crates/acacia-test-runner/Cargo.toml"
+features = ["build"]
+cases = ["video.packaged-player"]
+metric = "nanoseconds"
+capabilities = ["gpu", "audio-output-device"]
+fixtures = []
+prepare = true
+quiet = true
+
+[[targets]]
+id = "audio-device-deadlines"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-device"
+example = "output_deadlines"
+project = "crates/acacia-audio-device/Cargo.toml"
+features = ["benchmarks"]
+capabilities = ["audio-output-device"]
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio.device.command-lead",
+    "audio.device.command-lead-samples",
+    "audio.device.deadline-misses",
+    "audio.device.underrun-frames",
+]
+case_metrics = {"audio.device.command-lead-samples" = "count", "audio.device.deadline-misses" = "count", "audio.device.underrun-frames" = "count"}
+limits = {"audio.device.command-lead-samples" = 512.0, "audio.device.deadline-misses" = 0.0, "audio.device.underrun-frames" = 0.0}
+
+[[targets]]
+id = "audio-editor-profiler"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-editor"
+bench = "live_profiler"
+features = ["benchmarks"]
+cases = ["audio-editor.profiler.decode", "audio-editor.profiler.draw", "audio-editor.profiler.inspect"]
+bounds = [
+    { "case" = "audio-editor.profiler.inspect", "metric" = "bytes", "maximum" = 16777216.0 },
+    { "case" = "audio-editor.profiler.draw", "metric" = "bytes", "maximum" = 32768.0 },
+]
+
+[[targets]]
+id = "audio-editor-analysis"
+owner = "audio"
+runner = "cargo-instructions"
+package = "acacia-audio-editor"
+bench = "analysis_draw"
+features = ["benchmarks"]
+cases = ["audio-editor.analysis.draw"]
+bounds = [{"case" = "audio-editor.analysis.draw", "metric" = "bytes"}]
+
+[[targets]]
+id = "audio-editor-live"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-editor"
+example = "live_timing"
+project = "crates/acacia-audio-editor/Cargo.toml"
+features = ["benchmarks"]
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio-editor.live.stalled-frame",
+    "audio-editor.live.stalled-drop",
+    "audio-editor.live.pacing-30ms",
+    "audio-editor.live.pacing-minimum",
+]
+limits = {"audio-editor.live.stalled-frame" = 50000000.0, "audio-editor.live.stalled-drop" = 50000000.0}
+bounds = [
+    { "case" = "audio-editor.live.pacing-30ms", "metric" = "count", "minimum" = 2.0, "maximum" = 21.0 },
+    { "case" = "audio-editor.live.pacing-minimum", "metric" = "count", "maximum" = 21.0 },
+]
+
+[[targets]]
+id = "audio-editor-grain"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-editor"
+example = "grain_timing"
+project = "crates/acacia-audio-editor/Cargo.toml"
+features = ["benchmarks", "timeline"]
+cases = ["audio-editor.timeline.grain-span"]
+metric = "nanoseconds"
+prepare = true
+quiet = true
+minimums = {"audio-editor.timeline.grain-span" = 120000000.0}
+bounds = [{"case" = "audio-editor.timeline.grain-span", "metric" = "count"}]
+
+[[targets]]
+id = "video-resource-soak"
+owner = "video"
+runner = "cargo-example"
+package = "acacia-video"
+example = "resource-soak"
+project = "crates/acacia-video/Cargo.toml"
+features = ["counter-benchmarks"]
+cases = [
+    "video.resources.churn.live-growth",
+    "video.resources.churn.thread-growth",
+    "video.resources.churn.handle-growth",
+    "video.resources.churn.footprint-growth",
+    "video.resources.loop.live-range",
+    "video.resources.loop.live-growth",
+    "video.resources.loop.footprint-range",
+    "video.resources.loop.footprint-growth",
+    "video.resources.loop.thread-growth",
+    "video.resources.loop.handle-growth",
+]
+prepare = true
+metric = "bytes"
+capabilities = ["process-metrics"]
+case_metrics = {"video.resources.churn.thread-growth" = "count", "video.resources.churn.handle-growth" = "count", "video.resources.loop.thread-growth" = "count", "video.resources.loop.handle-growth" = "count"}
+limits = {"video.resources.churn.live-growth" = 0.0, "video.resources.churn.thread-growth" = 0.0, "video.resources.churn.handle-growth" = 0.0, "video.resources.churn.footprint-growth" = 1048576.0, "video.resources.loop.live-range" = 0.0, "video.resources.loop.live-growth" = 0.0, "video.resources.loop.footprint-range" = 1048576.0, "video.resources.loop.footprint-growth" = 1048576.0, "video.resources.loop.thread-growth" = 0.0, "video.resources.loop.handle-growth" = 0.0}
+
+[[targets]]
+id = "audio-codec-seek"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-event"
+example = "codec_seek"
+project = "crates/acacia-audio-event/Cargo.toml"
+features = ["benchmarks", "test-support", "wav", "flac"]
+cases = [
+    "audio.codec-seek.48000.2.seek",
+    "audio.codec-seek.48000.2.callback-gap",
+    "audio.codec-seek.48000.2.missing-frames",
+    "audio.codec-seek.96000.8.seek",
+    "audio.codec-seek.96000.8.callback-gap",
+    "audio.codec-seek.96000.8.missing-frames",
+    "audio.codec-seek.192000.8.seek",
+    "audio.codec-seek.192000.8.callback-gap",
+    "audio.codec-seek.192000.8.missing-frames",
+]
+prepare = true
+metric = "nanoseconds"
+quiet = true
+case_metrics = {"audio.codec-seek.48000.2.missing-frames" = "count", "audio.codec-seek.96000.8.missing-frames" = "count", "audio.codec-seek.192000.8.missing-frames" = "count"}
+limits = {"audio.codec-seek.48000.2.missing-frames" = 0.0, "audio.codec-seek.96000.8.missing-frames" = 0.0, "audio.codec-seek.192000.8.missing-frames" = 0.0}
+
+[[targets]]
 id = "pipeline-warmup-cpu"
 owner = "core"
 runner = "cargo-instructions"
@@ -496,6 +943,34 @@ cases = [
 quiet = true
 
 [[targets]]
+id = "mobile-ios-notifications"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio"
+example = "mobile-audio"
+project = "crates/acacia-audio/Cargo.toml"
+prepare = true
+quiet = true
+metric = "nanoseconds"
+capabilities = ["ios-simulator"]
+cases = ["audio.ios.notification-wake"]
+limits = {"audio.ios.notification-wake" = 1000000000.0}
+
+[[targets]]
+id = "mobile-android-close"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio"
+example = "mobile-audio"
+project = "crates/acacia-audio/Cargo.toml"
+prepare = true
+quiet = true
+metric = "nanoseconds"
+capabilities = ["android-emulator"]
+cases = ["audio.android.input-close"]
+limits = {"audio.android.input-close" = 1000000000.0}
+
+[[targets]]
 id = "managed-network-close"
 owner = "network"
 runner = "dotnet-example"
@@ -505,6 +980,79 @@ quiet = true
 cases = ["network.managed-websocket.browser-stop", "network.managed-websocket.disconnect"]
 limits = {"network.managed-websocket.browser-stop" = 200000000.0, "network.managed-websocket.disconnect" = 1500000000.0}
 minimums = {"network.managed-websocket.disconnect" = 125000000.0}
+
+[[targets]]
+id = "video-clip-allocations"
+owner = "video"
+runner = "cargo-example"
+package = "acacia-video"
+example = "clip-allocations"
+project = "crates/acacia-video/Cargo.toml"
+features = ["counter-benchmarks"]
+metric = "bytes"
+cases = ["video.clip.long-header", "video.clip.residency"]
+limits = {"video.clip.long-header" = 2097152.0}
+bounds = [
+    { "case" = "video.clip.long-header.short-bytes", "metric" = "bytes" },
+    { "case" = "video.clip.long-header.growth", "metric" = "bytes", "maximum" = 262144.0 },
+    { "case" = "video.clip.residency.baseline", "metric" = "bytes" },
+    { "case" = "video.clip.residency.payload-growth", "metric" = "bytes" },
+    { "case" = "video.clip.residency.allocation-growth", "metric" = "bytes" },
+    { "case" = "video.clip.residency.copy-overhead", "metric" = "bytes", "maximum" = 262144.0 },
+    { "case" = "video.clip.residency.ownership-shortfall", "metric" = "bytes", "maximum" = 0.0 },
+    { "case" = "video.clip.residency.clones", "metric" = "bytes", "maximum" = 4095.0 },
+]
+
+[[targets]]
+id = "audio-midi-output-soak"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio"
+example = "midi-output-soak"
+project = "crates/acacia-audio/Cargo.toml"
+capabilities = ["audio-output-device"]
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio.midi-output.observation-span",
+    "audio.midi-output.position-duration",
+    "audio.midi-output.underrun-frames",
+    "audio.midi-output.starvations",
+]
+case_metrics = {"audio.midi-output.underrun-frames" = "count", "audio.midi-output.starvations" = "count"}
+minimums = {"audio.midi-output.observation-span" = 6000000000.0, "audio.midi-output.position-duration" = 5000000000.0}
+limits = {"audio.midi-output.underrun-frames" = 0.0, "audio.midi-output.starvations" = 0.0}
+
+[[targets]]
+id = "audio-editor-media-close"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-editor"
+example = "media_close"
+project = "crates/acacia-audio-editor/Cargo.toml"
+features = ["benchmarks"]
+prepare = true
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio-editor.media.midi-long-release-close",
+    "audio-editor.media.midi-worker-drop",
+    "audio-editor.media.input-worker-drop",
+]
+limits = {"audio-editor.media.midi-long-release-close" = 10000000000.0, "audio-editor.media.midi-worker-drop" = 2000000000.0, "audio-editor.media.input-worker-drop" = 2000000000.0}
+
+[[targets]]
+id = "video-decoder-shutdown"
+owner = "video"
+runner = "cargo-example"
+package = "acacia-video"
+example = "decoder-shutdown"
+project = "crates/acacia-video/Cargo.toml"
+features = ["benchmarks"]
+quiet = true
+metric = "nanoseconds"
+cases = ["video.shutdown.interruptible", "video.shutdown.detached", "video.shutdown.failure-races"]
+limits = {"video.shutdown.interruptible" = 25000000.0, "video.shutdown.detached" = 25000000.0, "video.shutdown.failure-races" = 1000000000.0}
 
 [[targets]]
 id = "shader-metal-shared-budget"
@@ -517,6 +1065,184 @@ quiet = true
 metric = "nanoseconds"
 cases = ["shader.metal.shared-budget-cleanup"]
 limits = {"shader.metal.shared-budget-cleanup" = 2000000000.0}
+
+[[targets]]
+id = "browser-incomplete-header-close"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-test-runner"
+filter = "shutdown_interrupts_an_incomplete_http_request"
+quiet = true
+metric = "nanoseconds"
+cases = ["browser.incomplete-header-close"]
+limits = {"browser.incomplete-header-close" = 500000000}
+
+[[targets]]
+id = "browser-incomplete-body-close"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-test-runner"
+filter = "shutdown_interrupts_an_incomplete_http_body"
+quiet = true
+metric = "nanoseconds"
+cases = ["browser.incomplete-body-close"]
+limits = {"browser.incomplete-body-close" = 500000000}
+
+[[targets]]
+id = "device-lease-cancellation"
+owner = "build"
+runner = "cargo-test"
+package = "acacia-test-runner"
+filter = "device_lease_bounds_cross_process_contention_and_releases_after_cleanup"
+quiet = true
+metric = "nanoseconds"
+cases = ["device.lease-cancellation"]
+limits = {"device.lease-cancellation" = 1000000000}
+
+[[targets]]
+id = "audio-pulseaudio-creation"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "stalled_creation_releases_callbacks_without_disrupting_existing_streams"
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio.pulseaudio.stalled-output-creation-1",
+    "audio.pulseaudio.stalled-input-creation-1",
+    "audio.pulseaudio.stalled-output-creation-2",
+    "audio.pulseaudio.stalled-input-creation-2",
+    "audio.pulseaudio.stalled-output-creation-3",
+    "audio.pulseaudio.stalled-input-creation-3",
+]
+limits = {"audio.pulseaudio.stalled-output-creation-1" = 500000000, "audio.pulseaudio.stalled-input-creation-1" = 500000000, "audio.pulseaudio.stalled-output-creation-2" = 500000000, "audio.pulseaudio.stalled-input-creation-2" = 500000000, "audio.pulseaudio.stalled-output-creation-3" = 500000000, "audio.pulseaudio.stalled-input-creation-3" = 500000000}
+test = "pulseaudio_runtime"
+features = ["pulseaudio"]
+fixtures = ["pulseaudio"]
+capabilities = ["linux", "pulseaudio-fixture"]
+
+[[targets]]
+id = "audio-pulseaudio-queries"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "stalled_queries_and_stream_controls_have_deadlines"
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio.pulseaudio.stalled-devices",
+    "audio.pulseaudio.stalled-default-input",
+    "audio.pulseaudio.stalled-default-output",
+    "audio.pulseaudio.stalled-input-play",
+    "audio.pulseaudio.stalled-input-pause",
+    "audio.pulseaudio.stalled-output-play",
+    "audio.pulseaudio.stalled-output-pause",
+]
+limits = {"audio.pulseaudio.stalled-devices" = 3000000000, "audio.pulseaudio.stalled-default-input" = 3000000000, "audio.pulseaudio.stalled-default-output" = 3000000000, "audio.pulseaudio.stalled-input-play" = 3000000000, "audio.pulseaudio.stalled-input-pause" = 3000000000, "audio.pulseaudio.stalled-output-play" = 3000000000, "audio.pulseaudio.stalled-output-pause" = 3000000000}
+test = "pulseaudio_runtime"
+features = ["pulseaudio"]
+fixtures = ["pulseaudio"]
+capabilities = ["linux", "pulseaudio-fixture"]
+
+[[targets]]
+id = "audio-pulseaudio-input-start"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "input_start_completes_before_the_first_capture_packet"
+quiet = true
+metric = "nanoseconds"
+cases = ["audio.pulseaudio.input-start"]
+limits = {"audio.pulseaudio.input-start" = 1000000000}
+test = "pulseaudio_runtime"
+features = ["pulseaudio"]
+fixtures = ["pulseaudio"]
+capabilities = ["linux", "pulseaudio-fixture"]
+
+[[targets]]
+id = "audio-pulseaudio-close"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "closing_streams_releases_workers_and_callbacks_while_server_is_stalled"
+quiet = true
+metric = "nanoseconds"
+cases = ["audio.pulseaudio.stalled-close"]
+limits = {"audio.pulseaudio.stalled-close" = 1000000000}
+test = "pulseaudio_runtime"
+features = ["pulseaudio"]
+fixtures = ["pulseaudio"]
+capabilities = ["linux", "pulseaudio-fixture"]
+
+[[targets]]
+id = "audio-pulseaudio-facade-creation"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "acacia_stream_creation_has_a_deadline_after_successful_discovery"
+quiet = true
+metric = "nanoseconds"
+cases = ["audio.pulseaudio.facade-output-creation", "audio.pulseaudio.facade-input-creation"]
+limits = {"audio.pulseaudio.facade-output-creation" = 6000000000, "audio.pulseaudio.facade-input-creation" = 6000000000}
+test = "pulseaudio_runtime"
+features = ["pulseaudio"]
+fixtures = ["pulseaudio"]
+capabilities = ["linux", "pulseaudio-fixture"]
+
+[[targets]]
+id = "audio-pulseaudio-authentication"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "stalled_authentication_times_out_without_retaining_workers"
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio.pulseaudio.authentication-1",
+    "audio.pulseaudio.authentication-2",
+    "audio.pulseaudio.authentication-3",
+]
+limits = {"audio.pulseaudio.authentication-1" = 4000000000, "audio.pulseaudio.authentication-2" = 4000000000, "audio.pulseaudio.authentication-3" = 4000000000}
+test = "pulseaudio_driver"
+features = ["pulseaudio"]
+fixtures = ["pulseaudio"]
+capabilities = ["linux", "pulseaudio-fixture"]
+
+[[targets]]
+id = "audio-pipewire-authentication"
+owner = "audio"
+runner = "cargo-test"
+package = "acacia-audio"
+filter = "discovery_follows_server_start_crash_restart_and_named_socket"
+quiet = true
+metric = "nanoseconds"
+cases = ["audio.pipewire.authentication"]
+limits = {"audio.pipewire.authentication" = 5000000000}
+test = "pipewire_driver"
+features = ["pipewire"]
+fixtures = ["pipewire"]
+capabilities = ["linux", "pipewire-fixture"]
+
+[[targets]]
+id = "audio-custom-effect-meter"
+owner = "audio"
+runner = "cargo-example"
+package = "acacia-audio-device"
+example = "custom_effect_meter"
+project = "crates/acacia-audio-device/Cargo.toml"
+features = ["benchmarks", "test-support"]
+quiet = true
+metric = "nanoseconds"
+cases = [
+    "audio.custom-effect.effect-average",
+    "audio.custom-effect.effect-maximum",
+    "audio.custom-effect.bypassed-average",
+    "audio.custom-effect.bypass-shortfall",
+    "audio.custom-effect.bypass-peak-change",
+    "audio.custom-effect.graph-reset-peak",
+]
+minimums = {"audio.custom-effect.effect-average" = 2000000, "audio.custom-effect.effect-maximum" = 2000000, "audio.custom-effect.graph-reset-peak" = 2000000}
+limits = {"audio.custom-effect.bypass-shortfall" = 0, "audio.custom-effect.bypass-peak-change" = 0}
 
 
 [[sets]]
@@ -551,13 +1277,28 @@ targets = ["terrain-hot-paths"]
 
 [[sets]]
 id = "build"
-expected_count = 4
-targets = ["bundle-size"]
+expected_count = 7
+targets = ["bundle-size", "browser-incomplete-header-close", "browser-incomplete-body-close", "device-lease-cancellation"]
 
 [[sets]]
 id = "loader"
 expected_count = 2
 targets = ["loader-eviction", "loader-allocations"]
+
+[[sets]]
+id = "audio"
+expected_count = 154
+targets = ["audio-pitch-shift", "audio-multiband", "audio-resampling", "audio-multiband-transitions", "audio-constant-q", "audio-playback-rate", "audio-source-graph", "audio-time-stretch", "audio-midi-sampler", "audio-timing-meter", "audio-realtime", "audio-device-deadlines", "audio-editor-profiler", "audio-editor-analysis", "audio-editor-live", "audio-editor-grain", "audio-codec-seek", "mobile-ios-notifications", "mobile-android-close", "audio-midi-output-soak", "audio-editor-media-close", "audio-pulseaudio-creation", "audio-pulseaudio-queries", "audio-pulseaudio-input-start", "audio-pulseaudio-close", "audio-pulseaudio-facade-creation", "audio-pulseaudio-authentication", "audio-pipewire-authentication", "audio-custom-effect-meter"]
+
+[[sets]]
+id = "video"
+expected_count = 25
+targets = ["video-release-workload", "video-audio-sync-device", "video-packaged-player", "video-resource-soak", "video-clip-allocations", "video-decoder-shutdown"]
+
+[[sets]]
+id = "web"
+expected_count = 4
+targets = ["web-audio-output", "web-audio-input"]
 
 [[sets]]
 id = "ci-infrastructure"
@@ -566,5 +1307,5 @@ targets = ["ci-backends"]
 
 [[sets]]
 id = "all"
-expected_count = 175
-sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build", "loader", "ci-infrastructure"]
+expected_count = 361
+sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build", "loader", "audio", "video", "web", "ci-infrastructure"]

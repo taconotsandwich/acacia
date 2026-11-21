@@ -20,7 +20,12 @@ use super::worker::Worker;
 use crate::document::{DocumentDeck, create_asset, host};
 use crate::preview::{follow_play, preview_output};
 
+#[cfg(any(test, feature = "benchmarks"))]
+#[doc(hidden)]
+pub mod close_workload;
 mod document;
+#[cfg(any(test, feature = "benchmarks"))]
+mod fixture;
 mod panel;
 mod rig;
 

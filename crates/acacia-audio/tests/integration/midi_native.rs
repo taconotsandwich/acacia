@@ -114,14 +114,19 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         .unwrap()
         .create_virtual(&source_name)
         .unwrap();
-    let (tx, rx) = crossbeam_channel::bounded::<Vec<u8>>(8);
+    let mut world = app();
+    let clock = world.world.resource::<AudioClock>().0.clone();
+    clock.advance(500);
+    clock.set_paused(true);
+    let received_clock = clock.clone();
+    let (tx, rx) = crossbeam_channel::bounded(8);
     let mut midi = midir::MidiInput::new(&sink_name).unwrap();
     midi.ignore(midir::Ignore::None);
     let sink = midi
         .create_virtual(
             &sink_name,
-            |_, bytes, tx| {
-                let _ = tx.try_send(bytes.to_vec());
+            move |_, bytes, tx: &mut crossbeam_channel::Sender<(Vec<u8>, u64)>| {
+                let _ = tx.try_send((bytes.to_vec(), received_clock.current_samples()));
             },
             tx,
         )
@@ -143,10 +148,6 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         .unwrap();
     let source_id = port_text(snapshot, index, 0);
     let frozen_name = port_text(snapshot, index, 1);
-    let mut world = app();
-    let clock = world.world.resource::<AudioClock>().0.clone();
-    clock.advance(500);
-    clock.set_paused(true);
     let output = enter_world(&mut world.world, |_| {
         let (code, input) = kept(0, |out| {
             // SAFETY: `source_id` is a live string of the length passed with
@@ -186,10 +187,14 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         assert_eq!(acacia_audio_midi_output_cancel(output, cancelled), 1);
         clock.advance(1);
         assert_eq!(clock.current_samples(), 500);
-        assert!(rx.recv_timeout(Duration::from_millis(30)).is_err());
+        let paused = output_status(output);
+        assert_eq!((paused.queue.pending, paused.sent), (1, 0));
         clock.set_paused(false);
         clock.advance(1);
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), bytes);
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
+            (bytes.to_vec(), 501)
+        );
         until(|| output_status(output).sent == 1);
         assert_eq!(acacia_audio_midi_device_close(input), StatusCode::Ok);
         assert_eq!(read_input(input, &mut bytes, &mut info), 3);
@@ -199,7 +204,10 @@ fn native_midi_ffi_loopback_and_world_ownership() {
         assert_eq!(acacia_audio_midi_device_release(input), StatusCode::Ok);
         let sysex = [0xf0, 0x7d, 1, 2, 0xf7];
         send(output, &sysex);
-        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), sysex);
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
+            (sysex.to_vec(), 501)
+        );
         until(|| output_status(output).sent == 2);
         schedule(output, 5000, &[0xf8]);
         assert_eq!(acacia_audio_midi_output_clear(output), 1);
@@ -218,7 +226,6 @@ fn native_midi_ffi_loopback_and_world_ownership() {
     .expect("no world is bound");
     drop(world);
     clock.advance(5000);
-    assert!(rx.recv_timeout(Duration::from_millis(30)).is_err());
     source.close();
     until(|| {
         !MidiDevices::inputs()
@@ -228,5 +235,10 @@ fn native_midi_ffi_loopback_and_world_ownership() {
     });
     assert_eq!(port_text(snapshot, index, 1), frozen_name);
     assert_eq!(acacia_audio_midi_release(snapshot), StatusCode::Ok);
+    // Joining the sink callback after the output worker closed is the final delivery barrier.
     sink.close();
+    assert!(
+        rx.try_iter().next().is_none(),
+        "closed output delivered queued MIDI"
+    );
 }

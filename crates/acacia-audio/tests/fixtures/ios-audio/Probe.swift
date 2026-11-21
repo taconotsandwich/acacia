@@ -141,10 +141,15 @@ func checkVoiceProcessing(_ probe: UnsafeMutableRawPointer, gainAvailable: Bool)
     _ = audio_probe_secondary(probe, 0)
 }
 
-func checks() throws {
+func activeSession() throws -> AVAudioSession {
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
     try session.setActive(true)
+    return session
+}
+
+func checks() throws {
+    let session = try activeSession()
     let reference = checkReferenceVoiceProcessing()
     let voiceAvailable = reference.voice
     try require(audio_probe_device_notifications() == 0, "device notification ownership failed")
@@ -323,8 +328,14 @@ func checkReferenceVoiceProcessing() -> (voice: Bool, gain: Bool) {
                 let code: Int32
                 do {
                     try require(granted, "microphone permission denied")
-                    try checks()
-                    print("PASS iOS lifecycle and processing checks (see any platform skips above)")
+                    if CommandLine.arguments.contains("--acacia-bench") {
+                        _ = try activeSession()
+                        try require(audio_bench_device_notifications() == 0, "notification benchmark failed")
+                        print("PASS iOS notification benchmark")
+                    } else {
+                        try checks()
+                        print("PASS iOS lifecycle and processing checks (see any platform skips above)")
+                    }
                     code = 0
                 }
                 catch { print("FAIL \(error)"); code = 1 }

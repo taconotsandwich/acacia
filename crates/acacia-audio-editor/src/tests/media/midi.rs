@@ -6,23 +6,20 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 
-use acacia_audio::{AudioMixer, AudioPcmOptions, MidiEnvelope, MidiInstrument, MidiSampleLoop};
+use acacia_audio::{AudioMixer, AudioPcmOptions, MidiInstrument, MidiSampleLoop};
 use tempfile::TempDir;
 
-use super::document::{MidiSamplerDocument, new_instrument, parse_channels, sampler_template};
-use super::rig::{MidiCommand, MidiLoad, MidiRig, RenderPlan, render_offline, spawn_sampler};
+use super::document::parse_channels;
+use super::fixture::{FRAMES, RATE, held, load, wav};
+use super::rig::{MidiCommand, MidiLoad, MidiRig, RenderPlan, render_offline};
 use super::{MidiStatus, lines};
-use crate::document::parse_document;
 use crate::media::worker::Rig;
 use crate::preview::PreviewOutput;
 
 #[path = "midi/authoring.rs"]
 mod authoring;
 
-const RATE: u32 = 48_000;
-const FRAMES: u32 = 4_800;
 const BLOCK: usize = 480;
 const NOTE_ON: u8 = 0x90;
 const NOTE_OFF: u8 = 0x80;
@@ -38,29 +35,6 @@ name = "Music"
 name = "SFX"
 "#;
 
-/// A mono 16-bit file at one steady level.
-fn wav(level: f32) -> Vec<u8> {
-    let data = FRAMES * 2;
-    let mut bytes = Vec::with_capacity(44 + data as usize);
-    bytes.extend_from_slice(b"RIFF");
-    bytes.extend_from_slice(&(36 + data).to_le_bytes());
-    bytes.extend_from_slice(b"WAVEfmt ");
-    bytes.extend_from_slice(&16_u32.to_le_bytes());
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
-    bytes.extend_from_slice(&1_u16.to_le_bytes());
-    bytes.extend_from_slice(&RATE.to_le_bytes());
-    bytes.extend_from_slice(&(RATE * 2).to_le_bytes());
-    bytes.extend_from_slice(&2_u16.to_le_bytes());
-    bytes.extend_from_slice(&16_u16.to_le_bytes());
-    bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&data.to_le_bytes());
-    let sample = (level * 32_767.0) as i16;
-    for _ in 0..FRAMES {
-        bytes.extend_from_slice(&sample.to_le_bytes());
-    }
-    bytes
-}
-
 /// A format-zero file of one track: the note on at the start, off at `ticks`.
 fn midi_file(key: u8, ticks: u8) -> Vec<u8> {
     let track = [
@@ -70,18 +44,6 @@ fn midi_file(key: u8, ticks: u8) -> Vec<u8> {
     bytes.extend_from_slice(&(track.len() as u32).to_be_bytes());
     bytes.extend_from_slice(&track);
     bytes
-}
-
-/// The instrument for `program` on sample `sample`, held for as long as a note.
-fn held(program: u8, sample: u32) -> MidiInstrument {
-    let mut instrument = new_instrument(program);
-    let region = &mut instrument.regions[0];
-    region.sample = sample;
-    region.sample_options.loop_region = Some(MidiSampleLoop {
-        start_frame: 0,
-        length_frames: u64::from(FRAMES),
-    });
-    instrument
 }
 
 struct Bench {
@@ -113,20 +75,7 @@ impl Bench {
             .enumerate()
             .map(|(index, level)| self.write(&format!("sample-{index}.wav"), &wav(*level)))
             .collect::<Vec<_>>();
-        let document: MidiSamplerDocument = parse_document(&sampler_template("Test")).unwrap();
-        MidiLoad {
-            document: MidiSamplerDocument {
-                samples: samples
-                    .iter()
-                    .map(|file| file.display().to_string())
-                    .collect(),
-                instruments,
-                ..document
-            },
-            samples,
-            midi_file: None,
-            mixer: String::new(),
-        }
+        load(samples, instruments)
     }
 
     fn load(&mut self, load: &MidiLoad) {
@@ -398,29 +347,9 @@ fn closing_lets_go_of_held_notes_even_with_the_pedal_down() {
 
 #[test]
 fn a_long_release_cannot_hold_up_closing() {
-    let mut bench = Bench::new();
-    let mut instrument = held(0, 0);
-    // The longest release a document can hold. Closing has a moment for it and
-    // then cuts it, so the note still sounding when the close returns is what
-    // proves it did not wait. This rig renders faster than real time, so time
-    // alone cannot tell: the bound only catches a close that stalls.
-    instrument.articulation.amplitude = MidiEnvelope {
-        release_seconds: 600.0,
-        ..MidiEnvelope::default()
-    };
-    let load = bench.document(&[0.5], vec![instrument]);
-    bench.load(&load);
-    bench.send(&[NOTE_ON, 60, 127]);
-    let monitor = bench.rig.monitor();
-    let started = Instant::now();
-    bench.rig.handle(MidiCommand::Close);
-    let closing = started.elapsed();
-    assert!(
-        closing < Duration::from_secs(10),
-        "Closing took {closing:?}"
-    );
-    assert_eq!(monitor.read().active_notes, 1);
-    assert!(bench.rig.status().audition.is_none());
+    let fixture = TempDir::new().unwrap();
+    super::close_workload::prepare(fixture.path()).unwrap();
+    super::close_workload::long_release(fixture.path(), false);
 }
 
 #[test]
@@ -477,28 +406,9 @@ fn messages_before_a_load_say_so() {
 
 #[test]
 fn the_worker_plays_at_the_pace_of_a_device_and_releases_when_dropped() {
-    let bench = Bench::new();
-    let load = bench.document(&[0.5], vec![held(0, 0)]);
-    let worker = spawn_sampler(Arc::new(AtomicBool::new(false))).unwrap();
-    worker.send(MidiCommand::Load {
-        load: Box::new(load),
-        output: PreviewOutput::Manual,
-    });
-    worker.send(MidiCommand::Send(vec![NOTE_ON, 60, 100]));
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let sounding = |status: &MidiStatus| {
-        status
-            .audition
-            .as_ref()
-            .is_some_and(|audition| audition.sampler.active_notes == 1)
-    };
-    while !sounding(&worker.status()) {
-        assert!(Instant::now() < deadline, "{:?}", worker.status());
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let stopping = Instant::now();
-    drop(worker);
-    assert!(stopping.elapsed() < Duration::from_secs(2));
+    let fixture = TempDir::new().unwrap();
+    super::close_workload::prepare(fixture.path()).unwrap();
+    super::close_workload::sampler_worker(fixture.path(), false);
 }
 
 #[test]

@@ -9,6 +9,11 @@ mod link;
 mod socket;
 pub mod views;
 
+#[cfg(any(test, feature = "benchmarks"))]
+#[doc(hidden)]
+#[path = "../workloads/mod.rs"]
+pub mod workloads;
+
 pub use client::{
     LiveClient, LiveCommandId, LiveCommandState, LiveObservation, LiveOptions, LiveStatus,
     MIN_INSPECT_EVERY,

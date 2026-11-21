@@ -5,15 +5,12 @@ use std::time::{Duration, Instant};
 
 use acacia_audio::{
     AudioBankId, AudioBankInfo, AudioEventId, AudioEventInspection, AudioEventsInspection,
-    AudioInspection, AudioLiveCommand, AudioLiveContext, AudioLiveRequest, AudioLiveResponse,
-    AudioLiveSession, BusId, CpuCost, DspEffectConfig, EventState, VoiceId,
+    AudioInspection, BusId, CpuCost, DspEffectConfig, EventState, VoiceId,
 };
 
 use super::*;
 use crate::live::LiveStatus;
 use crate::live::views::testing::{Game, Scripted, inspection, observation};
-
-const TOKEN: &str = "12345678901234567890123456789012";
 
 fn live() -> Option<LiveStatus> {
     Some(LiveStatus::Connected { runtime: 1 })
@@ -409,85 +406,7 @@ fn the_costliest_voices_come_first() {
     );
 }
 
-/// What a look costs with the game at its most: every physical voice in play.
 #[test]
-fn watching_the_most_a_game_can_run_costs_little() {
-    const VOICES: usize = 256;
-    const LOOKS: u32 = 50;
-    let mut game = Game::start();
-    for voice in 0..VOICES {
-        game.tone(200.0 + voice as f32, 0.001);
-    }
-    game.frame();
-    let request = serde_json::to_vec(&AudioLiveRequest {
-        id: 1,
-        token: TOKEN.into(),
-        command: AudioLiveCommand::Inspect,
-    })
-    .unwrap();
-    let mut session = AudioLiveSession::new(TOKEN.into()).unwrap();
-
-    let timing = Instant::now();
-    let mut answer = Vec::new();
-    for _ in 0..LOOKS {
-        let mut context = AudioLiveContext {
-            audio: &mut game.state,
-            mixer: &mut game.mixer,
-            events: None,
-            beat: None,
-            input: None,
-            processors: None,
-            capture: None,
-        };
-        answer = session.process(&request, &mut context).unwrap();
-    }
-    let in_game = timing.elapsed() / LOOKS;
-
-    let timing = Instant::now();
-    let mut response: Option<AudioLiveResponse> = None;
-    for _ in 0..LOOKS {
-        response = Some(serde_json::from_slice(&answer).unwrap());
-    }
-    let in_client = timing.elapsed() / LOOKS;
-    let response = response.unwrap();
-    let acacia_audio::AudioLiveOutcome::Snapshot { snapshot } = response.outcome else {
-        panic!("{:?}", response.outcome);
-    };
-    assert_eq!(snapshot.voices.len(), VOICES);
-
-    let (view, _, now) = watching(*snapshot);
-    let timing = Instant::now();
-    let mut written = 0;
-    for _ in 0..LOOKS {
-        let text = std::hint::black_box(view.text(now));
-        written = [
-            &text.status,
-            &text.summary,
-            &text.render,
-            &text.trouble,
-            &text.memory,
-            &text.followed,
-            &text.voices,
-            &text.events,
-            &text.buses,
-            &text.effects,
-            &text.banks,
-        ]
-        .iter()
-        .map(|part| part.len())
-        .sum();
-    }
-    let in_editor = timing.elapsed() / LOOKS;
-
-    println!(
-        "A look at {VOICES} voices: {in_game:?} in the game, {} bytes, {in_client:?} to read, {in_editor:?} to draw {written} bytes",
-        answer.len()
-    );
-    // Against one look per 100 ms and one draw per 100 ms: coarse bounds, for a
-    // loaded machine.
-    assert!(in_game < Duration::from_millis(20), "{in_game:?}");
-    assert!(in_client < Duration::from_millis(50), "{in_client:?}");
-    assert!(in_editor < Duration::from_millis(10), "{in_editor:?}");
-    assert!(answer.len() < 16 * 1024 * 1024, "{}", answer.len());
-    assert!(written < 32 * 1024, "{written}");
+fn watching_every_physical_voice_preserves_the_inspection_and_rows() {
+    crate::workloads::live_profiler::check();
 }

@@ -45,7 +45,7 @@ class Server:
         return f'unix:{self.runtime/self.name}'
 
     def command(self, *arguments):
-        return subprocess.run(['pactl', *arguments],
+        return subprocess.run([os.environ.get('ACACIA_AUDIO_PACTL', 'pactl'), *arguments],
                               env=dict(os.environ, PULSE_SERVER=self.address()),
                               capture_output=True, text=True, timeout=5)
 
@@ -231,11 +231,12 @@ def main():
     parser.add_argument('--binary', required=True)
     parser.add_argument('--filter', default='')
     parser.add_argument('--expect-failure', action='store_true')
+    parser.add_argument('--exact', action='store_true')
     arguments = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='acacia-pulseaudio-') as temporary:
         directory = Path(temporary)
         server = Server(arguments.sysroot, directory)
-        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure)
+        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure, exact=arguments.exact)
 
 
 if __name__ == '__main__':

@@ -22,39 +22,55 @@ pub struct CpuCost {
     pub measurements: u64,
 }
 
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
+
 /// Measures one section of the render thread.
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-pub struct Stopwatch(Instant);
+pub struct Stopwatch(ClockInstant);
 
-#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+enum ClockInstant {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    Native(Instant),
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    Browser(f64),
+    #[cfg(any(test, feature = "test-support"))]
+    Controlled(Duration),
+}
+
 impl Stopwatch {
     pub fn start() -> Self {
-        Self(Instant::now())
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(now) = testing::now() {
+            return Self(ClockInstant::Controlled(now));
+        }
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+        {
+            Self(ClockInstant::Native(Instant::now()))
+        }
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+        {
+            Self(ClockInstant::Browser(now_millis()))
+        }
     }
 
     pub fn elapsed(&self) -> Duration {
-        self.0.elapsed()
+        match self.0 {
+            #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+            ClockInstant::Native(started) => started.elapsed(),
+            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+            ClockInstant::Browser(started) => {
+                Duration::try_from_secs_f64((now_millis() - started) / 1_000.0).unwrap_or_default()
+            }
+            #[cfg(any(test, feature = "test-support"))]
+            ClockInstant::Controlled(started) => testing::now()
+                .expect("the controlled stopwatch must finish inside its clock scope")
+                .saturating_sub(started),
+        }
     }
 }
 
-/// Browsers have no `Instant`: the web build reads `performance.now()` in
-/// milliseconds, or the coarser `Date.now()` in a worklet scope without it,
-/// as the AudioWorkletGlobalScope of the pinned Chrome for Testing 157 is,
-/// so its costs there have at best the resolution the browser grants.
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-pub struct Stopwatch(f64);
-
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-impl Stopwatch {
-    pub fn start() -> Self {
-        Self(now_millis())
-    }
-
-    pub fn elapsed(&self) -> Duration {
-        Duration::try_from_secs_f64((now_millis() - self.0) / 1_000.0).unwrap_or_default()
-    }
-}
-
+/// Browsers read performance.now(), or Date.now() in a worklet scope that
+/// does not provide the higher resolution clock.
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 #[wasm_bindgen::prelude::wasm_bindgen(
     inline_js = "export function now_millis() { return globalThis.performance?.now() ?? Date.now(); }"

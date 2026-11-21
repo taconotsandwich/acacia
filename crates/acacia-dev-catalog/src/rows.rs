@@ -209,14 +209,6 @@ impl Row {
         }
     }
 
-    /// An exclusive step runs with no other step beside it.
-    pub fn exclusive(&self) -> bool {
-        match &self.kind {
-            RowKind::Libtest(libtest) => libtest.capability.exclusive(),
-            RowKind::FeatureCheck => false,
-        }
-    }
-
     /// The step runner's runner kind; a row without tests has none, so the
     /// zero-test guard does not judge it.
     pub fn runner_kind(&self) -> Option<&'static str> {
@@ -250,7 +242,6 @@ struct RowLine<'a> {
     resource: Vec<&'static str>,
     kind: Option<&'a str>,
     optional: bool,
-    exclusive: bool,
     after: &'a [&'static str],
 }
 
@@ -293,7 +284,6 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
         kind: row.runner_kind(),
         // Only target-device steps are optional, and no generated row needs one.
         optional: false,
-        exclusive: row.exclusive(),
         after: row.waits,
     };
     serde_json::to_string(&line).map_err(|error| format!("serialize step `{}`: {error}", row.id))

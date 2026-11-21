@@ -1,6 +1,5 @@
 using Acacia.Engine;
 using Acacia.Testing;
-using System.Diagnostics;
 using System.Numerics;
 
 internal static class ManagedProcessors
@@ -294,20 +293,11 @@ internal static class ManagedProcessors
         }) { IsBackground = true, Name = "Acacia audio acceptance GC pressure" };
         pressure.Start();
         ready.Wait();
-        double maxMicros = 0;
-        double totalMicros = 0;
-        int deadlineMisses = 0;
         const int blocks = 1024;
-        const double budgetMicros = 512.0 / 48_000 * 1_000_000;
         try {
             start.Set();
             for (int block = 0; block < blocks; block++) {
-                long before = Stopwatch.GetTimestamp();
                 Render(samples);
-                double micros = Stopwatch.GetElapsedTime(before).TotalMicroseconds;
-                maxMicros = Math.Max(maxMicros, micros);
-                totalMicros += micros;
-                if (micros > budgetMicros) deadlineMisses++;
                 Signal(samples, 0.375f, -0.75f);
             }
         }
@@ -320,8 +310,6 @@ internal static class ManagedProcessors
             ["blocks"] = blocks, ["frames_per_block"] = 512,
             ["allocated_bytes"] = allocated, ["forced_collections"] = collections,
             ["allocation_limit_bytes"] = 16 * 1024 * 1024,
-            ["render_avg_micros"] = totalMicros / blocks, ["render_max_micros"] = maxMicros,
-            ["budget_micros"] = budgetMicros, ["deadline_misses"] = deadlineMisses,
             ["mode"] = "manual", ["realtime_guarantee"] = false,
         });
     }

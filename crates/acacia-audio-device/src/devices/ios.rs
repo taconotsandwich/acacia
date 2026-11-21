@@ -1,4 +1,6 @@
 use std::sync::Arc;
+#[cfg(feature = "test-support")]
+use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::Thread;
 
@@ -17,6 +19,8 @@ test_access! {
 pub(super) struct Notifications {
     tokens: Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
     active: Arc<AtomicBool>,
+    #[cfg(feature = "test-support")]
+    delivered: Arc<AtomicU64>,
 }
 }
 
@@ -26,6 +30,8 @@ impl Notifications {
             let mut owner = Self {
                 tokens: Vec::with_capacity(3),
                 active: Arc::new(AtomicBool::new(true)),
+                #[cfg(feature = "test-support")]
+                delivered: Arc::new(AtomicU64::new(0)),
             };
             // SAFETY: the framework owns the shared session for the process lifetime.
             let audio = unsafe { AVAudioSession::sharedInstance() };
@@ -41,8 +47,12 @@ impl Notifications {
                 let name = name.ok_or("iOS device notification unavailable")?;
                 let active = owner.active.clone();
                 let thread = thread.clone();
+                #[cfg(feature = "test-support")]
+                let delivered = owner.delivered.clone();
                 let callback = RcBlock::new(move |_| {
                     if active.load(Ordering::Acquire) {
+                        #[cfg(feature = "test-support")]
+                        delivered.fetch_add(1, Ordering::Release);
                         thread.unpark();
                     }
                 });
@@ -59,6 +69,14 @@ impl Notifications {
             }
             Ok(owner)
         }
+    }
+}
+
+#[cfg(feature = "test-support")]
+impl Notifications {
+    /// A retained count for checking synchronous delivery through retirement.
+    pub fn delivered(&self) -> Arc<AtomicU64> {
+        self.delivered.clone()
     }
 }
 

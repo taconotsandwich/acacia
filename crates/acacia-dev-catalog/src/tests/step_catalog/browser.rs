@@ -8,6 +8,7 @@ use super::*;
 /// them by.
 const BROWSER_TEST_MODULES: &[&str] = &[
     "audio_web_output::",
+    "audio_web_input::",
     "managed_web_project::",
     "server_images::server_images",
 ];
@@ -52,11 +53,17 @@ fn every_browser_step_probes_chrome_for_testing() {
 #[test]
 fn a_browser_step_without_the_probe_is_named() {
     let mut audio = catalog_step(
-        "web.audio-output",
+        "web.audio-output-state",
         Some("libtest"),
         &["cargo", "test", "audio_web_output::"],
     );
     audio.probes = vec!["chrome-for-testing".to_owned()];
+    let mut input = catalog_step(
+        "web.audio-input-state",
+        Some("libtest"),
+        &["cargo", "test", "audio_web_input::"],
+    );
+    input.probes = vec!["chrome-for-testing".to_owned()];
     let mut managed = catalog_step(
         "web.project-tests-managed",
         Some("libtest"),
@@ -72,11 +79,17 @@ fn a_browser_step_without_the_probe_is_named() {
     let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
 
     assert_eq!(
-        unprobed(&[audio.clone(), managed, server.clone(), plain.clone()]),
+        unprobed(&[
+            audio.clone(),
+            input.clone(),
+            managed,
+            server.clone(),
+            plain.clone()
+        ]),
         ["web.project-tests-managed"]
     );
     assert_eq!(
-        unprobed(&[audio, server, plain]),
+        unprobed(&[audio, input, server, plain]),
         ["no step runs managed_web_project::"]
     );
 }

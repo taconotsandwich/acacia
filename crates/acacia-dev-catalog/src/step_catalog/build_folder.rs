@@ -143,8 +143,14 @@ const HIDDEN: &[(&str, &[&str])] = &[
         "target/acacia-video/packed-lifecycle-cli",
         &["video.packed-lifecycle"],
     ),
-    ("target/acacia-dev/audio-web-input", &["web.audio-input"]),
-    ("target/acacia-dev/audio-web-output", &["web.audio-output"]),
+    (
+        "target/acacia-dev/audio-web-input-check",
+        &["web.audio-input-state"],
+    ),
+    (
+        "target/acacia-dev/audio-web-output-check",
+        &["web.audio-output-state"],
+    ),
 ];
 
 /// Every producer and consumer of an explicitly owned tree, across all tiers.

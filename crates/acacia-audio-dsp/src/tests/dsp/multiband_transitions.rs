@@ -74,53 +74,6 @@ fn repeating_a_target_does_not_extend_the_gain_transition() {
 }
 
 #[test]
-#[ignore = "measure multiband parameter transition cost on the validation host"]
-fn multiband_transition_cost() {
-    for parameter in [
-        None,
-        Some(MultibandDynamics::LOW_GAIN_DB),
-        Some(MultibandDynamics::LOW_CROSSOVER_HZ),
-    ] {
-        let mut times = [0.0f64; 5];
-        for time in &mut times {
-            let mut effect =
-                MultibandDynamics::new(512, 2, 48_000, &acacia_audio_core::AudioMemory::default())
-                    .unwrap();
-            let input: Vec<_> = (0..512)
-                .flat_map(|frame| {
-                    let sample =
-                        (frame as f32 * std::f32::consts::TAU * 1000.0 / 48_000.0).sin() * 0.1;
-                    [sample, sample]
-                })
-                .collect();
-            let mut buffer = [0.0; 1024];
-            let start = std::time::Instant::now();
-            for block in 0..938 {
-                if let Some(index) = parameter {
-                    let value = if index == MultibandDynamics::LOW_GAIN_DB {
-                        if block % 2 == 0 { -12.0 } else { 0.0 }
-                    } else if block % 2 == 0 {
-                        200.0
-                    } else {
-                        1500.0
-                    };
-                    effect.set_param(index, value.into());
-                }
-                buffer.copy_from_slice(&input);
-                effect.process(std::hint::black_box(&mut buffer), 512, 2, 48_000, None);
-                std::hint::black_box(&buffer);
-            }
-            *time = start.elapsed().as_secs_f64() * 100.0;
-        }
-        times.sort_by(f64::total_cmp);
-        eprintln!(
-            "multiband transition {parameter:?}: median {:.3} ms per second of stereo PCM; samples {times:?}",
-            times[2]
-        );
-    }
-}
-
-#[test]
 fn live_crossovers_and_band_gains_stay_bounded_at_parameter_extremes() {
     for rate in [44_100, 48_000, 192_000] {
         let mut effect =

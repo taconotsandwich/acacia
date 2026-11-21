@@ -4,6 +4,7 @@ import { Browser, number } from "./browser.ts";
 const browser = new Browser(`acacia-input-mode-${process.pid}`, [
   "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
 ]);
+const timed = process.env.ACACIA_AUDIO_INPUT_TIMED === "1";
 const api = "globalThis.audioAcceptance";
 const read = `${api}.read()`;
 
@@ -24,7 +25,8 @@ try {
     assert.equal(paused.inputSuspended, true);
     for (let batch = 0; batch < 3; batch++)
       assert.equal(await browser.evaluate(`${api}.renderManual(4096).length`), 8192);
-    await browser.run(["wait", "150"]);
+    if (timed) await browser.run(["wait", "150"]);
+    else await browser.evaluate(`${api}.tick()`);
     const rendered = await browser.read();
     assert.equal(rendered.captured, paused.captured);
     assert.equal(rendered.clockSamples, number(paused.clockSamples) + 12288);

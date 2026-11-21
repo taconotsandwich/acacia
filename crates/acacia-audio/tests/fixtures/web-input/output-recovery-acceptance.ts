@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { Browser, number, record } from "./browser.ts";
 import { retiredWorkerFailure } from "./output-worker-acceptance.ts";
 
+const timed = process.env.ACACIA_AUDIO_INPUT_TIMED === "1";
 const base = process.argv[2] ?? "http://127.0.0.1:4180";
 const worklet = process.argv.includes("--worklet");
 const browser = new Browser(`acacia-output-recovery-${process.pid}`, [
@@ -19,8 +20,8 @@ async function lose(): Promise<Record<string, unknown>> {
   const lost = await browser.read();
   assert.equal(lost.outputFailed, number(before.outputFailed) + 1);
   assert.equal(lost.outputHasError, true);
-  await browser.run(["wait", "150"]);
-  assert.equal((await browser.read()).clockSamples, lost.clockSamples);
+  if (timed) await browser.run(["wait", "150"]);
+  if (timed) assert.equal((await browser.read()).clockSamples, lost.clockSamples);
   assert.equal((await browser.read()).outputFailed, lost.outputFailed);
   return lost;
 }
@@ -46,12 +47,13 @@ async function holdSelection(): Promise<void> {
     const native = AudioContext.prototype.setSinkId;
     globalThis.releaseSelection = null;
     globalThis.rejectSelection = null;
+    globalThis.selectionSettled = false;
     AudioContext.prototype.setSinkId = function(id) {
       AudioContext.prototype.setSinkId = native;
       return new Promise((resolve, reject) => {
         globalThis.releaseSelection = () => native.call(this, id).then(resolve, reject);
         globalThis.rejectSelection = () => reject(new DOMException('injected recovery sink failure', 'NotFoundError'));
-      });
+      }).finally(() => { globalThis.selectionSettled = true; });
     };
   })()`);
 }
@@ -78,8 +80,8 @@ try {
   const paused = await lose();
   await recover();
   assert.equal((await browser.read()).paused, true);
-  await browser.run(["wait", "150"]);
-  assert.equal((await browser.read()).clockSamples, paused.clockSamples);
+  if (timed) await browser.run(["wait", "150"]);
+  if (timed) assert.equal((await browser.read()).clockSamples, paused.clockSamples);
   await browser.evaluate(`${api}.pauseMixer(false)`);
   await tone();
 
@@ -124,9 +126,9 @@ try {
   await holdSelection();
   await browser.evaluate(`${api}.resumeOutput()`);
   await browser.waitFor("typeof globalThis.releaseSelection === 'function'");
-  await browser.run(["wait", "150"]);
+  if (timed) await browser.run(["wait", "150"]);
   assert.equal((await browser.read()).sessionState, 3);
-  assert.equal((await browser.read()).clockSamples, lost.clockSamples);
+  if (timed) assert.equal((await browser.read()).clockSamples, lost.clockSamples);
   assert.equal((await browser.read()).outputId, null);
   assert.equal((await browser.read()).outputChanged, lost.outputChanged);
   await browser.evaluate("globalThis.releaseSelection()");
@@ -144,7 +146,9 @@ try {
   assert.equal((await browser.read()).outputId, selected.id);
   const recovered = await browser.read();
   await browser.evaluate("globalThis.rejectSelection()");
-  await browser.run(["wait", "150"]);
+  await browser.waitFor("globalThis.selectionSettled");
+  await browser.evaluate(`${api}.tick()`);
+  if (timed) await browser.run(["wait", "150"]);
   assert.equal((await browser.read()).outputFailed, recovered.outputFailed);
   assert.equal((await browser.read()).outputError, null);
   assert.equal((await browser.read()).outputId, selected.id);

@@ -15,6 +15,7 @@ ignored = ["acacia-script-rs"]
 # The parts that join the editors of other packages, each switched on by that
 # package so an editor without it builds none of it.
 [features]
+benchmarks = []
 # The Audio Graph window and its audition, which the acacia-graph package
 # enables: audio graphs import only with that package.
 graph = ["dep:acacia-graph", "acacia-audio/graph-authoring", "acacia-editor-rs/graph"]
@@ -51,6 +52,8 @@ toml = { workspace = true, features = ["parse", "display"] }
 toml_edit.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 # The play child the live update test drives.
 acacia-editor = { path = "../acacia-editor", default-features = false }
@@ -62,3 +65,25 @@ acacia-editor-build = { path = "../acacia-editor-build" }
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "live_profiler"
+harness = false
+required-features = ["benchmarks"]
+
+[[bench]]
+name = "analysis_draw"
+harness = false
+required-features = ["benchmarks"]
+
+[[example]]
+name = "live_timing"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "grain_timing"
+required-features = ["benchmarks", "timeline"]
+
+[[example]]
+name = "media_close"
+required-features = ["benchmarks"]

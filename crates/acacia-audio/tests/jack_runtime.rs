@@ -101,11 +101,10 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
         let position = monitor.played_seconds();
         // The first outage exceeds the old 1.75-second retry window. Input
         // recovery runs on its owner while the app waits for this response.
-        let restart = control(json!({
+        control(json!({
             "action": "restart", "rate": rate,
             "downtime_ms": if index == 0 { 2000 } else { 100 },
         }));
-        eprintln!("JACK restart at {rate} Hz: {restart}");
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
             app.update();
@@ -124,7 +123,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
             }
             assert!(
                 Instant::now() < deadline,
-                "JACK duplex did not recover after {restart}: {:?}",
+                "JACK duplex did not recover at {rate} Hz: {:?}",
                 capture.error(),
             );
             std::thread::sleep(Duration::from_millis(10));

@@ -109,16 +109,13 @@ fn before(steps: &[CatalogStep]) -> BTreeMap<&str, BTreeSet<&str>> {
 }
 
 /// The hosts on which `--jobs` may run the two steps at once, as (Linux,
-/// macOS): never when either runs alone, they share a resource, or one
-/// waits for the other.
+/// macOS): never when they share a resource or one waits for the other.
 fn beside(
     one: &CatalogStep,
     other: &CatalogStep,
     before: &BTreeMap<&str, BTreeSet<&str>>,
 ) -> (bool, bool) {
     let apart = one.id == other.id
-        || one.exclusive
-        || other.exclusive
         || one
             .resources
             .iter()

@@ -89,10 +89,11 @@ fn server_probe() {
         }
         "silent" => {
             let before = threads();
-            for _ in 0..3 {
-                let started = Instant::now();
-                assert!(cpal::host_from_id(cpal::HostId::PulseAudio).is_err());
-                assert!(started.elapsed() < Duration::from_secs(4));
+            for attempt in 1..=3 {
+                let timer = acacia_benchmark_support::MeasurementTimer::start();
+                let result = cpal::host_from_id(cpal::HostId::PulseAudio);
+                timer.finish(&format!("audio.pulseaudio.authentication-{attempt}"));
+                assert!(result.is_err());
             }
             let after = threads();
             assert!(

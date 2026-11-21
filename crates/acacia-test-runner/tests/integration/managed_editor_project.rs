@@ -3,9 +3,9 @@ use std::{fs, path::Path};
 use acacia_test::{FailureKind, TestHost, TestLanguage, TestStatus};
 use acacia_test_runner::TestRunRequest;
 
-use crate::support::import_worker;
 use crate::support::managed_project;
 use crate::support::project as project_support;
+use acacia_test_runner::stage_fresh_import_worker;
 
 #[test]
 #[ignore = "builds a managed project and exercises typed Editor routes over its loaded assembly"]
@@ -68,7 +68,7 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
         2
     );
     assert!(!project.join("fixture-ran.txt").exists());
-    import_worker::stage_fresh_import_worker(project);
+    stage_fresh_import_worker(project);
 
     let mut request = TestRunRequest::new(project);
     request.ids.push(

@@ -4,6 +4,7 @@ import { Browser, number } from "./browser.ts";
 const browser = new Browser(`acacia-output-mode-${process.pid}`, [
   "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
 ]);
+const timed = process.env.ACACIA_AUDIO_INPUT_TIMED === "1";
 const api = "globalThis.audioAcceptance";
 const read = `${api}.read()`;
 const context = `${api}.outputContext()`;
@@ -33,7 +34,8 @@ try {
     assert.equal((await browser.read()).outputId, null);
     assert.equal((await browser.read()).selectionSupported, false);
     const before = number((await browser.read()).clockSamples);
-    await browser.run(["wait", "150"]);
+    if (timed) await browser.run(["wait", "150"]);
+    else await browser.evaluate(`${api}.tick()`);
     assert.equal((await browser.read()).clockSamples, before);
     const samples = await render(137);
     assert.equal(samples.length, 274);
@@ -58,8 +60,13 @@ try {
   await browser.waitFor("typeof globalThis.rejectRetiredSink === 'function'");
   await mode(1);
   const failures = (await browser.read()).outputFailed;
-  await browser.evaluate("globalThis.rejectRetiredSink(new DOMException('retired request', 'NotAllowedError'))");
-  await browser.run(["wait", "150"]);
+  await browser.evaluate(`(async () => {
+    globalThis.rejectRetiredSink(new DOMException('retired request', 'NotAllowedError'));
+    // The next task follows the retired promise's rejection handlers.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    ${api}.tick();
+  })()`);
+  if (timed) await browser.run(["wait", "150"]);
   assert.equal((await browser.read()).outputId, null);
   assert.equal((await browser.read()).outputFailed, failures);
 

@@ -4,14 +4,15 @@
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
-    AudioInspection, BusAnalysisInspection, BusId, LoudnessInspection, MAX_SPECTRUM_BANDS,
-    MixInspection, SpectrumInspection, SpectrumOptions, SpectrumWindow,
+    AudioInspection, BusAnalysisInspection, BusId, LoudnessInspection, MixInspection,
+    SpectrumInspection, SpectrumOptions, SpectrumWindow,
 };
 
 use super::*;
 use crate::live::views::Refresh;
 use crate::live::views::testing::{Game, RATE, Scripted, inspection, observation, sine, write_wav};
 use crate::live::{LiveClient, LiveStatus};
+use crate::workloads::analysis::longest_reading;
 
 #[path = "analysis/order.rs"]
 mod order;
@@ -483,22 +484,6 @@ fn the_options_reach_the_game() {
     assert_eq!(spectrum.bands.len(), 85);
 }
 
-/// The most a reading can hold.
-fn longest_reading() -> SpectrumInspection {
-    SpectrumInspection {
-        bands: (0..MAX_SPECTRUM_BANDS)
-            .map(|band| (band % 7) as f32 / 7.0 + 0.01)
-            .collect(),
-        first_bin: 0,
-        bins_per_band: 16,
-        sample_rate: RATE as u32,
-        window_size: 16_384,
-        rms: 0.5,
-        dsp_sample: 0,
-        sequence: 1,
-    }
-}
-
 #[test]
 fn a_view_draws_at_its_rate_however_fast_frames_come() {
     let start = Instant::now();
@@ -533,22 +518,8 @@ fn what_a_view_writes_is_bounded_and_only_what_changed() {
 }
 
 #[test]
-fn a_draw_of_the_longest_reading_takes_a_small_part_of_its_time() {
-    let (mut view, mut link, start) = reading_master();
-    link.observation = Some(observation(
-        2,
-        1,
-        with_rows(vec![row(Some(loudness(1, -20.0)), Some(longest_reading()))]),
-    ));
-    view.update(&mut link, start);
-    const DRAWS: u32 = 1000;
-    let timing = Instant::now();
-    for _ in 0..DRAWS {
-        std::hint::black_box(view.text(start));
-    }
-    let each = timing.elapsed() / DRAWS;
-    // Against 100 ms between draws: a coarse bound, for a loaded machine.
-    assert!(each < Duration::from_millis(5), "A draw took {each:?}");
+fn the_longest_reading_draws_its_spectrum_loudness_and_graph() {
+    crate::workloads::analysis::check();
 }
 
 #[test]

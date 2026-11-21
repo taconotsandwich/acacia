@@ -103,26 +103,3 @@ fn octave_up_filters_frequencies_above_the_output_nyquist_limit() {
         "aliased RMS {rejected}, passband {passband}"
     );
 }
-
-#[test]
-#[ignore = "measure spectral transposition cost on the validation host"]
-fn pitch_shift_render_cost() {
-    for semitones in [-24.0, -7.0, 7.0, 24.0] {
-        let mut effect =
-            PitchShift::new(2, 48_000, &acacia_audio_core::AudioMemory::default()).unwrap();
-        effect.set_param(PitchShift::SEMITONES, semitones.into());
-        let source: [f32; 1024] = std::array::from_fn(|i| (i as f32 * 0.0576).sin() * 0.5);
-        let mut buffer = [0.0; 1024];
-        let blocks = 4 * 48_000 / 512;
-        let start = std::time::Instant::now();
-        for _ in 0..blocks {
-            buffer.copy_from_slice(&source);
-            effect.process(std::hint::black_box(&mut buffer), 512, 2, 48_000, None);
-            std::hint::black_box(&buffer);
-        }
-        eprintln!(
-            "pitch shift {semitones:+}: {:.3} ms per second of stereo PCM",
-            start.elapsed().as_secs_f64() * 250.0
-        );
-    }
-}

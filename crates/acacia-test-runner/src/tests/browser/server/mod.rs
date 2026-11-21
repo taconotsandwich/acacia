@@ -175,17 +175,21 @@ fn console_text_past_the_bound_is_dropped_with_one_warning() {
 
 #[test]
 fn shutdown_interrupts_an_incomplete_http_request() {
-    assert_shutdown_interrupts(b"GET / HTTP/1.1\r\nHost:");
+    assert_shutdown_interrupts(
+        b"GET / HTTP/1.1\r\nHost:",
+        "browser.incomplete-header-close",
+    );
 }
 
 #[test]
 fn shutdown_interrupts_an_incomplete_http_body() {
     assert_shutdown_interrupts(
         b"POST /__acacia_test/answer HTTP/1.1\r\nContent-Length: 8\r\n\r\n{",
+        "browser.incomplete-body-close",
     );
 }
 
-fn assert_shutdown_interrupts(prefix: &[u8]) {
+fn assert_shutdown_interrupts(prefix: &[u8], case: &str) {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("index.html"), "<canvas></canvas>").unwrap();
     let (mut server, _control, url) = BrowserServer::start(root.path()).unwrap();
@@ -205,9 +209,10 @@ fn assert_shutdown_interrupts(prefix: &[u8]) {
         );
         std::thread::sleep(Duration::from_millis(5));
     }
-    let started = std::time::Instant::now();
+    let timer = acacia_benchmark_support::MeasurementTimer::start();
     server.close().unwrap();
-    assert!(started.elapsed() < Duration::from_millis(500));
+    timer.finish(case);
+    assert!(server.thread.is_none());
 }
 
 #[test]

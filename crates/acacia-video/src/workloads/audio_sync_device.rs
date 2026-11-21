@@ -1,4 +1,7 @@
-use super::*;
+use crate::VideoState;
+use crate::workloads::audio_fixture::{audio_world, settings, wait_for_voice, write_temp_video};
+use acacia_benchmark_support::{record_measurement, set_case};
+use acacia_ecs::World;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -24,21 +27,21 @@ const CURSOR_STABLE_DURATION: Duration = Duration::from_millis(50);
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 
 // A process opens one audio output: each app that adds `AudioPlugin` takes
-// over its mixer, and the mismatch test reopens the device at another rate.
-// These tests therefore play one at a time.
+// over its mixer, and the mismatch case reopens the device at another rate.
+// The cases therefore play one at a time.
 static DEVICE_LOCK: Mutex<()> = Mutex::new(());
 
 struct DevicePlayback {
     app: acacia_app::App,
     entity: acacia_core::Entity,
     path: std::path::PathBuf,
-    // Declared last so the app releases the output before the next test opens it.
+    // Declared last so the app releases the output before the next case opens it.
     _device: MutexGuard<'static, ()>,
 }
 
 impl DevicePlayback {
     fn new(tag: &str, mismatch: bool) -> Self {
-        // A failed test poisons the lock; recovering keeps it from failing the rest.
+        // A failed case poisons the lock; recovering keeps it from failing the rest.
         let device = DEVICE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         let path = write_temp_video(tag);
         let markup = format!(
@@ -94,7 +97,9 @@ impl Drop for DevicePlayback {
             }
             std::thread::sleep(POLL_INTERVAL);
         }
-        std::fs::remove_file(&self.path).ok();
+        if std::env::var_os("ACACIA_BENCH_RUN").is_none() {
+            std::fs::remove_file(&self.path).ok();
+        }
     }
 }
 
@@ -204,6 +209,7 @@ fn observe_drift_for(
     app: &mut acacia_app::App,
     duration: Duration,
     case: &str,
+    benchmark_case: &str,
 ) -> (f64, CursorObservation, CursorObservation, usize) {
     let first = wait_for_cursor_advance(app);
     let diagnostics_before = app
@@ -254,37 +260,48 @@ fn observe_drift_for(
         .callback_deadline_misses
         .saturating_sub(diagnostics_before.callback_deadline_misses);
     println!("{case}: {missed} output deadline misses; diagnostics {diagnostics_after:?}");
-    assert_eq!(
-        diagnostics_after.output_underrun_frames, diagnostics_before.output_underrun_frames,
-        "output ran out of prepared PCM"
+    record_case_value(
+        benchmark_case,
+        "output-underrun-frames",
+        "count",
+        diagnostics_after
+            .output_underrun_frames
+            .saturating_sub(diagnostics_before.output_underrun_frames) as f64,
     );
-    assert!(
-        maximum <= MAX_DRIFT_SECONDS,
-        "{case} maximum observed drift was {:.3} ms over {:.3} s, above the {:.3} ms threshold",
-        maximum * 1_000.0,
-        duration.as_secs_f64(),
-        MAX_DRIFT_SECONDS * 1_000.0
+    record_case_value(benchmark_case, "deadline-misses", "count", missed as f64);
+    record_case_value(
+        benchmark_case,
+        "source-underrun-frames",
+        "count",
+        last.underrun_frames.saturating_sub(first.underrun_frames) as f64,
+    );
+    record_case_value(
+        benchmark_case,
+        "raw-gap",
+        "nanoseconds",
+        maximum_raw_gap * 1e9,
+    );
+    record_case_value(
+        benchmark_case,
+        "observation-span",
+        "nanoseconds",
+        maximum_observation_span * 1e9,
     );
     assert!(
         !audio_has_error(),
         "the audio device reported a stream error"
     );
-    assert_eq!(
-        missed, 0,
-        "{case} ran out of prepared PCM or overran an output callback"
-    );
 
     (maximum, first, last, observations)
 }
 
-#[test]
-#[ignore = "requires the audio-output-device capability"]
 fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
     let mut playback = DevicePlayback::new("device-rate-mismatch", true);
-    let (_, first, last, _) = observe_drift_for(
+    let (maximum, first, last, _) = observe_drift_for(
         &mut playback.app,
         RATE_MISMATCH_DURATION,
         "output sample-rate mismatch",
+        "video.audio-sync.rate-mismatch",
     );
     let cursor_duration = last.absolute_audio_seconds - first.absolute_audio_seconds;
     let underrun_frames = last.underrun_frames.saturating_sub(first.underrun_frames);
@@ -294,15 +311,16 @@ fn output_sample_rate_mismatch_tracks_mixer_voice_cursor() {
         last.consumed_frames.saturating_sub(first.consumed_frames),
         MINIMUM_RATE_MISMATCH_CURSOR_DURATION.as_secs_f64()
     );
-    assert!(
-        cursor_duration >= MINIMUM_RATE_MISMATCH_CURSOR_DURATION.as_secs_f64(),
-        "output sample-rate mismatch cursor advanced only {cursor_duration:.3} s, below the {:.3} s minimum",
-        MINIMUM_RATE_MISMATCH_CURSOR_DURATION.as_secs_f64()
+    record_case_value(
+        "video.audio-sync.rate-mismatch",
+        "cursor-duration",
+        "nanoseconds",
+        cursor_duration * 1e9,
     );
+
+    record_drift(maximum);
 }
 
-#[test]
-#[ignore = "requires the audio-output-device capability"]
 fn pause_resume_holds_and_continues_mixer_voice_cursor() {
     let mut playback = DevicePlayback::new("device-pause-resume", false);
     let run_out_seconds =
@@ -342,10 +360,11 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         PAUSED_OBSERVATION_DURATION.as_secs_f64(),
         1_000.0 / f64::from(VIDEO_AUDIO_RATE)
     );
-    assert!(
-        maximum_paused_movement <= 1,
-        "paused cursor moved {maximum_paused_movement} frames ({:.3} ms), above the one-frame threshold",
-        maximum_paused_movement_seconds * 1_000.0
+    record_case_value(
+        "video.audio-sync.pause-resume",
+        "paused-movement-samples",
+        "count",
+        maximum_paused_movement as f64,
     );
     println!(
         "pause and resume: maximum held drift {:.3} ms (threshold {:.3} ms, {:.3} ms of it the prepared output)",
@@ -353,11 +372,11 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         maximum_held_drift * 1_000.0,
         run_out_seconds * 1_000.0
     );
-    assert!(
-        held_drift <= maximum_held_drift,
-        "pause held the video {:.3} ms from the mixer cursor, above the {:.3} ms threshold",
-        held_drift * 1_000.0,
-        maximum_held_drift * 1_000.0
+    record_case_value(
+        "video.audio-sync.pause-resume",
+        "held-drift-excess",
+        "nanoseconds",
+        (held_drift - run_out_seconds).max(0.0) * 1e9,
     );
 
     settings(&mut playback.app, playback.entity).play();
@@ -389,29 +408,24 @@ fn pause_resume_holds_and_continues_mixer_voice_cursor() {
         resume_jump * 1_000.0,
         MAX_DRIFT_SECONDS * 1_000.0
     );
-    assert!(
-        resume_jump <= MAX_DRIFT_SECONDS,
-        "resume jumped {:.3} ms, above the {:.3} ms threshold",
-        resume_jump * 1_000.0,
-        MAX_DRIFT_SECONDS * 1_000.0
+    record_case_value(
+        "video.audio-sync.pause-resume",
+        "resume-jump",
+        "nanoseconds",
+        resume_jump.max(0.0) * 1e9,
     );
 
     let (maximum_drift, _, _, resumed_observations) = observe_drift_for(
         &mut playback.app,
         RESUMED_OBSERVATION_DURATION,
         "pause and resume",
+        "video.audio-sync.pause-resume",
     );
     assert!(resumed_observations > 0);
-    assert!(
-        maximum_drift <= MAX_DRIFT_SECONDS,
-        "pause and resume maximum observed drift was {:.3} ms, above the {:.3} ms threshold",
-        maximum_drift * 1_000.0,
-        MAX_DRIFT_SECONDS * 1_000.0
-    );
+
+    record_drift(maximum_drift);
 }
 
-#[test]
-#[ignore = "requires the audio-output-device capability"]
 fn repeated_seek_lands_video_on_mixer_voice_cursor() {
     const SEEK_COUNT: usize = 24;
 
@@ -453,18 +467,6 @@ fn repeated_seek_lands_video_on_mixer_voice_cursor() {
         maximum_landing_advance = maximum_landing_advance.max(landing_advance);
         maximum_drift = maximum_drift.max(landed.drift_seconds);
         observations += 1;
-        assert!(
-            landed.drift_seconds <= MAX_DRIFT_SECONDS,
-            "seek {index} landed video and cursor {:.3} ms apart, above the {:.3} ms threshold",
-            landed.drift_seconds * 1_000.0,
-            MAX_DRIFT_SECONDS * 1_000.0
-        );
-        assert!(
-            landing_advance <= MAX_DRIFT_SECONDS,
-            "seek {index} was first observed {:.3} ms after its target, above the {:.3} ms threshold",
-            landing_advance * 1_000.0,
-            MAX_DRIFT_SECONDS * 1_000.0
-        );
     }
 
     assert_eq!(observations, SEEK_COUNT, "not every seek was observed");
@@ -478,16 +480,23 @@ fn repeated_seek_lands_video_on_mixer_voice_cursor() {
         !audio_has_error(),
         "the audio device reported a stream error"
     );
+
+    record_case_value(
+        "video.audio-sync.seek",
+        "landing-advance",
+        "nanoseconds",
+        maximum_landing_advance * 1e9,
+    );
+    record_drift(maximum_drift);
 }
 
-#[test]
-#[ignore = "requires the audio-output-device capability"]
 fn multi_minute_looping_tracks_mixer_voice_cursor_without_accumulating_drift() {
     let mut playback = DevicePlayback::new("device-multi-minute-loop", false);
-    let (_, first, last, observations) = observe_drift_for(
+    let (maximum, first, last, observations) = observe_drift_for(
         &mut playback.app,
         MULTI_MINUTE_WALL_DURATION,
         "multi-minute looping",
+        "video.audio-sync.looping",
     );
     let cursor_duration = last.absolute_audio_seconds - first.absolute_audio_seconds;
     let clip_duration = playback
@@ -507,9 +516,37 @@ fn multi_minute_looping_tracks_mixer_voice_cursor_without_accumulating_drift() {
         loops,
         MINIMUM_LOOPED_CURSOR_DURATION.as_secs_f64()
     );
-    assert!(
-        cursor_duration >= MINIMUM_LOOPED_CURSOR_DURATION.as_secs_f64(),
-        "multi-minute loop cursor advanced only {cursor_duration:.3} s, below the {:.3} s minimum",
-        MINIMUM_LOOPED_CURSOR_DURATION.as_secs_f64()
+    record_case_value(
+        "video.audio-sync.looping",
+        "cursor-duration",
+        "nanoseconds",
+        cursor_duration * 1e9,
     );
+
+    record_drift(maximum);
+}
+
+pub fn run() {
+    set_case("video.audio-sync.rate-mismatch");
+    output_sample_rate_mismatch_tracks_mixer_voice_cursor();
+    set_case("video.audio-sync.pause-resume");
+    pause_resume_holds_and_continues_mixer_voice_cursor();
+    set_case("video.audio-sync.seek");
+    repeated_seek_lands_video_on_mixer_voice_cursor();
+    set_case("video.audio-sync.looping");
+    multi_minute_looping_tracks_mixer_voice_cursor_without_accumulating_drift();
+}
+
+fn record_case_value(case: &str, suffix: &str, metric: &str, value: f64) {
+    set_case(&format!("{case}.{suffix}"));
+    record_measurement(metric, value);
+    set_case(case);
+}
+
+fn record_drift(maximum_seconds: f64) {
+    record_measurement("nanoseconds", maximum_seconds * 1_000_000_000.0);
+}
+
+pub fn prepare(directory: &std::path::Path) {
+    super::audio_fixture::prepare_audio_sync(directory);
 }

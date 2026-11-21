@@ -86,21 +86,21 @@ fn dropping_a_scope_restores_its_parent_and_threads_are_independent() {
 }
 
 #[test]
-fn elapsed_file_calls_are_distinct_from_time_between_calls() {
+fn file_calls_are_accounted_across_nested_scopes_and_reset_after_finishing() {
     let scope = IoMeasure::start();
-    let elapsed = Stopwatch::start();
-    measured(
-        || {
-            std::thread::sleep(Duration::from_millis(2));
-            Ok(())
-        },
-        |_| 0,
-    )
-    .unwrap();
-    std::thread::sleep(Duration::from_millis(2));
-    let total = elapsed.elapsed();
+    let value = measured(|| Ok([7; 4]), |bytes| bytes.len() as u64).unwrap();
+    assert_eq!(value, [7; 4]);
+
+    let child = IoMeasure::start();
+    measured(|| Ok(()), |_| 0).unwrap();
+    let child = child.finish();
+    assert_eq!((child.calls, child.bytes, child.max_read_bytes), (1, 0, 0));
+
     let io = scope.finish();
-    assert_eq!(io.calls, 1);
-    assert!(io.elapsed >= Duration::from_millis(2));
-    assert!(total.saturating_sub(io.elapsed) >= Duration::from_millis(2));
+    assert_eq!((io.calls, io.bytes, io.max_read_bytes), (2, 4, 4));
+    assert!(CURRENT.get().is_none());
+
+    let empty = IoMeasure::start().finish();
+    assert_eq!((empty.calls, empty.bytes, empty.max_read_bytes), (0, 0, 0));
+    assert!(CURRENT.get().is_none());
 }

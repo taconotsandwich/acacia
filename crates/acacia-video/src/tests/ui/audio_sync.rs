@@ -1,3 +1,5 @@
+use crate::workloads::audio_fixture::{audio_world, settings, voice, wait_for_voice};
+
 struct TestAudioRenderer(std::sync::Mutex<acacia_audio::testing::MixerEngine>);
 impl acacia_ecs::Resource for TestAudioRenderer {}
 
@@ -10,84 +12,6 @@ fn position(world: &World) -> f64 {
         .next()
         .expect("session")
         .position()
-}
-
-/// A world with a real mixer behind it, so the voice a surface holds is a voice
-/// the audio engine was actually told about rather than a simulation.
-fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity) {
-    use acacia_app::App;
-    use acacia_audio::AudioPlugin;
-    use acacia_loader::AssetLoaderPlugin;
-
-    let mut app = App::new();
-    app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(AudioPlugin::without_output());
-    app.add_plugin(crate::VideoPlugin);
-    // A development host, reading its fixtures out of the temporary directory
-    // -- see `world_with_video`.
-    app.world
-        .resource_mut::<VideoState>()
-        .allow_filesystem_root(std::env::temp_dir());
-    app.world.insert_resource(UiDocumentStore::new());
-
-    let manifest =
-        acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
-            .expect("video authoring manifest");
-    let document = acacia_ui_compiler::compile_ui_document("test/video.html", markup, &manifest)
-        .expect("video document compiles");
-    let canvas = build_canvas_state_from_doc(
-        &document,
-        None,
-        UICanvasBuildConfig {
-            mode: RenderMode::ScreenSpaceOverlay,
-            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
-            target_window: acacia_window::WindowId::PRIMARY,
-            sort_order: 0,
-            target_camera: None,
-            world_placement: None,
-            reference_resolution: [960.0, 540.0],
-            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
-            match_width_or_height: 0.5,
-            pixels_per_unit: 1.0,
-            world_size: [0.0, 0.0],
-            depth_test: false,
-            face_camera: false,
-        },
-    );
-    let entity = app.world.spawn();
-    app.world
-        .resource_mut::<UiDocumentStore>()
-        .insert(entity, canvas);
-    (app, entity)
-}
-
-/// The voice this world's one surface holds, and what it was last told.
-fn voice(world: &World) -> Option<(u32, f32, u32, u8)> {
-    let state = world.resource::<VideoState>();
-    let session = state.sessions.values().next().expect("session");
-    session.audio.voice.map(|voice| {
-        (
-            voice,
-            session.audio.volume,
-            session.audio.bus,
-            session.audio.priority,
-        )
-    })
-}
-
-fn wait_for_voice(app: &mut acacia_app::App) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    loop {
-        acacia_ui::ui_extension_system(&mut app.world);
-        if voice(&app.world).is_some() {
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the soundtrack worker did not prime its cold-start ring"
-        );
-        std::thread::yield_now();
-    }
 }
 
 fn capture_audio_commands(
@@ -338,17 +262,6 @@ fn seeking_after_the_mixer_reaches_eos_starts_a_fresh_stream() {
 
     assert!(position(&app.world) < duration);
     std::fs::remove_file(video).ok();
-}
-
-/// Set on the surface these tests drive, which is the same call a game makes.
-fn settings(
-    app: &mut acacia_app::App,
-    entity: acacia_core::Entity,
-) -> crate::control::VideoSurface<'_> {
-    app.world
-        .resource_mut::<VideoState>()
-        .surface_by_element(entity, "clip")
-        .expect("surface")
 }
 
 /// A playing surface with sound, for the settings below to change.

@@ -326,8 +326,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
 }
 
 #[test]
-#[ignore = "playback_rate callback cost measurement: run explicitly on the build host"]
-fn measure_playback_rate_modulation_callback_cost() {
+fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_counts() {
     for voices in [1, 16, 64] {
         let config = AudioConfig {
             physical_voices: voices,
@@ -364,22 +363,15 @@ fn measure_playback_rate_modulation_callback_cost() {
         for _ in 0..8 {
             mixer.render(&mut output, 512, 1, 48_000);
         }
-        let mut times = [0.0_f64; 128];
         let memory = crate::test_allocation::measure_memory_operations(|| {
-            for time in &mut times {
-                let start = std::time::Instant::now();
+            for _ in 0..128 {
                 mixer.render(&mut output, 512, 1, 48_000);
                 mixer.advance_clock(512);
                 std::hint::black_box(&output);
-                *time = start.elapsed().as_secs_f64() * 1e6;
             }
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-        times.sort_by(f64::total_cmp);
-        println!(
-            "PLAYBACK_RATE_CALLBACK voices={voices} channels=1 frames=512 rate=48000 median_us={:.1} p95_us={:.1}",
-            times[64], times[121]
-        );
+        assert!(output.iter().all(|sample| sample.is_finite()));
     }
 }
 

@@ -21,6 +21,9 @@ pub mod spatial;
 pub mod sync;
 #[cfg(feature = "timeline")]
 pub mod timeline;
+#[cfg(any(test, feature = "benchmarks"))]
+#[doc(hidden)]
+pub use live::workloads;
 
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};

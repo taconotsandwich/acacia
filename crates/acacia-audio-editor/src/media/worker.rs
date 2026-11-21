@@ -72,12 +72,24 @@ impl<R: Rig> Worker<R> {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
+
+    fn stop(&mut self) {
+        drop(self.commands.take());
+        let _ = self.stopped.recv_timeout(STOP_WAIT);
+    }
+
+    #[cfg(any(test, feature = "benchmarks"))]
+    pub(super) fn close_checked(mut self) {
+        self.stop();
+        // A disconnected completion channel proves the rig was released. The
+        // surrounding workload owns the hang watchdog; no speed verdict here.
+        let _ = self.stopped.recv();
+    }
 }
 
 impl<R: Rig> Drop for Worker<R> {
     fn drop(&mut self) {
-        drop(self.commands.take());
-        let _ = self.stopped.recv_timeout(STOP_WAIT);
+        self.stop();
     }
 }
 
@@ -92,4 +104,18 @@ fn run<R: Rig>(mut rig: R, commands: &Receiver<R::Command>, status: &Mutex<R::St
         rig.tick();
         *status.lock().unwrap_or_else(PoisonError::into_inner) = rig.status();
     }
+}
+
+#[cfg(any(test, feature = "benchmarks"))]
+pub(super) fn run_checked<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
+    let (completed, completion) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let result = run();
+        let _ = completed.send(result);
+    });
+    let result = completion
+        .recv_timeout(Duration::from_secs(30))
+        .expect("media workload did not finish before its hang watchdog");
+    worker.join().expect("media workload thread");
+    result
 }

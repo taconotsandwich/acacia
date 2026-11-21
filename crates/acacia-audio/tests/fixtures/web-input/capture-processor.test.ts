@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-const source = readFileSync(new URL("../../../src/input/web/processor.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../../../acacia-audio-device/src/input/web/processor.js", import.meta.url), "utf8");
 
 interface Packet {
   block: Float32Array;

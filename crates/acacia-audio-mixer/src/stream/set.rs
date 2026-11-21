@@ -370,54 +370,64 @@ impl StreamSet {
     }
     test_access! {
 
-        pub(crate) fn pump(&mut self, mut budget_frames: usize, manual: bool) -> usize {
-            let window = self.diagnostics.stream_window();
-            self.advance_cost_window(window);
-            let io = IoMeasure::start();
-            let stopwatch = Stopwatch::start();
-            let had_work = !self.pending_open_cost.is_zero()
-                || self.pending_open_io.calls != 0
-                || self.slots.iter().any(Option::is_some);
-            let initial_budget = budget_frames;
-            for offset in 0..self.slots.len() {
-                let index = (self.next + offset) % self.slots.len();
-                let Some(stream) = &mut self.slots[index] else {
-                    continue;
-                };
-                if stream.released() {
-                    self.slots[index] = None;
-                    continue;
-                }
-                if budget_frames > 0 {
-                    let before = stream.activity();
-                    match stream.pump(budget_frames.min(stream.decode_frames), manual) {
-                        Ok(decoded) => budget_frames -= decoded,
-                        Err(_) => {
-                            self.diagnostics.reject_voice();
-                            stream.finish();
-                        }
-                    }
-                    let after = stream.activity();
-                    self.refill_count = self
-                        .refill_count
-                        .saturating_add(after.0.saturating_sub(before.0));
-                    self.decoded_frames = self
-                        .decoded_frames
-                        .saturating_add(after.1.saturating_sub(before.1));
-                }
-            }
-            self.next = (self.next + 1) % self.slots.len();
-            self.publish_buffer_status();
-            if had_work {
-                let opening = std::mem::take(&mut self.pending_open_cost);
-                let elapsed = opening.saturating_add(stopwatch.elapsed());
-                let mut measured = std::mem::take(&mut self.pending_open_io);
-                measured.add(io.finish());
-                self.diagnostics
-                    .record_stream_cost(window, elapsed, measured);
-            }
-            initial_budget - budget_frames
+        pub(crate) fn pump(&mut self, budget_frames: usize, manual: bool) -> usize {
+            self.pump_with_clock(budget_frames, manual, Stopwatch::start, |timer| timer.elapsed())
         }
+    }
+
+    fn pump_with_clock<T>(
+        &mut self,
+        mut budget_frames: usize,
+        manual: bool,
+        start: impl FnOnce() -> T,
+        elapsed: impl FnOnce(T) -> Duration,
+    ) -> usize {
+        let window = self.diagnostics.stream_window();
+        self.advance_cost_window(window);
+        let io = IoMeasure::start();
+        let stopwatch = start();
+        let had_work = !self.pending_open_cost.is_zero()
+            || self.pending_open_io.calls != 0
+            || self.slots.iter().any(Option::is_some);
+        let initial_budget = budget_frames;
+        for offset in 0..self.slots.len() {
+            let index = (self.next + offset) % self.slots.len();
+            let Some(stream) = &mut self.slots[index] else {
+                continue;
+            };
+            if stream.released() {
+                self.slots[index] = None;
+                continue;
+            }
+            if budget_frames > 0 {
+                let before = stream.activity();
+                match stream.pump(budget_frames.min(stream.decode_frames), manual) {
+                    Ok(decoded) => budget_frames -= decoded,
+                    Err(_) => {
+                        self.diagnostics.reject_voice();
+                        stream.finish();
+                    }
+                }
+                let after = stream.activity();
+                self.refill_count = self
+                    .refill_count
+                    .saturating_add(after.0.saturating_sub(before.0));
+                self.decoded_frames = self
+                    .decoded_frames
+                    .saturating_add(after.1.saturating_sub(before.1));
+            }
+        }
+        self.next = (self.next + 1) % self.slots.len();
+        self.publish_buffer_status();
+        if had_work {
+            let opening = std::mem::take(&mut self.pending_open_cost);
+            let elapsed = opening.saturating_add(elapsed(stopwatch));
+            let mut measured = std::mem::take(&mut self.pending_open_io);
+            measured.add(io.finish());
+            self.diagnostics
+                .record_stream_cost(window, elapsed, measured);
+        }
+        initial_budget - budget_frames
     }
 
     /// Give each open stream one configured decode quantum, rotating the first

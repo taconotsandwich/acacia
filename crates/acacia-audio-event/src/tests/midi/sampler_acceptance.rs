@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_mixer::sampler::SamplerInternal;
-use std::{hint::black_box, time::Instant};
+use std::hint::black_box;
 
 const RATE: u32 = 48_000;
 
@@ -66,8 +66,8 @@ fn sustained_file(notes: u8, seconds: u32) -> MidiFileTimeline {
 }
 
 #[test]
-#[ignore = "manual sampler render/seek measurements; run with --ignored --nocapture"]
-fn midi_sampler_render_and_seek_cost() {
+#[ignore = "long sampler render and seek signal stress; run explicitly"]
+fn midi_sampler_render_and_seek_keep_finite_signals_and_exact_positions() {
     let bank = tone_bank();
     for notes in [1, 16, 32, 64] {
         let mut sampler = fresh(&bank, None, notes);
@@ -75,49 +75,19 @@ fn midi_sampler_render_and_seek_cost() {
             sampler.message(&[0x90, 36 + note, 100]);
         }
         let mut block = [[0.0; 2]; 512];
-        let mut costs = Vec::with_capacity(96);
-        let mut cpu_costs = Vec::with_capacity(96);
         for iteration in 0..96 {
-            let cpu_start = crate::test_timing::thread_cpu();
-            let start = Instant::now();
             for (frame, out) in block.iter_mut().enumerate() {
                 *out = sampler.sample((iteration * 512 + frame) as u64, 1.0);
-            }
-            costs.push(start.elapsed().as_secs_f64() * 1000.0);
-            if let (Some(start), Some(end)) = (cpu_start, crate::test_timing::thread_cpu()) {
-                cpu_costs.push(end.saturating_sub(start).as_secs_f64() * 1000.0);
             }
             black_box(&block);
             assert!(block.iter().flatten().all(|value| value.is_finite()));
         }
         assert!(block.iter().flatten().any(|value| value.abs() > 0.001));
-        let first = costs[0];
-        costs.sort_by(f64::total_cmp);
-        eprintln!(
-            "MIDI render notes={notes}, 512/48000 frames: first={first:.3}ms mean={:.3}ms p95={:.3}ms max={:.3}ms",
-            costs.iter().sum::<f64>() / costs.len() as f64,
-            costs[costs.len() * 95 / 100],
-            costs[costs.len() - 1]
-        );
-        if !cpu_costs.is_empty() {
-            cpu_costs.sort_by(f64::total_cmp);
-            eprintln!(
-                "MIDI render thread CPU notes={notes}: mean={:.3}ms p95={:.3}ms max={:.3}ms",
-                cpu_costs.iter().sum::<f64>() / cpu_costs.len() as f64,
-                cpu_costs[cpu_costs.len() * 95 / 100],
-                cpu_costs[cpu_costs.len() - 1]
-            );
-        }
     }
     for (notes, seconds) in [(0, 600), (1, 30), (32, 30)] {
         let file = sustained_file(notes, seconds);
         let mut sampler = fresh(&bank, Some(file.clone()), 32);
-        let start = Instant::now();
         sampler.seek_file(file.duration_frames(), 1.0).unwrap();
-        eprintln!(
-            "MIDI seek notes={notes} seconds={seconds}: {:.3}ms",
-            start.elapsed().as_secs_f64() * 1000.0
-        );
         assert_eq!(sampler.elapsed(), file.duration_frames());
         assert!(sampler.sample(0, 1.0).iter().all(|value| value.is_finite()));
     }

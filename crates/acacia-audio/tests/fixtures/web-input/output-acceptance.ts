@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Browser, number, record } from "./browser.ts";
 
+const timed = process.env.ACACIA_AUDIO_INPUT_TIMED === "1";
 const base = process.argv[2] ?? "http://127.0.0.1:4180";
 const worklet = process.argv.includes("--worklet");
 const browser = new Browser(`acacia-output-${process.pid}`, []);
@@ -22,8 +23,9 @@ async function stopAndCheck(scenario: string): Promise<void> {
     }
   }
   const after = await browser.evaluate(`${context}.currentTime`);
-  await browser.run(["wait", "150"]);
-  assert.equal(await browser.evaluate(`${context}.currentTime`), after);
+  if (timed) await browser.run(["wait", "150"]);
+  if (timed) assert.equal(await browser.evaluate(`${context}.currentTime`), after);
+  assert.equal(await browser.evaluate(`${context}.state`), "closed");
 }
 
 try {
@@ -43,8 +45,8 @@ try {
   await browser.evaluate(`${api}.suspendOutput()`);
   await browser.waitFor(`${read}.sessionState === 2`);
   const paused = await browser.read();
-  await browser.run(["wait", "150"]);
-  assert.equal((await browser.read()).clockSamples, paused.clockSamples);
+  if (timed) await browser.run(["wait", "150"]);
+  if (timed) assert.equal((await browser.read()).clockSamples, paused.clockSamples);
   await browser.evaluate(`${api}.resumeOutput()`);
   await browser.waitFor(`${read}.clockSamples > ${number(paused.clockSamples)}`);
   await stopAndCheck("playback");

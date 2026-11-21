@@ -193,18 +193,15 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
 }
 
 #[test]
-#[ignore = "resampling callback cost measurement: run explicitly on the build host"]
-fn measure_sixty_four_stereo_conversions_per_callback() {
+fn sixty_four_stereo_conversions_per_callback_never_allocate() {
     use crate::test_allocation::measure_memory_operations;
     let mut scratch = ResampleScratch::default();
     for source_rate in [44_100, 96_000, 192_000, 763_200, 765_017, 768_000] {
         let input =
             vec![0.25; streaming_input_frames(512, 0.37, f64::from(source_rate), 48_000) * 2];
         let mut output = Vec::with_capacity(1024);
-        let mut maximum = std::time::Duration::ZERO;
         let operations = measure_memory_operations(|| {
             for _ in 0..8 {
-                let start = std::time::Instant::now();
                 for _ in 0..64 {
                     convert_source_format_into(
                         std::hint::black_box(&input),
@@ -224,16 +221,11 @@ fn measure_sixty_four_stereo_conversions_per_callback() {
                     );
                     std::hint::black_box(&output);
                 }
-                maximum = maximum.max(start.elapsed());
             }
         });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         assert_eq!(output.len(), 1024);
-        println!(
-            "RESAMPLE_CALLBACK voices=64 channels=2 frames=512 source={source_rate} output=48000 max_ms={:.3}",
-            maximum.as_secs_f64() * 1000.0
-        );
     }
 }
 

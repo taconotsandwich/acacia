@@ -151,25 +151,48 @@ fn reading_during_group_publication_never_mixes_measurements() {
 }
 
 #[test]
-fn a_stopwatch_measures_the_time_it_ran() {
-    let stopwatch = Stopwatch::start();
-    std::thread::sleep(Duration::from_millis(2));
-    assert!(stopwatch.elapsed() >= Duration::from_millis(2));
-}
-
-#[test]
 fn timing_metering_and_reset_never_allocate_or_free() {
     let meter = CostMeter::default();
     let group = CostGroup::<3>::default();
-    let operations = measure_memory_operations(|| {
-        let window = meter.window();
-        let stopwatch = Stopwatch::start();
-        meter.record(window, stopwatch.elapsed());
-        let _ = meter.read();
-        meter.reset();
-        group.record_all(group.window(), [Some(Duration::ZERO); 3]);
-        let _ = group.read_all();
-        group.reset();
+    let operations = testing::with_clock(|| {
+        measure_memory_operations(|| {
+            let window = meter.window();
+            let stopwatch = Stopwatch::start();
+            testing::advance(Duration::from_millis(2));
+            meter.record(window, stopwatch.elapsed());
+            let _ = meter.read();
+            meter.reset();
+            group.record_all(group.window(), [Some(Duration::ZERO); 3]);
+            let _ = group.read_all();
+            group.reset();
+        })
     });
     assert_eq!(operations, MemoryOperations::default());
+}
+
+#[test]
+fn controlled_stopwatches_share_explicit_nested_time_and_stay_thread_local() {
+    testing::with_clock(|| {
+        let outer = Stopwatch::start();
+        testing::advance(Duration::from_millis(2));
+        let inner = Stopwatch::start();
+        testing::advance(Duration::from_millis(3));
+        assert_eq!(inner.elapsed(), Duration::from_millis(3));
+        assert_eq!(outer.elapsed(), Duration::from_millis(5));
+        assert_eq!(std::thread::spawn(testing::now).join().unwrap(), None);
+    });
+    assert_eq!(testing::now(), None);
+}
+
+#[test]
+fn controlled_clock_is_reset_after_a_panicking_workload() {
+    let failed = std::panic::catch_unwind(|| {
+        testing::with_clock(|| {
+            testing::advance(Duration::from_millis(7));
+            panic!("stop the controlled workload");
+        })
+    });
+    assert!(failed.is_err());
+    assert_eq!(testing::now(), None);
+    testing::with_clock(|| assert_eq!(Stopwatch::start().elapsed(), Duration::ZERO));
 }

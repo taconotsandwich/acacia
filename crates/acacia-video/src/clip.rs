@@ -154,7 +154,7 @@ impl VideoClip {
         })
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "counter-benchmarks"))]
     pub(crate) fn from_test_source(source: Arc<dyn VideoSource>, metadata: VideoMetadata) -> Self {
         Self {
             source,

@@ -2,9 +2,8 @@
 //! then tuned, bypassed, overridden by snapshots and removed exactly like a
 //! built-in effect.
 
-use crate::mixer::control::AudioMixerInternal as _;
+use crate::custom_effect_workload::{Harness, MASTER, Scale, config};
 use std::sync::Arc;
-use std::time::Duration;
 
 use crate::test_allocation::{MemoryOperations, measure_memory_operations};
 use crate::*;
@@ -13,99 +12,16 @@ mod native_processors;
 mod parameter_memory;
 mod typed_parameters;
 
-/// Multiplies the signal by its one parameter.
-struct Scale {
-    gain: f32,
-    kind: DspEffectKind,
-}
-
-impl Scale {
-    const PARAMS: &'static [DspParam] = &[DspParam::new("gain", 0.0, 4.0, 1.0)];
-
-    fn boxed() -> Box<dyn DspEffect> {
-        Box::new(Self {
-            gain: 1.0,
-            kind: DspEffectKind::Custom,
-        })
+fn override_gain(value: f32) -> SnapshotData {
+    SnapshotData {
+        name: "override".into(),
+        priority: 1,
+        bus_volumes: Vec::new(),
+        effect_params: vec![("Master".into(), 0, 0, value)],
+        fade_in_seconds: 0.0,
+        fade_out_seconds: 0.0,
     }
 }
-
-impl DspEffect for Scale {
-    fn process(
-        &mut self,
-        buffer: &mut [f32],
-        frames: usize,
-        channels: usize,
-        _rate: u32,
-        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
-    ) {
-        for sample in &mut buffer[..frames * channels] {
-            *sample *= self.gain;
-        }
-    }
-    fn reset(&mut self) {}
-    fn tail_samples(&self) -> usize {
-        0
-    }
-    fn set_param(&mut self, index: usize, value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
-        match acacia_audio_dsp::dsp::clamp_param(Self::PARAMS, index, value) {
-            Some(value) => {
-                self.gain = value;
-                true
-            }
-            None => false,
-        }
-    }
-    fn param(&self, index: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
-        ((index == 0).then_some(self.gain)).map(Into::into)
-    }
-    fn params(&self) -> &'static [DspParam] {
-        Self::PARAMS
-    }
-    fn name(&self) -> &'static str {
-        "Scale"
-    }
-    fn kind(&self) -> DspEffectKind {
-        self.kind
-    }
-}
-
-/// Takes two milliseconds of every block and leaves the signal alone.
-struct Sleep;
-
-impl DspEffect for Sleep {
-    fn process(
-        &mut self,
-        _buffer: &mut [f32],
-        _frames: usize,
-        _channels: usize,
-        _rate: u32,
-        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
-    ) {
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    fn reset(&mut self) {}
-    fn tail_samples(&self) -> usize {
-        0
-    }
-    fn set_param(&mut self, _index: usize, _value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
-        false
-    }
-    fn param(&self, _index: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
-        None
-    }
-    fn params(&self) -> &'static [DspParam] {
-        &[]
-    }
-    fn name(&self) -> &'static str {
-        "Sleep"
-    }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
-    }
-}
-
-const MASTER: BusId = BusId(0);
 
 struct NamedScale {
     name: String,
@@ -198,101 +114,6 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
     assert_eq!(metadata[0].name, "registered gain");
     drop(metadata);
     assert!(weak.upgrade().is_none());
-}
-
-fn config() -> AudioConfig {
-    AudioConfig {
-        mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
-        sample_rate: 1_000,
-        ..Default::default()
-    }
-}
-
-struct Harness {
-    // Dropping the state stops every voice, the looped clip included.
-    _audio: AudioState,
-    mixer: AudioMixer,
-    engine: MixerEngine,
-    receiver: crossbeam_channel::Receiver<AudioCommand>,
-}
-
-impl Harness {
-    /// The master bus playing a looped clip of ones at 1 kHz.
-    fn new() -> Self {
-        Self::with_layout(acacia_audio_core::SpeakerLayout::mono())
-    }
-
-    fn with_layout(layout: acacia_audio_core::SpeakerLayout) -> Self {
-        let config = AudioConfig {
-            mix_layout: Some(layout),
-            ..config()
-        };
-        let (sender, receiver) = crossbeam_channel::bounded(32);
-        let mut audio = AudioState::new(sender, &config);
-        let mixer = AudioMixer::new(&audio, &config).unwrap();
-        let mut engine = MixerEngine::new_from_config(&config);
-        engine.clock = audio.clock_handle();
-        // A live output hands the mixer the meters the engine renders into;
-        // offline, the engine takes a graph on the mixer's meters instead,
-        // as it does when the process runtime is re-entered.
-        let graph = AudioMixer::reset_graph(
-            &config,
-            &mixer.resources,
-            &acacia_audio_core::AudioMemory::default(),
-        )
-        .unwrap();
-        engine
-            .apply_command(AudioCommand::SetBusGraph { graph })
-            .unwrap();
-        engine.drain_reclaims();
-        let clip = AudioClip::buffered(Arc::from([1.0; 4]), 1_000, 1, 4, 0.004);
-        let looping = PlayOptions {
-            looping: true,
-            ..Default::default()
-        };
-        audio.play(&clip, &looping).unwrap();
-        let mut harness = Self {
-            _audio: audio,
-            mixer,
-            engine,
-            receiver,
-        };
-        harness.drain();
-        harness
-    }
-
-    fn drain(&mut self) {
-        while let Ok(command) = self.receiver.try_recv() {
-            self.engine.apply_command(command).unwrap();
-        }
-    }
-
-    /// The first sample of a four-frame block, after every pending command.
-    fn render(&mut self) -> f32 {
-        self.drain();
-        let mut output = [0.0; 4];
-        self.engine.render(&mut output, 4, 1, 1_000);
-        self.engine.advance_clock(4);
-        assert!(output.iter().all(|sample| *sample == output[0]));
-        output[0]
-    }
-
-    fn add_scale(&mut self) -> EffectHandle {
-        self.mixer
-            .add_custom_effect(MASTER, |_, _, _| Scale::boxed())
-            .unwrap()
-    }
-}
-
-fn override_gain(value: f32) -> SnapshotData {
-    SnapshotData {
-        name: "override".into(),
-        priority: 1,
-        bus_volumes: Vec::new(),
-        effect_params: vec![("Master".into(), 0, 0, value)],
-        fade_in_seconds: 0.0,
-        fade_out_seconds: 0.0,
-    }
 }
 
 #[test]
@@ -465,105 +286,10 @@ fn installing_rendering_and_retiring_a_custom_effect_never_allocate_or_free() {
 
 #[test]
 fn every_block_times_the_mix_and_each_effect() {
-    let mut h = Harness::new();
-    let slot = h
-        .mixer
-        .add_custom_effect(MASTER, |_, _, _| Box::new(Sleep))
-        .unwrap();
-    let unrendered = h.mixer.effect_cost(slot).unwrap();
-    assert_eq!(
-        (
-            unrendered.avg_micros,
-            unrendered.max_micros,
-            unrendered.measurements
-        ),
-        (0, 0, 0)
-    );
-    let empty = EffectHandle { slot: 1, ..slot };
-    assert_eq!(h.mixer.effect_cost(empty), None);
-
-    h.render();
-    let cost = h.mixer.effect_cost(slot).unwrap();
-    assert!(cost.avg_micros >= 2_000, "{cost:?}");
-    assert_eq!(
-        cost.max_micros, cost.avg_micros,
-        "the first block seeds both"
-    );
-    let diagnostics = h.engine.diagnostics();
-    let bus_cost = h.mixer.bus(MASTER).unwrap().cost();
-    assert!(bus_cost.exclusive.avg_micros >= cost.avg_micros);
-    assert!(bus_cost.inclusive.avg_micros >= bus_cost.exclusive.avg_micros);
-    assert!(diagnostics.render_avg_micros >= bus_cost.inclusive.avg_micros);
-    assert!(
-        diagnostics.render_avg_micros >= cost.avg_micros,
-        "{diagnostics:?}"
-    );
-    assert_eq!(diagnostics.render_max_micros, diagnostics.render_avg_micros);
-    assert_eq!(h.mixer.effect_cost(empty), None);
-
-    h.mixer.set_effect_bypass(slot, true).unwrap();
-    h.render();
-    let bypassed = h.mixer.effect_cost(slot).unwrap();
-    assert!(bypassed.avg_micros < cost.avg_micros, "{bypassed:?}");
-    assert_eq!(bypassed.max_micros, cost.max_micros, "the peak holds");
-
-    h.mixer.remove_effect(slot).unwrap();
-    assert_eq!(h.mixer.effect_cost(slot), None);
-    h.drain();
-    let meter = &h.mixer.bus(MASTER).unwrap().meter;
-    assert_eq!(
-        meter.effects[slot.slot].cost.read(),
-        CpuCost {
-            window: cost.window + 1,
-            ..Default::default()
-        },
-        "the next effect in the slot starts from zero"
-    );
+    crate::custom_effect_workload::mix_and_effect_costs(false);
 }
 
 #[test]
 fn an_installed_graph_starts_every_effect_cost_again() {
-    let mut h = Harness::new();
-    let slot = h
-        .mixer
-        .add_custom_effect(MASTER, |_, _, _| Box::new(Sleep))
-        .unwrap();
-    h.render();
-    let meter = Arc::clone(&h.mixer.bus(MASTER).unwrap().meter);
-    let before_effect = meter.effects[slot.slot].cost.read();
-    let before_bus = meter.exclusive_cost.read();
-    assert!(before_effect.max_micros >= 2_000);
-
-    // What re-entering the process runtime installs: the configured
-    // effects, on the meters the control side already reads.
-    let graph = AudioMixer::reset_graph(
-        &config(),
-        &h.mixer.resources,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
-    h.engine
-        .apply_command(AudioCommand::SetBusGraph { graph })
-        .unwrap();
-    assert_eq!(
-        meter.effects[slot.slot].cost.read(),
-        CpuCost {
-            window: before_effect.window + 1,
-            ..Default::default()
-        }
-    );
-    assert_eq!(
-        meter.exclusive_cost.read(),
-        CpuCost {
-            window: before_bus.window + 1,
-            ..Default::default()
-        }
-    );
-    assert_eq!(
-        meter.inclusive_cost.read(),
-        CpuCost {
-            window: before_bus.window + 1,
-            ..Default::default()
-        }
-    );
+    crate::custom_effect_workload::graph_resets(false);
 }

@@ -1,13 +1,23 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, copyFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+const { values } = parseArgs({ options: {
+  out: { type: "string" },
+  "bundle-id": { type: "string", default: "com.acacia.audio.input" },
+  "package-only": { type: "boolean", default: false },
+} });
+if (process.env.ACACIA_BENCH_RUN !== undefined) throw new Error("Mobile builds are forbidden during benchmark execution");
+const bundle = values["bundle-id"];
+if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/.test(bundle)) throw new Error("Invalid dedicated application ID");
 
 const sdk = process.env.ANDROID_HOME;
 const ndk = process.env.ANDROID_NDK_HOME;
 const java = process.env.JAVA_HOME;
 if (!sdk || !ndk || !java) throw new Error("Set ANDROID_HOME, ANDROID_NDK_HOME, and JAVA_HOME.");
 const root = import.meta.dirname;
-const target = resolve(root, "target");
+const target = resolve(values.out ?? join(root, "target"));
 const build = join(target, "apk");
 const classes = join(build, "classes");
 const payload = join(build, "payload");
@@ -37,7 +47,7 @@ function files(directory: string, extension: string, recursive: boolean): string
     .map(name => join(directory, name));
 }
 
-if (!process.argv.includes("--package-only")) {
+if (!values["package-only"]) {
   run(["cargo", "build", "--locked", "--offline", "--target", "aarch64-linux-android"]);
 }
 copyFileSync(join(target, "aarch64-linux-android", "debug", "libacacia_audio_android_input.so"), join(libraries, "libacacia_audio_android_input.so"));
@@ -47,8 +57,13 @@ const compiled = files(classes, ".class", true);
 run([join(buildTools, "d8"), "--min-api", "26", "--lib", androidJar, "--output", payload, ...compiled]);
 const unsigned = join(build, "unsigned.apk");
 const resources = join(build, "resources.zip");
+const manifest = join(build, "AndroidManifest.xml");
+writeFileSync(manifest, readFileSync(join(root, "AndroidManifest.xml"), "utf8")
+  .replace('package="com.acacia.audio.input"', `package="${bundle}"`)
+  .replace('android:name=".MidiProbeDevice"', 'android:name="com.acacia.audio.input.MidiProbeDevice"')
+  .replace('android:name=".ProbeActivity"', 'android:name="com.acacia.audio.input.ProbeActivity"'));
 run([join(buildTools, "aapt2"), "compile", "--dir", "res", "-o", resources]);
-run([join(buildTools, "aapt2"), "link", "-I", androidJar, "--manifest", "AndroidManifest.xml", "-o", unsigned, resources]);
+run([join(buildTools, "aapt2"), "link", "-I", androidJar, "--manifest", manifest, "-o", unsigned, resources]);
 run([join(java, "bin", "jar"), "uf", unsigned, "-C", payload, "."]);
 const apk = join(target, "audio-input-checks.apk");
 run([join(buildTools, "zipalign"), "-f", "-P", "16", "4", unsigned, apk]);

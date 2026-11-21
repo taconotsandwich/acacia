@@ -433,8 +433,14 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
             },
         })
         .unwrap();
-    std::thread::sleep(Duration::from_millis(100));
-    assert_eq!(monitor.read().state, PlaybackState::Playing);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while monitor.read().state != PlaybackState::Playing {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the device never started its voice"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
     for (cycle, rate) in [44_100, 96_000, 48_000].into_iter().enumerate() {
         let before = resources.clock.current_samples();
         let position = monitor.played_seconds();
@@ -475,11 +481,31 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         ..config
     };
     assert!(stream.switch_device(&invalid).is_err());
-    std::thread::sleep(Duration::from_millis(40));
-    assert!(resources.clock.current_samples() > before);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while resources.clock.current_samples() <= before {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "a rejected replacement stopped the active device"
+        );
+        std::thread::sleep(Duration::from_millis(1));
+    }
     assert_eq!(monitor.read().state, PlaybackState::Playing);
+    let retired = stream.consumer.clone();
+    let port = retired.active.load(Ordering::Acquire) >> 1;
+    let mut adapter = convert::FormatAdapter::new(
+        retired.format,
+        retired.format,
+        &retired.mix_layout,
+        &retired.memory,
+    )
+    .unwrap();
     drop(stream);
+    assert!(retired.manual_suspended.load(Ordering::Acquire));
     let stopped = resources.clock.current_samples();
-    std::thread::sleep(Duration::from_millis(20));
-    assert_eq!(resources.clock.current_samples(), stopped);
+    let mut output = vec![1.0; 512 * usize::from(retired.format.channels)];
+    for _ in 0..16 {
+        assert_eq!(retired.render(port, &mut adapter, &mut output), 0);
+        assert!(output.iter().all(|sample| *sample == 0.0));
+        assert_eq!(resources.clock.current_samples(), stopped);
+    }
 }

@@ -21,6 +21,10 @@ pub(crate) use acacia_audio_mixer::mixer::control::RenderResources;
 pub mod effect_control;
 pub use effect_control::{EffectControl, EffectLoadState, EffectParameters};
 
+#[cfg(any(test, feature = "test-support"))]
+#[path = "../custom_effect_workload.rs"]
+pub mod custom_effect_workload;
+
 #[derive(Debug)]
 pub struct BusInfo {
     automation: acacia_audio_mixer::clock::automation::AutomationTrack,

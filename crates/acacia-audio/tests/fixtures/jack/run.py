@@ -104,11 +104,9 @@ class Server:
     def dispatch(self, request):
         action = request['action']
         if action == 'restart':
-            started = time.monotonic()
             self.stop()
             time.sleep(request.get('downtime_ms', 100) / 1000)
             self.start(request.get('rate', 48000), request.get('frames', 256))
-            return {'restart_seconds': time.monotonic() - started}
         elif action == 'connect':
             deadline = time.monotonic() + 5
             while True:

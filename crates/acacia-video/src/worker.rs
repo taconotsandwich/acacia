@@ -31,7 +31,7 @@ pub(crate) fn reap() {
 ///
 /// Only for a process whose detached workers all finish: one blocked for good
 /// blocks this too.
-#[cfg(test)]
+#[cfg(any(test, feature = "counter-benchmarks"))]
 pub(crate) fn join_detached() {
     let detached = std::mem::take(&mut *DETACHED.lock().unwrap_or_else(PoisonError::into_inner));
     for worker in detached {

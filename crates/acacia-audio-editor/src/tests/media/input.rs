@@ -4,8 +4,6 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread::sleep;
-use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::input::testing::{SyntheticDevice, SyntheticMicrophone};
@@ -18,7 +16,8 @@ use acacia_audio::{
 };
 
 use super::backend::{InputBackend, LiveInput};
-use super::rig::{InputCommand, InputRig, spawn_input};
+use super::close_workload::MIXER;
+use super::rig::{InputCommand, InputRig};
 use super::{InputForm, InputStatus, lines, next_mode};
 use crate::media::worker::Rig;
 use crate::preview::PreviewOutput;
@@ -26,7 +25,6 @@ use crate::preview::PreviewOutput;
 #[path = "input/recording.rs"]
 mod recording;
 
-const MIXER: &str = "[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"SFX\"\nid = 2\n";
 const DEVICE: &str = "test:microphone";
 const BLOCK: usize = 480;
 
@@ -557,18 +555,5 @@ fn the_live_input_refuses_with_the_runtimes_reason() {
 
 #[test]
 fn the_worker_reports_the_mixer_and_stops_when_dropped() {
-    let playing = Arc::new(AtomicBool::new(false));
-    let worker = spawn_input(|| Box::new(LiveInput), playing).unwrap();
-    worker.send(InputCommand::Refresh {
-        mixer: MIXER.to_owned(),
-    });
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !worker.status().buses.iter().any(|(_, path)| path == "SFX") {
-        assert!(Instant::now() < deadline, "{:?}", worker.status());
-        sleep(Duration::from_millis(5));
-    }
-    assert_eq!(worker.status().capture, None);
-    let stopping = Instant::now();
-    drop(worker);
-    assert!(stopping.elapsed() < Duration::from_secs(2));
+    super::close_workload::run(false);
 }

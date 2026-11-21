@@ -48,19 +48,14 @@ impl Capability {
     }
 
     /// The resources such a row holds while it runs: GPU rows share the
-    /// adapter, and .NET rows the managed build output.
+    /// adapter, audio rows the device, and .NET rows the managed build output.
     pub(super) const fn resources(self) -> &'static [&'static str] {
         match self {
             Self::GpuAdapter => &["gpu"],
             Self::DotnetToolchain => &["dotnet-output"],
-            Self::None | Self::AudioOutputDevice | Self::MetalToolchain => &[],
+            Self::AudioOutputDevice => &["audio-device"],
+            Self::None | Self::MetalToolchain => &[],
         }
-    }
-
-    /// Whether such a row runs with nothing beside it: the audio device rows
-    /// measure timing that other steps' load would disturb.
-    pub(super) const fn exclusive(self) -> bool {
-        matches!(self, Self::AudioOutputDevice)
     }
 }
 

@@ -1,6 +1,5 @@
 //! Every step holds the resources that what it runs and what it probes
-//! share with other steps, so `--jobs` never runs two of them at once, and
-//! the audio output steps, which measure timing, run alone.
+//! share with other steps, so `--jobs` never runs two of them at once.
 
 use std::collections::BTreeSet;
 
@@ -28,6 +27,7 @@ fn required_resources(step: &CatalogStep) -> BTreeSet<&'static str> {
                 .any(|probe| probe.starts_with("gpu-adapter") || probe == "vulkan-av1-decoder")
                 || requires("ACACIA_REQUIRE_GPU"),
         ),
+        ("audio-device", probes(&["audio-output-device"])),
         ("ui-session", probes(&["linux-kde-gui", "macos-gui"])),
         (
             "target-device",
@@ -101,66 +101,19 @@ fn a_step_that_shares_a_resource_without_holding_it_is_named() {
     );
 }
 
-/// The audio output steps measure stream timing, which any step beside them
-/// can disturb: the device rows and the browser's WebAudio and AudioWorklet
-/// run.
-fn must_run_alone(step: &CatalogStep) -> bool {
-    step.needs_probe("audio-output-device")
-        || step
-            .command_words()
-            .iter()
-            .any(|word| word.starts_with("audio_web_output"))
-}
-
-fn not_exclusive(steps: &[CatalogStep]) -> Vec<&str> {
-    steps
-        .iter()
-        .filter(|step| must_run_alone(step) && !step.exclusive)
-        .map(|step| step.id.as_str())
-        .collect()
-}
-
 #[test]
-fn every_audio_output_step_runs_alone() {
-    let steps = live_catalog_steps();
-    let missing = not_exclusive(&steps);
-    assert!(
-        missing.is_empty(),
-        "audio output steps missing `exclusive=true`:\n{}",
-        missing.join("\n")
-    );
-}
-
-#[test]
-fn an_audio_output_step_that_runs_beside_others_is_named() {
+fn an_audio_output_step_requires_its_device_resource() {
     let mut device = catalog_step(
-        "video.audio-sync-device",
-        Some("libtest"),
-        &["cargo", "test"],
-    );
-    device.probes = vec!["audio-output-device".to_owned()];
-    let web = catalog_step(
-        "web.audio-output",
-        Some("libtest"),
-        &[
-            "cargo",
-            "test",
-            "--test",
-            "integration",
-            "audio_web_output::",
-        ],
-    );
-    let mut alone = catalog_step(
         "breadth.acacia-audio-device.device",
         Some("libtest"),
         &["cargo", "test"],
     );
-    alone.probes = vec!["audio-output-device".to_owned()];
-    alone.exclusive = true;
-    let plain = catalog_step("fast.rustfmt", None, &["cargo", "fmt", "--check"]);
-
+    device.probes = vec!["audio-output-device".to_owned()];
     assert_eq!(
-        not_exclusive(&[device, web, alone, plain]),
-        ["video.audio-sync-device", "web.audio-output"]
+        missing_resources(std::slice::from_ref(&device)),
+        ["breadth.acacia-audio-device.device: audio-device"]
     );
+
+    device.resources = vec!["audio-device".to_owned()];
+    assert!(missing_resources(&[device]).is_empty());
 }

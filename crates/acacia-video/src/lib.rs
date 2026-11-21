@@ -55,7 +55,7 @@ pub use authoring::{
     VIDEO_AUTHORING_OWNER, VIDEO_AUTHORING_SCHEMA_VERSION, VIDEO_RUNTIME_EXTENSION,
     video_authoring_fragment,
 };
-#[cfg(test)]
+#[cfg(any(test, feature = "counter-benchmarks"))]
 #[path = "tests/test_allocation/mod.rs"]
 mod test_allocation;
 
@@ -138,3 +138,6 @@ pub use ui::{VideoUiExtension, video_ui_bind_pump};
 ))]
 #[path = "tests/packed_lifecycle/mod.rs"]
 mod packed_lifecycle;
+
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod workloads;

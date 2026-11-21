@@ -73,18 +73,21 @@
 //! The worker owns its decoder, source and budget lease until destruction ends.
 //! A backend that cannot interrupt keeps its lease until its current call exits.
 
-#[cfg(test)]
+#[cfg(any(test, feature = "counter-benchmarks"))]
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
-#[cfg(test)]
+#[cfg(any(test, feature = "counter-benchmarks"))]
 use std::time::{Duration, Instant};
 
 use crate::clip::VideoClip;
 use crate::decode::budget::{DecodeBudget, DecodeLease};
 use crate::decode::registry::Selection;
 use crate::decode::{DecodeInterrupt, VideoDecoder, VideoError, VideoFrame};
+
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod shutdown_workload;
 
 const REQUEST_QUEUE_CAPACITY: usize = 1;
 const DECODED_QUEUE_CAPACITY: usize = 2;
@@ -107,7 +110,7 @@ pub struct StreamState {
     generation: u64,
     requested_clock: Option<f64>,
     pending_request: Option<FrameRequest>,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "counter-benchmarks"))]
     completed_sequence: Arc<AtomicU64>,
     /// Whether [`Self::current`] answers the position last asked for.
     ///
@@ -184,9 +187,9 @@ impl StreamState {
         let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
         let shutdown = Arc::new(AtomicBool::new(false));
         let worker_shutdown = Arc::clone(&shutdown);
-        #[cfg(test)]
+        #[cfg(any(test, feature = "counter-benchmarks"))]
         let completed_sequence = Arc::new(AtomicU64::new(0));
-        #[cfg(test)]
+        #[cfg(any(test, feature = "counter-benchmarks"))]
         let worker_completed_sequence = Arc::clone(&completed_sequence);
         let worker = std::thread::Builder::new()
             .name("acacia-video-decode".to_string())
@@ -197,7 +200,7 @@ impl StreamState {
                     request_rx,
                     response_tx,
                     worker_shutdown,
-                    #[cfg(test)]
+                    #[cfg(any(test, feature = "counter-benchmarks"))]
                     worker_completed_sequence,
                 );
             })
@@ -215,7 +218,7 @@ impl StreamState {
             generation: 0,
             requested_clock: None,
             pending_request: None,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "counter-benchmarks"))]
             completed_sequence,
             settled: true,
             selection,
@@ -250,7 +253,7 @@ impl StreamState {
         Ok(self.current.as_ref())
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "counter-benchmarks"))]
     pub(crate) fn wait_for_latest_response(&mut self) -> Result<(), VideoError> {
         const TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -456,7 +459,7 @@ fn decode_worker(
     requests: mpsc::Receiver<FrameRequest>,
     responses: mpsc::SyncSender<DecodeResponse>,
     shutdown: Arc<AtomicBool>,
-    #[cfg(test)] completed_sequence: Arc<AtomicU64>,
+    #[cfg(any(test, feature = "counter-benchmarks"))] completed_sequence: Arc<AtomicU64>,
 ) {
     for request in requests {
         // Decoder interruption is acknowledged per operation. Shutdown must
@@ -475,7 +478,7 @@ fn decode_worker(
         {
             break;
         }
-        #[cfg(test)]
+        #[cfg(any(test, feature = "counter-benchmarks"))]
         completed_sequence.store(request.sequence, Ordering::Release);
     }
 }

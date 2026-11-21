@@ -10,47 +10,14 @@ use std::time::{Duration, Instant};
 
 use acacia_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
 
-use super::scrub::{
-    GRAIN, Grain, OpenSound, ScrubStatus, Worker, install, newest_of_each, scrub_status,
-};
+use super::grain_workload::{played, prepare as silence_then_tone, wav};
+use super::scrub::{Grain, OpenSound, ScrubStatus, Worker, install, newest_of_each, scrub_status};
 use super::track::AudioTrack;
 use crate::preview::PreviewOutput;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const RATE: usize = 48_000;
 const BLOCK: usize = 480;
-
-/// A 48 kHz mono WAV of these samples.
-fn wav(samples: &[i16]) -> Vec<u8> {
-    let data = samples.len() as u32 * 2;
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"RIFF");
-    bytes.extend_from_slice(&(36 + data).to_le_bytes());
-    bytes.extend_from_slice(b"WAVEfmt ");
-    bytes.extend_from_slice(&16u32.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&(RATE as u32).to_le_bytes());
-    bytes.extend_from_slice(&(RATE as u32 * 2).to_le_bytes());
-    bytes.extend_from_slice(&2u16.to_le_bytes());
-    bytes.extend_from_slice(&16u16.to_le_bytes());
-    bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&data.to_le_bytes());
-    for sample in samples {
-        bytes.extend_from_slice(&sample.to_le_bytes());
-    }
-    bytes
-}
-
-/// Four seconds of silence, then a second of steady level: further than a grain
-/// can reach from the silence, and loud anywhere after it.
-fn silence_then_tone(project: &Path) -> PathBuf {
-    let mut samples = vec![0i16; RATE * 4];
-    samples.extend(std::iter::repeat_n(8_192i16, RATE));
-    let file = project.join("cue.wav");
-    std::fs::write(&file, wav(&samples)).unwrap();
-    file
-}
 
 /// Four seconds whose every sample is proportional to its place.
 fn ramp(project: &Path) -> PathBuf {
@@ -162,51 +129,11 @@ fn closing_a_sound_frees_its_clip() {
     }
 }
 
-/// Wait for a worker to have played this many grains and to have let them go.
-fn played(status: &Mutex<ScrubStatus>, grains: u64) -> ScrubStatus {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
-        let now = status.lock().unwrap().clone();
-        if now.grains >= grains && now.is_idle() {
-            return now;
-        }
-        assert!(Instant::now() < deadline, "Never played: {now:?}");
-        sleep(Duration::from_millis(1));
-    }
-}
-
 #[test]
 fn a_worker_plays_a_grain_at_its_place_and_lets_go() {
     let project = tempfile::tempdir().unwrap();
     let file = silence_then_tone(project.path());
-    let status = Arc::new(Mutex::new(ScrubStatus::default()));
-    let worker = Worker::spawn(status.clone());
-    assert_eq!(status.lock().unwrap().workers, 1);
-
-    let grain = |at| Grain {
-        file: file.clone(),
-        at,
-        output: PreviewOutput::Manual,
-    };
-
-    let start = Instant::now();
-    assert!(worker.post(grain(1.0)));
-    let silent = played(&status, 1);
-    assert!(start.elapsed() >= GRAIN, "The grain was cut short");
-    assert!(silent.rendered_frames > 0, "{silent:?}");
-    assert_eq!(silent.peak, 0.0, "A grain reached past its length");
-    assert_eq!(silent.message, None);
-
-    assert!(worker.post(grain(4.5)));
-    let loud = played(&status, 2);
-    assert!(loud.rendered_frames > silent.rendered_frames);
-    assert!(loud.peak > 0.0, "{loud:?}");
-    assert_eq!(loud.resident_bytes, 0);
-
-    drop(worker);
-    let stopped = status.lock().unwrap().clone();
-    assert_eq!(stopped.workers, 0);
-    assert!(stopped.is_idle());
+    super::grain_workload::run(&file, false);
 }
 
 #[test]
@@ -294,11 +221,11 @@ fn sampling_a_clip_hears_its_sound_once_per_place() {
     assert!(first.peak > 0.0, "{first:?}");
 
     AudioTrack.sample_clip(&clip("id"), 4.5);
-    sleep(GRAIN);
-    assert_eq!(
-        scrub_status().grains,
-        1,
-        "A resting playhead says nothing new"
+    let unchanged = scrub_status();
+    assert_eq!(unchanged.grains, 1, "A resting playhead says nothing new");
+    assert!(
+        unchanged.is_idle(),
+        "A resting playhead queued another grain"
     );
 
     AudioTrack.sample_clip(&clip("id"), 1.0);
@@ -311,9 +238,10 @@ fn sampling_a_clip_hears_its_sound_once_per_place() {
             .as_deref(),
         Some("not-in-the-project@1.000")
     );
-    sleep(GRAIN);
-    assert_eq!(scrub_status().grains, 2);
-    assert_eq!(scrub_status().workers, 1);
+    let unchanged = scrub_status();
+    assert_eq!(unchanged.grains, 2);
+    assert_eq!(unchanged.workers, 1);
+    assert!(unchanged.is_idle(), "An unknown sound queued a grain");
 
     super::scrub::detach();
     let stopped = scrub_status();

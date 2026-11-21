@@ -1,7 +1,4 @@
 use super::*;
-use crate::AudioConfig;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
-use crate::state::AudioRuntimeControl;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -206,86 +203,5 @@ fn service_requests_preserve_thread_bound_state_across_a_failed_operation() {
 #[test]
 #[ignore = "requires a real default audio output device"]
 fn repeated_device_ownership_stops_callbacks_and_releases_playing_sources() {
-    check_device_cycles(512, false);
-}
-
-#[test]
-#[ignore = "requires a default output device supporting 256-frame buffers"]
-fn instrument_buffers_bound_command_lead_and_meet_output_deadlines() {
-    check_device_cycles(256, true);
-}
-
-fn check_device_cycles(buffer_size: u32, check_deadlines: bool) {
-    use crate::state::RuntimeAudioCommand;
-    use crate::{AudioCommand, VoiceSource, VoiceStart};
-    use acacia_audio_core::VoiceId;
-    use std::time::Duration;
-
-    for cycle in 0..3 {
-        let config = AudioConfig {
-            buffer_size,
-            physical_voices: 2,
-            ..Default::default()
-        };
-        let diagnostics = AudioDiagnostics::default();
-        let control = AudioRuntimeControl::new(Default::default());
-        let generation = control.begin_generation();
-        let (owner, resources) =
-            crate::output::open_output(&config, diagnostics.clone(), control, None)
-                .expect("open the default device on its owner thread");
-        let samples: Arc<[f32]> = vec![0.0; 96_000].into();
-        let weak = Arc::downgrade(&samples);
-        let monitor = crate::VoiceMonitor::default();
-        let submitted = resources.clock.current_samples();
-        resources
-            .commands
-            .try_send(RuntimeAudioCommand {
-                generation,
-                command: AudioCommand::PlayVoice {
-                    voice_id: VoiceId(1),
-                    source: VoiceSource::Buffer,
-                    clip_data: samples,
-                    clip_sample_rate: 48_000,
-                    clip_channels: 1,
-                    start: VoiceStart {
-                        monitor: Some(monitor.clone()),
-                        ..Default::default()
-                    },
-                },
-            })
-            .unwrap();
-        std::thread::sleep(Duration::from_millis(150));
-        assert!(resources.clock.current_samples() > 0);
-        assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
-        let latency = monitor.read().dsp_sample.saturating_sub(submitted);
-        drop(owner);
-        let stopped = resources.clock.current_samples();
-        std::thread::sleep(Duration::from_millis(30));
-        assert_eq!(resources.clock.current_samples(), stopped);
-        assert!(
-            weak.upgrade().is_none(),
-            "shutdown must release the active clip"
-        );
-        eprintln!(
-            "device cycle {cycle}: requested {buffer_size} frames, {} Hz, {stopped} samples, command lead {latency} samples, {:?}",
-            resources.clock.sample_rate(),
-            diagnostics.snapshot()
-        );
-        if check_deadlines {
-            assert!(
-                latency <= u64::from(buffer_size) * 2,
-                "command exceeded two output buffers"
-            );
-            assert_eq!(
-                diagnostics.snapshot().callback_deadline_misses,
-                0,
-                "output missed a deadline"
-            );
-            assert_eq!(
-                diagnostics.snapshot().output_underrun_frames,
-                0,
-                "output ran out of PCM"
-            );
-        }
-    }
+    crate::output::workload::smoke_device_ownership();
 }

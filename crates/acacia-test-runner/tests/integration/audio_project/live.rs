@@ -5,7 +5,7 @@ use acacia_test_runner::{
     TestBuildRequest, TestImage, TestRunReport, TestRunRequest, TestRunner, TestRuntime, TestTarget,
 };
 
-use crate::support::import_worker;
+use acacia_test_runner::stage_fresh_import_worker;
 
 #[test]
 #[ignore = "builds the production audio host and runs it against an isolated Linux audio server"]
@@ -90,7 +90,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
             if managed { 2 } else { 1 }
         );
         let player = if host == TestHost::Player {
-            import_worker::stage_fresh_import_worker(&directory.project);
+            stage_fresh_import_worker(&directory.project);
             Some(
                 acacia_test_runner::project_image(
                     &directory.project,

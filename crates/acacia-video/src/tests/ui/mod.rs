@@ -16,14 +16,7 @@ use acacia_ui::systems::{UICanvasBuildConfig, build_canvas_state_from_doc};
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
 
-fn write_temp_video(tag: &str) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "acacia-video-ui-{tag}-{}.webm",
-        acacia_core::AssetId::new()
-    ));
-    std::fs::write(&path, WEBM).expect("write video fixture");
-    path
-}
+use crate::workloads::audio_fixture::write_temp_video;
 
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
@@ -460,10 +453,6 @@ mod stress_soak;
 
 #[cfg(feature = "audio")]
 include!("audio_sync.rs");
-
-#[cfg(feature = "audio")]
-#[path = "audio_sync_device.rs"]
-mod audio_sync_device;
 
 /// Mark a live playback, reload a document in which the `<Video>` has moved
 /// down one DOM index, and report whether the marked playback survived.

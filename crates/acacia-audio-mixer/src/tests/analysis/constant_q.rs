@@ -156,21 +156,6 @@ fn chunking_and_stereo_downmix_preserve_the_result() {
 }
 
 #[test]
-#[ignore = "measure constant-Q cost on the validation host"]
-fn default_cost() {
-    let mut analyzer = ConstantQAnalyzer::new(&ConstantQOptions::default(), RATE, None).unwrap();
-    let samples = tone(440.0, RATE as usize);
-    let start = std::time::Instant::now();
-    for second in 0..10 {
-        analyzer.analyze(&samples, 1, RATE, second * u64::from(RATE));
-    }
-    eprintln!(
-        "constant-Q default: {:.3} ms per second of mono PCM",
-        start.elapsed().as_secs_f64() * 100.0
-    );
-}
-
-#[test]
 fn concurrent_readers_keep_phase_and_magnitude_from_one_publication() {
     let shared = Arc::new(ConstantQShared::new(
         &ConstantQOptions {

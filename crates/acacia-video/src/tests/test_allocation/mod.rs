@@ -79,19 +79,24 @@ unsafe impl GlobalAlloc for MeasuringAllocator {
 #[global_allocator]
 static TEST_ALLOCATOR: MeasuringAllocator = MeasuringAllocator;
 
+#[cfg(any(test, feature = "counter-benchmarks"))]
 struct MeasurementGuard;
 
+#[cfg(any(test, feature = "counter-benchmarks"))]
 impl Drop for MeasurementGuard {
     fn drop(&mut self) {
         MEASURING.with(|measuring| measuring.set(false));
     }
 }
 
+#[cfg(any(test, feature = "counter-benchmarks"))]
 struct Measurement {
+    #[cfg(test)]
     largest: usize,
     allocated_bytes: u64,
 }
 
+#[cfg(any(test, feature = "counter-benchmarks"))]
 fn measure<T>(run: impl FnOnce() -> T) -> (T, Measurement) {
     MEASURING.with(|measuring| {
         assert!(
@@ -105,17 +110,20 @@ fn measure<T>(run: impl FnOnce() -> T) -> (T, Measurement) {
     let output = run();
     drop(guard);
     let measurement = Measurement {
+        #[cfg(test)]
         largest: LARGEST.with(Cell::get),
         allocated_bytes: ALLOCATED_BYTES.with(Cell::get),
     };
     (output, measurement)
 }
 
+#[cfg(test)]
 pub(crate) fn largest_allocation_during<T>(run: impl FnOnce() -> T) -> (T, usize) {
     let (output, measurement) = measure(run);
     (output, measurement.largest)
 }
 
+#[cfg(any(test, feature = "counter-benchmarks"))]
 pub(crate) fn measure_allocated_bytes<T>(run: impl FnOnce() -> T) -> (T, u64) {
     let (output, measurement) = measure(run);
     (output, measurement.allocated_bytes)

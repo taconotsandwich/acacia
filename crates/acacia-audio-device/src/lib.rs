@@ -266,9 +266,18 @@ pub use acacia_audio_mixer::voice::monitor::{
     PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus,
 };
 
+#[cfg(any(test, feature = "test-support"))]
+pub use mixer::control::custom_effect_workload;
+
 #[cfg(feature = "test-support")]
 pub mod testing {
     pub use acacia_audio_mixer::mixer::state::MixerEngine;
+
+    /// Apply the production audio render worker's policy to this test thread.
+    #[cfg(target_os = "macos")]
+    pub fn configure_render_thread() -> Result<(), i32> {
+        crate::output::configure_render_thread()
+    }
 }
 
 pub use acacia_audio_mixer::voice::routing::VoiceSend;

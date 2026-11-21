@@ -538,7 +538,7 @@ impl PlaybackSession {
         self.stream.as_ref()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "counter-benchmarks"))]
     pub(crate) fn stream_mut(&mut self) -> Option<&mut StreamState> {
         self.stream.as_mut()
     }

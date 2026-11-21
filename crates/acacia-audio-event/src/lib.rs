@@ -121,10 +121,6 @@ pub use acacia_audio_device::WEB_WORKLET_RUSTFLAG;
 pub(crate) mod test_allocation;
 
 #[cfg(test)]
-#[path = "tests/timing.rs"]
-pub(crate) mod test_timing;
-
-#[cfg(test)]
 #[path = "tests/support/typed_effect.rs"]
 pub(crate) mod test_effect;
 
@@ -137,6 +133,16 @@ pub(crate) mod test_effect;
 ))]
 #[path = "tests/codec_reference.rs"]
 mod codec_reference;
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "wav",
+    feature = "flac",
+    any(test, feature = "benchmarks")
+))]
+#[doc(hidden)]
+#[path = "workloads/codec_seek.rs"]
+pub mod codec_seek_workload;
 
 pub use acacia_audio_core::{BusId, VcaId, VoiceId};
 

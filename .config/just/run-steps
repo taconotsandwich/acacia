@@ -35,7 +35,6 @@
 #                          a test fails, and so does a dotnet test that did
 #                          not pass, such as a skipped one
 #   optional=true          the step being unavailable never fails the run
-#   exclusive=true         no other step runs while it does
 #   resource=<name>[,<name>]  steps that share a resource never run at once
 # A step depends only on steps, all listed before `&&`. They are its producers:
 # they run first, at most once, and the step runs only when they passed. A
@@ -43,7 +42,7 @@
 # lines, each run in the justfile's folder:
 #   {"id", "name", "command": [...], "timeout", "tiers": [...], "env": {},
 #    "unset": [], "host": [], "probe": [], "resource": [], "kind", "optional",
-#    "exclusive", "after": [ids]}
+#    "after": [ids]}
 # A public recipe with [metadata("groups=<source>")] and no tier prints the
 # build groups of steps as JSON lines:
 #   {"id", "group", "list": [...] or null, "folders": ["<absolute path>", ...]}
@@ -66,9 +65,9 @@ IFS= read -r -d '' jq_defs <<'JQ' || true
 def gates: ["any", "per-host", "dev-only-host", "web", "no-std", "net", "ui", "macos", "macos-aarch64", "linux",
   "linux-aarch64", "linux-x86_64", "windows", "android", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
-def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional", "exclusive"];
+def step_keys: ["id", "timeout", "host", "probe", "resource", "kind", "optional"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "probe", "resource", "kind", "optional",
-  "exclusive", "after"];
+  "after"];
 def member_keys: ["id", "group", "list", "folders"];
 def text_list: type == "array" and all(.[]; type == "string");
 def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
@@ -102,14 +101,14 @@ def recipe_step($steps):
       timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
       tiers: groups, env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
-      exclusive: ($m.exclusive == "true"), after: [$deps[] | $steps[.] // empty],
+      after: [$deps[] | $steps[.] // empty],
       errors: [
         $meta.errors[],
         (($m | keys) - step_keys | .[] | "\($what): unknown metadata key `\(.)`"),
         (if ($m.timeout // "") | test("^(0|[1-9][0-9]*)$") then empty
          else "\($what): timeout must be a whole number of seconds" end),
         (if $m.host | list | . == [] then "\($what): host must name where the step runs, `any` if anywhere" else empty end),
-        ("optional", "exclusive" | select($m[.] != null and ($m[.] | IN("true", "false") | not))
+        ("optional" | select($m[.] != null and ($m[.] | IN("true", "false") | not))
          | "\($what): \(.) must be true or false"),
         ($deps[] | select($steps[.] == null)
          | "\($what): dependency `\(.)` is not a step; a step depends only on steps"),
@@ -124,7 +123,7 @@ def row_step($where; $family; $groups):
       id, name: (.name // .id), recipe: null, command, family: $family, timeout,
       tiers: (.tiers | if text_list then unique else . end), env: (.env // {}),
       unset: (.unset // []), host: (.host // []), probe: (.probe // []), resource: (.resource // []), kind,
-      optional: (.optional // false), exclusive: (.exclusive // false), after: (.after // []),
+      optional: (.optional // false), after: (.after // []),
       errors: [
         ((keys - row_keys)[] | "\($where): unknown key `\(.)`"),
         (if .id | type == "string" then empty else "\($where): id must be a string" end),
@@ -144,7 +143,7 @@ def row_step($where; $family; $groups):
         ("host", "probe", "resource", "after" | select($row[.] != null and ($row[.] | text_list | not))
          | "\($where): \(.) must be an array of strings"),
         (if .kind == null or (.kind | type == "string") then empty else "\($where): kind must be a string" end),
-        ("optional", "exclusive" | select($row[.] != null and ($row[.] | type != "boolean"))
+        ("optional" | select($row[.] != null and ($row[.] | type != "boolean"))
          | "\($where): \(.) must be true or false")
       ]
     };
@@ -305,7 +304,6 @@ def plan_text($tiers):
       (.resource | select(. != []) | "resource \(join(","))"),
       (.kind // empty | "kind \(.)"),
       (select(.optional) | "optional"),
-      (select(.exclusive) | "exclusive"),
       (.after | select(. != []) | "after \(join(","))"),
       (.group // empty | "build group \(.)"),
       (.folders[] | "build folder \(.)")
@@ -335,7 +333,7 @@ def bash_arrays($justfile; $root):
   | def array($name; f): "\($name)=(\(map(f | tostring | @sh) | join(" ")))";
     array("ids"; .id), array("timeouts"; .timeout), array("probes"; .probe | join(" ")),
     array("resources"; .resource | join(" ")), array("kinds"; .kind // ""),
-    array("optionals"; .optional), array("exclusives"; .exclusive),
+    array("optionals"; .optional),
     array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root)),
     array("groups"; [units | $group_index[.] | tostring] | join(" ")),
     array("lists"; if .list == null then "" else list_script($root) end),

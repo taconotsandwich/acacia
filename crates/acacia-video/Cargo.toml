@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [features]
+counter-benchmarks = ["benchmarks"]
+benchmarks = ["audio", "ui", "dep:acacia-benchmark-support", "dep:acacia-ui-compiler"]
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "audio"]
@@ -27,6 +29,8 @@ audio = ["dep:acacia-audio"]
 server = []
 
 [dependencies]
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs" }
 acacia-app    = { path = "../acacia-app" }
@@ -64,6 +68,7 @@ symphonia = { workspace = true, features = ["mkv", "isomp4"] }
 
 [dev-dependencies]
 acacia-project = { path = "../acacia-project" }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
 acacia-window = { path = "../acacia-window" }
 # Tests author `<video>` documents the way a project does: markup compiled
@@ -83,3 +88,28 @@ acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 
 [lints]
 workspace = true
+
+[[example]]
+name = "release-workload"
+path = "examples/release_workload.rs"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "audio-sync-device"
+path = "examples/audio_sync_device.rs"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "resource-soak"
+path = "examples/resource_soak.rs"
+required-features = ["counter-benchmarks"]
+
+[[example]]
+name = "decoder-shutdown"
+path = "examples/decoder_shutdown.rs"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "clip-allocations"
+path = "examples/clip_allocations.rs"
+required-features = ["counter-benchmarks"]

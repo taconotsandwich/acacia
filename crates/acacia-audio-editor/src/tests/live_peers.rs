@@ -1,85 +1,15 @@
 //! The client against peers that misbehave as a real game might.
 
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 
 use super::*;
 
-/// Accepts every connection and never says a word.
-struct SilentPeer {
-    listener: TcpListener,
-    accepted: Vec<TcpStream>,
-}
-
-impl SilentPeer {
-    fn new() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.set_nonblocking(true).unwrap();
-        Self {
-            listener,
-            accepted: Vec::new(),
-        }
-    }
-
-    fn address(&self) -> SocketAddr {
-        self.listener.local_addr().unwrap()
-    }
-
-    fn accept(&mut self) {
-        if let Ok((stream, _)) = self.listener.accept() {
-            // On macOS a socket inherits its listener's non-blocking mode, on
-            // Linux it does not, and only a blocking one has a read timeout.
-            stream.set_nonblocking(false).unwrap();
-            self.accepted.push(stream);
-        }
-    }
-}
+use crate::workloads::live_timing::SilentPeer;
 
 #[test]
-fn a_stalled_peer_costs_the_caller_nothing() {
-    let mut peer = SilentPeer::new();
-    let mut client = LiveClient::connect(endpoint(peer.address(), TOKEN), quick()).unwrap();
-
-    // What a frame calls, against a peer that will never answer. Each call has
-    // to come back in far less than the peer's silence, and over the whole run
-    // the slowest stays under a frame even on a machine that is building.
-    let mut slowest = Duration::ZERO;
-    let started = Instant::now();
-    let mut frames = 0;
-    while started.elapsed() < Duration::from_millis(400) {
-        peer.accept();
-        let call = Instant::now();
-        client.update();
-        let _ = client.status();
-        let _ = client.observation();
-        let _ = client.send(volume());
-        slowest = slowest.max(call.elapsed());
-        frames += 1;
-        sleep(Duration::from_millis(2));
-    }
-    assert!(
-        slowest < Duration::from_millis(50),
-        "A frame took {slowest:?}"
-    );
-    assert!(frames > 20, "Only {frames} frames ran");
-    assert_eq!(peer.accepted.len(), 1);
-    assert!(
-        matches!(client.status(), LiveStatus::Stalled { .. }),
-        "{:?}",
-        client.status()
-    );
-    assert!(client.observation().is_none());
-
-    // Letting go of the client does not wait for the peer either, and the
-    // socket closes soon after.
-    let drop_started = Instant::now();
-    drop(client);
-    assert!(drop_started.elapsed() < Duration::from_millis(50));
-    let stream = &mut peer.accepted[0];
-    stream.set_read_timeout(Some(PATIENCE)).unwrap();
-    let mut bytes = Vec::new();
-    stream.read_to_end(&mut bytes).unwrap();
-    assert!(!bytes.is_empty(), "The request did reach the peer");
+fn a_stalled_peer_keeps_its_state_and_releases_the_socket() {
+    crate::workloads::live_timing::stalled_peer(false);
 }
 
 #[test]

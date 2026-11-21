@@ -209,7 +209,7 @@ impl AudioDecodeStream {
         self.monitor.buffered_frames()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "benchmarks"))]
     pub(crate) fn generation(&self) -> u64 {
         self.generation
     }

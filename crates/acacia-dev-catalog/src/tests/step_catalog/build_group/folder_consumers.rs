@@ -123,8 +123,14 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
             "video.packed-lifecycle",
             "target/acacia-video/packed-lifecycle-cli",
         ),
-        ("web.audio-input", "target/acacia-dev/audio-web-input"),
-        ("web.audio-output", "target/acacia-dev/audio-web-output"),
+        (
+            "web.audio-input-state",
+            "target/acacia-dev/audio-web-input-check",
+        ),
+        (
+            "web.audio-output-state",
+            "target/acacia-dev/audio-web-output-check",
+        ),
     ] {
         assert!(has(id, folder), "{id}: {folder}");
     }

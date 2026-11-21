@@ -26,6 +26,9 @@ use crate::mixer::MASTER_BUS;
 use crate::preview::{follow_play, preview_output};
 
 pub mod backend;
+#[cfg(any(test, feature = "benchmarks"))]
+#[doc(hidden)]
+pub mod close_workload;
 mod rig;
 
 acacia_editor_rs::package_asset!("media/input.html");

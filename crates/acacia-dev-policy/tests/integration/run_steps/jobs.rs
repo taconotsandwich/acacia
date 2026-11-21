@@ -1,6 +1,5 @@
 //! `--jobs` runs independent steps side by side, keeps steps that share a
-//! resource apart, runs an exclusive step alone and starts a consumer only
-//! once its producers are done.
+//! resource apart and starts a consumer only once its producers are done.
 
 use super::*;
 
@@ -81,33 +80,6 @@ fn plan_names_the_resources_a_step_holds() {
          jobs.lane-second  Takes the lane once the first holder is done  \
          (timeout 30s; resource lane)\n\
          jobs.beside  Runs beside the lane holder  (timeout 30s)\n"
-    );
-}
-
-/// Without the flag all three would start together. The exclusive step waits
-/// until the first is done, and the last waits for the exclusive step even
-/// though a slot is free beside the first.
-#[test]
-fn an_exclusive_step_runs_alone_and_the_steps_after_it_wait() {
-    let catalog = Catalog::new();
-    let output = catalog.run(&["check", "exclusive", "--jobs", "3"]);
-    assert_exit(&output, 0);
-    assert_eq!(
-        catalog.state("order").unwrap(),
-        "start first\nend first\nstart alone\nend alone\nstart last\nend last\n"
-    );
-}
-
-#[test]
-fn plan_marks_an_exclusive_step() {
-    let output = Catalog::new().run(&["plan", "exclusive"]);
-    assert_exit(&output, 0);
-    assert_eq!(
-        stdout(&output),
-        "tier exclusive: 3 steps\n\
-         exclusive.first  Runs first, beside nothing exclusive  (timeout 30s)\n\
-         exclusive.alone  Runs with nothing beside it  (timeout 30s; exclusive)\n\
-         exclusive.last  Waits for the exclusive step before it  (timeout 30s)\n"
     );
 }
 

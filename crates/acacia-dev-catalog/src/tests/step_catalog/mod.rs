@@ -82,7 +82,6 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 "resource=gpu,ui-session",
                 "kind=libtest",
                 "optional=true",
-                "exclusive=true",
             ] },
         ],
         "body": [
@@ -114,7 +113,6 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 host: "macos-aarch64".to_owned(),
                 probes: owned(&["macos-gui", "gpu-adapter-hardware"]),
                 resources: owned(&["gpu", "ui-session"]),
-                exclusive: true,
                 kind: Some("libtest".to_owned()),
                 env: BTreeMap::from([
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
@@ -263,10 +261,6 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "kind=junit"]) }),
             "kind `junit` is not one of",
-        ),
-        (
-            json!({ "a": metadata(&["id=fixture.step", "host=any", "exclusive=yes"]) }),
-            "exclusive `yes` is not `true` or `false`",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "rows=breadth"]) }),

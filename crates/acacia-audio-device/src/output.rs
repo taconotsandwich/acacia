@@ -94,6 +94,9 @@ mod lifetime;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use lifetime::ThreadOwner;
 
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "benchmarks")))]
+pub mod workload;
+
 #[cfg(not(target_arch = "wasm32"))]
 pub mod native;
 #[cfg(not(target_arch = "wasm32"))]

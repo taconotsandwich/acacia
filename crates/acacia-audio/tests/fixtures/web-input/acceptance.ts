@@ -1,38 +1,19 @@
 // Drives the served fixture in Chrome for Testing (browser.ts) with
 // Chromium's fake microphone playing a known tone, then once more with the
-// permission refused. The integration harness builds and serves both hosts:
-//   just verify::web-audio-input
+// permission refused. The benchmark harness prepares the capture tone and
+// serves prebuilt fixtures for both hosts.
 import assert from "node:assert/strict";
 import { Browser, number, record } from "./browser.ts";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { accessSync } from "node:fs";
 
 const url = process.argv[2] ?? "http://127.0.0.1:4180";
+const timed = process.env.ACACIA_AUDIO_INPUT_TIMED === "1";
 const rate = 48_000;
 const amplitude = 0.5;
 const sessionBase = process.env.ACACIA_AUDIO_BROWSER_SESSION ?? `acacia-audio-input-${process.pid}`;
-const scratch = mkdtempSync(join(tmpdir(), "acacia-audio-input-"));
-const tone = join(scratch, "tone.wav");
-writeFileSync(tone, sineWav(440, amplitude, rate, 2));
-
-function sineWav(hz: number, peak: number, sampleRate: number, seconds: number): Uint8Array {
-  const frames = sampleRate * seconds;
-  const data = new DataView(new ArrayBuffer(44 + frames * 2));
-  const ascii = (offset: number, text: string) => {
-    for (let index = 0; index < text.length; index++) data.setUint8(offset + index, text.charCodeAt(index));
-  };
-  ascii(0, "RIFF"); data.setUint32(4, 36 + frames * 2, true); ascii(8, "WAVE");
-  ascii(12, "fmt "); data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, 1, true);
-  data.setUint32(24, sampleRate, true); data.setUint32(28, sampleRate * 2, true);
-  data.setUint16(32, 2, true); data.setUint16(34, 16, true);
-  ascii(36, "data"); data.setUint32(40, frames * 2, true);
-  for (let frame = 0; frame < frames; frame++) {
-    const value = Math.sin((2 * Math.PI * hz * frame) / sampleRate) * peak;
-    data.setInt16(44 + frame * 2, Math.round(value * 32767), true);
-  }
-  return new Uint8Array(data.buffer);
-}
+const tone = process.env.ACACIA_AUDIO_CAPTURE_TONE_PATH;
+assert(tone, "ACACIA_AUDIO_CAPTURE_TONE_PATH must name the prepared capture tone");
+accessSync(tone);
 
 function assertTone(state: Record<string, unknown>, sampleRate: number, channels: number): void {
   assert.equal(state.startError, null);
@@ -90,29 +71,32 @@ try {
   })()`);
   await granted.run(["click", "#start"]);
   await granted.waitFor(reading);
-  await granted.run(["wait", "1000"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().framesRead >= globalThis.audioAcceptance.read().format.sampleRate / 2");
   const capturing = await granted.read();
   assertTone(capturing, rate, 1);
 
-  await granted.evaluate(`(() => {
-    const until = performance.now() + 900;
-    while (performance.now() < until) {}
-  })()`);
-  await granted.waitFor("globalThis.audioAcceptance.read().overflowFrames > 0 && globalThis.audioAcceptance.read().droppedFrames === globalThis.audioAcceptance.read().overflowFrames");
-  const stalled = await granted.read();
-  assert(number(stalled.discontinuities) > number(capturing.discontinuities));
-  assert.equal(stalled.capturing, true);
-  assert.equal(stalled.error, null);
-  assert.equal(stalled.readError, null);
-  assert.equal(stalled.lostNotices, 0);
+  let stalled: Record<string, unknown> | null = null;
+  if (timed) {
+    await granted.evaluate(`(() => {
+      const until = performance.now() + 900;
+      while (performance.now() < until) {}
+    })()`);
+    await granted.waitFor("globalThis.audioAcceptance.read().overflowFrames > 0 && globalThis.audioAcceptance.read().droppedFrames === globalThis.audioAcceptance.read().overflowFrames");
+    stalled = await granted.read();
+    assert(number(stalled.discontinuities) > number(capturing.discontinuities));
+    assert.equal(stalled.capturing, true);
+    assert.equal(stalled.error, null);
+    assert.equal(stalled.readError, null);
+    assert.equal(stalled.lostNotices, 0);
+  }
 
 
   await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 0");
   await granted.evaluate("globalThis.audioAcceptance.suspendOutput()");
   await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 2");
   const outputSuspended = await granted.read();
-  await granted.run(["wait", "200"]);
-  assert.equal((await granted.read()).clockSamples, outputSuspended.clockSamples);
+  if (timed) await granted.run(["wait", "200"]);
+  if (timed) assert.equal((await granted.read()).clockSamples, outputSuspended.clockSamples);
   await granted.evaluate("globalThis.audioAcceptance.pauseMixer(true)");
   await granted.evaluate("globalThis.audioAcceptance.resumeOutput()");
   await granted.waitFor("globalThis.audioAcceptance.read().sessionState === 0");
@@ -158,10 +142,11 @@ try {
 
   const gaps = number(capturing.discontinuities);
   await granted.evaluate("globalThis.captureContexts.at(-1).suspend()");
-  await granted.run(["wait", "200"]);
+  if (timed) await granted.run(["wait", "200"]);
   const suspended = await granted.read();
-  await granted.run(["wait", "200"]);
-  assert.equal((await granted.read()).captured, suspended.captured);
+  if (timed) await granted.run(["wait", "200"]);
+  if (timed) assert.equal((await granted.read()).captured, suspended.captured);
+  assert.equal(await granted.evaluate("globalThis.captureContexts.at(-1).state"), "suspended");
   assert.equal(suspended.capturing, true);
   await granted.evaluate("globalThis.captureContexts.at(-1).resume()");
   await granted.waitFor(`globalThis.audioAcceptance.read().captured > ${number(suspended.captured)}`);
@@ -173,10 +158,11 @@ try {
     Object.defineProperty(globalThis.captureTrack, 'muted', { configurable: true, value: true });
     globalThis.captureTrack.dispatchEvent(new Event('mute'));
   })()`);
-  await granted.run(["wait", "200"]);
+  if (timed) await granted.run(["wait", "200"]);
   const muted = await granted.read();
-  await granted.run(["wait", "200"]);
-  assert.equal((await granted.read()).captured, muted.captured);
+  if (timed) await granted.run(["wait", "200"]);
+  if (timed) assert.equal((await granted.read()).captured, muted.captured);
+  assert.equal(await granted.evaluate("globalThis.captureTrack.muted"), true);
   await granted.evaluate(`(() => {
     delete globalThis.captureTrack.muted;
     globalThis.captureTrack.dispatchEvent(new Event('unmute'));
@@ -213,7 +199,7 @@ try {
   await granted.waitFor(ready);
   await granted.run(["click", "#start"]);
   await granted.waitFor(reading);
-  await granted.run(["wait", "1000"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().framesRead >= globalThis.audioAcceptance.read().format.sampleRate / 2");
   const stereo = await granted.read();
   assertTone(stereo, 44_100, 2);
 
@@ -226,7 +212,7 @@ try {
   await granted.waitFor(ready);
   await granted.run(["click", "#start"]);
   await granted.waitFor(reading);
-  await granted.run(["wait", "1000"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().framesRead >= globalThis.audioAcceptance.read().format.sampleRate / 2");
   const selectedChannel = await granted.read();
   assertTone(selectedChannel, rate, 1);
   await granted.run(["click", "#end"]);
@@ -243,7 +229,7 @@ try {
   await granted.waitFor(ready);
   await granted.run(["click", "#start"]);
   await granted.waitFor(reading);
-  await granted.run(["wait", "1000"]);
+  await granted.waitFor("globalThis.audioAcceptance.read().framesRead >= globalThis.audioAcceptance.read().format.sampleRate / 2");
   const requiredRaw = await granted.read();
   assertTone(requiredRaw, rate, 1);
 
@@ -399,5 +385,4 @@ try {
 } finally {
   await granted.close();
   await denied.close();
-  rmSync(scratch, { recursive: true, force: true });
 }

@@ -1,9 +1,9 @@
 use acacia_test::{TestHost, TestLanguage, TestPresentation};
 use acacia_test_runner::{TestRunRequest, TestRuntime, TestTarget};
 
-use crate::support::import_worker;
 use crate::support::managed_project;
 use crate::support::project as project_support;
+use acacia_test_runner::stage_fresh_import_worker;
 
 #[test]
 #[ignore = "publishes a browser-wasm managed project and executes it in a fresh headless browser"]
@@ -28,7 +28,7 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
     eprintln!("Managed browser qualification: {}", project.display());
     let runner = project_support::runner();
     managed_project::discover(&runner, project);
-    import_worker::stage_fresh_import_worker(project);
+    stage_fresh_import_worker(project);
     managed_project::run_cases(
         &runner,
         project,
@@ -81,7 +81,7 @@ fn managed_scheme_changes_drain_in_the_browser_player() {
         .discover(project, Default::default())
         .expect("discover the authored scheme case");
     assert_eq!(cases.len(), 1, "{cases:#?}");
-    import_worker::stage_fresh_import_worker(project);
+    stage_fresh_import_worker(project);
 
     let mut request = TestRunRequest::new(project);
     request.host = Some(TestHost::Player);
@@ -188,7 +188,7 @@ fn capture_camera_frames(two_dimensional: bool) {
     assert_eq!(case.options.presentation, TestPresentation::Offscreen);
     assert!(!project.join("fixture-ran.txt").exists());
     assert!(!project.join("gameplay-ran.txt").exists());
-    import_worker::stage_fresh_import_worker(project);
+    stage_fresh_import_worker(project);
 
     let mut request = TestRunRequest::new(project);
     request.ids.push(case.id.clone());

@@ -278,6 +278,16 @@ warnings-runtime:
         -p acacia-xatlas \
         -p acacia-zone \
         --all-targets --locked \
+        --features acacia-audio-device/benchmarks \
+        --features acacia-audio-device/test-support \
+        --features acacia-audio-event/benchmarks \
+        --features acacia-audio-event/flac \
+        --features acacia-audio-event/test-support \
+        --features acacia-audio-event/wav \
+        --features acacia-audio-mixer/analysis \
+        --features acacia-audio-mixer/test-support \
+        --features acacia-video/benchmarks \
+        --features acacia-video/counter-benchmarks \
         --features acacia-zone/dimension-2d \
         --features acacia-zone/dimension-3d \
         --features acacia-animation2d/render \
@@ -408,6 +418,8 @@ warnings-editor:
         -p acacia-animation-inspection \
         -p acacia-behavior-inspection \
         --all-targets --locked \
+        --features acacia-audio-editor/benchmarks \
+        --features acacia-audio-editor/timeline \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \

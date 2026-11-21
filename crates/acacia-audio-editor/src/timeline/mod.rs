@@ -8,6 +8,11 @@
 mod scrub;
 mod track;
 
+#[cfg(any(test, feature = "benchmarks"))]
+#[doc(hidden)]
+#[path = "../workloads/grain.rs"]
+pub mod grain_workload;
+
 use std::sync::{Arc, Once};
 
 use acacia_script_rs::editor::{on_code_loaded, on_code_unloading};

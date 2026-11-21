@@ -1,58 +1,10 @@
 use std::path::Path;
-use std::process::Command;
-use std::time::{Duration, Instant};
 
 use crate::AudioDecoder;
-use acacia_audio_mixer::stream::worker::{StreamDriver, StreamOpen};
+use crate::codec_seek_workload::{ffmpeg, write_signal, write_signal_with_depth};
 use acacia_audio_core::AudioCodec;
 use acacia_audio_dsp::stream::opus::OpusDecoder;
 use acacia_audio_dsp::stream::source::StreamSource;
-
-fn ffmpeg(arguments: &[&str], output: &Path) {
-    let result = Command::new("ffmpeg")
-        .args(["-nostdin", "-hide_banner", "-loglevel", "error", "-y"])
-        .args(arguments)
-        .args(["-threads", "4"])
-        .arg(output)
-        .output()
-        .expect("reference acceptance tests require ffmpeg with libopus");
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-}
-
-fn write_signal(path: &Path, rate: u32, channels: u16) {
-    write_signal_with_depth(path, rate, channels, 16);
-}
-
-fn write_signal_with_depth(path: &Path, rate: u32, channels: u16, bits: u16) {
-    let mut writer = hound::WavWriter::create(
-        path,
-        hound::WavSpec {
-            channels,
-            sample_rate: rate,
-            bits_per_sample: bits,
-            sample_format: hound::SampleFormat::Int,
-        },
-    )
-    .unwrap();
-    for frame in 0..rate * 3 + 137 {
-        let time = f64::from(frame) / f64::from(rate);
-        let envelope = 0.6 + 0.3 * (std::f64::consts::TAU * 3.0 * time).sin();
-        for channel in 0..channels {
-            let frequency = 170.0 + 83.0 * f64::from(channel);
-            let value = envelope
-                * (0.45 * (std::f64::consts::TAU * frequency * time).sin()
-                    + 0.15 * (std::f64::consts::TAU * (720.0 * time + 113.0 * time * time)).sin());
-            writer
-                .write_sample((value * ((1u64 << (bits - 1)) - 1) as f64).round() as i32)
-                .unwrap();
-        }
-    }
-    writer.finalize().unwrap();
-}
 
 fn snr(actual: &[f32], expected: &[f32]) -> f64 {
     assert_eq!(actual.len(), expected.len());
@@ -160,125 +112,11 @@ fn opus_matches_libopus_across_rates_channels_frames_and_seeks() {
 }
 
 #[test]
-#[ignore = "seek contention acceptance: generates long FLAC with ffmpeg; run on the build host"]
-fn flac_seek_does_not_starve_another_stream() {
-    for (rate, channels) in [(48_000, 2), (96_000, 8), (192_000, 8)] {
-        measure_flac_seek(rate, channels);
-    }
-}
-
-fn measure_flac_seek(rate: u32, channels: u16) {
+#[ignore = "FLAC seek correctness: prepares long clips with ffmpeg; run on the build host"]
+fn flac_seeks_preserve_another_streams_pcm() {
     let directory = tempfile::tempdir().unwrap();
-    let long_clip = directory.path().join("long.flac");
-    ffmpeg(
-        &[
-            "-f",
-            "lavfi",
-            "-i",
-            &format!("anoisesrc=color=pink:sample_rate={rate}:duration=180:seed=57"),
-            "-ac",
-            &channels.to_string(),
-            "-sample_fmt",
-            "s16",
-            "-c:a",
-            "flac",
-        ],
-        &long_clip,
-    );
-    let steady_clip = directory.path().join("steady.wav");
-    write_signal(&steady_clip, 48_000, 2);
-    let diagnostics = acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics::default();
-    let (_reclaim_tx, reclaim_rx) =
-        acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &acacia_audio_core::AudioMemory::default())
-            .unwrap();
-    let driver = StreamDriver::new(
-        2,
-        diagnostics.clone(),
-        reclaim_rx,
-        std::sync::Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
-    let (steady, _) = driver
-        .open(StreamOpen {
-            memory: acacia_audio_core::AudioMemory::default(),
-            source: StreamSource::Path(steady_clip.into()),
-            codec: AudioCodec::Wav,
-            source_rate: 48_000,
-            channels: 2,
-            buffers: crate::StreamBufferOptions {
-                ring_ms: 1_500,
-                decode_frames: 1024,
-                ..Default::default()
-            },
-            start_frame: 0,
-            looping: true,
-            loop_region: None,
-            total_frames: 144_137,
-        })
-        .unwrap();
-    let monitor = steady.monitor();
-    let mut reader = steady.claim();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while monitor.buffered_frames() < 36_000 {
-        assert!(Instant::now() < deadline, "steady stream did not fill");
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    let started = Instant::now();
-    let (seeked, _) = driver
-        .open(StreamOpen {
-            memory: acacia_audio_core::AudioMemory::default(),
-            source: StreamSource::Path(long_clip.into()),
-            codec: AudioCodec::Flac,
-            source_rate: rate,
-            channels,
-            buffers: crate::StreamBufferOptions {
-                ring_ms: 1_500,
-                decode_frames: 1024,
-                ..Default::default()
-            },
-            start_frame: 175 * u64::from(rate),
-            looping: false,
-            loop_region: None,
-            total_frames: 180 * u64::from(rate),
-        })
-        .unwrap();
-    let seek_monitor = seeked.monitor();
-    let quantum = Duration::from_secs_f64(512.0 / 48_000.0);
-    let mut next_callback = started;
-    let mut output = [0.0; 1_024];
-    let mut missing = 0;
-    let mut max_gap = Duration::ZERO;
-    let mut last_callback = started;
-    while seek_monitor.buffered_frames() < (u64::from(rate) * 375 / 1000) as usize {
-        assert!(
-            started.elapsed() < Duration::from_secs(45),
-            "seek did not finish"
-        );
-        let now = Instant::now();
-        max_gap = max_gap.max(now.duration_since(last_callback));
-        last_callback = now;
-        let read = reader.read_interleaved(&mut output, 512);
-        missing += 512 - read.frames_read;
-        next_callback += quantum;
-        std::thread::sleep(next_callback.saturating_duration_since(Instant::now()));
-    }
-    println!(
-        "FLAC_SEEK rate={rate} channels={channels} duration_ms={:.2} missing_frames={missing} max_consumer_gap_ms={:.2} reserve_ms=750",
-        started.elapsed().as_secs_f64() * 1_000.0,
-        max_gap.as_secs_f64() * 1_000.0
-    );
-    assert_eq!(
-        missing, 0,
-        "FLAC seeking starved an unrelated playing stream"
-    );
-    assert_eq!(diagnostics.snapshot().voices_rejected, 0);
-    drop(reader);
-    drop(monitor);
-    drop(seek_monitor);
-    drop(seeked);
-    drop(driver);
+    crate::codec_seek_workload::prepare(directory.path());
+    crate::codec_seek_workload::execute(directory.path(), false);
 }
 
 #[test]

@@ -90,7 +90,8 @@ public final class ProbeActivity extends Activity {
         if (getIntent().getBooleanExtra("device_checks", false)
                 || getIntent().getBooleanExtra("defaults_checks", false)
                 || getIntent().getBooleanExtra("midi_checks", false)
-                || getIntent().getBooleanExtra("capture_checks", false)) run.post(this::check);
+                || getIntent().getBooleanExtra("capture_checks", false)
+                || getIntent().getBooleanExtra("benchmark_checks", false)) run.post(this::check);
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
@@ -105,14 +106,19 @@ public final class ProbeActivity extends Activity {
         new Thread(() -> {
             String report;
             try {
-                int mode = getIntent().getBooleanExtra("device_checks", false) ? 1
+                int mode = getIntent().getBooleanExtra("benchmark_checks", false) ? 4
+                    : getIntent().getBooleanExtra("device_checks", false) ? 1
                     : getIntent().getBooleanExtra("defaults_checks", false) ? 2
                     : getIntent().getBooleanExtra("midi_checks", false) ? 3 : 0;
                 report = runChecks(this, mode);
             }
             catch (Throwable error) { report = "FAIL " + error; }
             final String text = report;
-            android.util.Log.i("AcaciaInputChecks", text);
+            String token = getIntent().getStringExtra("acacia_bench_run");
+            String logged = token == null ? text
+                : "ACACIA_BENCH_RUN " + token + " "
+                    + text.replace("\n", "\nACACIA_BENCH_RUN " + token + " ");
+            android.util.Log.i("AcaciaInputChecks", logged);
             runOnUiThread(() -> { result.setText(text); run.setEnabled(true); });
         }, "audio-input-checks").start();
     }

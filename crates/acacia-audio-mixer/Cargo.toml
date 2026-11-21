@@ -67,6 +67,8 @@ objc2 = "=0.6.5"
 cpal = { workspace = true, features = ["wasm-bindgen"] }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }
@@ -84,3 +86,8 @@ workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[[bench]]
+name = "constant_q"
+harness = false
+required-features = ["analysis", "test-support"]

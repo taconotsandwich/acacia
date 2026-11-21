@@ -55,7 +55,8 @@ pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'loca
                 acacia_audio::set_android_activity(vm.get_raw().cast(), activity.as_raw().cast());
             }
             let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match mode {
-                0 => check(env),
+                0 => check(env, false),
+                4 => check(env, true),
                 1 => devices::check(env),
                 2 => defaults::check(env),
                 3 => midi::check(env),
@@ -104,7 +105,7 @@ fn read_audio(session: &mut AudioInputSession) -> Result<u64, String> {
     Ok(frames)
 }
 
-fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
+fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {
     let mut input = AudioInput::new();
     if input.permission() != AudioInputPermission::Granted {
         return Err("permission not granted".into());
@@ -143,14 +144,14 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         )
         .map_err(|error| error.to_string())?;
     read_audio(&mut second)?;
-    let closing = Instant::now();
+    let closing = timed.then(Instant::now);
     drop(first);
-    if closing.elapsed() > Duration::from_secs(1) {
-        return Err("closing a session took over one second".into());
-    }
+    let close_nanos = closing.map(|closing| closing.elapsed().as_nanos());
     read_audio(&mut second)?;
     drop(second);
-    let mut report = format!("frames={first_frames}; independent sessions and bounded close; capabilities={capabilities:?}");
+    let mut report = format!(
+        "frames={first_frames}; independent sessions and release; capabilities={capabilities:?}"
+    );
     let mut confirmed_controls = 0;
     let mut rejected_controls = 0;
     for index in 0..3 {
@@ -233,5 +234,11 @@ fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     report.push_str(
         "; Android-managed focus competition, injected losses, resume, discontinuities, stale callbacks, and shared ownership passed",
     );
+    if let Some(close_nanos) = close_nanos {
+        report.push('\n');
+        report.push_str(&format!(
+            r#"ACACIA_BENCH {{"case":"audio.android.input-close","metric":"nanoseconds","value":{close_nanos}}}"#
+        ));
+    }
     Ok(report)
 }
