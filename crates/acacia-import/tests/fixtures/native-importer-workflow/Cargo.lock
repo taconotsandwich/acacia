@@ -47,10 +47,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-derive"
+version = "0.1.0"
+dependencies = [
+ "darling",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-ffi-abi",
  "acacia-import-protocol",
  "libloading",
  "linkme",
@@ -60,6 +71,13 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
+]
+
+[[package]]
+name = "acacia-ffi-abi"
+version = "0.1.0"
+dependencies = [
+ "acacia-derive",
 ]
 
 [[package]]

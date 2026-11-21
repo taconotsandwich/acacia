@@ -11,23 +11,30 @@ pub(super) fn build(rust: bool) -> [tempfile::TempDir; 2] {
     std::fs::write(project.path().join("acacia.toml"), "[project]\nname = \"drawers\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n[native_plugins]\ngame = {path = \"game\", importers = false}\n").unwrap();
     let attributes = project.path().join("attributes");
     std::fs::create_dir_all(attributes.join("src")).unwrap();
-    std::fs::write(attributes.join("Cargo.toml"), format!("[package]\nname = \"drawer-attributes\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{path = {:?}, default-features = false, features = [\"plugin\"]}}\n", crates.join("acacia-script-rs"))).unwrap();
+    std::fs::write(attributes.join("Cargo.toml"), format!("[package]\nname = \"drawer-attributes\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{path = {:?}, default-features = false, features = [\"plugin\"]}}\n", crates.join("acacia-script-rs"))).unwrap();
     std::fs::write(attributes.join("src/lib.rs"), include_str!("attributes.rs")).unwrap();
     let game = project.path().join("game");
     std::fs::create_dir_all(game.join("src")).unwrap();
-    std::fs::write(game.join("Cargo.toml"), format!("[package]\nname = \"drawer-game\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{path = {:?}}}\ndrawer-attributes = {{path = \"../attributes\"}}\n", crates.join("acacia-script-rs"))).unwrap();
+    std::fs::write(game.join("Cargo.toml"), format!("[package]\nname = \"drawer-game\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{path = {:?}}}\ndrawer-attributes = {{path = \"../attributes\"}}\n", crates.join("acacia-script-rs"))).unwrap();
     std::fs::write(game.join("src/lib.rs"), include_str!("game.rs")).unwrap();
+    acacia_project::cargo_workspace::write_default(project.path(), &["attributes", "game"])
+        .unwrap();
     fixture::build_rust_project_metadata(project.path()).unwrap();
     fixture::refresh_native_script_manifest(project.path()).unwrap();
     if rust {
         let editor = project.path().join("editor");
         std::fs::create_dir_all(editor.join("src")).unwrap();
-        std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"native-drawers\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-editor-rs = {{path = {:?}}}\nacacia-script-rs = {{path = {:?}}}\ndrawer-attributes = {{path = \"../attributes\"}}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
+        std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"native-drawers\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{path = {:?}}}\nacacia-script-rs = {{path = {:?}}}\ndrawer-attributes = {{path = \"../attributes\"}}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
         std::fs::write(editor.join("src/lib.rs"), include_str!("drawer.rs")).unwrap();
         let manifest = project.path().join("acacia.toml");
         let text = std::fs::read_to_string(&manifest).unwrap()
             + "\n[editor_plugins]\ndrawers = {path = \"editor\"}\n";
         std::fs::write(manifest, text).unwrap();
+        acacia_project::cargo_workspace::write_default(
+            project.path(),
+            &["attributes", "game", "editor"],
+        )
+        .unwrap();
         acacia_editor::project::run_build_scripts_blocking(
             &acacia_editor::project::BuildScriptsParams {
                 project_dir: project.path().into(),

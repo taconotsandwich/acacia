@@ -94,12 +94,13 @@ fn palette_editor(
                 .ancestors()
                 .nth(4)
                 .unwrap();
-            std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"rust-palette\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-editor-rs = {{ path = {:?} }}\nacacia-script-rs = {{ path = {:?} }}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
+            std::fs::write(editor.join("Cargo.toml"), format!("[package]\nname = \"rust-palette\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-editor-rs = {{ path = {:?} }}\nacacia-script-rs = {{ path = {:?} }}\n", crates.join("acacia-editor-rs"), crates.join("acacia-script-rs"))).unwrap();
             std::fs::write(
                 editor.join("src/lib.rs"),
                 include_str!("managed_windows/palette_window.rs"),
             )
             .unwrap();
+            acacia_project::cargo_workspace::write_default(project.path(), &["editor"]).unwrap();
             let manifest = project.path().join("acacia.toml");
             let contents = std::fs::read_to_string(&manifest).unwrap()
                 + "\n[editor_plugins]\npalette = { path = \"editor\" }\n";

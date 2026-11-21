@@ -36,10 +36,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-audio-plugin-api"
-version = "0.1.0"
-
-[[package]]
 name = "acacia-binary"
 version = "0.1.0"
 dependencies = [
@@ -98,6 +94,7 @@ dependencies = [
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
+ "acacia-ffi-abi",
  "linkme",
  "spin",
 ]
@@ -129,6 +126,9 @@ dependencies = [
 [[package]]
 name = "acacia-ffi-abi"
 version = "0.1.0"
+dependencies = [
+ "acacia-derive",
+]
 
 [[package]]
 name = "acacia-file-lock"
@@ -239,7 +239,6 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
- "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",

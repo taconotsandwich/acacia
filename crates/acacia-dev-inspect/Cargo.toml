@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-editor-cli = { path = "../acacia-editor-cli" }
+acacia-editor-cli = { path = "../acacia-editor-cli", features = ["import-worker-fixtures"] }
 acacia-project = { path = "../acacia-project" }
 tempfile.workspace = true
 toml_edit.workspace = true

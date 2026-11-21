@@ -177,12 +177,13 @@ pub(super) fn open_plugin_window(
 fn write_rust_plugin(project: &std::path::Path, plugin: &WindowPlugin<'_>) {
     let editor = project.join("editor");
     std::fs::create_dir_all(editor.join("src")).unwrap();
+    acacia_project::cargo_workspace::write_default(project, &["editor"]).unwrap();
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(4)
         .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"rust-window-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\n",
+        "[package]\nname = \"rust-window-fixture\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\n",
     );
     for dependency in ["acacia-editor-rs", "acacia-script-rs"]
         .iter()
