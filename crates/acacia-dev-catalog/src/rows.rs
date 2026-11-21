@@ -220,9 +220,15 @@ impl Row {
     /// The step runner's runner kind; a row without tests has none, so the
     /// zero-test guard does not judge it.
     pub fn runner_kind(&self) -> Option<&'static str> {
-        match self.kind {
-            RowKind::Libtest(_) => {
-                (!breadth::ROWS_WITHOUT_TESTS.contains(&self.id)).then_some("libtest")
+        match &self.kind {
+            RowKind::Libtest(libtest) => {
+                // A separately selected doctest target may contain no examples.
+                (!breadth::ROWS_WITHOUT_TESTS.contains(&self.id)
+                    && libtest
+                        .suites
+                        .iter()
+                        .any(|suite| !matches!(suite.target, CargoTestTarget::DocTests(_))))
+                .then_some("libtest")
             }
             RowKind::FeatureCheck => None,
         }

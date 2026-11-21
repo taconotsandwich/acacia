@@ -20,6 +20,9 @@ use crate::{
 
 use super::leak;
 
+#[path = "selection.rs"]
+mod selection;
+
 type Case = (String, ExecutingTarget, String);
 
 /// Keep the original targets, doctests and uncovered CPU tests. Only a
@@ -164,8 +167,7 @@ pub(super) fn partition(
                 }
             }
         }
-        row.args = exclude(&row.args, &names)?;
-        result.push(row);
+        result.extend(selection::bounded(row, inventory, &exclusions, &names)?);
     }
     Ok(result)
 }
