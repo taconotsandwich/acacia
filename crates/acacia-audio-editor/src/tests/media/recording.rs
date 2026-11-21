@@ -21,7 +21,6 @@ const RATE: u32 = 48_000;
 const CLIP_FRAMES: u32 = 4_800;
 const CHANNELS: usize = 2;
 const INT16_STEP: f32 = 1.0 / 32_767.0;
-const FILLED_DISK: &str = "ACACIA_AUDIO_RECORDING_FILE_LIMIT";
 
 fn mixer(rate: u32) -> String {
     format!(
@@ -320,6 +319,7 @@ fn a_take_with_nowhere_to_write_says_so() {
 #[cfg(unix)]
 #[test]
 fn a_file_that_stops_growing_ends_the_take_and_says_so() {
+    const FILLED_DISK: &str = "ACACIA_AUDIO_RECORDING_FILE_LIMIT";
     if std::env::var_os(FILLED_DISK).is_none() {
         let run = std::process::Command::new("sh")
             .args([
