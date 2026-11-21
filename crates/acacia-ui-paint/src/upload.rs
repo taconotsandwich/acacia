@@ -151,7 +151,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             else {
                 return;
             };
-            UiPipelines::new(&gpu, &shaders, &target_formats, depth_format)
+            // Finish cold resource preparation before this output's first frame.
+            gpu.pipeline_cache()
+                .warmup(|| UiPipelines::new(&gpu, &shaders, &target_formats, depth_format))
         };
         match pipeline_result {
             Ok(pipelines) => world.insert_resource(pipelines),

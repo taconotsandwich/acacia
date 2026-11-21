@@ -1,11 +1,11 @@
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter};
-use acacia_gpu::{BackendId, GpuDevice, TextureFormat, TextureHandle};
+use acacia_gpu::{BackendId, GpuDevice, PipelineCache, TextureFormat, TextureHandle};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_ui_paint::{ClipId, ClipShape, UiDrawList, UiFilterOp, UiLayerEffect};
 
-use super::{CanvasMode, SIZE, configured_world, modes, render, scene};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, modes, render, scene};
 
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const FRAMES: usize = 12;
@@ -102,6 +102,43 @@ impl Frames {
             .expect("execute production UI passes");
         output
     }
+}
+
+#[test]
+fn cold_ui_preparation_finishes_before_the_first_nonblocking_frame() {
+    let Some(gpu) = counting_device() else {
+        return;
+    };
+    let gpu = gpu.with_pipeline_waiting(false);
+    let cache = gpu.pipeline_cache();
+    let _recording = PipelineCache::rendering();
+    let (mut world, feature) =
+        configured_world(&gpu, scene(&[]), FORMAT, CanvasMode::Overlay, |_| {});
+    assert!(
+        world
+            .get_resource::<acacia_ui_paint::UiPipelines>()
+            .is_some()
+    );
+    let prepared = cache.statistics();
+    assert!(prepared.render_builds > 0, "{prepared:?}");
+    assert!(prepared.draw_misses > 0, "{prepared:?}");
+    assert_eq!(prepared.pending_lookups, 0, "{prepared:?}");
+
+    acacia_ui_paint::ui_gpu_upload_system(&mut world);
+    let reused = cache.statistics();
+    assert_eq!(reused.render_builds, prepared.render_builds);
+    assert_eq!(reused.hits, prepared.hits);
+    assert_eq!(reused.pending_lookups, 0);
+
+    let mut frames = Frames::default();
+    let output = frames.draw(&gpu, &world, feature.as_ref());
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        frames.textures.texture(output).unwrap(),
+        SIZE,
+        SIZE,
+    ));
+    assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
 }
 
 #[test]
