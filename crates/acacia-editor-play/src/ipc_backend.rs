@@ -44,6 +44,9 @@ use crate::{
 use channel::Channel;
 
 mod channel;
+#[cfg(all(unix, any(test, feature = "benchmarks")))]
+#[doc(hidden)]
+pub mod workloads;
 
 /// Environment variable naming the compiled play child.
 ///

@@ -10,6 +10,8 @@ use crate::project_packages::validate_startup_editor_package_support;
 
 pub mod paths;
 pub mod renderers;
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod workload;
 
 pub struct PreparedEditor {
     pub host: EditorHost,

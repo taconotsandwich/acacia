@@ -251,6 +251,7 @@ xxhash-rust.workspace = true
 libc = "=0.2.191"
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-render = { path = "../acacia-render" }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }

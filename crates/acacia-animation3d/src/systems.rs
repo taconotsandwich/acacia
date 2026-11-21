@@ -89,6 +89,9 @@ include!("systems/render_sync.rs");
 include!("systems/root_motion.rs");
 include!("systems/socket_attachments.rs");
 
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod benchmarks;
+
 #[cfg(all(test, feature = "runtime-render"))]
 #[path = "tests/systems/mod.rs"]
 mod tests;

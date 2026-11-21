@@ -80,12 +80,36 @@ pub fn measure(
     frames: usize,
     each_frame: &mut dyn FnMut(&mut App),
 ) -> Measured {
+    run(rig, scenario, frames, each_frame, true)
+}
+
+/// Run the same input and correctness assertions without schedule timings.
+pub fn exercise(
+    rig: &mut Rig,
+    scenario: Scenario,
+    frames: usize,
+    each_frame: &mut dyn FnMut(&mut App),
+) -> Measured {
+    run(rig, scenario, frames, each_frame, false)
+}
+
+fn run(
+    rig: &mut Rig,
+    scenario: Scenario,
+    frames: usize,
+    each_frame: &mut dyn FnMut(&mut App),
+    timing: bool,
+) -> Measured {
     assert!(frames >= MIN_FRAMES, "a scenario needs {MIN_FRAMES} frames");
+    acacia_ecs::enable_profiling(false);
     let script = Script::prepare(rig, scenario, frames);
     // What setting up did is not the scenario's.
     let _ = acacia_ui::test_support::take_counters();
-    let _ = acacia_ecs::take_frame_timings();
-    acacia_ecs::enable_profiling(true);
+    let profiling = timing.then(|| {
+        let _ = acacia_ecs::take_frame_timings();
+        acacia_ecs::enable_profiling(true);
+        Profiling
+    });
     let mut measured = Measured {
         frames: Vec::with_capacity(frames),
         counters: BTreeMap::new(),
@@ -94,17 +118,33 @@ pub fn measure(
         script.input(rig, index);
         each_frame(&mut rig.app);
         support::host_frame(&mut rig.app);
-        let timings = acacia_ecs::take_frame_timings().expect("a profiled frame is timed");
-        measured.frames.push(Frame::from_timings(&timings));
+        let frame = if timing {
+            let timings = acacia_ecs::take_frame_timings().expect("a profiled frame is timed");
+            Frame::from_timings(&timings)
+        } else {
+            Frame {
+                total_us: 0.0,
+                phases: Default::default(),
+            }
+        };
+        measured.frames.push(frame);
         for (name, count) in acacia_ui::test_support::take_counters() {
             *measured.counters.entry(name.to_owned()).or_default() += count;
         }
         rig.thread.handle().with_session(|_| ());
         script.check(rig, index);
     }
-    acacia_ecs::enable_profiling(false);
+    drop(profiling);
     script.finish(rig);
     measured
+}
+
+struct Profiling;
+
+impl Drop for Profiling {
+    fn drop(&mut self) {
+        acacia_ecs::enable_profiling(false);
+    }
 }
 
 /// What a scenario found in the shell to aim its input at.

@@ -62,25 +62,7 @@ fn a_child_that_exits_with_the_request_open_answers_that_the_session_ended() {
 
 #[test]
 fn a_child_that_never_answers_ends_the_request_at_the_deadline() {
-    let mut child = child_command("#!/bin/sh\nread request\nexec sleep 30\n");
-    let mut backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(200))
-        .expect("a stand-in child must spawn");
-
-    let started = Instant::now();
-    let reply = backend.inspect(request(PlaySessionId::fresh()));
-    let waited = started.elapsed();
-
-    assert!(
-        waited < Duration::from_secs(2),
-        "the request must end on the deadline, waited {waited:?}"
-    );
-    let Err(InspectionUnavailable::SessionEnded { detail }) = reply else {
-        panic!("the request must end with the session, got {reply:?}");
-    };
-    assert!(
-        detail.contains("did not answer within 200 ms"),
-        "the answer must name the deadline, got {detail}"
-    );
+    crate::ipc_backend::workloads::check(crate::ipc_backend::workloads::Case::InspectionDeadline);
 }
 
 #[test]

@@ -112,34 +112,7 @@ fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
     clip
 }
 
-fn graph(id: AssetId, clip: AssetId) -> AnimationGraph {
-    AnimationGraph {
-        skeleton_id: id,
-        nodes: vec![
-            GraphNode::SampleClip {
-                clip: clip.into(),
-                cursor_offset: 0,
-                speed_param: None,
-                out: 0,
-            },
-            GraphNode::Output { input: 0 },
-        ],
-        parameter_layout: ParameterLayout::default(),
-        clip_references: vec![clip],
-        max_concurrent_poses: 4,
-        state_size: 4,
-        state_metadata: Vec::new(),
-    }
-}
-
-fn server(skeleton: &Skeleton, id: AssetId) -> AssetServer {
-    let mut server = AssetServer::new();
-    server.register_loader(crate::skeleton::SkeletonLoader);
-    server.register_loader(crate::clip::AnimationClipLoader3D);
-    server.register_loader(crate::clip::streaming::ClipSegmentLoader);
-    crate::test_assets::load(&mut server, id, skeleton);
-    server
-}
+use crate::systems::benchmarks::lod::{graph, server};
 
 fn evaluate(
     skeleton: &Arc<Skeleton>,

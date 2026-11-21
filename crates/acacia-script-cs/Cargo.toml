@@ -180,6 +180,9 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 libloading = { workspace = true, optional = true }
 
 [dev-dependencies]
+sha2.workspace = true
+criterion.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
@@ -210,3 +213,13 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "audio_processors"
+harness = false
+required-features = ["dotnet", "acacia-audio"]
+
+[[example]]
+name = "managed-audio"
+path = "examples/managed_audio.rs"
+required-features = ["dotnet", "acacia-audio"]

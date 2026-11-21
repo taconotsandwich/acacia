@@ -14,6 +14,9 @@ required-features = [
 ]
 
 [dependencies]
+acacia-input = { path = "../acacia-input", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-terrain-editor = { path = "../acacia-terrain-editor", optional = true }
 # Its 3D panels follow the 3D packages, which forward them below.
 acacia-editor-ui = { path = "assets/scripts/rust", default-features = false }
@@ -49,6 +52,8 @@ image = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+criterion.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-input = { path = "../acacia-input" }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
 # Tests stage UI documents the way a project does: markup compiled to the bytes
@@ -60,6 +65,13 @@ tempfile = { workspace = true }
 uuid = { workspace = true }
 
 [features]
+benchmarks = [
+    "editor-package-acacia-editor",
+    "acacia-editor-host/test-support",
+    "dep:acacia-input",
+    "dep:acacia-loader",
+    "dep:acacia-ui-compiler",
+]
 editor-package-acacia-terrain2d = [
     "editor-package-acacia-rendering2d",
     "acacia-editor?/editor-package-acacia-terrain2d",
@@ -352,3 +364,12 @@ acacia-runtime = { path = "../acacia-runtime", default-features = false, feature
 
 [lints]
 workspace = true
+
+[[example]]
+name = "tearoff_latency"
+required-features = ["benchmarks"]
+
+[[bench]]
+name = "tearoff"
+harness = false
+required-features = ["benchmarks"]

@@ -154,3 +154,10 @@ pub mod input_focus;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod profiler_projection;
+
+#[cfg(all(
+    any(test, feature = "benchmarks"),
+    feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-rendering3d"
+))]
+pub mod play_tick_workload;

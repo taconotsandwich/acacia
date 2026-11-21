@@ -27,7 +27,7 @@ const CAPTURE_TIMEOUT: Duration = TEST_CAPTURE_TIMEOUT;
 /// the process draws on the one shared device, so a capture's readback also
 /// waits behind the work other running tests submitted; this bounds a hang,
 /// not the cost of a frame.
-#[cfg(test)]
+#[cfg(any(test, feature = "benchmarks"))]
 pub const TEST_CAPTURE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct VisibleRenderers {
@@ -47,6 +47,8 @@ pub use requests::{
 pub mod surfaces;
 pub mod tick;
 mod timeline;
+#[cfg(any(test, feature = "benchmarks"))]
+mod workload_access;
 pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
 
 #[derive(Debug, Default, PartialEq, Eq)]

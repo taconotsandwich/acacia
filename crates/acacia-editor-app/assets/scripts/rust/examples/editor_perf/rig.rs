@@ -16,6 +16,70 @@ use acacia_ui::{UiDocumentStore, UiElementId};
 
 use crate::support;
 
+#[cfg_attr(test, allow(dead_code))]
+#[path = "../editor_fixture/mod.rs"]
+mod fixture;
+
+#[cfg_attr(test, allow(dead_code))]
+pub fn prepare(destination: &Path, project: Option<&Path>) -> Result<(), String> {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_some()
+        || !destination.is_absolute()
+        || destination.exists()
+    {
+        return Err("editor-perf preparation requires a fresh absolute directory".into());
+    }
+    std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
+    support::prepare_document(destination)?;
+    let kind = if let Some(source) = project {
+        fixture::stage_project(source, &destination.join("project"))?;
+        "project"
+    } else {
+        let session = fixture_session();
+        let world = session.to_node_file().map_err(|error| error.to_string())?;
+        std::fs::write(
+            destination.join("world.acacianode"),
+            acacia_node::binary::write_binary(&world).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        std::fs::write(
+            destination.join("manifest.json"),
+            serde_json::to_vec(
+                session
+                    .component_manifest()
+                    .ok_or("fixture component manifest missing")?,
+            )
+            .map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        "fixture"
+    };
+    std::fs::write(destination.join("fixture-kind"), kind).map_err(|error| error.to_string())
+}
+
+#[cfg_attr(test, allow(dead_code))]
+pub fn prepared_project(directory: &Path) -> Result<Option<std::path::PathBuf>, String> {
+    if !directory.is_absolute() || !directory.join("editor.acaciaui").is_file() {
+        return Err("editor-perf requires the prepared absolute fixture directory".into());
+    }
+    match std::fs::read_to_string(directory.join("fixture-kind"))
+        .map_err(|error| error.to_string())?
+        .as_str()
+    {
+        "fixture"
+            if directory.join("world.acacianode").is_file()
+                && directory.join("manifest.json").is_file() =>
+        {
+            Ok(None)
+        }
+        "project" => {
+            let project = directory.join("project");
+            fixture::require_project(&project)?;
+            Ok(Some(project))
+        }
+        _ => Err("editor-perf fixture is incomplete or invalid".into()),
+    }
+}
+
 /// The offscreen target's size, the size of the driver's window.
 pub const WIDTH: u32 = 1280;
 pub const HEIGHT: u32 = 720;
@@ -135,6 +199,43 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
 /// An editor over a world of [`FIXTURE_NODES`] nodes and one more,
 /// [`INSPECTED`], selected, whose component has [`FIXTURE_FIELDS`] fields.
 fn fixture_session() -> EditorSession {
+    if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
+        let directory = std::path::PathBuf::from(
+            std::env::var_os("ACACIA_BENCH_FIXTURE")
+                .expect("the registry provides the prepared editor-perf fixture"),
+        );
+        let manifest = serde_json::from_slice(
+            &std::fs::read(directory.join("manifest.json"))
+                .expect("read the prepared fixture component manifest"),
+        )
+        .expect("decode the prepared fixture component manifest");
+        let world = acacia_node::binary::read_binary(
+            &std::fs::read(directory.join("world.acacianode"))
+                .expect("read the prepared fixture world"),
+        )
+        .expect("decode the prepared fixture world");
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_component_manifest(manifest);
+        state
+            .load_world_document("assets/worlds/untitled.acacia", world)
+            .expect("load the prepared fixture world");
+        let mut session = EditorSession::from_state(state).with_settings_categories(
+            acacia_editor_host::project_init::project_settings_categories(),
+        );
+        session.set_component_manifest_resolver(
+            acacia_editor_manifest::build_project_component_manifest,
+        );
+        let inspected = session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|node| node.name == INSPECTED)
+            .expect("the prepared fixture contains its inspected node")
+            .id
+            .clone();
+        assert!(session.select_node(&inspected).is_success());
+        return session;
+    }
     use acacia_api_desc::{
         ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType,
     };

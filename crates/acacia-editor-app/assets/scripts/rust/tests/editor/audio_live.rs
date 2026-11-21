@@ -2,7 +2,7 @@
 //! game's service over a real socket, and never holds up a frame.
 
 use std::cell::RefCell;
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::SocketAddr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -17,10 +17,6 @@ use super::*;
 const LINE: &str = "audio-live-status";
 const TOKEN: &str = "12345678901234567890123456789012";
 const NEXT_TOKEN: &str = "abcdefghijklmnopqrstuvwxyz012345";
-/// A frame that took this long was waiting on the peer. Slow machines stay
-/// well under it, and the peer's silence in these tests is far longer.
-const FRAME_LIMIT: Duration = Duration::from_secs(2);
-
 fn publish(project: &Path, address: SocketAddr, token: &str) {
     let path = endpoint_path(project);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -96,24 +92,6 @@ fn settle_line(editor: &mut Documents, game: &RefCell<Game>, part: &str) {
     });
 }
 
-/// Frames keep their pace against what the peer does. The session thread
-/// answers each look, so a client blocking it would show here.
-fn frames_keep_pace(editor: &mut Documents, peer: &mut impl FnMut(), length: Duration) {
-    let started = Instant::now();
-    while started.elapsed() < length {
-        peer();
-        let frame = Instant::now();
-        editor.thread.handle().with_services(|_| ()).unwrap();
-        run_until_idle(&mut editor.app);
-        assert!(
-            frame.elapsed() < FRAME_LIMIT,
-            "A frame took {:?} against a silent peer",
-            frame.elapsed()
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
 #[test]
 fn the_hub_follows_the_game_across_play_and_stop() {
     let _turn = managed_session_turn();
@@ -153,38 +131,12 @@ fn the_hub_follows_the_game_across_play_and_stop() {
     editor.stop();
 }
 
+#[path = "../../examples/audio_live/main.rs"]
+#[allow(dead_code)]
+mod workload;
+
 #[test]
-fn a_stalled_game_holds_up_no_frame() {
+fn a_stalled_game_keeps_the_live_line_and_stop_state() {
     let _turn = managed_session_turn();
-    let mut editor = editor();
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.set_nonblocking(true).unwrap();
-    publish(editor.project.path(), listener.local_addr().unwrap(), TOKEN);
-
-    editor.enter_play();
-    let accepted: RefCell<Vec<TcpStream>> = RefCell::new(Vec::new());
-    let accept = || {
-        if let Ok((stream, _)) = listener.accept() {
-            accepted.borrow_mut().push(stream);
-        }
-    };
-    editor.settle("the line says the game is not answering", |editor| {
-        accept();
-        editor.shown(LINE).contains("not answering")
-    });
-    assert_eq!(accepted.borrow().len(), 1);
-    frames_keep_pace(&mut editor, &mut || accept(), Duration::from_millis(500));
-
-    // Stop does not wait for the peer either.
-    let stop = Instant::now();
-    editor.exit_play();
-    editor.settle("the line says the game has stopped", |editor| {
-        editor.shown(LINE).contains("Not playing")
-    });
-    assert!(
-        stop.elapsed() < Duration::from_secs(10),
-        "{:?}",
-        stop.elapsed()
-    );
-    editor.stop();
+    workload::check();
 }

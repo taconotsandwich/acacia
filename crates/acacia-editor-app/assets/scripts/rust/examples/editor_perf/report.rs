@@ -64,6 +64,30 @@ impl Report {
         scenarios: &[Scenario],
         frames: usize,
     ) -> Self {
+        Self::run(gpu, project, scenarios, frames, true)
+    }
+
+    /// Exercise the same interactions and counters without measuring frame costs.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn exercise(
+        gpu: &GpuDevice,
+        project: Option<&Path>,
+        scenarios: &[Scenario],
+        frames: usize,
+    ) -> Self {
+        Self::run(gpu, project, scenarios, frames, false)
+    }
+
+    fn run(
+        gpu: &GpuDevice,
+        project: Option<&Path>,
+        scenarios: &[Scenario],
+        frames: usize,
+        timing: bool,
+    ) -> Self {
+        if !timing {
+            acacia_ecs::enable_profiling(false);
+        }
         let adapter = if gpu.adapter_info().device_class == acacia_gpu::DeviceClass::Software {
             "software"
         } else {
@@ -82,7 +106,11 @@ impl Report {
             .iter()
             .map(|&scenario| {
                 let mut rig = Rig::open(project, gpu);
-                let measured = scenarios::measure(&mut rig, scenario, frames, &mut |_| {});
+                let measured = if timing {
+                    scenarios::measure(&mut rig, scenario, frames, &mut |_| {})
+                } else {
+                    scenarios::exercise(&mut rig, scenario, frames, &mut |_| {})
+                };
                 rig.close();
                 ScenarioReport::of(scenario, measured)
             })

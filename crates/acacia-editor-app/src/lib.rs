@@ -24,10 +24,13 @@ mod services;
 mod startup;
 mod surfaces;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "benchmarks"))]
 #[allow(dead_code)]
 #[path = "tests/editor_driver.rs"]
 mod test_driver;
+
+#[cfg(feature = "benchmarks")]
+pub mod tearoff_workload;
 
 /// How often the session thread advances the visible surfaces and background
 /// work on its own: the rate Play runs at in the editor, and the longest a

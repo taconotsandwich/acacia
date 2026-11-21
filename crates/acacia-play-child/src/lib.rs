@@ -38,3 +38,6 @@ pub use emit::{EmitError, emit_editor_declarations, emit_script_manifests};
 pub use entry::main;
 #[cfg(feature = "play-backend")]
 pub use entry::run;
+
+#[cfg(all(feature = "play-backend", any(test, feature = "benchmarks")))]
+pub mod workloads;

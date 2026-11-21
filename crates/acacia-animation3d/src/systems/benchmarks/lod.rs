@@ -1,0 +1,259 @@
+use super::*;
+use crate::clip::{BoneTrack, LoopMode};
+use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
+use crate::graph::node::GraphNode;
+use crate::graph::parameter::ParameterLayout;
+use crate::skeleton::BoneLodLevel;
+use glam::Quat;
+use std::hint::black_box;
+
+pub(in crate::systems) fn graph(id: AssetId, clip: AssetId) -> AnimationGraph {
+    AnimationGraph {
+        skeleton_id: id,
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip: clip.into(),
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip],
+        max_concurrent_poses: 4,
+        state_size: 4,
+        state_metadata: Vec::new(),
+    }
+}
+
+pub(in crate::systems) fn server(skeleton: &Skeleton, id: AssetId) -> AssetServer {
+    let mut server = AssetServer::new();
+    server.register_loader(crate::skeleton::SkeletonLoader);
+    server.register_loader(crate::clip::AnimationClipLoader3D);
+    server.register_loader(crate::clip::streaming::ClipSegmentLoader);
+    super::assets::load(&mut server, id, skeleton);
+    server
+}
+
+struct Character {
+    animator: Animator3D,
+    scratch: AnimationEntityEvaluationScratch,
+    pose: PoseOutput,
+    skinning: SkinningData,
+}
+
+pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, AssetServer) {
+    let id = AssetId::new();
+    let mut skeleton = Skeleton::new(
+        (0..bones).map(|bone| format!("bone_{bone}")).collect(),
+        (0..bones)
+            .map(|bone| {
+                if bone == 0 {
+                    -1
+                } else {
+                    ((bone - 1) / 4) as i16
+                }
+            })
+            .collect(),
+        vec![BoneTransform::IDENTITY; bones as usize],
+        vec![Mat4::IDENTITY; bones as usize],
+    );
+    skeleton.bone_lods = [bones / 4, bones / 16]
+        .map(|count| BoneLodLevel {
+            required_bones: (0..count).collect(),
+        })
+        .to_vec();
+    let mut server = server(&skeleton, id);
+    let mut clips = Vec::new();
+    for direction in [1.0, -1.0] {
+        let mut clip = AnimationClip3D::new(id, 2.0, 30.0);
+        clip.loop_mode = LoopMode::Loop;
+        for bone in 0..bones {
+            clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
+                bone_index: bone,
+                translations: AnimationCurve::new(
+                    [0.0, 2.0]
+                        .map(|time| Keyframe {
+                            time,
+                            value: Vec3::Y * (bone as f32 * 0.001 + time * direction),
+                        })
+                        .to_vec(),
+                    InterpolationMode::Linear,
+                ),
+                rotations: AnimationCurve::new(
+                    [0.0, 2.0]
+                        .map(|time| Keyframe {
+                            time,
+                            value: Quat::from_rotation_y(time * direction * 0.1),
+                        })
+                        .to_vec(),
+                    InterpolationMode::Linear,
+                ),
+                scales: AnimationCurve::new(Vec::new(), InterpolationMode::Linear),
+            });
+        }
+        clips.push(super::assets::load(&mut server, AssetId::new(), &clip).id());
+    }
+    let mut graph = graph(id, clips[0]);
+    graph.parameter_layout.float_names.insert("blend".into(), 0);
+    graph.nodes = vec![
+        GraphNode::SampleClip {
+            clip: clips[0].into(),
+            cursor_offset: 0,
+            speed_param: None,
+            out: 0,
+        },
+        GraphNode::SampleClip {
+            clip: clips[1].into(),
+            cursor_offset: 4,
+            speed_param: None,
+            out: 1,
+        },
+        GraphNode::Blend {
+            a: 0,
+            b: 1,
+            alpha_param: 0,
+            out: 2,
+        },
+        GraphNode::Output { input: 2 },
+    ];
+    graph.state_size = 8;
+    graph.clip_references = clips;
+    (skeleton, graph, server)
+}
+
+fn characters(
+    skeleton: &Skeleton,
+    graph: &AnimationGraph,
+    count: usize,
+    lod: u8,
+) -> Vec<Character> {
+    (0..count)
+        .map(|index| {
+            let mut animator =
+                Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);
+            animator.lod_level = lod;
+            animator.speed = 0.5 + index as f32 / count as f32;
+            animator.parameters.floats[0] = index as f32 / count as f32;
+            Character {
+                animator,
+                scratch: AnimationEntityEvaluationScratch::default(),
+                pose: PoseOutput::new(skeleton.bone_count),
+                skinning: SkinningData {
+                    matrices: Vec::new(),
+                },
+            }
+        })
+        .collect()
+}
+
+fn frame(
+    characters: &mut [Character],
+    skeleton: &Arc<Skeleton>,
+    graph: &Arc<AnimationGraph>,
+    server: &AssetServer,
+    mut bindings: Option<&mut AnimationBindingCache>,
+) {
+    for (index, character) in characters.iter_mut().enumerate() {
+        if let Some(bindings) = bindings.as_deref_mut() {
+            let source = AnimationBindingSource {
+                server: Some(server),
+                skeleton_id: graph.skeleton_id,
+                entity: None,
+                ragdoll: None,
+            };
+            bindings.bind(
+                source,
+                skeleton,
+                graph,
+                &mut character.animator,
+                &mut character.scratch,
+            );
+        }
+        evaluate_single_entity_with_runtime(
+            skeleton,
+            graph,
+            &mut character.animator,
+            AnimationEvalTargets {
+                pose_output: &mut character.pose,
+                skinning: &mut character.skinning,
+                root_motion: None,
+                morph_weights: None,
+            },
+            AnimationEvalOptions {
+                dt: 1.0 / 60.0,
+                asset_server: Some(server),
+            },
+            Entity::new(index as u32, 1),
+            AnimationRuntimeInputs {
+                skeleton_id: graph.skeleton_id,
+                physics_world: None,
+                entity_global: None,
+                tag_events: None,
+                motion_match_lod_level: 0,
+                motion_match_lod_config: None,
+                motion_match_async_queries: None,
+                scratch: &mut character.scratch,
+                prefetch: None,
+                debug: None,
+            },
+        );
+        black_box(&character.pose);
+        black_box(&character.skinning);
+    }
+}
+
+pub struct LodCrowdWorkload {
+    skeleton: Arc<Skeleton>,
+    graph: Arc<AnimationGraph>,
+    server: AssetServer,
+    characters: Vec<Character>,
+    bindings: Option<AnimationBindingCache>,
+    lod: u8,
+}
+
+impl LodCrowdWorkload {
+    pub fn new(count: usize, shared: bool, lod: u8) -> Self {
+        let (skeleton, graph, server) = workload(256);
+        let characters = characters(&skeleton, &graph, count, lod);
+        Self {
+            skeleton: Arc::new(skeleton),
+            graph: Arc::new(graph),
+            server,
+            characters,
+            bindings: shared.then(AnimationBindingCache::default),
+            lod,
+        }
+    }
+
+    pub fn frame(&mut self) {
+        frame(
+            &mut self.characters,
+            &self.skeleton,
+            &self.graph,
+            &self.server,
+            self.bindings.as_mut(),
+        );
+    }
+
+    pub fn steady(&mut self) {
+        for _ in 0..60 {
+            self.frame();
+        }
+    }
+
+    pub fn assert_layout(&self) {
+        let evaluated = match self.lod {
+            0 => 256,
+            1 => 64,
+            _ => 16,
+        };
+        for character in &self.characters {
+            assert_eq!(character.scratch.arena.slot(0).bone_count(), evaluated);
+            assert_eq!(character.scratch.model_space.len(), evaluated as usize);
+            assert_eq!(character.pose.local_transforms.len(), 256);
+            assert_eq!(character.skinning.matrices.len(), 256);
+        }
+    }
+}

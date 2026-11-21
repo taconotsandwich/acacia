@@ -298,6 +298,9 @@ pub use playback::{
     acacia_animator3d_set_owned_vec3, acacia_animator3d_stop_playback,
 };
 
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod benchmarks;
+
 mod state_playback;
 pub use state_playback::{
     acacia_animator3d_play_state, acacia_animator3d_seek_state, acacia_animator3d_then_state,

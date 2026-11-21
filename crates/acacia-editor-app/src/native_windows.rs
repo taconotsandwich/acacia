@@ -296,7 +296,7 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
     id
 }
 
-fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
+pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
     let document = world
         .resource::<UiDocumentStore>()
         .iter()

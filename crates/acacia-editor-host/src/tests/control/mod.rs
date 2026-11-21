@@ -4,15 +4,10 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::protocol::dispatch_session_line;
 use acacia_editor::session::EditorSession;
 
-fn round_trip(socket: &PathBuf, request: &str) -> String {
-    let mut stream = UnixStream::connect(socket).unwrap();
-    stream.write_all(format!("{request}\n").as_bytes()).unwrap();
-    stream.flush().unwrap();
-    let mut reader = BufReader::new(stream);
-    let mut reply = String::new();
-    reader.read_line(&mut reply).unwrap();
-    reply
-}
+#[path = "../../../benches/support/control_shutdown.rs"]
+mod shutdown_workload;
+
+use shutdown_workload::round_trip;
 
 #[test]
 fn serves_ndjson_lines_with_the_injected_handler() {
@@ -100,38 +95,7 @@ fn dispatches_real_editor_commands_over_the_socket() {
 
 #[test]
 fn dropping_guard_cancels_an_in_flight_handler_promptly() {
-    let dir = tempfile::tempdir().unwrap();
-    let socket = dir.path().join("cancel.sock");
-    let entered = Arc::new(AtomicBool::new(false));
-    let guard = spawn(socket.clone(), {
-        let entered = Arc::clone(&entered);
-        move |_line, stop| {
-            entered.store(true, Ordering::SeqCst);
-            while !stop.load(Ordering::SeqCst) {
-                std::thread::park_timeout(Duration::from_millis(5));
-            }
-            "cancelled".to_string()
-        }
-    })
-    .unwrap();
-    let client = std::thread::spawn({
-        let socket = socket.clone();
-        move || round_trip(&socket, "wait")
-    });
-    let deadline = std::time::Instant::now() + Duration::from_secs(1);
-    while !entered.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
-        std::thread::yield_now();
-    }
-    assert!(entered.load(Ordering::SeqCst));
-
-    let started = std::time::Instant::now();
-    drop(guard);
-    assert!(
-        started.elapsed() < Duration::from_millis(500),
-        "shutdown waited {:?}",
-        started.elapsed()
-    );
-    assert_eq!(client.join().unwrap(), "");
+    shutdown_workload::PendingShutdown::new().finish(drop);
 }
 
 #[test]

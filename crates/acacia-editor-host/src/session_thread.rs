@@ -54,6 +54,9 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostR
 use crate::editor_services::EditorServices;
 use crate::snapshot_queries::SnapshotQueryRouter;
 
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod workload;
+
 mod state;
 use state::SessionState;
 mod feed;

@@ -278,6 +278,11 @@ warnings-runtime:
         -p acacia-xatlas \
         -p acacia-zone \
         --all-targets --locked \
+        --features acacia-animation3d/benchmarks \
+        --features acacia-editor-play/benchmarks \
+        --features acacia-script-cs/acacia-audio \
+        --features acacia-script-cs/dotnet \
+        --features acacia-scripting-ffi/benchmarks \
         --features acacia-audio-device/benchmarks \
         --features acacia-audio-device/test-support \
         --features acacia-audio-event/benchmarks \
@@ -418,6 +423,9 @@ warnings-editor:
         -p acacia-animation-inspection \
         -p acacia-behavior-inspection \
         --all-targets --locked \
+        --features acacia-editor-app/benchmarks \
+        --features acacia-editor-host/benchmarks \
+        --features acacia-play-child/benchmarks \
         --features acacia-audio-editor/benchmarks \
         --features acacia-audio-editor/timeline \
         --features acacia-editor-runtime/editor-package-acacia-rendering \

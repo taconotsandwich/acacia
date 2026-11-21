@@ -1,72 +1,23 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-
 use super::*;
 
 #[test]
 fn cancellation_interrupts_an_outstanding_answer_wait() {
-    let mut child = child_command("#!/bin/sh\nread request\nexec sleep 30\n");
-    let mut backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_secs(20)).unwrap();
-    let canceled = Arc::new(AtomicBool::new(false));
-    backend.set_cancellation(Arc::clone(&canceled));
-    let trigger = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(100));
-        canceled.store(true, Ordering::Release);
-    });
-    let start = Instant::now();
-    let failure = backend.step(1).unwrap_err();
-    trigger.join().unwrap();
-    assert!(failure.to_string().contains("canceled"), "{failure}");
-    assert!(start.elapsed() < Duration::from_secs(2));
-    let status = backend.shutdown().unwrap().unwrap();
-    assert!(!status.success());
+    crate::ipc_backend::workloads::check(crate::ipc_backend::workloads::Case::Cancellation);
 }
 
 #[test]
 fn deadline_terminates_descendants_that_hold_the_answer_pipe() {
-    let mut child = child_command("#!/bin/sh\nsleep 30 &\nread request\nwait\n");
-    let backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(150)).unwrap();
-    let start = Instant::now();
-    let failure = backend.snapshot().unwrap_err();
-    assert!(
-        failure.to_string().contains("did not answer within 150 ms"),
-        "{failure}"
-    );
-    assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
-    assert!(start.elapsed() < Duration::from_secs(2));
-    assert!(!backend.shutdown().unwrap().unwrap().success());
+    crate::ipc_backend::workloads::check(crate::ipc_backend::workloads::Case::DescendantDeadline);
 }
 
 #[test]
 fn a_blocked_request_write_is_bounded_by_the_same_deadline() {
-    let mut child = child_command("#!/bin/sh\nexec sleep 30\n");
-    let mut backend =
-        IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(150)).unwrap();
-    let start = Instant::now();
-    let failure = backend
-        .send_command("Game", "field", &"x".repeat(1024 * 1024))
-        .unwrap_err();
-    assert!(failure.to_string().contains("did not answer"), "{failure}");
-    assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
-    assert!(start.elapsed() < Duration::from_secs(2));
-    backend.shutdown().unwrap();
+    crate::ipc_backend::workloads::check(crate::ipc_backend::workloads::Case::BlockedWrite);
 }
 
 #[test]
 fn a_crashed_child_cannot_leave_descendants_holding_the_answer_pipe() {
-    let mut child = child_command("#!/bin/sh\nsleep 30 &\nread request\nexit 7\n");
-    let backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_secs(20)).unwrap();
-    let start = Instant::now();
-    let failure = backend.snapshot().unwrap_err();
-    assert!(
-        failure.to_string().contains("exited with status 7"),
-        "{failure}"
-    );
-    assert!(!failure.to_string().contains("cleanup failed"), "{failure}");
-    assert!(start.elapsed() < Duration::from_secs(2));
-    assert_eq!(backend.shutdown().unwrap().unwrap().code(), Some(7));
+    crate::ipc_backend::workloads::check(crate::ipc_backend::workloads::Case::CrashedDescendant);
 }
 
 #[test]

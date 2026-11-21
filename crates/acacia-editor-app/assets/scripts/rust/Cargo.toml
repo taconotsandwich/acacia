@@ -46,6 +46,7 @@ path = "examples/editor_perf/tests.rs"
 test = false
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../../../../acacia-benchmark-support" }
 acacia-tilemap-editor = { path = "../../../../acacia-tilemap-editor" }
 acacia-terrain-editor = { path = "../../../../acacia-terrain-editor" }
 acacia-editor-rs = { path = "../../../../acacia-editor-rs", default-features = false, features = ["host"] }
@@ -95,3 +96,12 @@ acacia-runtime = { path = "../../../../acacia-runtime", default-features = false
 
 [lints]
 workspace = true
+
+[[example]]
+name = "ui-spikes"
+path = "examples/ui_spikes/main.rs"
+
+[[example]]
+name = "audio-live"
+path = "examples/audio_live/main.rs"
+required-features = []

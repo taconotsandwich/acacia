@@ -23,6 +23,7 @@ path = "examples/controlled_play_child.rs"
 required-features = ["play-backend"]
 
 [features]
+benchmarks = ["play-backend", "dep:acacia-node"]
 default = ["play-backend"]
 # The play-mode service half: the `PlayModeBackend` trait, the protocol dispatch
 # and service loop over it, and the editor's live runtime backend behind them.
@@ -42,6 +43,7 @@ play-backend = [
 project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host"]
 
 [dependencies]
+acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
 # Each domain's inspection crate links in and registers its provider.
 acacia-animation-inspection = { path = "../acacia-animation-inspection", optional = true }
@@ -57,6 +59,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 serde_json.workspace = true
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # The animation fixture imports what a project publishes and reads what comes back.
 acacia-animation2d = { path = "../acacia-animation2d" }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
@@ -77,3 +80,12 @@ uuid.workspace = true
 
 [lints]
 workspace = true
+
+[[example]]
+name = "play-pacing"
+path = "examples/play_pacing.rs"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "inspection_latency"
+required-features = ["benchmarks"]

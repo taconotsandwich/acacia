@@ -201,6 +201,12 @@ editor-package-acacia-window = [
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 route-samples = ["editor-package-acacia-editor"]
 test-support = ["dep:acacia-gpu-test-support", "acacia-editor?/test-support"]
+benchmarks = [
+    "import-worker-fixtures",
+    "test-support",
+    "editor-package-acacia-editor",
+    "editor-package-acacia-rendering3d",
+]
 
 [dependencies]
 sha2.workspace = true
@@ -272,6 +278,8 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+criterion.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
@@ -304,3 +312,20 @@ acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "play_tick"
+harness = false
+required-features = ["benchmarks"]
+
+[[example]]
+name = "session_latency"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "startup_latency"
+required-features = ["benchmarks"]
+
+[[example]]
+name = "control_shutdown"
+required-features = ["benchmarks"]

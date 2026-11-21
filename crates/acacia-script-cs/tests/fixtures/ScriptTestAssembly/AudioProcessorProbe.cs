@@ -17,6 +17,22 @@ public static class AudioProcessorProbe
     private static volatile bool _running;
     private static Thread? _pressure;
 
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    public static unsafe int RuntimeDirectory(byte* buffer, int capacity)
+    {
+        try
+        {
+            string directory = Path.GetDirectoryName(typeof(object).Assembly.Location)
+                ?? throw new InvalidOperationException("CoreCLR has no runtime directory");
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(directory);
+            if (buffer == null && capacity == 0) return bytes.Length;
+            if (buffer == null || capacity < bytes.Length) return -2;
+            bytes.CopyTo(new Span<byte>(buffer, capacity));
+            return bytes.Length;
+        }
+        catch (Exception error) { Console.Error.WriteLine(error); return -1; }
+    }
+
     private sealed class Factory
     {
         public IAudioDsp Create(AudioProcessorFormat format) => new Gain(format.Channels);
@@ -42,7 +58,9 @@ public static class AudioProcessorProbe
         }
         public void Process(Span<float> samples, int frames)
         {
+            long before = GC.GetAllocatedBytesForCurrentThread();
             for (int index = 0; index < frames * 2; index++) samples[index] *= 3;
+            Interlocked.Add(ref _allocated, GC.GetAllocatedBytesForCurrentThread() - before);
         }
     }
 
@@ -53,6 +71,7 @@ public static class AudioProcessorProbe
         {
             _disposed = 0;
             _spatialCreated = 0;
+            _allocated = 0;
             _directions = 0;
             var factory = new Factory();
             _factory = new WeakReference(factory);

@@ -6,6 +6,7 @@ publish = false
 
 [features]
 default = []
+benchmarks = ["authoring"]
 authoring = [
     "runtime",
     "acacia-acl/authoring",
@@ -61,6 +62,8 @@ uuid = { workspace = true }
 xxhash-rust = { workspace = true }
 
 [dev-dependencies]
+criterion.workspace = true
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-acl = { path = "../acacia-acl", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
@@ -71,3 +74,13 @@ toml = { workspace = true }
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "state_playback"
+harness = false
+required-features = ["benchmarks"]
+
+[[bench]]
+name = "lod_crowd"
+harness = false
+required-features = ["benchmarks"]

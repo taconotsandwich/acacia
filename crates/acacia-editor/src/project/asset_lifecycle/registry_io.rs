@@ -103,14 +103,28 @@ pub(crate) fn project_import_service_for_project_target(
         worker: Some(fixture_worker_executable()),
         ..control
     };
-    Ok(ProjectImportService::open_with_managed_importers(
+    let service = ProjectImportService::open_with_managed_importers(
         project_dir,
         role,
         target,
         RegistryValidationMode::TolerateUnbound,
         control,
         super::super::managed_importers::managed_importer_runtime(project_dir)?,
-    )?)
+    )?;
+    #[cfg(feature = "import-worker-fixtures")]
+    if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
+        let store = ProjectImportStore::open(project_dir)?;
+        if store.is_baseline()
+            || store.manifest(service.target()).is_none()
+            || !service.stale_assets()?.is_empty()
+        {
+            return Err(std::io::Error::other(
+                "the benchmark build must prepare current editor import outputs before execution",
+            )
+            .into());
+        }
+    }
+    Ok(service)
 }
 
 /// Locate the prebuilt import fixture worker.

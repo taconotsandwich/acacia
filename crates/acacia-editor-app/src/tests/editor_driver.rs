@@ -216,7 +216,11 @@ fn unread_actions(app: &App) -> bool {
     stream.next_cursor() > cursor.cursor().get()
 }
 
-pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
+pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
+    assert!(
+        std::env::var_os("ACACIA_BENCH_RUN").is_none(),
+        "editor UI source must be compiled before benchmark execution"
+    );
     let markup = [
         ("editor.css", include_str!("../../assets/ui/editor.css")),
         (
@@ -241,12 +245,22 @@ pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
     let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
     let compiled =
         acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
+    compiled.to_bytes()
+}
+
+pub fn prepare_document(destination: &std::path::Path) -> Result<(), String> {
+    let bytes = compiled_document_bytes(include_str!("../../assets/ui/editor.html"));
+    std::fs::write(destination.join("editor.acaciaui"), bytes).map_err(|error| error.to_string())
+}
+
+pub fn load_compiled_document(bytes: &[u8]) -> acacia_ui::CompiledUiDocument {
     CompiledUiDocumentLoader
-        .load(
-            &compiled.to_bytes(),
-            &mut LoadContext::new(acacia_core::AssetId::new()),
-        )
+        .load(bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
+}
+
+pub fn load_document(markup: &str) -> acacia_ui::CompiledUiDocument {
+    load_compiled_document(&compiled_document_bytes(markup))
 }
 
 /// The editor document with one visible text changed, so a reload replaces the
@@ -338,8 +352,26 @@ pub fn fixture_with(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
 ) -> (App, SessionThread, acacia_core::Entity) {
+    let loaded = if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
+        let directory = std::path::PathBuf::from(
+            std::env::var_os("ACACIA_BENCH_FIXTURE")
+                .expect("the benchmark registry must provide the prepared editor fixture"),
+        );
+        let bytes = std::fs::read(directory.join("editor.acaciaui"))
+            .expect("the benchmark build must compile the editor UI fixture");
+        load_compiled_document(&bytes)
+    } else {
+        load_document(include_str!("../../assets/ui/editor.html"))
+    };
+    fixture_with_document(thread, install_ui, loaded)
+}
+
+pub fn fixture_with_document(
+    thread: SessionThread,
+    install_ui: impl FnOnce(&mut App),
+    loaded: acacia_ui::CompiledUiDocument,
+) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
-    let loaded = load_document(include_str!("../../assets/ui/editor.html"));
     let id = acacia_core::AssetId::new();
     let document = Handle::new(id);
     assert!(document.set_loading());

@@ -78,47 +78,7 @@ fn a_child_that_answers_with_garbage_fails_the_call_with_a_decode_error() {
 /// behind a proxy that will never read its pipe again.
 #[test]
 fn a_child_that_never_answers_is_killed_by_the_deadline() {
-    let mut child = child_command("#!/bin/sh\nread request\nexec sleep 30\n");
-    // `snapshot` observes through `&self`, so both calls below need no mutable
-    // binding.
-    let backend = IpcPlayBackend::spawn_command(&mut child, Duration::from_millis(200))
-        .expect("a stand-in child must spawn");
-
-    let started = Instant::now();
-    let error = backend
-        .snapshot()
-        .expect_err("an answer that never comes must fail the call");
-    let waited = started.elapsed();
-    assert!(
-        waited < Duration::from_secs(2),
-        "the call must end on its own deadline, waited {waited:?}"
-    );
-    let message = error.to_string();
-    assert!(
-        message.contains("did not answer within 200 ms"),
-        "the failure must name the deadline, got {message}"
-    );
-    assert!(
-        message.contains("killed by a signal"),
-        "the failure must say the hung child was killed, got {message}"
-    );
-    assert_eq!(
-        backend
-            .snapshot()
-            .expect_err("a retired channel must refuse")
-            .to_string(),
-        message,
-        "later calls must repeat the failure without touching the pipes"
-    );
-
-    let status = backend
-        .shutdown()
-        .expect("child cleanup must succeed")
-        .expect("the hung child must already have been reaped");
-    assert!(
-        status.code().is_none(),
-        "the hung child must have been killed rather than left to exit, got {status}"
-    );
+    crate::ipc_backend::workloads::check(crate::ipc_backend::workloads::Case::SnapshotDeadline);
 }
 
 #[test]
