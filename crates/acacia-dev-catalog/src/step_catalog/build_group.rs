@@ -158,8 +158,16 @@ pub fn build_groups(
                 .map(|folder| root.join(folder).display().to_string())
                 .collect::<Vec<_>>();
             (build.is_some() || !folders.is_empty()).then(|| {
-                let (group, list) =
-                    build.map_or((None, None), |build| (Some(build.key), build.list));
+                let (group, list) = build.map_or((None, None), |build| {
+                    // Listing after folder removal would rebuild into the
+                    // tree the folder worker just freed.
+                    let removed_as_folder = build.own_dir.as_ref().is_some_and(|dir| {
+                        folders
+                            .iter()
+                            .any(|folder| root.join(dir).starts_with(folder))
+                    });
+                    (Some(build.key), build.list.filter(|_| !removed_as_folder))
+                });
                 StepGroup {
                     id: step.id.clone(),
                     group,

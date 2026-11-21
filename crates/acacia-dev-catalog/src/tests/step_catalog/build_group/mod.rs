@@ -415,7 +415,17 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
         own("elsewhere", "target/elsewhere"),
         fixture("unknown", "no-such-fixture"),
     ];
-    let folders = build_groups(Path::new(ROOT), &inventory(), &steps, &|_| None)
+    let groups = build_groups(Path::new(ROOT), &inventory(), &steps, &|_| None);
+    for group in &groups {
+        if ["tools", "tools-too"].contains(&group.id.as_str()) {
+            assert!(
+                group.list.is_none(),
+                "{} would rebuild a freed folder",
+                group.id
+            );
+        }
+    }
+    let folders = groups
         .into_iter()
         .map(|group| (group.id, group.folders))
         .collect::<Vec<_>>();
