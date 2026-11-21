@@ -216,3 +216,41 @@ fn invalid_ratios_and_job_caps_fail_before_starting_a_run() {
         assert!(String::from_utf8_lossy(&output.stderr).contains("CARGO_BUILD_JOBS"));
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn native_jobserver_preserves_arguments_and_shares_its_pool() {
+    let temporary = tempfile::tempdir().unwrap();
+    let probe = temporary.path().join("argv.sh");
+    fs::write(
+        &probe,
+        r#"
+case "$CARGO_MAKEFLAGS" in
+*--jobserver-auth=acacia-check-*) ;;
+*) exit 9 ;;
+esac
+printf '%s\0' "$@"
+"#,
+    )
+    .unwrap();
+    let helper =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/jobserver-windows.ps1");
+    let mut command = super::line_endings::bash_command();
+    let output = command.args(["-ec", r#"
+encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- "$2" "$3" "$4" "$5" "$6")
+exec powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$1")" 8 "$(cygpath -w "$BASH")" "$encoded"
+"#, "jobserver-test"])
+        .arg(helper.to_string_lossy().replace('\\', "/"))
+        .arg(probe.to_string_lossy().replace('\\', "/"))
+        .args(["with spaces", "literal\"quotes\"", "", "literal$argument"])
+        .env_remove("BASH_ENV").stdin(Stdio::null()).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        output.stdout,
+        b"with spaces\0literal\"quotes\"\0\0literal$argument\0"
+    );
+}

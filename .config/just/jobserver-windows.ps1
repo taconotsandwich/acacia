@@ -26,7 +26,7 @@ while IFS= read -r -d '' item; do args+=("$item"); done < <(
 unset ACACIA_CHECK_ARGUMENTS
 exec "$BASH" "${args[@]}"
 '@
-    [IO.File]::WriteAllText($launcher, $script, [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($launcher, $script.Replace([string][char]13, ""), [Text.UTF8Encoding]::new($false))
     & $Bash $launcher
     $status = $LASTEXITCODE
 }

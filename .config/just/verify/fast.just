@@ -129,6 +129,12 @@ fast-dev-tests-policy:
 fast-dev-tests-support:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-support
 
+# native Windows jobserver and argument boundary
+[group("fast"), group("windows")]
+[metadata("id=fast.windows-jobserver", "timeout=600", "host=windows", "kind=libtest")]
+fast-windows-jobserver:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-policy --test integration host_profile::native_jobserver_preserves_arguments_and_shares_its_pool -- --exact
+
 # CLI help, version, and failure output contracts
 [group("fast"), group("host")]
 [metadata("id=fast.cli-command-output", "timeout=1200", "host=per-host", "kind=nextest", "resource=acacia-cli-bin", "needs=cargo-nextest")]
