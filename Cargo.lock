@@ -3721,6 +3721,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-loader",
  "acacia-process-supervisor",
+ "acacia-project",
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",

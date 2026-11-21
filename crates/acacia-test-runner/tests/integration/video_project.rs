@@ -106,6 +106,7 @@ fn write_project(project: &Path) {
     for directory in ["scripts/src", "assets/worlds", "assets/ui", "assets/videos"] {
         fs::create_dir_all(project.join(directory)).unwrap();
     }
+    acacia_project::cargo_workspace::write_default(project, &["scripts"]).unwrap();
     fs::write(
         project.join("acacia.toml"),
         r#"[project]
@@ -122,7 +123,7 @@ startup_world = "assets/worlds/video.acacia"
     )
     .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"video-player-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
+        "[package]\nname = \"video-player-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
     );
     for name in [
         "acacia-script-rs",
@@ -192,6 +193,11 @@ importer_id = "ui-document"
 fn fresh_qualification_project_keeps_its_imported_document_identity() {
     let directory = tempfile::tempdir().unwrap();
     write_project(directory.path());
+    let manifest = acacia_project::cargo_workspace::load(directory.path()).unwrap();
+    assert_eq!(
+        manifest["workspace"]["members"][0].as_str(),
+        Some("scripts")
+    );
     let first = document_id(directory.path());
     write_project(directory.path());
     assert_eq!(document_id(directory.path()), first);

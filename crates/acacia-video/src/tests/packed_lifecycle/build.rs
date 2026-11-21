@@ -159,6 +159,8 @@ fn stage_project(project: &Path, platform: PackedPlatform) {
     let video_dir = project.join("assets/videos");
     fs::create_dir_all(&video_dir)
         .unwrap_or_else(|error| panic!("create {}: {error}", video_dir.display()));
+    acacia_project::cargo_workspace::write_default(project, &[])
+        .expect("write packed video's project workspace");
     let manifest = format!(
         r#"[project]
 name = "packed-video-lifecycle"
@@ -186,6 +188,15 @@ enabled = ["acacia-video", "acacia-platform-build", "{}"]
             destination.display()
         )
     });
+}
+
+#[test]
+fn staged_project_provides_the_runtime_build_profiles() {
+    let staging = tempfile::tempdir().unwrap();
+    stage_project(staging.path(), PackedPlatform::current());
+    let profiles = acacia_project::cargo_workspace::profiles(staging.path()).unwrap();
+    assert!(profiles.contains_key("dev"));
+    assert!(profiles.contains_key("release"));
 }
 
 fn stage_host_binary(

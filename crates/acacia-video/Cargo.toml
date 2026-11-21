@@ -63,6 +63,7 @@ ropus.workspace = true
 symphonia = { workspace = true, features = ["mkv", "isomp4"] }
 
 [dev-dependencies]
+acacia-project = { path = "../acacia-project" }
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
 acacia-window = { path = "../acacia-window" }
 # Tests author `<video>` documents the way a project does: markup compiled
