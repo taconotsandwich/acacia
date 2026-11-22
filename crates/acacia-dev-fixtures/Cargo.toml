@@ -11,11 +11,13 @@ benchmarks = ["dep:acacia-benchmark-support", "dep:acacia-rhi", "dep:acacia-shad
 name = "bundle-size"
 path = "examples/bundle_size/main.rs"
 required-features = ["benchmarks"]
+test = true
 
 [[example]]
 name = "ci-backends"
 path = "examples/ci_backends/main.rs"
 required-features = ["benchmarks"]
+test = true
 
 [dependencies]
 serde.workspace = true

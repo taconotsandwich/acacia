@@ -30,6 +30,7 @@ pub(super) struct Analysis {
 pub(super) enum Target<'a> {
     Library,
     Binary(&'a str),
+    Example(&'a str),
     /// An integration test, custom harness or benchmark.
     Test(&'a str),
 }
@@ -53,6 +54,7 @@ impl Analysis {
                         .iter()
                         .any(|kind| matches!(*kind, "bin" | "test" | "bench" | "example")),
                     Target::Binary(name) => krate.target == name && kinds.contains(&"bin"),
+                    Target::Example(name) => krate.target == name && kinds.contains(&"example"),
                     Target::Test(name) => {
                         krate.target == name
                             && kinds.iter().any(|kind| matches!(*kind, "test" | "bench"))

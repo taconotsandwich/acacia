@@ -170,3 +170,68 @@ mod possible {
             .contains(&"runtime and replace: target/possible/debug/tool".to_owned())
     );
 }
+
+#[test]
+fn selected_example_tests_use_their_own_context_without_running_main() {
+    let mut fixture = fixture(
+        "",
+        "fn main() {}",
+        &[
+            (
+                "shared",
+                r#"#[test] fn integration() { std::process::Command::new("target/integration/debug/tool").status().unwrap(); }"#,
+            ),
+            (
+                "shared",
+                r#"
+fn main() { std::process::Command::new("target/example-main/debug/tool").status().unwrap(); }
+#[test] fn selected() { std::process::Command::new("target/example-test/debug/tool").status().unwrap(); }
+#[test] fn filtered() { std::process::Command::new("target/filtered/debug/tool").status().unwrap(); }
+"#,
+            ),
+        ],
+        None,
+    );
+    fixture.analysis.workspace.program.crates[3].kind = "example".into();
+    let package = fixture.inventory.packages.get_mut("fixture").unwrap();
+    package.targets[3].kind = InventoryKind::Example;
+    package.targets[3].target_kind = "example".into();
+    let effects = fixture.effects(&[
+        step(
+            "example",
+            LINUX,
+            &[
+                "cargo",
+                "test",
+                "-p",
+                "fixture",
+                "--example",
+                "shared",
+                "selected",
+                "--",
+                "--exact",
+            ],
+        ),
+        step(
+            "all",
+            LINUX,
+            &["cargo", "test", "-p", "fixture", "--all-targets"],
+        ),
+    ]);
+    assert!(uses(&effects[0], "target/example-test/debug/tool"));
+    for path in [
+        "target/integration/debug/tool",
+        "target/example-main/debug/tool",
+        "target/filtered/debug/tool",
+    ] {
+        assert!(!uses(&effects[0], path), "{path}");
+    }
+    for path in [
+        "target/example-test/debug/tool",
+        "target/integration/debug/tool",
+        "target/filtered/debug/tool",
+    ] {
+        assert!(uses(&effects[1], path), "{path}");
+    }
+    assert!(!uses(&effects[1], "target/example-main/debug/tool"));
+}

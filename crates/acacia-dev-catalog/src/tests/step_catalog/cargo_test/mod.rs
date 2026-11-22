@@ -144,11 +144,21 @@ fn a_libtest_step_runs_only_libtest_suites() {
         "fixture.step: Cargo target `custom-test:acceptance` uses a custom harness, not libtest"
     );
     assert_eq!(
-        error(
+        classified(
             None,
             &["cargo", "test", "-p", "fixture", "--example", "demo"]
         ),
-        "fixture.step: Cargo target `example:demo` is not a libtest suite"
+        runs(false, &[ExecutingTarget::Example("demo".to_owned())])
+    );
+    assert_eq!(
+        classified(None, &["cargo", "test", "-p", "fixture", "--all-targets"]),
+        runs(
+            false,
+            &[
+                ExecutingTarget::Library,
+                ExecutingTarget::Example("demo".to_owned())
+            ]
+        )
     );
 
     // A step that only builds its targets runs no suite.
@@ -167,6 +177,46 @@ fn a_libtest_step_runs_only_libtest_suites() {
         ),
         runs(false, &[ExecutingTarget::Example("demo".to_owned())])
     );
+}
+
+#[test]
+fn example_and_bench_tests_follow_their_declared_harness() {
+    for (target_kind, kind, selector, executed) in [
+        (
+            "example",
+            InventoryKind::Example,
+            "--example",
+            ExecutingTarget::Example("workload".into()),
+        ),
+        (
+            "bench",
+            InventoryKind::Bench,
+            "--bench",
+            ExecutingTarget::Bench("workload".into()),
+        ),
+    ] {
+        for harness in [true, false] {
+            let mut target = fixture_target("workload", target_kind, kind.clone());
+            target.uses_libtest_harness = harness;
+            let inventory = fixture_inventory(vec![target]);
+            let step = catalog_step(
+                "fixture.step",
+                Some("libtest"),
+                &["cargo", "test", "-p", "fixture", selector, "workload"],
+            );
+            let classified = cargo_test(&inventory, &step);
+            if harness {
+                assert_eq!(classified, runs(false, std::slice::from_ref(&executed)));
+            } else {
+                assert_eq!(
+                    classified,
+                    Some(Err(vec![format!(
+                        "fixture.step: Cargo target `{target_kind}:workload` uses a custom harness, not libtest"
+                    )]))
+                );
+            }
+        }
+    }
 }
 
 #[test]

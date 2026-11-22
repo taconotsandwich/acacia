@@ -322,15 +322,15 @@ fn not_libtest(package: &InventoryPackage, target: &ExecutingTarget) -> Option<S
         ExecutingTarget::DocTests(_) => None,
         ExecutingTarget::Library
         | ExecutingTarget::Binary(_)
-        | ExecutingTarget::IntegrationTest(_) => package
+        | ExecutingTarget::IntegrationTest(_)
+        | ExecutingTarget::Example(_)
+        | ExecutingTarget::Bench(_) => package
             .targets
             .iter()
             .any(|metadata| target_matches(target, metadata) && !metadata.uses_libtest_harness)
             .then(custom_harness),
         ExecutingTarget::CustomHarness(_) => Some(custom_harness()),
-        ExecutingTarget::Example(_)
-        | ExecutingTarget::Bench(_)
-        | ExecutingTarget::Unsupported(_) => {
+        ExecutingTarget::Unsupported(_) => {
             Some(format!("Cargo target `{label}` is not a libtest suite"))
         }
     }

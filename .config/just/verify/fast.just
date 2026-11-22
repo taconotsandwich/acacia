@@ -92,7 +92,7 @@ fast-dev-tests-docs:
 [metadata("id=fast.dev-tests-fixtures", "timeout=3600", "host=dev-only-host", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-fixtures:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-fixtures
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-fixtures --features benchmarks
 
 # formal catalog and proof runner unit tests
 [group("fast"), group("dev-only-host")]

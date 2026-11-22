@@ -13,6 +13,7 @@ impl Reader<'_> {
             let (selected, custom) = match target {
                 ExecutingTarget::Library => (Target::Library, false),
                 ExecutingTarget::Binary(name) => (Target::Binary(name), false),
+                ExecutingTarget::Example(name) => (Target::Example(name), false),
                 ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => {
                     (Target::Test(name), false)
                 }

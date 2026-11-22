@@ -425,6 +425,15 @@ impl Reader<'_> {
                             compiler.features.as_ref(),
                         )
                     }),
+                ExecutingTarget::Example(name) => analysis
+                    .krate(&test.package, Target::Example(name))
+                    .map(|krate| {
+                        analysis.tests(
+                            krate,
+                            |name, ignored| filters::selects(&selection, name, ignored),
+                            compiler.features.as_ref(),
+                        )
+                    }),
                 ExecutingTarget::IntegrationTest(name) | ExecutingTarget::Bench(name) => analysis
                     .krate(&test.package, Target::Test(name))
                     .map(|krate| {
@@ -437,11 +446,8 @@ impl Reader<'_> {
                 ExecutingTarget::CustomHarness(name) => analysis
                     .krate(&test.package, Target::Test(name))
                     .map(|krate| analysis.main(krate, &harness, compiler.features.as_ref())),
-                // Doc tests compile from comments, which the guard does not
-                // read; Cargo builds examples but does not run them.
-                ExecutingTarget::DocTests(_)
-                | ExecutingTarget::Example(_)
-                | ExecutingTarget::Unsupported(_) => None,
+                // Doc tests compile from comments, which the guard does not read.
+                ExecutingTarget::DocTests(_) | ExecutingTarget::Unsupported(_) => None,
             };
             for site in sites.into_iter().flatten() {
                 self.site(&site, &place, &compiler, call.env, effects, call.depth + 1);
