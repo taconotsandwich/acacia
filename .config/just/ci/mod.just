@@ -43,5 +43,6 @@ import "ui.just"
 
 # Check the Kubernetes lifecycle on the configured Linux host.
 [group("infrastructure")]
+[working-directory: module_directory() / "../../.."]
 k8s:
     @containers/kubernetes/conformance
