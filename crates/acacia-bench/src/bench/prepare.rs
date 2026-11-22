@@ -49,7 +49,6 @@ pub(super) fn build_at(
     for target in &selection.targets {
         let selected = BenchmarkSelection {
             targets: vec![target.clone()],
-            samples: target.samples.clone(),
             capabilities: selection.capabilities.clone(),
             fixtures: selection.fixtures.clone(),
         };

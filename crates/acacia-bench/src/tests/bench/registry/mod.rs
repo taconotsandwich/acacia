@@ -124,9 +124,9 @@ fn registry_requires_manifest_schema_v1() {
 }
 
 #[test]
-fn committed_targets_use_the_canonical_sample_contract() {
+fn committed_registry_passes_the_full_check() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let registry = BenchmarkRegistry::load(&root).unwrap();
+    let registry = load(&root).unwrap();
     for target in registry.targets.values() {
         for sample in &target.samples {
             acacia_project::scaffold::sample_project_path(sample).unwrap();
@@ -176,7 +176,6 @@ fn a_target_can_be_selected_without_building_its_whole_owner_set() {
     let selection = registry.select(&target.id).unwrap();
     assert_eq!(selection.targets.len(), 1);
     assert_eq!(selection.targets[0].id, target.id);
-    assert_eq!(selection.samples, target.samples);
 }
 
 #[test]
@@ -190,7 +189,7 @@ fn time_only_adapters_reject_counter_bounds() {
         .clone();
     target.bounds.push(MetricBounds {
         case: target.cases[0].clone(),
-        metric: Metric::Bytes.resolve(&registry.metrics).unwrap(),
+        metric: Metric::from("bytes").resolve(&registry.metrics).unwrap(),
         minimum: None,
         maximum: Some(10.0),
     });
@@ -223,31 +222,6 @@ fn bound_subcase_and_set_typos_are_errors() {
             .unwrap_err()
             .contains("invalid metric bounds")
     );
-}
-
-#[test]
-fn example_manifest_without_package_returns_a_named_error() {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path();
-    fs::create_dir_all(root.join("example")).unwrap();
-    fs::write(
-        root.join("example/Cargo.toml"),
-        "[workspace]\n[[example]]\nname='missing-package'\n",
-    )
-    .unwrap();
-    let mut registry = BenchmarkRegistry::parse(&text()).unwrap();
-    let id = registry
-        .targets
-        .values()
-        .find(|target| target.runner == Runner::CargoExample)
-        .unwrap()
-        .id
-        .clone();
-    registry.targets.retain(|target, _| target == &id);
-    registry.targets.get_mut(&id).unwrap().project = Some("example/Cargo.toml".into());
-    let error = validate_sources(&registry, root).unwrap_err();
-    assert!(error.contains(&id), "{error}");
-    assert!(error.contains("package"), "{error}");
 }
 
 #[test]

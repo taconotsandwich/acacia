@@ -213,7 +213,6 @@ pub struct BenchmarkRegistry {
     pub metrics: MetricTable,
     pub manual_experiments: Vec<ManualExperiment>,
     sets: BTreeSet<String>,
-    set_order: Vec<String>,
     pub capabilities: BTreeMap<String, Capability>,
     pub fixtures: BTreeMap<String, Fixture>,
 }
@@ -221,7 +220,6 @@ pub struct BenchmarkRegistry {
 #[derive(Clone, Debug, Default)]
 pub struct BenchmarkSelection {
     pub targets: Vec<BenchmarkTarget>,
-    pub samples: Vec<String>,
     pub capabilities: BTreeMap<String, Capability>,
     pub fixtures: BTreeMap<String, Fixture>,
 }
@@ -332,14 +330,12 @@ impl BenchmarkRegistry {
             validate_id("set", set)?;
         }
         sets.insert("all".into());
-        let set_order = sets.iter().cloned().collect();
         let registry = Self {
             cargo: Default::default(),
             targets,
             metrics: file.metrics,
             manual_experiments: file.manual_experiments,
             sets,
-            set_order,
             capabilities: file.capabilities,
             fixtures: file.fixtures,
         };
@@ -348,7 +344,7 @@ impl BenchmarkRegistry {
     }
 
     pub fn public_sets(&self) -> impl Iterator<Item = &str> {
-        self.set_order.iter().map(String::as_str)
+        self.sets.iter().map(String::as_str)
     }
 
     pub fn select(&self, set: &str) -> Result<BenchmarkSelection, String> {
@@ -357,7 +353,6 @@ impl BenchmarkRegistry {
         {
             return Ok(BenchmarkSelection {
                 targets: vec![target.clone()],
-                samples: target.samples.clone(),
                 capabilities: self.capabilities.clone(),
                 fixtures: self.fixtures.clone(),
             });
@@ -370,14 +365,11 @@ impl BenchmarkRegistry {
             .values()
             .filter(|target| set == "all" || target.sets.iter().any(|id| id == set));
         let mut targets = Vec::new();
-        let mut samples = BTreeSet::new();
         for target in chosen {
-            samples.extend(target.samples.iter().cloned());
             targets.push(target.clone());
         }
         Ok(BenchmarkSelection {
             targets,
-            samples: samples.into_iter().collect(),
             capabilities: self.capabilities.clone(),
             fixtures: self.fixtures.clone(),
         })

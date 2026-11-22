@@ -16,8 +16,6 @@ pub struct Metric {
 #[allow(non_upper_case_globals)]
 impl Metric {
     pub const Instructions: Self = Self::named("instructions");
-    pub const Bytes: Self = Self::named("bytes");
-    pub const Count: Self = Self::named("count");
 
     const fn named(name: &'static str) -> Self {
         Self {

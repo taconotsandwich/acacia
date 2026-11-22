@@ -124,7 +124,6 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     );
     let selection = BenchmarkSelection {
         targets: vec![target.clone()],
-        samples: vec![sample_id.clone()],
         fixtures: BTreeMap::from([(
             "input".into(),
             acacia_bench::registry::Fixture {

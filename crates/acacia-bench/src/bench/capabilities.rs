@@ -106,7 +106,6 @@ pub(super) fn available_selection(
             .filter(|target| availability.get(&target.id).is_none_or(Option::is_none))
             .cloned()
             .collect(),
-        samples: vec![],
         capabilities: selection.capabilities.clone(),
         fixtures: selection.fixtures.clone(),
     }

@@ -80,6 +80,65 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
 }
 
 #[test]
+fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let project = root.join("dotnet/Registered");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(
+        project.join("Registered.csproj"),
+        r#"<Project><PackageReference Include="BenchmarkDotNet" /></Project>"#,
+    )
+    .unwrap();
+    let program = project.join("Registered.cs");
+    fs::write(
+        &program,
+        benchmark_source("RegisteredBenchmarks", "core.registered"),
+    )
+    .unwrap();
+    fs::write(
+        root.join("benchmarks.toml"),
+        crate::test_support::registry_text(
+            r#"
+                schema_version = 1
+                sets = ["managed"]
+                [[targets]]
+                id = "managed-case"
+                sets = ["managed"]
+                runner = "dotnet-callgrind"
+                project = "dotnet/Registered/Registered.csproj"
+                filter = "*RegisteredBenchmarks*"
+                metric = "instructions"
+                cases = ["core.registered"]
+                samples = ["sample-core"]
+            "#,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    super::super::load(root).unwrap();
+
+    let unregistered = project.join("Unregistered.cs");
+    fs::write(
+        &unregistered,
+        benchmark_source("UnregisteredBenchmarks", "core.unregistered"),
+    )
+    .unwrap();
+    let error = super::super::load(root).unwrap_err();
+    assert!(error.contains("UnregisteredBenchmarks"), "{error}");
+
+    fs::remove_file(unregistered).unwrap();
+    fs::write(
+        &program,
+        benchmark_source("RegisteredBenchmarks", "core.renamed"),
+    )
+    .unwrap();
+    let error = super::super::load(root).unwrap_err();
+    assert!(error.contains("core.renamed"), "{error}");
+    assert!(error.contains("core.registered"), "{error}");
+}
+
+#[test]
 fn managed_cases_reject_hidden_parameter_expansion() {
     let source = r#"
             public class ParameterBenchmarks
