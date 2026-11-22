@@ -55,16 +55,12 @@ thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
-bitflags.workspace = true
 lewton = { workspace = true, optional = true }
 hound = { workspace = true, optional = true }
 symphonia.workspace = true
 symphonia-bundle-mp3.workspace = true
 ogg = { workspace = true, optional = true }
 ropus = { workspace = true, optional = true }
-crossbeam-channel.workspace = true
-crossbeam-utils.workspace = true
-rtrb.workspace = true
 realfft.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
