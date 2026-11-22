@@ -28,9 +28,9 @@ gpu-project-tests-viewport-capture:
 
 # runtime offscreen render tests
 [private, group("gpu"), group("gpu-runtime")]
-[metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 gpu-runtime-offscreen-render: editor-play-child-fixture

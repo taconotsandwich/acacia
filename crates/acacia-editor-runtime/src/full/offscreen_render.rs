@@ -188,8 +188,10 @@ fn settle(app: &mut App) -> Result<(), PlayError> {
     let deadline = Instant::now() + SETTLE_TIMEOUT;
     loop {
         let settled = !loading(&app.world);
+        let pending = acacia_gpu::PipelineCache::pending_lookups_on_thread();
         app.update();
-        if settled && !loading(&app.world) {
+        let pipelines_ready = acacia_gpu::PipelineCache::pending_lookups_on_thread() == pending;
+        if settled && !loading(&app.world) && pipelines_ready {
             app.world
                 .get_resource::<FrameTarget>()
                 .ok_or_else(|| PlayError::backend("the world has no frame target to read"))?
@@ -199,7 +201,7 @@ fn settle(app: &mut App) -> Result<(), PlayError> {
         }
         if Instant::now() >= deadline {
             return Err(PlayError::backend(format!(
-                "the world's assets were still loading after {}s",
+                "the world's assets or render pipelines were still loading after {}s",
                 SETTLE_TIMEOUT.as_secs()
             )));
         }
