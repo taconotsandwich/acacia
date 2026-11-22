@@ -70,8 +70,10 @@ fn a_skipped_animator_keeps_its_segments_within_the_current_budget() {
     // Sampled at 0.3 in the second segment, travelling into the last two,
     // with the graph's start in the first.
     tick(&mut app, 0.3, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     assert_eq!(stats(&app), (4, 3, 0));
     tick(&mut app, 0.04, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     close(cursor(&app, entity), 0.3);
     assert_eq!(stats(&app), (4, 3, 0));
     assert!(
@@ -84,6 +86,7 @@ fn a_skipped_animator_keeps_its_segments_within_the_current_budget() {
     set_budget(&mut app, 0.6, 1);
     for frame in 2..4 {
         tick(&mut app, 0.04, FrameExecution::UpdateOnly);
+        finish_loads(&app);
         close(cursor(&app, entity), 0.3);
         assert_eq!(stats(&app), (2, 1, 2), "frame {frame}");
         let held: Vec<bool> = baked
@@ -94,6 +97,7 @@ fn a_skipped_animator_keeps_its_segments_within_the_current_budget() {
         assert_eq!(held, [false, true, true, false], "frame {frame}");
     }
     tick(&mut app, 0.04, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     close(cursor(&app, entity), 0.46);
     assert_eq!(stats(&app), (2, 1, 2));
 }

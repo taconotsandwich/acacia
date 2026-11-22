@@ -297,6 +297,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     let evicted = |app: &App| app.world.resource::<ClipStreamingStats>().evicted_segments;
     for _ in 0..6 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
         assert_eq!(evicted(&app), 0);
     }
     {
@@ -308,6 +309,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     // the tick after; every census since keeps it.
     for _ in 0..4 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
     }
     assert_eq!(evicted(&app), 1);
 
@@ -333,6 +335,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     }
     for _ in 0..3 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
     }
     assert_eq!(evicted(&app), 2);
 }

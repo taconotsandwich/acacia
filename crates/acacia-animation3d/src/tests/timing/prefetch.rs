@@ -1,192 +1,15 @@
 use super::streaming::{logged, simulation, tag_events, visible};
 use super::*;
-use crate::clip::streaming::SegmentedClip;
-use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
-use crate::graph::descriptor::*;
+use crate::clip_source::ClipStreamingStats;
 use crate::montage::{BlendCurve, BlendParams, Montage, MontageSection};
-use acacia_loader::MemoryProvider;
 
-/// Split the loaded clip `source` into `seconds`-long pose segments owned by
-/// `owner`. The segmented clip replaces `source` when both are the same asset,
-/// and is loaded as a new clip otherwise.
-fn segment(
-    server: &mut AssetServer,
-    source: AssetId,
-    owner: AssetId,
-    seconds: f32,
-) -> SegmentedClip {
-    let handle = server.get_handle::<AnimationClip3D>(source).unwrap();
-    let baked = handle.get().unwrap().segmented(owner, "", seconds).unwrap();
-    if owner == source {
-        assert!(handle.reload_with(baked.clip.clone()));
-    } else {
-        crate::test_assets::load(server, owner, &baked.clip);
-    }
-    baked
-}
-
-/// Serve `segments` from memory when requested. With `waits_for`, each load
-/// stays loading until the next dependency pass. Once per app: the first
-/// memory provider answers for every group.
-fn serve<'a>(
-    server: &mut AssetServer,
-    segments: impl IntoIterator<Item = &'a BakedClipSegment>,
-    waits_for: Option<AssetId>,
-) {
-    let dependencies = waits_for
-        .map(|id| format!("dependencies = ['{id}']\n"))
-        .unwrap_or_default();
-    let mut catalog =
-        String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
-    let mut provider = MemoryProvider::new();
-    let mut offset = 0;
-    for segment in segments {
-        let size = segment.bytes.len();
-        catalog.push_str(&format!(
-            "[[entries]]\nasset_id = '{id}'\ntype_name = '{}'\ncontent_group = 1\n\
-            offset = {offset}\ncompressed_size = {size}\nuncompressed_size = {size}\n\
-            {dependencies}keys = ['project://assets/{id}.acaciadata']\n",
-            ClipSegment::TYPE_NAME,
-            id = segment.id,
-        ));
-        provider.insert(segment.id, segment.bytes.clone());
-        offset += size;
-    }
-    server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
-    server.add_provider(provider);
-}
-
-fn set_loop_mode(server: &AssetServer, clip: AssetId, mode: LoopMode) {
-    let handle = server.get_handle::<AnimationClip3D>(clip).unwrap();
-    let mut value = handle.get().unwrap().as_ref().clone();
-    value.loop_mode = mode;
-    assert!(handle.reload_with(value));
-}
-
-fn set_graph(app: &mut App, entity: Entity, ids: SceneIds, graph: AnimationGraph) {
-    app.world
-        .get_component_mut::<Animator3D>(entity)
-        .unwrap()
-        .set_graph_handle(loaded_as(ids.graph, graph));
-}
-
-/// A playback channel, node 3, on the scene clip with `second` as its other
-/// state, and the offset of its current state in the animator state.
-fn two_states(ids: SceneIds, second: AssetId) -> (AnimationGraph, usize) {
-    let id = AnimationNodeId;
-    let clip = |node, asset: AssetId| AnimationNodeDescriptor::Clip {
-        id: id(node),
-        clip: asset.into(),
-        speed_parameter: None,
-    };
-    let state = |name: &str, node| AnimationStateDescriptor {
-        name: name.into(),
-        pose: id(node),
-        tags: Vec::new(),
-    };
-    let graph = compile_descriptor(&AnimationGraphDescriptor {
-        source_nodes: Vec::new(),
-        skeleton_id: ids.skeleton,
-        parameters: Vec::new(),
-        slots: Vec::new(),
-        nodes: vec![
-            clip(1, ids.clip),
-            clip(2, second),
-            AnimationNodeDescriptor::PlaybackChannel {
-                id: id(3),
-                states: vec![state("first", 1), state("second", 2)],
-            },
-        ],
-        output: id(3),
-    })
-    .unwrap();
-    let offset = graph
-        .nodes
-        .iter()
-        .find_map(|node| match node {
-            GraphNode::PlaybackChannel { state_offset, .. } => Some(*state_offset as usize),
-            _ => None,
-        })
-        .unwrap();
-    (graph, offset)
-}
-
-/// A 1D blend space that samples only the scene clip until its "blend"
-/// parameter selects `second`, which then starts from its beginning.
-fn blend_space(ids: SceneIds, second: AssetId) -> AnimationGraph {
-    let entry = |position, clip: AssetId| AnimationBlendSpace1DEntry {
-        position,
-        clip: clip.into(),
-    };
-    compile_descriptor(&AnimationGraphDescriptor {
-        source_nodes: Vec::new(),
-        skeleton_id: ids.skeleton,
-        parameters: vec![AnimationParameterDescriptor {
-            id: AnimationParameterId(1),
-            name: "blend".into(),
-            default_value: AnimationParameterDefault::Float(0.0),
-        }],
-        slots: Vec::new(),
-        nodes: vec![AnimationNodeDescriptor::BlendSpace1D {
-            id: AnimationNodeId(1),
-            parameter: AnimationParameterId(1),
-            entries: vec![entry(0.0, ids.clip), entry(1.0, second)],
-        }],
-        output: AnimationNodeId(1),
-    })
-    .unwrap()
-}
-
-fn current_state(app: &App, entity: Entity, offset: usize) -> u16 {
-    let state = &app
-        .world
-        .get::<Animator3D>(entity)
-        .unwrap()
-        .graph_instance
-        .state;
-    u16::from_le_bytes(state[offset..offset + 2].try_into().unwrap())
-}
-
-fn set_budget(app: &mut App, lookahead_seconds: f32, max_prefetch_segments: u32) {
-    *app.world.resource_mut::<ClipStreamingBudget>() = ClipStreamingBudget {
-        lookahead_seconds,
-        max_prefetch_segments,
-    };
-}
-
-fn streaming_stats(app: &App) -> ClipStreamingStats {
-    *app.world.resource::<ClipStreamingStats>()
-}
-
-fn segment_handle(app: &App, id: AssetId) -> Option<Handle<ClipSegment>> {
-    app.world
-        .resource::<AssetServer>()
-        .get_handle::<ClipSegment>(id)
-}
-
-/// Whether anything besides the asset server holds segment `id`.
-fn referenced(app: &App, id: AssetId) -> bool {
-    segment_handle(app, id).is_some_and(|handle| handle.ref_count() > 1)
-}
-
-/// Segments `entity`'s own stream cache holds: those it sampled and those its
-/// cursor travels into.
-fn requests(app: &App, entity: Entity) -> usize {
-    app.world.resource::<AnimationEvaluationCache>().entries[&entity]
-        .clip_sampling
-        .streams
-        .active_requests()
-}
-
-fn waits_for_streaming(logs: &[(tracing::Level, String)]) -> bool {
-    logs.iter()
-        .any(|(_, message)| message.contains("waits for streaming"))
-}
+mod support;
+use support::*;
 
 #[test]
 fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
     let ids = SceneIds::new();
-    let (mut app, _) = scene_with(AnimationUpdateMode::Frame, ids);
+    let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let server = app.world.resource_mut::<AssetServer>();
     let baked = segment(server, ids.clip, ids.clip, 0.5);
     serve(server, &baked.segments, None);
@@ -194,6 +17,8 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
     for frame in 1..=4 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
         let stats = streaming_stats(&app);
+        finish_loads(&app);
+        close(cursor(&app, entity), frame as f32 * 0.1);
         // A quarter second of travel at this speed first reaches the boundary
         // at 0.5 from the cursor at 0.3.
         if frame < 3 {
@@ -206,18 +31,36 @@ fn travel_prefetch_holds_the_next_segment_only_near_the_crossing() {
             segment_handle(&app, second.id).unwrap().state(),
             HandleState::Loaded
         );
+        let expected = ClipStreamingStats {
+            referenced_segments: 2,
+            referenced_bytes: (first.bytes.len() + second.bytes.len()) as u64,
+            prefetch_segments: 1,
+            refused_prefetches: 0,
+            loading_segments: 0,
+            evicted_segments: 0,
+        };
+        assert_eq!(settled_streaming_stats(&mut app), expected, "frame {frame}");
         assert_eq!(
-            stats,
-            ClipStreamingStats {
-                referenced_segments: 2,
-                referenced_bytes: (first.bytes.len() + second.bytes.len()) as u64,
-                prefetch_segments: 1,
-                refused_prefetches: 0,
-                loading_segments: 0,
-                evicted_segments: 0,
-            },
+            (
+                stats.referenced_segments,
+                stats.prefetch_segments,
+                stats.refused_prefetches,
+                stats.evicted_segments,
+            ),
+            (2, 1, 0, 0),
             "frame {frame}"
         );
+        // The request frame may publish before the provider finishes. The
+        // next frame must publish the completed load without another request.
+        assert!(stats.loading_segments <= 1, "frame {frame}: {stats:?}");
+        assert!(
+            (first.bytes.len() as u64..=expected.referenced_bytes)
+                .contains(&stats.referenced_bytes),
+            "frame {frame}: {stats:?}"
+        );
+        if frame == 4 {
+            assert_eq!(stats, expected, "frame {frame}");
+        }
     }
 }
 
@@ -236,7 +79,7 @@ fn a_prefetch_waiting_on_its_load_is_ready_on_the_crossing_frame() {
             // Requested from 0.3, the next segment loads in the dependency pass.
             let loading = streaming_stats(&app).loading_segments;
             assert_eq!(loading, u32::from(frame == 3), "frame {frame}");
-            app.world.resource::<AssetServer>().process_dependencies();
+            finish_loads(&app);
         }
         close(cursor(&app, entity), 0.4);
         assert_eq!(
@@ -244,6 +87,7 @@ fn a_prefetch_waiting_on_its_load_is_ready_on_the_crossing_frame() {
             Some(HandleState::Loaded)
         );
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
     });
     close(cursor(&app, entity), 0.5);
     let pose = &app
@@ -264,6 +108,7 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
     serve(server, &baked.segments, None);
     set_budget(&mut app, 0.3, 256);
     tick(&mut app, 1.3, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     assert_eq!(
         requests(&app, entity),
         1,
@@ -274,6 +119,7 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
         .unwrap()
         .speed = -1.0;
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     close(cursor(&app, entity), 1.2);
     assert_eq!(
         requests(&app, entity),
@@ -281,6 +127,7 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
         "clip time waits out the overshoot"
     );
     tick(&mut app, 0.3, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     close(cursor(&app, entity), 0.9);
     assert!(referenced(&app, baked.segments[2].id));
     assert_eq!(requests(&app, entity), 2);
@@ -292,6 +139,7 @@ fn travel_runs_backward_and_wraps_loops_but_stops_at_once_clip_ends() {
     let baked = segment(server, ids.clip, ids.clip, 0.25);
     serve(server, &baked.segments, None);
     tick(&mut app, 0.9, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     assert!(referenced(&app, baked.segments[0].id));
     assert_eq!(
         requests(&app, entity),
@@ -323,7 +171,7 @@ fn a_later_state_clip_start_stays_held_while_the_first_state_plays() {
         let logs = logged(|| {
             for app in [&mut streaming, &mut resident] {
                 tick(app, 0.1, FrameExecution::UpdateOnly);
-                app.world.resource::<AssetServer>().process_dependencies();
+                finish_loads(app);
             }
         });
         if frame == 0 {
@@ -369,14 +217,16 @@ fn a_blend_space_entry_start_is_loaded_before_the_parameter_selects_it() {
     }
     for (app, entity) in [(&mut streaming, a), (&mut resident, b)] {
         tick(app, 0.1, FrameExecution::UpdateOnly);
-        app.world.resource::<AssetServer>().process_dependencies();
+        finish_loads(app);
         let animator = app.world.get_component_mut::<Animator3D>(entity).unwrap();
         assert!(animator.set_float(&layout, "blend", 1.0));
     }
     assert!(referenced(&streaming, baked.segments[0].id));
     let logs = logged(|| {
         tick(&mut streaming, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&streaming);
         tick(&mut resident, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&resident);
     });
     assert!(!waits_for_streaming(&logs), "{logs:?}");
     assert_eq!(visible(&streaming, a), visible(&resident, b));
@@ -450,6 +300,7 @@ fn an_active_montage_holds_the_start_of_its_next_section() {
     );
     for frame in 0..5 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
         let animator = app.world.get::<Animator3D>(entity).unwrap();
         assert_eq!(animator.montage_instances()["upper"].current_section, 0);
         assert!(referenced(&app, baked.segments[0].id), "frame {frame}");
@@ -471,6 +322,7 @@ fn the_budget_admits_the_nearest_travel_before_entry_segments() {
         // From 0.1 the cursor travels 0.6 s into the second and third
         // segments; the unselected blend entry starts in its first.
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
         let stats = streaming_stats(&app);
         assert!(referenced(&app, baked.segments[0].id), "max {max}");
         assert_eq!(referenced(&app, baked.segments[1].id), max == 1);
@@ -506,7 +358,7 @@ fn prefetching_never_changes_simulation() {
     for frame in 0..20 {
         for (app, entity) in &mut twins {
             tick(app, 0.1, FrameExecution::UpdateOnly);
-            app.world.resource::<AssetServer>().process_dependencies();
+            finish_loads(app);
             if frame == 0 {
                 follow_first_state(app, *entity, 3, 1, FollowOnOptions::default());
             }
@@ -536,6 +388,7 @@ fn passed_and_reimported_segments_stay_evictable() {
     assert!(header.reload_with(old.clip));
     for _ in 0..6 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+        finish_loads(&app);
     }
     let passed = old.segments[1].id;
     assert!(!referenced(&app, passed));
@@ -547,6 +400,7 @@ fn passed_and_reimported_segments_stay_evictable() {
 
     assert!(header.reload_with(new.clip));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
+    finish_loads(&app);
     let server = app.world.resource::<AssetServer>();
     server.update_eviction_pool();
     server.run_eviction(0);
@@ -597,6 +451,7 @@ fn fixed_prefetches_take_the_shared_budget_first() {
     );
     for frame in 1..=6 {
         tick(&mut app, 0.125, FrameExecution::UpdateOnly);
+        finish_loads(&app);
         let stats = streaming_stats(&app);
         assert!(stats.prefetch_segments <= 1, "frame {frame}: {stats:?}");
         if frame == 2 {

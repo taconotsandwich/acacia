@@ -265,6 +265,20 @@ fn tick(app: &mut App, dt: f32, execution: FrameExecution) {
     app.schedule.run_frame(&mut app.world, execution);
 }
 
+/// Finish provider work between simulated frames without advancing their clock.
+fn finish_loads(app: &App) {
+    let server = app.world.resource::<AssetServer>();
+    let started = std::time::Instant::now();
+    while server.has_loads_in_flight() {
+        server.process_dependencies();
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "animation asset loads did not complete"
+        );
+        std::thread::yield_now();
+    }
+}
+
 fn cursor(app: &App, entity: Entity) -> f32 {
     let state = &app
         .world
