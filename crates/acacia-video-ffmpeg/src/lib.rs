@@ -9,7 +9,7 @@
 //! Keeping that in a separate crate is what makes the claim checkable rather
 //! than intended. Nothing a game ships depends on this crate, so no game
 //! inherits FFmpeg's licence terms or the patent questions of the codecs it
-//! carries, and `just copyleft` fails if that ever stops being true.
+//! carries, and `just deps copyleft` fails if that ever stops being true.
 
 use std::path::Path;
 use std::sync::Arc;

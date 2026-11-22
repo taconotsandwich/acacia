@@ -1,4 +1,4 @@
-# cargo-deny policy for what a game ships. `just copyleft` checks it against
+# cargo-deny policy for what a game ships. `just deps copyleft` checks it against
 # each player root -- acacia (the crate a game links), acacia-runtime (the
 # desktop player) and acacia-runtime-cdylib (the Web and Android player) -- with
 # all features and without dev-dependencies.

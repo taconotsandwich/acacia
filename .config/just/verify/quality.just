@@ -67,25 +67,25 @@ quality-warnings-editor:
 [group("quality"), group("dev-only-host")]
 [metadata("id=quality.cargo-machete", "timeout=300", "host=dev-only-host", "needs=cargo-machete")]
 quality-cargo-machete:
-    just machete
+    just deps unused
 
 # committed Cargo.lock files match their manifests
 [group("quality"), group("any")]
 [metadata("id=quality.lockfiles", "timeout=600", "host=any")]
 quality-lockfiles:
-    just lockfiles
+    just deps lockfiles
 
 # shipped player copyleft gate
 [group("quality"), group("any")]
 [metadata("id=quality.engine-copyleft", "timeout=600", "host=any")]
 quality-engine-copyleft:
-    just copyleft
+    just deps copyleft
 
 # cargo-deny supply-chain policy
 [group("quality"), group("dev-only-host")]
 [metadata("id=quality.cargo-deny", "timeout=600", "host=dev-only-host", "needs=cargo-deny")]
 quality-cargo-deny:
-    just deny
+    just deps deny
 
 # ratcheted workspace line-coverage floor
 [group("quality"), group("dev-only-host")]

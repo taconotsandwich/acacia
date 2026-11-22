@@ -11,7 +11,7 @@ vendor-ready:
     sources={{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
     cmake -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec cmake -P "$sources"
 
-import ".config/just/maintenance.just"
+import ".config/just/deps.just"
 import ".config/just/lint.just"
 import ".config/just/coverage.just"
 
@@ -87,15 +87,6 @@ kani *args:
 
 miri:
     @cargo run --quiet -p acacia-dev-formal -- miri
-
-# Check that no player root reaches a copyleft licence or a copyleft native library.
-copyleft:
-    #!/bin/sh
-    set -eu
-    for root in acacia acacia-runtime acacia-runtime-cdylib; do
-        cargo deny --manifest-path "crates/$root/Cargo.toml" --all-features --exclude-dev \
-            --config .config/deny-player.toml check licenses bans
-    done
 
 # Run all benchmark sets; `list` shows cases, `check` validates the registry.
 bench *args:
