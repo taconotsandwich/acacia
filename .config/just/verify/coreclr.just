@@ -57,7 +57,7 @@ coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker e
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=play-child")]
+[metadata("fixtures=play-child,import-worker")]
 coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::behavior_inspection_tests::a_running_session_answers_for_the_authored_parallel_graph --locked -- --ignored --exact --test-threads=1
 
@@ -67,7 +67,7 @@ coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker 
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=play-child,editor-dotnet")]
+[metadata("fixtures=play-child,editor-dotnet,import-worker")]
 coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture editor-managed-declarations
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen --locked -- --ignored --exact --test-threads=1
 
