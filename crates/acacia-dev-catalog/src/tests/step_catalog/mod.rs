@@ -433,6 +433,18 @@ fn a_step_bears_tests_when_it_runs_them() {
     ] {
         let step = catalog_step("fixture.step", None, command);
         assert!(step.is_test_bearing(), "{command:?}");
+        if command[0] == "cargo" {
+            let mut locked = command.to_vec();
+            let separator = locked
+                .iter()
+                .position(|word| *word == "--")
+                .unwrap_or(locked.len());
+            locked.insert(separator, "--locked");
+            assert!(
+                catalog_step("fixture.locked", None, &locked).is_test_bearing(),
+                "{locked:?}"
+            );
+        }
     }
     for command in [
         &["cargo", "test", "-p", "fixture", "--no-run"][..],
@@ -440,9 +452,30 @@ fn a_step_bears_tests_when_it_runs_them() {
         &["cargo", "build", "-p", "fixture"],
         &["cargo", "run", "-p", "acacia-dev-formal", "--", "miri"],
         &["dotnet", "build"],
+        &[
+            "cargo",
+            "run",
+            "-p",
+            "acacia-dev-formal",
+            "--",
+            "--locked",
+            "kani",
+        ],
     ] {
         let step = catalog_step("fixture.step", None, command);
         assert!(!step.is_test_bearing(), "{command:?}");
+        if command[0] == "cargo" {
+            let mut locked = command.to_vec();
+            let separator = locked
+                .iter()
+                .position(|word| *word == "--")
+                .unwrap_or(locked.len());
+            locked.insert(separator, "--locked");
+            assert!(
+                !catalog_step("fixture.locked", None, &locked).is_test_bearing(),
+                "{locked:?}"
+            );
+        }
     }
 }
 

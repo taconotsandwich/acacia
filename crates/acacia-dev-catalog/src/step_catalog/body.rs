@@ -109,6 +109,7 @@ fn prefix_end<T: AsRef<str>>(words: &[T], prefix: &[&str]) -> Option<usize> {
 }
 
 pub(super) fn cargo_words(command: &[String]) -> Vec<&str> {
+    let cargo = command.first().is_some_and(|word| word == "cargo");
     let separator = command
         .iter()
         .position(|word| word == "--")
@@ -116,7 +117,7 @@ pub(super) fn cargo_words(command: &[String]) -> Vec<&str> {
     command
         .iter()
         .enumerate()
-        .filter(|(index, word)| *index >= separator || word.as_str() != "--locked")
+        .filter(|(index, word)| !cargo || *index >= separator || word.as_str() != "--locked")
         .map(|(_, word)| word.as_str())
         .collect()
 }

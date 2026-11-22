@@ -145,8 +145,9 @@ impl CatalogStep {
     /// Whether it runs tests: a test command that is not `--no-run`, a Kani
     /// proof, or the acceptance catalog.
     pub fn is_test_bearing(&self) -> bool {
-        let args = self.args();
-        match (self.program(), args.as_slice()) {
+        let command = body::cargo_words(&self.command);
+        let args = &command[1..];
+        match (self.program(), args) {
             ("cargo", ["test", ..] | ["nextest", "run", ..]) | ("dotnet", ["test", ..]) => !args
                 .iter()
                 .take_while(|arg| **arg != "--")
