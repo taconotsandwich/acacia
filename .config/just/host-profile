@@ -4,6 +4,9 @@ acacia_host_profile() {
     local root=$1 common settings ratio_set=${ACACIA_CHECK_RATIO+x}
     local prior_ratio=${ACACIA_CHECK_RATIO-} jobs_set=${CARGO_BUILD_JOBS+x}
     local prior_jobs=${CARGO_BUILD_JOBS-} ratio cpu_share memory_share
+    local rust_set=${RUST_TEST_THREADS+x} prior_rust=${RUST_TEST_THREADS-}
+    local nextest_set=${NEXTEST_TEST_THREADS+x} prior_nextest=${NEXTEST_TEST_THREADS-}
+    local steps_set=${ACACIA_CHECK_JOBS+x} prior_steps=${ACACIA_CHECK_JOBS-}
     local host cpus memory limit quota period jobs steps requested device
 
     if [ "${ACACIA_CHECK_UNIT-}" = 1 ]; then
@@ -19,6 +22,9 @@ acacia_host_profile() {
         fi
         [ -z "$ratio_set" ] || ACACIA_CHECK_RATIO=$prior_ratio
         [ -z "$jobs_set" ] || CARGO_BUILD_JOBS=$prior_jobs
+        [ -z "$rust_set" ] || RUST_TEST_THREADS=$prior_rust
+        [ -z "$nextest_set" ] || NEXTEST_TEST_THREADS=$prior_nextest
+        [ -z "$steps_set" ] || ACACIA_CHECK_JOBS=$prior_steps
         ratio=${ACACIA_CHECK_RATIO-1:2}
     fi
     case "$ratio" in
@@ -76,21 +82,25 @@ acacia_host_profile() {
     [ "$jobs" -le "$cpus" ] || jobs=$cpus
     [ "$jobs" -le 8 ] || jobs=8
     [ "$jobs" -ge 1 ] || jobs=1
-    # A smaller cap retains the 4-job and 8-job Mac profiles.
-    requested=${CARGO_BUILD_JOBS-$jobs}
+    # An explicit count selects the profile; an empty value uses capacity.
+    requested=${CARGO_BUILD_JOBS:-$jobs}
     case "$requested" in
-    '' | 0* | *[!0-9]*)
+    *[!0-9]*)
         printf 'host profile: CARGO_BUILD_JOBS must be a positive integer, not %s\n' "$requested" >&2
         return 2
         ;;
     esac
-    if [ "${#requested}" -eq 1 ] && [ "$requested" -lt "$jobs" ]; then
-        jobs=$requested
+    jobs=$((10#$requested))
+    if [ "$jobs" -lt 1 ]; then
+        printf 'host profile: CARGO_BUILD_JOBS must be a positive integer, not %s\n' "$requested" >&2
+        return 2
     fi
     steps=$((jobs / 2))
     [ "$steps" -ge 1 ] || steps=1
     export ACACIA_CHECK_RATIO=$ratio CARGO_BUILD_JOBS=$jobs
-    export RUST_TEST_THREADS=$jobs NEXTEST_TEST_THREADS=$jobs ACACIA_CHECK_JOBS=$steps
+    export RUST_TEST_THREADS="${RUST_TEST_THREADS:-$jobs}"
+    export NEXTEST_TEST_THREADS="${NEXTEST_TEST_THREADS:-$jobs}"
+    export ACACIA_CHECK_JOBS="${ACACIA_CHECK_JOBS:-$steps}"
     export SCCACHE_CACHE_SIZE="${SCCACHE_CACHE_SIZE:-30G}"
 
     if [ "$host" = Darwin ]; then
@@ -104,7 +114,7 @@ acacia_host_profile() {
         fi
     fi
     printf 'host profile: ratio %s, %s CPUs and %s MiB available, cargo jobs %s, test threads %s, feature lanes / steps at once %s\n' \
-        "$ratio" "$cpus" "$((memory / 1048576))" "$jobs" "$jobs" "$steps" >&2
+        "$ratio" "$cpus" "$((memory / 1048576))" "$jobs" "$RUST_TEST_THREADS" "$ACACIA_CHECK_JOBS" >&2
 }
 
 acacia_host_profile "$1"

@@ -60,8 +60,8 @@ printf '%s %s %s %s %s\n' "$ACACIA_CHECK_RATIO" "$CARGO_BUILD_JOBS" "$RUST_TEST_
             .env("PROFILE_OS", os).env("PROFILE_CPUS", cpus.to_string())
             .env("PROFILE_MEMORY", (gib * 1_073_741_824).to_string())
             .env("PROFILE_MEMORY_LIMIT", "max").env("PROFILE_CPU_LIMIT", "max 100000")
-            .env("RUST_TEST_THREADS", "99").env("NEXTEST_TEST_THREADS", "99")
-            .env("ACACIA_CHECK_JOBS", "99")
+            .env_remove("RUST_TEST_THREADS").env_remove("NEXTEST_TEST_THREADS")
+            .env_remove("ACACIA_CHECK_JOBS")
             .env_remove("CARGO_BUILD_JOBS").env_remove("ACACIA_CHECK_RATIO")
             .env_remove("ACACIA_CHECK_SETTINGS").env_remove("ACACIA_CHECK_UNIT").stdin(Stdio::null());
         command
@@ -138,7 +138,6 @@ fn cgroup_limits_bound_bare_metal_run_capacity() {
         assert_profile(
             profile
                 .command("Linux", 64, 128)
-                .env("CARGO_BUILD_JOBS", "8")
                 .env("PROFILE_MEMORY_LIMIT", "4294967296")
                 .env("PROFILE_CPU_LIMIT", "800000 100000")
                 .env("ACACIA_CHECK_RATIO", ratio)
@@ -235,7 +234,7 @@ fn invalid_ratios_and_job_caps_fail_before_starting_a_run() {
         assert_eq!(output.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&output.stderr).contains("ACACIA_CHECK_RATIO"));
     }
-    for jobs in ["", "0", "01", "-1", "many"] {
+    for jobs in ["0", "00", "-1", "many"] {
         let output = profile
             .command("Darwin", 8, 16)
             .env("CARGO_BUILD_JOBS", jobs)
@@ -243,6 +242,66 @@ fn invalid_ratios_and_job_caps_fail_before_starting_a_run() {
             .unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert!(String::from_utf8_lossy(&output.stderr).contains("CARGO_BUILD_JOBS"));
+    }
+}
+
+#[test]
+fn explicit_profiles_accept_empty_and_multi_digit_job_counts() {
+    let profile = Profile::new();
+    for os in ["Darwin", "Linux", "MINGW64_NT"] {
+        for (value, jobs) in [
+            ("", 4),
+            ("4", 4),
+            ("12", 12),
+            ("24", 24),
+            ("01", 1),
+            ("08", 8),
+        ] {
+            assert_profile(
+                profile
+                    .command(os, 4, 8)
+                    .env("CARGO_BUILD_JOBS", value)
+                    .output()
+                    .unwrap(),
+                "1:2",
+                jobs,
+            );
+        }
+    }
+}
+
+#[test]
+fn preset_test_threads_and_step_width_win_on_every_host() {
+    let profile = Profile::new();
+    fs::create_dir(profile.root.path().join("local")).unwrap();
+    fs::write(profile.root.path().join("local/check.env"),
+        "export RUST_TEST_THREADS=77\nexport NEXTEST_TEST_THREADS=77\nexport ACACIA_CHECK_JOBS=77\n").unwrap();
+    for os in ["Darwin", "Linux", "MINGW64_NT"] {
+        let output = profile
+            .command(os, 8, 16)
+            .env("CARGO_BUILD_JOBS", "4")
+            .env("RUST_TEST_THREADS", "3")
+            .env("NEXTEST_TEST_THREADS", "5")
+            .env("ACACIA_CHECK_JOBS", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), "1:2 4 3 5 1\n");
+        assert_profile(
+            profile
+                .command(os, 8, 16)
+                .env("RUST_TEST_THREADS", "")
+                .env("NEXTEST_TEST_THREADS", "")
+                .env("ACACIA_CHECK_JOBS", "")
+                .output()
+                .unwrap(),
+            "1:2",
+            8,
+        );
     }
 }
 
