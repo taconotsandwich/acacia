@@ -5,10 +5,11 @@
 # Existing nodes without /dev/dri require down then up after current runs finish.
 # --cluster NAME, --registry-port PORT and --node-image DIGEST are fixed at the first up.
 # ACACIA_KIND selects the Kind executable.
-# Start the dedicated Kind cluster, registry and Kvrocks cache, sized for the saved workers.
 # Docker without user-namespace mapping, such as rootful docker or Docker Desktop's
 # WSL integration, leaves the results workers write owned by root and readable
 # only by root, so the CI runs as root there.
+
+# Start the dedicated Kind cluster, registry and Kvrocks cache, sized for the saved workers.
 [group("infrastructure")]
 up *args:
     #!/usr/bin/env bash

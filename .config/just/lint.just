@@ -362,7 +362,7 @@ _lint-taffy:
     set -euo pipefail
     features=$(cargo tree --locked --workspace --all-features --target all -e features -i taffy)
     if grep -F 'taffy feature "calc"' <<<"$features" >&2; then
-        echo "taffy-calc-off: the lines above enable taffy's calc feature, which LayoutTree's Send and Sync impls rule out" >&2
+        echo "lint taffy: the lines above enable taffy's calc feature, which LayoutTree's Send and Sync impls rule out" >&2
         exit 1
     fi
     echo "taffy calc: off for every workspace crate, feature and target"
