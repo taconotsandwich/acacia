@@ -425,3 +425,22 @@ fn example_drivers_can_forward_to_an_authored_script() {
     )
     .unwrap();
 }
+
+#[test]
+fn command_sources_outside_the_repository_are_rejected() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let entry = outside.path().join("workload.sh");
+    fs::write(&entry, "exit 0").unwrap();
+    let error = validate(root.path(), &target(Runner::Command), &entry, None).unwrap_err();
+    assert!(error.contains("fixture-target"), "{error}");
+    assert!(error.contains("outside repository"), "{error}");
+    assert!(error.contains(entry.to_str().unwrap()), "{error}");
+    #[cfg(unix)]
+    {
+        let linked = root.path().join("linked.sh");
+        std::os::unix::fs::symlink(&entry, &linked).unwrap();
+        let error = validate(root.path(), &target(Runner::Command), &linked, None).unwrap_err();
+        assert!(error.contains("outside repository"), "{error}");
+    }
+}

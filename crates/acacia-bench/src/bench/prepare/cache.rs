@@ -447,50 +447,6 @@ fn replace(source: &Path, destination: &Path) -> Result<(), String> {
     }
 }
 
-pub(in crate::bench) fn source_identity(root: &Path, source: &Path) -> Result<String, String> {
-    let output = std::process::Command::new("git")
-        .current_dir(root)
-        .args([
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "--",
-        ])
-        .arg(source)
-        .output()
-        .map_err(|error| {
-            format!(
-                "inventory command source {}: git: {error}",
-                source.display()
-            )
-        })?;
-    if !output.status.success() {
-        return Err(format!(
-            "inventory command source {}: git failed: {}",
-            source.display(),
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-    let mut files = BTreeMap::new();
-    for name in output
-        .stdout
-        .split(|byte| *byte == 0)
-        .filter(|name| !name.is_empty())
-    {
-        let name = std::str::from_utf8(name)
-            .map_err(|error| format!("source {} filename: {error}", source.display()))?;
-        let path = root.join(name);
-        if path.is_file() {
-            files.insert(name, object_id(&path)?);
-        }
-    }
-    Ok(hash(&serde_json::to_vec(&files).map_err(|error| {
-        format!("hash source {}: {error}", source.display())
-    })?))
-}
-
 fn inventory(directory: &Path) -> Result<BTreeMap<String, String>, String> {
     let mut files = BTreeMap::new();
     visit(directory, directory, &mut files)?;

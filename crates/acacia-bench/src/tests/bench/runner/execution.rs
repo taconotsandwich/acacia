@@ -321,7 +321,7 @@ fn reference_uses_its_own_prepared_directory() {
     storage::compare_run(
         home,
         key,
-        &super::super::super::provenance::selection_source(root.path(), &selection).unwrap(),
+        &super::super::super::provenance::source(root.path()).unwrap(),
         "reviewed",
         Some("Validate reference input isolation"),
         storage::ComparisonGate::All,

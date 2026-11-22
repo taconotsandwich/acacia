@@ -1,24 +1,41 @@
 use super::{registry::BenchmarkSelection, storage::target_prefix};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-pub(super) fn source(root: &Path) -> Result<String, String> {
-    let output = Command::new("git")
-        .current_dir(root)
-        .args([
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-        ])
-        .output()
-        .map_err(|error| {
+pub(super) fn inventory(root: &Path, source: Option<&Path>) -> Result<Vec<PathBuf>, String> {
+    let mut command = Command::new("git");
+    command.current_dir(root).args([
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+    ]);
+    if let Some(source) = source {
+        let source = command_source(root, source)?;
+        let repository = root
+            .canonicalize()
+            .map_err(|error| format!("resolve repository {}: {error}", root.display()))?;
+        let relative = source.strip_prefix(&repository).map_err(|error| {
             format!(
-                "inventory source in {}: program git ls-files: {error}",
-                root.display()
+                "source {} under repository {}: {error}",
+                source.display(),
+                repository.display()
             )
         })?;
+        command.arg("--").arg(relative);
+    }
+    let output = command.output().map_err(|error| {
+        format!(
+            "inventory source in {}: program git ls-files: {error}",
+            root.display()
+        )
+    })?;
     if !output.status.success() {
         return Err(format!(
             "inventory source in {}: program git ls-files failed with {}: {}",
@@ -34,22 +51,44 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
         .collect::<Vec<_>>();
     paths.sort_unstable();
     paths.dedup();
-    let mut digest = Sha256::new();
-    let revision = Command::new("git")
-        .current_dir(root)
-        .args(["rev-parse", "--verify", "HEAD"])
-        .output()
-        .map_err(|error| {
-            format!(
-                "source revision in {}: program git rev-parse: {error}",
-                root.display()
-            )
-        })?;
-    if revision.status.success() {
-        digest.update(&revision.stdout);
+    paths
+        .into_iter()
+        .map(|path| {
+            std::str::from_utf8(path)
+                .map(PathBuf::from)
+                .map_err(|error| {
+                    format!(
+                        "decode source path {} in {}: {error}",
+                        String::from_utf8_lossy(path),
+                        root.display()
+                    )
+                })
+        })
+        .collect()
+}
+
+pub(super) fn command_source(root: &Path, source: &Path) -> Result<PathBuf, String> {
+    let root = root
+        .canonicalize()
+        .map_err(|error| format!("resolve repository {}: {error}", root.display()))?;
+    let path = source
+        .canonicalize()
+        .map_err(|error| format!("resolve command source {}: {error}", source.display()))?;
+    if !path.starts_with(&root) {
+        return Err(format!(
+            "command source {} is outside repository {}",
+            path.display(),
+            root.display()
+        ));
     }
+    Ok(path)
+}
+
+pub(super) fn source(root: &Path) -> Result<String, String> {
+    let mut digest = Sha256::new();
     digest.update(root.as_os_str().as_encoded_bytes());
-    for path in paths {
+    for path in inventory(root, None)? {
+        let path = path.as_os_str().as_encoded_bytes();
         let name = std::str::from_utf8(path).map_err(|error| {
             format!(
                 "decode source path {} in {}: {error}",
@@ -57,9 +96,6 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
                 root.display()
             )
         })?;
-        if name.ends_with(".md") || name.ends_with("/Cargo.lock") {
-            continue;
-        }
         let file = root.join(name);
         if file.is_file() {
             digest.update((path.len() as u64).to_le_bytes());
@@ -83,34 +119,6 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
             digest.update(bytes);
         }
     }
-    Ok(hex(&digest.finalize()))
-}
-
-pub(super) fn selection_source(
-    root: &Path,
-    selection: &BenchmarkSelection,
-) -> Result<String, String> {
-    let base = source(root)?;
-    let mut inputs = BTreeMap::new();
-    for target in &selection.targets {
-        if target.runner == acacia_bench::registry::Runner::Command
-            && let Some(path) = &target.source
-        {
-            let path = root.join(path);
-            let identity = super::prepare::cache::source_identity(root, &path)
-                .unwrap_or_else(|error| format!("unreadable {}: {error}", path.display()));
-            inputs.insert(&target.id, identity);
-        }
-    }
-    if inputs.is_empty() {
-        return Ok(base);
-    }
-    let mut digest = Sha256::new();
-    digest.update(base);
-    digest.update(
-        serde_json::to_vec(&inputs)
-            .map_err(|error| format!("hash command sources in {}: {error}", root.display()))?,
-    );
     Ok(hex(&digest.finalize()))
 }
 

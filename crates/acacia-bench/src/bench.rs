@@ -94,7 +94,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
                 &storage::namespace::Namespace::open(&storage::home()?, &root, "compare")?
                     .directory,
                 &options.set,
-                &provenance::selection_source(&root, &selection)?,
+                &provenance::source(&root)?,
                 name,
                 if options.set_baseline {
                     options.reason.as_deref()

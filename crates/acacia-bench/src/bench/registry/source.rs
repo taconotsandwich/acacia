@@ -16,6 +16,8 @@ pub(super) fn validate(
     library: Option<&Path>,
 ) -> Result<(), String> {
     if target.runner == Runner::Command {
+        super::super::provenance::command_source(root, entry)
+            .map_err(|error| format!("{}: {error}", target.id))?;
         let metadata = fs::metadata(entry).map_err(|error| {
             format!("{}: command source {}: {error}", target.id, entry.display())
         })?;

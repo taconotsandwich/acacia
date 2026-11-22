@@ -40,7 +40,7 @@ pub(super) fn build_at(
     let mut artifact = Artifact {
         id,
         directory: directory.clone(),
-        provenance: super::provenance::selection_source(root, selection)?,
+        provenance: super::provenance::source(root)?,
         fingerprint: BTreeMap::new(),
         programs: Vec::new(),
     };
@@ -102,7 +102,7 @@ fn build_target(
     let availability = super::capabilities::preflight(root, selection)?;
     let available = super::capabilities::available_selection(selection, &availability);
     let fingerprint = super::provenance::environment(root, &available)?;
-    let source = super::provenance::selection_source(root, selection)?;
+    let source = super::provenance::source(root)?;
     let key = cache::key(&source, selection, &fingerprint, &availability)?;
     let prepared_path = cache::path(home, name);
     if let Some(artifact) = cache::read(home, &prepared_path, &key)? {
@@ -164,9 +164,41 @@ fn build_target(
                 let filename = source_path
                     .file_name()
                     .ok_or_else(|| format!("{}: source has no filename", target.id))?;
-                copy_fixture(&source_path, &destination.join(filename), false).map_err(
-                    |error| format!("{}: program {}: {error}", target.id, source_path.display()),
-                )?;
+                let source_path = super::provenance::command_source(root, &source_path)
+                    .map_err(|error| format!("{}: {error}", target.id))?;
+                let copy_root = if source_path.is_dir() {
+                    source_path.as_path()
+                } else {
+                    source_path
+                        .parent()
+                        .expect("repository source has a parent")
+                };
+                let repository = root.canonicalize().map_err(|error| {
+                    format!(
+                        "{}: resolve repository {}: {error}",
+                        target.id,
+                        root.display()
+                    )
+                })?;
+                for relative in super::provenance::inventory(root, Some(&source_path))
+                    .map_err(|error| format!("{}: {error}", target.id))?
+                {
+                    let file = repository.join(relative);
+                    if !file.is_file() {
+                        continue;
+                    }
+                    let suffix = file.strip_prefix(copy_root).map_err(|error| {
+                        format!("{}: command input {}: {error}", target.id, file.display())
+                    })?;
+                    let copied = if source_path.is_dir() {
+                        destination.join(filename).join(suffix)
+                    } else {
+                        destination.join(filename)
+                    };
+                    copy_fixture(&file, &copied, false).map_err(|error| {
+                        format!("{}: program {}: {error}", target.id, file.display())
+                    })?;
+                }
             }
             let expand = |argument: &str| {
                 argument
@@ -174,7 +206,8 @@ fn build_target(
                     .replace("{output}", &destination.to_string_lossy())
             };
             if let Some(build) = &target.build {
-                let status = Command::new(expand(&build[0]))
+                let executable = resolve_program(target, &expand(&build[0]))?;
+                let status = Command::new(executable)
                     .args(build[1..].iter().map(|argument| expand(argument)))
                     .current_dir(root)
                     .status()
@@ -191,12 +224,7 @@ fn build_target(
                 .arguments(target.command.as_deref().ok_or("command missing")?)
                 .map_err(|error| format!("{}: {error}", target.id))?;
             let executable = expand(&argv[0]);
-            let executable = if Path::new(&executable).is_absolute() {
-                Path::new(&executable).to_path_buf()
-            } else {
-                acacia_fs::find_executable(&executable)
-                    .ok_or_else(|| format!("{}: missing program {executable}", target.id))?
-            };
+            let executable = resolve_program(target, &executable)?;
             let mut environment = sample_environment(target, &sample_root)?;
             super::fixtures::prepare(
                 root,
@@ -537,3 +565,15 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
 #[cfg(all(test, unix))]
 #[path = "../tests/bench/prepare/workloads.rs"]
 mod tests;
+
+fn resolve_program(
+    target: &BenchmarkTarget,
+    executable: &str,
+) -> Result<std::path::PathBuf, String> {
+    if Path::new(executable).is_absolute() {
+        Ok(Path::new(executable).to_path_buf())
+    } else {
+        acacia_fs::find_executable(executable)
+            .ok_or_else(|| format!("{}: missing program {executable}", target.id))
+    }
+}

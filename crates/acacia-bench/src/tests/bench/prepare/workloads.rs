@@ -151,11 +151,11 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     );
     for input in ["target/input", ".git/input"] {
         assert!(
-            program
+            !program
                 .working_directory
                 .join("workload")
                 .join(input)
-                .is_file()
+                .exists()
         );
     }
     let samples: BTreeMap<String, std::path::PathBuf> = serde_json::from_str(
@@ -180,14 +180,11 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     );
     let refreshed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
     assert_eq!(refreshed.provenance, artifact.provenance);
-    assert_eq!(
-        fs::read_to_string(
-            refreshed.programs[0]
-                .working_directory
-                .join("workload/target/input")
-        )
-        .unwrap(),
-        "target is a workload input"
+    assert!(
+        !refreshed.programs[0]
+            .working_directory
+            .join("workload/target/input")
+            .exists()
     );
     write(&root.path().join("workload/inputs/value"), "18\n");
     let changed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
@@ -312,4 +309,12 @@ fn a_failed_preparation_keeps_successful_target_caches_for_the_retry() {
             [1.0]
         );
     }
+}
+
+#[test]
+fn source_inventory_errors_are_not_replaced_with_a_cache_identity() {
+    let root = tempfile::tempdir().unwrap();
+    let error = super::super::provenance::source(root.path()).unwrap_err();
+    assert!(error.contains("git ls-files failed"), "{error}");
+    assert!(error.contains(root.path().to_str().unwrap()), "{error}");
 }
