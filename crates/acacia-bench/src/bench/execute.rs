@@ -14,13 +14,12 @@ pub(super) struct Batch {
 }
 
 pub(super) fn collect(
-    _root: &Path,
     target: &BenchmarkTarget,
     program: &Program,
     case: Option<&str>,
     raw: &Path,
 ) -> Result<Batch, String> {
-    collect_inner(_root, target, program, case, raw).map_err(|error| {
+    collect_inner(target, program, case, raw).map_err(|error| {
         format!(
             "{}: program {}: {error}",
             target.id,
@@ -30,7 +29,6 @@ pub(super) fn collect(
 }
 
 fn collect_inner(
-    _root: &Path,
     target: &BenchmarkTarget,
     program: &Program,
     case: Option<&str>,

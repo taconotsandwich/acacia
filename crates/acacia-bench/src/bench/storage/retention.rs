@@ -16,6 +16,7 @@ struct Namespace {
     directory: PathBuf,
     active: bool,
     stale: bool,
+    skipped: bool,
     _reservation: Option<FileLock>,
 }
 
@@ -83,8 +84,8 @@ fn identity(value: &str) -> Result<OsString, String> {
 pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
     let global = namespace::global(home);
     let _shared = namespace::reserve_shared(&global)?;
-    let namespaces = namespaces(&global, home)?;
-    let mut containers = vec![global.join("artifacts"), global.join("baseline-inputs")];
+    let (mut namespaces, mut unknown_references) = namespaces(&global, home);
+    let mut containers = vec![global.join("baseline-inputs")];
     containers.extend(
         namespaces
             .iter()
@@ -94,21 +95,44 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
     for path in manifests(&global.join("baselines"), true)? {
         reachable.run(&containers, &read::<Baseline>(&path)?.run)?;
     }
-    for scope in &namespaces {
-        if scope.active {
-            for entry in entries(&scope.directory.join("artifacts"))? {
-                reachable.artifacts.insert(entry.path());
-            }
+    for scope in &mut namespaces {
+        if scope.skipped {
+            continue;
+        }
+        let result = if scope.active {
+            entries(&scope.directory.join("artifacts")).map(|entries| {
+                reachable
+                    .artifacts
+                    .extend(entries.into_iter().map(|entry| entry.path()));
+            })
         } else if !scope.stale {
-            roots(&scope.directory, &containers, &mut reachable)?;
+            roots(&scope.directory, &containers, &mut reachable)
+        } else {
+            Ok(())
+        };
+        if let Err(error) = result {
+            if scope.directory == home {
+                return Err(error);
+            }
+            skip(scope, &error);
+            unknown_references = true;
         }
     }
-    if global == home {
-        roots(home, &containers, &mut reachable)?;
+    for artifact in reachable.artifacts.clone() {
+        if let Err(error) = collect_objects(&artifact, &mut reachable.objects) {
+            if let Some(scope) = namespaces
+                .iter_mut()
+                .find(|scope| scope.directory != home && artifact.starts_with(&scope.directory))
+            {
+                skip(scope, &error);
+                unknown_references = true;
+            } else {
+                return Err(error);
+            }
+        }
     }
-    collect_objects(&mut reachable)?;
-    for scope in namespaces {
-        if scope.active {
+    for mut scope in namespaces {
+        if scope.active || scope.skipped {
             continue;
         }
         if scope.stale {
@@ -117,56 +141,101 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
                 .iter()
                 .any(|path| path.starts_with(&scope.directory))
             {
-                return Err(format!(
+                let reason = format!(
                     "cannot prune stale namespace {}: a live baseline still references its inputs",
                     scope.directory.display()
-                ));
+                );
+                skip(&mut scope, &reason);
+                unknown_references = true;
+                continue;
             }
             let directory = scope.directory.clone();
             drop(scope);
-            fs::remove_dir_all(&directory).map_err(|error| {
-                format!("prune stale namespace {}: {error}", directory.display())
-            })?;
-        } else {
-            sweep_namespace(&scope.directory, &reachable)?;
+            if let Err(error) = fs::remove_dir_all(&directory) {
+                eprintln!(
+                    "SKIP benchmark namespace {}: prune stale namespace: {error}",
+                    directory.display()
+                );
+                unknown_references = true;
+            }
+        } else if let Err(error) = sweep_namespace(&scope.directory, &reachable) {
+            if scope.directory == home {
+                return Err(error);
+            }
+            skip(&mut scope, &error);
+            unknown_references = true;
         }
     }
-    if global == home {
-        sweep_namespace(home, &reachable)?;
+    if unknown_references {
+        eprintln!(
+            "SKIP shared benchmark input collection in {}: another namespace's references are unreadable",
+            global.display()
+        );
+    } else {
+        sweep_paths(&global.join("baseline-inputs"), &reachable.artifacts)?;
+        sweep(&global.join("objects"), &reachable.objects)?;
     }
-    sweep_paths(&global.join("baseline-inputs"), &reachable.artifacts)?;
-    sweep(&global.join("objects"), &reachable.objects)?;
     Ok(())
 }
 
-fn namespaces(global: &Path, current: &Path) -> Result<Vec<Namespace>, String> {
+fn skip(scope: &mut Namespace, error: &str) {
+    eprintln!(
+        "SKIP benchmark namespace {}: {error}",
+        scope.directory.display()
+    );
+    scope.skipped = true;
+}
+
+fn namespaces(global: &Path, current: &Path) -> (Vec<Namespace>, bool) {
     let mut scopes = Vec::new();
-    for entry in entries(&global.join("namespaces"))? {
-        let directory = entry.path();
-        let kind = entry
-            .file_type()
-            .map_err(|error| format!("inspect namespace {}: {error}", directory.display()))?;
-        if !kind.is_dir() || kind.is_symlink() {
-            return Err(format!(
-                "benchmark namespace is not a real directory: {}",
-                directory.display()
-            ));
+    let mut unknown_references = false;
+    let entries = match entries(&global.join("namespaces")) {
+        Ok(entries) => entries,
+        Err(error) => {
+            eprintln!("SKIP benchmark namespaces in {}: {error}", global.display());
+            return (scopes, true);
         }
-        let reservation = if directory == current {
-            None
-        } else {
-            namespace::try_reserve(&directory)?
-        };
-        let active = directory != current && reservation.is_none();
-        let stale = directory != current && !active && missing_worktree(&directory)?;
-        scopes.push(Namespace {
+    };
+    for entry in entries {
+        let directory = entry.path();
+        let mut scope = Namespace {
             directory,
-            active,
-            stale,
-            _reservation: reservation,
-        });
+            active: false,
+            stale: false,
+            skipped: false,
+            _reservation: None,
+        };
+        let inspect = || -> Result<(Option<FileLock>, bool, bool), String> {
+            let kind = entry.file_type().map_err(|error| {
+                format!("inspect namespace {}: {error}", scope.directory.display())
+            })?;
+            if !kind.is_dir() || kind.is_symlink() {
+                return Err("benchmark namespace is not a real directory".into());
+            }
+            let reservation = if scope.directory == current {
+                None
+            } else {
+                namespace::try_reserve(&scope.directory)?
+            };
+            let active = scope.directory != current && reservation.is_none();
+            let stale =
+                scope.directory != current && !active && missing_worktree(&scope.directory)?;
+            Ok((reservation, active, stale))
+        };
+        match inspect() {
+            Ok((reservation, active, stale)) => {
+                scope._reservation = reservation;
+                scope.active = active;
+                scope.stale = stale;
+            }
+            Err(error) => {
+                skip(&mut scope, &error);
+                unknown_references = true;
+            }
+        }
+        scopes.push(scope);
     }
-    Ok(scopes)
+    (scopes, unknown_references)
 }
 
 fn missing_worktree(directory: &Path) -> Result<bool, String> {
@@ -227,41 +296,39 @@ fn roots(home: &Path, containers: &[PathBuf], reachable: &mut Reachable) -> Resu
     Ok(())
 }
 
-fn collect_objects(reachable: &mut Reachable) -> Result<(), String> {
-    for artifact in &reachable.artifacts {
-        match fs::symlink_metadata(artifact) {
-            Err(error) if error.kind() == ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("inspect {}: {error}", artifact.display())),
-            Ok(metadata) if !metadata.is_dir() || metadata.file_type().is_symlink() => {
-                return Err(format!(
-                    "retained artifact is not a real directory: {}",
-                    artifact.display()
-                ));
-            }
-            Ok(_) => {}
+fn collect_objects(artifact: &Path, objects: &mut BTreeSet<OsString>) -> Result<(), String> {
+    match fs::symlink_metadata(artifact) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("inspect {}: {error}", artifact.display())),
+        Ok(metadata) if !metadata.is_dir() || metadata.file_type().is_symlink() => {
+            return Err(format!(
+                "retained artifact is not a real directory: {}",
+                artifact.display()
+            ));
         }
-        let inventory = artifact.join("objects.json");
-        match fs::symlink_metadata(&inventory) {
-            Err(error) if error.kind() == ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("inspect {}: {error}", inventory.display())),
-            Ok(metadata) if !metadata.is_file() || metadata.file_type().is_symlink() => {
-                return Err(format!(
-                    "benchmark object inventory is not a real file: {}",
-                    inventory.display()
-                ));
-            }
-            Ok(_) => {}
+        Ok(_) => {}
+    }
+    let inventory = artifact.join("objects.json");
+    match fs::symlink_metadata(&inventory) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("inspect {}: {error}", inventory.display())),
+        Ok(metadata) if !metadata.is_file() || metadata.file_type().is_symlink() => {
+            return Err(format!(
+                "benchmark object inventory is not a real file: {}",
+                inventory.display()
+            ));
         }
-        let objects: BTreeMap<String, String> = read(&inventory)?;
-        for object in objects.values() {
-            if object.len() != 64 || !object.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                return Err(format!(
-                    "invalid object identity {object:?} in {}",
-                    inventory.display()
-                ));
-            }
-            reachable.objects.insert(object.into());
+        Ok(_) => {}
+    }
+    let inventory_objects: BTreeMap<String, String> = read(&inventory)?;
+    for object in inventory_objects.values() {
+        if object.len() != 64 || !object.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(format!(
+                "invalid object identity {object:?} in {}",
+                inventory.display()
+            ));
         }
+        objects.insert(object.into());
     }
     Ok(())
 }

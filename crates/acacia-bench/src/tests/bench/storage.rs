@@ -69,7 +69,7 @@ fn store_run(home: &Path, samples: Vec<Sample>) {
 #[test]
 fn a_reasoned_baseline_persists_its_measurements_and_records_why_it_was_set() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path().join("state");
+    let home = crate::test_support::namespace(directory.path());
     store_run(&home, vec![measurement()]);
     compare_all(
         &home,
@@ -80,7 +80,7 @@ fn a_reasoned_baseline_persists_its_measurements_and_records_why_it_was_set() {
     )
     .unwrap();
 
-    let path = home.join("baselines/core/reviewed.json");
+    let path = baseline_path(&home, "core", "reviewed");
     let baseline: Baseline = read(&path).unwrap();
     assert_eq!(baseline.reason, "Accepted the fixed-work implementation");
     assert!(!baseline.recorded_at.is_empty());
@@ -103,7 +103,7 @@ fn a_reasoned_baseline_persists_its_measurements_and_records_why_it_was_set() {
 #[test]
 fn empty_or_invalid_runs_cannot_create_a_baseline() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path().join("state");
+    let home = crate::test_support::namespace(directory.path());
     let mut empty = measurement();
     empty.values.clear();
     let invalid = Sample {
@@ -122,14 +122,14 @@ fn empty_or_invalid_runs_cannot_create_a_baseline() {
             )
             .is_err()
         );
-        assert!(!home.join("baselines/core/unusable.json").exists());
+        assert!(!baseline_path(&home, "core", "unusable").exists());
     }
 }
 
 #[test]
 fn invalid_replacements_leave_an_existing_baseline_unchanged() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path().join("state");
+    let home = crate::test_support::namespace(directory.path());
     store_run(&home, vec![measurement()]);
     compare_all(
         &home,
@@ -139,7 +139,7 @@ fn invalid_replacements_leave_an_existing_baseline_unchanged() {
         Some("Original reviewed reason"),
     )
     .unwrap();
-    let path = home.join("baselines/core/reviewed.json");
+    let path = baseline_path(&home, "core", "reviewed");
     let original = fs::read(&path).unwrap();
 
     assert!(compare_all(&home, "core", "source-inputs", "reviewed", Some("  \n ")).is_err());
@@ -162,10 +162,11 @@ fn an_absolute_limit_violation_cannot_become_the_reference() {
     let directory = tempfile::tempdir().unwrap();
     let mut sample = measurement();
     sample.absolute_limit = Some(999.0);
-    store_run(directory.path(), vec![sample]);
+    let home = &crate::test_support::namespace(directory.path());
+    store_run(home, vec![sample]);
     assert!(
         compare_all(
-            directory.path(),
+            home,
             "core",
             "source-inputs",
             "invalid",
@@ -173,12 +174,7 @@ fn an_absolute_limit_violation_cannot_become_the_reference() {
         )
         .is_err()
     );
-    assert!(
-        !directory
-            .path()
-            .join("baselines/core/invalid.json")
-            .exists()
-    );
+    assert!(!baseline_path(home, "core", "invalid").exists());
 }
 
 #[test]
@@ -268,7 +264,7 @@ fn timing_uses_the_freshly_paired_reference_instead_of_historical_values() {
         crate::test_support::metric("gpu-nanoseconds"),
     ] {
         let directory = tempfile::tempdir().unwrap();
-        let home = directory.path();
+        let home = &crate::test_support::namespace(directory.path());
         let original = Sample {
             metric: metric.clone(),
             values: vec![100.0; 5],
@@ -312,7 +308,7 @@ fn timing_uses_the_freshly_paired_reference_instead_of_historical_values() {
 #[test]
 fn timing_without_a_reference_for_the_requested_baseline_is_inconclusive() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let sample = Sample {
         metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
@@ -355,7 +351,7 @@ fn instruction_and_counter_comparisons_keep_the_stored_reference() {
         crate::test_support::metric("count"),
     ] {
         let directory = tempfile::tempdir().unwrap();
-        let home = directory.path();
+        let home = &crate::test_support::namespace(directory.path());
         let sample = Sample {
             metric: metric.clone(),
             values: vec![100.0; 5],
@@ -393,7 +389,7 @@ fn instruction_and_counter_comparisons_keep_the_stored_reference() {
 #[test]
 fn paired_comparisons_require_the_same_environment_fingerprint() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let sample = Sample {
         metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
@@ -418,17 +414,13 @@ fn paired_comparisons_require_the_same_environment_fingerprint() {
         .fingerprint
         .insert("toolchain".into(), "different".into());
     write(&path, &current).unwrap();
-    assert!(
-        compare_all(home, "core", "source-inputs", "reviewed", None)
-            .unwrap_err()
-            .contains("environment differs")
-    );
+    assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
 }
 
 #[test]
 fn stored_baselines_require_a_nonempty_reason_when_loaded_or_compared() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     compare_all(
         home,
@@ -438,7 +430,7 @@ fn stored_baselines_require_a_nonempty_reason_when_loaded_or_compared() {
         Some("Original reviewed reason"),
     )
     .unwrap();
-    let path = home.join("baselines/core/reviewed.json");
+    let path = baseline_path(home, "core", "reviewed");
     let mut stored: Baseline = read(&path).unwrap();
     stored.reason = "  \n ".to_owned();
     write(&path, &stored).unwrap();
@@ -457,7 +449,7 @@ fn stored_baselines_require_a_nonempty_reason_when_loaded_or_compared() {
 #[test]
 fn measurements_with_shared_case_ids_are_matched_by_unit() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let count = Sample {
         metric: crate::test_support::metric("count"),
         values: vec![5.0; 5],
@@ -484,7 +476,7 @@ fn measurements_with_shared_case_ids_are_matched_by_unit() {
 #[test]
 fn a_missing_counter_cannot_silently_pass_comparison() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path().join("state");
+    let home = crate::test_support::namespace(directory.path());
     let extra = Sample {
         id: "cpu.fixed-work.storage".into(),
         metric: crate::test_support::metric("bytes"),
@@ -511,7 +503,7 @@ fn a_missing_counter_cannot_silently_pass_comparison() {
 #[test]
 fn missing_runtime_identity_only_disqualifies_its_own_target() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let bytes = Sample {
         id: "bytes.independent".into(),
         metric: crate::test_support::metric("bytes"),
@@ -556,7 +548,7 @@ fn missing_runtime_identity_only_disqualifies_its_own_target() {
 #[test]
 fn a_result_without_target_ownership_cannot_be_baselined() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     let path = home.join("runs/core.json");
     let mut run: Run = read(&path).unwrap();

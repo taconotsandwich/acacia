@@ -23,7 +23,7 @@ fn partial_samples() -> Vec<Sample> {
 #[test]
 fn partial_baselines_keep_qualified_samples_and_reasons_for_omissions() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, partial_samples());
     compare_all(
         home,
@@ -51,7 +51,7 @@ fn partial_baselines_keep_qualified_samples_and_reasons_for_omissions() {
 #[test]
 fn newly_available_and_new_cases_have_no_baseline_yet() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, partial_samples());
     compare_all(
         home,
@@ -92,7 +92,7 @@ fn newly_available_and_new_cases_have_no_baseline_yet() {
 #[test]
 fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, partial_samples());
     compare_all(
         home,
@@ -113,7 +113,7 @@ fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
         Some("Network reference"),
     )
     .unwrap();
-    let network_path = home.join("baselines/network/main.json");
+    let network_path = baseline_path(home, "network", "main");
     let network_bytes = fs::read(&network_path).unwrap();
 
     store_run(home, vec![measurement()]);
@@ -138,7 +138,7 @@ fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
 #[test]
 fn partial_baselines_cannot_hide_an_absolute_breach_behind_noise() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let mut samples = partial_samples();
     samples[2].values = vec![30_000_000_000.0];
     samples[2].absolute_limit = Some(5_000_000_000.0);
@@ -155,5 +155,128 @@ fn partial_baselines_cannot_hide_an_absolute_breach_behind_noise() {
         .unwrap_err()
         .contains("absolute limit breached")
     );
-    assert!(!home.join("baselines/core/main.json").exists());
+    assert!(!baseline_path(home, "core", "main").exists());
+}
+
+#[test]
+fn a_tool_change_only_disqualifies_its_target_and_other_regressions_still_fail() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(directory.path());
+    let media = Sample {
+        id: "media.decode".into(),
+        metric: crate::test_support::metric("bytes"),
+        values: vec![100.0; 5],
+        ..measurement()
+    };
+    store_run(home, vec![measurement(), media.clone()]);
+    let path = home.join("runs/core.json");
+    let mut run: Run = read(&path).unwrap();
+    run.sample_targets.insert(media.id.clone(), "media".into());
+    let executable = run.artifact.directory.join("program");
+    fs::write(&executable, "retained workload fixture").unwrap();
+    run.artifact.programs = ["core", "media"]
+        .into_iter()
+        .map(|target| Program {
+            target: target.into(),
+            executable: executable.clone(),
+            arguments: Vec::new(),
+            environment: BTreeMap::new(),
+            working_directory: run.artifact.directory.clone(),
+        })
+        .collect();
+    run.artifact
+        .fingerprint
+        .insert("tool.media.ffmpeg".into(), "ffmpeg 7".into());
+    write(&path, &run).unwrap();
+    compare_all(
+        home,
+        "core",
+        "source-inputs",
+        "main",
+        Some("Reviewed independent CPU and media workloads"),
+    )
+    .unwrap();
+    let baseline = read_baseline(home, "core", "main").unwrap();
+
+    run.artifact
+        .fingerprint
+        .insert("tool.media.ffmpeg".into(), "ffmpeg 8".into());
+    run.samples
+        .iter_mut()
+        .find(|sample| sample.id == media.id)
+        .unwrap()
+        .values = vec![10_000.0; 5];
+    assert!(
+        environment_difference(&run.artifact, &baseline.run.artifact, "media", true)
+            .unwrap()
+            .contains("tool.media.ffmpeg")
+    );
+    assert_eq!(
+        environment_difference(&run.artifact, &baseline.run.artifact, "core", true),
+        None
+    );
+    assert_eq!(
+        sample_verdict(&run.samples[0], &run, &baseline, "main").unwrap(),
+        Verdict::Pass
+    );
+    write(&path, &run).unwrap();
+    assert!(compare_all(home, "core", "source-inputs", "main", None).unwrap());
+
+    run.samples[0].values = vec![1_060.0; 5];
+    write(&path, &run).unwrap();
+    assert!(
+        compare_all(home, "core", "source-inputs", "main", None)
+            .unwrap_err()
+            .contains("regression")
+    );
+}
+
+#[test]
+fn dotted_target_names_do_not_share_tool_provenance() {
+    let temporary = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(temporary.path());
+    store_run(home, vec![measurement()]);
+    let run: Run = read(&home.join("runs/core.json")).unwrap();
+    let mut before = run.artifact.clone();
+    let mut after = before.clone();
+    let field = format!("{}ffmpeg", target_prefix("tool", "media.output"));
+    before
+        .fingerprint
+        .insert(field.clone(), "old version".into());
+    after.fingerprint.insert(field, "new version".into());
+    assert_eq!(environment_difference(&after, &before, "media", true), None);
+    assert!(
+        environment_difference(&after, &before, "media.output", true)
+            .unwrap()
+            .contains("ffmpeg")
+    );
+}
+
+#[test]
+fn failed_preparation_parent_preserves_dynamic_cases_for_comparison() {
+    let temporary = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(temporary.path());
+    let extra = Sample {
+        id: "cpu.fixed-work.auxiliary".into(),
+        ..measurement()
+    };
+    store_run(home, vec![measurement(), extra]);
+    compare_all(
+        home,
+        "core",
+        "source-inputs",
+        "main",
+        Some("Capture dynamic outputs"),
+    )
+    .unwrap();
+    store_run(
+        home,
+        vec![Sample {
+            failed: Some("target preparation failed".into()),
+            values: vec![],
+            ..measurement()
+        }],
+    );
+    let error = compare_all(home, "core", "source-inputs", "main", None).unwrap_err();
+    assert_eq!(error, "benchmark regression");
 }

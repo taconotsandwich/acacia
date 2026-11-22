@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 fn snapshot(home: &Path, id: &str) -> Artifact {
     let directory = home.join("artifacts").join(id);
     fs::create_dir_all(directory.join("fixture")).unwrap();
-    fs::create_dir_all(home.join("objects")).unwrap();
+    fs::create_dir_all(crate::bench::storage::namespace::global(home).join("objects")).unwrap();
     fs::write(directory.join("program"), "prepared program").unwrap();
     fs::write(directory.join("fixture/input"), "prepared fixture").unwrap();
     let mut objects = BTreeMap::new();
@@ -28,7 +28,13 @@ fn snapshot(home: &Path, id: &str) -> Artifact {
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
-        fs::hard_link(&path, home.join("objects").join(&object)).unwrap();
+        fs::hard_link(
+            &path,
+            crate::bench::storage::namespace::global(home)
+                .join("objects")
+                .join(&object),
+        )
+        .unwrap();
         objects.insert(relative.to_str().unwrap().to_owned(), object);
     }
     fs::write(
@@ -58,7 +64,7 @@ fn snapshot(home: &Path, id: &str) -> Artifact {
 #[test]
 fn candidate_and_reference_share_an_artifact_identity_without_sharing_mutable_workspaces() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let candidate = snapshot(home, "prepared");
     let mut reference = candidate.clone();
     cache::pin_at(&mut reference, &home.join("artifacts/reference-prepared")).unwrap();
@@ -96,7 +102,7 @@ fn candidate_and_reference_share_an_artifact_identity_without_sharing_mutable_wo
 #[test]
 fn an_existing_partial_snapshot_is_rejected_without_relocating_the_artifact() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let mut artifact = snapshot(home, "prepared");
     let source = artifact.directory.clone();
     let destination = home.join("baseline-inputs/prepared");
@@ -115,7 +121,7 @@ fn an_existing_partial_snapshot_is_rejected_without_relocating_the_artifact() {
 #[test]
 fn complete_pinned_snapshots_are_reused_without_leaving_staging_directories() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let original = snapshot(home, "prepared");
     let destination = home.join("baseline-inputs/prepared");
     let mut first = original.clone();
@@ -135,7 +141,7 @@ fn complete_pinned_snapshots_are_reused_without_leaving_staging_directories() {
 #[test]
 fn failed_snapshot_staging_leaves_no_partial_destination_or_temporary_directory() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let mut artifact = snapshot(home, "prepared");
     std::os::unix::fs::symlink("missing", artifact.directory.join("broken")).unwrap();
     let destination = home.join("baseline-inputs/prepared");

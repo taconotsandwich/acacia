@@ -7,7 +7,7 @@ pub(super) fn qualify_context(
     current: &mut Batch,
     previous: Option<&mut Batch>,
 ) -> Result<(), String> {
-    let prefix = format!("runtime.{}.", target.id);
+    let prefix = super::storage::target_prefix("runtime", &target.id);
     let fields: BTreeSet<_> = current
         .context
         .keys()

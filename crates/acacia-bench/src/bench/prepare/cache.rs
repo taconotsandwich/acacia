@@ -156,6 +156,9 @@ fn verified_files(home: &Path, artifact: &Artifact) -> Result<BTreeMap<String, S
     }
     for program in &artifact.programs {
         if !program.environment.contains_key("ACACIA_BENCH_UNAVAILABLE")
+            && !program
+                .environment
+                .contains_key("ACACIA_BENCH_PREPARATION_FAILED")
             && (!program.executable.is_file() || !program.working_directory.is_dir())
         {
             return Err(format!(
@@ -432,7 +435,31 @@ fn replace(source: &Path, destination: &Path) -> Result<(), String> {
             source.display(),
             destination.display()
         )
-    })
+    })?;
+    // POSIX rename leaves both names when they already link the same inode.
+    match fs::remove_file(source) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(format!(
+            "remove shared input staging link {}: {error}",
+            source.display()
+        )),
+    }
+}
+
+pub(in crate::bench) fn source_identity(source: &Path) -> Result<String, String> {
+    if source.is_file() {
+        return object_id(source);
+    }
+    let parent = source
+        .parent()
+        .ok_or_else(|| format!("source has no parent: {}", source.display()))?;
+    let mut files = BTreeMap::new();
+    // Source files named objects.json or links.json are ordinary inputs.
+    visit(parent, source, &mut files)?;
+    Ok(hash(&serde_json::to_vec(&files).map_err(|error| {
+        format!("hash source {}: {error}", source.display())
+    })?))
 }
 
 fn inventory(directory: &Path) -> Result<BTreeMap<String, String>, String> {

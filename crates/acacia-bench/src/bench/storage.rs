@@ -34,7 +34,7 @@ impl ComparisonGate {
     fn includes(self, metric: Metric, os: Option<&str>) -> Result<bool, String> {
         match self {
             Self::All => Ok(true),
-            Self::LinuxInstructions => Ok(metric.unit() == Some("instructions")
+            Self::LinuxInstructions => Ok(metric.instructions()
                 && os.ok_or("Linux instruction gate requires a recorded operating system")?
                     == "linux"),
         }
@@ -333,7 +333,7 @@ pub(super) fn compare_run(
         return Ok(false);
     }
     if !path.is_file() {
-        for sample in run.samples.iter().chain(run.reference.iter().flatten()) {
+        for sample in &run.samples {
             if super::metrics::absolute(sample)? == Some(Verdict::Regression) {
                 if let Some(reason) = &sample.failed {
                     return Err(format!(
@@ -357,39 +357,12 @@ pub(super) fn compare_run(
     }
     let baseline = read_baseline(home, selection, name)?;
     validate_sample_targets(&baseline.run)?;
-    let mut missing_runtime = Vec::new();
-    for (key, value) in &baseline.run.artifact.fingerprint {
-        match run.artifact.fingerprint.get(key) {
-            Some(current) if current == value => {}
-            None if ["runtime.", "tool.", "capability."]
-                .iter()
-                .any(|prefix| key.starts_with(prefix)) =>
-            {
-                missing_runtime.push(key)
-            }
-            current => {
-                return Err(format!(
-                    "baseline environment differs at {key}: baseline={value:?}, current={current:?}"
-                ));
-            }
-        }
-    }
-    for key in missing_runtime {
-        let target = run
-            .sample_targets
-            .values()
-            .filter(|target| owned_field(key, target))
-            .max_by_key(|target| target.len())
-            .ok_or_else(|| format!("target environment field {key} has no benchmark target"))?;
-        let reason = format!("runtime context missing for target {target}: {key}");
-        for sample in run
-            .samples
-            .iter_mut()
-            .chain(run.reference.iter_mut().flatten())
+    for sample in &mut run.samples {
+        let target = &run.sample_targets[&sample.id];
+        if let Some(reason) =
+            environment_difference(&run.artifact, &baseline.run.artifact, target, true)
         {
-            if run.sample_targets.get(&sample.id) == Some(target) {
-                sample.inconclusive.get_or_insert_with(|| reason.clone());
-            }
+            sample.inconclusive.get_or_insert(reason);
         }
     }
     for previous in &baseline.run.samples {
@@ -397,12 +370,14 @@ pub(super) fn compare_run(
             .samples
             .iter()
             .any(|sample| sample.id == previous.id && sample.metric == previous.metric);
-        let unavailable = run.samples.iter().any(|sample| {
+        let represented_absence = run.samples.iter().any(|sample| {
             sample.values.is_empty()
-                && sample.inconclusive.is_some()
+                && (sample.inconclusive.is_some() || sample.failed.is_some())
+                && run.sample_targets.get(&sample.id)
+                    == baseline.run.sample_targets.get(&previous.id)
                 && (sample.id == previous.id || previous.id.starts_with(&format!("{}.", sample.id)))
         });
-        if !present && !unavailable {
+        if !present && !represented_absence {
             return Err(format!(
                 "{} ({:?}) disappeared from current results",
                 previous.id, previous.metric
@@ -423,11 +398,6 @@ pub(super) fn compare_run(
             Verdict::Pass => println!("PASS {} ({:?})", current.id, current.metric),
             Verdict::Regression => {
                 if super::metrics::absolute(current)? == Some(Verdict::Regression)
-                    || paired_reference(current, &run, name)
-                        .map(super::metrics::absolute)
-                        .transpose()?
-                        .flatten()
-                        == Some(Verdict::Regression)
                     || gate.includes(current.metric.clone(), os)?
                 {
                     failed = true;
@@ -457,10 +427,44 @@ pub(super) fn compare_run(
     }
 }
 
+pub(super) fn environment_difference(
+    candidate: &Artifact,
+    baseline: &Artifact,
+    target: &str,
+    runtime: bool,
+) -> Option<String> {
+    let relevant = |key: &str| {
+        if !runtime && key.starts_with("runtime.") {
+            return false;
+        }
+        !["runtime.", "tool.", "capability."]
+            .iter()
+            .any(|prefix| key.starts_with(prefix))
+            || owned_field(key, target)
+    };
+    candidate
+        .fingerprint
+        .keys()
+        .chain(baseline.fingerprint.keys())
+        .filter(|key| relevant(key))
+        .find(|key| candidate.fingerprint.get(*key) != baseline.fingerprint.get(*key))
+        .map(|key| {
+            format!(
+                "{target}: environment differs at {key}: baseline={:?}, current={:?}",
+                baseline.fingerprint.get(key),
+                candidate.fingerprint.get(key)
+            )
+        })
+}
+
+pub(super) fn target_prefix(namespace: &str, target: &str) -> String {
+    format!("{namespace}.{}.", target.replace('.', "%2E"))
+}
+
 fn owned_field(field: &str, target: &str) -> bool {
     ["runtime", "tool", "capability"]
         .iter()
-        .any(|prefix| field.starts_with(&format!("{prefix}.{target}.")))
+        .any(|prefix| field.starts_with(&target_prefix(prefix, target)))
 }
 
 fn sample_verdict(
@@ -474,9 +478,12 @@ fn sample_verdict(
     }
     let paired = paired_reference(current, run, name);
     if let Some(reference) = paired
-        && let Some(verdict) = super::metrics::absolute(reference)?
+        && super::metrics::absolute(reference)? == Some(Verdict::Regression)
     {
-        return Ok(verdict);
+        return Ok(Verdict::Inconclusive(format!(
+            "reference {} ({:?}) failed or breached its bound",
+            reference.id, reference.metric
+        )));
     }
     if !baseline
         .run
@@ -491,7 +498,7 @@ fn sample_verdict(
     }
     Ok(if let Some(reason) = &current.inconclusive {
         Verdict::Inconclusive(reason.clone())
-    } else if current.metric.time() {
+    } else if current.metric.paired() {
         match paired {
             Some(previous) => super::metrics::compare(previous, current)?,
             None => Verdict::Inconclusive(current.inconclusive.clone().unwrap_or_else(|| {

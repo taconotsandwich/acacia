@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn baseline_names_are_local_to_a_selection_and_keep_reason_history() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     compare_all(home, "core", "source-inputs", "main", Some("first reason")).unwrap();
     let run: Run = read(&home.join("runs/core.json")).unwrap();
@@ -17,8 +17,8 @@ fn baseline_names_are_local_to_a_selection_and_keep_reason_history() {
     )
     .unwrap();
     compare_all(home, "core", "source-inputs", "main", Some("second reason")).unwrap();
-    let core: Baseline = read(&home.join("baselines/core/main.json")).unwrap();
-    let network: Baseline = read(&home.join("baselines/network/main.json")).unwrap();
+    let core: Baseline = read(&baseline_path(home, "core", "main")).unwrap();
+    let network: Baseline = read(&baseline_path(home, "network", "main")).unwrap();
     assert_eq!(core.reason, "second reason");
     assert_eq!(core.history.len(), 1);
     assert_eq!(core.history[0].1, "first reason");
@@ -28,7 +28,7 @@ fn baseline_names_are_local_to_a_selection_and_keep_reason_history() {
 #[test]
 fn new_cases_have_an_explicit_no_baseline_outcome() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     compare_all(
         home,

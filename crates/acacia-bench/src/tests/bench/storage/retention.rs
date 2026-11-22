@@ -35,14 +35,14 @@ fn directories(home: &Path, category: &str, names: &[&str]) {
 #[test]
 fn retain_latest_results_live_baselines_and_current_preparations() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let latest = run(home, "latest-run", "latest-artifact");
     let baseline = run(home, "baseline-run", "baseline-artifact");
     let prepared = run(home, "unused-run", "prepared-artifact").artifact;
     super::super::write(&home.join("runs/cpu.json"), &latest).unwrap();
     super::super::write(&home.join("prepared/cpu.json"), &prepared).unwrap();
     super::super::write(
-        &home.join("baselines/cpu/accepted.json"),
+        &namespace::global(home).join("baselines/cpu/accepted.json"),
         &json!({
             "reason": "Accepted instruction counts",
             "recorded_at": "today",
@@ -78,8 +78,8 @@ fn retain_latest_results_live_baselines_and_current_preparations() {
 #[test]
 fn replacing_a_baseline_releases_its_previous_run_and_artifact() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
-    let baseline = home.join("baselines/cpu/accepted.json");
+    let home = &crate::test_support::namespace(temporary.path());
+    let baseline = namespace::global(home).join("baselines/cpu/accepted.json");
     let write_baseline = |id, artifact| {
         super::super::write(
             &baseline,
@@ -110,7 +110,7 @@ fn replacing_a_baseline_releases_its_previous_run_and_artifact() {
 #[test]
 fn unreadable_root_manifests_prevent_collection() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     directories(home, "artifacts", &["unpublished"]);
     fs::create_dir_all(home.join("runs")).unwrap();
     fs::write(home.join("runs/broken.json"), "{").unwrap();
@@ -121,7 +121,7 @@ fn unreadable_root_manifests_prevent_collection() {
 #[test]
 fn program_directories_keep_shared_preparations_reachable() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let mut current = run(home, "current-run", "current-artifact");
     current.artifact.programs[0].working_directory = home.join("artifacts/shared-inputs");
     current.artifact.programs[0].executable = home.join("artifacts/shared-binary/program");
@@ -147,7 +147,7 @@ fn program_directories_keep_shared_preparations_reachable() {
 #[test]
 fn collection_unlinks_orphans_without_following_symlinks() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path().join("home");
+    let home = crate::test_support::namespace(temporary.path());
     let outside = temporary.path().join("outside");
     fs::create_dir_all(home.join("artifacts")).unwrap();
     fs::create_dir(&outside).unwrap();
@@ -161,13 +161,14 @@ fn collection_unlinks_orphans_without_following_symlinks() {
 #[test]
 fn missing_storage_categories_are_harmless() {
     let temporary = tempfile::tempdir().unwrap();
-    prune(temporary.path()).unwrap();
+    let home = crate::test_support::namespace(temporary.path());
+    prune(&home).unwrap();
 }
 
 #[test]
 fn retain_shared_objects_while_a_latest_result_or_baseline_uses_them() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let current = run(home, "current-run", "current-artifact");
     super::super::write(&home.join("runs/cpu.json"), &current).unwrap();
     directories(
@@ -175,13 +176,21 @@ fn retain_shared_objects_while_a_latest_result_or_baseline_uses_them() {
         "artifacts",
         &["current-artifact", "obsolete-artifact"],
     );
-    fs::create_dir_all(home.join("objects")).unwrap();
+    fs::create_dir_all(namespace::global(home).join("objects")).unwrap();
     let shared = "a".repeat(64);
     let unused = "b".repeat(64);
-    fs::write(home.join("objects").join(&shared), "shared binary").unwrap();
-    fs::write(home.join("objects").join(&unused), "obsolete binary").unwrap();
+    fs::write(
+        namespace::global(home).join("objects").join(&shared),
+        "shared binary",
+    )
+    .unwrap();
+    fs::write(
+        namespace::global(home).join("objects").join(&unused),
+        "obsolete binary",
+    )
+    .unwrap();
     fs::hard_link(
-        home.join("objects").join(&shared),
+        namespace::global(home).join("objects").join(&shared),
         home.join("artifacts/current-artifact/program"),
     )
     .unwrap();
@@ -198,22 +207,37 @@ fn retain_shared_objects_while_a_latest_result_or_baseline_uses_them() {
 
     prune(home).unwrap();
 
-    assert!(home.join("objects").join(&shared).is_file());
-    assert!(!home.join("objects").join(&unused).exists());
+    assert!(
+        namespace::global(home)
+            .join("objects")
+            .join(&shared)
+            .is_file()
+    );
+    assert!(
+        !namespace::global(home)
+            .join("objects")
+            .join(&unused)
+            .exists()
+    );
     assert_eq!(
         fs::read_to_string(home.join("artifacts/current-artifact/program")).unwrap(),
         "shared binary"
     );
     fs::remove_file(home.join("runs/cpu.json")).unwrap();
     prune(home).unwrap();
-    assert!(!home.join("objects").join(&shared).exists());
+    assert!(
+        !namespace::global(home)
+            .join("objects")
+            .join(&shared)
+            .exists()
+    );
     assert!(!home.join("artifacts/current-artifact").exists());
 }
 
 #[test]
 fn malformed_reachable_object_inventory_prevents_collection() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let current = run(home, "current-run", "current-artifact");
     super::super::write(&home.join("runs/cpu.json"), &current).unwrap();
     directories(

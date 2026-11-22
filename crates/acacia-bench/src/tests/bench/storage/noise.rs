@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let time = Sample {
         metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
@@ -77,7 +77,7 @@ fn noisy_time_cannot_fail_associated_counters_or_hide_independent_regressions() 
 #[test]
 fn inconclusive_time_does_not_hide_a_missing_counter_with_the_same_case_id() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let time = Sample {
         metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
@@ -113,12 +113,12 @@ fn inconclusive_time_does_not_hide_a_missing_counter_with_the_same_case_id() {
 }
 
 #[test]
-fn noisy_candidates_cannot_hide_failed_or_out_of_bounds_paired_references() {
+fn failed_or_out_of_bounds_references_are_inconclusive_and_named_as_references() {
     for gate in [ComparisonGate::All, ComparisonGate::LinuxInstructions] {
         for metric in ["nanoseconds", "bytes"] {
             for workload_failed in [true, false] {
                 let directory = tempfile::tempdir().unwrap();
-                let home = directory.path();
+                let home = &crate::test_support::namespace(directory.path());
                 let sample = Sample {
                     metric: crate::test_support::metric(metric),
                     values: vec![100.0; 5],
@@ -143,11 +143,11 @@ fn noisy_candidates_cannot_hide_failed_or_out_of_bounds_paired_references() {
                     inconclusive: Some("busy host".into()),
                     ..sample
                 };
-                store_paired_run(home, vec![current], vec![reference], "reviewed");
+                store_paired_run(home, vec![current.clone()], vec![reference], "reviewed");
                 let path = home.join("runs/core.json");
                 let mut run: Run = read(&path).unwrap();
                 run.artifact.fingerprint.insert("os".into(), "linux".into());
-                let baseline_path = home.join("baselines/core/reviewed.json");
+                let baseline_path = baseline_path(home, "core", "reviewed");
                 let mut baseline: Baseline = read(&baseline_path).unwrap();
                 baseline
                     .run
@@ -165,9 +165,22 @@ fn noisy_candidates_cannot_hide_failed_or_out_of_bounds_paired_references() {
                         None,
                         gate
                     )
-                    .unwrap_err()
-                    .contains("regression"),
+                    .unwrap(),
                     "gate={gate:?}, metric={metric}, workload_failed={workload_failed}"
+                );
+                assert!(matches!(
+                    sample_verdict(&current, &run, &baseline, "reviewed").unwrap(),
+                    Verdict::Inconclusive(reason)
+                        if reason.starts_with("reference ")
+                            && reason.contains(&current.id)
+                ));
+                let limited = Sample {
+                    absolute_limit: Some(99.0),
+                    ..current
+                };
+                assert_eq!(
+                    sample_verdict(&limited, &run, &baseline, "reviewed").unwrap(),
+                    Verdict::Regression
                 );
             }
         }
@@ -175,10 +188,10 @@ fn noisy_candidates_cannot_hide_failed_or_out_of_bounds_paired_references() {
 }
 
 #[test]
-fn a_missing_baseline_cannot_hide_a_failed_paired_reference() {
+fn a_missing_baseline_does_not_make_a_failed_reference_a_candidate_failure() {
     for gate in [ComparisonGate::All, ComparisonGate::LinuxInstructions] {
         let directory = tempfile::tempdir().unwrap();
-        let home = directory.path();
+        let home = &crate::test_support::namespace(directory.path());
         let sample = Sample {
             metric: crate::test_support::metric("nanoseconds"),
             values: vec![100.0; 5],
@@ -198,8 +211,7 @@ fn a_missing_baseline_cannot_hide_a_failed_paired_reference() {
         );
         assert!(
             super::super::compare_run(home, "core", "source-inputs", "missing", None, gate)
-                .unwrap_err()
-                .contains("reference program failed")
+                .unwrap()
         );
     }
 }
@@ -207,7 +219,7 @@ fn a_missing_baseline_cannot_hide_a_failed_paired_reference() {
 #[test]
 fn accepting_conclusive_candidates_does_not_retain_a_failed_paired_reference() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let sample = Sample {
         metric: crate::test_support::metric("nanoseconds"),
         values: vec![100.0; 5],
@@ -230,7 +242,7 @@ fn accepting_conclusive_candidates_does_not_retain_a_failed_paired_reference() {
         Some("Accept conclusive candidate work"),
     )
     .unwrap();
-    let baseline: Baseline = read(&home.join("baselines/core/reviewed.json")).unwrap();
+    let baseline: Baseline = read(&baseline_path(home, "core", "reviewed")).unwrap();
     assert_eq!(baseline.run.samples.len(), 1);
     assert_eq!(baseline.run.samples[0].values, sample.values);
     assert!(baseline.run.reference.is_none());

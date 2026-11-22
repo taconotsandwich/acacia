@@ -1,4 +1,4 @@
-use super::registry::BenchmarkSelection;
+use super::{registry::BenchmarkSelection, storage::target_prefix};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
@@ -86,6 +86,34 @@ pub(super) fn source(root: &Path) -> Result<String, String> {
     Ok(hex(&digest.finalize()))
 }
 
+pub(super) fn selection_source(
+    root: &Path,
+    selection: &BenchmarkSelection,
+) -> Result<String, String> {
+    let base = source(root)?;
+    let mut inputs = BTreeMap::new();
+    for target in &selection.targets {
+        if target.runner == acacia_bench::registry::Runner::Command
+            && let Some(path) = &target.source
+        {
+            let path = root.join(path);
+            let identity = super::prepare::cache::source_identity(&path)
+                .unwrap_or_else(|error| format!("unreadable {}: {error}", path.display()));
+            inputs.insert(&target.id, identity);
+        }
+    }
+    if inputs.is_empty() {
+        return Ok(base);
+    }
+    let mut digest = Sha256::new();
+    digest.update(base);
+    digest.update(
+        serde_json::to_vec(&inputs)
+            .map_err(|error| format!("hash command sources in {}: {error}", root.display()))?,
+    );
+    Ok(hex(&digest.finalize()))
+}
+
 pub(super) fn environment(
     root: &Path,
     selection: &BenchmarkSelection,
@@ -99,11 +127,6 @@ pub(super) fn environment(
     let mut fields = BTreeMap::from([
         ("os".into(), std::env::consts::OS.into()),
         ("arch".into(), std::env::consts::ARCH.into()),
-        (
-            "rustc".into(),
-            version(root, "rustc", &["-vV"])
-                .map_err(|error| format!("benchmark targets [{targets}]: {error}"))?,
-        ),
     ]);
     for file in [
         ".config/dev-tools.toml",
@@ -125,9 +148,23 @@ pub(super) fn environment(
         }
     }
     for target in &selection.targets {
+        if matches!(
+            target.runner,
+            acacia_bench::registry::Runner::CargoCriterion
+                | acacia_bench::registry::Runner::CargoInstructions
+                | acacia_bench::registry::Runner::CargoCallgrind
+                | acacia_bench::registry::Runner::CargoCounter
+                | acacia_bench::registry::Runner::CargoExample
+        ) {
+            fields.insert(
+                format!("{}rustc", target_prefix("tool", &target.id)),
+                version(root, "rustc", &["-vV"])
+                    .map_err(|error| format!("{}: {error}", target.id))?,
+            );
+        }
         for (program, arguments) in &target.tools {
             fields.insert(
-                format!("tool.{}.{program}", target.id),
+                format!("{}{program}", target_prefix("tool", &target.id)),
                 version(
                     root,
                     program,
@@ -142,8 +179,8 @@ pub(super) fn environment(
             if let Some(variable) = &selection.capabilities[capability].environment {
                 fields.insert(
                     format!(
-                        "capability.{}.{capability}.environment.{variable}",
-                        target.id
+                        "{}{capability}.environment.{variable}",
+                        target_prefix("capability", &target.id)
                     ),
                     std::env::var(variable).map_err(|error| {
                         format!(
@@ -155,7 +192,7 @@ pub(super) fn environment(
             }
             for (program, arguments) in &selection.capabilities[capability].tools {
                 fields.insert(
-                    format!("tool.{}.{program}", target.id),
+                    format!("{}{program}", target_prefix("tool", &target.id)),
                     version(
                         root,
                         program,

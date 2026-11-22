@@ -39,16 +39,56 @@ impl Namespace {
         let job_lease = resolve_job_lease(home, attempt.as_deref(), lease.as_deref())?;
         let directory = home.join("namespaces").join(key(root, attempt.as_deref()));
         let _shared = reserve_shared(home)?;
-        super::write(
-            &directory.join("namespace.json"),
-            &Metadata {
-                root: root.to_path_buf(),
-                git_directory: git_directory(root)?,
-                job_lease,
-                attempt,
-                operation: operation.into(),
-            },
-        )?;
+        let metadata = Metadata {
+            root: root.to_path_buf(),
+            git_directory: git_directory(root)?,
+            job_lease,
+            attempt,
+            operation: operation.into(),
+        };
+        match fs::symlink_metadata(&directory) {
+            Ok(kind) if kind.is_dir() && !kind.file_type().is_symlink() => {
+                super::write(&directory.join("namespace.json"), &metadata)?;
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "benchmark namespace is not a real directory: {}",
+                    directory.display()
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let temporary = directory.with_extension(format!("{}.tmp", super::identity()));
+                let published = super::write(&temporary.join("namespace.json"), &metadata)
+                    .and_then(|()| {
+                        fs::rename(&temporary, &directory).map_err(|error| {
+                            format!(
+                                "publish benchmark namespace {} as {}: {error}",
+                                temporary.display(),
+                                directory.display()
+                            )
+                        })
+                    });
+                if let Err(error) = published {
+                    match fs::remove_dir_all(&temporary) {
+                        Ok(()) => {}
+                        Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(cleanup) => {
+                            return Err(format!(
+                                "{error}; remove incomplete namespace {}: {cleanup}",
+                                temporary.display()
+                            ));
+                        }
+                    }
+                    return Err(error);
+                }
+            }
+            Err(error) => {
+                return Err(format!(
+                    "inspect benchmark namespace {}: {error}",
+                    directory.display()
+                ));
+            }
+        }
         Ok(Self { directory })
     }
 }
@@ -154,17 +194,7 @@ fn git_directory(root: &Path) -> Result<Option<PathBuf>, String> {
 
 pub(in crate::bench) fn reserve(home: &Path) -> Result<FileLock, String> {
     let metadata = home.join("namespace.json");
-    let context = if metadata.is_file() {
-        super::read::<Metadata>(&metadata)?
-    } else {
-        Metadata {
-            root: home.to_path_buf(),
-            git_directory: None,
-            job_lease: None,
-            attempt: None,
-            operation: "benchmark operation".into(),
-        }
-    };
+    let context = super::read::<Metadata>(&metadata)?;
     lock(home, "storage.lock", context)
 }
 

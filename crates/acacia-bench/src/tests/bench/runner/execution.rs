@@ -38,9 +38,11 @@ cases = ["external.work"]
 }
 
 #[test]
-fn fresh_run_builds_and_a_failed_build_preserves_the_latest_result() {
+fn fresh_run_builds_and_a_failed_build_publishes_a_failed_sample() {
     let (directory, target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     let mut selection = BenchmarkSelection {
         targets: vec![target],
         samples: vec![],
@@ -48,21 +50,31 @@ fn fresh_run_builds_and_a_failed_build_preserves_the_latest_result() {
     };
     let options =
         BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
-    assert!(!run_at(directory.path(), &selection, &options, home.path()).unwrap());
+    assert!(!run_at(directory.path(), &selection, &options, home).unwrap());
     let key = "external-set";
-    let path = home.path().join("runs").join(format!("{key}.json"));
-    let previous = fs::read(&path).unwrap();
+    let path = home.join("runs").join(format!("{key}.json"));
     let run: Run = storage::read(&path).unwrap();
     assert_eq!(run.samples[0].values, [1.0]);
     selection.targets[0].build = Some(vec!["missing-build-command".into()]);
-    assert!(run_at(directory.path(), &selection, &options, home.path()).is_err());
-    assert_eq!(fs::read(&path).unwrap(), previous);
+    assert!(run_at(directory.path(), &selection, &options, home).is_err());
+    let failed: Run = storage::read(&path).unwrap();
+    assert_ne!(failed.id, run.id);
+    assert!(failed.samples[0].values.is_empty());
+    assert!(
+        failed.samples[0]
+            .failed
+            .as_ref()
+            .unwrap()
+            .contains("missing-build-command")
+    );
 }
 
 #[test]
 fn single_sample_absolute_failure_is_published_and_fails_the_run() {
     let (directory, mut target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     target
         .bounds
         .push(super::super::super::registry::MetricBounds {
@@ -79,17 +91,11 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
     let options =
         BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
     assert!(
-        run_at(directory.path(), &selection, &options, home.path())
+        run_at(directory.path(), &selection, &options, home)
             .unwrap_err()
             .contains("absolute limit")
     );
-    let run: Run = storage::read(
-        &home
-            .path()
-            .join("runs")
-            .join(format!("{}.json", options.set)),
-    )
-    .unwrap();
+    let run: Run = storage::read(&home.join("runs").join(format!("{}.json", options.set))).unwrap();
     assert!(
         super::super::super::metrics::absolute(&run.samples[0])
             .unwrap()
@@ -100,7 +106,9 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
 #[test]
 fn failed_workloads_publish_completed_targets_and_continue_repeats() {
     let (root, target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     let mut broken = target.clone();
     broken.id = format!("{}-broken", target.id);
     broken.cases = vec![format!("{}.broken", target.cases[0])].into();
@@ -133,17 +141,11 @@ fn failed_workloads_publish_completed_targets_and_continue_repeats() {
     let options =
         BenchOptions::parse("run", vec![target.sets[0].clone(), "--repeat=2".into()]).unwrap();
     assert!(
-        run_at(root.path(), &selection, &options, home.path())
+        run_at(root.path(), &selection, &options, home)
             .unwrap_err()
             .contains("workload failed")
     );
-    let run: Run = storage::read(
-        &home
-            .path()
-            .join("runs")
-            .join(format!("{}.json", options.set)),
-    )
-    .unwrap();
+    let run: Run = storage::read(&home.join("runs").join(format!("{}.json", options.set))).unwrap();
     for complete in [&target, &after] {
         let sample = run
             .samples
@@ -168,8 +170,7 @@ fn failed_workloads_publish_completed_targets_and_continue_repeats() {
     assert!(failure.inconclusive.is_none());
     for repeat in 0..options.repeat {
         assert!(
-            home.path()
-                .join("raw")
+            home.join("raw")
                 .join(&run.id)
                 .join(&broken.id)
                 .join(&broken.id)
@@ -183,7 +184,9 @@ fn failed_workloads_publish_completed_targets_and_continue_repeats() {
 #[test]
 fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
     let (root, mut target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     target.metric = crate::test_support::metric("nanoseconds");
     target.cases = vec!["external.timed".into()].into();
     target.command.as_mut().unwrap()[2] = "timed".into();
@@ -198,17 +201,11 @@ fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
         ..Default::default()
     };
     assert!(
-        run_at(root.path(), &selection, &options, home.path())
+        run_at(root.path(), &selection, &options, home)
             .unwrap_err()
             .contains("workload failed")
     );
-    let run: Run = storage::read(
-        &home
-            .path()
-            .join("runs")
-            .join(format!("{}.json", options.set)),
-    )
-    .unwrap();
+    let run: Run = storage::read(&home.join("runs").join(format!("{}.json", options.set))).unwrap();
     let sample = run.samples.iter().find(|sample| sample.id == case).unwrap();
     assert!(
         sample
@@ -230,7 +227,9 @@ fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
 #[test]
 fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
     let (directory, target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     let mut unavailable = target.clone();
     unavailable.id = "mac-only".into();
     unavailable.cases = vec!["mac.work".into()].into();
@@ -249,9 +248,9 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
     };
     let options =
         BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
-    assert!(run_at(directory.path(), &selection, &options, home.path()).unwrap());
+    assert!(run_at(directory.path(), &selection, &options, home).unwrap());
     let key = "external-set";
-    let run: Run = storage::read(&home.path().join("runs").join(format!("{key}.json"))).unwrap();
+    let run: Run = storage::read(&home.join("runs").join(format!("{key}.json"))).unwrap();
     assert!(
         run.samples
             .iter()
@@ -275,7 +274,9 @@ fn timed_targets_execute_without_quiet_and_enforce_both_bounds() {
         (None, Some(0.0), true),
     ] {
         let (root, mut target) = setup();
-        let home = tempfile::tempdir().unwrap();
+        let storage_directory = tempfile::tempdir().unwrap();
+        let home_path = crate::test_support::namespace(storage_directory.path());
+        let home = home_path.as_path();
         target.metric = crate::test_support::metric("nanoseconds");
         target.cases = vec!["external.timed".into()].into();
         target.command.as_mut().unwrap()[2] = "timed".into();
@@ -291,15 +292,14 @@ fn timed_targets_execute_without_quiet_and_enforce_both_bounds() {
         };
         let options =
             BenchOptions::parse("run", vec!["timed-set".into(), "--repeat=1".into()]).unwrap();
-        let result = run_at(root.path(), &selection, &options, home.path());
+        let result = run_at(root.path(), &selection, &options, home);
         if fails {
             assert!(result.unwrap_err().contains("absolute limit"));
         } else {
             assert!(result.unwrap());
         }
         let key = "timed-set";
-        let run: Run =
-            storage::read(&home.path().join("runs").join(format!("{key}.json"))).unwrap();
+        let run: Run = storage::read(&home.join("runs").join(format!("{key}.json"))).unwrap();
         assert!(run.samples[0].values[0] > 0.0);
         assert!(run.samples[0].inconclusive.is_some());
     }
@@ -308,7 +308,9 @@ fn timed_targets_execute_without_quiet_and_enforce_both_bounds() {
 #[test]
 fn reference_uses_its_own_prepared_directory() {
     let (root, target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     fs::write(root.path().join("value.txt"), "1").unwrap();
     let selection = BenchmarkSelection {
         targets: vec![target],
@@ -316,12 +318,12 @@ fn reference_uses_its_own_prepared_directory() {
     };
     let mut options =
         BenchOptions::parse("run", vec!["paired".into(), "--repeat=1".into()]).unwrap();
-    run_at(root.path(), &selection, &options, home.path()).unwrap();
+    run_at(root.path(), &selection, &options, home).unwrap();
     let key = "paired";
     storage::compare_run(
-        home.path(),
+        home,
         key,
-        &super::super::super::provenance::source(root.path()).unwrap(),
+        &super::super::super::provenance::selection_source(root.path(), &selection).unwrap(),
         "reviewed",
         Some("Validate reference input isolation"),
         storage::ComparisonGate::All,
@@ -329,8 +331,8 @@ fn reference_uses_its_own_prepared_directory() {
     .unwrap();
     fs::write(root.path().join("value.txt"), "2").unwrap();
     options.baseline = Some("reviewed".into());
-    run_at(root.path(), &selection, &options, home.path()).unwrap();
-    let run: Run = storage::read(&home.path().join("runs").join(format!("{key}.json"))).unwrap();
+    run_at(root.path(), &selection, &options, home).unwrap();
+    let run: Run = storage::read(&home.join("runs").join(format!("{key}.json"))).unwrap();
     assert_eq!(run.samples[0].values, [2.0]);
     assert_eq!(run.reference.unwrap()[0].values, [1.0]);
 }
@@ -338,15 +340,17 @@ fn reference_uses_its_own_prepared_directory() {
 #[test]
 fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs() {
     let (root, mut target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     target.build = None;
     let selection = BenchmarkSelection {
         targets: vec![target],
         ..Default::default()
     };
     let options = BenchOptions::parse("run", vec!["no-build".into(), "--repeat=1".into()]).unwrap();
-    assert!(!run_at(root.path(), &selection, &options, home.path()).unwrap());
-    let run: Run = storage::read(&home.path().join("runs/no-build.json")).unwrap();
+    assert!(!run_at(root.path(), &selection, &options, home).unwrap());
+    let run: Run = storage::read(&home.join("runs/no-build.json")).unwrap();
     let original = fs::read(
         run.artifact.programs[0]
             .working_directory
@@ -354,10 +358,8 @@ fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs(
     )
     .unwrap();
     let workspace =
-        super::super::super::runner::workspace::Workspace::new(home.path(), "private").unwrap();
-    let programs = workspace
-        .prepare(home.path(), &run.artifact, "candidate")
-        .unwrap();
+        super::super::super::runner::workspace::Workspace::new(home, "private").unwrap();
+    let programs = workspace.prepare(home, &run.artifact, "candidate").unwrap();
     let script = programs[0].working_directory.join("workload.py");
     fs::write(&script, "mutated working input").unwrap();
     assert_eq!(
@@ -369,15 +371,17 @@ fn command_without_build_is_staged_and_mutation_does_not_change_prepared_inputs(
         .unwrap(),
         original
     );
-    super::super::super::prepare::cache::verify_artifact(home.path(), &run.artifact).unwrap();
+    super::super::super::prepare::cache::verify_artifact(home, &run.artifact).unwrap();
     drop(workspace);
-    assert!(!home.path().join("workspaces/private").exists());
+    assert!(!home.join("workspaces/private").exists());
 }
 
 #[test]
 fn a_warmup_limit_breach_cannot_be_discarded() {
     let (root, mut target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     target.metric = crate::test_support::metric("nanoseconds");
     target.cases = vec!["external.timed".into()].into();
     target.command.as_mut().unwrap()[2] = "timed-warmup-breach".into();
@@ -393,11 +397,11 @@ fn a_warmup_limit_breach_cannot_be_discarded() {
     };
     let options = BenchOptions::parse("run", vec!["warmup".into(), "--repeat=1".into()]).unwrap();
     assert!(
-        run_at(root.path(), &selection, &options, home.path())
+        run_at(root.path(), &selection, &options, home)
             .unwrap_err()
             .contains("absolute limit")
     );
-    let run: Run = storage::read(&home.path().join("runs/warmup.json")).unwrap();
+    let run: Run = storage::read(&home.join("runs/warmup.json")).unwrap();
     assert_eq!(run.samples[0].values[0], 0.0);
     assert!(run.samples[0].values[1] >= 1e6);
 }
@@ -407,7 +411,9 @@ fn a_warmup_limit_breach_cannot_be_discarded() {
 fn executable_permission_changes_refresh_a_preparation_that_could_not_start() {
     use std::os::unix::fs::PermissionsExt;
     let (root, mut target) = setup();
-    let home = tempfile::tempdir().unwrap();
+    let storage_directory = tempfile::tempdir().unwrap();
+    let home_path = crate::test_support::namespace(storage_directory.path());
+    let home = home_path.as_path();
     let script = root.path().join("workload.py");
     let text = fs::read_to_string(&script).unwrap();
     fs::write(&script, format!("#!/usr/bin/env python3\n{text}")).unwrap();
@@ -420,10 +426,60 @@ fn executable_permission_changes_refresh_a_preparation_that_could_not_start() {
     };
     let options =
         BenchOptions::parse("run", vec!["permissions".into(), "--repeat=1".into()]).unwrap();
-    assert!(run_at(root.path(), &selection, &options, home.path()).is_err());
-    assert!(!home.path().join("runs/permissions.json").exists());
+    assert!(run_at(root.path(), &selection, &options, home).is_err());
+    let failed: Run = storage::read(&home.join("runs/permissions.json")).unwrap();
+    assert!(failed.samples[0].values.is_empty());
+    assert!(
+        failed.samples[0]
+            .failed
+            .as_ref()
+            .unwrap()
+            .contains("not executable")
+    );
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(!run_at(root.path(), &selection, &options, home.path()).unwrap());
-    let run: Run = storage::read(&home.path().join("runs/permissions.json")).unwrap();
+    assert!(!run_at(root.path(), &selection, &options, home).unwrap());
+    let run: Run = storage::read(&home.join("runs/permissions.json")).unwrap();
     assert_eq!(run.samples[0].values, [1.0]);
+}
+
+#[test]
+fn paired_reference_keeps_its_saved_bounds_when_candidate_bounds_change() {
+    let (directory, mut target) = setup();
+    target.bounds.push(acacia_bench::registry::MetricBounds {
+        case: target.cases[0].clone(),
+        metric: target.metric.clone(),
+        minimum: Some(1.0),
+        maximum: None,
+    });
+    let temporary = tempfile::tempdir().unwrap();
+    let home = crate::test_support::namespace(temporary.path());
+    let mut selection = BenchmarkSelection {
+        targets: vec![target],
+        ..Default::default()
+    };
+    let mut options =
+        BenchOptions::parse("run", vec!["external-set".into(), "--repeat=1".into()]).unwrap();
+    assert!(!run_at(directory.path(), &selection, &options, &home).unwrap());
+    let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
+    storage::compare_run(
+        &home,
+        "external-set",
+        &run.artifact.provenance,
+        "saved",
+        Some("Preserve reference bounds across a candidate limit change"),
+        storage::ComparisonGate::All,
+    )
+    .unwrap();
+    let workload = directory.path().join("workload.py");
+    let text = fs::read_to_string(&workload).unwrap();
+    fs::write(&workload, text.replace("else 1", "else 2")).unwrap();
+    selection.targets[0].bounds[0].minimum = Some(2.0);
+    options.baseline = Some("saved".into());
+    assert!(!run_at(directory.path(), &selection, &options, &home).unwrap());
+    let run: Run = storage::read(&home.join("runs/external-set.json")).unwrap();
+    assert_eq!(run.samples[0].values, [2.0]);
+    assert_eq!(run.samples[0].minimum_limit, Some(2.0));
+    let reference = &run.reference.unwrap()[0];
+    assert_eq!(reference.values, [1.0]);
+    assert_eq!(reference.minimum_limit, Some(1.0));
 }

@@ -32,5 +32,4 @@ fn main() -> ExitCode {
 }
 
 #[cfg(test)]
-#[path = "tests/support.rs"]
-mod test_support;
+use bench::test_support;

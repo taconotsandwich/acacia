@@ -17,6 +17,13 @@ pub(super) fn build(
     let _reservation = storage::retention::reserve(&home)?;
     let artifact = build_at(root, selection, name, &home)?;
     storage::retention::prune(&home)?;
+    if artifact.programs.iter().any(|program| {
+        program
+            .environment
+            .contains_key("ACACIA_BENCH_PREPARATION_FAILED")
+    }) {
+        return Err("benchmark preparation failed; successful targets remain cached".into());
+    }
     Ok(artifact)
 }
 
@@ -26,10 +33,77 @@ pub(super) fn build_at(
     name: &str,
     home: &Path,
 ) -> Result<Artifact, String> {
+    let id = storage::identity();
+    let directory = home.join("artifacts").join(&id);
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("prepare {}: {error}", directory.display()))?;
+    let mut artifact = Artifact {
+        id,
+        directory: directory.clone(),
+        provenance: super::provenance::selection_source(root, selection)?,
+        fingerprint: BTreeMap::new(),
+        programs: Vec::new(),
+    };
+    let mut completed = Vec::new();
+    let mut states = BTreeMap::new();
+    for target in &selection.targets {
+        let selected = BenchmarkSelection {
+            targets: vec![target.clone()],
+            samples: target.samples.clone(),
+            capabilities: selection.capabilities.clone(),
+            fixtures: selection.fixtures.clone(),
+        };
+        match build_target(root, &selected, &format!("target-{}", target.id), home) {
+            Ok(prepared) => {
+                states.insert(target.id.clone(), Some(prepared.id.clone()));
+                artifact.fingerprint.extend(prepared.fingerprint.clone());
+                completed.push(prepared);
+            }
+            Err(error) => {
+                eprintln!("FAILED {} preparation: {error}", target.id);
+                states.insert(target.id.clone(), Some(error.clone()));
+                artifact.programs.push(Program {
+                    target: target.id.clone(),
+                    executable: Default::default(),
+                    working_directory: directory.clone(),
+                    arguments: vec![],
+                    environment: BTreeMap::from([(
+                        "ACACIA_BENCH_PREPARATION_FAILED".into(),
+                        error.into(),
+                    )]),
+                });
+            }
+        }
+    }
+    let path = cache::path(home, &format!("set-{name}"));
+    let key = cache::key(
+        &artifact.provenance,
+        selection,
+        &artifact.fingerprint,
+        &states,
+    )?;
+    if let Some(prepared) = cache::read(home, &path, &key)? {
+        return Ok(prepared);
+    }
+    for mut prepared in completed {
+        let target_directory = directory.join(&prepared.programs[0].target);
+        cache::pin_at(&mut prepared, &target_directory)?;
+        artifact.programs.extend(prepared.programs);
+    }
+    cache::store(home, &path, key, &artifact)?;
+    Ok(artifact)
+}
+
+fn build_target(
+    root: &Path,
+    selection: &BenchmarkSelection,
+    name: &str,
+    home: &Path,
+) -> Result<Artifact, String> {
     let availability = super::capabilities::preflight(root, selection)?;
     let available = super::capabilities::available_selection(selection, &availability);
     let fingerprint = super::provenance::environment(root, &available)?;
-    let source = super::provenance::source(root)?;
+    let source = super::provenance::selection_source(root, selection)?;
     let key = cache::key(&source, selection, &fingerprint, &availability)?;
     let prepared_path = cache::path(home, name);
     if let Some(artifact) = cache::read(home, &prepared_path, &key)? {
@@ -57,7 +131,7 @@ pub(super) fn build_at(
             .map_err(|error| format!("targets [{owners}] sample {sample}: {error}"))?;
         let source = acacia_project::scaffold::sample_project_path(sample)
             .map_err(|error| format!("sample {sample} under {}: {error}", root.display()))?;
-        copy_fixture(&source, &sample_root.join(sample))
+        copy_fixture(&source, &sample_root.join(sample), true)
             .map_err(|error| format!("targets [{owners}] sample {sample}: {error}"))?;
     }
     let mut programs = Vec::new();
@@ -91,9 +165,9 @@ pub(super) fn build_at(
                 let filename = source_path
                     .file_name()
                     .ok_or_else(|| format!("{}: source has no filename", target.id))?;
-                fs::copy(&source_path, destination.join(filename)).map_err(|error| {
-                    format!("{}: program {}: {error}", target.id, source_path.display())
-                })?;
+                copy_fixture(&source_path, &destination.join(filename), false).map_err(
+                    |error| format!("{}: program {}: {error}", target.id, source_path.display()),
+                )?;
             }
             let expand = |argument: &str| {
                 argument
@@ -126,6 +200,14 @@ pub(super) fn build_at(
                     .find(|path| path.is_file())
                     .ok_or_else(|| format!("{}: missing program {executable}", target.id))?
             };
+            let mut environment = sample_environment(target, &sample_root)?;
+            super::fixtures::prepare(
+                root,
+                target,
+                &directory,
+                &selection.fixtures,
+                &mut environment,
+            )?;
             programs.push(Program {
                 working_directory: destination.clone(),
                 target: target.id.clone(),
@@ -134,7 +216,7 @@ pub(super) fn build_at(
                     .iter()
                     .map(|arg| ProgramValue::output_template(arg, &destination))
                     .collect(),
-                environment: BTreeMap::new(),
+                environment,
             });
             continue;
         }
@@ -386,7 +468,7 @@ fn sample_environment(
     )]))
 }
 
-fn copy_fixture(source: &Path, destination: &Path) -> Result<(), String> {
+fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Result<(), String> {
     if source.is_file() {
         if let Some(parent) = destination.parent() {
             fs::create_dir_all(parent).map_err(|e| {
@@ -427,7 +509,7 @@ fn copy_fixture(source: &Path, destination: &Path) -> Result<(), String> {
                 destination.display()
             )
         })?;
-        if entry.file_name() == "target" || entry.file_name() == ".git" {
+        if exclude_builds && (entry.file_name() == "target" || entry.file_name() == ".git") {
             continue;
         }
         if entry
@@ -446,7 +528,15 @@ fn copy_fixture(source: &Path, destination: &Path) -> Result<(), String> {
                 entry.path().display()
             ));
         }
-        copy_fixture(&entry.path(), &destination.join(entry.file_name()))?;
+        copy_fixture(
+            &entry.path(),
+            &destination.join(entry.file_name()),
+            exclude_builds,
+        )?;
     }
     Ok(())
 }
+
+#[cfg(all(test, unix))]
+#[path = "../tests/bench/prepare/workloads.rs"]
+mod tests;

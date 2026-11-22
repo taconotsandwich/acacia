@@ -86,7 +86,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
                 &storage::namespace::Namespace::open(&storage::home()?, &root, "compare")?
                     .directory,
                 &options.set,
-                &provenance::source(&root)?,
+                &provenance::selection_source(&root, &selection)?,
                 name,
                 if options.set_baseline {
                     options.reason.as_deref()
@@ -130,3 +130,7 @@ fn inspect_sample(root: &Path, sample: &str) -> Result<(), String> {
         Err(format!("sample {sample} inspection failed"))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/unit_support.rs"]
+pub(crate) mod test_support;

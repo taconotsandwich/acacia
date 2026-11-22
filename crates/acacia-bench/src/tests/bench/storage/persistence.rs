@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn an_unstarted_attempt_preserves_latest_baselines_and_raw_data() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     let completed: Run = read(&home.join("runs/core.json")).unwrap();
     publish_run(home, "core", &completed).unwrap();
@@ -16,7 +16,7 @@ fn an_unstarted_attempt_preserves_latest_baselines_and_raw_data() {
     )
     .unwrap();
     let latest_bytes = fs::read(home.join("runs/core.json")).unwrap();
-    let baseline = home.join("baselines/core/reviewed.json");
+    let baseline = baseline_path(home, "core", "reviewed");
     let baseline_bytes = fs::read(&baseline).unwrap();
     let raw = home.join("raw").join(&completed.id);
     fs::create_dir_all(&raw).unwrap();
@@ -44,7 +44,7 @@ fn an_unstarted_attempt_preserves_latest_baselines_and_raw_data() {
 #[test]
 fn latest_results_replace_old_runs_and_baselines_retain_their_inputs_and_reason() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     let completed: Run = read(&home.join("runs/core.json")).unwrap();
     let latest = publish_run(home, "core", &completed).unwrap();
@@ -59,7 +59,7 @@ fn latest_results_replace_old_runs_and_baselines_retain_their_inputs_and_reason(
         Some("Accepted the first completed run"),
     )
     .unwrap();
-    let baseline_path = home.join("baselines/core/reviewed.json");
+    let baseline_path = baseline_path(home, "core", "reviewed");
     let accepted: Baseline = read(&baseline_path).unwrap();
     let next_directory = home.join("artifacts/next-preparation");
     fs::create_dir_all(&next_directory).unwrap();
@@ -114,7 +114,7 @@ fn latest_results_replace_old_runs_and_baselines_retain_their_inputs_and_reason(
 #[test]
 fn changed_source_cannot_compare_or_replace_a_baseline_from_old_results() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     store_run(home, vec![measurement()]);
     compare_all(
         home,
@@ -124,7 +124,7 @@ fn changed_source_cannot_compare_or_replace_a_baseline_from_old_results() {
         Some("Reviewed current source"),
     )
     .unwrap();
-    let baseline = home.join("baselines/core/reviewed.json");
+    let baseline = baseline_path(home, "core", "reviewed");
     let original = fs::read(&baseline).unwrap();
     for reason in [None, Some("Cannot accept results from an older source")] {
         assert!(
@@ -139,7 +139,7 @@ fn changed_source_cannot_compare_or_replace_a_baseline_from_old_results() {
 #[test]
 fn an_unavailable_case_prefix_can_represent_missing_secondary_measurements() {
     let directory = tempfile::tempdir().unwrap();
-    let home = directory.path();
+    let home = &crate::test_support::namespace(directory.path());
     let measured = Sample {
         id: "cpu.fixed-work.child".into(),
         ..measurement()
@@ -172,4 +172,36 @@ fn an_unavailable_case_prefix_can_represent_missing_secondary_measurements() {
         ],
     );
     assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
+}
+
+#[test]
+fn unreadable_foreign_namespaces_preserve_shared_inputs_and_allow_publication() {
+    for contents in [None, Some("{")] {
+        let directory = tempfile::tempdir().unwrap();
+        let home = &crate::test_support::namespace(directory.path());
+        let global = namespace::global(home);
+        let foreign_root = directory.path().join("foreign-source");
+        fs::create_dir(&foreign_root).unwrap();
+        let foreign = namespace::Namespace::open(&global, &foreign_root, "run").unwrap();
+        let metadata = foreign.directory.join("namespace.json");
+        fs::remove_file(&metadata).unwrap();
+        if let Some(contents) = contents {
+            fs::write(&metadata, contents).unwrap();
+        }
+        let object = global.join("objects").join("a".repeat(64));
+        fs::create_dir_all(object.parent().unwrap()).unwrap();
+        fs::write(&object, "possibly referenced by unreadable namespace").unwrap();
+        store_run(home, vec![measurement()]);
+        let completed: Run = read(&home.join("runs/core.json")).unwrap();
+        let orphan = home.join("artifacts/orphan");
+        fs::create_dir(&orphan).unwrap();
+
+        let published = publish_run(home, "core", &completed).unwrap();
+
+        assert_eq!(read::<Run>(&published).unwrap().id, completed.id);
+        assert!(foreign.directory.is_dir());
+        assert!(object.is_file());
+        assert!(completed.artifact.directory.is_dir());
+        assert!(!orphan.exists());
+    }
 }

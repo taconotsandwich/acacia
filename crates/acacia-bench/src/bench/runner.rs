@@ -3,6 +3,8 @@ mod timing;
 use timing::{needs_quiet, timing_reason};
 #[path = "runner/context.rs"]
 mod context;
+#[path = "runner/reference.rs"]
+mod reference;
 #[path = "runner/workspace.rs"]
 mod workspace;
 use super::{
@@ -45,21 +47,6 @@ fn run_at(
         .map(|name| storage::reference_run(home, &options.set, name))
         .transpose()?
         .flatten();
-    if let Some(baseline) = &baseline {
-        for (field, value) in &artifact.fingerprint {
-            if baseline
-                .artifact
-                .fingerprint
-                .get(field)
-                .is_some_and(|previous| previous != value)
-            {
-                return Err(format!(
-                    "paired baseline environment differs at {field}: current={value:?}, baseline={:?}",
-                    baseline.artifact.fingerprint.get(field)
-                ));
-            }
-        }
-    }
     let attempt_id = storage::identity();
     let working = workspace::Workspace::new(home, &attempt_id)?;
     let candidate_programs = working.prepare(home, &artifact, "candidate")?;
@@ -83,14 +70,21 @@ fn run_at(
     let mut references = Vec::new();
     let mut sample_targets = BTreeMap::new();
     for target in &selection.targets {
+        let reference_target = reference::target(target, baseline.as_ref());
         let program = candidate_programs
             .iter()
             .find(|program| program.target == target.id)
             .ok_or_else(|| format!("{} is not prepared", target.id))?
             .clone();
+        let comparison_reason = baseline
+            .as_ref()
+            .filter(|run| run.sample_targets.values().any(|owner| owner == &target.id))
+            .and_then(|run| {
+                storage::environment_difference(&artifact, &run.artifact, &target.id, false)
+            });
         let reference = reference_programs
             .iter()
-            .find(|program| program.target == target.id);
+            .find(|program| program.target == target.id && comparison_reason.is_none());
         let grouped = target.grouped();
         let groups = if grouped {
             vec![None]
@@ -125,6 +119,15 @@ fn run_at(
                     .environment
                     .get("ACACIA_BENCH_UNAVAILABLE")
                     .map(|value| format!("UNAVAILABLE {value}"));
+                if let Some(reason) = program.environment.get("ACACIA_BENCH_PREPARATION_FAILED") {
+                    mark_failed(
+                        target,
+                        &cases,
+                        &format!("preparation: {reason}"),
+                        &mut samples,
+                    );
+                    break 'repeats;
+                }
                 if let Some(reason) = reason {
                     mark_unqualified(
                         target,
@@ -139,23 +142,39 @@ fn run_at(
                 if timed && repeat == 0 {
                     warmup(&program, reference, |executable, kind| {
                         let result: Result<(), String> = (|| {
+                            let measured_target = if kind == "warmup-candidate" {
+                                target
+                            } else {
+                                &reference_target
+                            };
                             let mut batch = execute::collect(
-                                root,
-                                target,
+                                measured_target,
                                 executable,
                                 case,
                                 &folder.join(kind),
                             )?;
+                            for sample in &batch.samples {
+                                sample_targets.insert(sample.id.clone(), target.id.clone());
+                            }
                             if kind == "warmup-candidate" {
                                 validate(target, &cases, &batch)?;
                             }
-                            apply_limits(target, &mut batch.samples);
+                            apply_limits(measured_target, &mut batch.samples);
                             let mut failures = Vec::new();
                             for sample in batch.samples {
                                 if super::metrics::absolute(&sample)?
                                     == Some(super::metrics::Verdict::Regression)
                                 {
-                                    println!("WARMUP LIMIT {} ({:?})", sample.id, sample.metric);
+                                    println!(
+                                        "{} WARMUP LIMIT {} ({:?})",
+                                        if kind == "warmup-candidate" {
+                                            "CANDIDATE"
+                                        } else {
+                                            "REFERENCE"
+                                        },
+                                        sample.id,
+                                        sample.metric
+                                    );
                                     failures.push(sample);
                                 }
                             }
@@ -194,8 +213,7 @@ fn run_at(
                         continue;
                     };
                     let result = execute::collect(
-                        root,
-                        target,
+                        if candidate { target } else { &reference_target },
                         executable,
                         case,
                         &folder.join(if candidate { "candidate" } else { "reference" }),
@@ -219,10 +237,17 @@ fn run_at(
                                     &mut references
                                 },
                             );
-                            println!("FAILED {label}: {error}; raw: {}", folder.display());
+                            println!(
+                                "{} FAILED {label}: {error}; raw: {}",
+                                if candidate { "CANDIDATE" } else { "REFERENCE" },
+                                folder.display()
+                            );
                             continue;
                         }
                     };
+                    for sample in &batch.samples {
+                        sample_targets.insert(sample.id.clone(), target.id.clone());
+                    }
                     if candidate {
                         current = Some(batch);
                     } else {
@@ -231,7 +256,7 @@ fn run_at(
                 }
                 let Some(mut current) = current else {
                     if let Some(mut previous) = previous {
-                        apply_limits(target, &mut previous.samples);
+                        apply_limits(&reference_target, &mut previous.samples);
                         merge(&mut references, previous.samples);
                     }
                     continue 'repeats;
@@ -256,9 +281,10 @@ fn run_at(
                         }
                     }
                 }
-                let runtime_prefix = format!("runtime.{}.", target.id);
+                let runtime_prefix = storage::target_prefix("runtime", &target.id);
                 let expected_context = baseline
                     .as_ref()
+                    .filter(|_| comparison_reason.is_none())
                     .filter(|run| {
                         run.artifact
                             .programs
@@ -278,11 +304,6 @@ fn run_at(
                 {
                     mark_failed(target, &cases, &error, &mut samples);
                     println!("FAILED {label}: {error}; raw: {}", folder.display());
-                }
-                for batch in std::iter::once(&current).chain(previous.as_ref()) {
-                    for sample in &batch.samples {
-                        sample_targets.insert(sample.id.clone(), target.id.clone());
-                    }
                 }
                 let signature = repeat_signature(&current);
                 if let Some(expected) = &mut expected {
@@ -308,8 +329,13 @@ fn run_at(
                     expected = Some(signature);
                 }
                 for (field, value) in current.context {
-                    let field = format!("runtime.{}.{}", target.id, field);
+                    let field = format!("{}{field}", storage::target_prefix("runtime", &target.id));
                     artifact.fingerprint.insert(field, value);
+                }
+                if let Some(reason) = &comparison_reason {
+                    for sample in &mut current.samples {
+                        sample.inconclusive.get_or_insert_with(|| reason.clone());
+                    }
                 }
                 apply_limits(target, &mut current.samples);
                 println!(
@@ -319,13 +345,13 @@ fn run_at(
                 );
                 merge(&mut samples, current.samples);
                 if let Some(mut previous) = previous {
-                    apply_limits(target, &mut previous.samples);
+                    apply_limits(&reference_target, &mut previous.samples);
                     merge(&mut references, previous.samples);
                 }
             }
         }
     }
-    let inconclusive = samples.iter().any(|sample| sample.inconclusive.is_some());
+    let mut inconclusive = samples.iter().any(|sample| sample.inconclusive.is_some());
     let completed = Run {
         id: attempt_id,
         artifact,
@@ -338,11 +364,7 @@ fn run_at(
     let result = storage::publish_run(home, key, &completed)?;
     println!("RESULT {}", result.display());
     let mut failed = false;
-    for sample in completed
-        .samples
-        .iter()
-        .chain(completed.reference.iter().flatten())
-    {
+    for sample in &completed.samples {
         if super::metrics::absolute(sample)? == Some(super::metrics::Verdict::Regression) {
             if let Some(error) = &sample.failed {
                 println!("FAILED {} ({:?}): {error}", sample.id, sample.metric);
@@ -350,6 +372,21 @@ fn run_at(
                 println!("LIMIT {} ({:?})", sample.id, sample.metric);
             }
             failed = true;
+        }
+    }
+    for sample in completed.reference.iter().flatten() {
+        if super::metrics::absolute(sample)? == Some(super::metrics::Verdict::Regression) {
+            inconclusive = true;
+            println!(
+                "REFERENCE {} {} ({:?})",
+                if sample.failed.is_some() {
+                    "FAILED"
+                } else {
+                    "LIMIT"
+                },
+                sample.id,
+                sample.metric
+            );
         }
     }
     if failed {

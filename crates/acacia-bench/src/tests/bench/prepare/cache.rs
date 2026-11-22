@@ -24,7 +24,7 @@ fn artifact(home: &Path, id: &str) -> Artifact {
 #[test]
 fn reuse_requires_matching_key_and_complete_unchanged_inventory() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "prepared-artifact");
     let path = home.join("prepared/workload.json");
     store(home, &path, "configuration".into(), &artifact).unwrap();
@@ -44,7 +44,7 @@ fn reuse_requires_matching_key_and_complete_unchanged_inventory() {
 #[test]
 fn matching_content_is_shared_across_artifacts() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let first = artifact(home, "first");
     let second = artifact(home, "second");
     store(
@@ -61,7 +61,12 @@ fn matching_content_is_shared_across_artifacts() {
         &second,
     )
     .unwrap();
-    assert_eq!(fs::read_dir(home.join("objects")).unwrap().count(), 2);
+    assert_eq!(
+        fs::read_dir(storage::namespace::global(home).join("objects"))
+            .unwrap()
+            .count(),
+        2
+    );
     let left: BTreeMap<String, String> =
         storage::read(&first.programs[0].working_directory.join("objects.json")).unwrap();
     let right: BTreeMap<String, String> =
@@ -80,12 +85,12 @@ fn matching_content_is_shared_across_artifacts() {
 #[test]
 fn corrupt_shared_objects_are_detected_and_repaired_from_new_preparation() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let first = artifact(home, "first");
     let first_manifest = home.join("prepared/first.json");
     store(home, &first_manifest, "first".into(), &first).unwrap();
     let prepared: Prepared = storage::read(&first_manifest).unwrap();
-    let object = home.join("objects").join(
+    let object = storage::namespace::global(home).join("objects").join(
         &prepared.files[&Path::new("fixture")
             .join("input")
             .to_string_lossy()
@@ -109,7 +114,7 @@ fn corrupt_shared_objects_are_detected_and_repaired_from_new_preparation() {
 #[test]
 fn corrupt_object_inventory_cannot_validate_a_cached_preparation() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "prepared-artifact");
     let path = home.join("prepared/workload.json");
     store(home, &path, "configuration".into(), &artifact).unwrap();
@@ -124,7 +129,7 @@ fn corrupt_object_inventory_cannot_validate_a_cached_preparation() {
 #[test]
 fn malformed_cache_manifests_and_missing_artifacts_are_refreshed() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let path = home.join("prepared/workload.json");
     assert!(read(home, &path, "configuration").unwrap().is_none());
     let artifact = artifact(home, "prepared-artifact");
@@ -140,7 +145,7 @@ fn malformed_cache_manifests_and_missing_artifacts_are_refreshed() {
 fn executable_permissions_participate_in_object_identity() {
     use std::os::unix::fs::PermissionsExt;
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let first = artifact(home, "first");
     let second = artifact(home, "second");
     fs::set_permissions(
@@ -167,7 +172,12 @@ fn executable_permissions_participate_in_object_identity() {
         &second,
     )
     .unwrap();
-    assert_eq!(fs::read_dir(home.join("objects")).unwrap().count(), 3);
+    assert_eq!(
+        fs::read_dir(storage::namespace::global(home).join("objects"))
+            .unwrap()
+            .count(),
+        3
+    );
     assert_eq!(
         fs::metadata(&first.programs[0].executable)
             .unwrap()
@@ -190,7 +200,7 @@ fn executable_permissions_participate_in_object_identity() {
 #[test]
 fn absolute_prepared_symlinks_are_rejected() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "prepared-artifact");
     std::os::unix::fs::symlink(
         "/etc/hosts",
@@ -212,7 +222,7 @@ fn absolute_prepared_symlinks_are_rejected() {
 #[test]
 fn retained_references_validate_without_the_latest_prepared_manifest() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "baseline-artifact");
     let manifest = home.join("prepared/workload.json");
     store(home, &manifest, "configuration".into(), &artifact).unwrap();
@@ -233,7 +243,7 @@ fn retained_references_validate_without_the_latest_prepared_manifest() {
 #[test]
 fn retained_references_check_missing_inputs_and_changed_pool_objects() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "baseline-artifact");
     let manifest = home.join("prepared/workload.json");
     store(home, &manifest, "configuration".into(), &artifact).unwrap();
@@ -249,9 +259,17 @@ fn retained_references_check_missing_inputs_and_changed_pool_objects() {
         .join("input")
         .to_string_lossy()
         .into_owned()];
-    fs::copy(home.join("objects").join(id), &input).unwrap();
+    fs::copy(
+        storage::namespace::global(home).join("objects").join(id),
+        &input,
+    )
+    .unwrap();
     verify_artifact(home, &artifact).unwrap();
-    fs::write(home.join("objects").join(id), b"corrupted object only").unwrap();
+    fs::write(
+        storage::namespace::global(home).join("objects").join(id),
+        b"corrupted object only",
+    )
+    .unwrap();
     let error = verify_artifact(home, &artifact).unwrap_err();
     assert!(error.contains("content object"));
     assert!(error.contains(id));
@@ -262,7 +280,7 @@ fn retained_references_check_missing_inputs_and_changed_pool_objects() {
 #[test]
 fn internal_relative_file_and_directory_symlinks_reuse_and_verify() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "framework-artifact");
     let directory = &artifact.programs[0].working_directory;
     std::os::unix::fs::symlink("fixture/input", directory.join("input-alias")).unwrap();
@@ -272,7 +290,12 @@ fn internal_relative_file_and_directory_symlinks_reuse_and_verify() {
     store(home, &manifest, "framework".into(), &artifact).unwrap();
     verify_artifact(home, &artifact).unwrap();
     assert!(read(home, &manifest, "framework").unwrap().is_some());
-    assert_eq!(fs::read_dir(home.join("objects")).unwrap().count(), 2);
+    assert_eq!(
+        fs::read_dir(storage::namespace::global(home).join("objects"))
+            .unwrap()
+            .count(),
+        2
+    );
     let objects: BTreeMap<String, String> = storage::read(&directory.join("objects.json")).unwrap();
     assert_eq!(objects.len(), 2);
     assert!(objects.values().all(|id| valid_object(id)));
@@ -291,7 +314,7 @@ fn internal_relative_file_and_directory_symlinks_reuse_and_verify() {
 #[test]
 fn retargeted_internal_symlink_invalidates_both_cache_and_reference() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "framework-artifact");
     let directory = &artifact.programs[0].working_directory;
     let link = directory.join("input-alias");
@@ -311,7 +334,7 @@ fn retargeted_internal_symlink_invalidates_both_cache_and_reference() {
 #[test]
 fn relative_symlinks_cannot_escape_or_dangle() {
     let temporary = tempfile::tempdir().unwrap();
-    let home = temporary.path();
+    let home = &crate::test_support::namespace(temporary.path());
     let artifact = artifact(home, "framework-artifact");
     let directory = &artifact.programs[0].working_directory;
     fs::write(home.join("outside"), "outside prepared artifact").unwrap();
