@@ -11,7 +11,7 @@ use super::{
     execute::{self, Batch},
     metrics::{Metric, Sample},
     options::BenchOptions,
-    registry::{BenchmarkSelection, BenchmarkTarget},
+    registry::{BenchmarkSelection, BenchmarkTarget, within_cases},
     storage::{self, Artifact, Program, Run},
 };
 #[cfg(test)]

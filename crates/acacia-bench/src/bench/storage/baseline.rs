@@ -107,7 +107,7 @@ pub(in crate::bench) fn missing_reason(run: &Run, sample: &Sample) -> String {
     let reason = run.absent.iter().find_map(|(key, reason)| {
         let (case, metric) = key.rsplit_once(':')?;
         (metric == sample.metric.as_str()
-            && (case == sample.id || sample.id.starts_with(&format!("{case}."))))
+            && super::super::registry::within_cases(&sample.id, &[case]))
         .then_some(reason.as_str())
     });
     let detail = reason.map_or(String::new(), |reason| format!(": {reason}"));

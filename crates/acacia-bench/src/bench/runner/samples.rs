@@ -99,12 +99,6 @@ pub(super) fn unqualified(target: &BenchmarkTarget, cases: &[&str], reason: &str
     }
 }
 
-pub(super) fn within_cases(id: &str, cases: &[&str]) -> bool {
-    cases
-        .iter()
-        .any(|case| id == *case || id.starts_with(&format!("{case}.")))
-}
-
 pub(super) fn validate(
     target: &BenchmarkTarget,
     cases: &[&str],

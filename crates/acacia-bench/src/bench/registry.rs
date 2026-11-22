@@ -233,3 +233,9 @@ mod tests;
 
 #[cfg(test)]
 pub(super) use acacia_bench::registry::MetricBounds;
+
+pub(super) fn within_cases(id: &str, cases: &[&str]) -> bool {
+    cases
+        .iter()
+        .any(|case| id == *case || id.starts_with(&format!("{case}.")))
+}
