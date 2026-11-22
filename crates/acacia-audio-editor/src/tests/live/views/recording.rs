@@ -329,6 +329,26 @@ fn the_verdict_says_exact_only_of_what_was_proven() {
 }
 
 #[test]
+fn saved_looks_preserve_the_recorded_float_values() {
+    let project = tempfile::tempdir().unwrap();
+    let recorded = LooksFile {
+        looks: vec![ProfileLook {
+            seconds: 1.9954998,
+            render_avg_percent: 155.1109,
+            render_max_percent: 413.4025,
+            master_peak: 0.17677669,
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let path = file::write_looks(project.path(), &recorded).unwrap();
+    let file::Recording::Looks(reopened) = file::read(&path).unwrap() else {
+        panic!("saved looks reopened as commands");
+    };
+    assert_eq!(reopened, recorded);
+}
+
+#[test]
 fn looks_at_a_game_are_never_called_exact() {
     let project = tempfile::tempdir().unwrap();
     let mut game = Game::start();
