@@ -64,9 +64,15 @@ formal-reachability-terrain-hot-paths:
 formal-reachability-tilemap-collision-regeneration:
     cargo check -p acacia-tilemap --bench collision_regeneration --no-default-features --features physics-2d --locked
 
-# compile the reviewed benchmark and example workload configurations
+# compile the reviewed render pass cost benchmark configuration
 [private, group("quality")]
-[metadata("id=formal.reachability.benchmark-workloads", "timeout=1800", "host=per-host")]
+[metadata("id=formal.reachability.render-pass-costs", "timeout=740", "host=per-host")]
+formal-reachability-render-pass-costs:
+    cargo check --locked -p acacia-shader-aot --bench render_pass_costs --features gpu-timings
+
+# compile the reviewed benchmark and example workload configurations on Linux
+[private, group("quality")]
+[metadata("id=formal.reachability.benchmark-workloads", "timeout=1800", "host=linux-x86_64")]
 formal-reachability-benchmark-workloads:
     cargo check --locked --benches --examples --all-features -p acacia-animation3d -p acacia-audio-device -p acacia-audio-editor -p acacia-audio-event -p acacia-audio-mixer -p acacia-editor-app -p acacia-editor-host -p acacia-editor-play -p acacia-play-child -p acacia-project -p acacia-script-cs -p acacia-scripting-ffi -p acacia-shader-aot -p acacia-test-runner -p acacia-video -p acacia-zone
 
