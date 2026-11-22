@@ -490,8 +490,8 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     let (mut app, canvas) = action_app();
 
     // `None` for a frame whose `Update` found no mounted canvas to read.
-    let reads: Arc<Mutex<Vec<Option<Vec<(UiEventId, UiEventPhase)>>>>> =
-        Arc::new(Mutex::new(Vec::new()));
+    type FrameActions = Option<Vec<(UiEventId, UiEventPhase)>>;
+    let reads = Arc::new(Mutex::new(Vec::<FrameActions>::new()));
     let cursor = Arc::new(Mutex::new(0u64));
     let sink = Arc::clone(&reads);
     let cursor_sink = Arc::clone(&cursor);
@@ -527,7 +527,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     app.run_frame(FrameExecution::UpdateOnly);
 
     let reads = reads.lock().unwrap();
-    let kinds = |frame: &Option<Vec<(UiEventId, UiEventPhase)>>| {
+    let kinds = |frame: &FrameActions| {
         frame
             .as_ref()
             .expect("the canvas should be mounted")

@@ -135,7 +135,6 @@ fn silent_tls_peer_times_out_without_connected_publication() {
     let address = server.local_addr().expect("server address");
     let (runtime, _endpoint, connection) = raw_tls_connection(address, &development.client_trust());
 
-    let timer = std::time::Instant::now();
     runtime.block_on(async {
         tokio::time::timeout(Duration::from_secs(10), connection.closed())
             .await
