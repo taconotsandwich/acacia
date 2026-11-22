@@ -53,6 +53,7 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, optio
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = "=1.1.0"
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]

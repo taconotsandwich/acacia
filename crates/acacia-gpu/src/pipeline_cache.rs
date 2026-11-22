@@ -20,7 +20,10 @@ use crate::{DepthStencilState, MultisampleState, PrimitiveState};
 use acacia_ecs::Resource;
 use std::cell::Cell;
 use std::sync::{Arc, Mutex, Weak};
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
 pub struct VertexState<'a> {
     pub shader: ShaderModuleHandle,
