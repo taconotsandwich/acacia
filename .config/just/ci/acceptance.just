@@ -1,5 +1,6 @@
 # --recreate additionally replaces idle cluster nodes to check persistent storage.
 # Exercise real verifier dependencies, caching, queueing and failures on both backends.
+[group("validation")]
 verify *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

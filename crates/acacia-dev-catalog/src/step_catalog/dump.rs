@@ -220,11 +220,13 @@ fn render(expression: &Value, values: &BTreeMap<String, String>) -> String {
 }
 
 impl Recipe {
-    /// Rejects what the step runner does not run: private, shebang and
+    /// Rejects what the step runner does not run: public, shebang and
     /// parameterized recipes.
     pub(super) fn check_plain(&self, what: &str) -> Result<(), String> {
-        if self.private {
-            return Err(format!("{what}: steps, rows and groups recipes are public"));
+        if !self.private {
+            return Err(format!(
+                "{what}: steps, rows and groups recipes are private"
+            ));
         }
         if self.shebang {
             return Err(format!("{what}: shebang recipes are not supported"));
@@ -258,6 +260,9 @@ pub(super) fn attributes(name: &str, recipe: &Recipe) -> Result<Attributes, Stri
         metadata: BTreeMap::new(),
     };
     for attribute in &recipe.attributes {
+        if attribute.as_str() == Some("private") {
+            continue;
+        }
         let unsupported = || format!("{what}: unsupported attribute {attribute}");
         let Some((key, value)) = attribute
             .as_object()

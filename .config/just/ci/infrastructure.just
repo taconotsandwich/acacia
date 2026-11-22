@@ -9,6 +9,7 @@
 # Docker without user-namespace mapping, such as rootful docker or Docker Desktop's
 # WSL integration, leaves the results workers write owned by root and readable
 # only by root, so the CI runs as root there.
+[group("infrastructure")]
 up *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -144,6 +145,7 @@ _service suffix image mount +args:
     engine container inspect "$name"
 
 # Publish the worker and a standalone bundle-only KDE image by digest.
+[group("infrastructure")]
 image local-image:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -241,6 +243,7 @@ _prune-images:
     fi
 
 # Print shared-cache settings for containers/fedora/run.
+[group("infrastructure")]
 cache-env:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -249,6 +252,7 @@ cache-env:
         "$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")" "$CI_CACHE_TTL"
 
 # Remove idle cluster nodes after retaining results. Registry/cache data survives.
+[group("infrastructure")]
 down:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

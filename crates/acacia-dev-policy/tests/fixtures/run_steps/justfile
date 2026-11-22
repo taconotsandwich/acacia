@@ -6,10 +6,12 @@
 # just written, and the first exec of a new file can take seconds on a loaded
 # macOS host.
 
+[private]
 mod nested "nested/steps.just"
 mod probe
 
 # Passes and keeps its token
+[private]
 [group("all")]
 [group("basic")]
 [metadata("id=basic.pass", "timeout=30", "host=any")]
@@ -17,6 +19,7 @@ pass:
     @printf '%s\n' "$ACACIA_VERIFY_PROCESS_TOKEN" > "$RUN_STEPS_STATE/token"
 
 # Fails with exit 3
+[private]
 [group("basic")]
 [metadata("id=basic.fail", "timeout=30", "host=any")]
 fail:
@@ -24,6 +27,7 @@ fail:
     @exit 3
 
 # Needs a display this host lacks
+[private]
 [group("all")]
 [group("gap")]
 [metadata("id=gap.missing", "timeout=30", "host=any")]
@@ -32,6 +36,7 @@ missing:
     @exit 77
 
 # May go without its display
+[private]
 [group("gap-optional")]
 [metadata("id=gap.optional", "timeout=30", "host=any", "optional=true")]
 optional:
@@ -39,6 +44,7 @@ optional:
     @exit 77
 
 # Outlives its timeout
+[private]
 [group("slow")]
 [metadata("id=slow.sleep", "timeout=2", "host=any")]
 [script("sh")]
@@ -49,6 +55,7 @@ sleep:
     wait
 
 # Runs no libtest test
+[private]
 [group("empty")]
 [metadata("id=empty.libtest-none", "timeout=30", "host=any", "kind=libtest")]
 libtest-none:
@@ -56,6 +63,7 @@ libtest-none:
     @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s"
 
 # Runs libtest tests in its second binary
+[private]
 [group("empty")]
 [metadata("id=empty.libtest-some", "timeout=30", "host=any", "kind=libtest")]
 libtest-some:
@@ -63,24 +71,28 @@ libtest-some:
     @echo "test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s"
 
 # Runs no nextest test
+[private]
 [group("empty")]
 [metadata("id=empty.nextest-none", "timeout=30", "host=any", "kind=nextest")]
 nextest-none:
     @echo "     Summary [   0.002s] 0 tests run: 0 passed, 723 skipped"
 
 # Runs a nextest test, in color
+[private]
 [group("empty")]
 [metadata("id=empty.nextest-some", "timeout=30", "host=any", "kind=nextest")]
 nextest-some:
     @printf '\033[32;1m     Summary\033[0m [   0.022s] \033[1m1\033[0m test run: \033[1m1\033[0m \033[32;1mpassed\033[0m, \033[1m722\033[0m skipped\n'
 
 # Matches no dotnet test
+[private]
 [group("empty")]
 [metadata("id=empty.dotnet-none", "timeout=30", "host=any", "kind=dotnet")]
 dotnet-none:
     @echo "No test matches the given testcase filter FullyQualifiedName~Missing in Tests.dll"
 
 # Runs dotnet tests with the detailed logger
+[private]
 [group("empty")]
 [metadata("id=empty.dotnet-total", "timeout=30", "host=any", "kind=dotnet")]
 dotnet-total:
@@ -88,12 +100,14 @@ dotnet-total:
     @echo "     Passed: 3"
 
 # Runs a dotnet test with the minimal logger
+[private]
 [group("empty")]
 [metadata("id=empty.dotnet-some", "timeout=30", "host=any", "kind=dotnet")]
 dotnet-some:
     @echo "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 81 ms - Tests.dll (net10.0)"
 
 # Skips a dotnet test with the detailed logger, which still exits 0
+[private]
 [group("empty")]
 [metadata("id=empty.dotnet-skipped", "timeout=30", "host=any", "kind=dotnet")]
 dotnet-skipped:
@@ -106,152 +120,181 @@ dotnet-skipped:
     @echo "     Passed: 2"
 
 # Skips a dotnet test with the minimal logger
+[private]
 [group("empty")]
 [metadata("id=empty.dotnet-skipped-minimal", "timeout=30", "host=any", "kind=dotnet")]
 dotnet-skipped-minimal:
     @echo "Passed!  - Failed:     0, Passed:     1, Skipped:     1, Total:     2, Duration: 81 ms - Tests.dll (net10.0)"
 
 # Fails before the next step
+[private]
 [group("keep")]
 [metadata("id=keep.first", "timeout=30", "host=any")]
 keep-first:
     @exit 1
 
 # Runs after the failure
+[private]
 [group("keep")]
 [metadata("id=keep.second", "timeout=30", "host=any")]
 keep-second:
     @touch "$RUN_STEPS_STATE/second"
 
 # Fails its consumer
+[private]
 [metadata("id=blocked.producer", "timeout=30", "host=any")]
 blocked-producer:
     @exit 4
 
 # Needs the failing producer
+[private]
 [group("blocked")]
 [metadata("id=blocked.consumer", "timeout=30", "host=any")]
 blocked-consumer: blocked-producer
     @touch "$RUN_STEPS_STATE/consumer"
 
 # Runs on Linux only
+[private]
 [group("gates")]
 [metadata("id=gates.linux", "timeout=30", "host=linux")]
 gates-linux:
 
 # Runs on macOS only
+[private]
 [group("gates")]
 [metadata("id=gates.macos", "timeout=30", "host=macos")]
 gates-macos:
 
 # Runs anywhere, with a result that depends on the host
+[private]
 [group("gates")]
 [metadata("id=gates.per-host", "timeout=30", "host=per-host")]
 gates-per-host:
 
 # Runs on the web platform, which the dev hosts provide
+[private]
 [group("gates")]
 [metadata("id=gates.web", "timeout=30", "host=web")]
 gates-web:
 
 # Runs on the no-std platform, which macOS and Linux provide
+[private]
 [group("gates")]
 [metadata("id=gates.no-std", "timeout=30", "host=no-std")]
 gates-no-std:
 
 # Runs with the container engine steps, which Linux x86_64 provides
+[private]
 [group("gates")]
 [metadata("id=gates.net", "timeout=30", "host=net")]
 gates-net:
 
 # Finds its widget
+[private]
 [group("gates")]
 [metadata("id=gates.ready", "timeout=30", "host=any", "probe=ready")]
 gates-ready:
 
 # Lacks its widget
+[private]
 [group("gates")]
 [metadata("id=gates.missing", "timeout=30", "host=any", "probe=ready,missing")]
 gates-missing:
     @touch "$RUN_STEPS_STATE/missing"
 
 # Has a broken widget driver
+[private]
 [group("gates")]
 [metadata("id=gates.broken", "timeout=30", "host=any", "probe=broken")]
 gates-broken:
 
 # Needs both host steps, so one of them is always left out
+[private]
 [group("gates")]
 [metadata("id=gates.both", "timeout=30", "host=any")]
 gates-both: gates-linux gates-macos
 
 # Shares a probe with the step after it
+[private]
 [group("probes")]
 [metadata("id=probes.first", "timeout=30", "host=any", "probe=counted")]
 probes-first:
 
 # Reuses the probe's result
+[private]
 [group("probes")]
 [metadata("id=probes.second", "timeout=30", "host=any", "probe=counted")]
 probes-second:
 
 # Shares an unavailable probe with the step after it
+[private]
 [group("probes")]
 [metadata("id=probes.absent-first", "timeout=30", "host=any", "probe=absent")]
 probes-absent-first:
 
 # Reuses the unavailable result
+[private]
 [group("probes")]
 [metadata("id=probes.absent-second", "timeout=30", "host=any", "probe=absent")]
 probes-absent-second:
 
 # Steps read from rows.jsonl
+[private]
 [group("rows")]
 [metadata("rows=fixture")]
 rows:
     @cat rows.jsonl
 
 # Build groups read from groups.jsonl, whose folder lies in the state folder
+[private]
 [metadata("groups=fixture")]
 build-groups:
     @sed "s|STATE|$RUN_STEPS_STATE|" groups.jsonl
 
 # Builds group A first
+[private]
 [group("groups")]
 [metadata("id=groups.a-first", "timeout=30", "host=any")]
 groups-a-first:
 
 # Builds no group
+[private]
 [group("groups")]
 [metadata("id=groups.alone", "timeout=30", "host=any")]
 groups-alone:
 
 # Builds group B
+[private]
 [group("groups")]
 [metadata("id=groups.b-first", "timeout=30", "host=any")]
 groups-b-first:
 
 # Builds group A again
+[private]
 [group("groups")]
 [metadata("id=groups.a-second", "timeout=30", "host=any")]
 groups-a-second:
 
 # Needs what group B's other step does not
+[private]
 [group("groups")]
 [metadata("id=groups.b-second", "timeout=30", "host=any")]
 groups-b-second: groups-made
 
 # Makes what the second step of group B needs
+[private]
 [metadata("id=groups.made", "timeout=30", "host=any")]
 groups-made:
 
 # Builds group F's first test executable while holding the lane
+[private]
 [group("free")]
 [metadata("id=free.first", "timeout=30", "host=any", "resource=lane")]
 free-first:
     @sh build.sh first
 
 # Builds group F's second test executable, and fails
+[private]
 [group("free")]
 [metadata("id=free.second", "timeout=30", "host=any", "resource=lane")]
 free-second:
@@ -259,29 +302,34 @@ free-second:
     @exit 1
 
 # Takes the lane once group F's executables are gone
+[private]
 [group("free")]
 [metadata("id=free.lane", "timeout=30", "host=any", "resource=lane")]
 free-lane:
     @echo lane >> "$RUN_STEPS_STATE/order"
 
 # Builds group G's test executable, which a step left behind made stale
+[private]
 [group("free")]
 [metadata("id=free.stale", "timeout=30", "host=any")]
 free-stale:
     @sh build.sh stale
 
 # Builds group H, whose list waits until the runner is stopped
+[private]
 [group("free-hang")]
 [metadata("id=free.hang", "timeout=30", "host=any")]
 free-hang:
     @sh build.sh hang
 
 # Is in group G, but never starts its script
+[private]
 [group("free")]
 [metadata("id=free.absent", "timeout=30", "host=any", "probe=absent")]
 free-absent:
 
 # Waits until the runner is stopped
+[private]
 [group("signal")]
 [metadata("id=signal.wait", "timeout=0", "host=any")]
 signal-wait:
@@ -292,6 +340,7 @@ signal-wait:
     wait
 
 # Waits beside it until the runner is stopped
+[private]
 [group("signal")]
 [metadata("id=signal.beside", "timeout=60", "host=any")]
 signal-beside:
@@ -302,6 +351,7 @@ signal-beside:
     wait
 
 # Holds the lane until the step beside it has started
+[private]
 [group("jobs")]
 [metadata("id=jobs.lane-first", "timeout=30", "host=any", "resource=lane")]
 lane-first:
@@ -316,12 +366,14 @@ lane-first:
     touch "$RUN_STEPS_STATE/lane-first.done"
 
 # Takes the lane once the first holder is done
+[private]
 [group("jobs")]
 [metadata("id=jobs.lane-second", "timeout=30", "host=any", "resource=lane")]
 lane-second:
     @[ -e "$RUN_STEPS_STATE/lane-first.done" ] || { echo "ran beside lane-first"; exit 1; }
 
 # Runs beside the lane holder
+[private]
 [group("jobs")]
 [metadata("id=jobs.beside", "timeout=30", "host=any")]
 beside:
@@ -335,6 +387,7 @@ beside:
     done
 
 # Outlives its timeout beside a child that outlives TERM
+[private]
 [group("stubborn")]
 [metadata("id=stubborn.timeout", "timeout=5", "host=any")]
 [script("sh")]
@@ -343,6 +396,7 @@ stubborn-timeout:
     wait
 
 # Waits beside a child that outlives TERM until the runner is stopped
+[private]
 [group("stubborn")]
 [metadata("id=stubborn.wait", "timeout=60", "host=any")]
 stubborn-wait:
@@ -352,6 +406,7 @@ stubborn-wait:
 
 # Stands for a build that holds cargo's lock for 14s after another step
 # starts waiting for it
+[private]
 [group("lock")]
 [metadata("id=lock.holder", "timeout=60", "host=any")]
 lock-holder:
@@ -361,6 +416,7 @@ lock-holder:
     touch "$RUN_STEPS_STATE/released"
 
 # Waits for cargo's lock longer than its timeout
+[private]
 [group("lock")]
 [metadata("id=lock.waiter", "timeout=10", "host=any")]
 lock-waiter:
@@ -372,6 +428,7 @@ lock-waiter:
     echo "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 14.02s"
 
 # Waits for cargo's lock, then works longer than its timeout
+[private]
 [group("lock")]
 [metadata("id=lock.worker", "timeout=10", "host=any")]
 lock-worker:
@@ -383,35 +440,41 @@ lock-worker:
     sleep 60
 
 # Fails after its probe waited for cargo's lock longer than its timeout
+[private]
 [group("lock")]
 [metadata("id=lock.probed", "timeout=10", "host=any", "probe=cargo")]
 lock-probed:
     @exit 3
 
 # Fails on the fake GPU adapter
+[private]
 [group("adapter")]
 [metadata("id=adapter.fail", "timeout=30", "host=any", "probe=adapter")]
 adapter-fail:
     @exit 3
 
 # Runs no test on the fake GPU adapter
+[private]
 [group("adapter")]
 [metadata("id=adapter.empty", "timeout=30", "host=any", "probe=adapter", "kind=libtest")]
 adapter-empty:
     @echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s"
 
 # Outlives its timeout on the fake GPU adapter
+[private]
 [group("adapter")]
 [metadata("id=adapter.slow", "timeout=1", "host=any", "probe=adapter")]
 adapter-slow:
     @sleep 30
 
 # Passes on the fake GPU adapter
+[private]
 [group("adapter")]
 [metadata("id=adapter.pass", "timeout=30", "host=any", "probe=adapter")]
 adapter-pass:
 
 # Waits without a deadline
+[private]
 [group("unlimited")]
 [metadata("id=unlimited.finish", "timeout=0", "host=any", "probe=ready")]
 unlimited-finish:

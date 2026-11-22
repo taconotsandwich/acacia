@@ -1,4 +1,5 @@
 # CI backend measurements use the shared benchmark registry and result store.
+[group("validation")]
 benchmark run *args:
     #!/usr/bin/env bash
     export ACACIA_BENCH_CI_SOURCE=$1

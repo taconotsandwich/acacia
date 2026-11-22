@@ -1,4 +1,5 @@
 # Build in a normal worker, then submit its retained bundle to the UI tier.
+[group("runs")]
 ui *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

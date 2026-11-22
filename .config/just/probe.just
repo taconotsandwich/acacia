@@ -9,77 +9,96 @@
 set working-directory := "../.."
 
 # Ready when the hardware GPU adapter opens.
+[group("gpu")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-adapter-hardware:
     @cargo run -p acacia-dev-probe -- gpu-adapter
 
 # Ready when the software GPU adapter opens.
+[group("gpu")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 gpu-adapter-software:
     @cargo run -p acacia-dev-probe -- gpu-adapter
 
 # Ready when a GPU adapter of either class opens, hardware first.
+[group("gpu")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 gpu-adapter-any:
     @cargo run -p acacia-dev-probe -- gpu-adapter
 
+# Ready when a GPU adapter supports bindless textures.
+[group("gpu")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 gpu-bindless-textures:
     @cargo run -p acacia-dev-probe -- gpu-bindless-textures
 
 # Ready when the Vulkan AV1 decoder accepts the hardware GPU adapter.
+[group("gpu")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 vulkan-av1-decoder:
     @cargo run -p acacia-dev-probe -- vulkan-av1-decoder
 
 # Ready when VideoToolbox reports a hardware AV1 decoder.
+[group("gpu")]
 apple-hardware-av1-decoder:
     @cargo run -p acacia-dev-probe -- apple-hardware-av1-decoder
 
 # Ready when the default audio output device opens.
+[group("capabilities")]
 audio-output-device:
     @cargo run -p acacia-dev-probe -- audio-output-device
 
 # Ready when Linux network isolation works on this host.
+[group("capabilities")]
 linux-network-isolation:
     @cargo run -p acacia-dev-probe -- linux-network-isolation
 
 # Ready on a host the packed player supports.
+[group("capabilities")]
 packed-player-host:
     @cargo run -p acacia-dev-probe -- packed-player-host
 
 # Ready when ACACIA_ACCEPTANCE_IOS_DEVICE_ID names a device.
+[group("capabilities")]
 ios-device:
     @cargo run -p acacia-dev-probe -- ios-device
 
 # Ready when ACACIA_ACCEPTANCE_WINDOWS_DEVICE_ID names a device.
+[group("capabilities")]
 windows-device:
     @cargo run -p acacia-dev-probe -- windows-device
 
 # Ready inside a KDE Plasma session on Linux.
+[group("capabilities")]
 linux-kde-gui:
     @cargo run -p acacia-dev-probe -- linux-kde-gui
 
 # Ready inside a macOS GUI session.
+[group("capabilities")]
 macos-gui:
     @cargo run -p acacia-dev-probe -- macos-gui
 
 # Ready when ACACIA_CHROME_FOR_TESTING_PATH names the pinned Chrome for Testing.
+[group("capabilities")]
 chrome-for-testing:
     @cargo run -p acacia-dev-probe -- chrome-for-testing
 
 # Ready when qemu-system-aarch64 is on PATH.
+[group("capabilities")]
 qemu:
     @cargo run -p acacia-dev-probe -- qemu
 
 # Ready when a Docker or Podman engine answers `info`.
+[group("capabilities")]
 oci-engine:
     @cargo run -p acacia-dev-probe -- oci-engine
 
 # Ready when kind is on PATH.
+[group("capabilities")]
 kind:
     @cargo run -p acacia-dev-probe -- kind
 
 # Ready when kubectl is on PATH.
+[group("capabilities")]
 kubectl:
     @cargo run -p acacia-dev-probe -- kubectl

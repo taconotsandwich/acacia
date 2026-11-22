@@ -27,7 +27,7 @@ fn recipe(attributes: Value, body: &[&str]) -> Value {
         "dependencies": [],
         "parameters": [],
         "priors": 0,
-        "private": false,
+        "private": true,
         "shebang": false,
     })
 }
@@ -93,7 +93,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
         "dependencies": [{ "arguments": [], "recipe": "producer", "star": null }],
         "parameters": [],
         "priors": 1,
-        "private": false,
+        "private": true,
         "shebang": false,
     });
     let steps = load_recipes(json!({
@@ -197,8 +197,8 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
     };
     for (recipes, expected) in [
         (
-            json!({ "a": with(step.clone(), "private", json!(true)) }),
-            "steps, rows and groups recipes are public",
+            json!({ "a": with(step.clone(), "private", json!(false)) }),
+            "steps, rows and groups recipes are private",
         ),
         (
             json!({ "a": with(step.clone(), "shebang", json!(true)) }),

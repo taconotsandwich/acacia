@@ -21,7 +21,7 @@
 # removes the test executables of each build group, and each build folder,
 # once all its steps have ended, see run-steps-exec.
 #
-# A step is a public recipe with
+# A step is a marked recipe with
 # [metadata("id=<id>", "timeout=<seconds>", "host=<gate>[,<gate>]")]. A timeout
 # of 0 waits without a deadline; INT and TERM still stop the step. Its host
 # gates say where it runs, and every one must hold: any, per-host (both hold
@@ -42,12 +42,12 @@
 #   resource=<name>[,<name>]  steps that share a resource never run at once
 # A step depends only on steps, all listed before `&&`. They are its producers:
 # they run first, at most once, and the step runs only when they passed. A
-# public recipe with [metadata("rows=<family>")] prints more steps as JSON
+# marked recipe with [metadata("rows=<family>")] prints more steps as JSON
 # lines, each run in the justfile's folder:
 #   {"id", "name", "command": [...], "timeout", "tiers": [...], "env": {},
 #    "unset": [], "host": [], "probe": [], "resource": [], "kind", "optional",
 #    "after": [ids]}
-# A public recipe with [metadata("groups=<source>")] and no tier prints the
+# A marked recipe with [metadata("groups=<source>")] and no tier prints the
 # build groups of steps as JSON lines:
 #   {"id", "group", "list": [...] or null, "folders": ["<absolute path>", ...]}
 # Steps of one build group build the same test executables; `list`, run in
@@ -204,13 +204,12 @@ def generators($dump; $summary):
 
 def catalog($dump; $summary; $rows):
   [$summary | splits("\\s+") | select(. != "")] as $order
-  | ($order | map({key: ., value: true}) | from_entries) as $public
   | [$dump | all_recipes | select(marked("id") or marked("rows") or marked("groups"))] as $marked
   | ([$marked[] | select(marked("id"))
       | {key: .namepath, value: (metadata | map(select(startswith("id=")) | .[3:]) | first)}]
      | from_entries) as $steps
-  | [($marked[] | select($public[.namepath] | not)
-      | {errors: ["recipe `\(.namepath)` is private; steps, rows and groups recipes must be public"]}),
+  | [($marked[] | select(.namepath as $name | $order | index($name) | not)
+      | {errors: ["recipe `\(.namepath)` was not found in source order"]}),
      ($order[] as $namepath | $dump | recipe_at($namepath) | select(. != null)
       | if marked("id") then recipe_step($steps) elif marked("rows") then family_steps($rows)
         elif marked("groups") then members($rows) else empty end)
@@ -541,10 +540,30 @@ if [ "$mode" = check ] && { [ "$host_os" = Darwin ] || [ "$host_os" = Linux ]; }
     export CARGO_MAKEFLAGS="-j --jobserver-auth=fifo:$tmp/jobserver"
 fi
 
-# The catalog: the justfile's steps in --summary order, with each rows
+# Read recipe names in source order, expanding imports in place. The dump
+# supplies the module paths and remains the authority on which names are recipes.
+source_order() {
+    local file=$1 prefix=$2 kind value
+    while IFS=$'\t' read -r kind value; do
+        case "$kind" in
+        import)
+            case "$value" in /*) ;; *) value="$(dirname "$file")/$value" ;; esac
+            source_order "$value" "$prefix" ;;
+        recipe) printf '%s%s\n' "$prefix" "$value" ;;
+        esac
+    done < <(awk '
+        /^import "/ { line=$0; sub(/^import "/, "", line); sub(/".*/, "", line); print "import\t" line; next }
+        /^[A-Za-z_][A-Za-z0-9_-]*([[:space:]][^:]*)?:/ && !/:=/ {
+            name=$0; sub(/[[:space:]:].*/, "", name); print "recipe\t" name
+        }' "$file")
+}
+
+# The catalog: all recipes in source order, private recipes included, with each rows
 # recipe's steps in its place and each groups recipe's build groups on them.
 just --justfile "$justfile" --dump --dump-format json >"$tmp/dump.json" || die "cannot read $justfile"
-just --justfile "$justfile" --summary --unsorted >"$tmp/summary.txt" || die "cannot list the recipes of $justfile"
+while IFS=$'\t' read -r file prefix; do
+    source_order "$file" "${prefix:+${prefix}::}"
+done < <(jq --binary -r 'def modules: ., (.modules[]? | modules); modules | [.source, .module_path] | @tsv' "$tmp/dump.json") >"$tmp/summary.txt"
 generators=$(jq --binary -r --rawfile summary "$tmp/summary.txt" "$jq_defs"' . as $dump | generators($dump; $summary)' \
     "$tmp/dump.json") || die "cannot read the rows and groups recipes of $justfile"
 : >"$tmp/rows.jsonl"

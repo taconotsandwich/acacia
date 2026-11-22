@@ -7,6 +7,7 @@
 # none is given. The workers share one snapshot, and a step in several tiers runs only in
 # the first one given. Prints each run's spec.
 # Capture an immutable source snapshot and enqueue one verification workload per tier.
+[group("runs")]
 submit *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

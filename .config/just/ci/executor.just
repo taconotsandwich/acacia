@@ -1,4 +1,5 @@
 # Reconnect to a recorded run; finished runs are never executed again.
+[group("runs")]
 resume run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -186,6 +187,7 @@ _reconcile run:
     elif [[ $(jq -r .outcome <<<"$state") == queued || -f $CI_RUN/launch.json && ! -f $CI_RUN/submitted.json ]]; then ci _launch "$1"; fi
 
 # Wait until all submitted runs have retained their evidence and been cleaned.
+[group("runs")]
 drain:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

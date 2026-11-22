@@ -1,148 +1,173 @@
 # import CLI default-feature all-target check
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.import-cli-default-check", "timeout=600", "host=per-host")]
 isolation-import-cli-default-check:
     cargo check --all-targets -p acacia-import-cli
 
 # import CLI default-feature unsupported-format negative test
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=per-host", "kind=libtest")]
 isolation-import-cli-default-negative-test:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension -- --exact
 
 # import default-feature all-target check
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.import-default-check", "timeout=600", "host=per-host")]
 isolation-import-default-check:
     cargo check --all-targets -p acacia-import
 
 # editor default-feature all-target check
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-default-check", "timeout=600", "host=dev-only-host")]
 isolation-editor-default-check:
     cargo check --all-targets -p acacia-editor
 
 # editor shell default-feature all-target check
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-only-host")]
 isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-app
 
 # node scripting-off tests
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.node-featureless-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-featureless-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std
 
 # node Rust-scripting-only tests (scripting without managed scripting; 3D for the scripted node fixtures)
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.node-scripting-only-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-scripting-only-tests:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std,scripting,dimension-3d
 
 # node spawn tests without the 3D package
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn::
 
 # node-file users checked in one build with acacia-node's default features
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.node-file-users-unified-check", "timeout=900", "host=per-host")]
 isolation-node-file-users-unified-check:
     cargo check --all-targets -p acacia-node -p acacia-net -p acacia-script-rs
 
 # vfx no-default-features build
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.vfx-featureless-build", "timeout=300", "host=any")]
 isolation-vfx-featureless-build:
     cargo build -p acacia-vfx --no-default-features
 
 # post no-default-features build
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.post-featureless-build", "timeout=300", "host=any")]
 isolation-post-featureless-build:
     cargo build -p acacia-post --no-default-features
 
 # terrain no-default-features build
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.terrain-featureless-build", "timeout=300", "host=per-host")]
 isolation-terrain-featureless-build:
     cargo build -p acacia-terrain --no-default-features
 
 # terrain runtime-only build
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.terrain-runtime-build", "timeout=300", "host=per-host")]
 isolation-terrain-runtime-build:
     cargo build -p acacia-terrain --no-default-features --features terrain3d
 
 # cloth runtime-only build
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.cloth-runtime-build", "timeout=300", "host=per-host")]
 isolation-cloth-runtime-build:
     cargo build -p acacia-cloth --no-default-features --features runtime
 
 # gltf no-default-features build
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.gltf-featureless-build", "timeout=300", "host=any")]
 isolation-gltf-featureless-build:
     cargo build -p acacia-gltf --no-default-features
 
 # fbx no-default-features build
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.fbx-featureless-build", "timeout=300", "host=any")]
 isolation-fbx-featureless-build:
     cargo build -p acacia-fbx --no-default-features
 
 # obj no-default-features build
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.obj-featureless-build", "timeout=300", "host=any")]
 isolation-obj-featureless-build:
     cargo build -p acacia-obj --no-default-features
 
 # runtime no-default-features build
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.runtime-featureless-build", "timeout=300", "host=per-host")]
 isolation-runtime-featureless-build:
     cargo build -p acacia-runtime --no-default-features
 
 # tween FFI test compile
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.tween-ffi-test-compile", "timeout=180", "host=per-host")]
 isolation-tween-ffi-test-compile:
     cargo test -p acacia-tween --no-default-features --features ffi,dimension-3d --test integration --no-run
 
 # scripting-ffi 2D-only physics build
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.scripting-ffi-2d-build", "timeout=300", "host=per-host")]
 isolation-scripting-ffi-2d-build:
     cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics2d
 
 # scripting-ffi 3D-only physics build
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.scripting-ffi-3d-build", "timeout=300", "host=per-host")]
 isolation-scripting-ffi-3d-build:
     cargo build -p acacia-scripting-ffi --no-default-features --features acacia-physics3d
 
 # editor-runtime 2D-only physics check
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-runtime-2d-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-2d-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics2d
 
 # editor-runtime 3D-only physics check
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-runtime-3d-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-3d-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-physics3d
 
 # editor-runtime render-only check
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-runtime-render-check", "timeout=300", "host=dev-only-host")]
 isolation-editor-runtime-render-check:
     cargo check -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
 # editor-runtime editor-only lint
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-runtime-editor-only-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-runtime-editor-only-lint:
@@ -150,60 +175,70 @@ isolation-editor-runtime-editor-only-lint:
 
 # editor and importer lint, tests included, in the editor-only build; the
 # editor runtime's tests need packages that build leaves out
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-only-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-only-lint:
     cargo clippy --no-deps -p acacia-editor -p acacia-import --all-targets --no-default-features --features acacia-editor/editor-package-acacia-editor -- -D warnings
 
 # editor-shell render-only check
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-shell-render-check", "timeout=900", "host=dev-only-host")]
 isolation-editor-shell-render-check:
     cargo check -p acacia-editor-app --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering
 
 # optional Tracy scope and timestamp clock tests
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.profiler-tracy-tests", "timeout=600", "host=any", "kind=libtest")]
 isolation-profiler-tracy-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-profiler --all-features --lib -j2
 
 # nonblocking GPU profiling ownership tests
+[private]
 [group("feature-isolation"), group("any")]
 [metadata("id=isolation.render-timestamp-tests", "timeout=900", "host=any", "kind=libtest")]
 isolation-render-timestamp-tests:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::tests::
 
 # runtime wasm32 featureless check
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-featureless-check", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-featureless-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32
 
 # runtime wasm32 render-neutral check
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-window-check", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-window-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-window
 
 # runtime wasm32 combined render check
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-render-check", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-render-check:
     cargo check -p acacia-runtime --no-default-features --target wasm32-unknown-unknown --target-dir target/acacia-dev/runtime-wasm32 --features acacia-rendering2d,acacia-rendering3d,acacia-window
 
 # engine no_std aarch64 check
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.engine-no-std-aarch64-check", "timeout=600", "host=no-std")]
 isolation-engine-no-std-aarch64-check:
     cargo check -p acacia -p acacia-script-rs -p acacia-scripting-core -p acacia-ffi-abi -p acacia-dylib -p acacia-boot -p acacia-boot-linkcheck --no-default-features --features acacia-script-rs/plugin,acacia-boot/bare --target aarch64-unknown-none -j4
 
 # engine no_std bare linkcheck
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.engine-no-std-bare-linkcheck", "timeout=900", "host=no-std", "kind=libtest")]
 isolation-engine-no-std-bare-linkcheck:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 -- bare_link::
 
 # engine no_std QEMU boot
+[private]
 [group("no-std")]
 [metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=no-std", "probe=qemu", "kind=libtest")]
 [env("ACACIA_REQUIRE_QEMU", "1")]
@@ -211,18 +246,21 @@ isolation-engine-no-std-qemu-boot:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 -- qemu_boot::
 
 # engine no_std desktop probe
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "host=no-std", "kind=libtest")]
 isolation-engine-no-std-desktop-probe:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features desktop --test integration -j4 -- desktop_probe::
 
 # runtime wasm32 web-entry artifact reset
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-web-reset", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-reset:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 web-entry build
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-web-build", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-build:
@@ -231,18 +269,21 @@ isolation-runtime-wasm-web-build:
     .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 web-entry export tripwire
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-web-tripwire", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-web-tripwire: isolation-runtime-wasm-web-build
     grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web artifact reset
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-scaffold-reset", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-reset:
     rm -f target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web build
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-scaffold-build", "timeout=600", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-build:
@@ -251,18 +292,21 @@ isolation-runtime-wasm-scaffold-build:
     .config/just/require-produced target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # runtime wasm32 scaffold web export tripwire
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.runtime-wasm-scaffold-tripwire", "timeout=30", "host=web", "resource=runtime-wasm")]
 isolation-runtime-wasm-scaffold-tripwire: isolation-runtime-wasm-scaffold-build
     grep -q -a acacia_runtime_run_web target/acacia-dev/runtime-wasm32/wasm32-unknown-unknown/web-release/acacia_runtime.wasm
 
 # no_std desktop host probe reset
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.nostd-host-desktop-reset", "timeout=30", "host=no-std", "resource=nostd-host")]
 isolation-nostd-host-desktop-reset:
     rm -rf target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host end-to-end build
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.nostd-host-desktop-build", "timeout=1800", "host=no-std", "resource=nostd-host")]
 isolation-nostd-host-desktop-build:
@@ -270,18 +314,21 @@ isolation-nostd-host-desktop-build:
     cargo run -p acacia-dev-check -- nostd-host-probe desktop --out target/acacia-dev/nostd-host/desktop
 
 # no_std desktop host receipt tripwire
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.nostd-host-desktop-tripwire", "timeout=30", "host=no-std", "resource=nostd-host")]
 isolation-nostd-host-desktop-tripwire: isolation-nostd-host-desktop-build
     grep -q '^status=ok$' target/acacia-dev/nostd-host/desktop/receipt.txt
 
 # no_std bare host probe reset
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.nostd-host-bare-reset", "timeout=30", "host=no-std", "resource=nostd-host")]
 isolation-nostd-host-bare-reset:
     rm -rf target/acacia-dev/nostd-host/bare
 
 # no_std bare host end-to-end build
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.nostd-host-bare-build", "timeout=1800", "host=no-std", "resource=nostd-host")]
 isolation-nostd-host-bare-build:
@@ -289,114 +336,133 @@ isolation-nostd-host-bare-build:
     cargo run -p acacia-dev-check -- nostd-host-probe bare --out target/acacia-dev/nostd-host/bare
 
 # no_std bare host staticlib symbol tripwire
+[private]
 [group("feature-isolation"), group("no-std")]
 [metadata("id=isolation.nostd-host-bare-tripwire", "timeout=30", "host=no-std", "resource=nostd-host")]
 isolation-nostd-host-bare-tripwire: isolation-nostd-host-bare-build
     grep -q -a acacia_host_init target/acacia-dev/nostd-host/bare/staged/libacacia_host.a
 
 # runtime render3d-without-animation link
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.runtime-render3d-build", "timeout=600", "host=per-host")]
 isolation-runtime-render3d-build:
     cargo build -p acacia-runtime --no-default-features --features acacia-rendering3d
 
 # runtime dedicated-server product feature check
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.runtime-server-product-check", "timeout=600", "host=per-host")]
 isolation-runtime-server-product-check:
     cargo check -p acacia-runtime --no-default-features --features acacia-core,internal-server-tilemap,internal-server-terrain3d,acacia-physics3d,internal-server-cloth,acacia-networking,internal-server-http,server
 
 # video no-default-features lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.video-featureless-lint", "timeout=600", "host=per-host")]
 isolation-video-featureless-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features -- -D warnings
 
 # video ui-only lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.video-ui-only-lint", "timeout=600", "host=per-host")]
 isolation-video-ui-only-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features --features ui -- -D warnings
 
 # video audio-only lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.video-audio-only-lint", "timeout=600", "host=per-host")]
 isolation-video-audio-only-lint:
     cargo clippy --no-deps -p acacia-video --all-targets --no-default-features --features audio -- -D warnings
 
 # audio default-feature lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-default-lint", "timeout=600", "host=per-host")]
 isolation-audio-default-lint:
     cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets -- -D warnings
 
 # audio 2D-only lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-2d-lint", "timeout=600", "host=per-host")]
 isolation-audio-2d-lint:
     cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-2d -- -D warnings
 
 # audio 3D-only lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-3d-lint", "timeout=600", "host=per-host")]
 isolation-audio-3d-lint:
     cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-3d -- -D warnings
 
 # audio FFI-only lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.audio-ffi-lint", "timeout=600", "host=per-host")]
 isolation-audio-ffi-lint:
     cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features ffi -- -D warnings
 
 # audio wasm32 lint with the webaudio host's features
+[private]
 [group("feature-isolation"), group("web")]
 [metadata("id=isolation.audio-wasm-lint", "timeout=600", "host=web")]
 isolation-audio-wasm-lint:
     cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-dsp -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --target wasm32-unknown-unknown -- -D warnings
 
 # editor host lint with the editor CLI's features
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-host-cli-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-cli-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor -- -D warnings
 
 # editor host lint with the features the editor UI's scripts and their tests give it
+[private]
 [group("feature-isolation"), group("dev-only-host")]
 [metadata("id=isolation.editor-host-ui-lint", "timeout=600", "host=dev-only-host")]
 isolation-editor-host-ui-lint:
     cargo clippy --no-deps -p acacia-editor-host --all-targets --no-default-features --features editor-package-acacia-editor,editor-package-acacia-ui,editor-package-acacia-timeline,editor-package-acacia-animation2d,editor-package-acacia-graph,editor-package-acacia-rendering,test-support -- -D warnings
 
 # scripting core default-feature lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.scripting-core-default-lint", "timeout=600", "host=per-host")]
 isolation-scripting-core-default-lint:
     cargo clippy --no-deps -p acacia-scripting-core --all-targets -- -D warnings
 
 # loader no-default-features lint
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.loader-no-default-lint", "timeout=600", "host=per-host")]
 isolation-loader-no-default-lint:
     cargo clippy --no-deps -p acacia-loader --no-default-features --all-targets -- -D warnings
 
 # runtime Android target lint
+[private]
 [group("feature-isolation"), group("android")]
 [metadata("id=isolation.runtime-android-lint", "timeout=600", "host=dev-only-host")]
 isolation-runtime-android-lint:
     .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window -- -D warnings -A clippy::missing_const_for_thread_local
 
 # runtime lint with the Rust-script and UI features
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host")]
 isolation-runtime-script-ui-lint:
     cargo clippy --no-deps -p acacia-runtime --all-targets --features scripting-rs,acacia-ui -- -D warnings
 
 # runtime lint with the project-tests feature
+[private]
 [group("feature-isolation"), group("host")]
 [metadata("id=isolation.runtime-project-tests-lint", "timeout=600", "host=per-host")]
 isolation-runtime-project-tests-lint:
     cargo clippy --no-deps -p acacia-runtime --all-targets --features project-tests -- -D warnings
 
 # audio backend integration targets compile independently of their isolated servers
+[private]
 [group("feature-isolation"), group("linux")]
 [metadata("id=isolation.audio-backend-tests-check", "timeout=1200", "host=linux")]
 isolation-audio-backend-tests-check:

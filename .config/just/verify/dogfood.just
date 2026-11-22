@@ -1,4 +1,5 @@
 # backend client/server conformance
+[private]
 [group("network-extended"), group("dogfood"), group("linux")]
 [metadata("id=dogfood.backend-conformance", "timeout=1800", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]

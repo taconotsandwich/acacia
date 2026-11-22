@@ -1,6 +1,7 @@
 set positional-arguments
 
 # Fetch commit-verified stable C++ Git tags into the ignored root vendor/.
+[group("build")]
 vendor *args:
     @cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
 
@@ -19,12 +20,15 @@ import ".config/just/prove.just"
 import ".config/just/generate.just"
 
 # The verifier steps, run by tier through `just check` and `just plan`.
+[private]
 mod verify ".config/just/verify/mod.just"
 
-# Capability probes the verifier steps name.
+# Probe gpu-adapter-*, gpu-bindless-textures, *-av1-decoder, audio-output-device, *-device, *-gui, packed-player-host, linux-network-isolation, chrome-for-testing, qemu, oci-engine, kind and kubectl.
+[group("inspect")]
 mod probe ".config/just/probe.just"
 
-# Local CI services, isolated workers, retained results and disposable staging.
+# Manage CI: up, down, image, cache-env, submit, ui, resume, drain, status, logs, wait, cancel, collect, cleanup, stage, stage-resume, stage-cancel, benchmark, verify, k8s, test and help.
+[group("services")]
 mod ci ".config/just/ci/mod.just"
 
 # Show tasks and their default arguments.
@@ -33,7 +37,8 @@ default:
     @just --list
     @printf '\nRecipe details: just --show <task>\n'
 
-# Run fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) or a check.
+# Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
+[group("quality")]
 check *args: vendor-ready
     #!/usr/bin/env bash
     set -eu
@@ -58,6 +63,7 @@ check *args: vendor-ready
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} "$@"
 
 # Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
+[group("quality")]
 plan *args:
     #!/usr/bin/env bash
     set -eu
@@ -68,6 +74,7 @@ plan *args:
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"
 
 # Inspect canonical samples or glyph-digest font masks; optionally select one sample.
+[group("inspect")]
 inspect *args:
     #!/bin/sh
     set -eu
@@ -76,17 +83,20 @@ inspect *args:
     *) exec cargo run --quiet -p acacia-dev-inspect -- "$@" ;;
     esac
 
-# Run all benchmark sets; `list` shows cases, `check` validates the registry.
+# Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
+[group("performance")]
 bench *args:
     #!/usr/bin/env bash
     set -euo pipefail
     exec env -u CARGO_BUILD_TARGET cargo run --quiet -p acacia-bench -- "$@"
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
+[group("build")]
 bundle *args:
     @cargo run --quiet -p acacia-dev-bundle -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
+[group("build")]
 packages *args:
     @cargo run --quiet -p acacia-dev-check -- packages "$@"
 

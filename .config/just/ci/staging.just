@@ -1,5 +1,6 @@
 # Usage: just ci stage RECEIPT --variant NAME [--root PATH]
 # Deploy a passing published image by digest and verify disposable staging.
+[group("staging")]
 stage receipt *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -62,6 +63,7 @@ _approved receipt variant:
       then . else error("staging requires an immutable image reference and tested identity") end' "$1"
 
 # Reconnect to an interrupted staging deployment, verification or cleanup.
+[group("staging")]
 stage-resume stage:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -156,6 +158,7 @@ _stage-cleanup stage:
     jq '.phase="cleaned"' "$directory/stage.json" | atomic "$directory/stage.json"
 
 # Cancel staging startup or its test, retain evidence, and remove the namespace.
+[group("staging")]
 stage-cancel stage:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

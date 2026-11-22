@@ -1,4 +1,5 @@
 # Check source isolation, artifact contracts and worker outcomes without a cluster.
+[group("validation")]
 test:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"

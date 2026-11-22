@@ -5,6 +5,7 @@ export ACACIA_CI_RECIPES := module_directory()
 
 # List local CI commands. ACACIA_CI_STATE selects the persistent state directory.
 [default]
+[group("validation")]
 help:
     @just --justfile {{ quote(module_file()) }} --list
 
@@ -41,5 +42,6 @@ import "acceptance.just"
 import "ui.just"
 
 # Check the Kubernetes lifecycle on the configured Linux host.
+[group("infrastructure")]
 k8s:
     @containers/kubernetes/conformance

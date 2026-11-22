@@ -1,4 +1,5 @@
 # bounded activity, tags, layers and editor proofs
+[private]
 [group("quality"), group("host")]
 [metadata("id=kani.classification", "timeout=14400", "host=per-host", "needs=kani")]
 kani-classification:

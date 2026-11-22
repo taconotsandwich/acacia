@@ -1,4 +1,5 @@
 # Show a recorded run's queue state, attempts and final outcome.
+[group("runs")]
 status run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -88,6 +89,7 @@ _observe run:
         '{id:$id,terminal:$terminal,outcome:$outcome,reason:$reason,attempts:$attempts,runtime:$runtime,evidence_errors:$errors,attempt_inventory:$snapshot}'
 
 # Retain terminal runtime evidence and publish its content-hashed receipt.
+[group("runs")]
 collect run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -132,6 +134,7 @@ collect run:
     cat "$CI_RUN/retained.json"
 
 # Remove execution objects only after checking their retained evidence.
+[group("runs")]
 cleanup run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -181,6 +184,7 @@ cleanup run:
     jq --arg results "$CI_RUN/results" '{id:.id,outcome:.outcome,cleaned:true,results:$results}' "$CI_RUN/retained.json"
 
 # Cancel queued or running work, preserving cancellation evidence first.
+[group("runs")]
 cancel run:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -218,6 +222,7 @@ cancel run:
     ci status "$1"
 
 # Wait for a terminal result. --follow streams logs; --timeout only stops watching.
+[group("runs")]
 wait run *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
@@ -256,6 +261,7 @@ wait run *args:
     done
 
 # Read retained workload logs, or use --follow to watch until completion.
+[group("runs")]
 logs run *args:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
