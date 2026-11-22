@@ -48,8 +48,10 @@ pub(super) use timestamp::HostTime;
 pub(crate) const DEVICE_ID: &str = "phase:default";
 pub(crate) const DEVICE_NAME: &str = "PHASE system output";
 
-pub(crate) fn available() -> bool {
-    acacia_audio_mixer::backend::phase::available()
+test_access! {
+    pub(crate) fn available() -> bool {
+        acacia_audio_mixer::backend::phase::available()
+    }
 }
 
 pub(super) fn validate_device(device: Option<&str>) -> Result<(), String> {

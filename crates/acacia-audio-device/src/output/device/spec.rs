@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_mixer::backend::AudioBackendInternal;
+use acacia_audio_mixer::config::AudioConfigInternal;
 test_access! {
 
 pub(in crate::output) enum OutputDevice {

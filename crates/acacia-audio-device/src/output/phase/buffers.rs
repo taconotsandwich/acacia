@@ -2,6 +2,7 @@ use std::ptr::NonNull;
 
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
 
+use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
 pub(crate) struct PlanarBuffer {

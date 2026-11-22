@@ -1,7 +1,7 @@
 use block2::{IntoBlock, RcBlock, StackBlock};
 use objc2::encode::{EncodeArguments, EncodeReturn};
 
-use acacia_audio_core::memory::MemoryReservation;
+use acacia_audio_core::memory::{AudioMemoryInternal, MemoryReservation};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
 pub(super) fn block<'f, A, R, C>(

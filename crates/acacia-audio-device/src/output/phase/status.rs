@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use block2::RcBlock;
 
-use acacia_audio_core::memory::MemoryReservation;
+use acacia_audio_core::memory::{AudioMemoryInternal, MemoryReservation};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
 pub(super) struct Status {
