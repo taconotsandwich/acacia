@@ -211,7 +211,10 @@ pub fn retain_image(
     let source = if image.artifact.is_dir() {
         image.artifact.as_path()
     } else {
-        image.artifact.parent().ok_or("video image has no directory")?
+        image
+            .artifact
+            .parent()
+            .ok_or("video image has no directory")?
     };
     let relative = PathBuf::from("images").join(name);
     copy_image_tree(source, source, &destination.join(&relative))?;
@@ -250,8 +253,7 @@ fn resolve_relative(directory: &Path, relative: &Path) -> Result<PathBuf, String
         return Err("prepared video path is not fixture-relative".into());
     }
     let directory = dunce::canonicalize(directory).map_err(|error| error.to_string())?;
-    let path =
-        dunce::canonicalize(directory.join(relative)).map_err(|error| error.to_string())?;
+    let path = dunce::canonicalize(directory.join(relative)).map_err(|error| error.to_string())?;
     if !path.starts_with(&directory) {
         return Err("prepared video path escapes the fixture".into());
     }
