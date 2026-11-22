@@ -48,12 +48,14 @@ impl Update for Countdown {{
 
 fn project(root: &Path, first: u32, second: u32) -> PathBuf {
     std::fs::create_dir_all(root).unwrap();
+    acacia_project::cargo_workspace::write_default(root, &["script_first", "script_second"])
+        .unwrap();
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     for (name, threshold) in [("script_first", first), ("script_second", second)] {
         let crate_root = root.join(name);
         std::fs::create_dir_all(crate_root.join("src")).unwrap();
         std::fs::write(crate_root.join("Cargo.toml"), format!(
-            "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\n",
+            "[package]\nname = {name:?}\nversion = \"0.0.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = {:?} }}\n",
             engine.join("acacia-script-rs").to_str().unwrap()
         )).unwrap();
         std::fs::write(crate_root.join("src/lib.rs"), script_source(threshold)).unwrap();

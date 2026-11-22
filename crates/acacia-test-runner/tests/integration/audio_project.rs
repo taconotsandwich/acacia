@@ -139,7 +139,7 @@ fn write_project(project: &Path) {
         fs::write(project.join(name), contents).unwrap();
     }
     let mut manifest = String::from(
-        "[package]\nname = \"audio-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:serde_json\", \"dep:tempfile\", \"dep:hound\"]\n[dependencies]\nserde_json = { version = \"1\", optional = true }\ntempfile = { version = \"3\", optional = true }\nhound = { version = \"3.5\", optional = true }\n",
+        "[package]\nname = \"audio-acceptance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\", \"dep:serde_json\", \"dep:tempfile\", \"dep:hound\"]\n[dependencies]\nserde_json = { version = \"1\", optional = true }\ntempfile = { version = \"3\", optional = true }\nhound = { version = \"3.5\", optional = true }\n",
     );
     for name in ["acacia-script-rs", "acacia-audio", "acacia-test"] {
         let path = serde_json::to_string(&root.join("crates").join(name)).unwrap();
@@ -150,5 +150,6 @@ fn write_project(project: &Path) {
         };
         manifest.push_str(&format!("{name} = {{ path = {path}{options} }}\n"));
     }
+    acacia_project::cargo_workspace::write_default(project, &["scripts"]).unwrap();
     fs::write(project.join("scripts/Cargo.toml"), manifest).unwrap();
 }

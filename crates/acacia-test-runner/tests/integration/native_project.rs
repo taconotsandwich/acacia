@@ -164,7 +164,7 @@ game = { path = "scripts", importers = false }
     )
     .unwrap();
     let mut manifest = String::from(
-        "[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
+        "[package]\nname = \"native-conformance\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = [\"dep:acacia-test\"]\n[dependencies]\n",
     );
     for name in [
         "acacia-script-rs",
@@ -180,6 +180,7 @@ game = { path = "scripts", importers = false }
         };
         manifest.push_str(&format!("{name} = {{ path = {path}{options} }}\n"));
     }
+    acacia_project::cargo_workspace::write_default(project, &["scripts"]).unwrap();
     fs::write(project.join("scripts/Cargo.toml"), manifest).unwrap();
     fs::write(
         project.join("scripts/src/lib.rs"),
