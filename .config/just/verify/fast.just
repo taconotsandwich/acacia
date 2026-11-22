@@ -130,7 +130,7 @@ fast-dev-tests-support:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-support
 
 # native Windows jobserver and argument boundary
-[group("fast"), group("windows")]
+[group("windows")]
 [metadata("id=fast.windows-jobserver", "timeout=600", "host=windows", "kind=libtest")]
 fast-windows-jobserver:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-dev-policy --test integration host_profile::native_jobserver_preserves_arguments_and_shares_its_pool -- --exact
