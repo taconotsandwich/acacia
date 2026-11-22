@@ -143,7 +143,8 @@ fn human_failures_include_source_and_clock_counts() {
     let output = String::from_utf8(bytes).unwrap();
     assert!(output.contains("FAIL movement::walk (5 frames, 3 fixed ticks, 40 ms)"));
     assert!(output.contains("expected x < 3, actual x = 4"));
-    assert!(output.contains("tests/project_test/output.rs:"));
+    let source = report.results[0].failures[0].source.as_ref().unwrap();
+    assert!(output.contains(&format!("at {}:{}", source.file, source.line)));
     assert!(output.contains("1 selected from 3 discovered"));
 }
 
