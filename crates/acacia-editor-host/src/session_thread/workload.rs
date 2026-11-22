@@ -141,7 +141,9 @@ pub(crate) fn hold_the_session_thread(
         move || {
             let reply = handle.run(move |session| {
                 started.send(()).expect("report the held command started");
-                released.recv().expect("wait to be released");
+                released
+                    .recv_timeout(HANDOFF_TIMEOUT)
+                    .expect("the held command was not released before its hang deadline");
                 EditorHost.dispatch(session, EditorHostRequest::new(route))
             });
             HeldCommand {

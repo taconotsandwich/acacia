@@ -48,6 +48,23 @@ pub fn release_workload() {
 }
 
 pub(crate) fn run(media: &[Vec<u8>], cycles: usize, paced: bool) {
+    let (completed, completion) = std::sync::mpsc::channel::<()>();
+    let watchdog = std::thread::spawn(move || {
+        let deadline = Duration::from_secs(if paced { 180 } else { 60 });
+        if matches!(
+            completion.recv_timeout(deadline),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        ) {
+            eprintln!("video combined workload hang watchdog expired");
+            std::process::abort();
+        }
+    });
+    run_checked(media, cycles, paced);
+    drop(completed);
+    watchdog.join().expect("video combined workload watchdog");
+}
+
+fn run_checked(media: &[Vec<u8>], cycles: usize, paced: bool) {
     let budget = Arc::new(crate::decode::budget::DecodeBudget::for_host());
     let surfaces = 4;
     assert!(budget.max_decoders() >= surfaces as u32);

@@ -199,7 +199,32 @@ fn publish(project: &Path, address: SocketAddr) {
     .unwrap();
 }
 
+struct HangWatchdog(std::sync::mpsc::Sender<()>);
+
+impl HangWatchdog {
+    fn start() -> Self {
+        let (completed, completion) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            if matches!(
+                completion.recv_timeout(Duration::from_secs(60)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ) {
+                eprintln!("editor audio-live workload hang watchdog expired");
+                std::process::abort();
+            }
+        });
+        Self(completed)
+    }
+}
+
+impl Drop for HangWatchdog {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
+    }
+}
+
 fn run(destination: &Path, timed: bool) -> (Duration, Duration) {
+    let _watchdog = HangWatchdog::start();
     let project = destination.join("project");
     let mut editor = Editor::open(&project);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();

@@ -107,7 +107,7 @@ fn run<R: Rig>(mut rig: R, commands: &Receiver<R::Command>, status: &Mutex<R::St
 }
 
 #[cfg(any(test, feature = "benchmarks"))]
-pub(super) fn run_checked<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
+pub(crate) fn run_checked<T: Send + 'static>(run: impl FnOnce() -> T + Send + 'static) -> T {
     let (completed, completion) = mpsc::channel();
     let worker = thread::spawn(move || {
         let result = run();

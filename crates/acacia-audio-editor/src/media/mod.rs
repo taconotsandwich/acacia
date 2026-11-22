@@ -7,6 +7,8 @@ pub mod midi;
 pub mod recording;
 pub mod waveform;
 mod worker;
+#[cfg(any(test, feature = "benchmarks"))]
+pub(crate) use worker::run_checked;
 
 pub use audition::ClipAuditionWindow;
 pub use input::AudioInputWindow;

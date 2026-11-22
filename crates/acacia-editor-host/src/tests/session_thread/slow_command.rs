@@ -8,48 +8,56 @@ use std::sync::atomic::Ordering;
 
 #[test]
 fn every_query_in_a_burst_answers_while_a_slow_command_is_held() {
-    validate_queries();
-    let temp = tempfile::tempdir().expect("tempdir");
-    let thread = spawn_session(&temp);
-    let handle = thread.handle();
+    let (completed, completion) = mpsc::channel();
+    let caller = std::thread::spawn(move || {
+        validate_queries();
+        let temp = tempfile::tempdir().expect("tempdir");
+        let thread = spawn_session(&temp);
+        let handle = thread.handle();
 
-    let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
-    let bursts: Vec<JoinHandle<usize>> = (0..BURST_THREADS)
-        .map(|_| {
-            let handle = handle.clone();
-            let released = release.flag();
-            std::thread::spawn(move || query_burst(&handle, &released, SessionHandle::dispatch))
-        })
-        .collect();
+        let (slow, release) = hold_the_session_thread(&handle, api::SCRIPTING_LOCK_SCRIPT_RELOAD);
+        let bursts: Vec<JoinHandle<usize>> = (0..BURST_THREADS)
+            .map(|_| {
+                let handle = handle.clone();
+                let released = release.flag();
+                std::thread::spawn(move || query_burst(&handle, &released, SessionHandle::dispatch))
+            })
+            .collect();
 
-    let mut count = query_burst(&handle, &release.flag(), SessionHandle::dispatch);
-    for burst in bursts {
-        count += burst.join().expect("a query burst thread");
-    }
-    assert!(
-        !release.done(),
-        "the command was released before the burst finished"
-    );
-    assert_eq!(count, 48);
-    release.now();
+        let mut count = query_burst(&handle, &release.flag(), SessionHandle::dispatch);
+        for burst in bursts {
+            count += burst.join().expect("a query burst thread");
+        }
+        assert!(
+            !release.done(),
+            "the command was released before the burst finished"
+        );
+        assert_eq!(count, 48);
+        release.now();
 
-    let held = slow.join().expect("the held command's caller");
-    assert!(
-        held.answered_after_release,
-        "the held command replied before it was released"
+        let held = slow.join().expect("the held command's caller");
+        assert!(
+            held.answered_after_release,
+            "the held command replied before it was released"
+        );
+        assert!(
+            held.reply.response.error.is_none(),
+            "the held command: {:?}",
+            held.reply.response
+        );
+        assert_eq!(held.reply.hints, vec![EditorRefreshHint::Project]);
+        let after = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
+        assert_eq!(
+            locked_flag(&after),
+            Some(true),
+            "a query after the release did not observe the command"
+        );
+        let _ = completed.send(());
+    });
+    completion.recv_timeout(Duration::from_secs(10)).expect(
+        "query burst did not answer while the command was held before the correctness deadline",
     );
-    assert!(
-        held.reply.response.error.is_none(),
-        "the held command: {:?}",
-        held.reply.response
-    );
-    assert_eq!(held.reply.hints, vec![EditorRefreshHint::Project]);
-    let after = handle.dispatch(EditorHostRequest::new(api::SCRIPTING_SCRIPT_RELOAD_STATE));
-    assert_eq!(
-        locked_flag(&after),
-        Some(true),
-        "a query after the release did not observe the command"
-    );
+    caller.join().expect("the query burst caller");
 }
 
 /// A mutating route sent while another is held is queued behind it, not lost

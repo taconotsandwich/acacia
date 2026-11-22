@@ -258,6 +258,23 @@ pub(crate) fn wait_for_budget(budget: &DecodeBudget) {
     }
 }
 
+const HANG_DEADLINE: Duration = Duration::from_secs(20);
+
+fn drop_checked(stream: StreamState, timed: bool) -> Duration {
+    let (completed, completion) = mpsc::sync_channel(1);
+    let dropper = std::thread::spawn(move || {
+        let started = timed.then(Instant::now);
+        drop(stream);
+        let elapsed = started.map_or(Duration::ZERO, |started| started.elapsed());
+        let _ = completed.send(elapsed);
+    });
+    let elapsed = completion
+        .recv_timeout(HANG_DEADLINE)
+        .expect("shutdown drop did not finish before its hang watchdog");
+    dropper.join().expect("dropper exits");
+    elapsed
+}
+
 pub fn run(timed: bool) -> [Duration; 3] {
     [interruptible(timed), detached(timed), failure_races(timed)]
 }
@@ -265,9 +282,7 @@ pub fn run(timed: bool) -> [Duration; 3] {
 pub(crate) fn interruptible(timed: bool) -> Duration {
     let (mut stream, gate, dropped, budget) = blocking_stream(true);
     enter_blocked_decode(&mut stream, &gate);
-    let started = timed.then(Instant::now);
-    drop(stream);
-    let elapsed = started.map(|start| start.elapsed()).unwrap_or_default();
+    let elapsed = drop_checked(stream, timed);
     wait_until_dropped(&dropped);
     wait_for_budget(&budget);
     elapsed
@@ -276,9 +291,7 @@ pub(crate) fn interruptible(timed: bool) -> Duration {
 pub(crate) fn detached(timed: bool) -> Duration {
     let (mut stream, gate, dropped, budget) = blocking_stream(false);
     enter_blocked_decode(&mut stream, &gate);
-    let started = timed.then(Instant::now);
-    drop(stream);
-    let elapsed = started.map(|start| start.elapsed()).unwrap_or_default();
+    let elapsed = drop_checked(stream, timed);
     let dropped_before_release = dropped.load(Ordering::Acquire);
     let live_before_release = budget.live_decoders();
     gate.release();
@@ -291,7 +304,6 @@ pub(crate) fn detached(timed: bool) -> Duration {
 
 pub(crate) fn failure_races(timed: bool) -> Duration {
     const RACES: usize = 100;
-    const WATCHDOG: Duration = Duration::from_secs(20);
     let failures = Arc::new(AtomicUsize::new(0));
     let mut maximum = Duration::ZERO;
     for race in 0..RACES {
@@ -321,7 +333,7 @@ pub(crate) fn failure_races(timed: bool) -> Duration {
         enter_blocked_decode(&mut stream, &gate);
         if race % 2 == 1 {
             gate.release();
-            let deadline = Instant::now() + WATCHDOG;
+            let deadline = Instant::now() + HANG_DEADLINE;
             while failures.load(Ordering::SeqCst) <= race {
                 assert!(
                     Instant::now() < deadline,
@@ -330,20 +342,7 @@ pub(crate) fn failure_races(timed: bool) -> Duration {
                 std::thread::yield_now();
             }
         }
-        let (completed, completion) = mpsc::sync_channel(1);
-        let started = timed.then(Instant::now);
-        let dropper = std::thread::spawn(move || {
-            drop(stream);
-            let _ = completed.send(());
-        });
-        let result = completion.recv_timeout(WATCHDOG);
-        if result.is_ok() {
-            dropper.join().expect("dropper exits");
-        }
-        result.expect("shutdown drop did not finish before its hang watchdog");
-        if let Some(started) = started {
-            maximum = maximum.max(started.elapsed());
-        }
+        maximum = maximum.max(drop_checked(stream, timed));
         wait_until_dropped(&dropped);
         wait_for_budget(&budget);
     }

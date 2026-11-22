@@ -54,8 +54,20 @@ impl PendingShutdown {
     }
 
     pub(super) fn finish(self, close: impl FnOnce(ControlGuard)) {
+        let (completed, completion) = mpsc::channel();
+        let watchdog = std::thread::spawn(move || {
+            if matches!(
+                completion.recv_timeout(Duration::from_secs(30)),
+                Err(mpsc::RecvTimeoutError::Timeout)
+            ) {
+                eprintln!("control shutdown workload hang watchdog expired");
+                std::process::abort();
+            }
+        });
         close(self.guard);
         assert_eq!(self.client.join().unwrap(), "");
         assert!(!self.socket.exists(), "shutdown removes the owned socket");
+        let _ = completed.send(());
+        watchdog.join().expect("control shutdown watchdog thread");
     }
 }

@@ -5,7 +5,12 @@ namespace Acacia.Engine.Tests;
 
 internal static class ManagedWebSocketCloseWorkload
 {
-    internal static async Task StopAsync(Action<Action>? measure = null)
+    private static readonly TimeSpan CorrectnessDeadline = TimeSpan.FromSeconds(10);
+
+    internal static Task StopAsync(Action<Action>? measure = null) =>
+        Task.Run(() => StopCoreAsync(measure)).WaitAsync(CorrectnessDeadline);
+
+    private static async Task StopCoreAsync(Action<Action>? measure)
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new HangingCloseWebSocket();
@@ -30,7 +35,10 @@ internal static class ManagedWebSocketCloseWorkload
         Require(backend.DrainEvents(events) == 0, "Stop leaves no disconnect event.");
     }
 
-    internal static async Task DisconnectAsync(Func<Func<Task>, Task>? measure = null)
+    internal static Task DisconnectAsync(Func<Func<Task>, Task>? measure = null) =>
+        Task.Run(() => DisconnectCoreAsync(measure)).WaitAsync(CorrectnessDeadline);
+
+    private static async Task DisconnectCoreAsync(Func<Func<Task>, Task>? measure)
     {
         using var backend = new ManagedWebSocketNetBackend();
         using var socket = new HangingCloseWebSocket();

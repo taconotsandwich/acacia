@@ -65,6 +65,10 @@ fn options() -> LiveOptions {
 
 /// Exercise the public frame calls and client release against an actual silent socket.
 pub fn stalled_peer(timed: bool) -> Responsiveness {
+    crate::media::run_checked(move || stalled_peer_checked(timed))
+}
+
+fn stalled_peer_checked(timed: bool) -> Responsiveness {
     let mut peer = SilentPeer::new();
     let mut client = LiveClient::connect(
         LiveEndpoint {
