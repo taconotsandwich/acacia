@@ -189,7 +189,7 @@ fn discover_hostfxr_tooling_probe_uses_explicit_dotnet_root() {
             .unwrap()
             .canonicalize()
             .unwrap(),
-        dotnet.hostfxr_path().unwrap()
+        dotnet.hostfxr_path().unwrap().canonicalize().unwrap()
     );
 }
 
