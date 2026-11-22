@@ -304,10 +304,20 @@ start() {
         waited=$(lock_waits)
         [ "$waited" = 0 ] || [ "$deadline" = 0 ] || printf 'run-steps: %ss waiting for a cargo file lock did not count toward the %ss timeout\n' \
             "$waited" "${timeouts[$1]}" >>"$log"
+        # Under --profile: the step's wall seconds and the exact CPU seconds
+        # of the processes it waited for. `times` runs in this shell, since a
+        # subshell's counts start from zero.
+        [ -z "${ACACIA_PROFILE-}" ] || {
+            times >"$tmp/times-$1"
+            awk -v id="${ids[$1]}" -v wall=$((SECONDS - started_at[$1])) '
+                function s(t, p) { gsub(",", ".", t); sub(/s$/, "", t); split(t, p, "m"); return p[1] * 60 + p[2] }
+                NR == 2 { printf "%s\t%s\t%.2f\n", id, wall, s($1) + s($2) }' "$tmp/times-$1" >>"$ACACIA_PROFILE/step-cpu"
+        }
         printf '%s\n%s\n' "$outcome" "$reason" >"$tmp/result-$1"
         echo "$1" >&3
     ) </dev/null &
     pids[$1]=$!
+    [ -z "${ACACIA_PROFILE-}" ] || printf '%s\t%s\n' "$!" "${ids[$1]}" >>"$ACACIA_PROFILE/workers"
     set +m
     workers="$workers $! "
     running=$((running + 1))
