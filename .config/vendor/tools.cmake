@@ -109,7 +109,7 @@ function(acacia_local_install tool version platform url algorithm hash top execu
         message(FATAL_ERROR "Refusing to replace unmanaged tool directory: ${destination}")
     endif()
     if(ACACIA_LOCAL_CHECK_ONLY)
-        message(FATAL_ERROR "${tool} ${version}: missing or stale in ${ACACIA_LOCAL_ROOT}; run `just local`")
+        message(FATAL_ERROR "${tool} ${version}: missing or stale in ${ACACIA_LOCAL_ROOT}; run `just vendor tools`")
     endif()
     if(algorithm STREQUAL "SHA512")
         set(digits 128)

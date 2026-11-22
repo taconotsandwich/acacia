@@ -107,14 +107,14 @@ fn check_env(name: &str, path: bool, value: Option<OsString>) -> Result<String, 
 fn fix(need: &str, pins: &ToolchainPins) -> String {
     match need {
         "dotnet" => format!(
-            "run `just local` to fetch .NET SDK {} into local/ (global.json disables roll-forward)",
+            "run `just vendor tools` to fetch .NET SDK {} into local/ (global.json disables roll-forward)",
             pins.dotnet
         ),
         "chrome-for-testing" => format!(
-            "run `just local` to fetch Chrome for Testing {} into local/, or set ACACIA_CHROME_FOR_TESTING_PATH to that executable",
+            "run `just vendor tools` to fetch Chrome for Testing {} into local/, or set ACACIA_CHROME_FOR_TESTING_PATH to that executable",
             acacia_chrome_for_testing::version()
         ),
-        "node" => "run `just local` to fetch the pinned Node.js into local/".to_owned(),
+        "node" => "run `just vendor tools` to fetch the pinned Node.js into local/".to_owned(),
         _ if need.starts_with("env:") => {
             let name = &need[4..];
             if ENV_NEEDS.contains(&(name, true)) {

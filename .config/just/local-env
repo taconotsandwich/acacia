@@ -1,6 +1,6 @@
 # Sourced by check, plan, coverage and docs, after local-ready: puts the tools
-# `just local` fetched first on PATH. Only folders for this checkout's pins
-# count, so worktrees on other pins share local/. CI workers set
+# `just vendor tools` fetched first on PATH. Only folders for this checkout's
+# pins count, so worktrees on other pins share local/. CI workers set
 # ACACIA_CHECK_UNIT=1 and bring their own tools.
 acacia_local_env() {
     local root=$1 pins=$1/.config/dev-tools.toml base os windows= dotnet node node_bin jq chrome chrome_exe

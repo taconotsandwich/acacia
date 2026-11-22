@@ -1,4 +1,4 @@
-//! `.config/local/tools.cmake` fetches pinned tools into local/ from fixture
+//! `.config/vendor/tools.cmake` fetches pinned tools into local/ from fixture
 //! archives through a `file://` mirror.
 
 use std::{
@@ -17,10 +17,10 @@ impl Fixture {
         let fixture = Self {
             dir: tempfile::tempdir().unwrap(),
         };
-        let script = fixture.path("workspace/.config/local/tools.cmake");
+        let script = fixture.path("workspace/.config/vendor/tools.cmake");
         fs::create_dir_all(script.parent().unwrap()).unwrap();
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/local/tools.cmake"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/vendor/tools.cmake"),
             &script,
         )
         .unwrap();
@@ -132,7 +132,7 @@ impl Fixture {
             .arg(format!("-DACACIA_LOCAL_MIRROR={mirror}"))
             .args(args)
             .arg("-P")
-            .arg(self.path("workspace/.config/local/tools.cmake"))
+            .arg(self.path("workspace/.config/vendor/tools.cmake"))
             .env("ACACIA_LOCAL_ROOT", self.path("local"))
             .output()
             .unwrap()
@@ -223,7 +223,7 @@ fn check_only_names_the_missing_tool_and_creates_nothing() {
         stderr.contains("dotnet 1.0.0: missing or stale in"),
         "{stderr}"
     );
-    assert!(stderr.contains("run `just local`"), "{stderr}");
+    assert!(stderr.contains("run `just vendor tools`"), "{stderr}");
     assert!(!fixture.path("local").exists());
 }
 

@@ -1,9 +1,9 @@
-# Tool pins for the dev tool crates, the container images and `just local`.
+# Tool pins for the dev tool crates, the container images and `just vendor tools`.
 # Keep each entry a flat `key = "string"` line: the images read a key with one
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
-# images or `just local` download for the tool it names, on the platform named in
-# the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM;
+# images or `just vendor tools` download for the tool it names, on the platform
+# named in the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM;
 # the Fedora image's smoke test checks those package versions. Rendering checks
 # validate their numerical tolerances separately.
 android-build-tools = "37.0.0"

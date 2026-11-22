@@ -13,7 +13,7 @@ ui *args:
 _ui-build:
     #!/usr/bin/env bash
     set -euo pipefail
-    just vendor
+    just vendor sources
     just bundle build full -- --release --target-platform fedora
     output=target/acacia-dev/ui
     mkdir -p "$output"
