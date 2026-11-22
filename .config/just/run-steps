@@ -31,7 +31,8 @@
 # (linux-x86_64, for packaged-bundle desktop tests), macos,
 # macos-aarch64, linux, linux-aarch64, linux-x86_64, windows, android
 # (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is set) or ios (macOS). Its
-# [group("<tier>")] attributes are its tiers and its doc comment is its name.
+# [group("<tier>")] attributes add tiers to the host tier derived from host=;
+# its doc comment is its name.
 # More metadata keys:
 #   probe=<kind>[,<kind>]  recipe probe::<kind> exits 0 when the step can run
 #                          here and 77 when it cannot
@@ -86,6 +87,8 @@ def recipe_at($namepath):
   | reduce $path[:-1][] as $module (.; .modules[$module]?) | .recipes[$path[-1]]?;
 def all_recipes: .recipes[]?, (.modules[]? | all_recipes);
 def metadata: [.attributes[]? | objects | .metadata[]?];
+def host_tier: if . == "per-host" then "host" elif startswith("linux") then "linux"
+  elif startswith("macos") then "macos" else . end;
 def groups: [.attributes[]? | objects | .group // empty] | unique;
 def marked($key): metadata | any(startswith("\($key)="));
 # Dependencies name recipes of their own module.
@@ -109,7 +112,7 @@ def recipe_step($steps):
   | {
       id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, family: null,
       timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
-      tiers: groups, env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
+      tiers: ((groups + ($m.host | list | map(host_tier))) | unique), env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
       after: [$deps[] | $steps[.] // empty],
       errors: [

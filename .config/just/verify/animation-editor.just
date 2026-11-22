@@ -4,7 +4,7 @@
 
 # Animation assets: a montage applies, imports and keeps its source
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.save-reopen.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-save-reopen-montage: import-fixture-worker
@@ -12,7 +12,7 @@ animation-assets-save-reopen-montage: import-fixture-worker
 
 # Animation assets: a timeline's tracks and clips read back from its source
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.save-reopen.timeline", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-save-reopen-timeline: import-fixture-worker
@@ -20,7 +20,7 @@ animation-assets-save-reopen-timeline: import-fixture-worker
 
 # Animation assets: a broken asset reference is located on its row
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.references.broken-row", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -29,7 +29,7 @@ animation-assets-references-broken-row: import-fixture-worker
 
 # Animation assets: an asset lists the graph that references it
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.references.used-by", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -38,7 +38,7 @@ animation-assets-references-used-by: import-fixture-worker
 
 # Animation assets: a montage preview keeps its time and requests through a reimport
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.reimport.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-reimport-montage: import-fixture-worker
@@ -46,7 +46,7 @@ animation-assets-reimport-montage: import-fixture-worker
 
 # Animation assets: timeline edits survive watcher reimports
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.reimport.timeline", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-reimport-timeline: import-fixture-worker
@@ -54,7 +54,7 @@ animation-assets-reimport-timeline: import-fixture-worker
 
 # Animation assets: a reimport leaves a clip's copy until it is refreshed
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.reimport.clip-copy", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-reimport-clip-copy: import-fixture-worker
@@ -62,7 +62,7 @@ animation-assets-reimport-clip-copy: import-fixture-worker
 
 # Animation assets: a clip that cannot play says why
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.invalid.sprite-preview", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-invalid-sprite-preview: import-fixture-worker
@@ -70,7 +70,7 @@ animation-assets-invalid-sprite-preview: import-fixture-worker
 
 # Animation assets: an unreadable skeleton shows as an issue
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.invalid.skeleton", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-assets-invalid-skeleton: import-fixture-worker
@@ -78,7 +78,7 @@ animation-assets-invalid-skeleton: import-fixture-worker
 
 # Animation assets: an unnamable target fails the import on its row
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.assets.invalid.graph-target", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -87,7 +87,7 @@ animation-assets-invalid-graph-target: import-fixture-worker
 
 # Animation editor transactions: a graph edit undoes and redoes to exact bytes
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.graph", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-graph: import-fixture-worker
@@ -95,7 +95,7 @@ animation-transactions-graph: import-fixture-worker
 
 # Animation editor transactions: a sprite frame timing edit undoes
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.frame", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-frame: import-fixture-worker
@@ -103,7 +103,7 @@ animation-transactions-frame: import-fixture-worker
 
 # Animation editor transactions: a section edit undoes and redoes, and an invalid one is reported
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.section", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-section: import-fixture-worker
@@ -111,7 +111,7 @@ animation-transactions-section: import-fixture-worker
 
 # Animation editor transactions: a task's parameter binding undoes and redoes
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.binding.task", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
@@ -120,7 +120,7 @@ animation-transactions-binding-task: import-fixture-worker
 
 # Animation editor transactions: an IK binding and its variable undo together
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.binding.ik", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-binding-ik: import-fixture-worker
@@ -128,7 +128,7 @@ animation-transactions-binding-ik: import-fixture-worker
 
 # Animation editor transactions: a timeline key edit undoes
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.key.timeline", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-key-timeline: import-fixture-worker
@@ -136,7 +136,7 @@ animation-transactions-key-timeline: import-fixture-worker
 
 # Animation editor transactions: a clip key edit undoes
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.key.clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-key-clip: import-fixture-worker
@@ -144,7 +144,7 @@ animation-transactions-key-clip: import-fixture-worker
 
 # Animation editor transactions: a timeline drag commits one edit that undoes and redoes
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.transactions.drag", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-transactions-drag: import-fixture-worker
@@ -152,7 +152,7 @@ animation-transactions-drag: import-fixture-worker
 
 # Animation preview: nothing a preview does writes its source
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.isolation.source", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-isolation-source: import-fixture-worker
@@ -160,7 +160,7 @@ animation-preview-isolation-source: import-fixture-worker
 
 # Animation preview: preview search settings are not saved
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.isolation.settings", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-isolation-settings: import-fixture-worker
@@ -168,7 +168,7 @@ animation-preview-isolation-settings: import-fixture-worker
 
 # Animation preview: scrubbing back undoes a previewed interruption
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.scrub.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-scrub-montage: import-fixture-worker
@@ -176,7 +176,7 @@ animation-preview-scrub-montage: import-fixture-worker
 
 # Animation preview: opening another graph closes the previous document
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.graph-replacement.document", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-graph-replacement-document: import-fixture-worker
@@ -184,7 +184,7 @@ animation-preview-graph-replacement-document: import-fixture-worker
 
 # Animation preview: a changed clip plays under the running playback
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.graph-replacement.clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-graph-replacement-clip: import-fixture-worker
@@ -192,7 +192,7 @@ animation-preview-graph-replacement-clip: import-fixture-worker
 
 # Animation preview: closing a graph tears down its previews
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.close.graph", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-close-graph: import-fixture-worker
@@ -200,7 +200,7 @@ animation-preview-close-graph: import-fixture-worker
 
 # Animation preview: deleting a montage closes its preview
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.close.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-close-montage: import-fixture-worker
@@ -208,7 +208,7 @@ animation-preview-close-montage: import-fixture-worker
 
 # Animation preview: closing a graph ends its IK panel
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.close.panel", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-close-panel: import-fixture-worker
@@ -216,7 +216,7 @@ animation-preview-close-panel: import-fixture-worker
 
 # Animation preview: entering and leaving Play reach every preview
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.play-exit.every-preview", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-play-exit-every-preview: import-fixture-worker
@@ -224,7 +224,7 @@ animation-preview-play-exit-every-preview: import-fixture-worker
 
 # Animation preview: a run that dies counts as leaving Play
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.play-exit.dead-run", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-play-exit-dead-run: import-fixture-worker
@@ -232,7 +232,7 @@ animation-preview-play-exit-dead-run: import-fixture-worker
 
 # Animation preview: a clip preview opens again once Play stops
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.play-exit.clip", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-play-exit-clip: import-fixture-worker
@@ -240,7 +240,7 @@ animation-preview-play-exit-clip: import-fixture-worker
 
 # Animation preview: a dirty montage draft outlives Play
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.preview.play-exit.draft", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 animation-preview-play-exit-draft: import-fixture-worker
@@ -248,7 +248,7 @@ animation-preview-play-exit-draft: import-fixture-worker
 
 # Animation workflow: a sprite clip played by an authored graph, interrupted and kept across a reopen
 [private]
-[group("animation"), group("dev-only-host")]
+[group("animation")]
 [metadata("id=animation.workflow.sprite", "timeout=2400", "host=dev-only-host", "kind=libtest")]
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]

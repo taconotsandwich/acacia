@@ -3,15 +3,24 @@
 
 use super::*;
 
+const KNOWN_TIERS: &str = concat!(
+    "adapter, all, any, basic, blocked, deps, empty, free, free-hang, ",
+    "gap, gap-optional, gates, groups, host, jobs, keep, linux, lock, macos, net, ",
+    "no-std, probes, rows, signal, slow, stubborn, unlimited, web"
+);
+
 #[test]
 fn tiers_counts_the_steps_of_each_tier() {
     let output = Catalog::new().run(&["tiers"]);
     assert_exit(&output, 0);
     assert_eq!(
         stdout(&output),
-        "adapter 4\nall 2\nbasic 2\nblocked 1\ndeps 3\nempty 9\nfree 5\n\
-         free-hang 1\ngap 1\ngap-optional 1\ngates 10\ngroups 5\njobs 3\nkeep 2\nlock 4\nprobes 4\n\
-         rows 2\nsignal 2\nslow 1\nstubborn 2\nunlimited 1\n"
+        concat!(
+            "adapter 4\nall 2\nany 58\nbasic 2\nblocked 1\ndeps 3\nempty 9\nfree 5\n",
+            "free-hang 1\ngap 1\ngap-optional 1\ngates 10\ngroups 5\nhost 1\njobs 3\nkeep 2\n",
+            "linux 1\nlock 4\nmacos 1\nnet 1\nno-std 1\nprobes 4\nrows 2\nsignal 2\nslow 1\n",
+            "stubborn 2\nunlimited 1\nweb 1\n"
+        )
     );
 }
 
@@ -23,26 +32,19 @@ fn an_unknown_tier_or_an_unmatched_filter_is_a_usage_error() {
     assert_eq!(stdout(&unknown), "");
     assert_eq!(
         stderr(&unknown),
-        "run-steps: unknown tier `nope`; known tiers: adapter, all, basic, blocked, deps, \
-         empty, free, free-hang, gap, gap-optional, gates, groups, jobs, keep, lock, \
-         probes, rows, signal, slow, stubborn, unlimited\n"
+        format!("run-steps: unknown tier `nope`; known tiers: {KNOWN_TIERS}\n")
     );
-
     let several = catalog.run(&["check", "nope", "basic", "zip"]);
     assert_exit(&several, 2);
     assert_eq!(
         stderr(&several),
-        "run-steps: unknown tiers `nope`, `zip`; known tiers: adapter, all, basic, blocked, deps, \
-         empty, free, free-hang, gap, gap-optional, gates, groups, jobs, keep, lock, \
-         probes, rows, signal, slow, stubborn, unlimited\n"
+        format!("run-steps: unknown tiers `nope`, `zip`; known tiers: {KNOWN_TIERS}\n")
     );
-
     let unmatched = catalog.run(&["plan", "deps", "--only", "nothing"]);
     assert_exit(&unmatched, 2);
     assert_eq!(
         stderr(&unmatched),
-        "run-steps: step filters did not match any verifier step in the catalog: \
-         `--only=nothing`\n"
+        "run-steps: step filters did not match any verifier step in the catalog: `--only=nothing`\n"
     );
 }
 

@@ -5,9 +5,11 @@ _test-catalog:
     just --justfile "$CI_RECIPES/../../../justfile" --dump --dump-format json | jq -e '
       def recipes: .recipes[]?, (.modules[]? | recipes);
       def list($key): .metadata[$key] // "" | split(",") - [""];
+      def host_tier: if . == "per-host" then "host" elif startswith("linux") then "linux"
+        elif startswith("macos") then "macos" else . end;
       def in_tier($tier): .groups | index($tier);
       [recipes | {groups:[.attributes[]? | objects | .group? // empty],
-        metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})}] as $steps |
+        metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})} | if .metadata.id then .groups = ((.groups + [.metadata.host | host_tier]) | unique) else . end] as $steps |
       all($steps[] | select(.metadata.id and in_tier("fast")); list("host") - ["any","per-host","dev-only-host"] == []) and
       all($steps[] | select(.metadata.id and in_tier("any")); list("host") == ["any"] and .metadata.optional != "true") and
       all($steps[] | select(list("host") == ["any"]); in_tier("any")) and

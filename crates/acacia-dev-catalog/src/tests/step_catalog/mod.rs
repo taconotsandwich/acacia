@@ -111,7 +111,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
             CatalogStep {
                 id: "fixture.consumer".to_owned(),
                 needs: Vec::new(),
-                tiers: owned(&["all", "fast"]),
+                tiers: owned(&["all", "fast", "macos"]),
                 host: "macos-aarch64".to_owned(),
                 probes: owned(&["macos-gui", "gpu-adapter-hardware"]),
                 resources: owned(&["gpu", "ui-session"]),
@@ -150,7 +150,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 dependencies: owned(&["fixture.producer"]),
             },
             CatalogStep {
-                tiers: owned(&["fast"]),
+                tiers: owned(&["fast", "any"]),
                 ..catalog_step(
                     "fixture.producer",
                     None,
@@ -488,4 +488,22 @@ fn the_step_runner_reads_the_build_groups_from_one_recipe() {
         })
         .collect::<Vec<_>>();
     assert_eq!(sources, ["build"]);
+}
+
+#[test]
+fn host_metadata_supplies_the_host_tier_without_group_repetition() {
+    for (host, tier) in [
+        ("any", "any"),
+        ("per-host", "host"),
+        ("linux-x86_64", "linux"),
+        ("macos-aarch64", "macos"),
+        ("dev-only-host", "dev-only-host"),
+    ] {
+        let steps = load_recipes(json!({"step": recipe(
+            json!([{"group":"quality"}, {"metadata":["id=fixture.step", format!("host={host}")]}]),
+            &["cargo build -p fixture"]
+        )}))
+        .unwrap();
+        assert_eq!(steps[0].tiers, ["quality", tier]);
+    }
 }

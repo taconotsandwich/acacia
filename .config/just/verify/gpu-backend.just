@@ -1,6 +1,6 @@
 # GPU texture readback tests
 [private]
-[group("gpu"), group("gpu-readback"), group("host")]
+[group("gpu"), group("gpu-readback")]
 [metadata("id=gpu.texture-readback", "timeout=450", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -10,7 +10,7 @@ gpu-texture-readback:
 
 # GPU transfer statistics
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.transfer-statistics", "timeout=450", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -20,7 +20,7 @@ gpu-transfer-statistics:
 
 # GPU texture uploads copy their bytes once
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.upload-copies", "timeout=450", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -30,7 +30,7 @@ gpu-upload-copies:
 
 # GPU ordered compute-copy-readback contract
 [private]
-[group("gpu"), group("gpu-readback"), group("macos")]
+[group("gpu"), group("gpu-readback")]
 [metadata("id=gpu.ordered-compute-readback", "timeout=300", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
@@ -39,7 +39,7 @@ gpu-ordered-compute-readback:
 
 # video surface presentation readback
 [private]
-[group("gpu"), group("gpu-readback"), group("dev-only-host")]
+[group("gpu"), group("gpu-readback")]
 [metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -50,7 +50,7 @@ gpu-video-presentation:
 
 # GPU phase-gate integration tests
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.phase-gate", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -60,7 +60,7 @@ gpu-phase-gate:
 
 # GPU resource stress tests
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.stress", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -70,7 +70,7 @@ gpu-stress:
 
 # wgpu timestamp readback and cleanup
 [private]
-[group("gpu"), group("macos")]
+[group("gpu")]
 [metadata("id=gpu.wgpu-timestamps", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
@@ -79,7 +79,7 @@ gpu-wgpu-timestamps:
 
 # four-storage-buffer downlevel pipeline contract
 [private]
-[group("gpu"), group("macos")]
+[group("gpu")]
 [metadata("id=gpu.downlevel-storage-buffer-contract", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
@@ -88,7 +88,7 @@ gpu-downlevel-storage-buffer-contract:
 
 # GPU ordered backend recording contract
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.ordered-backend-recording", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -98,7 +98,7 @@ gpu-ordered-backend-recording:
 
 # acacia-gpu library adapter contracts
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.acacia-gpu-library", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -108,7 +108,7 @@ gpu-acacia-gpu-library:
 
 # Native Vulkan RHI tests enumerate both adapter classes themselves.
 [private]
-[group("gpu"), group("linux")]
+[group("gpu")]
 [metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -118,7 +118,7 @@ gpu-rhi-ash-library:
 
 # Vulkan Video decode or explicit decline on the native Vulkan device.
 [private]
-[group("gpu"), group("linux")]
+[group("gpu")]
 [metadata("id=gpu.video-vulkan-decode", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -128,7 +128,7 @@ gpu-video-vulkan-decode:
 
 # Vulkan Video AV1 decode on the hardware adapter, where the decoder accepts it
 [private]
-[group("gpu"), group("linux")]
+[group("gpu")]
 [metadata("id=gpu.video-vulkan-av1-hardware", "timeout=900", "host=linux-x86_64", "probe=vulkan-av1-decoder", "resource=gpu", "kind=libtest", "optional=true")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]

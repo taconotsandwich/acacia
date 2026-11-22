@@ -1,6 +1,6 @@
 # managed packed browser Player conformance
 [private]
-[group("test-framework"), group("web")]
+[group("test-framework")]
 [metadata("id=web.project-tests-managed", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -11,7 +11,7 @@ web-project-tests-managed:
 
 # managed browser scheme changes drained through the emitted bridge
 [private]
-[group("test-framework"), group("web")]
+[group("test-framework")]
 [metadata("id=web.project-tests-managed-schemes", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -22,7 +22,7 @@ web-project-tests-managed-schemes:
 
 # managed browser camera readback and retained PNG evidence
 [private]
-[group("test-framework"), group("web")]
+[group("test-framework")]
 [metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -33,7 +33,6 @@ web-project-tests-managed-capture:
 
 # WebAudio and AudioWorklet output in pinned Chrome for Testing
 [private]
-[group("web")]
 [metadata("id=web.audio-output-state", "timeout=1800", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing")]
 [env("ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH", justfile_directory() / "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen")]
 web-audio-output-state: acceptance-fixture-wasm-bindgen
@@ -41,7 +40,6 @@ web-audio-output-state: acceptance-fixture-wasm-bindgen
 
 # Browser capture PCM, permission, and lifecycle correctness
 [private]
-[group("web")]
 [metadata("id=web.audio-input-state", "timeout=3600", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing,node")]
 [env("ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH", justfile_directory() / "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen")]
 web-audio-input-state: acceptance-fixture-wasm-bindgen

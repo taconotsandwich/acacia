@@ -1,6 +1,6 @@
 # GPU particle kernels against the CPU backend, in 3D and 2D
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.particle-parity", "timeout=600", "host=per-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -10,7 +10,7 @@ gpu-particle-parity:
 
 # Check VFX collisions against scene depth.
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.vfx-depth-collision", "timeout=600", "host=per-host", "probe=gpu-bindless-textures", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -20,7 +20,7 @@ gpu-vfx-depth-collision:
 
 # VFX GPU buffer-pool tests
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.vfx-buffer-pool", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -30,7 +30,7 @@ gpu-vfx-buffer-pool:
 
 # cloth GPU mesh-output tests
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.cloth-mesh-output", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -40,7 +40,7 @@ gpu-cloth-mesh-output:
 
 # shader GPU variant-cache tests
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.shader-variant-cache", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -50,7 +50,7 @@ gpu-shader-variant-cache:
 
 # tilemap GPU frame-upload tests
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.tilemap-frame-upload", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -60,7 +60,7 @@ gpu-tilemap-frame-upload:
 
 # Terrain2D painter order and mapped normals
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.terrain2d", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -70,7 +70,7 @@ gpu-terrain2d:
 
 # Light2D plugin GPU bootstrap contract
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.light2d-plugin", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -80,7 +80,7 @@ gpu-light2d-plugin:
 
 # Tilemap3D chunks drawn as static instance batches
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.tilemap3d", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -90,7 +90,7 @@ gpu-tilemap3d:
 
 # Water Stockham FFT cascades
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.water-cascades", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -100,7 +100,7 @@ gpu-water-cascades:
 
 # Terrain2D imported profile in the editor viewport
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.terrain2d-viewport", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

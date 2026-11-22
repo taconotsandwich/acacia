@@ -1,6 +1,6 @@
 # project test live renderer frame evidence
 [private]
-[group("test-framework"), group("gpu"), group("dev-only-host")]
+[group("test-framework"), group("gpu")]
 [metadata("id=gpu.project-tests-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -10,7 +10,7 @@ gpu-project-tests-capture:
 
 # project test authoring mutation, undo, and scoped viewport capture
 [private]
-[group("test-framework"), group("gpu"), group("dev-only-host")]
+[group("test-framework"), group("gpu")]
 [metadata("id=gpu.project-tests-editor-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -21,7 +21,7 @@ gpu-project-tests-editor-capture: import-fixture-worker
 
 # viewport capture freshness and failed readback rejection
 [private]
-[group("test-framework"), group("gpu"), group("dev-only-host")]
+[group("test-framework"), group("gpu")]
 [metadata("id=gpu.project-tests-viewport-capture", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -31,7 +31,7 @@ gpu-project-tests-viewport-capture:
 
 # runtime offscreen render tests
 [private]
-[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[group("gpu"), group("gpu-runtime")]
 [metadata("id=gpu.runtime-offscreen-render", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -42,7 +42,7 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
 
 # Play against the CLI-built player of a whole project, frame for frame
 [private]
-[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[group("gpu"), group("gpu-runtime")]
 [metadata("id=gpu.project-frames", "timeout=3600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -56,7 +56,7 @@ gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acac
 
 # Check runtime package rendering.
 [private]
-[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[group("gpu"), group("gpu-runtime")]
 [metadata("id=gpu.runtime-packages", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -66,7 +66,7 @@ gpu-runtime-packages:
 
 # Check runtime frame presentation.
 [private]
-[group("gpu"), group("gpu-runtime"), group("dev-only-host")]
+[group("gpu"), group("gpu-runtime")]
 [metadata("id=gpu.runtime-present", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -76,7 +76,7 @@ gpu-runtime-present:
 
 # UI composition, text, and atlas pixel contracts
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.ui-pixels", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -86,7 +86,7 @@ gpu-ui-pixels:
 
 # UI isolated layer render graph contracts
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.ui-layer-graph", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -96,7 +96,7 @@ gpu-ui-layer-graph:
 
 # UI view slot upload cache contract
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.ui-view-slots", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -106,7 +106,7 @@ gpu-ui-view-slots:
 
 # window frame capture GPU readback contracts
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.window-frame-capture", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -116,7 +116,7 @@ gpu-window-frame-capture:
 
 # editor host model-thumbnail GPU contracts
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.host-model-thumbnails", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -126,7 +126,7 @@ gpu-host-model-thumbnails:
 
 # scripting FFI GPU readback contract
 [private]
-[group("gpu"), group("host")]
+[group("gpu")]
 [metadata("id=gpu.scripting-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -136,7 +136,7 @@ gpu-scripting-ffi-readback:
 
 # shell viewport model tests
 [private]
-[group("gpu"), group("gpu-shell"), group("dev-only-host")]
+[group("gpu"), group("gpu-shell")]
 [metadata("id=gpu.shell-viewport-model", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -146,7 +146,7 @@ gpu-shell-viewport-model:
 
 # host viewport model tests
 [private]
-[group("gpu"), group("gpu-shell"), group("dev-only-host")]
+[group("gpu"), group("gpu-shell")]
 [metadata("id=gpu.host-viewport-model", "timeout=1410", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -157,7 +157,7 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 
 # Check editor host Play CPU behavior with import fixtures.
 [private]
-[group("gpu"), group("linux")]
+[group("gpu")]
 [metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -168,7 +168,7 @@ gpu-host-play-cpu: import-fixture-worker
 
 # editor UI frame cost harness on an offscreen target
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.editor-perf", "timeout=1200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -178,7 +178,7 @@ gpu-editor-perf:
 
 # Check runtime Camera2D render jobs.
 [private]
-[group("gpu"), group("dev-only-host")]
+[group("gpu")]
 [metadata("id=gpu.runtime-camera2d-jobs", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

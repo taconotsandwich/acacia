@@ -1,6 +1,6 @@
 # native packed Player conformance
 [private]
-[group("test-framework"), group("dev-only-host")]
+[group("test-framework")]
 [metadata("id=player.project-tests-native", "timeout=7200", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
 [env("CARGO_INCREMENTAL", "0")]
 player-project-tests-native:
@@ -8,7 +8,7 @@ player-project-tests-native:
 
 # managed packed CoreCLR Player conformance
 [private]
-[group("test-framework"), group("dev-only-host")]
+[group("test-framework")]
 [metadata("id=player.project-tests-coreclr", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 player-project-tests-coreclr:
@@ -16,7 +16,7 @@ player-project-tests-coreclr:
 
 # managed packed NativeAOT Player conformance
 [private]
-[group("test-framework"), group("dev-only-host")]
+[group("test-framework")]
 [metadata("id=player.project-tests-nativeaot", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 player-project-tests-nativeaot:
@@ -24,7 +24,7 @@ player-project-tests-nativeaot:
 
 # packed CoreCLR Player audio parity
 [private]
-[group("test-framework"), group("dev-only-host")]
+[group("test-framework")]
 [metadata("id=player.project-tests-audio-coreclr", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
@@ -35,7 +35,7 @@ player-project-tests-audio-coreclr:
 
 # packed NativeAOT Player audio parity
 [private]
-[group("test-framework"), group("dev-only-host")]
+[group("test-framework")]
 [metadata("id=player.project-tests-audio-nativeaot", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]

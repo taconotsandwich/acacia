@@ -1,13 +1,13 @@
 # UI canvas viewport pointer mapping
 [private]
-[group("viewport"), group("host")]
+[group("viewport")]
 [metadata("id=viewport.canvas-pointer-mapping", "timeout=720", "host=per-host", "kind=libtest")]
 viewport-canvas-pointer-mapping:
     env -u CARGO_BUILD_TARGET cargo test -p acacia-ui scaled_overlay_pointer_maps_viewport_position_to_canvas_layout --locked
 
 # editor shell viewport reload model
 [private]
-[group("viewport"), group("dev-only-host")]
+[group("viewport")]
 [metadata("id=viewport.reload-model", "timeout=600", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -16,7 +16,7 @@ viewport-reload-model:
 
 # editor shell viewport command surface
 [private]
-[group("viewport"), group("dev-only-host")]
+[group("viewport")]
 [metadata("id=viewport.command-surface", "timeout=1680", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
@@ -25,7 +25,7 @@ viewport-command-surface:
 
 # editor viewport render readback
 [private]
-[group("viewport"), group("dev-only-host")]
+[group("viewport")]
 [metadata("id=viewport.render-readback", "timeout=2160", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -35,7 +35,7 @@ viewport-render-readback:
 
 # editor viewport resize readback
 [private]
-[group("viewport"), group("dev-only-host")]
+[group("viewport")]
 [metadata("id=viewport.resize-readback", "timeout=2160", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

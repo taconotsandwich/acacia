@@ -1,6 +1,6 @@
 # UI document style and linked CSS UX snapshot
 [private]
-[group("ui-doc"), group("dev-only-host")]
+[group("ui-doc")]
 [metadata("id=ui-doc.style-snapshot", "timeout=450", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 ui-doc-style-snapshot: import-fixture-worker

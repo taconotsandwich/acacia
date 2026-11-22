@@ -1,6 +1,6 @@
 # GPU ordered compute-copy-readback contract
 [private]
-[group("gpu-software"), group("linux")]
+[group("gpu-software")]
 [metadata("id=gpu-software.ordered-compute-readback", "timeout=300", "host=linux-x86_64", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
@@ -10,7 +10,7 @@ gpu-software-ordered-compute-readback:
 
 # wgpu timestamp readback and cleanup
 [private]
-[group("gpu-software"), group("linux")]
+[group("gpu-software")]
 [metadata("id=gpu-software.wgpu-timestamps", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
@@ -20,7 +20,7 @@ gpu-software-wgpu-timestamps:
 
 # four-storage-buffer downlevel pipeline contract
 [private]
-[group("gpu-software"), group("linux")]
+[group("gpu-software")]
 [metadata("id=gpu-software.downlevel-storage-buffer-contract", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-software", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]

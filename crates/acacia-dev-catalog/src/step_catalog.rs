@@ -269,6 +269,15 @@ fn parse_steps(
     Ok(steps)
 }
 
+fn host_tier(host: &str) -> &str {
+    match host {
+        "per-host" => "host",
+        host if host.starts_with("linux") => "linux",
+        host if host.starts_with("macos") => "macos",
+        host => host,
+    }
+}
+
 fn recipe_step(
     name: &str,
     recipe: &dump::Recipe,
@@ -356,9 +365,14 @@ fn recipe_step(
         .map(|(key, value)| Ok((key.clone(), dump::env_value(&what, key, value)?)))
         .collect::<Result<BTreeMap<_, _>, String>>()?;
     let body = body::split(&what, &recipe.lines(&what)?)?;
+    let mut tiers = attributes.groups.clone();
+    let tier = host_tier(&host).to_owned();
+    if !tiers.contains(&tier) {
+        tiers.push(tier);
+    }
     Ok(CatalogStep {
         id: id.clone(),
-        tiers: attributes.groups.clone(),
+        tiers,
         host,
         probes,
         needs: acacia_dev_support::step_needs::parse(metadata.get("needs"))
