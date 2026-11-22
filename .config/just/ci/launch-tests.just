@@ -11,10 +11,11 @@ _test-launch:
         flock -w 10 "$CI_STATE/.coordinator.lock" true
     }
     cleanup() {
-        for name in stalled accepted-stall; do
+        for name in delayed stalled accepted-stall; do
             [[ ! -d $CI_LAUNCH_FIXTURE/$name ]] || touch "$CI_LAUNCH_FIXTURE/$name/release"
         done
         [[ -z ${launcher:-} ]] || wait "$launcher" || true
+        [[ -z ${collector:-} ]] || wait "$collector" || true
         stop_coordinator
         rm -rf "$temporary"
     }
@@ -54,8 +55,7 @@ _test-launch:
             jq '.metadata.uid="job-fixture"' "$3" >"$directory/job.json"
             if [[ $(cat "$directory/mode") == delayed ]]; then
                 touch "$directory/accepted"
-                until=$((SECONDS+5))
-                until [[ -f $directory/release ]] || ((SECONDS >= until)); do sleep 0.05; done
+                until [[ -f $directory/release ]]; do sleep 0.05; done
                 echo 'delayed response EOF after acceptance' >&2; exit 1
             fi
             if [[ $(cat "$directory/mode") == lost ]]; then echo 'response EOF after acceptance' >&2; exit 1; fi
@@ -64,7 +64,20 @@ _test-launch:
         *) echo "unexpected kubectl call: $*" >&2; exit 1 ;;
     esac
     SH
-    chmod +x "$temporary/bin/kubectl"
+    export CI_LAUNCH_FLOCK
+    CI_LAUNCH_FLOCK=$(command -v flock)
+    cat >"$temporary/bin/flock" <<'SH'
+    #!/usr/bin/env bash
+    set -eu
+    path=$(readlink "/proc/self/fd/${*: -1}") || path=
+    if [[ ${CI_LAUNCH_COLLECTOR:-false} == true && $path == "$ACACIA_CI_STATE/runs/delayed/.launch.lock" && $1 != -u ]]; then
+        # Prove the collector reached the launch lock while its response is held.
+        if "$CI_LAUNCH_FLOCK" -n "${*: -1}"; then echo 'collector did not wait for the launch response' >&2; exit 1; fi
+        touch "$CI_LAUNCH_FIXTURE/delayed/collector-waiting"
+    fi
+    exec "$CI_LAUNCH_FLOCK" "$@"
+    SH
+    chmod +x "$temporary/bin/kubectl" "$temporary/bin/flock"
     cat >"$temporary/bin/engine-stub" <<'SH'
     #!/usr/bin/env bash
     set -eu
@@ -149,20 +162,24 @@ _test-launch:
     fixture delayed delayed
     ci _launch delayed &
     launcher=$!
-    until=$((SECONDS+5))
     until [[ -f $CI_LAUNCH_FIXTURE/delayed/accepted ]]; do
-        ((SECONDS < until)) || die 'delayed submission did not reach the server'
+        kill -0 "$launcher" 2>/dev/null || die 'launcher exited before the delayed submission reached the server'
         sleep 0.05
     done
     fixture_result delayed
     touch "$CI_LAUNCH_FIXTURE/delayed/completed"
-    ci collect delayed >/dev/null &
+    CI_LAUNCH_COLLECTOR=true ci collect delayed >/dev/null &
     collector=$!
-    sleep 0.2
+    until [[ -f $CI_LAUNCH_FIXTURE/delayed/collector-waiting ]]; do
+        kill -0 "$collector" 2>/dev/null || die 'collector exited before waiting for the launch response'
+        kill -0 "$launcher" 2>/dev/null || die 'launcher exited before the delayed response was released'
+        sleep 0.05
+    done
     check test ! -f "$CI_STATE/runs/delayed/retained.json"
     touch "$CI_LAUNCH_FIXTURE/delayed/release"
     wait "$launcher"
     wait "$collector"
+    launcher=; collector=
     check jq -e '.state == "accepted" and (.attempts[0].error|contains("delayed response EOF"))' "$CI_STATE/runs/delayed/results/controller/launch.json"
     ci cleanup delayed >/dev/null
     fixture unknown unknown
