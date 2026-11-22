@@ -23,7 +23,11 @@ mod tests {
         TestFailure::assertion(error.to_string())
     }
 
-    #[acacia_test(host = TestHost::Player, presentation = TestPresentation::Offscreen, fixture = "assets/worlds/video.acacia", max_frames = 3000)]
+    // A fresh Windows image can spend over a minute in CreateProcess before
+    // its suspended primary thread can run.
+    const PLAYER_TIMEOUT_MS: u64 = if cfg!(windows) { 120_000 } else { 30_000 };
+
+    #[acacia_test(host = TestHost::Player, presentation = TestPresentation::Offscreen, fixture = "assets/worlds/video.acacia", max_frames = 3000, timeout_ms = PLAYER_TIMEOUT_MS)]
     #[derive(Default)]
     struct PackedVideo {
         stage: u8,
