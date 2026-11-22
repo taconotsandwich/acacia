@@ -418,6 +418,7 @@ free() {
     : >"$found"
     for i in "$@"; do
         printf '$ %s\n' "${lists[i]}" >>"$log"
+        : >"$tmp/list-$i.err"
         set -m
         (eval "${lists[i]}") </dev/null >"$tmp/list-$i.json" 2>"$tmp/list-$i.err" &
         lister=$!
