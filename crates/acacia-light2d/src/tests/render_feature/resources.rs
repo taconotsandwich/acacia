@@ -20,7 +20,7 @@ impl Fixture {
             )],
         )
         .unwrap();
-        let light_layout = light_layout(&gpu);
+        let light_layout = light_layout(&gpu, gpu::ShaderStages::FRAGMENT);
         let view = |format| {
             gpu.create_texture(&gpu::TextureDescriptor {
                 label: Some("light draw resource fixture"),
@@ -96,12 +96,15 @@ impl Fixture {
     }
 }
 
-fn light_layout(gpu: &acacia_gpu::GpuDevice) -> gpu::BindGroupLayout {
+fn light_layout(
+    gpu: &acacia_gpu::GpuDevice,
+    visibility: gpu::ShaderStages,
+) -> gpu::BindGroupLayout {
     gpu.create_bind_group_layout(&gpu::BindGroupLayoutDescriptor {
         label: Some("light draw fixture storage"),
         entries: &[gpu::BindGroupLayoutEntry {
             binding: 0,
-            visibility: gpu::ShaderStages::FRAGMENT,
+            visibility,
             ty: gpu::BindingType::Buffer {
                 ty: gpu::BufferBindingType::Storage { read_only: true },
                 has_dynamic_offset: false,
@@ -190,7 +193,7 @@ fn light_pipeline_reuse_respects_format_blending_package_and_light_layout() {
         first.pipeline == repeated.pipeline,
         "retain the matching pipeline across other output variants"
     );
-    fixture.light_layout = light_layout(&fixture.gpu);
+    fixture.light_layout = light_layout(&fixture.gpu, gpu::ShaderStages::FRAGMENT);
     let rebound = draw(
         &fixture,
         false,
@@ -198,7 +201,21 @@ fn light_pipeline_reuse_respects_format_blending_package_and_light_layout() {
         gpu::TextureFormat::Rgba8UnormSrgb,
     );
     assert!(
-        first.pipeline != rebound.pipeline,
-        "a replacement light layout requires its own pipeline"
+        first.pipeline == rebound.pipeline,
+        "structurally identical light layouts share the cached pipeline"
+    );
+    fixture.light_layout = light_layout(
+        &fixture.gpu,
+        gpu::ShaderStages::VERTEX | gpu::ShaderStages::FRAGMENT,
+    );
+    let changed = draw(
+        &fixture,
+        false,
+        Some(gpu::Color::BLACK),
+        gpu::TextureFormat::Rgba8UnormSrgb,
+    );
+    assert!(
+        first.pipeline != changed.pipeline,
+        "a structurally different light layout requires its own pipeline"
     );
 }
