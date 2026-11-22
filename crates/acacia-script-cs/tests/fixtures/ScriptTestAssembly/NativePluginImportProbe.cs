@@ -27,6 +27,12 @@ public partial class NativePluginImportProbe : AcaciaScript, IAwake
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial long mismatched_add(int a, int b);
 
+    // A distinct logical import cannot resolve through Windows' loaded-DLL
+    // basename lookup or a P/Invoke stub exercised by the editor Play probe.
+    [LibraryImport("test_plugin_player_context", EntryPoint = "add")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int add_from_host(int a, int b);
+
     private const string MismatchedLibrary = "test_plugin_mismatched";
 
     public int Sum;
@@ -44,7 +50,7 @@ public partial class NativePluginImportProbe : AcaciaScript, IAwake
     {
         try
         {
-            return add(a, b);
+            return add_from_host(a, b);
         }
         catch (System.DllNotFoundException)
         {

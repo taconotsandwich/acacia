@@ -150,7 +150,7 @@ fn player_imports_reach_plugins_through_the_game_assembly() {
     .expect("resolve AddFromHost");
 
     let mut app = acacia_app::App::new();
-    app.load_dylib_plugin("test_plugin", &plugin)
+    app.load_dylib_plugin("test_plugin_player_context", &plugin)
         .expect("load the plugin before scripting, as a player does");
 
     crate::managed_scripts::connect_coreclr_plugin_imports(&mut app, host, &engine_dll)
