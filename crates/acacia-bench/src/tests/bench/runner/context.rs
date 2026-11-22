@@ -69,7 +69,9 @@ fn a_pair_must_use_the_stored_device_and_the_same_actual_device() {
     let baseline = baseline("adapter-a");
     let mut current = batch(Some("adapter-a"));
     let mut reference = batch(Some("adapter-a"));
-    qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+    assert!(
+        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).is_none()
+    );
     assert!(
         current
             .samples
@@ -80,19 +82,30 @@ fn a_pair_must_use_the_stored_device_and_the_same_actual_device() {
     reference
         .context
         .insert("gpu-adapter".into(), "adapter-b".into());
+    let reason =
+        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+    assert!(reason.contains("runtime.target.gpu-adapter"), "{reason}");
     assert!(
-        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference))
-            .unwrap_err()
-            .contains("paired runtime context differs")
+        reason.contains("adapter-a") && reason.contains("adapter-b"),
+        "{reason}"
+    );
+    assert!(
+        current
+            .samples
+            .iter()
+            .chain(&reference.samples)
+            .all(|sample| {
+                sample.failed.is_none() && sample.inconclusive.as_deref() == Some(reason.as_str())
+            })
     );
     current
         .context
         .insert("gpu-adapter".into(), "adapter-b".into());
-    assert!(
-        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference))
-            .unwrap_err()
-            .contains("differs from baseline")
-    );
+    let reason =
+        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+    assert!(reason.contains("runtime.target.gpu-adapter"), "{reason}");
+    assert!(reason.contains("baseline=Some(\"adapter-a\")"), "{reason}");
+    assert!(reason.contains("current=Some(\"adapter-b\")"), "{reason}");
 }
 
 #[test]
@@ -110,13 +123,15 @@ fn missing_device_context_disqualifies_both_sides_and_secondary_metrics() {
         } else {
             None
         });
-        qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+        let reason =
+            qualify_context(&target, Some(&baseline), &mut current, Some(&mut reference)).unwrap();
+        assert!(reason.contains("runtime.target.gpu-adapter"), "{reason}");
         for result in [&current, &reference] {
             assert!(result.samples.iter().all(|sample| {
                 sample
                     .inconclusive
                     .as_deref()
-                    .is_some_and(|reason| reason.contains("runtime context missing"))
+                    .is_some_and(|reason| reason.contains("runtime.target.gpu-adapter"))
             }));
         }
     }
@@ -194,3 +209,6 @@ fn unavailable_batches_include_required_child_units_and_limits() {
         .unwrap();
     assert_eq!(bytes.absolute_limit, Some(64.0));
 }
+
+#[path = "context_execution.rs"]
+mod execution;

@@ -278,5 +278,53 @@ fn failed_preparation_parent_preserves_dynamic_cases_for_comparison() {
         }],
     );
     let error = compare_all(home, "core", "source-inputs", "main", None).unwrap_err();
-    assert_eq!(error, "benchmark regression");
+    assert_eq!(error, "benchmark workload failed");
+}
+
+#[test]
+fn a_failed_target_is_absent_from_an_otherwise_published_baseline() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(directory.path());
+    let failed = Sample {
+        id: "broken.case".into(),
+        values: Vec::new(),
+        failed: Some("program failed: deliberate failure".into()),
+        absolute_limit: Some(0.0),
+        ..measurement()
+    };
+    store_run(home, vec![measurement(), failed]);
+    let path = home.join("runs/core.json");
+    let mut run: Run = read(&path).unwrap();
+    run.sample_targets
+        .insert("broken.case".into(), "broken-target".into());
+    write(&path, &run).unwrap();
+    let error = compare_all(
+        home,
+        "core",
+        "source-inputs",
+        "partial",
+        Some("keep completed targets"),
+    )
+    .unwrap_err();
+    assert!(error.contains("workload failed"), "{error}");
+    let baseline = read_baseline(home, "core", "partial").unwrap();
+    assert_eq!(baseline.run.samples.len(), 1);
+    assert_eq!(baseline.run.samples[0].id, measurement().id);
+    assert_eq!(
+        baseline.run.absent["broken.case:instructions"],
+        "program failed: deliberate failure"
+    );
+    assert_eq!(baseline.reason, "keep completed targets");
+    let mut current: Run = read(&home.join("runs/core.json")).unwrap();
+    let original = current.samples[1].clone();
+    assert_eq!(
+        sample_verdict(&original, &current, &baseline, "partial").unwrap(),
+        Verdict::Failed("program failed: deliberate failure".into())
+    );
+    current.samples[1].failed = None;
+    current.samples[1].values = vec![0.0; 5];
+    assert!(
+        matches!(sample_verdict(&current.samples[1], &current, &baseline, "partial").unwrap(),
+        Verdict::Inconclusive(reason) if reason.contains("no baseline yet"))
+    );
 }

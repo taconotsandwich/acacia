@@ -57,11 +57,13 @@ fn workload_failures_override_noisy_relative_measurements() {
     assert_eq!(samples[0].values, [10.0]);
     assert_eq!(
         super::super::metrics::absolute(&samples[0]).unwrap(),
-        Some(super::super::metrics::Verdict::Regression)
+        Some(super::super::metrics::Verdict::Failed(
+            "incorrect PCM".into()
+        ))
     );
     assert_eq!(
         super::super::metrics::compare(&baseline, &samples[0]).unwrap(),
-        super::super::metrics::Verdict::Regression
+        super::super::metrics::Verdict::Failed("incorrect PCM".into())
     );
 }
 

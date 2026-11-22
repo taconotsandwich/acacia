@@ -70,9 +70,10 @@ metric="count"
     .unwrap();
     let mut target = registry.targets["counter"].clone();
     let extra = Metric::from("resident-bytes");
-    target
-        .metrics
-        .insert(extra.clone(), target.metrics[&Metric::Bytes].clone());
+    target.metrics.insert(
+        extra.clone(),
+        target.metrics[&Metric::from("bytes")].clone(),
+    );
     assert_eq!(
         counter_metric(
             &target,
@@ -81,7 +82,7 @@ metric="count"
             &crate::test_support::metric("bytes")
         )
         .unwrap(),
-        Metric::Bytes
+        Metric::from("bytes")
     );
     target
         .required_outputs
@@ -107,7 +108,7 @@ metric="count"
             &crate::test_support::metric("bytes")
         )
         .unwrap(),
-        Metric::Bytes
+        Metric::from("bytes")
     );
 }
 
@@ -132,9 +133,10 @@ metric="count"
     .remove("counter")
     .unwrap();
     let alias = Metric::from("allocation-events");
-    target
-        .metrics
-        .insert(alias.clone(), target.metrics[&Metric::Count].clone());
+    target.metrics.insert(
+        alias.clone(),
+        target.metrics[&Metric::from("count")].clone(),
+    );
     target.case_metrics.insert(
         target.cases[0].clone(),
         alias.resolve(&target.metrics).unwrap(),
@@ -157,7 +159,7 @@ metric="count"
             &crate::test_support::metric("bytes")
         )
         .unwrap(),
-        Metric::Bytes
+        Metric::from("bytes")
     );
 }
 
@@ -182,7 +184,7 @@ metric="count"
     .remove("counter")
     .unwrap();
     let alias = Metric::from("kilo-events");
-    let mut definition = target.metrics[&Metric::Count].clone();
+    let mut definition = target.metrics[&Metric::from("count")].clone();
     definition.counter_fields.clear();
     definition.scale = 1000.0;
     target.metrics.insert(alias.clone(), definition);
@@ -198,6 +200,40 @@ metric="count"
     )
     .unwrap();
     assert_eq!(batch.samples.len(), 1);
+    normalize(&target, &mut batch).unwrap();
     assert_eq!(batch.samples[0].metric, alias);
     assert_eq!(batch.samples[0].values, [1.0]);
+}
+
+#[test]
+fn workload_written_values_use_the_same_metric_scale_as_counters() {
+    let mut target = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="workload"
+sets=["fixture"]
+runner="command"
+source="main.sh"
+command=["sh", "{output}/main.sh"]
+cases=["workload.case"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("workload")
+    .unwrap();
+    let mut definition = target.metrics[&Metric::from("count")].clone();
+    definition.scale = 1000.0;
+    target.metrics.insert(Metric::from("count"), definition);
+    let mut batch = Batch::default();
+    measurements(
+        br#"{"case":"workload.case","metric":"count","value":2000}"#,
+        &mut batch,
+    )
+    .unwrap();
+    normalize(&target, &mut batch).unwrap();
+    assert_eq!(batch.samples[0].values, [2.0]);
 }

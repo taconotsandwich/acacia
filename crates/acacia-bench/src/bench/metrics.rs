@@ -16,12 +16,13 @@ pub(super) struct Sample {
 pub(super) enum Verdict {
     Pass,
     Regression,
+    Failed(String),
     Inconclusive(String),
 }
 
 pub(super) fn absolute(sample: &Sample) -> Result<Option<Verdict>, String> {
-    if sample.failed.is_some() {
-        return Ok(Some(Verdict::Regression));
+    if let Some(reason) = &sample.failed {
+        return Ok(Some(Verdict::Failed(reason.clone())));
     }
     if sample
         .values
@@ -63,17 +64,26 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
             ));
         }
     }
-    if baseline.metric.unit() != current.metric.unit()
-        || baseline.metric.scale() != current.metric.scale()
+    let same_meaning = baseline.metric.definition().map(|metric| metric.meaning)
+        == current.metric.definition().map(|metric| metric.meaning);
+    if !same_meaning
+        || (baseline.metric.unit() != current.metric.unit()
+            && !current.metric.time()
+            && !current.metric.instructions())
     {
-        return Err(format!(
-            "{}: metric {} unit differs: baseline={:?}, current={:?}",
+        return Ok(Verdict::Inconclusive(format!(
+            "{}: metric units cannot be compared: baseline={:?}, current={:?}",
             current.id,
-            current.metric,
             baseline.metric.unit(),
             current.metric.unit()
-        ));
+        )));
     }
+    let mut normalized = baseline.clone();
+    let factor = current.metric.scale() / baseline.metric.scale();
+    for value in &mut normalized.values {
+        *value /= factor;
+    }
+    let baseline = &normalized;
     let definition = current
         .metric
         .definition()

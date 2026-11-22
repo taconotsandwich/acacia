@@ -266,8 +266,25 @@ pub(super) fn compare_run(
         if reason.trim().is_empty() {
             return Err("baseline reason must not be empty".into());
         }
+        let failed_targets: BTreeMap<_, _> = run
+            .samples
+            .iter()
+            .filter_map(|sample| {
+                sample
+                    .failed
+                    .as_ref()
+                    .map(|reason| (run.sample_targets[&sample.id].clone(), reason.clone()))
+            })
+            .collect();
+        let had_failures = !failed_targets.is_empty();
         let mut conclusive = Vec::new();
         for sample in &run.samples {
+            if let Some(reason) = failed_targets.get(&run.sample_targets[&sample.id]) {
+                println!("FAILED {} ({:?}): {reason}", sample.id, sample.metric);
+                run.absent
+                    .insert(format!("{}:{:?}", sample.id, sample.metric), reason.clone());
+                continue;
+            }
             if super::metrics::absolute(sample)? == Some(Verdict::Regression) {
                 return Err(format!(
                     "cannot set baseline: absolute limit breached for {} ({:?})",
@@ -280,7 +297,9 @@ pub(super) fn compare_run(
                     run.absent
                         .insert(format!("{}:{:?}", sample.id, sample.metric), reason);
                 }
-                Verdict::Regression => unreachable!("absolute bounds checked above"),
+                Verdict::Regression | Verdict::Failed(_) => {
+                    unreachable!("failures and bounds checked above")
+                }
             }
         }
         run.samples = conclusive;
@@ -330,30 +349,36 @@ pub(super) fn compare_run(
         drop(_shared);
         retention::prune(home)?;
         println!("BASELINE {} reason={reason}", path.display());
+        if had_failures {
+            return Err(
+                "benchmark workload failed; failed targets recorded as absent in baseline".into(),
+            );
+        }
         return Ok(false);
     }
     if !path.is_file() {
+        let mut failed = false;
         for sample in &run.samples {
-            if super::metrics::absolute(sample)? == Some(Verdict::Regression) {
-                if let Some(reason) = &sample.failed {
-                    return Err(format!(
-                        "benchmark workload failed: {} ({:?}): {reason}",
-                        sample.id, sample.metric
-                    ));
+            match super::metrics::absolute(sample)? {
+                Some(Verdict::Failed(reason)) => {
+                    println!("FAILED {} ({:?}): {reason}", sample.id, sample.metric);
+                    failed = true;
                 }
-                return Err(format!(
-                    "absolute limit breached: {} ({:?})",
+                Some(Verdict::Regression) => {
+                    println!("LIMIT {} ({:?})", sample.id, sample.metric);
+                    failed = true;
+                }
+                _ => println!(
+                    "NO BASELINE YET {} ({:?}): {name}",
                     sample.id, sample.metric
-                ));
+                ),
             }
         }
-        for sample in &run.samples {
-            println!(
-                "NO BASELINE YET {} ({:?}): {name}",
-                sample.id, sample.metric
-            );
-        }
-        return Ok(true);
+        return if failed {
+            Err("benchmark workload failed or absolute limit breached".into())
+        } else {
+            Ok(true)
+        };
     }
     let baseline = read_baseline(home, selection, name)?;
     validate_sample_targets(&baseline.run)?;
@@ -387,6 +412,7 @@ pub(super) fn compare_run(
     let mut failed = false;
     let mut inconclusive = 0;
     let mut advisory = 0;
+    let mut workload_failed = false;
     let os = run.artifact.fingerprint.get("os").map(String::as_str);
     let comparisons = run
         .samples
@@ -395,6 +421,11 @@ pub(super) fn compare_run(
         .collect::<Result<Vec<_>, String>>()?;
     for (current, verdict) in comparisons {
         match verdict {
+            Verdict::Failed(reason) => {
+                workload_failed = true;
+                failed = true;
+                println!("FAILED {} ({:?}): {reason}", current.id, current.metric);
+            }
             Verdict::Pass => println!("PASS {} ({:?})", current.id, current.metric),
             Verdict::Regression => {
                 if super::metrics::absolute(current)? == Some(Verdict::Regression)
@@ -421,7 +452,12 @@ pub(super) fn compare_run(
         baseline.reason
     );
     if failed {
-        Err("benchmark regression".into())
+        Err(if workload_failed {
+            "benchmark workload failed"
+        } else {
+            "benchmark regression"
+        }
+        .into())
     } else {
         Ok(inconclusive > 0)
     }
@@ -478,7 +514,7 @@ fn sample_verdict(
     }
     let paired = paired_reference(current, run, name);
     if let Some(reference) = paired
-        && super::metrics::absolute(reference)? == Some(Verdict::Regression)
+        && super::metrics::absolute(reference)?.is_some()
     {
         return Ok(Verdict::Inconclusive(format!(
             "reference {} ({:?}) failed or breached its bound",

@@ -45,7 +45,6 @@ fn fresh_run_builds_and_a_failed_build_publishes_a_failed_sample() {
     let home = home_path.as_path();
     let mut selection = BenchmarkSelection {
         targets: vec![target],
-        samples: vec![],
         ..Default::default()
     };
     let options =
@@ -85,7 +84,6 @@ fn single_sample_absolute_failure_is_published_and_fails_the_run() {
         });
     let selection = BenchmarkSelection {
         targets: vec![target],
-        samples: vec![],
         ..Default::default()
     };
     let options =
@@ -217,10 +215,11 @@ fn a_noisy_run_publishes_a_warmup_failure_and_keeps_measuring() {
     assert!(sample.inconclusive.is_some());
     assert_eq!(sample.values.len(), options.repeat);
     assert!(sample.values.iter().all(|value| *value > 0.0));
-    assert_eq!(
+    assert!(matches!(
         super::super::super::metrics::absolute(sample).unwrap(),
-        Some(super::super::super::metrics::Verdict::Regression)
-    );
+        Some(super::super::super::metrics::Verdict::Failed(reason))
+            if reason.contains("deliberate warmup failure")
+    ));
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -236,7 +235,6 @@ fn unavailable_targets_do_not_prevent_other_results_from_being_published() {
     unavailable.capabilities = vec!["macos".into()];
     let selection = BenchmarkSelection {
         targets: vec![unavailable, target],
-        samples: vec![],
         capabilities: BTreeMap::from([(
             "macos".into(),
             acacia_bench::registry::Capability {
@@ -483,3 +481,6 @@ fn paired_reference_keeps_its_saved_bounds_when_candidate_bounds_change() {
     assert_eq!(reference.values, [1.0]);
     assert_eq!(reference.minimum_limit, Some(1.0));
 }
+
+#[path = "policy.rs"]
+mod policy;

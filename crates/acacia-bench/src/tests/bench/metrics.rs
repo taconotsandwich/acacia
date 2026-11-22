@@ -282,3 +282,49 @@ relative_threshold = 0.10
         Verdict::Inconclusive("need at least 7 independent repeats".into())
     );
 }
+
+#[test]
+fn storage_scale_changes_preserve_physical_value_comparisons() {
+    let metric = crate::test_support::metric("nanoseconds");
+    let baseline = sample(metric.clone(), vec![1000.0; 5]);
+    let mut definition = metric.definition().unwrap().clone();
+    definition.scale = 1000.0;
+    definition.unit = "us".into();
+    let scaled = metric
+        .resolve(&std::collections::BTreeMap::from([(
+            metric.clone(),
+            definition,
+        )]))
+        .unwrap();
+    assert_eq!(
+        compare(&baseline, &sample(scaled.clone(), vec![1.0; 5])).unwrap(),
+        Verdict::Pass
+    );
+    assert_eq!(
+        compare(&baseline, &sample(scaled, vec![1.12; 5])).unwrap(),
+        Verdict::Regression
+    );
+}
+
+#[test]
+fn incompatible_metric_meaning_or_counter_units_are_inconclusive() {
+    for id in ["nanoseconds", "count"] {
+        let metric = crate::test_support::metric(id);
+        let baseline = sample(metric.clone(), vec![1000.0; 5]);
+        let mut definition = metric.definition().unwrap().clone();
+        definition.unit = "unrelated-events".into();
+        if metric.time() {
+            definition.meaning = acacia_bench::registry::Meaning::Counter;
+        }
+        let incompatible = metric
+            .resolve(&std::collections::BTreeMap::from([(
+                metric.clone(),
+                definition,
+            )]))
+            .unwrap();
+        assert!(matches!(
+            compare(&baseline, &sample(incompatible, vec![1000.0; 5])).unwrap(),
+            Verdict::Inconclusive(reason) if reason.contains("cannot be compared")
+        ));
+    }
+}

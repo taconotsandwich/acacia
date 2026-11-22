@@ -122,8 +122,7 @@ fn collect_inner(
             .get(case)
             .cloned()
             .unwrap_or_else(|| target.metric.clone());
-        let scaled = instructions as f64 / metric.scale();
-        row(&mut batch, case.into(), metric, scaled)?;
+        row(&mut batch, case.into(), metric, instructions as f64)?;
         if result_file.is_file() {
             measurements(
                 &fs::read(&result_file)
@@ -143,8 +142,8 @@ fn collect_inner(
         })?;
         measurements(&data, &mut batch)?;
     }
+    normalize(target, &mut batch)?;
     for sample in &mut batch.samples {
-        sample.metric = sample.metric.resolve(&target.metrics)?;
         if let Some(error) = &mut sample.failed {
             *error = format!(
                 "{}: program {}: {error}",
@@ -155,6 +154,16 @@ fn collect_inner(
     }
     reduce_time_observations(target, &mut batch);
     Ok(batch)
+}
+
+fn normalize(target: &BenchmarkTarget, batch: &mut Batch) -> Result<(), String> {
+    for sample in &mut batch.samples {
+        sample.metric = sample.metric.resolve(&target.metrics)?;
+        for value in &mut sample.values {
+            *value /= sample.metric.scale();
+        }
+    }
+    Ok(())
 }
 
 fn instruction_total(directory: &Path) -> Result<u64, String> {
@@ -266,8 +275,7 @@ fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Resul
                 if let Some(value) = value[field.as_str()].as_u64() {
                     let id = format!("{prefix}.{case}.{size}.{field}");
                     let metric = counter_metric(target, &id, &definition.unit, metric)?;
-                    let scaled = value as f64 / metric.scale();
-                    row(batch, id, metric, scaled)?;
+                    row(batch, id, metric, value as f64)?;
                 }
             }
         }
