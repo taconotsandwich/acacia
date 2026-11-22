@@ -1,4 +1,8 @@
-use std::{num::NonZeroU64, ptr::NonNull};
+use std::{
+    num::NonZeroU64,
+    ptr::NonNull,
+    time::{Duration, Instant},
+};
 
 use objc2::runtime::ProtocolObject;
 use objc2_metal::MTLDevice;
@@ -10,6 +14,9 @@ pub(super) const SAMPLE_COUNT: usize = 256;
 const MAX_SPREAD_PPM: u128 = 5_000;
 const MIN_CPU_SPAN_NS: u64 = 5_000;
 const MIN_GPU_SPAN: u64 = 256;
+// Back-to-back samples in an optimized build span under a microsecond, too
+// short for either minimum, so samples are paced by the host clock instead.
+const SAMPLE_SPACING: Duration = Duration::from_nanos(250);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct ClockSample {
@@ -29,7 +36,12 @@ pub(super) fn measure(
     device: &ProtocolObject<dyn MTLDevice>,
 ) -> Result<Calibration, TimestampRejection> {
     let mut samples = [ClockSample::default(); SAMPLE_COUNT];
-    for sample in &mut samples {
+    let started = Instant::now();
+    for (index, sample) in samples.iter_mut().enumerate() {
+        let due = SAMPLE_SPACING * index as u32;
+        while started.elapsed() < due {
+            std::hint::spin_loop();
+        }
         // SAFETY: both initialized outputs remain uniquely borrowed, non-null and valid
         // for this synchronous call. No GPU commands or waits are issued here.
         unsafe {
