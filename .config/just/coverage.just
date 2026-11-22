@@ -2,11 +2,41 @@
 # checkout under a test/ directory would otherwise ignore every file.
 coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$]', '\$0') + '(/.*)?(bindings/output/|crates/acacia-bindgen/|-derive/|/tests?/)'
 
-# Collect the default Rust and C# reports.
-coverage: verify::import-fixture-worker coverage-rust coverage-dotnet
+# Collect rust or dotnet coverage; check enforces the floor, html and open render reports; --package selects Rust scope.
+[group("quality")]
+coverage *args:
+    #!/bin/sh
+    set -eu
+    action=all
+    case "${1-}" in rust|dotnet|check|html|open) action=$1; shift ;; esac
+    package=
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+        --package) package=${2:?--package requires a package}; shift 2 ;;
+        *) echo 'usage: just coverage [rust|dotnet|check|html|open] [--package NAME]' >&2; exit 2 ;;
+        esac
+    done
+    case "$action" in
+    dotnet|check) [ -z "$package" ] || { echo "--package does not apply to $action" >&2; exit 2; } ;;
+    esac
+    case "$action" in
+    all|html|open) just verify::import-fixture-worker ;;
+    esac
+    case "$action" in
+    dotnet) exec just _coverage-dotnet ;;
+    esac
+    just _coverage-rust "$package"
+    case "$action" in
+    all) just _coverage-dotnet ;;
+    check) just _coverage-report --summary-only --fail-under-lines 66 ;;
+    html|open) just _coverage-report --html --output-dir coverage/rust/html ;;
+    esac
+    if [ "$action" = open ]; then
+        case "$(uname -s)" in Darwin) open coverage/rust/html/index.html ;; *) xdg-open coverage/rust/html/index.html ;; esac
+    fi
 
-# Measure the workspace, or a single Rust package.
-coverage-rust package="":
+[private]
+_coverage-rust package:
     #!/bin/sh
     set -eu
     export CARGO_TARGET_DIR="$PWD/target/coverage"
@@ -30,20 +60,8 @@ coverage-rust package="":
     just _coverage-report --summary-only > coverage/rust/summary.txt
     cat coverage/rust/summary.txt
 
-# Enforce the whole-workspace line-coverage floor.
-coverage-check: coverage-rust
-    @just _coverage-report --summary-only --fail-under-lines 66
-
-# Measure Rust coverage and render an HTML report.
-coverage-html package="": verify::import-fixture-worker (coverage-rust package)
-    @just _coverage-report --html --output-dir coverage/rust/html
-
-# Measure Rust coverage and open the HTML report.
-coverage-open package="": (coverage-html package)
-    @case "$(uname -s)" in Darwin) open coverage/rust/html/index.html ;; *) xdg-open coverage/rust/html/index.html ;; esac
-
-# Collect the four managed test projects' Cobertura reports.
-coverage-dotnet:
+[private]
+_coverage-dotnet:
     #!/bin/sh
     set -eu
     mkdir -p coverage/dotnet

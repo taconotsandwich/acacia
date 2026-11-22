@@ -40,7 +40,7 @@ fn published_folders_include_their_producers_and_every_consumer() {
         step("unrelated", &["true"]),
         late,
         implicit,
-        step("quality.coverage-floor", &["just", "coverage-check"]),
+        step("quality.coverage-floor", &["just", "coverage", "check"]),
     ];
     let groups = build_groups(Path::new(ROOT), &inventory(), &steps, &|_| None);
     let members = |folder: &str| {
