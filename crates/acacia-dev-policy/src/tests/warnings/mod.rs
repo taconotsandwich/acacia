@@ -27,7 +27,15 @@ fn arguments(recipe: &str) -> Vec<String> {
 }
 
 fn arguments_on_host(recipe: &str, host: &str) -> Vec<String> {
-    let output = Command::new("just")
+    arguments_with_target(recipe, host, None)
+}
+
+fn arguments_with_target(recipe: &str, host: &str, target: Option<&str>) -> Vec<String> {
+    let mut launcher = Command::new("just");
+    if let Some(target) = target {
+        launcher.env("CARGO_BUILD_TARGET", target);
+    }
+    let output = launcher
         .current_dir(workspace_root().unwrap())
         .args(["--set", "warnings_host", host, "--dry-run", recipe])
         .output()
@@ -52,6 +60,9 @@ fn arguments_on_host(recipe: &str, host: &str) -> Vec<String> {
             .args(&words[1..=position])
             .arg("--print-command")
             .args(&words[position + 1..]);
+        if let Some(target) = target {
+            command.env("CARGO_BUILD_TARGET", target);
+        }
         let output = command.output().expect("expand benchmark feature gates");
         assert!(
             output.status.success(),
@@ -178,4 +189,18 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
             "every linted feature must gate a Cargo target or an integration test module: {unexplained:?}"
         );
     }
+}
+
+#[test]
+fn benchmark_feature_helper_ignores_cross_build_target_for_one_selection() {
+    let arguments = arguments_with_target(
+        "warnings-editor",
+        std::env::consts::OS,
+        Some("uninstalled-cross-target"),
+    );
+    assert!(
+        values(&arguments, "--features")
+            .iter()
+            .any(|feature| feature.ends_with("/benchmarks"))
+    );
 }

@@ -125,7 +125,7 @@ clippy-editor:
 warnings_host := os()
 
 warnings-runtime:
-    @cargo run --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy \
+    @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy \
         -p acacia \
         -p acacia-acceptance-native-script-probe \
         -p acacia-acl \
@@ -359,7 +359,7 @@ warnings-runtime:
         -- -D warnings
 
 warnings-editor:
-    @cargo run --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy \
+    @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy \
         -p acacia-acceptance \
         -p acacia-audio-editor \
         -p acacia-bench \
