@@ -622,6 +622,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-dev-support",
  "acacia-file-lock",
+ "acacia-fs",
  "acacia-project",
  "cargo_metadata",
  "clap",

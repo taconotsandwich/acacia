@@ -92,7 +92,7 @@ copyleft:
 bench *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    exec cargo run --quiet -p acacia-bench -- "$@"
+    exec env -u CARGO_BUILD_TARGET cargo run --quiet -p acacia-bench -- "$@"
 
 # Print digests of the glyph masks the UI text atlas draws from the repo fonts; compare runs across a font crate update.
 glyph-digest:

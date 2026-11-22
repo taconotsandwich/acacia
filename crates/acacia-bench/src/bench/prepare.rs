@@ -194,9 +194,7 @@ fn build_target(
             let executable = if Path::new(&executable).is_absolute() {
                 Path::new(&executable).to_path_buf()
             } else {
-                env::split_paths(&env::var_os("PATH").unwrap_or_default())
-                    .map(|path| path.join(&executable))
-                    .find(|path| path.is_file())
+                acacia_fs::find_executable(&executable)
                     .ok_or_else(|| format!("{}: missing program {executable}", target.id))?
             };
             let mut environment = sample_environment(target, &sample_root)?;

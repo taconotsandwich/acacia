@@ -97,7 +97,7 @@ pub(super) fn selection_source(
             && let Some(path) = &target.source
         {
             let path = root.join(path);
-            let identity = super::prepare::cache::source_identity(&path)
+            let identity = super::prepare::cache::source_identity(root, &path)
                 .unwrap_or_else(|error| format!("unreadable {}: {error}", path.display()));
             inputs.insert(&target.id, identity);
         }

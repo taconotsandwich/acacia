@@ -137,6 +137,7 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     };
     let temporary = tempfile::tempdir().unwrap();
     let home = crate::test_support::namespace(temporary.path());
+    build_at(root.path(), &selection, "fixture-set", &home).unwrap();
     let artifact = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
     let program = &artifact.programs[0];
     assert!(
@@ -178,7 +179,7 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
         "changed ignored input",
     );
     let refreshed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
-    assert_ne!(refreshed.provenance, artifact.provenance);
+    assert_eq!(refreshed.provenance, artifact.provenance);
     assert_eq!(
         fs::read_to_string(
             refreshed.programs[0]
@@ -186,7 +187,17 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
                 .join("workload/target/input")
         )
         .unwrap(),
-        "changed ignored input"
+        "target is a workload input"
+    );
+    write(&root.path().join("workload/inputs/value"), "18\n");
+    let changed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+    assert_ne!(changed.provenance, artifact.provenance);
+    assert_eq!(
+        collect(&target, &changed.programs[0], &home.join("raw/changed"))
+            .unwrap()
+            .samples[0]
+            .values,
+        [18.0]
     );
 }
 
