@@ -191,7 +191,7 @@ fn a_trash_answer_for_a_folder_that_went_says_nothing_moved() {
 #[test]
 fn a_delete_answer_for_a_project_no_longer_listed_says_so() {
     let mut fixture = Fixture::new();
-    let loose = fixture.directory.path().join("projects/loose");
+    let loose = fixture.directory.path().join("projects").join("loose");
     fs::create_dir_all(&loose).unwrap();
     fs::write(loose.join("acacia.toml"), "").unwrap();
     fixture.click(fixture.element("refresh"));
