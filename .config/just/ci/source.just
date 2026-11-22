@@ -3,6 +3,7 @@
 # --cpus N, --memory-mib N, --disk-mib N, --output-mib N, --deadline SECONDS,
 # --submission-deadline SECONDS, --iterations N, --cache-prefix PREFIX, --command ARGV...
 # --cpus, --memory-mib and --disk-mib default to the worker size saved by up.
+# Android adds a device sidecar to that size; admission charges the whole pod.
 # Without --command, each tier runs in its own worker, every tier a Linux worker runs when
 # none is given. The workers share one snapshot, and a step in several tiers runs only in
 # the first one given. Prints each run's spec.
@@ -85,6 +86,17 @@ _capture *args:
         ui=true
         spec=$(jq '.command=["bash","/input/recipes/worker-runtime","_ui-test"]' <<<"$spec")
     fi
+    if jq -e '.tiers | index("android") != null' <<<"$spec" >/dev/null; then
+        jq -e '.tiers == ["android"] and .backend == "kubernetes" and .command == null' <<<"$spec" >/dev/null || die "Android requires its own Kubernetes tier run"
+        jq -e '.kvm == true' <<<"$CI_CONFIG" >/dev/null || die "Android needs KVM: after current runs finish, run just ci down then just ci up"
+        device_image=$(jq -er '.android.reference' "$CI_STATE/worker-image.json") || die "publish the Android device image with just ci image first"
+        image_check "$device_image"
+        # Keep the saved worker size and charge the device to the same admission
+        # budget. The pinned emulator raises the guest to 4 GiB; a 4 GiB device
+        # was OOM-killed during boot, so leave another 2 GiB for its renderer.
+        spec=$(jq --arg image "$device_image" '.android={image:$image,cpus:([1,([4,(.cpus/2|floor)]|min)]|max),memory_mib:6144} |
+            .cpus += .android.cpus | .memory_mib += .android.memory_mib' <<<"$spec")
+    fi
     if [[ -n $artifacts_from ]]; then
         [[ -z $snapshot_of || $snapshot_of == "$artifacts_from" ]] || die "artifacts and source must share a producer"
         snapshot_of=$artifacts_from
@@ -121,7 +133,7 @@ _capture *args:
     # Export the canonical Bash bodies, so runtime images need no build runner.
     just --justfile "$CI_RECIPES/mod.just" --dump --dump-format json >"$directory/recipes.json"
     mkdir "$directory/input/recipes/runtime"
-    for recipe in _worker _worker-attempt _capture-output _artifacts _ui-test; do
+    for recipe in _worker _worker-attempt _capture-output _artifacts _ui-test _android-wait; do
         jq -er --arg name "$recipe" '.recipes[$name] | select(.shebang) | .body | map(join("")) | join("\n")' \
             "$directory/recipes.json" >"$directory/input/recipes/runtime/$recipe"
     done
@@ -189,6 +201,9 @@ _repeat previous backend prefix iterations:
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
     [[ -f $CI_RUN/input/recipes/mod.just ]] || die "this run predates the Just worker; submit a new snapshot before benchmarking"
+    if jq -e '.android != null' <<<"$CI_SPEC" >/dev/null; then
+        [[ $2 == kubernetes ]] || die "Android requires its own Kubernetes tier run"
+    fi
     name=$(identity)
     directory=$CI_STATE/runs/$name
     mkdir "$directory"

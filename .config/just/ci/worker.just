@@ -219,6 +219,13 @@ _worker-attempt:
     if command -v sccache >/dev/null && ! timeout --foreground --kill-after=1 30 sccache --start-server >/dev/null 2>&1; then
         outcome=infrastructure-failed; die "the sccache server did not start"
     fi
+    if jq -e '.android != null' <<<"$spec" >/dev/null; then
+        execute "$directory/android-boot.log" - bash "$CI_RECIPES/worker-runtime" _android-wait
+        if [[ $outcome != passed ]]; then
+            [[ $outcome == cancelled || $outcome == timed-out ]] || outcome=infrastructure-failed
+            exit 1
+        fi
+    fi
     mapfile -d '' -t command < <(jq -j '(.command // [])[] | ., "\u0000"' <<<"$spec")
     selection=()
     mapfile -d '' -t selection < <(jq -j '.tiers[], (.skip_tiers[] | "--skip-tier", .), (.only[] | "--only", .) | ., "\u0000"' <<<"$spec")
@@ -237,6 +244,7 @@ _worker-attempt:
         # A worker's disk holds only what its tier still needs: each build
         # group's test executables go once the group's steps have ended.
         if ((${#command[@]})); then workload=("${command[@]}"); else workload=(just check "${selection[@]}" --log-dir "$scratch/steps-$index"); fi
+        if jq -e '.android != null' <<<"$spec" >/dev/null; then workload+=(--keep-going); fi
         execute "$directory/workload-$index.log" - "${workload[@]}"
         if command -v sccache >/dev/null; then
             timeout --foreground --kill-after=1 10 sccache --show-stats --stats-format json 2>/dev/null | capture_output "$directory/sccache-$index.json" || true

@@ -74,6 +74,8 @@ test:
     reject tar -tf "$temporary/nested.tar" source/nested
     rm -rf "$root/nested"
     record 'a nested repository the index does not name stays out of the snapshot'
+    ci _test-android
+    record 'Android freezes both images, preserves the saved worker size and charges its device, allocates KVM only to its sidecar and waits for boot before checking with keep-going'
     ci _test-source-layouts
     record 'both source modes reject staged, initialized and uninitialized gitlinks'
     ci _test-worker-images

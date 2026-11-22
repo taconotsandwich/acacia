@@ -22,6 +22,8 @@ _test-catalog:
       all($steps[] | select(list("probe") | index("qemu")); in_tier("no-std")) and
       all($steps[] | select(.metadata.id and in_tier("net")); list("host") == ["net"]) and
       all($steps[] | select(list("host") | index("net")); in_tier("net")) and
+      ([$steps[] | select(.metadata.id and in_tier("android")) | .metadata.id] | sort) ==
+        ["acceptance.automated-platform-android-scenarios","isolation.runtime-android-lint"] and
       all($steps[] | select(in_tier("android")); list("host") - ["android","android-ndk"] == []) and
       all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and
       all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and

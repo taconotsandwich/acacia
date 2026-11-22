@@ -113,7 +113,9 @@ collect run:
     if [[ $(jq -r .backend <<<"$CI_SPEC") == kubernetes ]]; then
         pods=$(kube get pods -n "$CI_NAMESPACE" -l "acacia.ci.run=$1" -o json)
         while IFS= read -r name; do
-            for container in seed-home worker; do retained_log "$evidence/$name-$container.log" kube logs "$name" -n "$CI_NAMESPACE" -c "$container" || true; done
+            containers=(seed-home worker)
+            if jq -e '.android != null' <<<"$CI_SPEC" >/dev/null; then containers+=(android); fi
+            for container in "${containers[@]}"; do retained_log "$evidence/$name-$container.log" kube logs "$name" -n "$CI_NAMESPACE" -c "$container" || true; done
         done < <(jq -r '.items[].metadata.name' <<<"$pods")
         atomic "$evidence/events.json" kube get events -n "$CI_NAMESPACE" -o json
     else

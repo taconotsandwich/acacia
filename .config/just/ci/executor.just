@@ -71,7 +71,7 @@ _job run:
         --arg gpu "$CI_GPU_RESOURCE" --argjson c "$CI_CONFIG" --argjson s "$CI_SPEC" '
       ($worker.caches) as $caches |
       {"acacia.ci.owner":$c.owner,"acacia.ci.run":$s.id} as $labels |
-      {cpu:($s.cpus|tostring),memory:"\($s.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
+      {cpu:($worker.cpus|tostring),memory:"\($worker.memory_mib)Mi","ephemeral-storage":"\($s.disk_mib)Mi"} as $resources |
       ([{name:"input",mountPath:"/input",readOnly:true},{name:"results",mountPath:"/results"},
         {name:"workspace",mountPath:"/workspace"},{name:"home",mountPath:"/root"},
         {name:"bench",mountPath:"/root/.local/state/acacia/bench"},
@@ -83,7 +83,11 @@ _job run:
        spec:{backoffLimit:0,activeDeadlineSeconds:($s.deadline+60),template:{metadata:{labels:$labels},spec:{
         restartPolicy:"Never",automountServiceAccountToken:false,shareProcessNamespace:true,terminationGracePeriodSeconds:30,nodeSelector:{"kubernetes.io/arch":"amd64"},
         initContainers:[{name:"seed-home",image:$s.image,imagePullPolicy:"IfNotPresent",command:["sh","-c","cp -a /root/. /worker-home/"],
-          volumeMounts:[{name:"home",mountPath:"/worker-home"}],resources:{requests:$resources,limits:$resources},securityContext:$security}],
+          volumeMounts:[{name:"home",mountPath:"/worker-home"}],resources:{requests:$resources,limits:$resources},securityContext:$security}] +
+          (if $s.android then [{name:"android",image:$s.android.image,imagePullPolicy:"IfNotPresent",restartPolicy:"Always",
+            env:[{name:"ACACIA_ANDROID_CPUS",value:($s.android.cpus|tostring)}],
+            resources:({cpu:($s.android.cpus|tostring),memory:"\($s.android.memory_mib)Mi","acacia.ci/kvm":"1"} | {requests:.,limits:.}),
+            securityContext:{allowPrivilegeEscalation:false}}] else [] end),
         containers:[{name:"worker",image:$s.image,imagePullPolicy:"IfNotPresent",workingDir:"/input",volumeMounts:$mounts,
           command:$worker.command,
           resources:{requests:$worker_resources,limits:$worker_resources},securityContext:$security,
