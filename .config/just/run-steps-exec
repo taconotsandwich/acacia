@@ -24,6 +24,12 @@
 # stopped there, and only what it reported is removed. The worker logs to
 # build-groups/<n>.log in the log folder and prints what it freed.
 
+# Under --profile the workers and step CPU times go to this folder. The
+# steps themselves do not see it: a test that runs a check of its own would
+# otherwise add that check's steps to this run's profile.
+profile_dir=${ACACIA_PROFILE-}
+unset ACACIA_PROFILE
+
 size() {
     wc -c <"$log" | tr -d ' '
 }
@@ -307,17 +313,17 @@ start() {
         # Under --profile: the step's wall seconds and the exact CPU seconds
         # of the processes it waited for. `times` runs in this shell, since a
         # subshell's counts start from zero.
-        [ -z "${ACACIA_PROFILE-}" ] || {
+        [ -z "$profile_dir" ] || {
             times >"$tmp/times-$1"
             awk -v id="${ids[$1]}" -v wall=$((SECONDS - started_at[$1])) '
                 function s(t, p) { gsub(",", ".", t); sub(/s$/, "", t); split(t, p, "m"); return p[1] * 60 + p[2] }
-                NR == 2 { printf "%s\t%s\t%.2f\n", id, wall, s($1) + s($2) }' "$tmp/times-$1" >>"$ACACIA_PROFILE/step-cpu"
+                NR == 2 { printf "%s\t%s\t%.2f\n", id, wall, s($1) + s($2) }' "$tmp/times-$1" >>"$profile_dir/step-cpu"
         }
         printf '%s\n%s\n' "$outcome" "$reason" >"$tmp/result-$1"
         echo "$1" >&3
     ) </dev/null &
     pids[$1]=$!
-    [ -z "${ACACIA_PROFILE-}" ] || printf '%s\t%s\n' "$!" "${ids[$1]}" >>"$ACACIA_PROFILE/workers"
+    [ -z "$profile_dir" ] || printf '%s\t%s\n' "$!" "${ids[$1]}" >>"$profile_dir/workers"
     set +m
     workers="$workers $! "
     running=$((running + 1))

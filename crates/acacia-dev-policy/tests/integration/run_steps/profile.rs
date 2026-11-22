@@ -74,3 +74,31 @@ rows:
     assert_eq!(seconds[1].0, "profiled.idle", "{cpu}");
     assert!(seconds[1].1 < seconds[0].1, "{cpu}");
 }
+
+#[test]
+fn steps_under_profile_do_not_see_its_folder() {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"[group("profiled")]
+[metadata("rows=fixture")]
+rows:
+    @cat rows.jsonl
+"#,
+    )
+    .unwrap();
+    fs::write(
+        catalog.root().join("rows.jsonl"),
+        step("profiled.nested", r#"[ -z "${ACACIA_PROFILE+set}" ]"#).to_string(),
+    )
+    .unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    let output = catalog
+        .command(&["check", "profiled"])
+        .env("ACACIA_PROFILE", profile.path())
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let workers = fs::read_to_string(profile.path().join("workers")).unwrap();
+    assert!(workers.ends_with("\tprofiled.nested\n"), "{workers}");
+}
