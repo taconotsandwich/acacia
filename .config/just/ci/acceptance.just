@@ -121,14 +121,30 @@ _fixture directory:
     #!/usr/bin/env bash
     source "$ACACIA_CI_RECIPES/common.sh"
     directory=$1
-    mkdir -p "$directory/src" "$directory/tests" "$directory/.config/just"
+    mkdir -p "$directory/src" "$directory/tests" "$directory/.config/just" "$directory/checker/src"
     cat >"$directory/Cargo.toml" <<'TOML'
     [package]
     name = "acacia-ci-probe"
     version = "0.1.0"
     edition = "2021"
+
+    [workspace]
+    members = ["checker"]
+    resolver = "2"
     TOML
-    printf 'version = 4\n[[package]]\nname = "acacia-ci-probe"\nversion = "0.1.0"\n' >"$directory/Cargo.lock"
+    cat >"$directory/checker/Cargo.toml" <<'TOML'
+    [package]
+    name = "acacia-dev-check"
+    version = "0.1.0"
+    edition = "2021"
+    TOML
+    cat >"$directory/checker/src/main.rs" <<'RUST'
+    fn main() {
+        assert_eq!(std::env::args().skip(1).collect::<Vec<_>>(), ["check", "environment"]);
+        println!("[]");
+    }
+    RUST
+    printf 'version = 4\n[[package]]\nname = "acacia-ci-probe"\nversion = "0.1.0"\n\n[[package]]\nname = "acacia-dev-check"\nversion = "0.1.0"\n' >"$directory/Cargo.lock"
     printf 'pub fn answer() -> u32 { 42 }\n' >"$directory/src/lib.rs"
     cat >"$directory/tests/smoke.rs" <<'RUST'
     #[test]
@@ -141,22 +157,27 @@ _fixture directory:
     printf 'target/\nreport.txt\n' >"$directory/.gitignore"
     cat >"$directory/justfile" <<'JUST'
     set positional-arguments
+    import ".config/just/environment.just"
     check *args:
         #!/usr/bin/env bash
         exec .config/just/run-steps justfile check "$@"
     plan *args:
         #!/usr/bin/env bash
         exec .config/just/run-steps justfile plan "$@"
-    [group("pilot")]
+    # Build the pilot library.
+    [private, group("pilot")]
     [metadata("id=pilot.build", "timeout=120", "host=any")]
     build:
         cargo build --offline --locked --lib
-    [group("pilot")]
+    # Exercise the pilot library and retain its report.
+    [private, group("pilot")]
     [metadata("id=pilot.test", "timeout=120", "host=any", "kind=libtest")]
     test: build
         cargo test --offline --locked --test smoke
     JUST
-    cp "$CI_RECIPES/../run-steps" "$CI_RECIPES/../run-steps-exec" "$directory/.config/just/"
+    cp "$CI_RECIPES/../run-steps" "$CI_RECIPES/../run-steps-exec" \
+        "$CI_RECIPES/../run-steps-environment" "$CI_RECIPES/../fixture-env.json" \
+        "$CI_RECIPES/../environment.just" "$directory/.config/just/"
     git init --quiet --template= "$directory"
     git -C "$directory" add .
     git -C "$directory" -c user.name='CI fixture' -c user.email=ci@example.invalid commit --quiet -m 'Create verification fixture'
