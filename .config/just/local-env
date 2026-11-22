@@ -1,0 +1,46 @@
+# Sourced by check, plan, coverage and docs, after local-ready: puts the tools
+# `just local` fetched first on PATH. Only folders for this checkout's pins
+# count, so worktrees on other pins share local/. CI workers set
+# ACACIA_CHECK_UNIT=1 and bring their own tools.
+acacia_local_env() {
+    local root=$1 pins=$1/.config/dev-tools.toml base os windows= dotnet node node_bin jq chrome chrome_exe
+    [ "${ACACIA_CHECK_UNIT-}" != 1 ] || return 0
+    if [ -n "${ACACIA_LOCAL_ROOT-}" ]; then
+        base=$ACACIA_LOCAL_ROOT
+    else
+        base=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || return 2
+        base=${base%/*}/local
+    fi
+    os=$(uname -s)
+    case "$os" in
+    MINGW* | MSYS* | CYGWIN*)
+        # PATH entries stay in POSIX form; native programs read Windows paths.
+        windows=1
+        base=$(cygpath -u "$base") || return 2
+        ;;
+    esac
+    dotnet=$base/dotnet/$(sed -nE 's/^sdk_version = "([^"]+)"$/\1/p' "$root/crates/acacia-scripting-build/dotnet-sdk.toml")
+    node=$base/node/$(sed -nE 's/^node = "([^"]+)"$/\1/p' "$pins")
+    jq=$base/jq/$(sed -nE 's/^jq = "([^"]+)"$/\1/p' "$pins")
+    chrome=$base/chrome-for-testing/$(sed -nE 's/^chrome-for-testing = "([^"]+)"$/\1/p' "$pins")
+    case "$os" in
+    MINGW* | MSYS* | CYGWIN*) node_bin=$node chrome_exe=$chrome/chrome.exe ;;
+    Darwin) node_bin=$node/bin chrome_exe="$chrome/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" ;;
+    *) node_bin=$node/bin chrome_exe=$chrome/chrome ;;
+    esac
+
+    [ ! -f "$jq/.acacia-local" ] || PATH=$jq:$PATH
+    [ ! -f "$node/.acacia-local" ] || PATH=$node_bin:$PATH
+    if [ -f "$dotnet/.acacia-local" ]; then
+        PATH=$dotnet:$PATH
+        DOTNET_ROOT=$dotnet
+        [ -z "$windows" ] || DOTNET_ROOT=$(cygpath -w "$dotnet") || return 2
+        export DOTNET_ROOT
+    fi
+    if [ -z "${ACACIA_CHROME_FOR_TESTING_PATH-}" ] && [ -f "$chrome/.acacia-local" ]; then
+        ACACIA_CHROME_FOR_TESTING_PATH=$chrome_exe
+        [ -z "$windows" ] || ACACIA_CHROME_FOR_TESTING_PATH=$(cygpath -w "$chrome_exe") || return 2
+        export ACACIA_CHROME_FOR_TESTING_PATH
+    fi
+    export PATH
+}

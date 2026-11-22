@@ -56,9 +56,11 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq")
     #!/usr/bin/env bash
     set -eu
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     case "${1-}" in
     actions) exec cargo run --quiet -p acacia-dev-formal --locked -- "$@" ;;
     external-texture) shift; exec cargo run --quiet -p acacia-dev-check --locked -- external-texture "$@" ;;
@@ -81,12 +83,14 @@ check *args: vendor-ready
 
 # Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
 [group("quality")]
-plan *args:
+plan *args: (local-ready "jq")
     #!/usr/bin/env bash
     set -eu
     case "${1-}" in
     "" | -*) set -- fast "$@" ;;
     esac
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     . {{ quote(justfile_directory() / ".config/just/host-profile") }} {{ quote(justfile_directory()) }}
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"
 

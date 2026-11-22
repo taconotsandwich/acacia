@@ -4,9 +4,11 @@ coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$
 
 # Collect rust or dotnet coverage; check enforces the floor, html and open render reports; --package selects Rust scope.
 [group("quality")]
-coverage *args:
+coverage *args: (local-ready "dotnet" "chrome-for-testing" "node" "jq")
     #!/bin/sh
     set -eu
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     action=all
     case "${1-}" in rust|dotnet|check|html|open) action=$1; shift ;; esac
     package=
