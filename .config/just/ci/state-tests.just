@@ -18,6 +18,26 @@ _test-state:
     atomic "$destination" jq -n '{next:true}'
     check jq -e '.next == true' "$destination"
     mkdir "$temporary/files" "$temporary/bin"
+    export CI_STATE_SYNC CI_STATE_SYNC_FAULT=none
+    CI_STATE_SYNC=$(command -v sync)
+    cat >"$temporary/bin/sync" <<'SH'
+    #!/usr/bin/env bash
+    set -eu
+    path=${*: -1}
+    if [[ $CI_STATE_SYNC_FAULT == file && -f $path || $CI_STATE_SYNC_FAULT == directory && -d $path ]]; then exit 1; fi
+    exec "$CI_STATE_SYNC" "$@"
+    SH
+    chmod +x "$temporary/bin/sync"
+    export PATH="$temporary/bin:$PATH"
+    CI_STATE_SYNC_FAULT=file
+    reject atomic "$destination" jq -n '{published:true}'
+    check jq -e '.next == true and .published == null' "$destination"
+    CI_STATE_SYNC_FAULT=directory
+    reject atomic "$destination" jq -n '{published:true}'
+    check jq -e '.published == true' "$destination"
+    CI_STATE_SYNC_FAULT=none
+    atomic "$destination" jq -n '{durable:true}'
+    check jq -e '.durable == true' "$destination"
     printf proof >"$temporary/files/artifact"
     printf tail >"$temporary/files/z-last"
     for operation in find sha256sum stat sort; do
@@ -25,7 +45,7 @@ _test-state:
         printf '#!/usr/bin/env bash\nif [[ $CI_STATE_FAULT == %q ]]; then echo injected >&2; exit 1; fi\nexec %q "$@"\n' "$operation" "$executable" >"$temporary/bin/$operation"
         chmod +x "$temporary/bin/$operation"
     done
-    export PATH="$temporary/bin:$PATH" CI_STATE_FAULT=none
+    export CI_STATE_FAULT=none
     inventory "$temporary/files" >"$temporary/good"
     check test "$(wc -l <"$temporary/good")" -eq 2
     for CI_STATE_FAULT in find sha256sum stat sort; do

@@ -50,9 +50,10 @@ atomic() (
     trap 'rm -f -- "$temporary" "$raw"' EXIT
     if (($#)); then "$@" >"$raw" || exit 1; else cat >"$raw" || exit 1; fi
     jq -S -s 'if length == 1 then .[0] else error("expected exactly one JSON document") end' "$raw" >"$temporary" || exit 1
-    sync -f "$temporary" || exit 1
+    # Flush the new file and its rename, not other workers' filesystem writes.
+    sync "$temporary" || exit 1
     mv -f -- "$temporary" "$destination" || exit 1
-    sync -f "${destination%/*}" || exit 1
+    sync "${destination%/*}" || exit 1
 )
 config() {
     [[ -f $CI_STATE/config.json ]] || die "initialize CI first with just ci up"
