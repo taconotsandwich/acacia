@@ -43,7 +43,7 @@ fn partial_baselines_keep_qualified_samples_and_reasons_for_omissions() {
     );
     assert_eq!(
         baseline.run.absent["time.frame:nanoseconds"],
-        "need at least five independent repeats"
+        "need at least 5 independent repeats"
     );
     assert_eq!(baseline.reason, "Review available fixed work");
 }

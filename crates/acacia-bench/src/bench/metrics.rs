@@ -84,9 +84,10 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
         if baseline.values.len() < definition.minimum_repeats
             || current.values.len() < definition.minimum_repeats
         {
-            return Ok(Verdict::Inconclusive(
-                "need at least five independent repeats".into(),
-            ));
+            return Ok(Verdict::Inconclusive(format!(
+                "need at least {} independent repeats",
+                definition.minimum_repeats
+            )));
         }
         if baseline.values.len() != current.values.len() {
             return Ok(Verdict::Inconclusive(

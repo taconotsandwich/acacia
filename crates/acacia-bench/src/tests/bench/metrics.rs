@@ -271,4 +271,14 @@ relative_threshold = 0.10
             Verdict::Inconclusive(_)
         ));
     }
+    let mut definition = metric.definition().unwrap().clone();
+    definition.minimum_repeats = 7;
+    let metric = id
+        .resolve(&MetricTable::from([(id.clone(), definition)]))
+        .unwrap();
+    let before = sample(metric.clone(), vec![100.0; 5]);
+    assert_eq!(
+        compare(&before, &sample(metric, vec![112.0; 5])).unwrap(),
+        Verdict::Inconclusive("need at least 7 independent repeats".into())
+    );
 }
