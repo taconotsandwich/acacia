@@ -353,6 +353,10 @@ debug = 1
 opt-level = 0
 incremental = false
 
+# Pipeline-cache startup fingerprints the complete executable, including debug data.
+[profile.dev.package.sha2]
+opt-level = 3
+
 # Release prioritizes runtime speed with full optimization, thin LTO and one
 # codegen unit. Symbols are stripped from shipping artifacts. Unwinding stays
 # enabled: the scripting FFI uses catch_unwind across the C ABI boundary, and
