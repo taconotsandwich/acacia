@@ -244,49 +244,6 @@ fn cargo_arguments_are_passed_only_to_cargo_workloads() {
 }
 
 #[test]
-fn quiet_requires_a_target_with_a_time_metric() {
-    let registry = BenchmarkRegistry::parse(&text()).unwrap();
-    for timed in [false, true] {
-        let mut target = registry
-            .targets
-            .values()
-            .find(|target| {
-                if timed {
-                    target.runner == Runner::CargoExample && target.metric.time()
-                } else {
-                    target.runner == Runner::CargoInstructions
-                }
-            })
-            .unwrap()
-            .clone();
-        target.quiet = true;
-        let result =
-            acacia_bench::registry::validation::validate_target(&target, &mut BTreeSet::new());
-        if timed {
-            result.unwrap();
-        } else {
-            assert!(result.unwrap_err().contains("quiet requires"));
-        }
-    }
-}
-
-#[test]
-fn workload_timing_cannot_claim_the_controllers_quiet_flag() {
-    let mut registry = BenchmarkRegistry::parse(&text()).unwrap();
-    let target = registry
-        .targets
-        .values_mut()
-        .find(|target| target.metric.time())
-        .unwrap();
-    target.timing_source = acacia_bench::registry::TimingSource::Workload;
-    target.quiet = true;
-    let mut cases = BTreeSet::new();
-    let error =
-        acacia_bench::registry::validation::validate_target(target, &mut cases).unwrap_err();
-    assert!(error.contains("quiet"), "{error}");
-}
-
-#[test]
 fn command_cases_cannot_mix_instruction_collection_modes() {
     for (primary, secondary) in [("count", "instructions"), ("instructions", "count")] {
         let document = format!(

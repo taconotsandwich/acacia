@@ -152,15 +152,12 @@ fn missing_context_keeps_an_existing_noise_reason() {
 fn real_time_requires_quietness_and_counters_do_not() {
     let mut target = target();
     target.metric = crate::test_support::metric("nanoseconds");
-    target.quiet = true;
     assert!(needs_quiet(&target, &["core.case"]));
     target.timing_source = acacia_bench::registry::TimingSource::Workload;
-    target.quiet = false;
     assert!(!needs_quiet(&target, &["core.case"]));
     target.timing_source = acacia_bench::registry::TimingSource::Host;
     target.runner = Runner::CargoExample;
     target.metric = crate::test_support::metric("bytes");
-    target.quiet = false;
     assert!(!needs_quiet(&target, &["core.case"]));
 }
 

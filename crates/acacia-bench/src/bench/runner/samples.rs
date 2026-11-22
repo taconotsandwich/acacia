@@ -28,10 +28,7 @@ pub(super) fn mark_unqualified(
 ) {
     for destination in std::iter::once(samples).chain(reference) {
         for sample in &mut *destination {
-            if cases
-                .iter()
-                .any(|case| sample.id == *case || sample.id.starts_with(&format!("{case}.")))
-            {
+            if within_cases(&sample.id, cases) {
                 sample.inconclusive = Some(reason.into());
             }
         }
@@ -115,8 +112,7 @@ pub(super) fn validate(
 ) -> Result<(), String> {
     for case in cases {
         if !batch.samples.iter().any(|sample| {
-            (sample.id == *case || sample.id.starts_with(&format!("{case}.")))
-                && sample.metric == metric(target, case)
+            within_cases(&sample.id, &[*case]) && sample.metric == metric(target, case)
         }) {
             return Err(format!(
                 "{}: missing required measurement {case} ({:?})",
@@ -152,10 +148,7 @@ pub(super) fn validate(
         }
     }
     for sample in &batch.samples {
-        if !cases
-            .iter()
-            .any(|case| sample.id == *case || sample.id.starts_with(&format!("{case}.")))
-        {
+        if !within_cases(&sample.id, cases) {
             return Err(format!(
                 "{} emitted an unregistered case {}",
                 target.id, sample.id

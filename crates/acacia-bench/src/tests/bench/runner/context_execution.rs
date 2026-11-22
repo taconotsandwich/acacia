@@ -161,7 +161,6 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"], "a") as output:
             command = ["python3", "{output}/device/workload.py", "device.work", "nanoseconds"]
             metric = "nanoseconds"
             cases = ["device.work"]
-            quiet = true
             [[targets]]
             id = "independent"
             sets = ["context-set"]

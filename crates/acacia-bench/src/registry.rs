@@ -176,8 +176,6 @@ pub struct BenchmarkTarget {
     #[serde(default)]
     pub timing_source: TimingSource,
     #[serde(default)]
-    pub quiet: bool,
-    #[serde(default)]
     pub bounds: Vec<MetricBounds>,
 }
 

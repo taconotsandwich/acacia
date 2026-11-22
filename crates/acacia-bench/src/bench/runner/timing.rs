@@ -37,11 +37,10 @@ pub(super) fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
     if target.timing_source == acacia_bench::registry::TimingSource::Workload {
         return false;
     }
-    target.quiet
-        || target
-            .bounds
-            .iter()
-            .any(|bound| within_cases(&bound.case, cases) && bound.metric.quiet())
+    target
+        .bounds
+        .iter()
+        .any(|bound| within_cases(&bound.case, cases) && bound.metric.quiet())
         || target
             .required_outputs
             .iter()

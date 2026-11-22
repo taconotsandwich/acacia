@@ -161,12 +161,6 @@ pub fn validate_target(
         .chain(target.required_outputs.iter().map(|output| &output.metric))
         .any(Metric::time);
     if target.timing_source == TimingSource::Workload {
-        if target.quiet {
-            return Err(format!(
-                "{}: quiet cannot be honoured with timing_source = workload",
-                target.id
-            ));
-        }
         if !timed {
             return Err(format!(
                 "{}: timing_source = workload requires a time metric",
@@ -182,12 +176,6 @@ pub fn validate_target(
                 target.id
             ));
         }
-    }
-    if target.quiet && !timed {
-        return Err(format!(
-            "{}: quiet requires a target that produces a time metric",
-            target.id
-        ));
     }
     let mut outputs = BTreeSet::new();
     for output in &target.required_outputs {
