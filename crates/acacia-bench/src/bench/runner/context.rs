@@ -43,7 +43,7 @@ pub(super) fn qualify_context(
     if let Some(reason) = &reason {
         for batch in std::iter::once(current).chain(previous) {
             for sample in &mut batch.samples {
-                sample.inconclusive.get_or_insert_with(|| reason.clone());
+                storage::disqualify_environment(sample, reason);
             }
         }
     }

@@ -15,7 +15,7 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
     let state = tempfile::tempdir().unwrap();
     let home = crate::test_support::namespace(state.path());
     let marker = state.path().join("executions.jsonl");
-    let selection = selection(root.path(), &marker);
+    let mut selection = selection(root.path(), &marker);
     let device = selection.targets[0].id.clone();
     let independent = selection.targets[1].id.clone();
     let options =
@@ -35,6 +35,13 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
         .unwrap()
     );
 
+    let target = &mut selection.targets[0];
+    target
+        .metrics
+        .get_mut(&Metric::from("nanoseconds"))
+        .unwrap()
+        .quiet = true;
+    target.metric = target.metric.resolve(&target.metrics).unwrap();
     fs::write(root.path().join("device/value.txt"), "44100").unwrap();
     fs::write(&marker, "").unwrap();
     let paired = BenchOptions::parse(
@@ -65,11 +72,10 @@ fn changed_runtime_context_skips_its_reference_and_preserves_independent_compari
     );
     assert!(device_sample.failed.is_none());
     assert_eq!(device_sample.values, [100.0, 100.0]);
-    assert_eq!(
-        storage::environment_difference(&run.artifact, &baseline.artifact, &device, true)
-            .as_deref(),
-        Some(reason.as_str())
-    );
+    let context_reason =
+        storage::environment_difference(&run.artifact, &baseline.artifact, &device, true).unwrap();
+    assert!(reason.contains(&context_reason), "{reason}");
+    assert!(reason.contains("--quiet"), "{reason}");
     let independent_sample = run
         .samples
         .iter()

@@ -142,10 +142,9 @@ fn missing_context_keeps_an_existing_noise_reason() {
     let mut current = batch(None);
     current.samples[0].inconclusive = Some("host busy".into());
     qualify_context(&target(), Some(&baseline("adapter-a")), &mut current, None).unwrap();
-    assert_eq!(
-        current.samples[0].inconclusive.as_deref(),
-        Some("host busy")
-    );
+    let reason = current.samples[0].inconclusive.as_deref().unwrap();
+    assert!(reason.contains("host busy"), "{reason}");
+    assert!(reason.contains("runtime.target.gpu-adapter"), "{reason}");
     assert!(current.samples[1].inconclusive.is_some());
 }
 

@@ -333,7 +333,7 @@ fn run_at(
                     });
                     for sample in &mut samples {
                         if sample_targets.get(&sample.id) == Some(&target.id) {
-                            sample.inconclusive.get_or_insert_with(|| reason.clone());
+                            storage::disqualify_environment(sample, reason);
                         }
                     }
                 }
@@ -367,7 +367,7 @@ fn run_at(
                 }
                 if let Some(reason) = &comparison_reason {
                     for sample in &mut current.samples {
-                        sample.inconclusive.get_or_insert_with(|| reason.clone());
+                        storage::disqualify_environment(sample, reason);
                     }
                 }
                 apply_limits(target, &mut current.samples);

@@ -387,7 +387,7 @@ pub(super) fn compare_run(
         if let Some(reason) =
             environment_difference(&run.artifact, &baseline.run.artifact, target, true)
         {
-            sample.inconclusive.get_or_insert(reason);
+            disqualify_environment(sample, &reason);
         }
     }
     for previous in &baseline.run.samples {
@@ -461,6 +461,14 @@ pub(super) fn compare_run(
     } else {
         Ok(inconclusive > 0)
     }
+}
+
+pub(super) fn disqualify_environment(sample: &mut Sample, reason: &str) {
+    sample.inconclusive = Some(match sample.inconclusive.take() {
+        Some(previous) if !previous.contains(reason) => format!("{reason}; {previous}"),
+        Some(previous) => previous,
+        None => reason.to_owned(),
+    });
 }
 
 pub(super) fn environment_difference(
