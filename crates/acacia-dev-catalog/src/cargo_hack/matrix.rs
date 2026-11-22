@@ -153,13 +153,12 @@ fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {
     ]
     .map(str::to_owned)
     .into();
-    // cargo-hack hands this to cargo, which joins it to the workspace's own
-    // target rustflags. Warnings in workspace crates fail the check; cargo
-    // caps lints in registry dependencies.
+    // Cargo applies the wrapper only to workspace members, including when
+    // third-party dependencies come from vendor paths rather than a registry.
     if target == Target::Linux && DENY_WARNINGS.contains(&package.name) {
         args.extend([
             "--config".to_owned(),
-            format!(r#"target.{}.rustflags=["-D", "warnings"]"#, target.triple()),
+            r#"build.rustc-workspace-wrapper=".config/cargo/deny-warnings""#.to_owned(),
         ]);
     }
     // cargo-hack adds a fixed feature to every run, the baseline included.

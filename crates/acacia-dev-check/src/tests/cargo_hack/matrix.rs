@@ -368,3 +368,77 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
             .contains("no platform classification")
     );
 }
+
+#[test]
+#[cfg(target_os = "linux")]
+fn warning_rows_deny_workspace_warnings_but_allow_vendored_path_dependencies() {
+    let (root, features) = matrix_fixture(
+        "acacia-import",
+        &["std"],
+        "pub fn check() { third_party::value(); }\n",
+    );
+    write(
+        root.path(),
+        "Cargo.toml",
+        "[workspace]\nmembers = ['subject', 'dependency']\nexclude = ['third-party']\nresolver = '2'\n",
+    );
+    let manifest = root.path().join("subject/Cargo.toml");
+    let mut contents = fs::read_to_string(&manifest).unwrap();
+    contents.push_str("[dependencies]\nthird-party = { path = '../third-party' }\n");
+    fs::write(manifest, contents).unwrap();
+    write(
+        root.path(),
+        "third-party/Cargo.toml",
+        "[package]\nname = 'third-party'\nversion = '0.1.0'\n[workspace]\n",
+    );
+    write(
+        root.path(),
+        "third-party/src/lib.rs",
+        "pub fn value() {}\nfn unused() {}\n",
+    );
+    let wrapper = ".config/cargo/deny-warnings";
+    let destination = root.path().join(wrapper);
+    fs::create_dir_all(destination.parent().unwrap()).unwrap();
+    fs::copy(
+        acacia_dev_support::workspace_root().unwrap().join(wrapper),
+        destination,
+    )
+    .unwrap();
+    git_add(root.path(), ".");
+    let lock = root.path().join("Cargo.lock");
+    let contents = fs::read_to_string(&lock).unwrap().replace(
+        "name = \"acacia-import\"\nversion = \"0.1.0\"",
+        "name = \"acacia-import\"\nversion = \"0.1.0\"\ndependencies = [\"third-party\"]",
+    );
+    fs::write(
+        lock,
+        format!("{contents}\n[[package]]\nname = \"third-party\"\nversion = \"0.1.0\"\n"),
+    )
+    .unwrap();
+    let checks = package_checks(&Package {
+        name: "acacia-import",
+        features: &features,
+        library: true,
+    })
+    .unwrap();
+    let check = checks
+        .iter()
+        .find(|check| check.target == Target::Linux && check.mode == "each")
+        .unwrap();
+    let output = run_check(root.path(), check, false);
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{log}");
+    assert!(log.contains("function `unused` is never used"), "{log}");
+    write(
+        root.path(),
+        "subject/src/lib.rs",
+        "pub fn check() { third_party::value(); }\nfn workspace_unused() {}\n",
+    );
+    let output = run_check(root.path(), check, false);
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{log}");
+    assert!(
+        log.contains("function `workspace_unused` is never used"),
+        "{log}"
+    );
+}
