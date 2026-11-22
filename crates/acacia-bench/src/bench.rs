@@ -57,6 +57,14 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         return Ok(false);
     }
     let selection = registry.select(&options.set)?;
+    if matches!(action, "build" | "run") {
+        let home = storage::namespace::Namespace::open(&storage::home()?, &root, action)?.directory;
+        let _reservation = storage::retention::reserve(&home)?;
+        storage::retention::prune_current_targets(
+            &home,
+            &registry.targets.keys().cloned().collect(),
+        )?;
+    }
     match action {
         "list" => {
             for target in &selection.targets {

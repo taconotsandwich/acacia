@@ -1,5 +1,6 @@
-use super::{Artifact, Baseline, Run, namespace, read};
+use super::{namespace, read};
 use acacia_file_lock::{FileLock, TryLockError};
+use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::OsString,
@@ -10,6 +11,76 @@ use std::{
 
 pub(in crate::bench) fn reserve(home: &Path) -> Result<FileLock, String> {
     namespace::reserve(home)
+}
+
+#[derive(Deserialize)]
+struct ArtifactReferences {
+    id: String,
+    directory: PathBuf,
+    #[serde(default)]
+    programs: Vec<ProgramReferences>,
+}
+
+#[derive(Deserialize)]
+struct ProgramReferences {
+    target: Option<String>,
+    executable: PathBuf,
+    working_directory: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct RunReferences {
+    id: String,
+    artifact: ArtifactReferences,
+}
+
+#[derive(Deserialize)]
+struct BaselineReferences {
+    run: RunReferences,
+}
+
+pub(in crate::bench) fn prune_current_targets(
+    home: &Path,
+    targets: &BTreeSet<String>,
+) -> Result<(), String> {
+    let _shared = namespace::reserve_shared(&namespace::global(home))?;
+    let paths = match manifests(&home.join("prepared"), false) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!(
+                "SKIP prepared cache collection in {}: {error}",
+                home.display()
+            );
+            return Ok(());
+        }
+    };
+    for path in paths {
+        let stem = path
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+        let obsolete = if let Some(target) = stem.strip_prefix("target-") {
+            !targets.contains(target)
+        } else if stem.starts_with("set-") {
+            match read::<ArtifactReferences>(&path) {
+                Ok(artifact) => artifact
+                    .programs
+                    .iter()
+                    .filter_map(|program| program.target.as_ref())
+                    .any(|target| !targets.contains(target)),
+                Err(error) => {
+                    eprintln!("SKIP prepared cache {}: {error}", path.display());
+                    false
+                }
+            }
+        } else {
+            false
+        };
+        if obsolete && let Err(error) = fs::remove_file(&path) {
+            eprintln!("SKIP obsolete prepared cache {}: {error}", path.display());
+        }
+    }
+    Ok(())
 }
 
 struct Namespace {
@@ -28,7 +99,11 @@ struct Reachable {
 }
 
 impl Reachable {
-    fn artifact(&mut self, containers: &[PathBuf], artifact: &Artifact) -> Result<(), String> {
+    fn artifact(
+        &mut self,
+        containers: &[PathBuf],
+        artifact: &ArtifactReferences,
+    ) -> Result<(), String> {
         identity(&artifact.id)?;
         let valid = containers.iter().any(|container| {
             artifact
@@ -62,7 +137,7 @@ impl Reachable {
         Ok(())
     }
 
-    fn run(&mut self, containers: &[PathBuf], run: &Run) -> Result<(), String> {
+    fn run(&mut self, containers: &[PathBuf], run: &RunReferences) -> Result<(), String> {
         self.runs.insert(identity(&run.id)?);
         self.artifact(containers, &run.artifact)
     }
@@ -92,8 +167,28 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
             .map(|scope| scope.directory.join("artifacts")),
     );
     let mut reachable = Reachable::default();
-    for path in manifests(&global.join("baselines"), true)? {
-        reachable.run(&containers, &read::<Baseline>(&path)?.run)?;
+    let mut unknown_baselines = false;
+    let baseline_paths = match manifests(&global.join("baselines"), true) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("SKIP baseline collection in {}: {error}", global.display());
+            unknown_baselines = true;
+            Vec::new()
+        }
+    };
+    for path in baseline_paths {
+        if let Err(error) = read::<BaselineReferences>(&path)
+            .and_then(|baseline| reachable.run(&containers, &baseline.run))
+        {
+            eprintln!("SKIP baseline {}: {error}", path.display());
+            unknown_baselines = true;
+        }
+    }
+    if unknown_baselines {
+        unknown_references = true;
+        for scope in &mut namespaces {
+            skip(scope, "a baseline's references are unreadable");
+        }
     }
     for scope in &mut namespaces {
         if scope.skipped {
@@ -111,9 +206,6 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
             Ok(())
         };
         if let Err(error) = result {
-            if scope.directory == home {
-                return Err(error);
-            }
             skip(scope, &error);
             unknown_references = true;
         }
@@ -122,12 +214,13 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
         if let Err(error) = collect_objects(&artifact, &mut reachable.objects) {
             if let Some(scope) = namespaces
                 .iter_mut()
-                .find(|scope| scope.directory != home && artifact.starts_with(&scope.directory))
+                .find(|scope| artifact.starts_with(&scope.directory))
             {
                 skip(scope, &error);
                 unknown_references = true;
             } else {
-                return Err(error);
+                eprintln!("SKIP retained input {}: {error}", artifact.display());
+                unknown_references = true;
             }
         }
     }
@@ -159,21 +252,24 @@ pub(in crate::bench) fn prune(home: &Path) -> Result<(), String> {
                 unknown_references = true;
             }
         } else if let Err(error) = sweep_namespace(&scope.directory, &reachable) {
-            if scope.directory == home {
-                return Err(error);
-            }
             skip(&mut scope, &error);
             unknown_references = true;
         }
     }
     if unknown_references {
         eprintln!(
-            "SKIP shared benchmark input collection in {}: another namespace's references are unreadable",
+            "SKIP shared benchmark input collection in {}: stored references are unreadable",
             global.display()
         );
     } else {
-        sweep_paths(&global.join("baseline-inputs"), &reachable.artifacts)?;
-        sweep(&global.join("objects"), &reachable.objects)?;
+        for result in [
+            sweep_paths(&global.join("baseline-inputs"), &reachable.artifacts),
+            sweep(&global.join("objects"), &reachable.objects),
+        ] {
+            if let Err(error) = result {
+                eprintln!("SKIP shared input collection: {error}");
+            }
+        }
     }
     Ok(())
 }
@@ -288,10 +384,10 @@ fn missing_worktree(directory: &Path) -> Result<bool, String> {
 
 fn roots(home: &Path, containers: &[PathBuf], reachable: &mut Reachable) -> Result<(), String> {
     for path in manifests(&home.join("prepared"), false)? {
-        reachable.artifact(containers, &read::<Artifact>(&path)?)?;
+        reachable.artifact(containers, &read::<ArtifactReferences>(&path)?)?;
     }
     for path in manifests(&home.join("runs"), false)? {
-        reachable.run(containers, &read::<Run>(&path)?)?;
+        reachable.run(containers, &read::<RunReferences>(&path)?)?;
     }
     Ok(())
 }
