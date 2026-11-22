@@ -79,7 +79,12 @@ impl Schedule {
         frame_delta: f32,
         execution: FrameExecution,
     ) {
-        let frame_start = std::time::Instant::now();
+        #[cfg(not(target_arch = "wasm32"))]
+        use std::time::Instant;
+        #[cfg(target_arch = "wasm32")]
+        use web_time::Instant;
+
+        let frame_start = Instant::now();
         let mut timings = [0.0f64; 7];
         let mut system_timings = Vec::new();
 
@@ -92,12 +97,12 @@ impl Schedule {
             }
             let phase_name = phase.as_str();
             if *phase == Phase::FixedUpdate {
-                let start = std::time::Instant::now();
+                let start = Instant::now();
                 let entries = self.run_fixed_update::<true>(world);
                 timings[index] = start.elapsed().as_secs_f64() * 1_000_000.0;
                 append_system_timings(&mut system_timings, phase_name, entries);
             } else if let Some(executor) = self.phases.get_mut(phase) {
-                let start = std::time::Instant::now();
+                let start = Instant::now();
                 let entries = executor.run_profiled(world);
                 timings[index] = start.elapsed().as_secs_f64() * 1_000_000.0;
                 append_system_timings(&mut system_timings, phase_name, entries);

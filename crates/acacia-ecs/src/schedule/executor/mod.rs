@@ -16,13 +16,18 @@ use parallel::ParallelExecutionScratch;
 mod registry;
 mod run;
 
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+use std::time::Instant;
+#[cfg(all(feature = "std", target_arch = "wasm32"))]
+use web_time::Instant;
+
 #[cfg(feature = "std")]
-struct Stopwatch(std::time::Instant);
+struct Stopwatch(Instant);
 
 #[cfg(feature = "std")]
 impl Stopwatch {
     fn start() -> Self {
-        Self(std::time::Instant::now())
+        Self(Instant::now())
     }
 
     fn elapsed_us(&self) -> f64 {

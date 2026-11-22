@@ -1,3 +1,8 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
+
 use acacia_ecs::Phase;
 use acacia_ecs::resource::Resource;
 use acacia_ecs::schedule::{enable_profiling, take_frame_timings};
@@ -125,7 +130,7 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
 
     // Anchor custom-span start times to this frame's collection point so
     // SpanRecord.start_us is frame-relative (used by the Chrome/Perfetto export).
-    acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
+    acacia_profiler::scope::set_frame_origin(Instant::now());
 
     if let (Some(timing_data), Some(frame_number)) = (
         take_frame_timings(),

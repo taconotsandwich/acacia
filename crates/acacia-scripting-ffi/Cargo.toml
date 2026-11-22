@@ -268,6 +268,9 @@ serde_json.workspace = true
 serde.workspace = true
 xxhash-rust.workspace = true
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = "=1.1.0"
+
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

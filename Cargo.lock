@@ -251,6 +251,7 @@ dependencies = [
  "toml",
  "tracing",
  "web-sys",
+ "web-time",
 ]
 
 [[package]]
@@ -1106,6 +1107,7 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+ "web-time",
 ]
 
 [[package]]
@@ -2272,6 +2274,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "web-time",
  "xxhash-rust",
 ]
 
@@ -2696,6 +2699,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "tracy-client",
+ "web-time",
 ]
 
 [[package]]
@@ -3192,6 +3196,7 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+ "web-time",
  "xxhash-rust",
 ]
 

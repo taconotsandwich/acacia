@@ -1,3 +1,8 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
+
 use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
@@ -129,7 +134,7 @@ static LOG_COLLECTOR_SENDER: std::sync::Mutex<Option<acacia_console::LogCollecto
     std::sync::Mutex::new(None);
 
 /// Session start time for computing log timestamps.
-static SESSION_START: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+static SESSION_START: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
 
 /// Current frame number, updated each tick by the engine.
 static CURRENT_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -165,7 +170,7 @@ pub fn init_log_collector() -> acacia_console::LogCollectorReceiver {
         *registered = Some(sender);
     }
     if let Ok(mut start) = SESSION_START.lock() {
-        *start = Some(std::time::Instant::now());
+        *start = Some(Instant::now());
     }
     CURRENT_FRAME.store(0, std::sync::atomic::Ordering::Relaxed);
     receiver
