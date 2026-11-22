@@ -10,7 +10,7 @@ use acacia_test_runner::stage_fresh_import_worker;
 fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
     let temporary = project_support::QualificationDirectory::new(
         "ACACIA_MANAGED_WEB_TEST_PROJECT",
-        "ManagedTestProject",
+        "managed-test-project",
     );
     let project = &temporary.project;
     managed_project::create_project(project);
@@ -43,7 +43,7 @@ fn managed_cases_execute_in_the_browser_player_with_packed_assets() {
 fn managed_scheme_changes_drain_in_the_browser_player() {
     let temporary = project_support::QualificationDirectory::new(
         "ACACIA_MANAGED_WEB_TEST_PROJECT",
-        "ManagedTestProject",
+        "managed-test-project",
     );
     let project = &temporary.project;
     managed_project::create_project(project);
@@ -123,7 +123,7 @@ fn managed_2d_camera_frames_are_captured_in_the_browser_player() {
 fn capture_camera_frames(two_dimensional: bool) {
     let temporary = project_support::QualificationDirectory::new(
         "ACACIA_MANAGED_WEB_TEST_PROJECT",
-        "ManagedTestProject",
+        "managed-test-project",
     );
     let project = &temporary.project;
     managed_project::create_project(project);
