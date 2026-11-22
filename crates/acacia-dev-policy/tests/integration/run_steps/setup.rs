@@ -268,6 +268,50 @@ fn prebuild_failure_or_missing_artifacts_stop_before_the_scheduler() {
 }
 
 #[test]
+fn independent_runs_reuse_an_inherited_jobserver_without_owning_its_fifo() {
+    for variable in ["CARGO_MAKEFLAGS", "MAKEFLAGS"] {
+        let owner = tempfile::tempdir().unwrap();
+        let path = owner.path().join("jobserver");
+        assert!(
+            Command::new("mkfifo")
+                .arg(&path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let _owner = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let flags = format!("-j --jobserver-auth=fifo:{}", path.display());
+        let catalogs = [feature_catalog(), feature_catalog(), feature_catalog()];
+        let children = catalogs
+            .iter()
+            .map(|catalog| {
+                feature_command(catalog, &["check", "setup"])
+                    .env_remove("CARGO_MAKEFLAGS")
+                    .env_remove("MAKEFLAGS")
+                    .env(variable, &flags)
+                    .spawn()
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        for (catalog, child) in catalogs.iter().zip(children) {
+            assert_exit(&child.wait_with_output().unwrap(), 0);
+            for name in ["generator-flags", "prebuild-flags"] {
+                assert_eq!(catalog.state(name).unwrap(), format!("{flags}\n"));
+            }
+            assert_eq!(
+                catalog.state("step-flags").unwrap(),
+                format!("{flags}\n").repeat(2)
+            );
+        }
+        assert!(path.exists(), "a borrower removed the outer jobserver");
+    }
+}
+
+#[test]
 fn jobserver_seeds_total_minus_one_tokens_and_preserves_cargo_build_jobs() {
     for jobs in [
         None,

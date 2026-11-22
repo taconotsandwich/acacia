@@ -6,13 +6,21 @@ param(
 $ErrorActionPreference = "Stop"
 if ($Jobs -lt 1) { throw "jobserver requires a positive job count" }
 
-$name = "acacia-check-" + [Guid]::NewGuid().ToString("N")
-$semaphore = [Threading.Semaphore]::new(($Jobs - 1), [int]::MaxValue, $name)
+$inherited = $env:CARGO_MAKEFLAGS
+if ($inherited -notmatch "(^|\s)--jobserver-auth=") { $inherited = $env:MAKEFLAGS }
+$semaphore = $null
+if ($inherited -match "(^|\s)--jobserver-auth=") {
+    $env:CARGO_MAKEFLAGS = $inherited
+}
+else {
+    $name = "acacia-check-" + [Guid]::NewGuid().ToString("N")
+    $semaphore = [Threading.Semaphore]::new(($Jobs - 1), [int]::MaxValue, $name)
+    $env:CARGO_MAKEFLAGS = "-j --jobserver-auth=$name"
+}
 $launcher = $null
 $status = 1
 try {
     # Cargo can return its implicit token while idle, then reacquire it.
-    $env:CARGO_MAKEFLAGS = "-j --jobserver-auth=$name"
     $env:ACACIA_CHECK_ARGUMENTS = $EncodedArguments
     $launcher = [IO.Path]::GetTempFileName()
     # Reconstruct argv in Bash, avoiding PowerShell's native argument marshalling.
@@ -31,7 +39,7 @@ exec "$BASH" "${args[@]}"
     $status = $LASTEXITCODE
 }
 finally {
-    $semaphore.Dispose()
+    if ($semaphore) { $semaphore.Dispose() }
     if ($launcher) { Remove-Item -LiteralPath $launcher -Force }
 }
 exit $status

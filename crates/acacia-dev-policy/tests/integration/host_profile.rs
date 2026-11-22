@@ -272,6 +272,7 @@ finally { $sem.Dispose() }
 set -eu
 powershell -NoProfile -ExecutionPolicy Bypass -File "$1"
 shift
+[ "$CARGO_MAKEFLAGS" = "${JOBSERVER_EXPECTED_FLAGS-$CARGO_MAKEFLAGS}" ]
 case "$CARGO_MAKEFLAGS" in
 *--jobserver-auth=acacia-check-*) ;;
 *) exit 9 ;;
@@ -282,24 +283,55 @@ printf '%s\0' "$@"
     .unwrap();
     let helper =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/jobserver-windows.ps1");
+    let outer = temporary.path().join("outer.ps1");
+    fs::write(
+        &outer,
+        r#"
+param([int]$Jobs, [string]$Bash, [string]$EncodedArguments)
+$ErrorActionPreference = "Stop"
+$semaphore = $null
+$env:CARGO_MAKEFLAGS = $null
+$env:MAKEFLAGS = $null
+try {
+    if ($env:JOBSERVER_INHERITED_FLAG) {
+        $name = "acacia-check-parent-" + [Guid]::NewGuid().ToString("N")
+        $semaphore = [Threading.Semaphore]::new(7, [int]::MaxValue, $name)
+        $flags = "-j --jobserver-auth=$name"
+        [Environment]::SetEnvironmentVariable($env:JOBSERVER_INHERITED_FLAG, $flags)
+        $env:JOBSERVER_EXPECTED_FLAGS = $flags
+    }
+    & $env:JOBSERVER_HELPER $Jobs $Bash $EncodedArguments
+    exit $LASTEXITCODE
+}
+finally { if ($semaphore) { $semaphore.Dispose() } }
+"#,
+    )
+    .unwrap();
     let mut command = super::line_endings::bash_command();
-    let output = command.args(["-ec", r#"
+    command.args(["-ec", r#"
 encoded=$(jq -cnr --args '$ARGS.positional | tojson | @base64' -- "$2" "$3" "with spaces" "$JOBSERVER_QUOTED_ARGUMENT" "" "$JOBSERVER_LITERAL_ARGUMENT")
 exec powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$1")" 8 "$(cygpath -w "$BASH")" "$encoded"
 "#, "jobserver-test"])
-        .arg(helper.to_string_lossy().replace('\\', "/"))
+        .arg(outer.to_string_lossy().replace('\\', "/"))
+        .env("JOBSERVER_HELPER", &helper)
         .arg(probe.to_string_lossy().replace('\\', "/"))
         .arg(token_probe.to_string_lossy().replace('\\', "/"))
         .env("JOBSERVER_QUOTED_ARGUMENT", "literal\"quotes\"")
         .env("JOBSERVER_LITERAL_ARGUMENT", "literal$argument")
-        .env_remove("BASH_ENV").stdin(Stdio::null()).output().unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert_eq!(
-        output.stdout,
-        b"with spaces\0literal\"quotes\"\0\0literal$argument\0"
-    );
+        .env_remove("BASH_ENV").stdin(Stdio::null());
+    for inherited in ["", "CARGO_MAKEFLAGS", "MAKEFLAGS"] {
+        let output = command
+            .env("JOBSERVER_INHERITED_FLAG", inherited)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            output.stdout,
+            b"with spaces\0literal\"quotes\"\0\0literal$argument\0"
+        );
+    }
 }

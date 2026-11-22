@@ -532,6 +532,14 @@ trap 'exit 129' HUP
 
 # Only Unix Cargo opens FIFO jobservers; native Windows Cargo uses named semaphores.
 if [ "$mode" = check ] && { [ "$host_os" = Darwin ] || [ "$host_os" = Linux ]; }; then
+    inherited=${CARGO_MAKEFLAGS-}
+    case "$inherited" in
+    *--jobserver-auth=*) ;;
+    *) inherited=${MAKEFLAGS-} ;;
+    esac
+    case "$inherited" in
+    *--jobserver-auth=*) export CARGO_MAKEFLAGS=$inherited ;;
+    *)
     total=${CARGO_BUILD_JOBS-}
     total=${total#+}
     case "$total" in '' | *[!0-9]*) total=0 ;; esac
@@ -546,6 +554,8 @@ if [ "$mode" = check ] && { [ "$host_os" = Darwin ] || [ "$host_os" = Linux ]; }
     # one implicit token, so the peak is total - 1 plus the number of cargos.
     for ((i = 1; i < total; i++)); do printf '+' >&9; done
     export CARGO_MAKEFLAGS="-j --jobserver-auth=fifo:$tmp/jobserver"
+    ;;
+    esac
 fi
 
 # Read recipe names in source order, expanding imports in place. The dump
