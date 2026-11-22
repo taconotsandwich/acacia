@@ -95,6 +95,8 @@ _test-android:
     result=("$ACACIA_RESULTS"/*/result.json)
     check jq -e '.outcome == "passed" and .metrics[0].command[-1] == "_android-wait" and
         .metrics[2].command[0:3] == ["just","check","android"] and .metrics[2].command[-1] == "--keep-going"' "${result[0]}"
+    check jq -e -L "$CI_RECIPES" --argjson spec "$(cat "$ACACIA_INPUT/spec.json")" --arg contract "$ACACIA_CONTRACT" \
+        'include "evidence"; valid_attempt($spec;$contract;.attempt)' "${result[0]}"
     check grep -Fx -- --keep-going "$ACACIA_WORKSPACE/source/selection"
     # The enclosing worker deadline bounds a device that never becomes ready.
     pending=$(ci _capture --root "$root" --tier android --deadline 1)

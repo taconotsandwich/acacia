@@ -6,17 +6,22 @@ def valid_inconclusive_benchmark:
     (.action | IN("run","compare")) and .token == $metric.benchmark_token);
 
 def valid_attempt($spec; $contract; $attempt):
+  (if $spec.android != null then 1 else 0 end) as $boot |
+  (if $spec.android != null then ["--keep-going"] else [] end) as $suffix |
   type == "object" and .schema == 1 and .run == $spec.id and .attempt == $attempt and
   .source == $spec.source and .image == $spec.image and .input_sha256 == $contract and
   (.started | type == "number") and (.finished | type == "number") and .finished >= .started and
   (.metrics | type == "array") and (.outcome | IN("passed","failed","timed-out","cancelled","infrastructure-failed")) and
   (if .outcome == "passed" then
-    (.metrics | length) == ($spec.iterations + (if $spec.command == null then 1 else 0 end)) and
+    (.metrics | length) == ($boot + $spec.iterations + (if $spec.command == null then 1 else 0 end)) and
     all(.metrics[]; .command_outcome == "passed" and (.exit_code == 0 or valid_inconclusive_benchmark) and .cleanup_forced == false) and
-    (if $spec.command != null then all(.metrics[]; .command == $spec.command) else
+    (.metrics[:$boot] | all(.command[-1] == "_android-wait")) and
+    (.metrics[$boot:] as $commands |
+      if $spec.command != null then all($commands[]; .command == $spec.command + $suffix) else
       ($spec.tiers + [$spec.skip_tiers[] | "--skip-tier", .] + [$spec.only[] | "--only", .]) as $selection |
-      .metrics[0].command == (["just","plan"] + $selection + ["--json"]) and
-      all(.metrics[1:][]; .command[:-1] == (["just","check"] + $selection + ["--log-dir"])) end) and
+      $commands[0].command == (["just","plan"] + $selection + ["--json"]) and
+      all($commands[1:][]; .command | .[:length - 1 - ($suffix | length)] == (["just","check"] + $selection + ["--log-dir"]) and
+        .[length - ($suffix | length):] == $suffix) end) and
     .supervision.timed_out == false and .supervision.exit_code == 0 and
     .supervision.deadline_seconds == $spec.deadline and .supervision.elapsed_seconds < $spec.deadline and
     (if ($spec.artifacts | length) > 0 then .artifacts != null and .artifacts.missing == [] else true end)
