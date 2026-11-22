@@ -20,6 +20,7 @@ fn default_check_requires_the_general_managed_contract() {
             "run",
             "-p",
             "acacia-dev-check",
+            "--locked",
             "--",
             "packages",
             "managed"
