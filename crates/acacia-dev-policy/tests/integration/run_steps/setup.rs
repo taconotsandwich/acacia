@@ -162,9 +162,17 @@ fi
     catalog
 }
 
+fn setup_command(catalog: &Catalog, args: &[&str]) -> Command {
+    let mut command = catalog.command(args);
+    command
+        .env_remove("CARGO_MAKEFLAGS")
+        .env_remove("MAKEFLAGS");
+    command
+}
+
 fn feature_command(catalog: &Catalog, args: &[&str]) -> Command {
     let root = catalog.root();
-    let mut command = catalog.command(args);
+    let mut command = setup_command(catalog, args);
     command
         .env(
             "PATH",
@@ -290,8 +298,6 @@ fn independent_runs_reuse_an_inherited_jobserver_without_owning_its_fifo() {
             .iter()
             .map(|catalog| {
                 feature_command(catalog, &["check", "setup"])
-                    .env_remove("CARGO_MAKEFLAGS")
-                    .env_remove("MAKEFLAGS")
                     .env(variable, &flags)
                     .spawn()
                     .unwrap()
@@ -370,7 +376,7 @@ fn interrupts_stop_children_and_remove_the_fifo_and_private_binary() {
         let mut command = if stage != "generator" {
             feature_command(&catalog, &["check", "setup"])
         } else {
-            catalog.command(&["check", "setup"])
+            setup_command(&catalog, &["check", "setup"])
         };
         command
             .env(
