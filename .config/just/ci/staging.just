@@ -37,11 +37,12 @@ _stage-reserve receipt variant root:
     image=$(ci _approved "$directory/published.json" "$2")
     mkdir "$directory/input"
     base=$CI_RECIPES/../../../containers/kubernetes/base
+    # Admission must not wait for other workers' filesystem writes.
     for file in deployment service; do
         cp "$base/$file.yaml" "$directory/input/$file.yaml"
-        sync -f "$directory/input/$file.yaml"
+        sync "$directory/input/$file.yaml"
     done
-    sync -f "$directory/input"
+    sync "$directory/input"
     jq -n --arg id "$name" --arg owner "$CI_OWNER" --argjson image "$image" --arg hash "$(digest "$directory/published.json")" \
         --arg deployment "$(digest "$directory/input/deployment.yaml")" --arg service "$(digest "$directory/input/service.yaml")" \
         --arg root "$(realpath "$root")" --arg revision "$(git -C "$root" rev-parse HEAD)" --arg worker "$(jq -r .reference "$CI_STATE/worker-image.json")" --arg test "$(identity)" \

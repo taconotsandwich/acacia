@@ -13,6 +13,13 @@ _test-stage-recovery:
     atomic "$CI_STATE/config.json" jq -n '{owner:"fixture",cluster:"fixture",namespace:"workers",kubeconfig:"fixture",workers:2,worker_cpus:2,worker_memory_mib:2048,worker_disk_mib:1024}'
     atomic "$CI_STATE/worker-image.json" jq -n '{reference:("worker@sha256:"+("a"*64))}'
     atomic "$temporary/published.json" jq -n '{complete:true,platform:"linux/amd64",revision:("a"*40),images:[{variant:"rust",passed:true,reference:("server@sha256:"+("a"*64)),image_id:("sha256:"+("b"*64))}]}'
+    cat >"$temporary/bin/sync" <<'SH'
+    #!/usr/bin/env bash
+    set -eu
+    # A filesystem flush would wait for unrelated workers under admission.
+    [[ $# == 1 && $1 != -* ]] || { echo 'staging must flush only its own input' >&2; exit 1; }
+    exec /usr/bin/sync "$@"
+    SH
     cat >"$temporary/bin/mv" <<'SH'
     #!/usr/bin/env bash
     set -eu
