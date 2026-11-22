@@ -1,0 +1,122 @@
+# GPU texture readback tests
+[group("gpu"), group("gpu-readback"), group("host")]
+[metadata("id=gpu.texture-readback", "timeout=450", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-texture-readback:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- texture_readback::
+
+# GPU transfer statistics
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.transfer-statistics", "timeout=450", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-transfer-statistics:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- transfer_statistics::
+
+# GPU texture uploads copy their bytes once
+[group("gpu"), group("dev-only-host")]
+[metadata("id=gpu.upload-copies", "timeout=450", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-upload-copies:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- upload_copies::
+
+# GPU ordered compute-copy-readback contract
+[group("gpu"), group("gpu-readback"), group("macos")]
+[metadata("id=gpu.ordered-compute-readback", "timeout=300", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-ordered-compute-readback:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-wgpu --lib headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control -- --exact --nocapture
+
+# video surface presentation readback
+[group("gpu"), group("gpu-readback"), group("dev-only-host")]
+[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR", justfile_directory() / "target/acacia-dev/video-presentation-readback")]
+gpu-video-presentation:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test integration -- --ignored --nocapture
+
+# GPU phase-gate integration tests
+[group("gpu"), group("host")]
+[metadata("id=gpu.phase-gate", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-phase-gate:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_phase_gate::
+
+# GPU resource stress tests
+[group("gpu"), group("host")]
+[metadata("id=gpu.stress", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-stress:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration -- gpu_stress::
+
+# wgpu timestamp readback and cleanup
+[group("gpu"), group("macos")]
+[metadata("id=gpu.wgpu-timestamps", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-wgpu-timestamps:
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
+
+# four-storage-buffer downlevel pipeline contract
+[group("gpu"), group("macos")]
+[metadata("id=gpu.downlevel-storage-buffer-contract", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-downlevel-storage-buffer-contract:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five -- --exact --nocapture
+
+# GPU ordered backend recording contract
+[group("gpu"), group("host")]
+[metadata("id=gpu.ordered-backend-recording", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-ordered-backend-recording:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --test integration ordered_backend_recording::linked_backend_preserves_concurrently_recorded_packet_order -- --exact
+
+# acacia-gpu library adapter contracts
+[group("gpu"), group("host")]
+[metadata("id=gpu.acacia-gpu-library", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-acacia-gpu-library:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu --features compute --lib --
+
+# Native Vulkan RHI tests enumerate both adapter classes themselves.
+[group("gpu"), group("linux")]
+[metadata("id=gpu.rhi-ash-library", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-rhi-ash-library:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-ash --lib --tests
+
+# Vulkan Video decode or explicit decline on the native Vulkan device.
+[group("gpu"), group("linux")]
+[metadata("id=gpu.video-vulkan-decode", "timeout=900", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-video-vulkan-decode:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib --tests -- --nocapture
+
+# Vulkan Video AV1 decode on the hardware adapter, where the decoder accepts it
+[group("gpu"), group("linux")]
+[metadata("id=gpu.video-vulkan-av1-hardware", "timeout=900", "host=linux-x86_64", "probe=vulkan-av1-decoder", "resource=gpu", "kind=libtest", "optional=true")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
+gpu-video-vulkan-av1-hardware:
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-vulkan --lib -- --ignored --nocapture
