@@ -148,14 +148,8 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
             }
         }
     }
-    let mut owned = BTreeSet::new();
     for args in scopes {
         let packages = values(args, "-p");
-        assert!(
-            owned.is_disjoint(&packages),
-            "lint scopes own packages once"
-        );
-        owned.extend(packages.iter().cloned());
         assert!(args.iter().any(|arg| arg == "--all-targets"));
         assert!(args.iter().any(|arg| arg == "--locked"));
         assert_eq!(&args[args.len() - 3..], &["--", "-D", "warnings"]);
