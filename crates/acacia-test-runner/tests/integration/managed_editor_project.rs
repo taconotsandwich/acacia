@@ -12,7 +12,7 @@ use acacia_test_runner::stage_fresh_import_worker;
 fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() {
     let temporary = project_support::QualificationDirectory::new(
         "ACACIA_MANAGED_EDITOR_TEST_PROJECT",
-        "ManagedTestProject",
+        "managed-test-project",
     );
     let project = &temporary.project;
     managed_project::create_project(project);

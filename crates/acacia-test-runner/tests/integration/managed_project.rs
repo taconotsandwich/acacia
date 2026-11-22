@@ -12,7 +12,7 @@ use crate::support::project as project_support;
 fn authored_managed_tests_use_the_live_project_and_stay_out_of_shipping_builds() {
     let temporary = project_support::QualificationDirectory::new(
         "ACACIA_MANAGED_TEST_PROJECT",
-        "ManagedTestProject",
+        "managed-test-project",
     );
     let project = &temporary.project;
     managed_project::create_project(project);

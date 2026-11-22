@@ -18,7 +18,8 @@ fn managed_cases_execute_in_the_nativeaot_player_with_packed_assets() {
 }
 
 fn qualify_player(runtime: TestRuntime, environment: &str) {
-    let temporary = project_support::QualificationDirectory::new(environment, "ManagedTestProject");
+    let temporary =
+        project_support::QualificationDirectory::new(environment, "managed-test-project");
     let project = &temporary.project;
     managed_project::create_project(project);
     eprintln!("Managed Player qualification: {}", project.display());
