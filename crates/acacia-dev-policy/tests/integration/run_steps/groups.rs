@@ -243,3 +243,88 @@ late: made
         assert!(!path.exists(), "{} is left", path.display());
     }
 }
+
+#[test]
+fn published_executor_readers_delay_cleanup_until_their_last_use() {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"
+[metadata("groups=readers")]
+readers:
+    @echo '{"id":"built","group":"F","list":["sh","list.sh","first"]}'
+    @echo '{"id":"reader","reads":["F"]}'
+
+[group("any")]
+[metadata("id=built", "timeout=30", "host=any", "resource=lane")]
+built:
+    @mkdir -p "$RUN_STEPS_STATE/target/debug/deps"
+    @touch "$RUN_STEPS_STATE/target/debug/deps/first-0123"
+
+[group("any")]
+[metadata("id=reader", "timeout=30", "host=any", "resource=lane")]
+reader: built
+    @test -f "$RUN_STEPS_STATE/target/debug/deps/first-0123"
+    @echo read >>"$RUN_STEPS_STATE/order"
+
+[group("any")]
+[metadata("id=gone", "timeout=30", "host=any", "resource=lane")]
+gone: reader
+    @test ! -e "$RUN_STEPS_STATE/target/debug/deps/first-0123"
+"#,
+    )
+    .unwrap();
+    let output = catalog.run(&["check", "any", "--jobs", "1"]);
+    assert_exit(&output, 0);
+    assert_eq!(ran(&output), ["built", "reader", "gone"]);
+    let order = catalog.state("order").unwrap();
+    assert_eq!(order.lines().collect::<Vec<_>>(), ["read", "list first"]);
+    assert!(
+        !catalog
+            .root()
+            .join("state/target/debug/deps/first-0123")
+            .exists()
+    );
+}
+
+#[test]
+fn an_executor_reader_requires_a_known_build_group() {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"
+[metadata("groups=readers")]
+readers:
+    @echo '{"id":"reader","reads":["missing"]}'
+[group("any")]
+[metadata("id=reader", "timeout=30", "host=any")]
+reader:
+    @true
+"#,
+    )
+    .unwrap();
+    let output = catalog.run(&["plan", "any"]);
+    assert_exit(&output, 2);
+    assert!(stderr(&output).contains("reads unknown build group"));
+}
+
+#[test]
+fn executor_readers_require_an_array_of_group_names() {
+    let catalog = Catalog::new();
+    fs::write(
+        catalog.root().join("justfile"),
+        r#"
+[metadata("groups=readers")]
+readers:
+    @echo '{"id":"reader","reads":false}'
+[group("any")]
+[metadata("id=reader", "timeout=30", "host=any")]
+reader:
+    @true
+"#,
+    )
+    .unwrap();
+    let output = catalog.run(&["plan", "any"]);
+    assert_exit(&output, 2);
+    assert!(stderr(&output).contains("reads must be an array"));
+}

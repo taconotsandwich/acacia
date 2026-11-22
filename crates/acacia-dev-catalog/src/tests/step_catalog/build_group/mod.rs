@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 mod folder_consumers;
+mod published_readers;
 
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage};
@@ -322,6 +323,7 @@ fn a_step_lists_what_it_builds_under_the_variables_that_bear_on_it() {
         groups,
         [
             StepGroup {
+                reads: Vec::new(),
                 id: "runs".to_owned(),
                 group: group("fixture[default] target-dir=target/elsewhere profile=release"),
                 list: Some(owned(&[
@@ -345,6 +347,7 @@ fn a_step_lists_what_it_builds_under_the_variables_that_bear_on_it() {
                 folders: vec![],
             },
             StepGroup {
+                reads: Vec::new(),
                 id: "doc".to_owned(),
                 group: group("other[]"),
                 list: None,

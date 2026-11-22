@@ -79,7 +79,7 @@ def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo
 def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "needs", "probe", "resource", "kind", "optional",
   "after"];
-def member_keys: ["id", "group", "list", "folders"];
+def member_keys: ["id", "group", "reads", "list", "folders"];
 def text_list: type == "array" and all(.[]; type == "string");
 def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
 def absolute_path: startswith("/") or test("^[A-Za-z]:/");
@@ -180,19 +180,21 @@ def family_steps($rows):
        else {errors: ["\($where): not a JSON object"]} end);
 
 def member($where):
-  {member: {id, group: (.group // null), list: (.list // null),
+  {member: {id, group: (.group // null), reads: (.reads // [] | if text_list then unique else . end), list: (.list // null),
     folders: (.folders // [] | if text_list then map(gsub("\\\\"; "/")) | unique else . end)},
    errors: [
      ((keys - member_keys)[] | "\($where): unknown key `\(.)`"),
      (if .id | type == "string" then empty else "\($where): id must be a string" end),
      (if .group == null or (.group | type == "string" and . != "") then empty
       else "\($where): group must be a non-empty string" end),
+     (if .reads == null or (.reads | text_list and all(.[]; . != "")) then empty
+      else "\($where): reads must be an array of non-empty group names" end),
      (if .list == null or ((.list | text_list) and (.list | length) > 0) then empty
       else "\($where): list must be a non-empty array of strings" end),
      (if .list == null or .group != null then empty else "\($where): a list lists a group's executables" end),
      (if .folders == null or (.folders | text_list and all(.[]; gsub("\\\\"; "/") | absolute_path)) then empty
       else "\($where): folders must be an array of absolute paths" end),
-     (if .group != null or (.folders // []) != [] then empty else "\($where): names no group or folder" end)
+     (if .group != null or (.reads // []) != [] or (.folders // []) != [] then empty else "\($where): names no group or folder" end)
    ]};
 
 def members($rows):
@@ -227,7 +229,7 @@ def catalog($dump; $summary; $rows):
   | [$all[] | select(.errors == [])] as $valid
   | ($valid | map({key: .id, value: true}) | from_entries) as $known
   | [$entries[] | select(has("member") and .errors == []) | .member] as $members
-  | ($members | map({key: .id, value: {group, list, folders}}) | from_entries) as $groups
+  | ($members | map({key: .id, value: {group, reads, list, folders}}) | from_entries) as $groups
   | [$valid[] | "step `\(.id)`" as $what
      | (if .id | test("^[a-z0-9][a-z0-9._-]*$") then empty
         else "\($what): ids take lowercase letters, digits, `.`, `_` and `-`" end),
@@ -251,11 +253,14 @@ def catalog($dump; $summary; $rows):
       ($ids | group_by(.)[] | select(length > 1) | "step `\(.[0])` is declared \(length) times"),
       (if $cycle == [] then empty else "steps wait for each other in a cycle: \($cycle | join(", "))" end),
       ($members[] | select($known[.id] | not) | "build groups name unknown step `\(.id)`"),
+      ($members[] as $member | $member.reads[] as $group
+       | select(any($members[]; .group == $group) | not)
+       | "step `\($member.id)` reads unknown build group `\($group)`"),
       ($members | group_by(.id)[] | select(length > 1) | "step `\(.[0].id)` has \(length) build group lines")],
-     steps: [$all[] | del(.errors) | . + ($groups[.id] // {group: null, list: null, folders: []})]};
+     steps: [$all[] | del(.errors) | . + ($groups[.id] // {group: null, reads: [], list: null, folders: []})]};
 
 # The groups a step belongs to: its build group, then its build folder's.
-def units: .group // empty, (.folders[] | "folder \(.)");
+def units: .group // empty, (. as $member | .reads[] | select(. != $member.group)), (.folders[] | "folder \(.)");
 
 # Producers first, each step once, otherwise in catalog order. A chosen step
 # brings the other chosen steps of its build group and build folder right
@@ -328,6 +333,7 @@ def plan_text($tiers):
       (select(.optional) | "optional"),
       (.after | select(. != []) | "after \(join(","))"),
       (.group // empty | "build group \(.)"),
+      (.reads[] | "reads build group \(.)"),
       (.folders[] | "build folder \(.)")
     ] | join("; ")))"),
   (.left_out | select(. != []) | "left out for other hosts: \(length) step\(if length == 1 then "" else "s" end)"),
