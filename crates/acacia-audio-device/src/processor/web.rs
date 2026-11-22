@@ -1,4 +1,5 @@
 use super::{invalid, sdk};
+use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, memory::MemoryReservation};
 use wasm_bindgen::prelude::*;
 

@@ -1,4 +1,5 @@
 use super::{OutputAccess, control::WorkerControl};
+use acacia_audio_core::memory::AudioMemoryInternal;
 use crossbeam_utils::atomic::AtomicCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
