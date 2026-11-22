@@ -1,8 +1,9 @@
-# Tool pins for the dev tool crates and the container images.
+# Tool pins for the dev tool crates, the container images and `just local`.
 # Keep each entry a flat `key = "string"` line: the images read a key with one
 # sed expression. Rust, .NET and nextest are pinned in rust-toolchain.toml,
 # global.json and .config/nextest.toml. A `-sha256` key pins the archive the
-# images download for the tool it names. The `llvmpipe-` keys pin Mesa and LLVM;
+# images or `just local` download for the tool it names, on the platform named in
+# the upstream archive. The `llvmpipe-` keys pin Mesa and LLVM;
 # the Fedora image's smoke test checks those package versions. Rendering checks
 # validate their numerical tolerances separately.
 android-build-tools = "37.0.0"
@@ -36,15 +37,32 @@ cargo-mutants = "27.1.0"
 cargo-nextest-linux-x64-sha256 = "6b284d6fde9670dfb6ee10ea9d9abbc85f95643d3f592472d420d82e257b3a6c"
 chrome-for-testing = "157.0.8103.38"
 chrome-for-testing-linux64-sha256 = "8cdeb344e9b2cefe59f4aea8d1d93d5d93054c03cde217665c16fc1f62e72a66"
+chrome-for-testing-mac-arm64-sha256 = "3406b38b52b7d341d74450eb7b369be038c9fec9894c8b8a9e9e9f97333caf2f"
+chrome-for-testing-mac-x64-sha256 = "c6fcc2869b0d5a421e880d7bcdabe96e4261c4100e125fc4e4daf6346474efa6"
+chrome-for-testing-win64-sha256 = "ae0deef27d449e1d7529df7705d609bab102de48464da13567ed3dd2ee1a0586"
 docfx = "2.81.0"
 jdk = "27.0.1.0.2+1"
 jdk-linux-x64-sha256 = "30cb129f6cf299c852cec0feca9ea2a596d2ee9f26d8605d3a253951f6c8b20f"
+jq = "1.8.2"
+jq-linux-amd64-sha256 = "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f"
+jq-linux-arm64-sha256 = "8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309"
+jq-macos-amd64-sha256 = "e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0"
+jq-macos-arm64-sha256 = "2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e"
+jq-windows-amd64-sha256 = "a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627"
+jq-windows-arm64-sha256 = "083b5377392bc57cf27052b6d20a2d927770683bca844632901ff38b4b7b0ac7"
 just = "1.59.0"
 kani-verifier = "0.68.0"
 llvmpipe-llvm = "23.1.5"
 llvmpipe-mesa = "26.2.7"
 mdbook = "0.5.4"
 miri-toolchain = "nightly-2026-11-05"
+node = "26.13.1"
+node-darwin-arm64-sha256 = "aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735"
+node-darwin-x64-sha256 = "82bb96078a24ca50b9c9a38f2379e6be6d87171fcd400fc14c8934b3bce96e2f"
+node-linux-arm64-sha256 = "80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d"
+node-linux-x64-sha256 = "518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778"
+node-win-arm64-sha256 = "181ebe431b90787113a9e4fc80d38ce86d37888a353a0386de44d2872e48cb97"
+node-win-x64-sha256 = "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7"
 rustup = "1.29.3"
 rustup-linux-x64-sha256 = "b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55"
 sccache = "0.19.0"
