@@ -10,7 +10,7 @@ isolation-import-cli-default-check:
 [group("feature-isolation")]
 [metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=per-host", "kind=libtest")]
 isolation-import-cli-default-negative-test:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension --locked -- --exact
+    cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension --locked -- --exact
 
 # import default-feature all-target check
 [private]
@@ -38,21 +38,21 @@ isolation-editor-shell-default-check:
 [group("feature-isolation")]
 [metadata("id=isolation.node-featureless-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-featureless-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std --locked
+    cargo test -p acacia-node --no-default-features --features std --locked
 
 # node Rust-scripting-only tests (scripting without managed scripting; 3D for the scripted node fixtures)
 [private]
 [group("feature-isolation")]
 [metadata("id=isolation.node-scripting-only-tests", "timeout=180", "host=any", "kind=libtest")]
 isolation-node-scripting-only-tests:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-node --no-default-features --features std,scripting,dimension-3d --locked
+    cargo test -p acacia-node --no-default-features --features std,scripting,dimension-3d --locked
 
 # node spawn tests without the 3D package
 [private]
 [group("feature-isolation")]
 [metadata("id=isolation.node-spawn-2d-only-tests", "timeout=600", "host=any", "kind=libtest")]
 isolation-node-spawn-2d-only-tests:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn::
+    cargo test --locked -p acacia-node --no-default-features --features script-spawn,dimension-2d --test integration script_spawn::
 
 # node-file users checked in one build with acacia-node's default features
 [private]
@@ -193,14 +193,14 @@ isolation-editor-shell-render-check:
 [group("feature-isolation")]
 [metadata("id=isolation.profiler-tracy-tests", "timeout=600", "host=any", "kind=libtest")]
 isolation-profiler-tracy-tests:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-profiler --all-features --lib -j2
+    cargo test --locked -p acacia-profiler --all-features --lib -j2
 
 # nonblocking GPU profiling ownership tests
 [private]
 [group("feature-isolation")]
 [metadata("id=isolation.render-timestamp-tests", "timeout=900", "host=any", "kind=libtest")]
 isolation-render-timestamp-tests:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::tests::
+    cargo test --locked -p acacia-render --lib --features profiler-tracy-gpu,parallel -j2 gpu_profiler::tests::
 
 # runtime wasm32 featureless check
 [private]
@@ -235,21 +235,21 @@ isolation-engine-no-std-aarch64-check:
 [group("feature-isolation")]
 [metadata("id=isolation.engine-no-std-bare-linkcheck", "timeout=900", "host=no-std", "kind=libtest")]
 isolation-engine-no-std-bare-linkcheck:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 --locked -- bare_link::
+    cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 --locked -- bare_link::
 
 # engine no_std QEMU boot
 [private]
 [metadata("id=isolation.engine-no-std-qemu-boot", "timeout=900", "host=no-std", "probe=qemu", "kind=libtest")]
 [env("ACACIA_REQUIRE_QEMU", "1")]
 isolation-engine-no-std-qemu-boot:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 --locked -- qemu_boot::
+    cargo test -p acacia-boot-linkcheck --features bare --test integration -j4 --locked -- qemu_boot::
 
 # engine no_std desktop probe
 [private]
 [group("feature-isolation")]
 [metadata("id=isolation.engine-no-std-desktop-probe", "timeout=900", "host=no-std", "kind=libtest")]
 isolation-engine-no-std-desktop-probe:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-boot-linkcheck --features desktop --test integration -j4 --locked -- desktop_probe::
+    cargo test -p acacia-boot-linkcheck --features desktop --test integration -j4 --locked -- desktop_probe::
 
 # runtime wasm32 web-entry artifact reset
 [private]

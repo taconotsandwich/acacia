@@ -6,7 +6,7 @@
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-particle-parity:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration --locked -- vfx_particles
+    cargo test -p acacia-shader-aot --test integration --locked -- vfx_particles
 
 # Check VFX collisions against scene depth.
 [private]
@@ -16,7 +16,7 @@ gpu-particle-parity:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-vfx-depth-collision:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration --locked -- vfx_depth_collision::
+    cargo test -p acacia-shader-aot --test integration --locked -- vfx_depth_collision::
 
 # VFX GPU buffer-pool tests
 [private]
@@ -26,7 +26,7 @@ gpu-vfx-depth-collision:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-vfx-buffer-pool:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-vfx --lib gpu::buffers::tests:: --locked --
+    cargo test -p acacia-vfx --lib gpu::buffers::tests:: --locked --
 
 # cloth GPU mesh-output tests
 [private]
@@ -36,7 +36,7 @@ gpu-vfx-buffer-pool:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-cloth-mesh-output:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-cloth --features runtime-render --lib mesh_output::tests::gpu_ --locked --
+    cargo test -p acacia-cloth --features runtime-render --lib mesh_output::tests::gpu_ --locked --
 
 # shader GPU variant-cache tests
 [private]
@@ -46,7 +46,7 @@ gpu-cloth-mesh-output:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-shader-variant-cache:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader --lib variant_cache::tests:: --locked --
+    cargo test -p acacia-shader --lib variant_cache::tests:: --locked --
 
 # tilemap GPU frame-upload tests
 [private]
@@ -56,7 +56,7 @@ gpu-shader-variant-cache:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap-frame-upload:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-tilemap --lib gpu_frame::tests:: --locked --
+    cargo test -p acacia-tilemap --lib gpu_frame::tests:: --locked --
 
 # Terrain2D painter order and mapped normals
 [private]
@@ -66,7 +66,7 @@ gpu-tilemap-frame-upload:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain2d:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration --locked -- terrain2d::
+    cargo test -p acacia-shader-aot --test integration --locked -- terrain2d::
 
 # Light2D plugin GPU bootstrap contract
 [private]
@@ -76,7 +76,7 @@ gpu-terrain2d:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-light2d-plugin:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-light2d --test integration plugin::light2d_plugin_bootstraps_gpu_resources_when_device_present --locked -- --exact
+    cargo test -p acacia-light2d --test integration plugin::light2d_plugin_bootstraps_gpu_resources_when_device_present --locked -- --exact
 
 # Tilemap3D chunks drawn as static instance batches
 [private]
@@ -86,7 +86,7 @@ gpu-light2d-plugin:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap3d:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration --locked -- tilemap3d_frame::
+    cargo test -p acacia-shader-aot --test integration --locked -- tilemap3d_frame::
 
 # Water Stockham FFT cascades
 [private]
@@ -96,7 +96,7 @@ gpu-tilemap3d:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-water-cascades:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
+    cargo test --locked -p acacia-water --features runtime-render --lib gpu_cascades:: --
 
 # Terrain2D imported profile in the editor viewport
 [private]
@@ -106,4 +106,4 @@ gpu-water-cascades:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-terrain2d-viewport:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib --locked -- viewport::tests::terrain2d::
+    cargo test -p acacia-editor-host --lib --locked -- viewport::tests::terrain2d::

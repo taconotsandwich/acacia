@@ -38,14 +38,14 @@ coreclr-scripted-play-compile:
 [metadata("id=coreclr.scripted-play", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform --locked -- --ignored --exact
+    cargo test -p acacia-editor-runtime --test scripted_play coreclr_script_executes_and_mutates_transform --locked -- --ignored --exact
 
 # CoreCLR and linked Rust scripts in one project child
 [private]
 [group("coreclr")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest", "needs=dotnet")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
+    cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
 
 # An imported character's blend, behavior and interrupted montage, inspected in CoreCLR Play
 [private]
@@ -57,7 +57,7 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::skeletal_milestone_tests::an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage --locked -- --ignored --exact --test-threads=1
+    cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::skeletal_milestone_tests::an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage --locked -- --ignored --exact --test-threads=1
 
 # Behavior inspection in a running CoreCLR Play session
 [private]
@@ -68,7 +68,7 @@ coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker e
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::behavior_inspection_tests::a_running_session_answers_for_the_authored_parallel_graph --locked -- --ignored --exact --test-threads=1
+    cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::behavior_inspection_tests::a_running_session_answers_for_the_authored_parallel_graph --locked -- --ignored --exact --test-threads=1
 
 # Sprite behavior workflow in a running CoreCLR Play session
 [private]
@@ -80,7 +80,7 @@ coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker 
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture editor-managed-declarations
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen --locked -- --ignored --exact --test-threads=1
+    cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen --locked -- --ignored --exact --test-threads=1
 
 # CoreCLR input injection
 [private]
@@ -88,21 +88,21 @@ coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker edi
 [metadata("id=coreclr.input-injection", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-input-injection: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api --locked -- --ignored --exact
+    cargo test -p acacia-editor-runtime --test input_injection injected_keys_reach_a_script_via_the_keyboard_api --locked -- --ignored --exact
 
 # CoreCLR reload preserves native field state
 [private]
 [group("coreclr")]
 [metadata("id=coreclr.hot-reload-state", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 coreclr-hot-reload-state:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-cs --features dotnet,dimension-3d --test script_lifecycle hot_reload_preserves_state_and_applies_new_speed --locked -- --exact
+    cargo test -p acacia-script-cs --features dotnet,dimension-3d --test script_lifecycle hot_reload_preserves_state_and_applies_new_speed --locked -- --exact
 
 # CoreCLR managed ABI handshake
 [private]
 [group("coreclr")]
 [metadata("id=coreclr.managed-abi-handshake", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 coreclr-managed-abi-handshake:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-script-cs --features dotnet --test script_lifecycle built_editor_engine_reports_the_editor_managed_abi_handshake --locked -- --exact
+    cargo test -p acacia-script-cs --features dotnet --test script_lifecycle built_editor_engine_reports_the_editor_managed_abi_handshake --locked -- --exact
 
 # CoreCLR runtime API probe compile
 [private]
@@ -117,7 +117,7 @@ coreclr-runtime-api-probe-compile:
 [metadata("id=coreclr.runtime-api-probe", "timeout=300", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 [env("ACACIA_VERIFY_STRICT_CORECLR", "1")]
 coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis --locked -- --ignored --exact
+    cargo test -p acacia-editor-runtime --test runtime_api_probe runtime_window_input_and_asset_server_apis --locked -- --ignored --exact
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [private]
@@ -125,7 +125,7 @@ coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
 [metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
+    cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [private]
@@ -136,7 +136,7 @@ coreclr-project-tests-managed:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 coreclr-project-tests-managed-editor:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored
+    cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored
 
 # managed CoreCLR audio parity with the native acceptance probes
 [private]
@@ -147,7 +147,7 @@ coreclr-project-tests-managed-editor:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 coreclr-project-tests-audio-managed:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
 
 # managed timeline audio through the engine's own TimelinePlayer and the real binder
 [private]
@@ -158,4 +158,4 @@ coreclr-project-tests-audio-managed:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 coreclr-project-tests-audio-timeline:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_timeline_audio_renders_through_the_real_binder -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_timeline_audio_renders_through_the_real_binder -- --ignored --exact

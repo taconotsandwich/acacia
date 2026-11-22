@@ -8,6 +8,8 @@
 
 set working-directory := "../.."
 
+import "environment.just"
+
 # Ready when the hardware GPU adapter opens.
 [group("gpu")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]

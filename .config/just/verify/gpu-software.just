@@ -6,7 +6,7 @@
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-ordered-compute-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-rhi-wgpu --lib headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control --locked -- --exact --nocapture
+    cargo test -p acacia-rhi-wgpu --lib headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control --locked -- --exact --nocapture
 
 # wgpu timestamp readback and cleanup
 [private]
@@ -16,7 +16,7 @@ gpu-software-ordered-compute-readback:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-wgpu-timestamps:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
+    cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
 
 # four-storage-buffer downlevel pipeline contract
 [private]
@@ -26,4 +26,4 @@ gpu-software-wgpu-timestamps:
 [env("ACACIA_GPU_TEST_ADAPTER", "software")]
 [env("LP_NUM_THREADS", "0")]
 gpu-software-downlevel-storage-buffer-contract:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five --locked -- --exact --nocapture
+    cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five --locked -- --exact --nocapture

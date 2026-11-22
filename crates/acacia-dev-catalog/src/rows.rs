@@ -218,15 +218,6 @@ impl Row {
         command
     }
 
-    /// Host tests share the host artifact tree, as the verify recipes' test
-    /// steps do with `env -u CARGO_BUILD_TARGET`.
-    pub fn unset(&self) -> &'static [&'static str] {
-        match self.kind {
-            RowKind::Libtest(_) => &["CARGO_BUILD_TARGET"],
-            RowKind::FeatureCheck { .. } => &[],
-        }
-    }
-
     pub fn probe(&self) -> Option<&'static str> {
         match &self.kind {
             RowKind::Libtest(libtest) => libtest.capability.probe(),
@@ -327,7 +318,7 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
         timeout: row.timeout,
         tiers: row.tiers,
         env,
-        unset: row.unset(),
+        unset: &[],
         host: vec![row.host.name()],
         probe: row.probe().into_iter().collect(),
         needs: row.needs(),

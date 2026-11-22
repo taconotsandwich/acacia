@@ -3,21 +3,21 @@
 [group("macro-diagnostics")]
 [metadata("id=quality.node-component-diagnostics", "timeout=600", "host=any", "kind=libtest")]
 quality-node-component-diagnostics:
-    env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
+    env -u TRYBUILD cargo test --locked -p acacia-node --no-default-features --features std --test node_component_diagnostics
 
 # Rust scripting authored compiler diagnostics
 [private]
 [group("macro-diagnostics")]
 [metadata("id=quality.scripting-diagnostics", "timeout=600", "host=any", "kind=libtest")]
 quality-scripting-diagnostics:
-    env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
+    env -u TRYBUILD cargo test --locked -p acacia-script-rs --no-default-features --features std,plugin --test scripting_diagnostics
 
 # Input controls macro compiler diagnostics
 [private]
 [group("macro-diagnostics")]
 [metadata("id=quality.input-controls-diagnostics", "timeout=600", "host=per-host", "kind=libtest")]
 quality-input-controls-diagnostics:
-    env -u CARGO_BUILD_TARGET -u TRYBUILD cargo test --locked -p acacia-input --no-default-features --features action-maps --test controls_diagnostics
+    env -u TRYBUILD cargo test --locked -p acacia-input --no-default-features --features action-maps --test controls_diagnostics
 
 # active toolchain and tool pins
 [private]
@@ -34,7 +34,7 @@ quality-toolchain-pins:
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 quality-dependency-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev-policy --test integration --locked -- dependency_contract::
+    cargo nextest run -p acacia-dev-policy --test integration --locked -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [private]
@@ -43,21 +43,21 @@ quality-dependency-contract:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test integration --locked -- managed_abi_contract::
+    cargo nextest run -p acacia-bindgen --test integration --locked -- managed_abi_contract::
 
 # managed effect identifiers and defaults against the audio runtime
 [private]
 [group("quality")]
 [metadata("id=quality.audio-parameters", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 quality-audio-parameters:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
+    cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d,convolution --test integration -- audio_parameters::
 
 # Wwise parity scenarios against the audio runtime
 [private]
 [group("quality")]
 [metadata("id=quality.audio-parity", "timeout=900", "host=per-host", "kind=libtest")]
 quality-audio-parity:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-audio-event --lib --features dimension-3d -- event::runtime::tests::parity::
+    cargo test --locked -p acacia-audio-event --lib --features dimension-3d -- event::runtime::tests::parity::
 
 # runtime and game package warnings
 [private]
@@ -124,4 +124,4 @@ quality-mutation-score:
 [group("quality")]
 [metadata("id=quality.nativeaot-link", "timeout=1800", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 quality-nativeaot-link:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-scripting-build --test integration nativeaot_engine::engine_publishes_through_nativeaot -- --ignored --exact
+    cargo test --locked -p acacia-scripting-build --test integration nativeaot_engine::engine_publishes_through_nativeaot -- --ignored --exact

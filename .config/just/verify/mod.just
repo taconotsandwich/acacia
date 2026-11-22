@@ -3,6 +3,8 @@
 
 set working-directory := "../../.."
 
+import "../environment.just"
+
 import "animation.just"
 import "animation-editor.just"
 import "animation-inspection.just"

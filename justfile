@@ -1,5 +1,7 @@
 set positional-arguments
 
+import ".config/just/environment.just"
+
 # Fetch commit-verified stable C++ Git tags into the ignored root vendor/.
 [group("build")]
 vendor *args:
@@ -88,7 +90,7 @@ inspect *args:
 bench *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    exec env -u CARGO_BUILD_TARGET cargo run --quiet -p acacia-bench --locked -- "$@"
+    exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]

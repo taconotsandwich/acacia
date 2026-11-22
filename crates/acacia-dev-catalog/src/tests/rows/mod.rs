@@ -43,7 +43,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
         r#"{"id":"breadth.acacia-alpha","name":"acacia-alpha breadth tests","#,
         r#""command":["cargo","test","-p","acacia-alpha","--locked"],"timeout":600,"tiers":["macos"],"#,
         r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1"},"#,
-        r#""unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
+        r#""unset":[],"host":["macos-aarch64"],"#,
         r#""probe":["gpu-adapter-hardware"],"needs":[],"resource":["gpu"],"kind":"libtest","#,
         r#""optional":false,"#,
         r#""after":["import.fixture-worker"]}"#,
@@ -142,7 +142,7 @@ fn the_native_script_probe_row_prints_no_runner_kind() {
     let line = json_line(&root, row).unwrap();
     let line: serde_json::Value = serde_json::from_str(&line).unwrap();
     assert_eq!(line["kind"], serde_json::Value::Null);
-    assert_eq!(line["unset"], serde_json::json!(["CARGO_BUILD_TARGET"]));
+    assert_eq!(line["unset"], serde_json::json!([]));
 }
 
 #[test]

@@ -6,4 +6,4 @@
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 dogfood-backend-conformance:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-cli --test backend_conformance -- --ignored --nocapture --test-threads=1
+    cargo test --locked -p acacia-cli --test backend_conformance -- --ignored --nocapture --test-threads=1

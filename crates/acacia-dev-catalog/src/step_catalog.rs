@@ -473,7 +473,7 @@ fn row_step(row: &Row) -> CatalogStep {
             .collect(),
         kind: row.runner_kind().map(str::to_owned),
         env,
-        unset: row.unset().iter().map(|name| (*name).to_owned()).collect(),
+        unset: Vec::new(),
         command: body::unwrap_feature_check(&row.command())
             .iter()
             .map(|word| (*word).to_owned())

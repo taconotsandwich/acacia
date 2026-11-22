@@ -127,8 +127,8 @@ fn libtest_host_directories(
 }
 
 // Cargo, not this harness, decides where a libtest host lands; removing the
-// target, as the verify recipes' `env -u CARGO_BUILD_TARGET` does for the
-// executing steps, makes it answer for the exact directory those steps will
+// target, as the shared Just environment policy does for the executing
+// steps, makes it answer for the exact directory those steps will
 // run from.
 fn host_cargo_test(root: &Path) -> Command {
     let mut command = Command::new("cargo");
