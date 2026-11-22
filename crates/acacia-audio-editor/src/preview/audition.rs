@@ -374,7 +374,11 @@ impl Engine {
         if self.manual {
             let state = self.app.world.resource::<AudioState>();
             let rate = f64::from(state.clock_handle().sample_rate());
-            let frames = (self.rendered_at.elapsed().as_secs_f64() * rate) as usize;
+            let buffer_size = self.app.world.resource::<AudioConfig>().buffer_size as usize;
+            // Manual output discards PCM. Keep catch-up work to one buffer so
+            // a slow renderer still returns to the preview's control queue.
+            let frames =
+                ((self.rendered_at.elapsed().as_secs_f64() * rate) as usize).min(buffer_size);
             self.rendered_at = Instant::now();
             if state.render(frames).is_err() {
                 return false;

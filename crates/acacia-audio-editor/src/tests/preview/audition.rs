@@ -160,6 +160,34 @@ fn rate_and_stretch_reach_the_voice_and_a_refusal_says_why() {
 }
 
 #[test]
+fn a_late_manual_preview_tick_leaves_time_for_the_next_control() {
+    let mut ramp = Ramp::new();
+    let clock = ramp
+        .engine
+        .app
+        .world
+        .resource::<acacia_audio::AudioState>()
+        .clock_handle();
+    let buffer_size = ramp
+        .engine
+        .app
+        .world
+        .resource::<acacia_audio::AudioConfig>()
+        .buffer_size;
+    let before = clock.current_samples();
+    ramp.engine.rendered_at -= Duration::from_secs(2);
+    assert!(ramp.engine.pump());
+    let rendered = clock.current_samples() - before;
+    assert!(
+        rendered <= u64::from(buffer_size),
+        "late preview rendered {rendered} frames"
+    );
+    ramp.engine.pause().unwrap();
+    assert!(ramp.engine.pump());
+    assert_eq!(ramp.engine.transport(), Transport::Paused);
+}
+
+#[test]
 fn a_voice_changed_while_it_plays_can_still_pause() {
     let mut preview = Preview::new();
     preview.clip("assets/long.wav");
