@@ -78,13 +78,19 @@ fn newly_available_and_new_cases_have_no_baseline_yet() {
     store_run(home, samples);
     let run: Run = read(&home.join("runs/core.json")).unwrap();
     for sample in &run.samples[1..] {
-        assert_eq!(
-            sample_verdict(sample, &run, &baseline, "main").unwrap(),
-            Verdict::Inconclusive(format!(
-                "no baseline yet for {} ({:?})",
-                sample.id, sample.metric
-            ))
+        let Verdict::Inconclusive(reason) =
+            sample_verdict(sample, &run, &baseline, "main").unwrap()
+        else {
+            panic!("expected absent baseline");
+        };
+        assert!(
+            reason.contains(&format!("no baseline yet for {}", sample.id)),
+            "{reason}"
         );
+        assert!(reason.contains("re-run without --baseline"), "{reason}");
+        if sample.id == "gpu.frame" {
+            assert!(reason.contains("UNAVAILABLE gpu"), "{reason}");
+        }
     }
     assert!(compare_all(home, "core", "source-inputs", "main", None).unwrap());
 }
@@ -136,26 +142,48 @@ fn replacing_a_partial_baseline_preserves_its_reason_and_other_namespaces() {
 }
 
 #[test]
-fn partial_baselines_cannot_hide_an_absolute_breach_behind_noise() {
-    let directory = tempfile::tempdir().unwrap();
-    let home = &crate::test_support::namespace(directory.path());
-    let mut samples = partial_samples();
-    samples[2].values = vec![30_000_000_000.0];
-    samples[2].absolute_limit = Some(5_000_000_000.0);
-    samples[2].inconclusive = Some("busy host".into());
-    store_run(home, samples);
-    assert!(
-        compare_all(
-            home,
-            "core",
-            "source-inputs",
-            "main",
-            Some("An omission cannot bypass a limit")
-        )
-        .unwrap_err()
-        .contains("absolute limit breached")
-    );
-    assert!(!baseline_path(home, "core", "main").exists());
+fn partial_baselines_omit_the_whole_limit_breaching_target_and_keep_the_rest() {
+    for minimum in [false, true] {
+        let directory = tempfile::tempdir().unwrap();
+        let home = &crate::test_support::namespace(directory.path());
+        let mut samples = partial_samples();
+        samples[2].values = vec![30.0];
+        if minimum {
+            samples[2].minimum_limit = Some(50.0);
+        } else {
+            samples[2].absolute_limit = Some(5.0);
+        }
+        samples[2].inconclusive = Some("busy host".into());
+        samples.push(Sample {
+            id: "time.other".into(),
+            ..measurement()
+        });
+        store_run(home, samples);
+        let path = home.join("runs/core.json");
+        let mut run: Run = read(&path).unwrap();
+        run.sample_targets
+            .insert("time.frame".into(), "timed".into());
+        run.sample_targets
+            .insert("time.other".into(), "timed".into());
+        write(&path, &run).unwrap();
+        assert!(
+            compare_all(
+                home,
+                "core",
+                "source-inputs",
+                "main",
+                Some("Keep unaffected work despite a bound breach")
+            )
+            .unwrap_err()
+            .contains("absolute limit breached")
+        );
+        let baseline = read_baseline(home, "core", "main").unwrap();
+        assert_eq!(baseline.run.samples.len(), 1);
+        assert_eq!(baseline.run.samples[0].id, measurement().id);
+        for key in ["time.frame:nanoseconds", "time.other:instructions"] {
+            assert!(baseline.run.absent[key].contains("limit breached"));
+        }
+    }
 }
 
 #[test]

@@ -107,22 +107,26 @@ capabilities=["absent-host"]
     let run = invoke(root, home, &["run", "all", "--repeat=1"]);
     expected(&run, 3);
     assert!(String::from_utf8_lossy(&run.stdout).contains(&format!("MEASURE {}", timed.id)));
-    expected(
-        &invoke(
-            root,
-            home,
-            &[
-                "compare",
-                "all",
-                "--baseline",
-                "round-three",
-                "--set-baseline",
-                "--reason",
-                "Verify partial all baselines on a busy host",
-            ],
-        ),
-        0,
+    let accepted = invoke(
+        root,
+        home,
+        &[
+            "compare",
+            "all",
+            "--baseline",
+            "round-three",
+            "--set-baseline",
+            "--reason",
+            "Verify partial all baselines on a busy host",
+        ],
     );
+    expected(&accepted, 0);
+    let text = String::from_utf8_lossy(&accepted.stdout);
+    assert!(
+        text.contains(&format!("ABSENT {timed_case}:nanoseconds:")),
+        "{text}"
+    );
+    assert!(text.contains("UNAVAILABLE"), "{text}");
     let path = home.join("baselines/all/round-three.json");
     let baseline: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     assert_eq!(baseline["run"]["samples"].as_array().unwrap().len(), 1);
@@ -139,6 +143,18 @@ capabilities=["absent-host"]
         text.contains(&format!("no baseline yet for {timed_case}")),
         "{text}"
     );
+    assert!(text.contains("--quiet"), "{text}");
+    assert!(text.contains("re-run without --baseline"), "{text}");
+    let paired = invoke(
+        root,
+        home,
+        &["run", "all", "--repeat=1", "--baseline", "round-three"],
+    );
+    expected(&paired, 3);
+    let text = String::from_utf8_lossy(&paired.stdout);
+    assert!(text.contains("re-run without --baseline"), "{text}");
+    assert!(text.contains("--quiet"), "{text}");
+    assert!(!text.contains("baseline=None"), "{text}");
     let original = fs::read(&path).unwrap();
     let mut changed: toml::Value = toml::from_str(&registry).unwrap();
     let target = changed["targets"]
@@ -158,5 +174,35 @@ capabilities=["absent-host"]
     let failed = invoke(root, home, &["run", "all", "--repeat=1"]);
     expected(&failed, 1);
     assert!(String::from_utf8_lossy(&failed.stdout).contains(&format!("LIMIT {timed_case}")));
-    assert_eq!(fs::read(path).unwrap(), original);
+    assert_eq!(fs::read(&path).unwrap(), original);
+    let partial = invoke(
+        root,
+        home,
+        &[
+            "compare",
+            "all",
+            "--baseline",
+            "limited",
+            "--set-baseline",
+            "--reason",
+            "Preserve unaffected counters despite a breached limit",
+        ],
+    );
+    expected(&partial, 1);
+    let text = String::from_utf8_lossy(&partial.stdout);
+    assert!(
+        text.contains(&format!("ABSENT {timed_case}:nanoseconds: limit breached")),
+        "{text}"
+    );
+    let limited: Value =
+        serde_json::from_slice(&fs::read(home.join("baselines/all/limited.json")).unwrap())
+            .unwrap();
+    assert_eq!(limited["run"]["samples"].as_array().unwrap().len(), 1);
+    assert_eq!(limited["run"]["samples"][0]["id"], *counter_case);
+    assert!(
+        limited["run"]["absent"][format!("{timed_case}:nanoseconds")]
+            .as_str()
+            .unwrap()
+            .contains("limit breached")
+    );
 }

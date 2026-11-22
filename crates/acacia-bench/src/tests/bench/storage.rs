@@ -174,7 +174,9 @@ fn an_absolute_limit_violation_cannot_become_the_reference() {
         )
         .is_err()
     );
-    assert!(!baseline_path(home, "core", "invalid").exists());
+    let baseline = read_baseline(home, "core", "invalid").unwrap();
+    assert!(baseline.run.samples.is_empty());
+    assert!(baseline.run.absent["cpu.fixed-work:instructions"].contains("limit breached"));
 }
 
 #[test]

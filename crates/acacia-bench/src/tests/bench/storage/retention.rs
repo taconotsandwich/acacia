@@ -21,7 +21,8 @@ fn run(home: &Path, run: &str, artifact: &str) -> Run {
         "samples": [],
         "reference": null,
         "baseline_name": null,
-        "sample_targets": {}
+        "sample_targets": {},
+        "absent": {}
     }))
     .unwrap()
 }

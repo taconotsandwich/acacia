@@ -1,3 +1,6 @@
+#[path = "storage/baseline.rs"]
+mod baseline;
+pub(super) use baseline::missing_reason;
 #[path = "storage/namespace.rs"]
 pub(super) mod namespace;
 #[path = "storage/program.rs"]
@@ -67,14 +70,12 @@ pub(super) struct Run {
     pub reference: Option<Vec<Sample>>,
     pub baseline_name: Option<String>,
     pub sample_targets: BTreeMap<String, String>,
-    #[serde(default)]
     pub absent: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Baseline {
     reason: String,
-    #[serde(default)]
     history: Vec<(String, String)>,
     recorded_at: String,
     run: Run,
@@ -226,6 +227,11 @@ pub(super) fn reference_run(
         return Ok(None);
     }
     let mut run = baseline_run(home, selection, name)?;
+    for (sample, reason) in &run.absent {
+        println!(
+            "NO BASELINE YET {sample}: {reason}; re-run without --baseline, then set the baseline"
+        );
+    }
     let destination = home
         .join("artifacts")
         .join(format!("reference-{}", run.artifact.id));
@@ -263,98 +269,7 @@ pub(super) fn compare_run(
     validate_sample_targets(&run)?;
     let path = baseline_path(home, selection, name);
     if let Some(reason) = reason {
-        if reason.trim().is_empty() {
-            return Err("baseline reason must not be empty".into());
-        }
-        let failed_targets: BTreeMap<_, _> = run
-            .samples
-            .iter()
-            .filter_map(|sample| {
-                sample
-                    .failed
-                    .as_ref()
-                    .map(|reason| (run.sample_targets[&sample.id].clone(), reason.clone()))
-            })
-            .collect();
-        let had_failures = !failed_targets.is_empty();
-        let mut conclusive = Vec::new();
-        for sample in &run.samples {
-            if let Some(reason) = failed_targets.get(&run.sample_targets[&sample.id]) {
-                println!("FAILED {} ({:?}): {reason}", sample.id, sample.metric);
-                run.absent
-                    .insert(format!("{}:{:?}", sample.id, sample.metric), reason.clone());
-                continue;
-            }
-            if super::metrics::absolute(sample)? == Some(Verdict::Regression) {
-                return Err(format!(
-                    "cannot set baseline: absolute limit breached for {} ({:?})",
-                    sample.id, sample.metric
-                ));
-            }
-            match super::metrics::compare(sample, sample)? {
-                Verdict::Pass => conclusive.push(sample.clone()),
-                Verdict::Inconclusive(reason) => {
-                    run.absent
-                        .insert(format!("{}:{:?}", sample.id, sample.metric), reason);
-                }
-                Verdict::Regression | Verdict::Failed(_) => {
-                    unreachable!("failures and bounds checked above")
-                }
-            }
-        }
-        run.samples = conclusive;
-        let targets: std::collections::BTreeSet<_> = run
-            .samples
-            .iter()
-            .filter_map(|sample| run.sample_targets.get(&sample.id))
-            .cloned()
-            .collect();
-        run.artifact
-            .programs
-            .retain(|program| targets.contains(&program.target));
-        run.artifact.fingerprint.retain(|key, _| {
-            !["runtime.", "tool.", "capability."]
-                .iter()
-                .any(|prefix| key.starts_with(prefix))
-                || targets.iter().any(|target| owned_field(key, target))
-        });
-        run.reference = None;
-        let _shared = namespace::reserve_shared(&namespace::global(home))?;
-        let destination = namespace::global(home)
-            .join("baseline-inputs")
-            .join(&run.artifact.id);
-        super::prepare::cache::pin_at(&mut run.artifact, &destination)?;
-        write(
-            &path,
-            &Baseline {
-                history: {
-                    let mut history = if path.is_file() {
-                        let old: Baseline = read(&path)?;
-                        let mut history = old.history;
-                        history.push((old.recorded_at, old.reason));
-                        history
-                    } else {
-                        Vec::new()
-                    };
-                    if history.len() > 10 {
-                        history.drain(..history.len() - 10);
-                    }
-                    history
-                },
-                reason: reason.to_owned(),
-                recorded_at: identity(),
-                run,
-            },
-        )?;
-        drop(_shared);
-        retention::prune(home)?;
-        println!("BASELINE {} reason={reason}", path.display());
-        if had_failures {
-            return Err(
-                "benchmark workload failed; failed targets recorded as absent in baseline".into(),
-            );
-        }
-        return Ok(false);
+        return baseline::set_baseline(home, &path, run, reason);
     }
     if !path.is_file() {
         let mut failed = false;
@@ -539,9 +454,9 @@ fn sample_verdict(
         .iter()
         .any(|sample| sample.id == current.id && sample.metric == current.metric)
     {
-        return Ok(Verdict::Inconclusive(format!(
-            "no baseline yet for {} ({:?})",
-            current.id, current.metric
+        return Ok(Verdict::Inconclusive(baseline::missing_reason(
+            &baseline.run,
+            current,
         )));
     }
     Ok(if let Some(reason) = &current.inconclusive {

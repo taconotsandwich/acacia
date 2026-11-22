@@ -8,7 +8,6 @@ pub(super) struct Sample {
     pub absolute_limit: Option<f64>,
     pub minimum_limit: Option<f64>,
     pub inconclusive: Option<String>,
-    #[serde(default)]
     pub failed: Option<String>,
 }
 

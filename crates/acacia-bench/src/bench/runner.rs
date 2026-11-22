@@ -81,7 +81,11 @@ fn run_at(
             .clone();
         let mut comparison_reason = baseline
             .as_ref()
-            .filter(|run| run.sample_targets.values().any(|owner| owner == &target.id))
+            .filter(|run| {
+                run.samples
+                    .iter()
+                    .any(|sample| run.sample_targets.get(&sample.id) == Some(&target.id))
+            })
             .and_then(|run| {
                 storage::environment_difference(&artifact, &run.artifact, &target.id, false)
             });
@@ -172,9 +176,10 @@ fn run_at(
                                     baseline
                                         .as_ref()
                                         .filter(|run| {
-                                            run.sample_targets
-                                                .values()
-                                                .any(|owner| owner == &target.id)
+                                            run.samples.iter().any(|sample| {
+                                                run.sample_targets.get(&sample.id)
+                                                    == Some(&target.id)
+                                            })
                                         })
                                         .map(|run| &run.artifact)
                                         .or(context_seen.then_some(&artifact)),
@@ -286,7 +291,9 @@ fn run_at(
                                 baseline
                                     .as_ref()
                                     .filter(|run| {
-                                        run.sample_targets.values().any(|owner| owner == &target.id)
+                                        run.samples.iter().any(|sample| {
+                                            run.sample_targets.get(&sample.id) == Some(&target.id)
+                                        })
                                     })
                                     .map(|run| &run.artifact)
                                     .or(context_seen.then_some(&artifact)),
@@ -368,6 +375,20 @@ fn run_at(
                 if let Some(reason) = &comparison_reason {
                     for sample in &mut current.samples {
                         storage::disqualify_environment(sample, reason);
+                    }
+                }
+                if let Some(baseline) = &baseline {
+                    for sample in &mut current.samples {
+                        if !baseline
+                            .samples
+                            .iter()
+                            .any(|old| old.id == sample.id && old.metric == sample.metric)
+                        {
+                            storage::disqualify_environment(
+                                sample,
+                                &storage::missing_reason(baseline, sample),
+                            );
+                        }
                     }
                 }
                 apply_limits(target, &mut current.samples);
