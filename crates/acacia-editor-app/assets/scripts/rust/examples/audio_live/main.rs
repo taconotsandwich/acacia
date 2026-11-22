@@ -241,18 +241,35 @@ fn run(destination: &Path, timed: bool) -> (Duration, Duration) {
     let mut slowest = Duration::ZERO;
     for _ in 0..FRAMES {
         accept();
-        let frame = timed.then(Instant::now);
+        let frame = Instant::now();
         editor.frame();
-        if let Some(frame) = frame {
-            slowest = slowest.max(frame.elapsed());
+        let elapsed = frame.elapsed();
+        if timed {
+            slowest = slowest.max(elapsed);
+        } else {
+            assert!(
+                elapsed < Duration::from_secs(5),
+                "a frame must not wait for the live client's 10 s give-up timeout"
+            );
         }
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(accepted.len(), 1);
-    let stop = timed.then(Instant::now);
+    let stop = Instant::now();
     editor.exit_play();
     editor.settle("Not playing", || {});
-    let stop_time = stop.map_or(Duration::ZERO, |stop| stop.elapsed());
+    let stop_time = if timed {
+        stop.elapsed()
+    } else {
+        Duration::ZERO
+    };
+    drop(editor);
+    if !timed {
+        assert!(
+            stop.elapsed() < Duration::from_secs(5),
+            "Stop and cleanup must not wait for the live client's 10 s give-up timeout"
+        );
+    }
     (slowest, stop_time)
 }
 
