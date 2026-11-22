@@ -16,7 +16,7 @@ requirements = []
 
 [[projects]]
 project = "dotnet/Acacia/Engine/Acacia.Engine.csproj"
-excluded_directories = ["Tests", "Benchmarks", "bin", "obj"]
+excluded_directories = ["Tests", "Benchmarks", "LatencyBenchmarks", "bin", "obj"]
 
 [[projects.groups]]
 requirements = []
