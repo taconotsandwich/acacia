@@ -2,6 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 mod elf_preflight;
 mod elf_validation;
+mod java_sources;
 
 use acacia_build::TargetPlatform;
 
@@ -292,6 +293,7 @@ fn static_bundle_paths() -> BTreeSet<String> {
         format!("{MAIN_ROOT}/assets/acacia_asset_manifest.txt"),
     ]
     .into_iter()
+    .chain(java_sources::SOURCES.map(|(name, _)| java_sources::bundled_path(name)))
     .collect()
 }
 
@@ -447,7 +449,7 @@ fn validate_generated_project(
         &manifest_path,
         &manifest,
         &[
-            "android:hasCode=\"false\"",
+            "android:hasCode=\"true\"",
             "android:label=\"c11-platform-probe\"",
             "android:name=\"android.app.NativeActivity\"",
             "android:exported=\"true\"",
@@ -456,6 +458,7 @@ fn validate_generated_project(
             "android.intent.category.LAUNCHER",
         ],
     )?;
+    java_sources::validate(workspace_root, &artifact.bundle_files)?;
     // A release package asks for no permission; only a test transport may.
     if manifest.contains("<uses-permission") {
         return Err(format!(
