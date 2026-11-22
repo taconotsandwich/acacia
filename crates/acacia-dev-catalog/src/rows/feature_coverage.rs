@@ -174,7 +174,14 @@ fn partitioned_feature_rows(
     lanes: usize,
     feature_sets: usize,
 ) -> Vec<(usize, Row)> {
-    let partitions = feature_sets.div_ceil(MAX_FEATURE_SETS_PER_ROW);
+    // CI's twelve-set editor app row exceeded 1200 seconds. Even alone at
+    // 4 CPUs / 4 GiB it takes 510 seconds cold and 110 warm; smaller chunks
+    // leave headroom when feature rows share a worker.
+    let max_feature_sets = match (package, check.target, check.mode) {
+        ("acacia-editor-app", Target::Linux, "each") => 6,
+        _ => MAX_FEATURE_SETS_PER_ROW,
+    };
+    let partitions = feature_sets.div_ceil(max_feature_sets);
     // cargo-hack partitions its ordered command list into contiguous chunks.
     let part_sets = feature_sets.div_ceil(partitions);
     (1..=partitions)
