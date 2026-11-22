@@ -325,7 +325,7 @@ fast-editor-app-tests:
 [env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
 [metadata("fixtures=import-worker,editor-dotnet")]
 fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
-    cargo nextest run -p acacia-editor-ui --lib --test integration --no-capture --locked
+    cargo nextest run -p acacia-editor-ui --lib --test integration --locked
 
 # authored launcher UI tests
 [private, group("fast")]
