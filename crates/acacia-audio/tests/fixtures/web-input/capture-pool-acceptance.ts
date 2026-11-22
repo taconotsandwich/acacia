@@ -53,6 +53,7 @@ async function transferScenario() {
     require(missing > 0 && resumed.droppedFrames === missing, "gap must match the worklet clock");
     require(kept.every((value, index) => value === packets[1].block[index]), "held PCM was overwritten");
     require(resumed.block.length === 256 && resumed.block.every(value => value === 0.25), "recycled PCM changed");
+    const resetAt = context.currentTime;
     node.port.postMessage(7);
     for (const packet of packets.slice(1, 4)) {
       node.port.postMessage(packet.block, [packet.block.buffer]);
@@ -60,7 +61,12 @@ async function transferScenario() {
     }
     await waitFor(() => packets.length >= 7);
     require(packets.slice(4).every(packet => packet.epoch === 7), "old epoch survived the reset");
-    require(packets[4].droppedFrames === 0, "reset carried a stale overflow count");
+    const resetGap = Math.round((packets[4].time - resetAt) * context.sampleRate);
+    require(
+      Number.isSafeInteger(packets[4].droppedFrames) &&
+      packets[4].droppedFrames >= 0 && packets[4].droppedFrames <= resetGap,
+      "reset reported " + packets[4].droppedFrames + " dropped frames across " + resetGap + " frames since the request",
+    );
     const afterReset = context.currentTime;
     await waitFor(() => context.currentTime >= afterReset + 0.1);
     require(packets.length === 7, "pool grew after reuse and reset");

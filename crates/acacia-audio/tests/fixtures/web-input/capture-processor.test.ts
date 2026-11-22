@@ -128,3 +128,18 @@ test("channel selection emits mono without averaging or substituting a missing c
   assert.throws(() => f.run([[6, 7, 8]]), /Selected capture channel is unavailable/);
   assert.equal(f.packets.length, 1);
 });
+
+test("reset clears old overflow while retaining drops before buffers return", () => {
+  const f = fixture(1, 4, 1);
+  f.run([[1, 2, 3, 4]]);
+  f.run([[5, 6, 7, 8]]);
+  f.processor.port.onmessage({ data: 7 });
+  f.run([[9, 10, 11, 12]]);
+  f.processor.port.onmessage({ data: f.packets[0].block });
+  f.run([[13, 14, 15, 16]]);
+  assert.equal(f.packets.length, 2);
+  assert.equal(f.packets[1].epoch, 7);
+  assert.equal(f.packets[1].time, 12 / 48_000);
+  assert.equal(f.packets[1].droppedFrames, 4);
+  assert.equal(f.allocations(), 1);
+});
