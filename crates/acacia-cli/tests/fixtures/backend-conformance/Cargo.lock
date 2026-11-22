@@ -92,6 +92,7 @@ dependencies = [
  "smallvec",
  "tracing",
  "uuid",
+ "web-time",
 ]
 
 [[package]]
