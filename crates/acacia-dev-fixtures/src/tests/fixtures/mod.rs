@@ -44,13 +44,13 @@ fn fixture_command_requires_one_known_row() {
 }
 
 #[test]
-fn libtest_fixture_overrides_explicit_test_profile_debuginfo() {
+fn fixture_profiles_omit_debug_info_and_symbols() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     std::fs::create_dir(root.join("src")).unwrap();
     std::fs::write(
         root.join("Cargo.toml"),
-        "[package]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n[profile.dev]\ndebug = 1\n[profile.test]\ndebug = 1\n",
+        "[package]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[[bin]]\nname = \"acacia\"\npath = \"src/main.rs\"\n\n[workspace]\n[profile.dev]\ndebug = 1\n[profile.test]\ndebug = 1\n",
     )
     .unwrap();
     std::fs::write(
@@ -58,21 +58,47 @@ fn libtest_fixture_overrides_explicit_test_profile_debuginfo() {
         "version = 4\n[[package]]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\n",
     )
     .unwrap();
-    std::fs::write(root.join("src/lib.rs"), "pub fn worker() {}\n").unwrap();
+    std::fs::write(
+        root.join("src/lib.rs"),
+        "#[unsafe(no_mangle)]\n#[inline(never)]\npub fn acacia_fixture_symbol_sentinel() -> u32 { 42 }\n#[test]\nfn worker() { assert_eq!(std::hint::black_box(acacia_fixture_symbol_sentinel)(), 42); }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("src/main.rs"),
+        "fn main() { assert_eq!(std::hint::black_box(acacia_acceptance::acacia_fixture_symbol_sentinel)(), 42); }\n",
+    )
+    .unwrap();
     std::fs::write(
         root.join("build.rs"),
         "fn main() { assert_eq!(std::env::var(\"DEBUG\").unwrap(), \"false\"); }\n",
     )
     .unwrap();
 
-    let executable = TEST_WORKER
-        .build(root)
-        .expect("libtest fixture disables test debuginfo");
-    assert!(
-        Command::new(executable)
-            .arg("--list")
-            .status()
-            .unwrap()
-            .success()
-    );
+    let cli = Fixture {
+        name: "cli",
+        args: &["build", "-p", "acacia-acceptance", "--bin", "acacia"],
+        executable: binary("fixture CLI", &["acacia"]),
+        published: "",
+    };
+    for fixture in [&TEST_WORKER, &cli] {
+        let executable = fixture
+            .build(root)
+            .expect("fixture omits debug info and symbols");
+        #[cfg(target_os = "linux")]
+        {
+            let bytes = std::fs::read(&executable).unwrap();
+            let symbol = b"acacia_fixture_symbol_sentinel";
+            assert!(
+                !bytes.windows(symbol.len()).any(|window| window == symbol),
+                "captured fixture retains its static symbol table"
+            );
+        }
+        assert!(
+            Command::new(executable)
+                .arg("worker")
+                .status()
+                .unwrap()
+                .success()
+        );
+    }
 }

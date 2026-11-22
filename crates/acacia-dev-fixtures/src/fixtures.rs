@@ -16,7 +16,7 @@ use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 /// row's build replaces another row's.
 pub const FIXTURE_TARGET: &str = "target/acacia-dev/fixtures";
 // Fixture executables are captured under the acceptance size cap, which measures
-// a shipped-shaped binary; the dev profile's debuginfo is not part of that shape.
+// a shipped-shaped binary, without debug info or static symbol tables.
 pub const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
 const FIXTURE_COMMAND: &str = "fixture";
 
@@ -169,12 +169,13 @@ impl Fixture {
         args
     }
 
-    pub const fn debuginfo_env(&self) -> &'static str {
-        if self.executable.test_profile {
-            "CARGO_PROFILE_TEST_DEBUG"
+    pub const fn build_env(&self) -> [(&'static str, &'static str); 2] {
+        let (debug, strip) = if self.executable.test_profile {
+            ("CARGO_PROFILE_TEST_DEBUG", "CARGO_PROFILE_TEST_STRIP")
         } else {
-            FIXTURE_DEBUGINFO_ENV
-        }
+            (FIXTURE_DEBUGINFO_ENV, "CARGO_PROFILE_DEV_STRIP")
+        };
+        [(debug, "0"), (strip, "symbols")]
     }
 
     /// Builds the row in [`FIXTURE_TARGET`] and returns its canonical executable.
@@ -183,7 +184,7 @@ impl Fixture {
         let mut command = Command::new("cargo");
         command
             .current_dir(root)
-            .env(self.debuginfo_env(), "0")
+            .envs(self.build_env())
             .args(self.build_args())
             .arg("--message-format=json-render-diagnostics");
         let artifacts = capture_cargo_artifacts(label, &self.executable, &mut command)?;
