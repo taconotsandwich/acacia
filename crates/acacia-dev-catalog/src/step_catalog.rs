@@ -394,7 +394,7 @@ fn rows_family(
     let family =
         rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
     let expected = format!(
-        "@cargo run --quiet -p acacia-dev-catalog -- {}",
+        "@cargo run --quiet -p acacia-dev-catalog --locked -- {}",
         family.name
     );
     if recipe.lines(&what)? != [expected.as_str()] {
@@ -428,7 +428,7 @@ fn groups_recipe(
             "{what}: a groups recipe is no step, so it has no tier `{tier}`"
         ));
     }
-    let expected = "@cargo run --quiet -p acacia-dev-catalog -- build-groups";
+    let expected = "@cargo run --quiet -p acacia-dev-catalog --locked -- build-groups";
     if recipe.lines(&what)? != [expected] {
         return Err(format!("{what}: a groups recipe runs only `{expected}`"));
     }

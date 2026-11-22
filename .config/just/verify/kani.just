@@ -4,4 +4,4 @@
 [metadata("id=kani.classification", "timeout=14400", "host=per-host", "needs=kani")]
 kani-classification:
     rm -f target/verification/kani/classification.json
-    cargo run -p acacia-dev-formal -- kani
+    cargo run -p acacia-dev-formal --locked -- kani

@@ -6,7 +6,7 @@ prove +args:
     action=$1
     shift
     case "$action" in
-    kani|miri) exec cargo run --quiet -p acacia-dev-formal -- "$action" "$@" ;;
-    mutants) exec cargo run --quiet -p acacia-dev-check -- mutants "$@" ;;
+    kani|miri) exec cargo run --quiet -p acacia-dev-formal --locked -- "$action" "$@" ;;
+    mutants) exec cargo run --quiet -p acacia-dev-check --locked -- mutants "$@" ;;
     *) echo 'usage: just prove kani|miri|mutants [ARGS...]' >&2; exit 2 ;;
     esac

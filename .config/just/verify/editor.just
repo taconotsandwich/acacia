@@ -4,7 +4,7 @@
 [metadata("id=editor.play-child-fixture", "timeout=1200", "host=dev-only-host", "resource=acacia-dev-test-bin")]
 editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
-    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev-fixtures -- fixture play-child
+    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev-fixtures --locked -- fixture play-child
 
 # compiled Play child on a controlled clock
 [private]
@@ -12,21 +12,21 @@ editor-play-child-fixture:
 [metadata("id=editor.controlled-play-child-fixture", "timeout=1200", "host=dev-only-host")]
 editor-controlled-play-child-fixture:
     rm -f target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child
-    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev-fixtures -- fixture controlled-play-child
+    env -u CARGO_BUILD_TARGET cargo run -p acacia-dev-fixtures --locked -- fixture controlled-play-child
 
 # Project Rust script build, rebuild, and selection
 [private]
 [group("fast"), group("dev-only-host")]
 [metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
 editor-project-play:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code -- --ignored --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-play-child --test integration multiple_scripts_rebuild_and_project_switch_run_the_selected_code --locked -- --ignored --exact
 
 # Play image engine units reused by a second project's cold build
 [private]
 [group("editor"), group("dev-only-host")]
 [metadata("id=editor.play-image-reuse", "timeout=3600", "host=dev-only-host", "resource=project-play-build", "kind=libtest")]
 editor-play-image-reuse:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-project --lib native_plugins::play_image::shared_build_tests::reuse::a_second_project_compiles_no_engine_units -- --ignored --exact --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-project --lib native_plugins::play_image::shared_build_tests::reuse::a_second_project_compiles_no_engine_units --locked -- --ignored --exact --nocapture
 
 # managed editor declaration fixture
 [private]
@@ -48,7 +48,7 @@ editor-managed-declarations:
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 editor-cli-session: import-fixture-worker editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-cli --features import-worker-fixtures --lib
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-cli --features import-worker-fixtures --lib --locked
 
 # Native and managed declaration rebuild completion
 [private]
@@ -69,7 +69,7 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 [metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-workflows: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- workflows::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration --locked -- workflows::
 
 # one session authoring, playing and shipping audio in the real editor
 [private]
@@ -77,7 +77,7 @@ editor-workflows: import-fixture-worker
 [metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-audio-qualification: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --test integration audio_qualification
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-ui --test integration audio_qualification --locked
 
 # the editor's live audio client joined to the real Play child
 [private]
@@ -85,7 +85,7 @@ editor-audio-qualification: import-fixture-worker
 [metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 editor-audio-live-play: editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-audio-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child -- --ignored --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-audio-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
 
 # editor UX snapshot tests
 [private]
@@ -93,14 +93,14 @@ editor-audio-live-play: editor-play-child-fixture
 [metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "kind=libtest")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 editor-ux-snapshots: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration -- ux_snapshots::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor --features import-worker-fixtures --test integration --locked -- ux_snapshots::
 
 # native script live field edits during Play
 [private]
 [group("editor"), group("dev-only-host")]
 [metadata("id=editor.native-live-fields", "timeout=1200", "host=dev-only-host", "kind=libtest")]
 editor-native-live-fields:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play --test native_live_fields
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play --test native_live_fields --locked
 
 # project fixture preparation before gameplay entry
 [private]

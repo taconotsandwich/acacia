@@ -43,11 +43,11 @@ check *args: vendor-ready
     #!/usr/bin/env bash
     set -eu
     case "${1-}" in
-    actions) exec cargo run --quiet -p acacia-dev-formal -- "$@" ;;
-    external-texture) shift; exec cargo run --quiet -p acacia-dev-check -- external-texture "$@" ;;
+    actions) exec cargo run --quiet -p acacia-dev-formal --locked -- "$@" ;;
+    external-texture) shift; exec cargo run --quiet -p acacia-dev-check --locked -- external-texture "$@" ;;
     complexity | toolchain)
-        exec cargo run --quiet -p acacia-dev-check -- check "$@" ;;
-    bindgen) shift; exec cargo run --quiet -p acacia-bindgen -- --check "$@" ;;
+        exec cargo run --quiet -p acacia-dev-check --locked -- check "$@" ;;
+    bindgen) shift; exec cargo run --quiet -p acacia-bindgen --locked -- --check "$@" ;;
     line-cap) shift; exec {{ quote(justfile_directory() / ".config/just/line-cap") }} "$@" ;;
     tiers) shift; set -- tiers "$@" ;;
     "" | -*) set -- check fast "$@" ;;
@@ -79,8 +79,8 @@ inspect *args:
     #!/bin/sh
     set -eu
     case "${1-}" in
-    glyph-digest) shift; exec cargo run --quiet -p acacia-ui-text --example glyph_digest -- "$@" ;;
-    *) exec cargo run --quiet -p acacia-dev-inspect -- "$@" ;;
+    glyph-digest) shift; exec cargo run --quiet -p acacia-ui-text --example glyph_digest --locked -- "$@" ;;
+    *) exec cargo run --quiet -p acacia-dev-inspect --locked -- "$@" ;;
     esac
 
 # Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
@@ -88,15 +88,15 @@ inspect *args:
 bench *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    exec env -u CARGO_BUILD_TARGET cargo run --quiet -p acacia-bench -- "$@"
+    exec env -u CARGO_BUILD_TARGET cargo run --quiet -p acacia-bench --locked -- "$@"
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]
 bundle *args:
-    @cargo run --quiet -p acacia-dev-bundle -- "$@"
+    @cargo run --quiet -p acacia-dev-bundle --locked -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
 [group("build")]
 packages *args:
-    @cargo run --quiet -p acacia-dev-check -- packages "$@"
+    @cargo run --quiet -p acacia-dev-check --locked -- packages "$@"
 

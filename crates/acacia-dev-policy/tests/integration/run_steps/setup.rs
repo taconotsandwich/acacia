@@ -101,7 +101,7 @@ rows:
     let feature = |id| {
         json!({
             "id": id,
-            "command": ["cargo", "run", "-p", "acacia-dev-check", "--", "feature-check",
+            "command": ["cargo", "run", "-p", "acacia-dev-check", "--locked", "--", "feature-check",
                 "cargo", "hack", "check", "two words", "a'b"],
             "timeout": 30, "tiers": ["setup"], "host": ["any"]
         })
@@ -124,7 +124,7 @@ rows:
         &bin.join("cargo"),
         r#"#!/bin/sh
 printf '%s\n' "$*" >> "$RUN_STEPS_STATE/cargo.calls"
-[ "$*" = 'build -p acacia-dev-check --bin acacia-dev-check --message-format=json' ] || exit 81
+[ "$*" = 'build --locked -p acacia-dev-check --bin acacia-dev-check --message-format=json' ] || exit 81
 printf '%s\n' "$CARGO_MAKEFLAGS" > "$RUN_STEPS_STATE/prebuild-flags"
 printf '%s\n%s\n' "$CARGO_TARGET_DIR" "$CARGO_BUILD_TARGET" > "$RUN_STEPS_STATE/prebuild-env"
 case "${PREBUILD_MODE-}" in

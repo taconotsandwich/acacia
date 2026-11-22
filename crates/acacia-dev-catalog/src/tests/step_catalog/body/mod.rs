@@ -90,3 +90,20 @@ fn a_body_rejects_what_it_cannot_model() {
         assert!(error.contains(expected), "{lines:?}: {error}");
     }
 }
+
+#[test]
+fn locked_wrappers_keep_the_payload_and_check_lines() {
+    assert_eq!(
+        command(&[
+            "cargo run -p acacia-dev-check --locked -- feature-check cargo hack check --locked -p fixture"
+        ]),
+        ["cargo", "hack", "check", "--locked", "-p", "fixture"]
+    );
+    assert_eq!(
+        command(&[
+            "cargo build --locked",
+            "cargo run -p acacia-acceptance --locked -- partition target/out"
+        ]),
+        ["cargo", "build", "--locked"]
+    );
+}

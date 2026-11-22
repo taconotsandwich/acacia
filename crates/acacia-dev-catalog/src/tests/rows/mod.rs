@@ -41,7 +41,7 @@ fn libtest_rows_print_the_runner_keys_in_order() {
     let worker = root.path().join(IMPORT_FIXTURE_WORKER);
     let expected = concat!(
         r#"{"id":"breadth.acacia-alpha","name":"acacia-alpha breadth tests","#,
-        r#""command":["cargo","test","-p","acacia-alpha"],"timeout":600,"tiers":["macos"],"#,
+        r#""command":["cargo","test","-p","acacia-alpha","--locked"],"timeout":600,"tiers":["macos"],"#,
         r#""env":{"ACACIA_IMPORT_FIXTURE_WORKER_PATH":<worker>,"ACACIA_REQUIRE_GPU":"1"},"#,
         r#""unset":["CARGO_BUILD_TARGET"],"host":["macos-aarch64"],"#,
         r#""probe":["gpu-adapter-hardware"],"needs":[],"resource":["gpu"],"kind":"libtest","#,
@@ -86,9 +86,9 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
         concat!(
             r#"{"id":"feature-coverage.acacia-fs.x86_64-unknown-linux-gnu.each","#,
             r#""name":"acacia-fs x86_64-unknown-linux-gnu each feature coverage","#,
-            r#""command":["cargo","run","-p","acacia-dev-check","--","feature-check","cargo","hack","#,
+            r#""command":["cargo","run","-p","acacia-dev-check","--locked","--","feature-check","cargo","hack","#,
             r#""check","--no-dev-deps","-p","acacia-fs","--lib","--target","#,
-            r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["linux"],"#,
+            r#""x86_64-unknown-linux-gnu","--each-feature","--locked"],"timeout":1200,"tiers":["linux"],"#,
             r#""env":{},"unset":[],"host":["linux-x86_64"],"probe":[],"needs":[],"#,
             r#""resource":["feature-coverage"],"kind":null,"optional":false,"after":[]}"#,
         )
@@ -153,7 +153,24 @@ fn generated_rows_have_unique_ids_and_run_cargo() {
         assert!(ids.insert(row.id), "duplicate row `{}`", row.id);
         let command = row.command();
         assert_eq!(command[0], "cargo", "{}", row.id);
-        assert!(command.ends_with(&row.args), "{}", row.id);
+        let arguments = row
+            .args
+            .iter()
+            .filter(|word| **word != "--locked")
+            .copied()
+            .collect::<Vec<_>>();
+        let unlocked = command
+            .iter()
+            .filter(|word| **word != "--locked")
+            .copied()
+            .collect::<Vec<_>>();
+        assert!(unlocked.ends_with(&arguments), "{}", row.id);
+        for (at, word) in command.iter().enumerate() {
+            if *word == "cargo" {
+                let options = command[at..].split(|word| *word == "--").next().unwrap();
+                assert!(options.contains(&"--locked"), "{}", row.id);
+            }
+        }
     }
 }
 

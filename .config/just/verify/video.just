@@ -12,7 +12,7 @@ video-fixture-generator:
 [group("host")]
 [metadata("id=video.playback-core", "timeout=900", "host=per-host", "resource=acacia-video-fixtures-bin", "kind=libtest")]
 video-playback-core: video-fixture-generator
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-video
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video --locked
 
 # video decode backend conformance
 [private]
@@ -28,14 +28,14 @@ video-decode-conformance:
 [group("macos")]
 [metadata("id=video.videotoolbox-decoder", "timeout=900", "host=macos-aarch64", "probe=apple-hardware-av1-decoder", "kind=libtest", "optional=true")]
 video-videotoolbox-decoder:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-videotoolbox --lib -- --ignored --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-videotoolbox --lib --locked -- --ignored --nocapture
 
 # shipping decode registry choosing an installed VideoToolbox backend
 [private]
 [group("macos")]
 [metadata("id=video.videotoolbox-registry", "timeout=900", "host=macos-aarch64", "probe=apple-hardware-av1-decoder", "kind=libtest", "optional=true")]
 video-videotoolbox-registry:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-videotoolbox --test integration a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d -- --ignored --exact --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-video-videotoolbox --test integration a_host_that_installs_this_backend_decodes_through_the_hardware_rather_than_through_rav1d --locked -- --ignored --exact --nocapture
 
 # video importer tests
 [private]
@@ -44,7 +44,7 @@ video-videotoolbox-registry:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-import --lib video_importer::tests::
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-import --lib video_importer::tests:: --locked
 
 # packed video lifecycle (this host)
 [private]

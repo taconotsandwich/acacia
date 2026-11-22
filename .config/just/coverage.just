@@ -43,7 +43,7 @@ _coverage-rust package:
     # Coverage reads no debuginfo.
     export CARGO_PROFILE_DEV_DEBUG=0
     mkdir -p coverage/rust
-    cargo llvm-cov clean --workspace
+    cargo llvm-cov clean --workspace --locked
     # The acacia-build tests run the import worker beside their own executable,
     # as an install lays it out, so the built worker waits in the instrumented
     # tests' folder. Building it here could replace it under the steps that run
@@ -52,9 +52,9 @@ _coverage-rust package:
     mkdir -p "$deps"
     cp target/acacia-dev/import-fixture-worker/debug/acacia-import-worker "$deps/"
     if [ -n "$1" ]; then
-        cargo llvm-cov --no-report --package "$1"
+        cargo llvm-cov --no-report --package "$1" --locked
     else
-        cargo llvm-cov --no-report --workspace
+        cargo llvm-cov --no-report --workspace --locked
     fi
     just _coverage-report --lcov --output-path coverage/rust/lcov.info
     just _coverage-report --summary-only > coverage/rust/summary.txt
@@ -65,7 +65,7 @@ _coverage-dotnet:
     #!/bin/sh
     set -eu
     mkdir -p coverage/dotnet
-    cargo build -p acacia-net --features ffi
+    cargo build -p acacia-net --features ffi --locked
     for project in \
         dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj \
         dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj \
@@ -83,4 +83,4 @@ _coverage-dotnet:
 
 [private]
 _coverage-report *args:
-    @CARGO_TARGET_DIR="$PWD/target/coverage" cargo llvm-cov report --failure-mode all --ignore-filename-regex {{ quote(coverage-ignore) }} "$@"
+    @CARGO_TARGET_DIR="$PWD/target/coverage" cargo llvm-cov report --failure-mode all --ignore-filename-regex {{ quote(coverage-ignore) }} "$@" --locked

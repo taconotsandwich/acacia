@@ -60,6 +60,7 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
                 "run",
                 "-p",
                 "acacia-dev-check",
+                "--locked",
                 "--",
                 "check",
                 "complexity",

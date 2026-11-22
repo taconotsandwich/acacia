@@ -4,7 +4,7 @@ if [ "$mode" = check ]; then
     # Cargo reports the executable even when a target directory or triple is
     # configured. A private copy survives steps that relink the shared binary.
     set -m
-    (cd "$root" && exec cargo build -p acacia-dev-check --bin acacia-dev-check --message-format=json) \
+    (cd "$root" && exec cargo build --locked -p acacia-dev-check --bin acacia-dev-check --message-format=json) \
         >"$tmp/dev-check.jsonl" &
     prebuild=$!
     set +m

@@ -74,19 +74,51 @@ fn is_check(line: &[String]) -> bool {
 
 /// The command a `feature-check` wrapper runs in its disposable copy.
 pub(super) fn unwrap_feature_check<T: AsRef<str>>(command: &[T]) -> &[T] {
-    if command.len() > FEATURE_CHECK.len() && has_prefix(command, FEATURE_CHECK) {
-        &command[FEATURE_CHECK.len()..]
+    if let Some(end) = prefix_end(command, FEATURE_CHECK).filter(|end| *end < command.len()) {
+        &command[end..]
     } else {
         command
     }
 }
 
 fn has_prefix<T: AsRef<str>>(words: &[T], prefix: &[&str]) -> bool {
-    words.len() >= prefix.len()
-        && words
-            .iter()
-            .zip(prefix)
-            .all(|(word, expected)| word.as_ref() == *expected)
+    prefix_end(words, prefix).is_some()
+}
+
+fn prefix_end<T: AsRef<str>>(words: &[T], prefix: &[&str]) -> Option<usize> {
+    let mut at = 0;
+    let mut cargo_options = prefix.first() == Some(&"cargo");
+    for expected in prefix {
+        if cargo_options {
+            while words
+                .get(at)
+                .is_some_and(|word| word.as_ref() == "--locked")
+            {
+                at += 1;
+            }
+        }
+        if words.get(at)?.as_ref() != *expected {
+            return None;
+        }
+        at += 1;
+        if *expected == "--" {
+            cargo_options = false;
+        }
+    }
+    Some(at)
+}
+
+pub(super) fn cargo_words(command: &[String]) -> Vec<&str> {
+    let separator = command
+        .iter()
+        .position(|word| word == "--")
+        .unwrap_or(command.len());
+    command
+        .iter()
+        .enumerate()
+        .filter(|(index, word)| *index >= separator || word.as_str() != "--locked")
+        .map(|(_, word)| word.as_str())
+        .collect()
 }
 
 /// Splits a line as `sh` would, for the subset steps use: words of plain

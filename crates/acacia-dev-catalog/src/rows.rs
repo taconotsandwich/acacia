@@ -199,12 +199,22 @@ impl Row {
                 "run",
                 "-p",
                 "acacia-dev-check",
+                "--locked",
                 "--",
                 "feature-check",
                 "cargo",
             ]);
         }
-        command.extend(&self.args);
+        let separator = self
+            .args
+            .iter()
+            .position(|word| *word == "--")
+            .unwrap_or(self.args.len());
+        command.extend(&self.args[..separator]);
+        if !self.args[..separator].contains(&"--locked") {
+            command.push("--locked");
+        }
+        command.extend(&self.args[separator..]);
         command
     }
 

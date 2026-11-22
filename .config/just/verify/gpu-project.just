@@ -38,7 +38,7 @@ gpu-project-tests-viewport-capture:
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
 gpu-runtime-offscreen-render: editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --test render_frame --locked --
 
 # Play against the CLI-built player of a whole project, frame for frame
 [private]
@@ -52,7 +52,7 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 [env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acacia-cli import-fixture-worker editor-managed-declarations
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures --test project_frames --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures --test project_frames --locked --
 
 # Check runtime package rendering.
 [private]
@@ -72,7 +72,7 @@ gpu-runtime-packages:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-runtime-present:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-runtime --lib full::tests::present:: --locked
 
 # UI composition, text, and atlas pixel contracts
 [private]
@@ -82,7 +82,7 @@ gpu-runtime-present:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-ui-pixels:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration -- ui_pixels::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-shader-aot --test integration --locked -- ui_pixels::
 
 # UI isolated layer render graph contracts
 [private]
@@ -92,7 +92,7 @@ gpu-ui-pixels:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-ui-layer-graph:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration -- layer_graph::
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --features shader-authoring --test integration --locked -- layer_graph::
 
 # UI view slot upload cache contract
 [private]
@@ -102,7 +102,7 @@ gpu-ui-layer-graph:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-ui-view-slots:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --lib gpu_buffers::tests:: --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-ui-paint --lib gpu_buffers::tests:: --locked --
 
 # window frame capture GPU readback contracts
 [private]
@@ -112,7 +112,7 @@ gpu-ui-view-slots:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-window-frame-capture:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-winit --features frame-capture --lib capture::tests:: --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-winit --features frame-capture --lib capture::tests:: --locked --
 
 # editor host model-thumbnail GPU contracts
 [private]
@@ -122,7 +122,7 @@ gpu-window-frame-capture:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-host-model-thumbnails:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video model_thumbnails::tests::gpu_tests:: --
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --lib --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video model_thumbnails::tests::gpu_tests:: --locked --
 
 # scripting FFI GPU readback contract
 [private]
@@ -132,7 +132,7 @@ gpu-host-model-thumbnails:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-scripting-ffi-readback:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-scripting-ffi --features acacia-compute --lib ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer -- --exact
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-scripting-ffi --features acacia-compute --lib ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer --locked -- --exact
 
 # shell viewport model tests
 [private]
@@ -142,7 +142,7 @@ gpu-scripting-ffi-readback:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-shell-viewport-model:
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui -- --skip reload_world_preserves_editor_camera --skip reload_world_does_not_accumulate_entities --skip play_overlay::resize_changes_readback_dimensions --skip play_overlay::execute_command_runs_builtins_on_preview_world
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-app --lib --test integration --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui --locked -- --skip reload_world_preserves_editor_camera --skip reload_world_does_not_accumulate_entities --skip play_overlay::resize_changes_readback_dimensions --skip play_overlay::execute_command_runs_builtins_on_preview_world
 
 # host viewport model tests
 [private]
@@ -153,7 +153,7 @@ gpu-shell-viewport-model:
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked
 
 # Check editor host Play CPU behavior with import fixtures.
 [private]
@@ -164,7 +164,7 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
 gpu-host-play-cpu: import-fixture-worker
-    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick -- --exact --ignored --nocapture
+    env -u CARGO_BUILD_TARGET cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick --locked -- --exact --ignored --nocapture
 
 # editor UI frame cost harness on an offscreen target
 [private]

@@ -327,7 +327,7 @@ _lint-unsafe:
             echo "$root: $package spells \`unsafe\` nowhere in $src, so this crate root must carry #![forbid(unsafe_code)]" >&2
             status=1
         fi
-    done < <(cargo metadata --no-deps --format-version 1 | jq --binary -r '
+    done < <(cargo metadata --no-deps --format-version 1 --locked | jq --binary -r '
         (.workspace_root + "/") as $workspace
         | .packages[]
         | .name as $package

@@ -42,7 +42,7 @@ fn step_recipe(id: &str) -> Value {
 fn build_groups_recipe(attributes: Value) -> Value {
     recipe(
         attributes,
-        &["@cargo run --quiet -p acacia-dev-catalog -- build-groups"],
+        &["@cargo run --quiet -p acacia-dev-catalog --locked -- build-groups"],
     )
 }
 
@@ -325,7 +325,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
                 json!([{ "metadata": ["rows=breadth"] }]),
                 &["cargo run -p acacia-dev-catalog -- breadth"],
             ) }),
-            "a rows recipe runs only `@cargo run --quiet -p acacia-dev-catalog -- breadth`",
+            "a rows recipe runs only `@cargo run --quiet -p acacia-dev-catalog --locked -- breadth`",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "groups=build"]) }),
@@ -348,7 +348,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
                 json!([{ "metadata": ["groups=build"] }]),
                 &["cargo run -p acacia-dev-catalog -- build-groups"],
             ) }),
-            "a groups recipe runs only `@cargo run --quiet -p acacia-dev-catalog -- build-groups`",
+            "a groups recipe runs only `@cargo run --quiet -p acacia-dev-catalog --locked -- build-groups`",
         ),
         (
             json!({

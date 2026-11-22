@@ -24,7 +24,7 @@ quality-input-controls-diagnostics:
 [group("quality"), group("dev-only-host")]
 [metadata("id=quality.toolchain-pins", "timeout=300", "host=dev-only-host", "needs=cargo-deny,cargo-hack,cargo-llvm-cov,cargo-machete,cargo-mutants,cargo-nextest,chrome-for-testing,dotnet,kani,miri,node")]
 quality-toolchain-pins:
-    cargo run -p acacia-dev-check -- check toolchain
+    cargo run -p acacia-dev-check --locked -- check toolchain
 
 # workspace dependency boundary contract
 [private]
@@ -34,7 +34,7 @@ quality-toolchain-pins:
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 quality-dependency-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev-policy --test integration -- dependency_contract::
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-dev-policy --test integration --locked -- dependency_contract::
 
 # managed ABI generated-artifact parity
 [private]
@@ -43,7 +43,7 @@ quality-dependency-contract:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 quality-managed-abi-contract:
-    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test integration -- managed_abi_contract::
+    env -u CARGO_BUILD_TARGET cargo nextest run -p acacia-bindgen --test integration --locked -- managed_abi_contract::
 
 # managed effect identifiers and defaults against the audio runtime
 [private]
@@ -117,7 +117,7 @@ quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptan
 [group("quality"), group("host")]
 [metadata("id=quality.mutation-score", "timeout=3600", "host=per-host", "needs=cargo-mutants")]
 quality-mutation-score:
-    cargo run -p acacia-dev-check -- mutants render
+    cargo run -p acacia-dev-check --locked -- mutants render
 
 # NativeAOT compile-and-link of the managed boundary
 [private]

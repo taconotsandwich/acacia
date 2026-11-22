@@ -25,7 +25,7 @@ fn host_catalog_step_runs_the_command_on_every_exact_path() {
     assert_eq!(
         crate::step_catalog::recipe_lines("acceptance.host-catalog"),
         [format!(
-            "cargo run -p acacia-acceptance -- catalog {}",
+            "cargo run -p acacia-acceptance --locked -- catalog {}",
             paths.join(" ")
         )]
     );

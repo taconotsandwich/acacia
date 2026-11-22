@@ -24,7 +24,7 @@ const CLAIMABLE: &str = "target/acacia-dev/";
 pub(super) fn fixture_folder(step: &CatalogStep) -> Option<&'static str> {
     if fixture(step).is_some() {
         Some(FIXTURE_TARGET)
-    } else if step.command
+    } else if super::body::cargo_words(&step.command)
         == [
             "cargo",
             "run",
@@ -41,7 +41,7 @@ pub(super) fn fixture_folder(step: &CatalogStep) -> Option<&'static str> {
 }
 
 fn fixture(step: &CatalogStep) -> Option<&'static Fixture> {
-    let command = step.command.iter().map(String::as_str).collect::<Vec<_>>();
+    let command = super::body::cargo_words(&step.command);
     match command.as_slice() {
         [
             "cargo",

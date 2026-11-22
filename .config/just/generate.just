@@ -6,6 +6,6 @@ generate +args:
     action=$1
     shift
     case "$action" in
-    ltc-table) exec cargo run --quiet -p acacia-ltc-table -- "$@" ;;
+    ltc-table) exec cargo run --quiet -p acacia-ltc-table --locked -- "$@" ;;
     *) echo 'usage: just generate ltc-table' >&2; exit 2 ;;
     esac

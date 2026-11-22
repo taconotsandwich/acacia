@@ -17,7 +17,7 @@ deps *args:
         done
     fi
     case "$scope" in
-    deny) exec env -u CARGO_PKG_NAME cargo deny check "$@" ;;
+    deny) exec env -u CARGO_PKG_NAME cargo deny --locked check "$@" ;;
     all|copyleft|unused|lockfiles|changes) ;;
     *) echo 'usage: just deps [deny|copyleft|unused|lockfiles|changes --base REF --revision REF]' >&2; exit 2 ;;
     esac
@@ -39,7 +39,7 @@ _deps-copyleft:
     #!/bin/sh
     set -eu
     for root in acacia acacia-runtime acacia-runtime-cdylib; do
-        cargo deny --manifest-path "crates/$root/Cargo.toml" --all-features --exclude-dev \
+        cargo deny --locked --manifest-path "crates/$root/Cargo.toml" --all-features --exclude-dev \
             --config .config/deny-player.toml check licenses bans
     done
 

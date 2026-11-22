@@ -330,15 +330,15 @@ def plan_text($tiers):
 def tier_counts: [.[].tiers[]] | group_by(.)[] | "\(.[0]) \(length)";
 
 def feature_check:
-  .recipe == null and .command[:6] == ["cargo", "run", "-p", "acacia-dev-check", "--", "feature-check"]
-  and (.command | length) > 6;
+  .recipe == null and .command[:4] == ["cargo", "run", "-p", "acacia-dev-check"]
+  and .command[(.command | index("--")) + 1] == "feature-check";
 
 def script($justfile; $root; $dev_check):
   if .recipe != null then [["just", "--no-deps", "--justfile", $justfile, .recipe]]
   else
     [["cd", $root], (.unset | select(. != []) | ["unset", "-v"] + .),
      (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
-     ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[5:] else .command end)]
+     ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[(.command | index("--")) + 1:] else .command end)]
   end
   | map(@sh) | join(" && ");
 
