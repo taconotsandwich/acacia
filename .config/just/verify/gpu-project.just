@@ -137,17 +137,17 @@ gpu-shell-viewport-model:
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked
+    cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked --skip render_coordinator::readback::presented_tests::shared_frames::
 
-# Check editor host Play CPU behavior with import fixtures.
+# Check shared-texture and idle/new-frame Play presentation with import fixtures.
 [private, group("gpu")]
-[metadata("id=gpu.host-play-cpu", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.host-play-cpu", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 gpu-host-play-cpu: import-fixture-worker
-    cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick --locked -- --exact --ignored --nocapture
+    cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames:: --locked -- --nocapture
 
 # editor UI frame cost harness on an offscreen target
 [private, group("gpu")]

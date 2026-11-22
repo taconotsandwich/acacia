@@ -310,7 +310,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-editor-host/src/tests/viewport/skeleton_preview.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-editor-host/src/tests/startup.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-editor-host/src/tests/presented_game_view.rs", &["gpu.host-viewport-model"]),
-    ("crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-viewport-model"]),
+    ("crates/acacia-editor-host/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-editor-host/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-editor-host/src/tests/viewport_world/app/mod.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-editor-app/assets/scripts/rust/examples/editor_perf/tests.rs", &["gpu.editor-perf"]),
