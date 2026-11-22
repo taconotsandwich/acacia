@@ -7,7 +7,7 @@ _container-observe name record:
     name=$1; record=$2
     mkdir -p "${record%/*}"
     exec 4>"$record.lock"
-    flock 4
+    flock -w 60 4
     previous='{}'
     [[ ! -f $record ]] || previous=$(cat "$record")
     timestamp=$(date +%s)

@@ -28,7 +28,7 @@ _stage-reserve receipt variant root:
     ((CI_CPUS >= 2 && CI_MEMORY_MIB >= 1536 && CI_WORKERS >= 1)) || die "staging needs 2 CPUs, 1536 MiB and one verifier slot"
     name=$(identity stage); directory=$CI_STATE/stages/$name
     exec 8>"$CI_STATE/.admission.lock"
-    flock 8
+    flock -w 60 8
     available=$(ci _available "$name" 2 1536)
     [[ $available == true ]] || die "no staging resource budget is available"
     mkdir -p "$directory"
@@ -72,7 +72,7 @@ stage-resume stage:
     name=$1; directory=$CI_STATE/stages/$name
     [[ -f $directory/stage.json ]] || die "unknown stage: $name"
     exec 9>"$directory/.stage.lock"
-    flock 9
+    flock -w 60 9
     stage=$(cat "$directory/stage.json")
     owned "$(jq -r .owner <<<"$stage")"
     test_run=$(jq -r .test_run <<<"$stage")
@@ -173,7 +173,7 @@ stage-cancel stage:
         [[ ! -f $CI_STATE/runs/$test_run/input/spec.json ]] || ci cancel "$test_run" >/dev/null
     fi
     exec 9>"$directory/.stage.lock"
-    flock 9
+    flock -w 60 9
     if [[ $(jq -r .phase "$directory/stage.json") == cleaned ]]; then cat "$directory/result.json"; exit 0; fi
     if [[ -f $CI_STATE/runs/$test_run/input/spec.json ]]; then
         ci cancel "$test_run" >/dev/null

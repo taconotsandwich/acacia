@@ -5,7 +5,7 @@ resume run:
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
     exec 8>"$CI_STATE/.admission.lock"
-    flock 8
+    flock -w 60 8
     [[ ! -f $CI_STATE/draining.json ]] || die "infrastructure is draining; use up before admitting work"
     if [[ ! -f $CI_RUN/retained.json && ! -f $CI_RUN/cancelled.json ]]; then
         jq -n --arg id "$1" '{id:$id}' | atomic "$CI_RUN/queued.json"
@@ -134,7 +134,7 @@ _start:
     source "$ACACIA_CI_RECIPES/common.sh"
     config
     exec 8>"$CI_STATE/.admission.lock"
-    flock 8
+    flock -w 60 8
     [[ ! -f $CI_STATE/draining.json ]] || exit 0
     rm -f "$CI_STATE/.coordinator-stop"
     # The coordinator lock selects one owner even when submitters race.

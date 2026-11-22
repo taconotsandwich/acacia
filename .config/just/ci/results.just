@@ -124,7 +124,7 @@ collect run:
     files=$(inventory "$CI_RUN/results" | jq -s .) || die "cannot inventory results; retention refused"
     jq -e --argjson files "$files" '.attempt_inventory == ($files | map(select(.path|startswith("controller/")|not)))' <<<"$result" >/dev/null || die "attempt inventory changed before retention; reconcile again"
     exec 5>"$CI_RUN/.decision.lock"
-    flock 5
+    flock -w 60 5
     # Cancellation intent and immutable retention share only this short
     # record transaction. Neither waits here for a runtime operation.
     if [[ -f $CI_RUN/cancelled.json ]]; then result=$(jq '.outcome="cancelled"' <<<"$result"); fi
@@ -192,7 +192,7 @@ cancel run:
     source "$ACACIA_CI_RECIPES/common.sh"
     config; run_dir "$1"
     exec 5>"$CI_RUN/.decision.lock"
-    flock 5
+    flock -w 60 5
     if [[ -f $CI_RUN/retained.json ]]; then receipt_check || die "invalid retained result"; cat "$CI_RUN/retained.json"; exit 0; fi
     # Intent never waits for external submission or observation. The
     # coordinator finishes cancellation once the bounded launcher settles.
@@ -203,7 +203,7 @@ cancel run:
         jq -n --arg id "$1" '{id:$id,terminal:false,outcome:"cancelling",reason:"cancellation recorded; launch reconciliation pending"}'
         exit 0
     fi
-    flock 6
+    flock -w 60 6
     state=$(ci _observe "$1")
     if [[ $(jq -r .terminal <<<"$state") == true ]]; then flock -u 6; flock -u 9; ci collect "$1"; exit 0; fi
     if [[ $(jq -r .outcome <<<"$state") == unknown ]]; then flock -u 6; printf '%s\n' "$state"; exit 0; fi

@@ -33,7 +33,7 @@ _launch run:
     if [[ $(jq -r '.attempts[-1].classification // ""' <<<"$launch") == rejected ]] || (($(jq '.attempts|length' <<<"$launch") >= 5)); then failed; exit 0; fi
     timestamp=$(date +%s)
     ((timestamp >= $(jq .next_retry <<<"$launch"))) || exit 0
-    flock 8
+    flock -w 60 8
     [[ ! -f $CI_RUN/cancelled.json ]] || exit 0
     [[ ! -f $CI_STATE/draining.json ]] || exit 0
     available=$(ci _available "$1" "$(jq -r .cpus <<<"$CI_SPEC")" "$(jq -r .memory_mib <<<"$CI_SPEC")")
