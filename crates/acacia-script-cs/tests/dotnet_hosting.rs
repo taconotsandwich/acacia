@@ -1,44 +1,42 @@
 #![cfg(feature = "dotnet")]
 
 use std::path::Path;
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
 use acacia_script_cs::hosting::hostfxr::{Hostfxr, discover_hostfxr, discover_hostfxr_in};
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
-static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
 fn build_test_assembly() -> std::path::PathBuf {
-    let _guard = BUILD_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .expect("test assembly build lock must not be poisoned");
+    static ASSEMBLY: OnceLock<std::path::PathBuf> = OnceLock::new();
+    ASSEMBLY
+        .get_or_init(|| {
+            let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests")
+                .join("fixtures")
+                .join("TestAssembly");
 
-    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("fixtures")
-        .join("TestAssembly");
+            let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
+                .expect("pinned dotnet SDK must be available");
+            let status = dotnet
+                .command_in(&fixture_dir)
+                .arg("build")
+                .arg("-c")
+                .arg("Release")
+                .status()
+                .expect("failed to run dotnet build");
 
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .expect("pinned dotnet SDK must be available");
-    let status = dotnet
-        .command_in(&fixture_dir)
-        .arg("build")
-        .arg("-c")
-        .arg("Release")
-        .status()
-        .expect("failed to run dotnet build");
+            assert!(status.success(), "dotnet build failed");
 
-    assert!(status.success(), "dotnet build failed");
+            let runtime_config = runtime_config_path();
+            dotnet
+                .write_hostfxr_marker(&runtime_config)
+                .expect("write exact hostfxr marker");
 
-    let runtime_config = runtime_config_path();
-    dotnet
-        .write_hostfxr_marker(&runtime_config)
-        .expect("write exact hostfxr marker");
-
-    runtime_config.with_file_name("TestAssembly.dll")
+            runtime_config.with_file_name("TestAssembly.dll")
+        })
+        .clone()
 }
 
 fn runtime_config_path() -> std::path::PathBuf {
