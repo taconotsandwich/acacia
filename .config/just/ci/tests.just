@@ -9,6 +9,10 @@ test:
     export ACACIA_CI_STATE=$temporary/state
     CI_STATE=$ACACIA_CI_STATE
     export ACACIA_EXTRA_DISK_PATHS=$temporary
+    # Nested fixture workers must not reuse the enclosing worker's identity,
+    # benchmark lease or step-log output directory.
+    unset ACACIA_ATTEMPT ACACIA_BENCH_JOB_LEASE ACACIA_OUTPUT
+    export ACACIA_BENCH_HOME=$temporary/bench-state
     passed=0
     worker() { ACACIA_CONTRACT=$(jq -r .input_sha256 "$ACACIA_INPUT/../contract.json") ci _worker; }
     check() { "$@" >/dev/null || die "assertion failed: $*"; }
