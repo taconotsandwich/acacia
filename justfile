@@ -14,6 +14,21 @@ vendor-ready:
     sources={{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
     cmake -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec cmake -P "$sources"
 
+# Fetch pinned .NET SDK, Chrome for Testing, Node and jq into the ignored local/ folder shared by worktrees.
+[group("build")]
+local *args:
+    @cmake "$@" -P {{ quote(justfile_directory() / ".config/local/tools.cmake") }}
+
+# Fetch the named local/ tools only when they are missing or no longer match their pins.
+[private]
+local-ready +tools:
+    #!/bin/sh
+    # CI workers bring their own tools.
+    [ "${ACACIA_CHECK_UNIT-}" != 1 ] || exit 0
+    tools=$(printf '%s;' "$@")
+    set -- "-DACACIA_LOCAL_TOOLS=${tools%;}" -P {{ quote(justfile_directory() / ".config/local/tools.cmake") }}
+    cmake -DACACIA_LOCAL_CHECK_ONLY=ON "$@" >/dev/null 2>&1 || exec cmake "$@"
+
 import ".config/just/deps.just"
 import ".config/just/lint.just"
 import ".config/just/coverage.just"
