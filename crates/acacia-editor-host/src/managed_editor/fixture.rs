@@ -2,6 +2,7 @@
 //! the tests of this crate and of the crates that drive the editor.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::OnceLock;
 
 use super::paths::resolve_dotnet_dir;
@@ -168,15 +169,23 @@ fn source_generator_dll() -> PathBuf {
 
 /// Build `project` in Debug with the pinned SDK, failing with its output.
 pub fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
-    let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .expect("the pinned .NET SDK must be available to build the C# fixture");
-    let output = sdk
-        .command_in(working_directory)
+    // Fixtures use the same installed SDK as the managed-declaration recipe.
+    // Pin scratch projects too: their directory is outside global.json discovery.
+    if working_directory != workspace_root() {
+        write(
+            &working_directory.join("global.json"),
+            acacia_scripting_build::pinned_global_json(),
+        );
+    }
+    let output = Command::new("dotnet")
+        .current_dir(working_directory)
         .arg("build")
         .arg(project)
         .args(["-c", "Debug", "--nologo"])
         .args(properties)
         .env("MSBUILDDISABLENODEREUSE", "1")
+        .env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")
+        .env("UseSharedCompilation", "false")
         .env("DOTNET_CLI_UI_LANGUAGE", "en-US")
         .output()
         .expect("run the pinned dotnet CLI");
