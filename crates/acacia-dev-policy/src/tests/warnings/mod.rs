@@ -37,7 +37,8 @@ fn arguments_with_target(recipe: &str, host: &str, target: Option<&str>) -> Vec<
     }
     let output = launcher
         .current_dir(workspace_root().unwrap())
-        .args(["--set", "warnings_host", host, "--dry-run", recipe])
+        .args(["--set", "lint_host", host, "--dry-run"])
+        .arg(format!("_lint-{recipe}"))
         .output()
         .expect("expand the canonical warning recipe");
     assert!(
@@ -48,6 +49,7 @@ fn arguments_with_target(recipe: &str, host: &str, target: Option<&str>) -> Vec<
     let command = String::from_utf8(output.stderr).unwrap();
     let mut words = command
         .split_whitespace()
+        .filter(|word| *word != "\"$@\"")
         .map(str::to_owned)
         .collect::<Vec<_>>();
     if let Some(position) = words
@@ -78,7 +80,7 @@ fn arguments_with_target(recipe: &str, host: &str, target: Option<&str>) -> Vec<
 #[test]
 fn runtime_warnings_select_the_libc_desktop_probe_only_on_its_supported_hosts() {
     for host in ["linux", "macos", "windows"] {
-        let args = arguments_on_host("warnings-runtime", host);
+        let args = arguments_on_host("runtime", host);
         let features = values(&args, "--features");
         assert_eq!(
             features.contains("acacia-boot-linkcheck/desktop"),
@@ -100,8 +102,11 @@ fn values(arguments: &[String], flag: &str) -> BTreeSet<String> {
 
 #[test]
 fn warning_recipes_cover_workspace_packages_and_gated_targets() {
-    let runtime_args = arguments("warnings-runtime");
-    let editor_args = arguments("warnings-editor");
+    let runtime_args = arguments("runtime");
+    let editor_args = arguments("editor");
+    let dev_args = arguments("dev");
+    let cli_args = arguments("cli");
+    let scopes = [&runtime_args, &editor_args, &dev_args, &cli_args];
     let runtime = values(&runtime_args, "-p");
     let editor = values(&editor_args, "-p");
     assert!(!runtime.is_empty());
@@ -118,7 +123,10 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
         .map(|package| package.name.to_string())
         .collect::<BTreeSet<_>>();
     assert_eq!(
-        runtime.union(&editor).cloned().collect::<BTreeSet<_>>(),
+        scopes
+            .iter()
+            .flat_map(|args| values(args, "-p"))
+            .collect::<BTreeSet<_>>(),
         workspace
     );
     let inventory = CargoInventory::workspace(&workspace_root().unwrap())
@@ -140,7 +148,14 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
             }
         }
     }
-    for (args, packages) in [(&runtime_args, &runtime), (&editor_args, &editor)] {
+    let mut owned = BTreeSet::new();
+    for args in scopes {
+        let packages = values(args, "-p");
+        assert!(
+            owned.is_disjoint(&packages),
+            "lint scopes own packages once"
+        );
+        owned.extend(packages.iter().cloned());
         assert!(args.iter().any(|arg| arg == "--all-targets"));
         assert!(args.iter().any(|arg| arg == "--locked"));
         assert_eq!(&args[args.len() - 3..], &["--", "-D", "warnings"]);
@@ -194,7 +209,7 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
 #[test]
 fn benchmark_feature_helper_ignores_cross_build_target_for_one_selection() {
     let arguments = arguments_with_target(
-        "warnings-editor",
+        "editor",
         std::env::consts::OS,
         Some("uninstalled-cross-target"),
     );

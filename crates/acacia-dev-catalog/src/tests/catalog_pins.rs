@@ -6,19 +6,12 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
         .filter(|step| {
             let args = step.args();
             match step.program() {
-                "just" => matches!(
-                    args.first().copied(),
-                    Some(
-                        "fmt"
-                            | "clippy-game"
-                            | "clippy-dev"
-                            | "clippy-editor"
-                            | "warnings-runtime"
-                            | "warnings-editor"
-                    )
-                ),
+                "just" => matches!(args.as_slice(), ["lint", scope, ..]
+                    if matches!(*scope, "fmt" | "cli" | "dev" | "editor" | "runtime")),
                 "cargo" => matches!(
-                    args.iter().find(|arg| !arg.starts_with(['-', '+'])).copied(),
+                    args.iter()
+                        .find(|arg| !arg.starts_with(['-', '+']))
+                        .copied(),
                     Some("fmt" | "clippy")
                 ),
                 ".config/just/android-ndk" => matches!(args.as_slice(), ["cargo", "clippy", ..]),
@@ -58,11 +51,19 @@ fn catalog_pins_the_formatter_linter_and_source_inventory_gates() {
 
     for (id, expected) in [
         ("fast.line-cap", &["just", "check", "line-cap"][..]),
-        ("fast.unsafe-budget", &["just", "unsafe-budget"]),
-        ("fast.taffy-calc-off", &["just", "taffy-calc-off"]),
+        ("fast.unsafe-budget", &["just", "lint", "unsafe"]),
+        ("fast.taffy-calc-off", &["just", "lint", "taffy"]),
         (
             "fast.complexity",
-            &["cargo", "run", "-p", "acacia-dev-check", "--", "check", "complexity"],
+            &[
+                "cargo",
+                "run",
+                "-p",
+                "acacia-dev-check",
+                "--",
+                "check",
+                "complexity",
+            ],
         ),
     ] {
         let step = steps

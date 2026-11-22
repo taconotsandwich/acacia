@@ -1,0 +1,368 @@
+# Lint runtime, editor, dev or cli; fmt, unsafe and taffy check source policies; --quick skips dependencies.
+[group("quality")]
+lint *args:
+    #!/bin/sh
+    set -eu
+    scope=all
+    quick=false
+    case "${1-}" in runtime|editor|dev|cli|fmt|unsafe|taffy) scope=$1; shift ;; esac
+    case "${1-}" in --quick) quick=true; shift ;; esac
+    [ "$#" -eq 0 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|unsafe|taffy] [--quick]' >&2; exit 2; }
+    if [ "$quick" = true ]; then set -- --no-deps; fi
+    case "$scope" in
+    fmt|unsafe|taffy)
+        [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; } ;;
+    esac
+    editor=false
+    case "$(rustc -vV)" in *"host: aarch64-apple-darwin"*|*"host: x86_64-unknown-linux-gnu"*) editor=true ;; esac
+    case "$scope" in
+    fmt) exec cargo fmt --check ;;
+    unsafe) exec just _lint-unsafe ;;
+    taffy) exec just _lint-taffy ;;
+    all)
+        just _lint-runtime "$@"
+        just _lint-cli "$@"
+        just _lint-dev "$@"
+        if [ "$editor" = true ]; then just _lint-editor "$@"; fi ;;
+    *) exec just "_lint-$scope" "$@" ;;
+    esac
+
+lint_host := os()
+
+[private]
+_lint-runtime *args:
+    @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
+        -p acacia \
+        -p acacia-acceptance-native-script-probe \
+        -p acacia-acl \
+        -p acacia-animation2d \
+        -p acacia-animation3d \
+        -p acacia-api-desc \
+        -p acacia-api-manifest \
+        -p acacia-app \
+        -p acacia-aseprite \
+        -p acacia-asset \
+        -p acacia-audio \
+        -p acacia-audio-core \
+        -p acacia-audio-device \
+        -p acacia-audio-dsp \
+        -p acacia-audio-event \
+        -p acacia-audio-mixer \
+        -p acacia-audio-plugin-api \
+        -p acacia-behavior \
+        -p acacia-benchmark-support \
+        -p acacia-binary \
+        -p acacia-bindgen \
+        -p acacia-boot \
+        -p acacia-boot-linkcheck \
+        -p acacia-browser-test-support \
+        -p acacia-build \
+        -p acacia-chrome-for-testing \
+        -p acacia-cloth \
+        -p acacia-collections \
+        -p acacia-console \
+        -p acacia-core \
+        -p acacia-derive \
+        -p acacia-dylib \
+        -p acacia-ecs \
+        -p acacia-fs \
+        -p acacia-editor-manifest \
+        -p acacia-editor-play \
+        -p acacia-editor-protocol \
+        -p acacia-editor-rs \
+        -p acacia-editor-test-support \
+        -p acacia-engine-identity \
+        -p acacia-engine-packages \
+        -p acacia-environment \
+        -p acacia-fbx \
+        -p acacia-ffi-abi \
+        -p acacia-file-lock \
+        -p acacia-gizmos \
+        -p acacia-gltf \
+        -p acacia-gpu \
+        -p acacia-gpu-test-support \
+        -p acacia-graph \
+        -p acacia-graph-view \
+        -p acacia-graph-view-build \
+        -p acacia-graph-view-ui \
+        -p acacia-http \
+        -p acacia-http-cdylib \
+        -p acacia-image \
+        -p acacia-import \
+        -p acacia-import-cli \
+        -p acacia-import-protocol \
+        -p acacia-import-support \
+        -p acacia-import-test-support \
+        -p acacia-input \
+        -p acacia-input-core \
+        -p acacia-input-macros \
+        -p acacia-light2d \
+        -p acacia-light3d \
+        -p acacia-lightbake \
+        -p acacia-line \
+        -p acacia-loader \
+        -p acacia-material \
+        -p acacia-mesh \
+        -p acacia-model-import \
+        -p acacia-module-files \
+        -p acacia-navigation-core \
+        -p acacia-navigation2d \
+        -p acacia-navigation3d \
+        -p acacia-net \
+        -p acacia-net-cdylib \
+        -p acacia-net-derive \
+        -p acacia-node \
+        -p acacia-obj \
+        -p acacia-paths \
+        -p acacia-physics2d \
+        -p acacia-physics2d-rapier \
+        -p acacia-physics3d \
+        -p acacia-physics3d-rapier \
+        -p acacia-pkg \
+        -p acacia-post \
+        -p acacia-process-supervisor \
+        -p acacia-profiler \
+        -p acacia-project \
+        -p acacia-reflect \
+        -p acacia-render \
+        -p acacia-render2d \
+        -p acacia-render3d \
+        -p acacia-rhi \
+        -p acacia-rhi-ash \
+        -p acacia-rhi-metal \
+        -p acacia-rhi-wgpu \
+        -p acacia-run \
+        -p acacia-runtime \
+        -p acacia-runtime-cdylib \
+        -p acacia-script-cs \
+        -p acacia-script-manifest \
+        -p acacia-script-rs \
+        -p acacia-script-rs-derive \
+        -p acacia-scripting-build \
+        -p acacia-scripting-core \
+        -p acacia-scripting-ffi \
+        -p acacia-shader \
+        -p acacia-shader-aot \
+        -p acacia-storage \
+        -p acacia-target-device-runner \
+        -p acacia-terrain \
+        -p acacia-terrain-import \
+        -p acacia-test \
+        -p acacia-test-derive \
+        -p acacia-test-host \
+        -p acacia-test-runner \
+        -p acacia-tilemap \
+        -p acacia-tree \
+        -p acacia-tween \
+        -p acacia-ufbx \
+        -p acacia-ui \
+        -p acacia-ui-api \
+        -p acacia-ui-authoring \
+        -p acacia-ui-compiler \
+        -p acacia-ui-controls \
+        -p acacia-ui-core \
+        -p acacia-ui-layout \
+        -p acacia-ui-paint \
+        -p acacia-ui-style \
+        -p acacia-ui-text \
+        -p acacia-validation \
+        -p acacia-vfx \
+        -p acacia-video \
+        -p acacia-video-ffmpeg \
+        -p acacia-video-fixtures \
+        -p acacia-video-videotoolbox \
+        -p acacia-video-vulkan \
+        -p acacia-vulkan-video-capabilities \
+        -p acacia-water \
+        -p acacia-wgsl-minify \
+        -p acacia-window \
+        -p acacia-winit \
+        -p acacia-world-hydrate \
+        -p acacia-xatlas \
+        -p acacia-zone \
+        --all-targets --locked \
+        --features acacia-animation2d/render \
+        --features acacia-audio/asio \
+        --features acacia-audio/dimension-2d \
+        --features acacia-audio/dimension-3d \
+        --features acacia-audio/ffi \
+        --features acacia-audio/jack \
+        --features acacia-audio/pipewire \
+        --features acacia-audio/pulseaudio \
+        --features acacia-boot-linkcheck/bare \
+        {{ if lint_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
+        --features acacia-cloth/ffi \
+        --features acacia-dylib/loader \
+        --features acacia-environment/ffi \
+        --features acacia-import/acacia-animation3d \
+        --features acacia-import/acacia-graph \
+        --features acacia-import/acacia-import-fbx \
+        --features acacia-import/acacia-import-gltf \
+        --features acacia-import/acacia-rendering \
+        --features acacia-import/acacia-rendering2d \
+        --features acacia-import/import-worker \
+        --features acacia-import/import-worker-fixtures \
+        --features acacia-input/action-maps \
+        --features acacia-input/authoring \
+        --features acacia-light2d/shader-authoring \
+        --features acacia-light3d/shader-authoring \
+        --features acacia-line/ffi \
+        --features acacia-line/shader-authoring \
+        --features acacia-loader/authoring \
+        --features acacia-material/shader-authoring \
+        --features acacia-model-import/animation \
+        --features acacia-model-import/mesh \
+        --features acacia-navigation-core/ffi \
+        --features acacia-navigation-core/test-fixtures \
+        --features acacia-navigation2d/ffi \
+        --features acacia-net/insecure-skip-verify \
+        --features acacia-net/native-script-replication \
+        --features acacia-node/authoring \
+        --features acacia-node/dimension-2d \
+        --features acacia-node/script-spawn \
+        --features acacia-node/scripting \
+        --features acacia-node/std \
+        --features acacia-physics2d/ffi \
+        --features acacia-physics3d/ffi \
+        --features acacia-post/post3d \
+        --features acacia-post/shader-authoring \
+        --features acacia-render/shader-authoring \
+        --features acacia-render2d/ffi \
+        --features acacia-render2d/lighting-2d \
+        --features acacia-render2d/render \
+        --features acacia-render2d/shader-authoring \
+        --features acacia-render3d/shader-authoring \
+        --features acacia-script-rs/plugin \
+        --features acacia-script-rs/std \
+        --features acacia-shader/authoring \
+        --features acacia-shader/compute \
+        --features acacia-shader/graph-authoring \
+        --features acacia-terrain/ffi \
+        --features acacia-terrain/physics-3d \
+        --features acacia-terrain/render-3d \
+        --features acacia-terrain/shader-authoring \
+        --features acacia-terrain/source \
+        --features acacia-terrain/terrain2d \
+        --features acacia-tilemap/ffi \
+        --features acacia-tilemap/physics-3d \
+        --features acacia-tilemap/render \
+        --features acacia-tilemap/shader-authoring \
+        --features acacia-tilemap/tilemap3d \
+        --features acacia-tween/dimension-3d \
+        --features acacia-tween/ffi \
+        --features acacia-tween/profiler \
+        --features acacia-ui-paint/shader-authoring \
+        --features acacia-video-fixtures/generator \
+        --features acacia-water/ffi \
+        --features acacia/acacia-audio \
+        --features acacia/acacia-input \
+        --features acacia/acacia-physics2d \
+        --features acacia/acacia-physics3d \
+        --features acacia/acacia-rendering3d \
+        -- -D warnings
+
+[private]
+_lint-editor *args:
+    @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
+        -p acacia-acceptance \
+        -p acacia-audio-editor \
+        -p acacia-editor \
+        -p acacia-editor-build \
+        -p acacia-editor-cdylib \
+        -p acacia-editor-cli \
+        -p acacia-editor-host \
+        -p acacia-editor-mcp \
+        -p acacia-editor-runtime \
+        -p acacia-editor-app \
+        -p acacia-editor-theme \
+        -p acacia-editor-ui \
+        -p acacia-graph-editor \
+        -p acacia-launcher \
+        -p acacia-launcher-app \
+        -p acacia-launcher-ui \
+        -p acacia-package-editor-fixture \
+        -p acacia-play-child \
+        -p acacia-terrain-editor \
+        -p acacia-tilemap-editor \
+        -p acacia-animation-inspection \
+        -p acacia-behavior-inspection \
+        --all-targets --locked \
+        --features acacia-editor-runtime/editor-package-acacia-rendering \
+        --features acacia-editor-runtime/editor-package-acacia-video \
+        --features acacia-editor-runtime/native-play \
+        --features acacia-editor-app/editor-package-acacia-editor \
+        --features acacia-editor-app/editor-package-acacia-rendering2d \
+        --features acacia-editor-app/editor-package-acacia-rendering3d \
+        --features acacia-editor-app/editor-package-acacia-ui \
+        --features acacia-editor/editor-package-acacia-animation3d \
+        --features acacia-editor/editor-package-acacia-navigation3d \
+        --features acacia-editor/editor-package-acacia-rendering3d \
+        --features acacia-editor/editor-package-acacia-timeline \
+        --features acacia-editor/editor-package-acacia-ui \
+        --features acacia-editor/import-worker-fixtures \
+        --features acacia-play-child/play-backend \
+        -- -D warnings
+
+[private]
+_lint-dev *args:
+    @cargo clippy --locked "$@" -p acacia-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table -p acacia-dev-bundle --all-targets --features acacia-bench/cli --features acacia-dev-fixtures/benchmarks -- -D warnings
+
+[private]
+_lint-cli *args:
+    @cargo clippy --locked "$@" -p acacia-cli --all-targets -- -D warnings
+
+[private]
+_lint-unsafe:
+    #!/bin/bash
+    set -euo pipefail
+    status=0
+    forbidding=0
+    while IFS=$'\t' read -r package src root; do
+        if git grep -q -w unsafe -- "$src" || git grep -q -F 'distributed_slice]' -- "$src"; then
+            continue
+        fi
+        if grep -qxF '#![forbid(unsafe_code)]' "$root"; then
+            forbidding=$((forbidding + 1))
+        else
+            echo "$root: $package spells \`unsafe\` nowhere in $src, so this crate root must carry #![forbid(unsafe_code)]" >&2
+            status=1
+        fi
+    done < <(cargo metadata --no-deps --format-version 1 | jq --binary -r '
+        (.workspace_root + "/") as $workspace
+        | .packages[]
+        | .name as $package
+        | (.manifest_path | ltrimstr($workspace) | rtrimstr("Cargo.toml")) as $dir
+        | .targets[]
+        | select(any(.kind[]; . == "lib" or . == "rlib" or . == "dylib" or . == "cdylib"
+            or . == "staticlib" or . == "proc-macro" or . == "bin"))
+        | [$package, $dir + "src", (.src_path | ltrimstr($workspace))]
+        | @tsv')
+    echo "unsafe budget: $forbidding crate roots without \`unsafe\` forbid it"
+    for package in acacia-ecs acacia-script-rs; do
+        src=crates/$package/src
+        if ! grep -qxF '#![forbid(unsafe_code)]' "$src/lib.rs"; then
+            echo "$src/lib.rs: the crate root must carry #![forbid(unsafe_code)]" >&2
+            status=1
+        fi
+        if git grep -n -w unsafe -- "$src/*.rs" \
+            ":(exclude,glob)$src/**/tests/**" \
+            ":(exclude,glob)$src/**/tests.rs" \
+            ":(exclude,glob)$src/**/*_tests.rs" >&2; then
+            echo "$package: the lines above spell \`unsafe\`, which the crate forbids" >&2
+            status=1
+        else
+            echo "unsafe budget: $package forbids unsafe and spells it nowhere"
+        fi
+    done
+    exit "$status"
+
+[private]
+_lint-taffy:
+    #!/bin/bash
+    set -euo pipefail
+    features=$(cargo tree --locked --workspace --all-features --target all -e features -i taffy)
+    if grep -F 'taffy feature "calc"' <<<"$features" >&2; then
+        echo "taffy-calc-off: the lines above enable taffy's calc feature, which LayoutTree's Send and Sync impls rule out" >&2
+        exit 1
+    fi
+    echo "taffy calc: off for every workspace crate, feature and target"

@@ -12,6 +12,7 @@ vendor-ready:
     cmake -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec cmake -P "$sources"
 
 import ".config/just/maintenance.just"
+import ".config/just/lint.just"
 import ".config/just/coverage.just"
 
 # The verifier steps, run by tier through `just check` and `just plan`.

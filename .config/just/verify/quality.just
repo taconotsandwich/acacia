@@ -55,13 +55,13 @@ quality-audio-parity:
 [group("quality"), group("host")]
 [metadata("id=quality.warnings-runtime-clean", "timeout=1800", "host=per-host")]
 quality-warnings-runtime-clean:
-    just warnings-runtime
+    just lint runtime
 
 # editor warnings
 [group("quality"), group("dev-only-host")]
 [metadata("id=quality.warnings-editor", "timeout=1800", "host=dev-only-host")]
 quality-warnings-editor:
-    just warnings-editor
+    just lint editor
 
 # cargo-machete unused-dependency gate
 [group("quality"), group("dev-only-host")]

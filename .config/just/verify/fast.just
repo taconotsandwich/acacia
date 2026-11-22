@@ -2,7 +2,7 @@
 [group("fast"), group("any")]
 [metadata("id=fast.rustfmt", "timeout=240", "host=any")]
 fast-rustfmt:
-    just fmt
+    just lint fmt
 
 # source line cap check
 [group("fast"), group("dev-only-host")]
@@ -14,13 +14,13 @@ fast-line-cap:
 [group("fast"), group("any")]
 [metadata("id=fast.unsafe-budget", "timeout=900", "host=any")]
 fast-unsafe-budget:
-    just unsafe-budget
+    just lint unsafe
 
 # taffy calc feature ban while LayoutTree is Send
 [group("fast"), group("any")]
 [metadata("id=fast.taffy-calc-off", "timeout=300", "host=any")]
 fast-taffy-calc-off:
-    just taffy-calc-off
+    just lint taffy
 
 # source cyclomatic complexity check
 [group("fast"), group("dev-only-host")]
@@ -38,19 +38,19 @@ fast-external-texture:
 [group("fast"), group("host")]
 [metadata("id=fast.game-cli-clippy", "timeout=1200", "host=per-host")]
 fast-game-cli-clippy:
-    just clippy-game
+    just lint cli --quick
 
 # dev tooling baseline clippy
 [group("fast"), group("dev-only-host")]
 [metadata("id=fast.dev-cli-clippy", "timeout=1200", "host=dev-only-host")]
 fast-dev-cli-clippy:
-    just clippy-dev
+    just lint dev --quick
 
 # editor baseline clippy
 [group("fast"), group("dev-only-host")]
 [metadata("id=fast.editor-clippy", "timeout=1200", "host=dev-only-host")]
 fast-editor-clippy:
-    just clippy-editor
+    just lint editor --quick
 
 # capability probe and UI session unit tests
 [group("fast"), group("dev-only-host")]
