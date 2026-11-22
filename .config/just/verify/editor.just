@@ -136,3 +136,10 @@ editor-project-tests-native:
 [env("CARGO_INCREMENTAL", "0")]
 editor-project-tests-audio-native:
     cargo test --locked -p acacia-test-runner --features build --test integration audio_project::native_offline_audio_preserves_signals_clocks_recordings_and_cleanup -- --ignored --exact
+
+# Test the Rust editor scripting API with every feature.
+[private]
+[group("fast")]
+[metadata("id=fast.editor-rs-tests", "timeout=900", "host=dev-only-host", "kind=libtest")]
+fast-editor-rs-tests:
+    cargo test --locked -p acacia-editor-rs --all-features

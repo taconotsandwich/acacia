@@ -101,4 +101,3 @@ bundle *args:
 [group("build")]
 packages *args:
     @cargo run --quiet -p acacia-dev-check --locked -- packages "$@"
-

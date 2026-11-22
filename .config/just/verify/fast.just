@@ -638,10 +638,3 @@ fast-test-framework-clocks:
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 fast-dotnet-testing-tests:
     dotnet test dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj --nologo --artifacts-path target/acacia-dev/managed-testing -p:AcaciaEditor=true -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
-
-# Test the Rust editor scripting API with every feature.
-[private]
-[group("fast")]
-[metadata("id=fast.editor-rs-tests", "timeout=900", "host=dev-only-host", "kind=libtest")]
-fast-editor-rs-tests:
-    cargo test --locked -p acacia-editor-rs --all-features
