@@ -142,13 +142,12 @@ fn miri_builds_without_the_dev_opt_level() {
 fn cargo_miri_runs_the_tests_despite_a_host_runner() {
     let (variable, value) = runner("/rust/sysroot\naarch64-apple-darwin\n").unwrap();
     assert_eq!(variable, "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER");
-    assert_eq!(
-        value,
-        format!(
-            "/rust/sysroot/bin/cargo-miri{} runner",
-            std::env::consts::EXE_SUFFIX
-        )
-    );
+    let executable = Path::new(value.strip_suffix(" runner").unwrap());
+    let name = format!("cargo-miri{}", std::env::consts::EXE_SUFFIX);
+    assert_eq!(executable.file_name(), Some(OsStr::new(&name)));
+    let bin = executable.parent().unwrap();
+    assert_eq!(bin.file_name(), Some(OsStr::new("bin")));
+    assert_eq!(bin.parent(), Some(Path::new("/rust/sysroot")));
 }
 
 #[test]
