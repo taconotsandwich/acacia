@@ -4,6 +4,9 @@
 
 use super::{EmittedEntryPoint, EntryPointStage};
 
+#[path = "vulkan_spirv.rs"]
+mod vulkan_spirv;
+
 const SPIRV_HEADER_WORDS: usize = 5;
 
 pub(crate) fn parse_and_validate(
@@ -269,7 +272,8 @@ pub(crate) fn emit_spirv(
         }
     }
 
-    // Retain the writer's interface changes for reflection baking.
+    // Retain the writer's interface changes before Vulkan type lowering.
+    // Naga's reader expects scalar SampleMask I/O, while Vulkan requires arrays.
     let reflection_module = naga::front::spv::Frontend::new(
         words.iter().copied(),
         &naga::front::spv::Options {
@@ -280,6 +284,9 @@ pub(crate) fn emit_spirv(
     )
     .parse()
     .map_err(|error| format!("SPIR-V reflection parsing failed: {error}"))?;
+    // Vulkan represents one WGSL sample-mask word as array element zero.
+    vulkan_spirv::legalize(&mut words)?;
+
     let mut bytes = Vec::with_capacity(words.len() * 4);
     for word in &words {
         bytes.extend_from_slice(&word.to_le_bytes());

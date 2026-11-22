@@ -169,3 +169,88 @@ fn spirv_extensions(words: &[u32]) -> Vec<String> {
     }
     extensions
 }
+fn parsed_spirv(source: &str) -> rspirv::dr::Module {
+    let (module, info) = parse_and_validate(source).unwrap();
+    let emission = emit_spirv(&module, &info).unwrap();
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&emission.reflection_module)
+    .unwrap();
+    let bytes = emission.bytes;
+    let mut emitted = words(&bytes);
+    let expected = emitted.clone();
+    vulkan_spirv::legalize(&mut emitted).unwrap();
+    assert_eq!(emitted, expected, "legal emission must be stable");
+    rspirv::dr::load_words(emitted).unwrap()
+}
+
+#[test]
+fn spirv_sample_mask_uses_one_word_arrays_for_both_directions() {
+    use rspirv::dr::Operand;
+    use spirv::{BuiltIn, Decoration, Op, StorageClass};
+
+    let module = parsed_spirv(
+        r#"
+struct Output { @location(0) color: vec4<f32>, @builtin(sample_mask) mask: u32 }
+@fragment fn main(@builtin(sample_mask) mask: u32) -> Output {
+    return Output(vec4<f32>(1.0), mask & 0x5u);
+}
+"#,
+    );
+    let definitions: std::collections::BTreeMap<_, _> = module
+        .types_global_values
+        .iter()
+        .filter_map(|item| item.result_id.map(|id| (id, item)))
+        .collect();
+    let masks: Vec<_> = module
+        .annotations
+        .iter()
+        .filter_map(|item| match item.operands.as_slice() {
+            [
+                Operand::IdRef(id),
+                Operand::Decoration(Decoration::BuiltIn),
+                Operand::BuiltIn(BuiltIn::SampleMask),
+            ] => Some(*id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(masks.len(), 2, "input and output masks must remain present");
+    let mut classes = Vec::new();
+    for id in &masks {
+        let variable = definitions[id];
+        let pointer = definitions[&variable.result_type.unwrap()];
+        assert_eq!(pointer.class.opcode, Op::TypePointer);
+        classes.push(pointer.operands[0].unwrap_storage_class());
+        let array_id = pointer.operands[1].unwrap_id_ref();
+        let array = definitions[&array_id];
+        assert_eq!(array.class.opcode, Op::TypeArray);
+        let scalar = definitions[&array.operands[0].unwrap_id_ref()];
+        assert_eq!(scalar.class.opcode, Op::TypeInt);
+        assert_eq!(scalar.operands[0], Operand::LiteralBit32(32));
+        let length = definitions[&array.operands[1].unwrap_id_ref()];
+        assert_eq!(length.operands, [Operand::LiteralBit32(1)]);
+        if let Some(initializer) = variable.operands.get(1) {
+            assert_eq!(
+                definitions[&initializer.unwrap_id_ref()].result_type,
+                Some(array_id),
+            );
+        }
+    }
+    assert!(classes.contains(&StorageClass::Input));
+    assert!(classes.contains(&StorageClass::Output));
+    for function in &module.functions {
+        for block in &function.blocks {
+            for item in &block.instructions {
+                if matches!(item.class.opcode, Op::Load | Op::Store) {
+                    assert!(
+                        !masks.contains(&item.operands[0].unwrap_id_ref()),
+                        "mask reads and writes must access array element zero",
+                    );
+                }
+            }
+        }
+    }
+}
+
