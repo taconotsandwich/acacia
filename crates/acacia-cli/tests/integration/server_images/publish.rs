@@ -12,6 +12,7 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
     let passing = json!({
         "revision": "1".repeat(40), "platform": "linux/amd64", "complete": true, "images": [image],
     });
+    let bash = which::which("bash").expect("Bash must be available on PATH");
     for failure in 0..3 {
         let mut receipt = passing.clone();
         match failure {
@@ -24,7 +25,7 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
         }
         fs::write(&input, serde_json::to_vec(&receipt).unwrap()).unwrap();
         fs::write(&output, "previous verified receipt").unwrap();
-        let result = Command::new("bash")
+        let result = Command::new(&bash)
             .arg(workspace.join("containers/server/publish-images"))
             .args([
                 input.as_os_str(),
@@ -35,7 +36,8 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
             .output()
             .unwrap();
         assert!(!result.status.success());
-        assert!(String::from_utf8_lossy(&result.stderr).contains("complete, passing linux/amd64"));
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(stderr.contains("complete, passing linux/amd64"), "{stderr}");
         assert_eq!(
             fs::read_to_string(&output).unwrap(),
             "previous verified receipt"

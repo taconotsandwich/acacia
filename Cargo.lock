@@ -816,6 +816,7 @@ dependencies = [
  "toml_edit",
  "wait-timeout",
  "wayland-client",
+ "which",
 ]
 
 [[package]]
