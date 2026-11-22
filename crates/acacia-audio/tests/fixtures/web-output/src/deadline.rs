@@ -4,10 +4,21 @@ use wasm_bindgen::prelude::*;
 
 pub static DELAYS: AtomicUsize = AtomicUsize::new(0);
 pub static DROPS: AtomicUsize = AtomicUsize::new(0);
+pub static PROBES: AtomicUsize = AtomicUsize::new(0);
 
 // DSP runs in the producer. Delaying it must starve worklet consumption,
 // without putting conversion or fault injection in the device callback.
-pub struct DeadlineProbe(pub bool);
+pub struct DeadlineProbe {
+    pending_delay: Option<bool>,
+}
+
+impl DeadlineProbe {
+    pub fn new(delayed: bool) -> Self {
+        Self {
+            pending_delay: Some(delayed),
+        }
+    }
+}
 
 // The producer buffers two blocks, about 21 ms at the default 48 kHz and 512
 // frames. The stall outlasts them many times over, so the worklet still
@@ -34,16 +45,21 @@ impl DspEffect for DeadlineProbe {
         _: u32,
         _sidechain: Option<acacia_audio::DspSidechain<'_>>,
     ) {
-        if std::mem::take(&mut self.0) {
-            let start = acceptance_now();
-            while acceptance_now() - start < STALL_MS {
-                std::hint::spin_loop();
+        if let Some(delayed) = self.pending_delay.take() {
+            if delayed {
+                let start = acceptance_now();
+                while acceptance_now() - start < STALL_MS {
+                    std::hint::spin_loop();
+                }
+                DELAYS.fetch_add(1, Ordering::Relaxed);
             }
-            DELAYS.fetch_add(1, Ordering::Relaxed);
+            PROBES.fetch_add(1, Ordering::Relaxed);
         }
     }
     fn reset(&mut self) {
-        self.0 = false;
+        if let Some(delayed) = self.pending_delay.as_mut() {
+            *delayed = false;
+        }
     }
     fn tail_samples(&self) -> usize {
         0

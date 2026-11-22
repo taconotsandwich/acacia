@@ -233,6 +233,8 @@ fn accept(chrome: &Path, url: &str, host: Host, evidence: &Path, timed: bool) ->
 
         (Some(advance), Some(missing_frames))
     } else {
+        browser.evaluate("globalThis.audioAcceptance.observeProducerDrop()");
+        browser.wait_for(&format!("{READ}.producerProbes === 1"), WAIT);
         (None, None)
     };
 

@@ -31,7 +31,7 @@ fn error(error: impl std::fmt::Display) -> JsValue {
 pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
     super::APP.with_borrow_mut(|slot| {
         let app = slot.as_mut().ok_or_else(|| error("no play session"))?;
-        let mut state = app.world.resource_mut::<AudioState>();
+        let state = app.world.resource_mut::<AudioState>();
         if let Some(voice) = VOICE.take() {
             state.stop(voice, Fade::NONE).map_err(error)?;
         }
@@ -87,7 +87,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
 pub fn change_processing() -> Result<(), JsValue> {
     super::APP.with_borrow_mut(|slot| {
         let app = slot.as_mut().ok_or_else(|| error("no play session"))?;
-        let mut state = app.world.resource_mut::<AudioState>();
+        let state = app.world.resource_mut::<AudioState>();
         if let Some(handle) = EFFECT.get() {
             state.set_effect_param(handle, 0, -12.0).map_err(error)
         } else {

@@ -28,6 +28,7 @@ pub fn boot() -> Result<(), JsValue> {
         }
         deadline::DELAYS.store(0, std::sync::atomic::Ordering::Relaxed);
         deadline::DROPS.store(0, std::sync::atomic::Ordering::Relaxed);
+        deadline::PROBES.store(0, std::sync::atomic::Ordering::Relaxed);
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin).add_plugin(AudioPlugin);
         let data: Arc<[f32]> = (0..44_100)
@@ -72,10 +73,11 @@ pub fn status() -> String {
         let diagnostics = state.diagnostics();
         let meter = app.world.resource::<AudioMixer>().bus_meter(BusId(0)).expect("master meter");
         format!(
-            "{{\"alive\":true,\"resumed\":{},\"samples\":{},\"rate\":{},\"peak\":{},\"callbackDeadlineMisses\":{},\"outputStarvations\":{},\"outputUnderrunFrames\":{},\"starvations\":{},\"producerDelays\":{},\"position\":{}}}",
+            r#"{{"alive":true,"resumed":{},"samples":{},"rate":{},"peak":{},"callbackDeadlineMisses":{},"outputStarvations":{},"outputUnderrunFrames":{},"starvations":{},"producerDelays":{},"producerProbes":{},"position":{}}}"#,
             state.web_autoplay_resumed(), clock.current_samples(), clock.sample_rate(),
             meter.peak_level(), diagnostics.callback_deadline_misses, diagnostics.output_starvations, diagnostics.output_underrun_frames, diagnostics.stream_starvations,
             deadline::DELAYS.load(std::sync::atomic::Ordering::Relaxed),
+            deadline::PROBES.load(std::sync::atomic::Ordering::Relaxed),
             processing::position(&state),
         )
     })
@@ -90,13 +92,22 @@ pub fn end_session() {
 
 #[wasm_bindgen]
 pub fn delay_producer() -> Result<(), JsValue> {
+    producer_probe(true)
+}
+
+#[wasm_bindgen]
+pub fn observe_producer_drop() -> Result<(), JsValue> {
+    producer_probe(false)
+}
+
+fn producer_probe(delayed: bool) -> Result<(), JsValue> {
     APP.with_borrow(|slot| {
         let app = slot
             .as_ref()
             .ok_or_else(|| JsValue::from_str("no play session"))?;
         let state = app.world.resource::<AudioState>();
         let effect = acacia_audio::dsp::chain::PreparedEffect::new(
-            Box::new(deadline::DeadlineProbe(true)),
+            Box::new(deadline::DeadlineProbe::new(delayed)),
             &state.memory(),
         )
         .map_err(|error| JsValue::from_str(&error.to_string()))?;
