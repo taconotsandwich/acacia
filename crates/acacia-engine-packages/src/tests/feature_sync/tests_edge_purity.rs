@@ -1,5 +1,5 @@
 use super::contracts::{
-    edge_feature_purity_mismatches, first_party_edges, is_tooling_feature, GraphEdge, GraphNode,
+    GraphEdge, GraphNode, edge_feature_purity_mismatches, first_party_edges, is_tooling_feature,
 };
 
 fn leaf(name: &str) -> GraphNode {
@@ -128,12 +128,17 @@ fn edge_purity_checks_optional_in_closure_edges() {
         CargoDependencyInfo {
             optional: true,
             default_features: false,
-            path: Some(Path::new("crates/acacia-vfx/../acacia-node/Cargo.toml").to_path_buf()),
+            path: Some(workspace_root().join("crates/acacia-vfx/../acacia-node/Cargo.toml")),
             features: vec!["authoring".to_string()],
         },
     )]);
-    let edges = first_party_edges(&dependencies);
-    assert_eq!(edges.len(), 1, "an optional path dependency must still yield an edge");
+    let crates = workspace_root().join("crates").canonicalize().unwrap();
+    let edges = first_party_edges(&crates, &dependencies).unwrap();
+    assert_eq!(
+        edges.len(),
+        1,
+        "an optional path dependency must still yield an edge"
+    );
     assert_eq!(edges[0].target, "acacia-node");
     assert!(edges[0].optional);
     assert_eq!(edges[0].features, vec!["authoring".to_string()]);
@@ -153,6 +158,47 @@ fn edge_purity_checks_optional_in_closure_edges() {
     assert_eq!(mismatches.len(), 1, "{mismatches:?}");
     assert!(mismatches[0].contains("acacia-vfx"), "{mismatches:?}");
     assert!(mismatches[0].contains("acacia-node"), "{mismatches:?}");
+    assert!(mismatches[0].contains("authoring"), "{mismatches:?}");
+}
+
+#[test]
+fn edge_purity_excludes_vendored_paths_but_checks_renamed_workspace_edges() {
+    let root = std::env::temp_dir().join(format!("acacia-edge-purity-{}", std::process::id()));
+    for directory in [
+        "crates/acacia",
+        "crates/acacia-runtime",
+        "crates/acacia-node",
+        "vendor/acacia-node",
+    ] {
+        std::fs::create_dir_all(root.join(directory)).unwrap();
+    }
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\nresolver = \"3\"\n").unwrap();
+    std::fs::write(
+        root.join("crates/acacia/Cargo.toml"),
+        "[package]\nname = \"acacia\"\n\
+         [dependencies]\n\
+         codec = { path = \"../../vendor/acacia-node\", features = [\"editor\"] }\n\
+         node-alias = { path = \"../acacia-node\", optional = true, features = [\"authoring\"] }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("crates/acacia-runtime/Cargo.toml"),
+        "[package]\nname = \"acacia-runtime\"\n",
+    )
+    .unwrap();
+    for directory in ["crates/acacia-node", "vendor/acacia-node"] {
+        std::fs::write(
+            root.join(directory).join("Cargo.toml"),
+            "[package]\nname = \"acacia-node\"\n",
+        )
+        .unwrap();
+    }
+
+    let report = edge_feature_purity_contract_report(&root);
+    std::fs::remove_dir_all(root).unwrap();
+    let mismatches = report.unwrap().mismatches;
+    assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+    assert!(mismatches[0].contains("node-alias"), "{mismatches:?}");
     assert!(mismatches[0].contains("authoring"), "{mismatches:?}");
 }
 

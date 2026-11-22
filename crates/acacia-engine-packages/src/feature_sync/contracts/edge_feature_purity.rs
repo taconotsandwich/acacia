@@ -32,7 +32,7 @@ pub(crate) fn is_tooling_feature(feature: &str) -> bool {
 }
 
 /// A workspace crate as the edge-feature-purity walk sees it: its display name
-/// and its first-party (path) dependency edges.
+/// and its first-party dependency edges under `crates/`.
 pub(crate) struct GraphNode {
     pub(crate) name: String,
     pub(crate) edges: Vec<GraphEdge>,
@@ -53,32 +53,42 @@ pub(crate) struct GraphEdge {
 }
 
 /// Projects a manifest's read dependency table into the graph's first-party
-/// edges: every path dependency becomes an edge, non-path (third-party)
-/// dependencies are dropped. Optional edges are kept — unlike the ownership
-/// contract, which exempts them, this payload check does not: an optional edge
+/// edges: path dependencies under `crates/` become edges; registry and vendored
+/// third-party dependencies are dropped. Optional edges are kept — unlike the
+/// ownership contract, this payload check does not exempt them: an optional edge
 /// can still be switched on by a package selection and would then unify its
 /// features into the game.
 pub(crate) fn first_party_edges(
+    crates: &Path,
     dependencies: &BTreeMap<String, CargoDependencyInfo>,
-) -> Vec<GraphEdge> {
-    dependencies
-        .iter()
-        .filter_map(|(name, info)| {
-            let target = info
-                .path
-                .as_deref()
-                .and_then(Path::parent)
-                .and_then(Path::file_name)?
-                .to_string_lossy()
-                .into_owned();
-            Some(GraphEdge {
-                target,
-                name: name.clone(),
-                optional: info.optional,
-                features: info.features.clone(),
-            })
-        })
-        .collect()
+) -> Result<Vec<GraphEdge>, String> {
+    let mut edges = Vec::new();
+    for (name, info) in dependencies {
+        let Some(path) = &info.path else {
+            continue;
+        };
+        let manifest = path
+            .canonicalize()
+            .map_err(|err| format!("resolve {}: {err}", path.display()))?;
+        let Some(directory) = manifest.parent() else {
+            continue;
+        };
+        if directory.parent() != Some(crates) {
+            continue;
+        }
+        let target = directory
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        edges.push(GraphEdge {
+            target,
+            name: name.clone(),
+            optional: info.optional,
+            features: info.features.clone(),
+        });
+    }
+    Ok(edges)
 }
 
 /// Every direct first-party dependency of a game-linkable root represents a
@@ -203,7 +213,10 @@ fn verify_build_dependency_isolation(
 /// reachable crates are read, so tooling crates outside the game graph never
 /// enter the model.
 fn read_game_linkable_graph(root: &Path) -> Result<BTreeMap<String, GraphNode>, String> {
-    let crates = root.join("crates");
+    let crates = root
+        .join("crates")
+        .canonicalize()
+        .map_err(|err| format!("resolve {}/crates: {err}", root.display()))?;
     let mut graph = BTreeMap::<String, GraphNode>::new();
     let mut stack = GAME_LINKABLE_ROOTS
         .iter()
@@ -225,7 +238,7 @@ fn read_game_linkable_graph(root: &Path) -> Result<BTreeMap<String, GraphNode>, 
             .unwrap_or(crate_id.as_str())
             .to_string();
         let dependencies = read_cargo_dependencies(&manifest_path, &manifest)?;
-        let edges = first_party_edges(&dependencies);
+        let edges = first_party_edges(&crates, &dependencies)?;
         for edge in &edges {
             if should_traverse_edge(&crate_id, GAME_LINKABLE_ROOTS, edge) {
                 stack.push(edge.target.clone());
