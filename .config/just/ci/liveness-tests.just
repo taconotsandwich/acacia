@@ -46,8 +46,7 @@ _test-worker-liveness root directory:
         check test "${#results[@]}" -eq 1
         attempt=$(jq -r .attempt "${results[0]}")
         lease=$ACACIA_BENCH_HOME/jobs/$attempt.lock
-        check jq -e --arg attempt "$attempt" '.attempt == $attempt and .operation == "CI worker lifecycle"' "$lease"
-        check flock -n "$lease" true
+        check test ! -e "$lease"
         if [[ $case == failed ]]; then
             check jq -e '.outcome == "failed" and .metrics[0].exit_code == 7 and .metrics[0].command_outcome == "failed"' "${results[0]}"
         else

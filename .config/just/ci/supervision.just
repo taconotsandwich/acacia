@@ -9,6 +9,13 @@ _worker:
     export ACACIA_ATTEMPT=${ACACIA_ATTEMPT:-$(cat /proc/sys/kernel/random/uuid)}
     inputs=${ACACIA_INPUT:-/input}; outputs=${ACACIA_RESULTS:-/results}; workspace=${ACACIA_WORKSPACE:-/workspace}
     name_check "$ACACIA_ATTEMPT"
+    benchmark_job_lease=
+    release_benchmark_job_lease() {
+        if [[ -n $benchmark_job_lease && $benchmark_job_lease -ef /proc/self/fd/9 ]]; then
+            rm -f -- "$benchmark_job_lease"
+        fi
+    }
+    trap release_benchmark_job_lease EXIT
     if [[ -n ${ACACIA_BENCH_HOME:-} ]]; then
         mkdir -p "$ACACIA_BENCH_HOME/jobs"
         export ACACIA_BENCH_JOB_LEASE=$ACACIA_BENCH_HOME/jobs/$ACACIA_ATTEMPT.lock
@@ -18,6 +25,7 @@ _worker:
             cat "$ACACIA_BENCH_JOB_LEASE" >&2
             die "attempt $ACACIA_ATTEMPT already has a worker"
         fi
+        benchmark_job_lease=$ACACIA_BENCH_JOB_LEASE
         : >"$ACACIA_BENCH_JOB_LEASE"
         jq -nc --arg attempt "$ACACIA_ATTEMPT" --argjson pid "$$" '{attempt:$attempt,pid:$pid,operation:"CI worker lifecycle"}' >&9
     fi
@@ -34,7 +42,7 @@ _worker:
             kill -KILL -- "-$group" 2>/dev/null || true
         done
     }
-    trap cleanup EXIT
+    trap 'cleanup; release_benchmark_job_lease' EXIT
     trap 'interrupted=true; [[ -z $supervisor ]] || kill -TERM -- "-$supervisor" 2>/dev/null || true' TERM INT
     setsid timeout --kill-after=2 "$deadline" bash "$CI_RECIPES/worker-runtime" _worker-attempt 9>&- &
     supervisor=$!
