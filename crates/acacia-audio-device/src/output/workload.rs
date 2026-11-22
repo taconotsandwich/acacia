@@ -3,7 +3,7 @@ use std::{sync::Arc, time::Duration};
 use crate::{
     AudioCommand, AudioConfig, AudioDiagnosticsSnapshot, AudioOutputFormat, VoiceSource,
     VoiceStart,
-    state::{AudioRuntimeControl, RuntimeAudioCommand},
+    state::{AudioCommandSender, AudioRuntimeControl},
 };
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
@@ -73,23 +73,23 @@ fn check_device_cycles(
         let weak = Arc::downgrade(&samples);
         let monitor = crate::VoiceMonitor::default();
         let submitted = resources.clock.current_samples();
-        resources
-            .commands
-            .try_send(RuntimeAudioCommand {
-                generation,
-                command: AudioCommand::PlayVoice {
-                    voice_id: VoiceId(1),
-                    source: VoiceSource::Buffer,
-                    clip_data: samples,
-                    clip_sample_rate: 48_000,
-                    clip_channels: 1,
-                    start: VoiceStart {
-                        monitor: Some(monitor.clone()),
-                        ..Default::default()
-                    },
+        acacia_audio_mixer::state::command_sink::send_uncaptured(
+            &AudioCommandSender::Runtime(resources.commands.clone()),
+            None,
+            generation,
+            AudioCommand::PlayVoice {
+                voice_id: VoiceId(1),
+                source: VoiceSource::Buffer,
+                clip_data: samples,
+                clip_sample_rate: 48_000,
+                clip_channels: 1,
+                start: VoiceStart {
+                    monitor: Some(monitor.clone()),
+                    ..Default::default()
                 },
-            })
-            .unwrap();
+            },
+        )
+        .unwrap();
         std::thread::sleep(Duration::from_millis(150));
         assert!(resources.clock.current_samples() > 0);
         assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
