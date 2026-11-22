@@ -76,6 +76,21 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
     assert_eq!(outcomes["caught"], 1);
     assert_eq!(outcomes["total_mutants"], 1);
 
+    // An aborted mutation command must discard its changed source as well.
+    let aborted;
+    {
+        let mut command = cargo_subcommand_command("mutants");
+        let _snapshot = configure_mutants(&mut command, root).unwrap();
+        aborted = command.get_current_dir().unwrap().to_path_buf();
+        fs::write(
+            aborted.join("src/lib.rs"),
+            "pub fn answer() -> bool { false }",
+        )
+        .unwrap();
+    }
+    assert!(!aborted.exists());
+    assert_eq!(fs::read_to_string(root.join("src/lib.rs")).unwrap(), source);
+
     // An ordinary check of the next copy must use original code even though
     // its restored source mtimes precede the last mutant's compilation.
     let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output).unwrap();

@@ -172,7 +172,8 @@ fn configure_mutants(
     command: &mut Command,
     root: &Path,
 ) -> Result<crate::cargo_hack::SourceSnapshot, String> {
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?;
+    let snapshot =
+        crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output)?.discard_on_drop();
     snapshot.configure(command);
     // Mutants leave binaries built from modified source behind. They must not
     // enter the feature cache, whose next snapshot restores original mtimes.

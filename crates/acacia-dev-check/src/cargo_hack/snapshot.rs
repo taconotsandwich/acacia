@@ -26,6 +26,7 @@ pub(crate) struct SourceSnapshot {
     target: PathBuf,
     lockfile: Lockfile,
     identity: Option<String>,
+    discard_on_drop: bool,
     // Held through preparation and the whole feature row.
     _lock: FileLock,
 }
@@ -58,6 +59,7 @@ impl SourceSnapshot {
             target: target_path(&caller, lane),
             lockfile,
             identity: None,
+            discard_on_drop: false,
             _lock: lock,
         };
         let paths = acacia_dev_support::git_source_files::enumerate(
@@ -196,11 +198,27 @@ impl SourceSnapshot {
         command.arg("--target-dir").arg(&self.target);
     }
 
+    pub(crate) fn discard_on_drop(mut self) -> Self {
+        self.discard_on_drop = true;
+        self
+    }
+
     pub(crate) fn finish(self, succeeded: bool) -> Result<(), String> {
         if succeeded {
             Lockfile::read(&self.source)?.require_subset_of(&self.lockfile)?;
         }
         Ok(())
+    }
+}
+
+impl Drop for SourceSnapshot {
+    fn drop(&mut self) {
+        // Remove destructive users' copies while the lane lock is still held.
+        if self.discard_on_drop
+            && let Err(error) = remove(&self.source)
+        {
+            eprintln!("remove disposable source snapshot: {error}");
+        }
     }
 }
 
