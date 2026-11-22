@@ -214,13 +214,28 @@ fn cameras_without_fog_do_not_build_volumetric_passes() {
         let mut graph = scene_graph(ALL_INPUTS);
         let before = graph.pass_count();
         VolumetricFeature::new().build(&mut graph, &world);
-        // Scatter, integrate and apply.
+        // Scatter, integrate, transmittance and luminance composition.
         let fog_passes = if mask.contains(EnvironmentEffects::FOG) {
-            3
+            4
         } else {
             0
         };
         assert_eq!(graph.pass_count(), before + fog_passes);
+        finish(&mut graph);
+        let compiled = graph.compile().expect("fog camera graph compiles");
+        let names = compiled_pass_names(&graph, &compiled);
+        for pass in [
+            "volumetric_scatter",
+            "volumetric_integrate",
+            "atmosphere_apply_transmittance",
+            "atmosphere_apply",
+        ] {
+            assert_eq!(
+                names.contains(&pass),
+                mask.contains(EnvironmentEffects::FOG),
+                "{pass} with {mask:?}: {names:?}"
+            );
+        }
     }
 }
 
