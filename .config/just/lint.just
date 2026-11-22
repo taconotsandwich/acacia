@@ -3,6 +3,7 @@
 lint *args:
     #!/bin/sh
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} lint "$0" "$@"; done
     scope=all
     quick=false
     case "${1-}" in runtime|editor|dev|cli|fmt|unsafe|taffy) scope=$1; shift ;; esac

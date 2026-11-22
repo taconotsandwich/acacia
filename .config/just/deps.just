@@ -3,6 +3,7 @@
 deps *args:
     #!/bin/sh
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} deps "$0" "$@"; done
     scope=${1-all}
     if [ "$#" -gt 0 ]; then shift; fi
     base=HEAD

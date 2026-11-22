@@ -3,6 +3,7 @@
 docs *args: (local-ready "dotnet")
     #!/bin/sh
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} docs "$0" "$@"; done
     . {{ quote(justfile_directory() / ".config/just/local-env") }}
     acacia_local_env {{ quote(justfile_directory()) }}
     action=${1-build}

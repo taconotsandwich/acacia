@@ -7,6 +7,7 @@ coverage-ignore := '^' + replace_regex(justfile_directory(), '[\\.+*?()|\[\]{}^$
 coverage *args: (local-ready "dotnet" "chrome-for-testing" "node" "jq")
     #!/bin/sh
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} coverage "$0" "$@"; done
     . {{ quote(justfile_directory() / ".config/just/local-env") }}
     acacia_local_env {{ quote(justfile_directory()) }}
     action=all
