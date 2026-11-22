@@ -87,6 +87,7 @@ const HOSTS: &[&str] = &[
     "linux-x86_64",
     "windows",
     "android",
+    "android-ndk",
     "ios",
 ];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
@@ -282,6 +283,7 @@ fn host_tier(host: &str) -> &str {
         "per-host" => "host",
         host if host.starts_with("linux") => "linux",
         host if host.starts_with("macos") => "macos",
+        host if host.starts_with("android") => "android",
         host => host,
     }
 }

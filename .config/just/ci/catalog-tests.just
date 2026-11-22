@@ -6,7 +6,7 @@ _test-catalog:
       def recipes: .recipes[]?, (.modules[]? | recipes);
       def list($key): .metadata[$key] // "" | split(",") - [""];
       def host_tier: if . == "per-host" then "host" elif startswith("linux") then "linux"
-        elif startswith("macos") then "macos" else . end;
+        elif startswith("macos") then "macos" elif startswith("android") then "android" else . end;
       def in_tier($tier): .groups | index($tier);
       [recipes | {groups:[.attributes[]? | objects | .group? // empty],
         metadata:([.attributes[]? | objects | .metadata[]? | split("=") | {(.[0]):.[1]}] | add // {})} | if .metadata.id then .groups = ((.groups + [.metadata.host | host_tier]) | unique) else . end] as $steps |
@@ -14,7 +14,7 @@ _test-catalog:
       all($steps[] | select(.metadata.id and in_tier("any")); list("host") == ["any"] and .metadata.optional != "true") and
       all($steps[] | select(list("host") == ["any"]); in_tier("any")) and
       all($steps[] | select(.metadata.id and in_tier("dev-only-host")); list("host") == ["dev-only-host"]) and
-      all($steps[] | select(list("host") | index("dev-only-host")); in_tier("dev-only-host") or in_tier("android")) and
+      all($steps[] | select(list("host") | index("dev-only-host")); in_tier("dev-only-host")) and
       all($steps[] | select(.metadata.id and in_tier("web")); list("host") == ["web"]) and
       all($steps[] | select(list("host") | index("web")); in_tier("web")) and
       all($steps[] | select(.metadata.id and in_tier("no-std")); list("host") == ["no-std"]) and
@@ -22,7 +22,7 @@ _test-catalog:
       all($steps[] | select(list("probe") | index("qemu")); in_tier("no-std")) and
       all($steps[] | select(.metadata.id and in_tier("net")); list("host") == ["net"]) and
       all($steps[] | select(list("host") | index("net")); in_tier("net")) and
-      all($steps[] | select(in_tier("android")); list("host") - ["android","dev-only-host"] == []) and
+      all($steps[] | select(in_tier("android")); list("host") - ["android","android-ndk"] == []) and
       all($steps[] | select(.metadata.id and in_tier("windows")); list("host") == ["windows"]) and
       all($steps[] | select(.metadata.id and in_tier("ios")); list("host") == ["ios"]) and
       all($steps[] | select(.metadata.id and in_tier("macos")); list("host") - ["macos","macos-aarch64"] == []) and

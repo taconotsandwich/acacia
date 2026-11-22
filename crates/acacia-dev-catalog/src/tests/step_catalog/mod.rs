@@ -539,6 +539,7 @@ fn host_metadata_supplies_the_host_tier_without_group_repetition() {
         ("linux-x86_64", "linux"),
         ("macos-aarch64", "macos"),
         ("dev-only-host", "dev-only-host"),
+        ("android-ndk", "android"),
     ] {
         let steps = load_recipes(json!({"step": recipe(
             json!([{"group":"quality"}, {"metadata":["id=fixture.step", format!("host={host}")]}]),

@@ -378,8 +378,8 @@ isolation-loader-no-default-lint:
     cargo clippy --no-deps -p acacia-loader --no-default-features --all-targets --locked -- -D warnings
 
 # runtime Android target lint
-[private, group("feature-isolation"), group("android")]
-[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=dev-only-host")]
+[private, group("feature-isolation")]
+[metadata("id=isolation.runtime-android-lint", "timeout=600", "host=android-ndk")]
 isolation-runtime-android-lint:
     .config/just/android-ndk cargo clippy -p acacia-runtime --target aarch64-linux-android --features internal-window --locked -- -D warnings -A clippy::missing_const_for_thread_local
 

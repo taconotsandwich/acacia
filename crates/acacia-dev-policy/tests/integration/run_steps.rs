@@ -1,5 +1,6 @@
 mod adapter;
 mod admission;
+mod android_ndk;
 mod catalog;
 mod environment;
 mod groups;

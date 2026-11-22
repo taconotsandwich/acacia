@@ -30,7 +30,8 @@
 # (linux-x86_64, for steps that drive a container engine), ui
 # (linux-x86_64, for packaged-bundle desktop tests), macos,
 # macos-aarch64, linux, linux-aarch64, linux-x86_64, windows, android
-# (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is set) or ios (macOS). Its
+# (ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID is set), android-ndk (a dev host
+# with the pinned NDK tools installed) or ios (macOS). Its
 # [group("<tier>")] attributes add tiers to the host tier derived from host=;
 # its doc comment is its name.
 # More metadata keys:
@@ -69,7 +70,7 @@ set -uo pipefail
 
 IFS= read -r -d '' jq_defs <<'JQ' || true
 def gates: ["any", "per-host", "dev-only-host", "web", "no-std", "net", "ui", "macos", "macos-aarch64", "linux",
-  "linux-aarch64", "linux-x86_64", "windows", "android", "ios"];
+  "linux-aarch64", "linux-x86_64", "windows", "android", "android-ndk", "ios"];
 def kinds: ["libtest", "nextest", "dotnet"];
 def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo-machete", "cargo-mutants",
   "cargo-nextest", "kani", "miri", "node", "chrome-for-testing",
@@ -89,7 +90,7 @@ def recipe_at($namepath):
 def all_recipes: .recipes[]?, (.modules[]? | all_recipes);
 def metadata: [.attributes[]? | objects | .metadata[]?];
 def host_tier: if . == "per-host" then "host" elif startswith("linux") then "linux"
-  elif startswith("macos") then "macos" else . end;
+  elif startswith("macos") then "macos" elif startswith("android") then "android" else . end;
 def groups: [.attributes[]? | objects | .group // empty] | unique;
 def marked($key): metadata | any(startswith("\($key)="));
 # Dependencies name recipes of their own module.
@@ -394,6 +395,7 @@ gate_holds() {
     net|ui) gate_holds linux-x86_64 ;;
     windows) case "$host_os" in MINGW* | MSYS* | CYGWIN*) ;; *) return 1 ;; esac ;;
     android) [ -n "${ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID-}" ] ;;
+    android-ndk) gate_holds dev-only-host && "${BASH_SOURCE%/*}/android-ndk" true >/dev/null 2>&1 ;;
     *) return 1 ;;
     esac
 }
