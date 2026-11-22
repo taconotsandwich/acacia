@@ -7,6 +7,8 @@ _test-controller:
     export ACACIA_CI_STATE=$temporary/state CI_CONTROL_FIXTURE=$temporary/runtime ACACIA_CI_HOST_TIMEOUT=2
     CI_STATE=$ACACIA_CI_STATE
     cleanup() {
+        exec 7>&-
+        [[ ! -d $CI_CONTROL_FIXTURE/queued ]] || touch "$CI_CONTROL_FIXTURE/queued/release"
         touch "$CI_STATE/.coordinator-stop"
         flock -w 15 "$CI_STATE/.coordinator.lock" true || true
         for path in "$CI_CONTROL_FIXTURE"/*/pid; do kill -KILL "$(cat "$path")" 2>/dev/null || true; done
@@ -62,11 +64,25 @@ _test-controller:
     }
     fixture a-stalled logs
     fixture b-normal normal
+    # Keep one collector blocked until the independent run finishes. A
+    # serialized coordinator cannot pass by outlasting the log timeout.
+    exec 7>"$CI_STATE/runs/a-stalled/.collect.lock"
+    flock 7
     ci _start
-    until=$((SECONDS+10))
-    until [[ -f $CI_STATE/runs/b-normal/cleaned.json ]]; do ((SECONDS < until)) || die 'unrelated run was blocked by log retrieval'; sleep 0.05; done
+    until [[ -f $CI_STATE/coordinator.json ]]; do sleep 0.05; done
+    coordinator=$(jq -r .pid "$CI_STATE/coordinator.json")
+    until [[ -f $CI_STATE/runs/b-normal/cleaned.json ]]; do
+        kill -0 "$coordinator" 2>/dev/null || die 'coordinator exited before cleaning the independent run'
+        sleep 0.05
+    done
+    check test ! -f "$CI_STATE/runs/a-stalled/cleaned.json"
+    flock -u 7
+    exec 7>&-
+    until [[ -f $CI_STATE/runs/a-stalled/cleaned.json ]]; do
+        kill -0 "$coordinator" 2>/dev/null || die 'coordinator exited before the log timeout settled'
+        sleep 0.05
+    done
     check test -f "$CI_CONTROL_FIXTURE/a-stalled/entered"
-    until [[ -f $CI_STATE/runs/a-stalled/cleaned.json ]]; do ((SECONDS < until)) || die 'log timeout did not settle'; sleep 0.05; done
     check jq -e '.complete == false and .exit_code != 0' "$CI_STATE/runs/a-stalled/results/controller/container.log.operation.json"
     touch "$CI_STATE/.coordinator-stop"
     flock -w 10 "$CI_STATE/.coordinator.lock" true
@@ -85,18 +101,24 @@ _test-controller:
     fixture queued lock
     rm "$CI_STATE/runs/queued/submitted.json"
     rm -rf "$CI_STATE/runs/queued/results/attempt"
-    ci _launch queued &
+    # Keep this observation gated until shutdown has released admission.
+    ACACIA_HOST_SUPERVISED=1 ci _launch queued &
     launcher=$!
-    until=$((SECONDS+5))
-    until [[ -f $CI_CONTROL_FIXTURE/queued/entered ]]; do ((SECONDS < until)) || die 'launch never reached observation'; sleep 0.02; done
+    until [[ -f $CI_CONTROL_FIXTURE/queued/entered ]]; do
+        kill -0 "$launcher" 2>/dev/null || die 'launch exited before reaching observation'
+        sleep 0.02
+    done
     ci cancel queued >/dev/null
     ci down >"$temporary/down.out" 2>"$temporary/down.err" &
     shutdown=$!
-    until [[ -f $CI_STATE/draining.json ]]; do ((SECONDS < until)) || die 'shutdown did not publish draining'; sleep 0.02; done
+    until [[ -f $CI_STATE/draining.json ]]; do
+        kill -0 "$shutdown" 2>/dev/null || die 'shutdown exited before publishing draining'
+        sleep 0.02
+    done
     # Shutdown drops admission just after it publishes draining. The launch
     # stays stalled until released below, so a shutdown that held admission
     # while it waits on the launch would hold it past any wait here.
-    check flock -w 10 "$CI_STATE/.admission.lock" true
+    check flock "$CI_STATE/.admission.lock" true
     touch "$CI_CONTROL_FIXTURE/queued/release"
     wait "$launcher"
     wait "$shutdown"
@@ -106,6 +128,6 @@ _test-controller:
     check test -f "$CI_STATE/.coordinator-stop"
     # A detached writer must not retain the host command's stdout pipe.
     mkdir "$CI_CONTROL_FIXTURE/detached"
-    start=$SECONDS
-    if value=$(host bash -c 'setsid bash -c '\''trap "" TERM; echo $$ > "$CI_CONTROL_FIXTURE/detached/pid"; sleep 30'\'' & while [[ ! -f $CI_CONTROL_FIXTURE/detached/pid ]]; do sleep 0.02; done'); then die 'detached host writer escaped the deadline'; fi
-    check test "$((SECONDS-start))" -lt 7
+    code=0
+    value=$(host bash -c 'setsid bash -c '\''trap "" TERM; echo $$ > "$CI_CONTROL_FIXTURE/detached/pid"; sleep 30'\'' & while [[ ! -f $CI_CONTROL_FIXTURE/detached/pid ]]; do sleep 0.02; done') || code=$?
+    [[ $code == 124 || $code == 137 ]] || die "detached host writer escaped the deadline: exit $code"

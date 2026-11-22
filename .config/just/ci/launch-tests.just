@@ -10,7 +10,15 @@ _test-launch:
         touch "$CI_STATE/.coordinator-stop"
         flock -w 10 "$CI_STATE/.coordinator.lock" true
     }
-    trap 'stop_coordinator; rm -rf "$temporary"' EXIT
+    cleanup() {
+        for name in stalled accepted-stall; do
+            [[ ! -d $CI_LAUNCH_FIXTURE/$name ]] || touch "$CI_LAUNCH_FIXTURE/$name/release"
+        done
+        [[ -z ${launcher:-} ]] || wait "$launcher" || true
+        stop_coordinator
+        rm -rf "$temporary"
+    }
+    trap cleanup EXIT
     mkdir -p "$temporary/bin" "$CI_STATE" "$CI_LAUNCH_FIXTURE"
     jq -n '{owner:"fixture",cluster:"fixture",namespace:"fixture",kubeconfig:"fixture",workers:1,worker_cpus:1,worker_memory_mib:1024,worker_disk_mib:1024}' >"$CI_STATE/config.json"
     cat >"$temporary/bin/kubectl" <<'SH'
@@ -61,7 +69,14 @@ _test-launch:
     #!/usr/bin/env bash
     set -eu
     case "$1 $2" in
-        'container ls') name=${5#name=}; [[ ! -f $CI_LAUNCH_FIXTURE/$name/container ]] || printf '%s\n' "$name" ;;
+        'container ls')
+            name=${5#name=}
+            directory=$CI_LAUNCH_FIXTURE/$name
+            if [[ -f $directory/stalled-pid ]]; then
+                touch "$directory/settled"
+                until [[ -f $directory/release ]]; do sleep 0.02; done
+            fi
+            [[ ! -f $directory/container ]] || printf '%s\n' "$name" ;;
         'container inspect')
             running=true; status=running
             if [[ -f $CI_LAUNCH_FIXTURE/$3/completed ]]; then running=false; status=exited; fi
@@ -170,27 +185,30 @@ _test-launch:
         fixture "$name" "$name"
         jq '.backend="container" | .submission_deadline=2' "$CI_STATE/runs/$name/input/spec.json" | atomic "$CI_STATE/runs/$name/input/spec.json"
         seal_input "$CI_STATE/runs/$name/input"
-        started=$SECONDS
-        ci _launch "$name" &
+        # Hold reconciliation after the real submission timeout has reaped
+        # its process group. Independent work and cancellation must return
+        # before releasing it, however long their own durable writes take.
+        # This observation is fixture-controlled, so it needs no host timer.
+        ACACIA_HOST_SUPERVISED=1 ci _launch "$name" &
         launcher=$!
-        until=$((SECONDS+3))
-        until [[ -f $CI_LAUNCH_FIXTURE/$name/stalled-pid ]]; do
-            ((SECONDS < until)) || die 'submission did not reach the stall'
+        until [[ -f $CI_LAUNCH_FIXTURE/$name/settled ]]; do
+            kill -0 "$launcher" 2>/dev/null || die 'launcher exited before the submission settled'
             sleep 0.05
         done
-        check flock -w 1 "$CI_STATE/.admission.lock" true
+        check flock -n "$CI_STATE/.admission.lock" true
         check test "$(ci _available unrelated 1 1024)" = true
         if [[ $name == stalled ]]; then
             fixture unrelated accepted
-            timeout 2 just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" _launch unrelated
+            ci _launch unrelated
             check test -f "$CI_STATE/runs/unrelated/submitted.json"
-            timeout 2 just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" cancel "$name" >"$temporary/cancel.json"
+            ci cancel "$name" >"$temporary/cancel.json"
             check test -f "$CI_STATE/runs/$name/cancelled.json"
             check jq -e '.outcome == "cancelling" and .terminal == false' "$temporary/cancel.json"
             complete unrelated
         fi
+        touch "$CI_LAUNCH_FIXTURE/$name/release"
         wait "$launcher"
-        check test "$((SECONDS-started))" -lt 8
+        launcher=
         state=$(ps -o stat= -p "$(cat "$CI_LAUNCH_FIXTURE/$name/stalled-pid")") || true
         [[ -z $state || $state == Z* ]] || die 'timed-out submission process survived'
         check jq -e '.attempts[0].timed_out and (.attempts[0].error|contains("deadline"))' "$CI_STATE/runs/$name/launch.json"
