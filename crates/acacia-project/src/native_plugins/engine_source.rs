@@ -21,11 +21,11 @@ pub struct EngineSource {
     pub identity: EngineBuildIdentity,
 }
 
-#[cfg(feature = "benchmarks")]
+#[cfg(any(test, feature = "benchmarks"))]
 static BENCHMARK_ENGINE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 impl EngineSource {
-    #[cfg(feature = "benchmarks")]
+    #[cfg(any(test, feature = "benchmarks"))]
     pub(super) fn set_benchmark_root(root: &Path) -> Result<(), String> {
         let root = root
             .canonicalize()
@@ -35,7 +35,7 @@ impl EngineSource {
             .map_err(|_| "benchmark source already configured".into())
     }
     pub(super) fn editor_root() -> Result<PathBuf, String> {
-        #[cfg(feature = "benchmarks")]
+        #[cfg(any(test, feature = "benchmarks"))]
         if let Some(root) = BENCHMARK_ENGINE_ROOT.get() {
             return Ok(root.clone());
         }
