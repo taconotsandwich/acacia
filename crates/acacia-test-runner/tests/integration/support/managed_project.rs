@@ -146,6 +146,7 @@ pub fn run_cases(
 
 pub fn create_project(project: &Path) {
     let files = [
+        ("Cargo.toml", include_str!("../managed_project/Cargo.toml")),
         (
             "acacia.toml",
             include_str!("../managed_project/acacia.toml"),
