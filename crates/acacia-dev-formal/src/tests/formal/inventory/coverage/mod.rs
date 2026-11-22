@@ -120,3 +120,40 @@ fn custom_harness_coverage_uses_the_custom_argument_dialect() {
         ])
     );
 }
+
+#[test]
+fn packaged_video_coverage_requires_the_shared_integration_module() {
+    let mut suite = target(InventoryKind::IntegrationTest, false);
+    suite.name = "integration".to_owned();
+    let mut example = target(InventoryKind::Example, false);
+    example.name = "video-packaged".to_owned();
+    let mut package = fixture_inventory(suite.clone())
+        .packages
+        .remove("fixture")
+        .unwrap();
+    package.targets.push(example.clone());
+    let inventory = CargoInventory {
+        packages: BTreeMap::from([("acacia-test-runner".to_owned(), package)]),
+    };
+    let mut test = CargoTest {
+        package: "acacia-test-runner".to_owned(),
+        custom: false,
+        targets: BTreeSet::from([ExecutingTarget::IntegrationTest("integration".to_owned())]),
+        test_groups: BTreeSet::new(),
+    };
+    assert!(
+        test_subjects("video.packaged-contract", &test, &inventory)
+            .unwrap_err()
+            .contains("video_project")
+    );
+    test.test_groups.insert((
+        "integration".to_owned(),
+        Some("video_project".to_owned()),
+        None,
+    ));
+    let subjects = test_subjects("video.packaged-contract", &test, &inventory).unwrap();
+    assert!(subjects.contains(&target_subject("acacia-test-runner", &example).unwrap()));
+    assert!(subjects.contains(&target_subject("acacia-test-runner", &suite).unwrap()));
+    let other = test_subjects("fixture.other-step", &test, &inventory).unwrap();
+    assert!(!other.contains(&target_subject("acacia-test-runner", &example).unwrap()));
+}

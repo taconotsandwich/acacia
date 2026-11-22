@@ -11,7 +11,7 @@ use acacia_dev_catalog::step_catalog::{CargoTest, target_matches};
 use super::{doctest_subject, target_subject};
 
 /// The workspace subjects each test-bearing cargo test step's evidence
-/// covers: its package and every target it executes.
+/// covers: its package, executed targets and reviewed shared correctness sources.
 pub(super) fn coverage_mappings(
     projection: &CatalogProjection,
     tests: &BTreeMap<&str, CargoTest>,
@@ -67,6 +67,29 @@ fn test_subjects(
         } else {
             target_subject(&test.package, metadata)?
         });
+    }
+    // video_project includes the example source and invokes its untimed
+    // preparation, execution and artifact correctness assertions.
+    if step_id == "video.packaged-contract" {
+        if test.package != "acacia-test-runner"
+            || test.custom
+            || !test.test_groups.contains(&(
+                "integration".to_owned(),
+                Some("video_project".to_owned()),
+                None,
+            ))
+        {
+            return Err("formal coverage for `video.packaged-contract` requires the shared video_project integration module".to_owned());
+        }
+        let example = package
+            .targets
+            .iter()
+            .find(|target| {
+                target.name == "video-packaged"
+                    && target.kind == acacia_dev_catalog::cargo_inventory::InventoryKind::Example
+            })
+            .ok_or("formal shared video coverage requires example `video-packaged`")?;
+        subjects.insert(target_subject(&test.package, example)?);
     }
     Ok(subjects)
 }

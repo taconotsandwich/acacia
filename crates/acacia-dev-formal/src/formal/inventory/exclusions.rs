@@ -9,9 +9,12 @@ use acacia_dev_catalog::cargo_inventory::{InventoryKind, InventoryPackage};
 
 use super::{target_class, target_subject};
 
+#[path = "exclusions/benchmarks.rs"]
+mod benchmarks;
 #[path = "exclusions/release_scope.rs"]
 mod release_scope;
 
+use benchmarks::BENCHMARK_EXCLUSIONS;
 use release_scope::RELEASE_SCOPE_EXCLUSIONS;
 
 #[derive(Clone, Copy)]
@@ -52,6 +55,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-audio-editor build script compiles the acacia-audio editor windows' HTML and images into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+    },
+    ExclusionRow {
+        package: "acacia-benchmark-support",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-benchmark-support build script compiles the native Callgrind client-request bridge on Linux; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-boot-linkcheck",
@@ -257,6 +267,7 @@ pub(super) fn completeness_exclusions(
     let mut rows = CUSTOM_BUILD_EXCLUSIONS
         .iter()
         .chain(RELEASE_SCOPE_EXCLUSIONS)
+        .chain(BENCHMARK_EXCLUSIONS)
         .copied()
         .collect::<Vec<_>>();
     rows.sort_by_key(|row| row.identity());
