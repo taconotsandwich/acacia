@@ -10,36 +10,41 @@ fn fixture_dir() -> std::path::PathBuf {
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 fn build_and_get_paths() -> (std::path::PathBuf, std::path::PathBuf) {
-    retain_managed_pinvoke_exports();
+    static PATHS: OnceLock<(std::path::PathBuf, std::path::PathBuf)> = OnceLock::new();
+    PATHS
+        .get_or_init(|| {
+            retain_managed_pinvoke_exports();
 
-    let _guard = BUILD_LOCK
-        .get_or_init(|| Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let _guard = BUILD_LOCK
+                .get_or_init(|| Mutex::new(()))
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-    let dir = fixture_dir();
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .expect("prepare pinned .NET SDK for ScriptTestAssembly");
-    let status = dotnet
-        .command_in(&dir)
-        .arg("build")
-        .arg("-c")
-        .arg("Release")
-        .arg("-p:AcaciaEditor=true")
-        .status()
-        .expect("failed to run dotnet build");
-    assert!(
-        status.success(),
-        "dotnet build of ScriptTestAssembly failed"
-    );
+            let dir = fixture_dir();
+            let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
+                .expect("prepare pinned .NET SDK for ScriptTestAssembly");
+            let status = dotnet
+                .command_in(&dir)
+                .arg("build")
+                .arg("-c")
+                .arg("Release")
+                .arg("-p:AcaciaEditor=true")
+                .status()
+                .expect("failed to run dotnet build");
+            assert!(
+                status.success(),
+                "dotnet build of ScriptTestAssembly failed"
+            );
 
-    let bin = engine_dll_path().parent().unwrap().to_path_buf();
-    let dll = bin.join("ScriptTestAssembly.dll");
-    let config = bin.join("ScriptTestAssembly.runtimeconfig.json");
-    dotnet
-        .write_hostfxr_marker(&config)
-        .expect("record pinned hostfxr for ScriptTestAssembly");
-    (dll, config)
+            let bin = engine_dll_path().parent().unwrap().to_path_buf();
+            let dll = bin.join("ScriptTestAssembly.dll");
+            let config = bin.join("ScriptTestAssembly.runtimeconfig.json");
+            dotnet
+                .write_hostfxr_marker(&config)
+                .expect("record pinned hostfxr for ScriptTestAssembly");
+            (dll, config)
+        })
+        .clone()
 }
 
 fn engine_dll_path() -> std::path::PathBuf {
