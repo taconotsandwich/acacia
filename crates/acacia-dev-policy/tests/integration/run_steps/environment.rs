@@ -165,3 +165,35 @@ fn invalid_row_and_family_needs_are_catalog_errors() {
         assert!(stderr(&output).contains(expected), "{}", stderr(&output));
     }
 }
+
+#[test]
+fn private_steps_receive_shared_fixture_bindings() {
+    let catalog = Catalog::new();
+    let directory = catalog.root();
+    let justfile = directory.as_path().join("justfile");
+    fs::write(
+        &justfile,
+        r#"[private]
+[group("fixture")]
+[metadata("id=fixture.env", "host=any", "timeout=30", "fixtures=editor-dotnet")]
+read:
+    @printf '%s' "$ACACIA_EDITOR_DOTNET_DIR" > "$RESULT"
+"#,
+    )
+    .unwrap();
+    let result = directory.as_path().join("result");
+    let output = catalog
+        .command(&["check", "fixture"])
+        .env("RESULT", &result)
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    assert_eq!(
+        fs::read_to_string(result).unwrap(),
+        fs::canonicalize(directory.as_path())
+            .unwrap()
+            .join("target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")
+            .to_str()
+            .unwrap()
+    );
+}

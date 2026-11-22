@@ -34,13 +34,13 @@ web-project-tests-managed-capture:
 # WebAudio and AudioWorklet output in pinned Chrome for Testing
 [private]
 [metadata("id=web.audio-output-state", "timeout=1800", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing")]
-[env("ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH", justfile_directory() / "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen")]
+[metadata("fixtures=wasm-bindgen")]
 web-audio-output-state: acceptance-fixture-wasm-bindgen
     cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d --test integration audio_web_output:: -- --ignored --nocapture
 
 # Browser capture PCM, permission, and lifecycle correctness
 [private]
 [metadata("id=web.audio-input-state", "timeout=3600", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing,node")]
-[env("ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH", justfile_directory() / "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen")]
+[metadata("fixtures=wasm-bindgen")]
 web-audio-input-state: acceptance-fixture-wasm-bindgen
     cargo test --locked -p acacia-audio --features ffi,dimension-2d,dimension-3d --test integration audio_web_input:: -- --ignored --nocapture

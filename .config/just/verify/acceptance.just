@@ -48,9 +48,7 @@ acceptance-feature-contract:
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("ACACIA_REQUIRE_BARE_TOOLCHAIN", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-headless.ndjson")]
-[env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_ACCEPTANCE_TEST_PATH", justfile_directory() / "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test")]
+[metadata("fixtures=acceptance-cli,import-worker,test-worker")]
 acceptance-automated-headless-scenarios: import-fixture-worker acceptance-fixture-acacia-cli acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-headless.ndjson
     env -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance --locked
@@ -77,9 +75,7 @@ acceptance-automated-network-scenarios:
 [env("ACACIA_REQUIRE_UNIX_EDITOR_HOST", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-editor.ndjson")]
-[env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver")]
+[metadata("fixtures=acceptance-cli,import-worker,editor-driver")]
 acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver
     rm -f target/acacia-dev/evidence/acceptance-editor.ndjson
     env -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance --locked
@@ -94,7 +90,7 @@ acceptance-automated-editor-scenarios: import-fixture-worker acceptance-fixture-
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-gpu.ndjson")]
-[env("ACACIA_ACCEPTANCE_TEST_PATH", justfile_directory() / "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test")]
+[metadata("fixtures=test-worker")]
 acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-gpu.ndjson
     env -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance --locked
@@ -110,7 +106,7 @@ acceptance-automated-gpu-scenarios: acceptance-fixture-test-worker
 [env("ACACIA_REQUIRE_DOTNET", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-managed.ndjson")]
-[env("ACACIA_ACCEPTANCE_TEST_PATH", justfile_directory() / "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test")]
+[metadata("fixtures=test-worker")]
 acceptance-automated-managed-scenarios: acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-managed.ndjson
     env -u ACACIA_ACCEPTANCE_TARGET cargo test -p acacia-acceptance --test acceptance --locked
@@ -126,8 +122,7 @@ acceptance-automated-managed-scenarios: acceptance-fixture-test-worker
 [env("ACACIA_REQUIRE_ANDROID_TOOLCHAIN", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson")]
-[env("ACACIA_ACCEPTANCE_TEST_PATH", justfile_directory() / "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=test-worker,import-worker")]
 acceptance-automated-platform-android-arm64-scenarios: import-fixture-worker acceptance-fixture-test-worker
     rm -f target/acacia-dev/evidence/acceptance-platform-android-arm64.ndjson
     cargo test -p acacia-acceptance --test acceptance --locked
@@ -143,9 +138,7 @@ acceptance-automated-platform-android-arm64-scenarios: import-fixture-worker acc
 [env("ACACIA_REQUIRE_WEB_TOOLCHAIN", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson")]
-[env("ACACIA_ACCEPTANCE_TEST_PATH", justfile_directory() / "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH", justfile_directory() / "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen")]
+[metadata("fixtures=test-worker,import-worker,wasm-bindgen")]
 acceptance-automated-platform-web-wasm32-scenarios: import-fixture-worker acceptance-fixture-test-worker acceptance-fixture-wasm-bindgen
     rm -f target/acacia-dev/evidence/acceptance-platform-web-wasm32.ndjson
     cargo test -p acacia-acceptance --test acceptance --locked
@@ -200,9 +193,9 @@ acceptance-automated-platform-windows-scenarios:
 [env("ACACIA_REQUIRE_TARGET_DEVICE", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-platform-ios.ndjson")]
-[env("ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH", justfile_directory() / "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner")]
 [env("ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH", justfile_directory() / "target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe.zip")]
 [env("ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH", justfile_directory() / "target/acacia-dev/acceptance-target-runtime/ios/targetruntimeprobe")]
+[metadata("fixtures=device-runner")]
 acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-runner acceptance-fixture-target-runtime-ios
     rm -f target/acacia-dev/evidence/acceptance-platform-ios.ndjson
     cargo test -p acacia-acceptance --test acceptance --locked
@@ -217,9 +210,9 @@ acceptance-automated-platform-ios-scenarios: acceptance-fixture-target-device-ru
 [env("ACACIA_REQUIRE_TARGET_DEVICE", "1")]
 [env("ACACIA_REQUIRE_COMPLETE_DESCENDANT_CONTAINMENT", "1")]
 [env("ACACIA_ACCEPTANCE_EVIDENCE", justfile_directory() / "target/acacia-dev/evidence/acceptance-platform-android.ndjson")]
-[env("ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH", justfile_directory() / "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner")]
 [env("ACACIA_ACCEPTANCE_TARGET_RUNTIME_PACKAGE_PATH", justfile_directory() / "target/acacia-dev/acceptance-target-runtime/android/app-debug.apk")]
 [env("ACACIA_ACCEPTANCE_TARGET_RUNTIME_EXECUTABLE_PATH", justfile_directory() / "target/acacia-dev/acceptance-target-runtime/android/libacacia_runtime.so")]
+[metadata("fixtures=device-runner")]
 acceptance-automated-platform-android-scenarios: acceptance-fixture-target-device-runner acceptance-fixture-target-runtime-android
     rm -f target/acacia-dev/evidence/acceptance-platform-android.ndjson
     cargo test -p acacia-acceptance --test acceptance --locked

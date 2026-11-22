@@ -54,8 +54,7 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=play-child,import-worker")]
 coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::skeletal_milestone_tests::an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_montage --locked -- --ignored --exact --test-threads=1
 
@@ -66,7 +65,7 @@ coreclr-skeletal-milestone: coreclr-engine-build coreclr-fixture-import-worker e
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=play-child")]
 coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::behavior_inspection_tests::a_running_session_answers_for_the_authored_parallel_graph --locked -- --ignored --exact --test-threads=1
 
@@ -77,8 +76,7 @@ coreclr-behavior-inspection: coreclr-engine-build coreclr-fixture-import-worker 
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
-[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
+[metadata("fixtures=play-child,editor-dotnet")]
 coreclr-sprite-milestone: coreclr-engine-build coreclr-fixture-import-worker editor-play-child-fixture editor-managed-declarations
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib editor_services::extensions::sprite_milestone_tests::play::an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reopen --locked -- --ignored --exact --test-threads=1
 

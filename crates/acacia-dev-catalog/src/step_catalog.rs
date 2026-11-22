@@ -23,6 +23,8 @@ mod build_group;
 mod cargo_test;
 #[path = "step_catalog/dump.rs"]
 mod dump;
+#[path = "step_catalog/fixture_env.rs"]
+mod fixture_env;
 #[path = "step_catalog/guard.rs"]
 mod guard;
 #[path = "step_catalog/omissions.rs"]
@@ -189,21 +191,26 @@ pub fn live_catalog_steps() -> Vec<CatalogStep> {
 }
 
 fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
-    parse(root, &dump::read(root)?)
+    parse(root, &dump::read(root)?, &fixture_env::load()?)
 }
 
 pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
-    parse_steps(root, &dump::read(root)?, false)
+    parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?)
 }
 
-fn parse(root: &Path, dump: &dump::Dump) -> Result<Vec<CatalogStep>, String> {
-    parse_steps(root, dump, true)
+fn parse(
+    root: &Path,
+    dump: &dump::Dump,
+    fixtures: &fixture_env::Definitions,
+) -> Result<Vec<CatalogStep>, String> {
+    parse_steps(root, dump, true, fixtures)
 }
 
 fn parse_steps(
     root: &Path,
     dump: &dump::Dump,
     expand_rows: bool,
+    fixtures: &fixture_env::Definitions,
 ) -> Result<Vec<CatalogStep>, String> {
     let module = dump.verify_module()?;
     let ids = module
@@ -221,7 +228,7 @@ fn parse_steps(
     for (name, attributes) in &ids {
         let recipe = &module.recipes[*name];
         if attributes.metadata.contains_key("id") {
-            steps.push(recipe_step(name, recipe, attributes, &step_ids)?);
+            steps.push(recipe_step(name, recipe, attributes, &step_ids, fixtures)?);
         } else if let Some(source) = attributes.metadata.get("groups") {
             groups_recipe(name, recipe, attributes, source)?;
             groups_recipes.push(*name);
@@ -283,6 +290,7 @@ fn recipe_step(
     recipe: &dump::Recipe,
     attributes: &dump::Attributes,
     step_ids: &BTreeMap<&str, &str>,
+    fixtures: &fixture_env::Definitions,
 ) -> Result<CatalogStep, String> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
@@ -359,11 +367,18 @@ fn recipe_step(
                 })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let env = attributes
-        .env
-        .iter()
-        .map(|(key, value)| Ok((key.clone(), dump::env_value(&what, key, value)?)))
-        .collect::<Result<BTreeMap<_, _>, String>>()?;
+    let mut env = fixture_env::resolve(
+        &what,
+        metadata.get("fixtures").map(String::as_str),
+        fixtures,
+    )?;
+    env.extend(
+        attributes
+            .env
+            .iter()
+            .map(|(key, value)| Ok((key.clone(), dump::env_value(&what, key, value)?)))
+            .collect::<Result<BTreeMap<_, _>, String>>()?,
+    );
     let body = body::split(&what, &recipe.lines(&what)?)?;
     let mut tiers = attributes.groups.clone();
     let tier = host_tier(&host).to_owned();

@@ -34,6 +34,7 @@
 # [group("<tier>")] attributes add tiers to the host tier derived from host=;
 # its doc comment is its name.
 # More metadata keys:
+#   fixtures=<name>[,<name>]  shared workspace fixture environment bindings
 #   probe=<kind>[,<kind>]  recipe probe::<kind> exits 0 when the step can run
 #                          here and 77 when it cannot
 #   kind=<runner>          libtest, nextest or dotnet: passing without running
@@ -73,7 +74,7 @@ def kinds: ["libtest", "nextest", "dotnet"];
 def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo-machete", "cargo-mutants",
   "cargo-nextest", "kani", "miri", "node", "chrome-for-testing",
   "env:ACACIA_VIDEO_SOAK_MEDIA", "env:ACACIA_VIDEO_QUALIFICATION_HOST"];
-def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional"];
+def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "needs", "probe", "resource", "kind", "optional",
   "after"];
 def member_keys: ["id", "group", "list", "folders"];
@@ -112,11 +113,14 @@ def recipe_step($steps):
   | {
       id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, family: null,
       timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
-      tiers: ((groups + ($m.host | list | map(host_tier))) | unique), env: {}, unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
+      tiers: ((groups + ($m.host | list | map(host_tier))) | unique), env: ([($m.fixtures | list)[] as $name | fixture_envs[$name] // {}] | add // {}), unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
       after: [$deps[] | $steps[.] // empty],
       errors: [
         $meta.errors[],
+        (if $m.fixtures == "" then "\($what): unknown fixture environment ``" else empty end),
+        ($m.fixtures | list | .[] | select(fixture_envs[.] == null) | "\($what): unknown fixture environment `\(.)`"),
+        ($m.fixtures | list | group_by(.)[] | select(length > 1) | "\($what): fixture environment `\(.[0])` is named twice"),
         (($m | keys) - step_keys | .[] | "\($what): unknown metadata key `\(.)`"),
         (if ($m.timeout // "") | test("^(0|[1-9][0-9]*)$") then empty
          else "\($what): timeout must be a whole number of seconds" end),
@@ -337,12 +341,10 @@ def feature_check:
   and .command[(.command | index("--")) + 1] == "feature-check";
 
 def script($justfile; $root; $dev_check):
-  if .recipe != null then [["just", "--no-deps", "--justfile", $justfile, .recipe]]
-  else
-    [["cd", $root], (.unset | select(. != []) | ["unset", "-v"] + .),
-     (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
-     ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[(.command | index("--")) + 1:] else .command end)]
-  end
+  [["cd", $root], (.unset | select(. != []) | ["unset", "-v"] + .),
+   (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
+   (if .recipe != null then ["exec", "just", "--no-deps", "--justfile", $justfile, .recipe]
+    else ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[(.command | index("--")) + 1:] else .command end) end)]
   | map(@sh) | join(" && ");
 
 def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" && ");
@@ -484,6 +486,9 @@ command -v just >/dev/null || die "just is not on PATH"
 [ -f "$justfile" ] || die "no justfile at $justfile"
 root=$(cd "$(dirname "$justfile")" && pwd -P) || die "cannot enter the folder of $justfile"
 justfile=$root/$(basename "$justfile")
+
+fixture_env=$(jq --binary --arg root "$root" 'with_entries(.value |= with_entries(.value = ($root + "/" + .value)))' "${BASH_SOURCE%/*}/fixture-env.json") || die "cannot read shared fixture environments"
+jq_defs="def fixture_envs: $fixture_env; $jq_defs"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/run-steps.XXXXXX") || die "cannot create a temporary folder"
 workers= setup_workers= jobserver_open=0

@@ -15,7 +15,7 @@ gpu-project-tests-capture:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 gpu-project-tests-editor-capture: import-fixture-worker
     cargo test --locked -p acacia-editor-runtime --lib full::testing::editor_rendering_tests --features project-tests,import-worker-fixtures
 
@@ -36,7 +36,7 @@ gpu-project-tests-viewport-capture:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=play-child")]
 gpu-runtime-offscreen-render: editor-play-child-fixture
     cargo test -p acacia-editor-runtime --test render_frame --locked --
 
@@ -49,8 +49,7 @@ gpu-runtime-offscreen-render: editor-play-child-fixture
 [env("LP_NUM_THREADS", "0")]
 [env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child")]
 [env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
+[metadata("fixtures=import-worker,editor-dotnet")]
 gpu-project-frames: editor-controlled-play-child-fixture acceptance-fixture-acacia-cli import-fixture-worker editor-managed-declarations
     cargo test -p acacia-editor-runtime --features native-play,import-worker-fixtures --test project_frames --locked --
 
@@ -151,7 +150,7 @@ gpu-shell-viewport-model:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked
 
@@ -162,7 +161,7 @@ gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 gpu-host-play-cpu: import-fixture-worker
     cargo test -p acacia-editor-host --features import-worker-fixtures --lib render_coordinator::readback::presented_tests::shared_frames::the_editors_cpu_cost_per_play_tick --locked -- --exact --ignored --nocapture
 

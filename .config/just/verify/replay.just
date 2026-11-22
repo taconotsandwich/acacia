@@ -27,7 +27,7 @@ replay-route-registry-architecture:
 [private]
 [group("replay")]
 [metadata("id=replay.route-inventory-snapshot", "timeout=180", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 replay-route-inventory-snapshot: import-fixture-worker
     cargo test -p acacia-editor --features import-worker-fixtures --test integration ux_snapshots::routes::route_schema_and_session_replay --locked
 
@@ -35,6 +35,6 @@ replay-route-inventory-snapshot: import-fixture-worker
 [private]
 [group("replay")]
 [metadata("id=replay.cli-session-log", "timeout=420", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 replay-cli-session-log: import-fixture-worker
     cargo test -p acacia-editor-cli --features import-worker-fixtures editor::tests::session_log_records_replayable_requests_and_responses --locked

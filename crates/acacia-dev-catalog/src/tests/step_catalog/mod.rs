@@ -57,7 +57,14 @@ fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
     )
     .expect("a dump");
     // Only a rows recipe reads the workspace, and none of these has one.
-    parse(Path::new("/nonexistent"), &dump)
+    let fixtures = BTreeMap::from([(
+        "import-worker".to_owned(),
+        BTreeMap::from([(
+            "ACACIA_IMPORT_FIXTURE_WORKER_PATH".to_owned(),
+            "target/fixture-worker".to_owned(),
+        )]),
+    )]);
+    parse(Path::new("/nonexistent"), &dump, &fixtures)
 }
 
 fn load_recipes(recipes: Value) -> Result<Vec<CatalogStep>, String> {
@@ -377,6 +384,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
     let error = parse(
         Path::new("/nonexistent"),
         &serde_json::from_value(json!({ "modules": {}, "recipes": {} })).unwrap(),
+        &BTreeMap::new(),
     )
     .unwrap_err();
     assert!(error.contains("no `verify` module"), "{error}");
@@ -506,4 +514,29 @@ fn host_metadata_supplies_the_host_tier_without_group_repetition() {
         .unwrap();
         assert_eq!(steps[0].tiers, ["quality", tier]);
     }
+}
+
+#[test]
+fn shared_fixture_environment_is_resolved_and_validated() {
+    let make = |names: &str| {
+        load_recipes(json!({"step": recipe(
+            json!([{"metadata":["id=fixture.step", "host=any", format!("fixtures={names}")]}]),
+            &["cargo build -p fixture"]
+        )}))
+    };
+    let steps = make("import-worker").unwrap();
+    assert_eq!(
+        steps[0].env["ACACIA_IMPORT_FIXTURE_WORKER_PATH"],
+        EnvValue::Workspace("target/fixture-worker".to_owned())
+    );
+    assert!(
+        make("missing")
+            .unwrap_err()
+            .contains("unknown fixture environment")
+    );
+    assert!(
+        make("import-worker,import-worker")
+            .unwrap_err()
+            .contains("named twice")
+    );
 }

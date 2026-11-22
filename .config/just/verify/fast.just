@@ -236,7 +236,7 @@ fast-import-format-contracts:
 [private]
 [group("fast")]
 [metadata("id=fast.import-cli-worker-imports", "timeout=900", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 fast-import-cli-worker-imports: import-fixture-worker
     cargo test -p acacia-import-cli --features import-worker-fixtures --test integration --locked
 
@@ -260,7 +260,7 @@ fast-build-tests: import-build-libtest-worker
 [private]
 [group("fast")]
 [metadata("id=fast.editor-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 fast-editor-tests: import-fixture-worker
     cargo test -p acacia-editor --features import-worker-fixtures,editor-package-acacia-rendering3d,editor-package-acacia-ui,editor-package-acacia-animation3d,editor-package-acacia-timeline,editor-package-acacia-navigation3d --locked
 
@@ -268,7 +268,7 @@ fast-editor-tests: import-fixture-worker
 [private]
 [group("fast")]
 [metadata("id=fast.editor-play-tests", "timeout=1200", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=play-child")]
 fast-editor-play-tests: editor-play-child-fixture
     cargo test -p acacia-editor-play --locked
 
@@ -279,7 +279,7 @@ fast-editor-play-tests: editor-play-child-fixture
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=play-child")]
 fast-editor-runtime-tests: editor-play-child-fixture
     cargo test -p acacia-editor-runtime --locked -- --skip full::tests::present:: --skip full::tests::package_parity:: --skip full::offscreen_render::tests::render_errors::
 
@@ -287,7 +287,7 @@ fast-editor-runtime-tests: editor-play-child-fixture
 [private]
 [group("fast")]
 [metadata("id=fast.play-child-tests", "timeout=1200", "host=dev-only-host", "resource=acacia-play-child-bin", "kind=libtest")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=play-child")]
 fast-play-child-tests: editor-play-child-fixture
     cargo test -p acacia-play-child --locked
 
@@ -298,8 +298,7 @@ fast-play-child-tests: editor-play-child-fixture
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
+[metadata("fixtures=import-worker,editor-dotnet")]
 fast-editor-host-tests: import-fixture-worker editor-managed-declarations
     env -u ACACIA_ENGINE_DIR cargo test -p acacia-editor-host --features import-worker-fixtures --lib --locked -- managed_editor::
 
@@ -370,9 +369,8 @@ fast-editor-app-tests:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
 [env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,editor-dotnet")]
 fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
     cargo nextest run -p acacia-editor-ui --lib --test integration --no-capture --locked
 
@@ -387,7 +385,7 @@ fast-launcher-ui-tests:
 [private]
 [group("fast")]
 [metadata("id=fast.editor-mcp-tests", "timeout=900", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 fast-editor-mcp-tests: import-fixture-worker
     cargo test -p acacia-editor-mcp --locked
 

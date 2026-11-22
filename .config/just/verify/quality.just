@@ -105,10 +105,7 @@ quality-cargo-deny:
 [private]
 [group("quality")]
 [metadata("id=quality.coverage-floor", "timeout=7200", "host=dev-only-host", "needs=cargo-llvm-cov,chrome-for-testing,dotnet,node")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
-[env("ACACIA_ACCEPTANCE_ACACIA_PATH", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
-[env("ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH", justfile_directory() / "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver")]
+[metadata("fixtures=import-worker,play-child,acceptance-cli,editor-driver")]
 quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver acceptance-fixture-test-worker
     just coverage check
 

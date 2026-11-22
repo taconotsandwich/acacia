@@ -45,8 +45,7 @@ editor-managed-declarations:
 [private]
 [group("fast"), group("editor")]
 [metadata("id=editor.cli-session", "timeout=1200", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=import-worker,play-child")]
 editor-cli-session: import-fixture-worker editor-play-child-fixture
     cargo test -p acacia-editor-cli --features import-worker-fixtures --lib --locked
 
@@ -57,9 +56,7 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
-[env("ACACIA_EDITOR_DOTNET_DIR", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug")]
+[metadata("fixtures=import-worker,play-child,editor-dotnet")]
 editor-declaration-reload: import-fixture-worker editor-play-child-fixture editor-managed-declarations
     env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --lib --features import-worker-fixtures builds::tests::declaration_reload:: -- --ignored
 
@@ -67,7 +64,7 @@ editor-declaration-reload: import-fixture-worker editor-play-child-fixture edito
 [private]
 [group("editor")]
 [metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 editor-workflows: import-fixture-worker
     cargo test -p acacia-editor --features import-worker-fixtures --test integration --locked -- workflows::
 
@@ -75,7 +72,7 @@ editor-workflows: import-fixture-worker
 [private]
 [group("editor")]
 [metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 editor-audio-qualification: import-fixture-worker
     cargo test -p acacia-editor-ui --test integration audio_qualification --locked
 
@@ -83,7 +80,7 @@ editor-audio-qualification: import-fixture-worker
 [private]
 [group("editor")]
 [metadata("id=editor.audio-live-play", "timeout=1800", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_PLAY_CHILD_PATH", justfile_directory() / "target/acacia-dev/play-child-fixture/debug/acacia-play-child")]
+[metadata("fixtures=play-child")]
 editor-audio-live-play: editor-play-child-fixture
     cargo test -p acacia-audio-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
 
@@ -91,7 +88,7 @@ editor-audio-live-play: editor-play-child-fixture
 [private]
 [group("editor")]
 [metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 editor-ux-snapshots: import-fixture-worker
     cargo test -p acacia-editor --features import-worker-fixtures --test integration --locked -- ux_snapshots::
 
@@ -120,7 +117,7 @@ editor-project-tests-logs:
 [private]
 [group("test-framework")]
 [metadata("id=editor.project-tests-authoring", "timeout=1800", "host=dev-only-host", "kind=libtest")]
-[env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug/acacia-import-worker")]
+[metadata("fixtures=import-worker")]
 editor-project-tests-authoring: import-fixture-worker
     cargo test --locked -p acacia-editor-runtime --features project-tests,import-worker-fixtures --lib full::testing::editor::tests
 
