@@ -279,7 +279,7 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target: "glyph_digest",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-ui-text example `glyph_digest` is excluded from libtest correctness evidence because it only prints glyph-mask digests for manual A/B comparison through `just glyph-digest`; it has no fixed pass/fail oracle, and Cargo test does not execute this example main.",
+        rationale: "acacia-ui-text example `glyph_digest` is excluded from libtest correctness evidence because it only prints glyph-mask digests for manual A/B comparison through `just inspect glyph-digest`; it has no fixed pass/fail oracle, and Cargo test does not execute this example main.",
     },
     ExclusionRow {
         package: "acacia-winit",

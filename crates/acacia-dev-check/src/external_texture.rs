@@ -40,7 +40,7 @@ const UNRELATED_CRATES: [&str; 3] = [
 
 pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just external-texture".to_string());
+        return Err("usage: just check external-texture".to_string());
     }
     let root = acacia_dev_support::workspace_root()?;
     let mut violations = Vec::new();

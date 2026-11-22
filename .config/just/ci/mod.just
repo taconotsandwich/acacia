@@ -39,3 +39,7 @@ import "state-tests.just"
 import "acceptance.just"
 
 import "ui.just"
+
+# Check the Kubernetes lifecycle on the configured Linux host.
+k8s:
+    @containers/kubernetes/conformance

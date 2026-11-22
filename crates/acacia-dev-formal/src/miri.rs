@@ -94,7 +94,7 @@ struct Report {
 
 pub(super) fn miri(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
-        return Err("usage: just miri".to_string());
+        return Err("usage: just prove miri".to_string());
     }
     let root = acacia_dev_support::workspace_root()?;
     report(interpret(&root))

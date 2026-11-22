@@ -3,7 +3,7 @@
 // polygonal-light shading with linearly transformed cosines"; discs after
 // Heitz and Hill 2017). direct.wgsl sums it with the punctual lights.
 //
-// The table `just ltc-table` fits is lighting group 1's binding 18, its
+// The table `just generate ltc-table` fits is lighting group 1's binding 18, its
 // sampler 19, shared with the BRDF layer. Both LTC layers are indexed by (perceptual roughness,
 // sqrt(1 - NoV)):
 // - layer 1: M^-1 / M^-1[1][1], its elements (0,0), (0,2), (2,0), (2,2);

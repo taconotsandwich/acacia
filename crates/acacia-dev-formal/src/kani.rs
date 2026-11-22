@@ -20,7 +20,7 @@ const HARNESS_TIMEOUT_SECONDS: u64 = 1800;
 pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     let root = acacia_dev_support::workspace_root()?;
     if !args.is_empty() {
-        return Err("usage: just kani".to_owned());
+        return Err("usage: just prove kani".to_owned());
     }
     let directory = root.join("target/verification/kani");
     fs::create_dir_all(&directory).map_err(|error| error.to_string())?;

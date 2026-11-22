@@ -26,7 +26,7 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     let args = acacia_dev_support::prepare_clap_args(&args, &["--base"]);
     let options: MutationOptions = acacia_dev_support::parse_clap("mutants", &args)?;
     if options.help {
-        println!("Usage: just mutants [diff|render|sweep] [--base <ref>]");
+        println!("Usage: just prove mutants [diff|render|sweep] [--base <ref>]");
         println!();
         println!("Default: mutation-test changes against main, including uncommitted edits.");
         println!("  diff    Test changes since the merge base; --base defaults to main.");

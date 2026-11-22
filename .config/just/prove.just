@@ -1,0 +1,12 @@
+# Run kani, miri or mutants formal checks; mutants accepts diff, render and sweep scopes.
+[group("quality")]
+prove +args:
+    #!/bin/sh
+    set -eu
+    action=$1
+    shift
+    case "$action" in
+    kani|miri) exec cargo run --quiet -p acacia-dev-formal -- "$action" "$@" ;;
+    mutants) exec cargo run --quiet -p acacia-dev-check -- mutants "$@" ;;
+    *) echo 'usage: just prove kani|miri|mutants [ARGS...]' >&2; exit 2 ;;
+    esac
