@@ -396,52 +396,41 @@ fn unset_roles_read_the_checkout_fixture_and_configured_roles_win() {
 
 #[test]
 fn checkout_fixtures_are_where_the_recipes_point_each_role() {
-    // The recipes set `[env("<variable>", justfile_directory() / "<path>")]`;
-    // every one naming a fixture role must point where the lib tests look.
-    let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just")];
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.config/just/fixture-env.json");
+    let bindings: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     let mut seen = std::collections::BTreeSet::new();
-    while let Some(directory) = pending.pop() {
-        for entry in fs::read_dir(&directory).unwrap() {
-            let path = entry.unwrap().path();
-            if path.is_dir() {
-                pending.push(path);
+    for (fixture_name, bindings) in bindings.as_object().expect("fixture binding groups") {
+        for (variable, value) in bindings.as_object().expect("fixture environment bindings") {
+            let Some(role) = ExecutableRole::ALL
+                .into_iter()
+                .find(|role| role.environment_variable() == variable)
+            else {
                 continue;
-            }
-            if path.extension().is_none_or(|extension| extension != "just") {
+            };
+            let Some(fixture) = locations::repository_fixture_directory(role) else {
                 continue;
-            }
-            for line in fs::read_to_string(&path).unwrap().lines() {
-                let Some((variable, value)) = line
-                    .trim()
-                    .strip_prefix("[env(\"")
-                    .and_then(|rest| rest.split_once("\", justfile_directory() / \""))
-                else {
-                    continue;
-                };
-                let Some(role) = ExecutableRole::ALL
-                    .into_iter()
-                    .find(|role| role.environment_variable() == variable)
-                else {
-                    continue;
-                };
-                let Some(fixture) = locations::repository_fixture_directory(role) else {
-                    continue;
-                };
-                assert_eq!(
-                    value.strip_suffix("\")]"),
-                    Some(format!("{fixture}/{}", role.file_name()).as_str()),
-                    "{}: {variable}",
-                    path.display()
-                );
-                seen.insert(role.environment_variable());
-            }
+            };
+            // The shared bindings use logical paths without a platform executable suffix.
+            let filename = role.file_name();
+            let filename = filename.strip_suffix(std::env::consts::EXE_SUFFIX).unwrap();
+            let expected = format!("{fixture}/{filename}");
+            assert_eq!(
+                value.as_str(),
+                Some(expected.as_str()),
+                "{fixture_name}: {variable}"
+            );
+            assert!(
+                seen.insert(role.environment_variable()),
+                "duplicate shared binding for {variable}"
+            );
         }
     }
     for role in ExecutableRole::ALL {
         if locations::repository_fixture_directory(role).is_some() {
             assert!(
                 seen.contains(role.environment_variable()),
-                "no recipe sets {}",
+                "no shared fixture binding sets {}",
                 role.environment_variable()
             );
         }

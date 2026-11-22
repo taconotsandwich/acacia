@@ -24,7 +24,7 @@ fn host_catalog_command_requires_every_exact_path_once_and_in_order() {
     )
     .unwrap();
     let command = format!(
-        "cargo run -p acacia-acceptance -- catalog {}",
+        "cargo run -p acacia-acceptance --locked -- catalog {}",
         ACCEPTANCE_CATALOG_PATHS.join(" ")
     );
     assert_eq!(
