@@ -367,7 +367,7 @@ fn validate_loopback_url(url: &str) -> Result<(), DotnetSdkError> {
     Ok(())
 }
 
-fn encode_lower_hex(bytes: &[u8]) -> String {
+pub(super) fn encode_lower_hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut encoded = String::with_capacity(bytes.len() * 2);
     for byte in bytes {

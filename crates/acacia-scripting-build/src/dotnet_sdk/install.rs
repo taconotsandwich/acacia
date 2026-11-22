@@ -3,9 +3,11 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use sha2::{Digest, Sha256};
+
 use super::archive;
 use super::download;
-use super::manifest::ResolvedManifest;
+use super::manifest::{ResolvedManifest, encode_lower_hex};
 use super::{DotnetSdk, DotnetSdkControl, DotnetSdkError, sync_directory};
 
 const COMPLETION_MARKER: &str = ".acacia-dotnet-sdk-complete";
@@ -20,11 +22,8 @@ pub(crate) fn ensure(
     std::fs::create_dir_all(cache_root)
         .map_err(|source| DotnetSdkError::io("create .NET SDK cache", cache_root, source))?;
     let cache_root = canonicalize("canonicalize .NET SDK cache", cache_root)?;
-    let version_dir = cache_root.join(&manifest.version);
-    ensure_owned_directory(&version_dir, "create .NET SDK version cache")?;
-    let host_dir = version_dir.join(manifest.host.as_str());
-    ensure_owned_directory(&host_dir, "create .NET SDK host cache")?;
-    let identity_dir = host_dir.join(&manifest.identity_sha256);
+    // Keep SDK import paths below Windows MAX_PATH without losing host isolation.
+    let identity_dir = cache_root.join(cache_identity(&manifest));
     ensure_owned_directory(&identity_dir, "create .NET SDK identity directory")?;
     let cli_home = identity_dir.join("cli-home");
     ensure_owned_directory(&cli_home, "create private dotnet CLI home")?;
@@ -63,6 +62,14 @@ pub(crate) fn ensure(
     write_completion_marker(temporary.path(), marker.as_bytes())?;
     temporary.publish(&root)?;
     resolved_sdk(&root, &cli_home, &manifest, control)
+}
+
+pub(super) fn cache_identity(manifest: &ResolvedManifest) -> String {
+    encode_lower_hex(&Sha256::digest(format!(
+        "{}:{}",
+        manifest.identity_sha256,
+        manifest.host.as_str()
+    )))
 }
 
 fn valid_install(root: &Path, manifest: &ResolvedManifest, marker: &[u8]) -> bool {
@@ -203,8 +210,7 @@ fn verify_reported_version(
 }
 
 fn canonicalize(operation: &'static str, path: &Path) -> Result<PathBuf, DotnetSdkError> {
-    path.canonicalize()
-        .map_err(|source| DotnetSdkError::io(operation, path, source))
+    dunce::canonicalize(path).map_err(|source| DotnetSdkError::io(operation, path, source))
 }
 
 fn ensure_owned_directory(path: &Path, operation: &'static str) -> Result<(), DotnetSdkError> {

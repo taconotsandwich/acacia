@@ -190,6 +190,18 @@ fn archive_identity_uses_sha512() {
 }
 
 #[test]
+fn host_archives_from_the_same_manifest_have_distinct_cache_identities() {
+    let linux = manifest::load_embedded(Host::from_os_arch("linux", "x86_64").unwrap()).unwrap();
+    let windows =
+        manifest::load_embedded(Host::from_os_arch("windows", "x86_64").unwrap()).unwrap();
+    assert_eq!(linux.identity_sha256, windows.identity_sha256);
+    assert_ne!(
+        install::cache_identity(&linux),
+        install::cache_identity(&windows)
+    );
+}
+
+#[test]
 #[cfg(unix)]
 fn complete_cached_install_is_reused_without_network() {
     let temporary = tempfile::tempdir().unwrap();
@@ -213,9 +225,12 @@ fn cache_identity_does_not_follow_owned_component_symlinks() {
     let temporary = tempfile::tempdir().unwrap();
     let target = temporary.path().join("outside");
     std::fs::create_dir(&target).unwrap();
-    let version = temporary.path().join("10.0.403");
-    std::fs::create_dir(&version).unwrap();
-    symlink(&target, version.join("linux-x64")).unwrap();
+    let resolved = fixture_resolved();
+    symlink(
+        &target,
+        temporary.path().join(install::cache_identity(&resolved)),
+    )
+    .unwrap();
 
     assert!(matches!(
         install::ensure(temporary.path(), fixture_resolved(), &Default::default()),
@@ -383,10 +398,7 @@ fn seed_complete_install(
     manifest: &ResolvedManifest,
     reported_version: &str,
 ) -> (PathBuf, PathBuf) {
-    let identity = cache_root
-        .join(&manifest.version)
-        .join(manifest.host.as_str())
-        .join(&manifest.identity_sha256);
+    let identity = cache_root.join(install::cache_identity(manifest));
     let root = identity.join("root");
     let cli_home = identity.join("cli-home");
     std::fs::create_dir_all(root.join("sdk/10.0.403")).unwrap();
