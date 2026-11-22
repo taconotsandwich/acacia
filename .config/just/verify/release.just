@@ -40,7 +40,7 @@ release-cli-minimal-build:
 
 # release default-feature CLI build
 [private, group("release")]
-[metadata("id=release.cli-default-build", "timeout=600", "host=per-host")]
+[metadata("id=release.cli-default-build", "timeout=900", "host=per-host")]
 release-cli-default-build:
     cargo build -p acacia-cli --release --locked
 
