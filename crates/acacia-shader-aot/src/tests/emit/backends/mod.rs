@@ -254,3 +254,107 @@ struct Output { @location(0) color: vec4<f32>, @builtin(sample_mask) mask: u32 }
     }
 }
 
+#[test]
+fn spirv_workgroup_aggregates_keep_storage_layout_separate() {
+    use rspirv::{binary::Assemble, dr::Operand};
+    use spirv::{Decoration, Op, StorageClass};
+
+    let module = parsed_spirv(
+        r#"
+struct Item { matrix: mat3x3<f32>, values: array<array<vec3<f32>, 9>, 4> }
+@group(0) @binding(0) var<storage, read_write> data: Item;
+var<workgroup> workgroup_data: Item;
+@compute @workgroup_size(1) fn main() {
+    workgroup_data = data;
+    workgroupBarrier();
+    data = workgroup_data;
+}
+"#,
+    );
+    let definitions: std::collections::BTreeMap<_, _> = module
+        .types_global_values
+        .iter()
+        .filter_map(|item| item.result_id.map(|id| (id, item)))
+        .collect();
+    let mut pending = Vec::new();
+    for item in &module.types_global_values {
+        if item.class.opcode == Op::TypePointer
+            && item.operands[0] == Operand::StorageClass(StorageClass::Workgroup)
+        {
+            pending.push(item.operands[1].unwrap_id_ref());
+        }
+    }
+    assert!(!pending.is_empty());
+    let mut workgroup_types = std::collections::BTreeSet::new();
+    while let Some(id) = pending.pop() {
+        if !workgroup_types.insert(id) {
+            continue;
+        }
+        let item = definitions[&id];
+        match item.class.opcode {
+            Op::TypeArray => pending.push(item.operands[0].unwrap_id_ref()),
+            Op::TypeStruct => pending.extend(item.operands.iter().map(Operand::unwrap_id_ref)),
+            _ => {}
+        }
+    }
+    let mut storage_stride = false;
+    let mut storage_offset = false;
+    let mut storage_matrix_stride = false;
+    for item in &module.annotations {
+        let explicit = item.operands.iter().any(|operand| {
+            matches!(
+                operand,
+                Operand::Decoration(
+                    Decoration::ArrayStride
+                        | Decoration::Offset
+                        | Decoration::MatrixStride
+                        | Decoration::RowMajor
+                        | Decoration::ColMajor
+                        | Decoration::Block
+                        | Decoration::BufferBlock
+                )
+            )
+        });
+        if explicit {
+            let decorated = item.operands[0].unwrap_id_ref();
+            assert!(
+                !workgroup_types.contains(&decorated),
+                "Workgroup type {decorated} must have implicit layout"
+            );
+        }
+        storage_stride |= item
+            .operands
+            .contains(&Operand::Decoration(Decoration::ArrayStride));
+        storage_offset |= item
+            .operands
+            .contains(&Operand::Decoration(Decoration::Offset));
+        storage_matrix_stride |= item
+            .operands
+            .contains(&Operand::Decoration(Decoration::MatrixStride));
+    }
+    assert!(
+        storage_stride && storage_offset && storage_matrix_stride,
+        "storage arrays and matrices must retain their explicit layout"
+    );
+
+    let bytes: Vec<_> = module
+        .assemble()
+        .iter()
+        .flat_map(|word| word.to_le_bytes())
+        .collect();
+    let parsed = naga::front::spv::parse_u8_slice(
+        &bytes,
+        &naga::front::spv::Options {
+            adjust_coordinate_space: false,
+            strict_capabilities: false,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::all(),
+    )
+    .validate(&parsed)
+    .unwrap();
+}

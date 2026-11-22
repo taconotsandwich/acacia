@@ -8,6 +8,8 @@ use rspirv::{
 
 #[path = "spirv/sample_mask.rs"]
 mod sample_mask;
+#[path = "spirv/workgroup.rs"]
+mod workgroup;
 
 pub(super) fn legalize(words: &mut Vec<u32>) -> Result<(), String> {
     let mut module = load_words(words.as_slice()).map_err(|error| error.to_string())?;
@@ -17,6 +19,7 @@ pub(super) fn legalize(words: &mut Vec<u32>) -> Result<(), String> {
         .ok_or("SPIR-V header is missing")?
         .bound);
     sample_mask::lower(&mut module, &mut ids)?;
+    workgroup::lower(&mut module, &mut ids)?;
     module
         .header
         .as_mut()

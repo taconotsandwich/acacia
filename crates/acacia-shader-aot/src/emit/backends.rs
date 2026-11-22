@@ -284,7 +284,8 @@ pub(crate) fn emit_spirv(
     )
     .parse()
     .map_err(|error| format!("SPIR-V reflection parsing failed: {error}"))?;
-    // Vulkan represents one WGSL sample-mask word as array element zero.
+    // Storage users retain their explicit layouts; Workgroup users need
+    // independent implicit layouts, and mask I/O needs one-word arrays.
     vulkan_spirv::legalize(&mut words)?;
 
     let mut bytes = Vec::with_capacity(words.len() * 4);
