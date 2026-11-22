@@ -78,7 +78,7 @@ fn mutation_edits_stay_in_a_prepared_snapshot_and_reports_reach_the_caller() {
 
     // An ordinary check of the next copy must use original code even though
     // its restored source mtimes precede the last mutant's compilation.
-    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, Command::output).unwrap();
+    let snapshot = crate::cargo_hack::SourceSnapshot::prepare(root, 1, Command::output).unwrap();
     let mut baseline = Command::new("cargo");
     snapshot.configure(&mut baseline);
     let output = baseline
