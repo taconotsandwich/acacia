@@ -15,6 +15,7 @@ fn repository() -> tempfile::TempDir {
         "[package]\nname = 'mutation-diff-fixture'\nversion = '0.1.0'\nedition = '2021'\n[lib]\npath = 'source file.rs'\n[workspace]\n",
     )
     .unwrap();
+    fs::write(root.path().join("mutants.toml"), "gitignore = true\n").unwrap();
     fs::write(root.path().join("source file.rs"), "fn original() {}\n").unwrap();
     let output = Command::new(env!("CARGO"))
         .args(["generate-lockfile", "--offline"])
@@ -105,20 +106,23 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
     fs::write(
         bin.join("cargo"),
         r#"#!/bin/sh
-if [ "$1" = metadata ]; then exec "$MUTATION_TEST_CARGO" "$@"; fi
-[ "$1" = mutants ] || exit 90
-shift
+case "$1" in
+metadata) exec "$REAL_CARGO" "$@" --locked --offline ;;
+mutants) shift ;;
+*) exit 90 ;;
+esac
 [ "$1" = --in-place ] || exit 91
-while [ "$#" -gt 0 ]; do
-    if [ "$1" = --in-diff ]; then
-        printf '%s' "$2" > "$MUTATION_TEST_OUTPUT/diff-path"
-        /bin/cat "$2" > "$MUTATION_TEST_OUTPUT/received.diff"
-        pwd -P > "$MUTATION_TEST_OUTPUT/source-path"
-        exit 7
-    fi
-    shift
-done
-exit 92
+shift
+[ "$1" = --config ] && [ "$2" = mutants.toml ] && [ -f "$2" ] || exit 92
+shift 2
+[ "$1" = --output ] && [ "$2" = "$MUTATION_CALLER/target/mutants" ] || exit 93
+shift 2
+[ "$1" = --in-diff ] && [ "$#" = 2 ] || exit 94
+[ "$PWD" != "$MUTATION_CALLER" ] || exit 95
+printf '%s' "$2" > "$MUTATION_CALLER/diff-path"
+/bin/cat "$2" > "$MUTATION_CALLER/received.diff"
+pwd -P > "$MUTATION_CALLER/source-path"
+exit 7
 "#,
     )
     .unwrap();
@@ -130,8 +134,8 @@ exit 92
     let output = Command::new(env!("CARGO_BIN_EXE_acacia-dev-check"))
         .current_dir(root.path())
         .env("PATH", std::env::join_paths(paths).unwrap())
-        .env("MUTATION_TEST_CARGO", env!("CARGO"))
-        .env("MUTATION_TEST_OUTPUT", root.path())
+        .env("REAL_CARGO", env!("CARGO"))
+        .env("MUTATION_CALLER", root.path().canonicalize().unwrap())
         .args(["mutants", "--base", "HEAD"])
         .output()
         .unwrap();
@@ -149,6 +153,10 @@ exit 92
     assert!(
         !Path::new(&path).exists(),
         "temporary diff survived command failure"
+    );
+    assert_eq!(
+        fs::read_to_string(root.path().join("source file.rs")).unwrap(),
+        "fn changed() {}\n"
     );
 }
 
