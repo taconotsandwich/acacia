@@ -2,6 +2,7 @@
 // Chromium's fake microphone playing a known tone, then once more with the
 // permission refused. The benchmark harness prepares the capture tone and
 // serves prebuilt fixtures for both hosts.
+// Verify with just check web --only web.audio-input-state for fixture setup.
 import assert from "node:assert/strict";
 import { Browser, number, record } from "./browser.ts";
 import { accessSync } from "node:fs";
