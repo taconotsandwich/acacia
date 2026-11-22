@@ -148,4 +148,3 @@ done
     assert_exit(&output, 0);
     assert_step(&output, "admission.shared", "passed", "");
 }
-

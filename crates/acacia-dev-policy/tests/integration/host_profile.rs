@@ -63,7 +63,7 @@ printf '%s %s %s %s %s\n' "$ACACIA_CHECK_RATIO" "$CARGO_BUILD_JOBS" "$RUST_TEST_
             .env("RUST_TEST_THREADS", "99").env("NEXTEST_TEST_THREADS", "99")
             .env("ACACIA_CHECK_JOBS", "99")
             .env_remove("CARGO_BUILD_JOBS").env_remove("ACACIA_CHECK_RATIO")
-            .env_remove("ACACIA_CHECK_SETTINGS").stdin(Stdio::null());
+            .env_remove("ACACIA_CHECK_SETTINGS").env_remove("ACACIA_CHECK_UNIT").stdin(Stdio::null());
         command
     }
 }
@@ -81,7 +81,7 @@ fn assert_profile(output: Output, ratio: &str, jobs: usize) {
 }
 
 #[test]
-fn all_hosts_use_the_committed_ratio_and_keep_the_mac_profiles() {
+fn bare_metal_defaults_keep_the_mac_profiles() {
     let profile = Profile::new();
     for (os, cpus, memory, jobs) in [
         ("Darwin", 4, 8, 4),
@@ -132,7 +132,7 @@ fn each_ratio_controls_every_run_setting() {
 }
 
 #[test]
-fn workers_use_their_limits_even_with_inherited_eight_job_settings() {
+fn cgroup_limits_bound_bare_metal_run_capacity() {
     let profile = Profile::new();
     for (ratio, jobs) in [("1:2", 2), ("1:1", 4), ("2:1", 8)] {
         assert_profile(
@@ -146,6 +146,35 @@ fn workers_use_their_limits_even_with_inherited_eight_job_settings() {
                 .unwrap(),
             ratio,
             jobs,
+        );
+    }
+}
+
+#[test]
+fn fixed_workers_use_one_to_one_without_loading_bare_metal_settings() {
+    let profile = Profile::new();
+    fs::create_dir(profile.root.path().join("local")).unwrap();
+    fs::write(
+        profile.root.path().join("local/check.env"),
+        "export ACACIA_CHECK_RATIO=1:2\nexport CARGO_BUILD_JOBS=1\n",
+    )
+    .unwrap();
+    for ratio in ["1:2", "1:1", "2:1"] {
+        let mut command = profile.command("Linux", 64, 128);
+        command
+            .env("ACACIA_CHECK_UNIT", "1")
+            .env("ACACIA_CHECK_RATIO", ratio)
+            .env("PROFILE_MEMORY_LIMIT", "8589934592")
+            .env("PROFILE_CPU_LIMIT", "800000 100000");
+        assert_profile(command.output().unwrap(), "1:1", 8);
+        assert_profile(
+            command
+                .env("ACACIA_CHECK_SETTINGS", profile.root.path().join("missing"))
+                .env("CARGO_BUILD_JOBS", "8")
+                .output()
+                .unwrap(),
+            "1:1",
+            8,
         );
     }
 }

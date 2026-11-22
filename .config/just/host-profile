@@ -1,22 +1,26 @@
-# Sourced by check and plan. The ratio sizes a run inside the host or worker;
-# container resource limits are independent of this profile.
+# Sourced by check and plan. Fixed workers use 1:1; bare metal defaults to
+# 1:2 or its local setting. The ratio never changes container resource limits.
 acacia_host_profile() {
     local root=$1 common settings ratio_set=${ACACIA_CHECK_RATIO+x}
     local prior_ratio=${ACACIA_CHECK_RATIO-} jobs_set=${CARGO_BUILD_JOBS+x}
     local prior_jobs=${CARGO_BUILD_JOBS-} ratio cpu_share memory_share
     local host cpus memory limit quota period jobs steps requested device
 
-    common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || return 2
-    settings=${ACACIA_CHECK_SETTINGS:-"${common%/*}/local/check.env"}
-    if [ -f "$settings" ]; then
-        . "$settings" || return 2
-    elif [ -n "${ACACIA_CHECK_SETTINGS-}" ]; then
-        printf 'host profile: settings file does not exist: %s\n' "$settings" >&2
-        return 2
+    if [ "${ACACIA_CHECK_UNIT-}" = 1 ]; then
+        ratio=1:1
+    else
+        common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || return 2
+        settings=${ACACIA_CHECK_SETTINGS:-"${common%/*}/local/check.env"}
+        if [ -f "$settings" ]; then
+            . "$settings" || return 2
+        elif [ -n "${ACACIA_CHECK_SETTINGS-}" ]; then
+            printf 'host profile: settings file does not exist: %s\n' "$settings" >&2
+            return 2
+        fi
+        [ -z "$ratio_set" ] || ACACIA_CHECK_RATIO=$prior_ratio
+        [ -z "$jobs_set" ] || CARGO_BUILD_JOBS=$prior_jobs
+        ratio=${ACACIA_CHECK_RATIO-1:2}
     fi
-    [ -z "$ratio_set" ] || ACACIA_CHECK_RATIO=$prior_ratio
-    [ -z "$jobs_set" ] || CARGO_BUILD_JOBS=$prior_jobs
-    ratio=${ACACIA_CHECK_RATIO-1:2}
     case "$ratio" in
     1:2) cpu_share=1 memory_share=2 ;;
     1:1) cpu_share=1 memory_share=1 ;;

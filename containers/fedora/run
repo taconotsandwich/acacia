@@ -115,8 +115,7 @@ args=(
     --env SCCACHE_REDIS_KEY_PREFIX
     --env SCCACHE_REDIS_EXPIRATION
     --env CARGO_BUILD_JOBS
-    --env ACACIA_CHECK_RATIO
-    --env ACACIA_CHECK_SETTINGS
+    --env ACACIA_CHECK_UNIT=1
     --env RUST_TEST_THREADS
 )
 # A local sccache directory has exactly one server. A container name stays
@@ -130,12 +129,6 @@ if [[ -z "${SCCACHE_REDIS_ENDPOINT:-}" ]]; then
 fi
 if [[ -n "${ACACIA_CACHE_NETWORK:-}" ]]; then
     args+=(--network "$ACACIA_CACHE_NETWORK")
-fi
-# Mount only run settings so worktrees share the local ratio, not host tools.
-check_settings=${ACACIA_CHECK_SETTINGS:-"${common%/*}/local/check.env"}
-if [[ -f "$check_settings" ]]; then
-    check_settings=$(realpath "$check_settings")
-    args+=(--volume "$check_settings:$check_settings:ro" --env "ACACIA_CHECK_SETTINGS=$check_settings")
 fi
 args+=(--cpus "${ACACIA_CONTAINER_CPUS:-8}")
 args+=(--memory "${ACACIA_CONTAINER_MEMORY:-8g}" --memory-swap "${ACACIA_CONTAINER_MEMORY:-8g}")

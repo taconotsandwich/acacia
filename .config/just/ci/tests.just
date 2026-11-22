@@ -113,7 +113,7 @@ test:
     reject ci _capture --root "$root" --tier ui
     cp "$temporary/images.json" "$CI_STATE/worker-image.json"
     record 'default tiers retain the base image, explicit images win and UI requires its own artifacts and runtime image'
-    spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -c 'printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
+    spec=$(ci _capture --root "$root" --cpus 2 --memory-mib 512 --command bash -ec 'test "$ACACIA_CHECK_UNIT" = 1; printf "stdout evidence\n"; printf "stderr evidence\n" >&2; exit 7')
     check jq -e --arg image "$(jq -r .reference "$CI_STATE/worker-image.json")" '.image == $image' <<<"$spec"
     name=$(jq -r .id <<<"$spec")
     manifest=$(ci _job "$name")
