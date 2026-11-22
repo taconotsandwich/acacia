@@ -211,7 +211,10 @@ impl Row {
             .position(|word| *word == "--")
             .unwrap_or(self.args.len());
         command.extend(&self.args[..separator]);
-        if !self.args[..separator].contains(&"--locked") {
+        // Feature checks prune dev-dependencies in their source copy; the
+        // lockfile guard permits pruning without changing dependency identities.
+        if matches!(self.kind, RowKind::Libtest(_)) && !self.args[..separator].contains(&"--locked")
+        {
             command.push("--locked");
         }
         command.extend(&self.args[separator..]);

@@ -88,7 +88,7 @@ fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
             r#""name":"acacia-fs x86_64-unknown-linux-gnu each feature coverage","#,
             r#""command":["cargo","run","-p","acacia-dev-check","--locked","--","feature-check","cargo","hack","#,
             r#""check","--no-dev-deps","-p","acacia-fs","--lib","--target","#,
-            r#""x86_64-unknown-linux-gnu","--each-feature","--locked"],"timeout":1200,"tiers":["linux"],"#,
+            r#""x86_64-unknown-linux-gnu","--each-feature"],"timeout":1200,"tiers":["linux"],"#,
             r#""env":{},"unset":[],"host":["linux-x86_64"],"probe":[],"needs":[],"#,
             r#""resource":["feature-coverage"],"kind":null,"optional":false,"after":[]}"#,
         )
@@ -165,12 +165,8 @@ fn generated_rows_have_unique_ids_and_run_cargo() {
             .copied()
             .collect::<Vec<_>>();
         assert!(unlocked.ends_with(&arguments), "{}", row.id);
-        for (at, word) in command.iter().enumerate() {
-            if *word == "cargo" {
-                let options = command[at..].split(|word| *word == "--").next().unwrap();
-                assert!(options.contains(&"--locked"), "{}", row.id);
-            }
-        }
+        let options = command.split(|word| *word == "--").next().unwrap();
+        assert!(options.contains(&"--locked"), "{}", row.id);
     }
 }
 
