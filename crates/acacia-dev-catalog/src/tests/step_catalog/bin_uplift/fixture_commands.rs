@@ -38,7 +38,7 @@ impl Reader<'_> {
             return false;
         };
         let mut child_env = env.clone();
-        child_env.insert(FIXTURE_DEBUGINFO_ENV.to_owned(), Some("0".to_owned()));
+        child_env.insert(fixture.debuginfo_env().to_owned(), Some("0".to_owned()));
         let mut args = fixture
             .build_args()
             .into_iter()

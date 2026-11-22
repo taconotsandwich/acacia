@@ -42,3 +42,37 @@ fn fixture_command_requires_one_known_row() {
         );
     }
 }
+
+#[test]
+fn libtest_fixture_overrides_explicit_test_profile_debuginfo() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    std::fs::create_dir(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n[profile.dev]\ndebug = 1\n[profile.test]\ndebug = 1\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("Cargo.lock"),
+        "version = 4\n[[package]]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("src/lib.rs"), "pub fn worker() {}\n").unwrap();
+    std::fs::write(
+        root.join("build.rs"),
+        "fn main() { assert_eq!(std::env::var(\"DEBUG\").unwrap(), \"false\"); }\n",
+    )
+    .unwrap();
+
+    let executable = TEST_WORKER
+        .build(root)
+        .expect("libtest fixture disables test debuginfo");
+    assert!(
+        Command::new(executable)
+            .arg("--list")
+            .status()
+            .unwrap()
+            .success()
+    );
+}

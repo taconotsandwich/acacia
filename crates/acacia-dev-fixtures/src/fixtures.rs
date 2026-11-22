@@ -165,8 +165,16 @@ impl Fixture {
     /// The build its step runs.
     pub fn build_args(&self) -> Vec<&'static str> {
         let mut args = self.args.to_vec();
-        args.extend(["--target-dir", FIXTURE_TARGET]);
+        args.extend(["--locked", "--target-dir", FIXTURE_TARGET]);
         args
+    }
+
+    pub const fn debuginfo_env(&self) -> &'static str {
+        if self.executable.test_profile {
+            "CARGO_PROFILE_TEST_DEBUG"
+        } else {
+            FIXTURE_DEBUGINFO_ENV
+        }
     }
 
     /// Builds the row in [`FIXTURE_TARGET`] and returns its canonical executable.
@@ -175,7 +183,7 @@ impl Fixture {
         let mut command = Command::new("cargo");
         command
             .current_dir(root)
-            .env(FIXTURE_DEBUGINFO_ENV, "0")
+            .env(self.debuginfo_env(), "0")
             .args(self.build_args())
             .arg("--message-format=json-render-diagnostics");
         let artifacts = capture_cargo_artifacts(label, &self.executable, &mut command)?;
