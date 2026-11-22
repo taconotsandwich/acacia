@@ -333,6 +333,12 @@ fn push_default_rows(
         .iter()
         .map(|entry| entry.package)
         .collect::<BTreeSet<_>>();
+    let replacement_packages = catalog
+        .explicit
+        .iter()
+        .filter(|entry| entry.step_id.strip_prefix("breadth.") == Some(entry.package))
+        .map(|entry| entry.package)
+        .collect::<BTreeSet<_>>();
     for package_name in breadth_packages {
         let package = inventory
             .packages
@@ -345,6 +351,7 @@ fn push_default_rows(
             .iter()
             .any(|target| target.kind == InventoryKind::Library);
         if variant_packages.contains(package_name.as_str())
+            || replacement_packages.contains(package_name.as_str())
             || (!has_library && explicit_packages.contains(package_name.as_str()))
         {
             continue;

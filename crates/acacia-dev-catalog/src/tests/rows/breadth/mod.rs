@@ -1,6 +1,8 @@
 use super::*;
 use crate::cargo_inventory::InventoryTarget;
 
+mod defaults;
+
 const POLICY_HEADER: &str =
     "kind\tstep_id\tname\tpackage\targs\ttargets\ttimeout\tfixture\tcapability";
 
@@ -75,7 +77,7 @@ fn packages(names: &[&str]) -> BTreeSet<String> {
 fn policy_contains_only_the_three_exception_shapes() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let catalog = policy::load(&root).unwrap();
-    assert_eq!(catalog.explicit.len(), 47);
+    assert_eq!(catalog.explicit.len(), 54);
     assert_eq!(catalog.variants.len(), 18);
     let fresh_ids = catalog
         .explicit

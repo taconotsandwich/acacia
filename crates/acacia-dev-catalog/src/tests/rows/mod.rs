@@ -5,6 +5,7 @@ use crate::cargo_hack::matrix::{Check, Package, Target, package_checks};
 use acacia_dev_fixtures::import_artifacts::IMPORT_FIXTURE_WORKER;
 
 mod feature_coverage;
+mod ui_breadth;
 
 fn workspace_rows() -> (Vec<Row>, Vec<Row>) {
     let root = acacia_dev_support::workspace_root().unwrap();
