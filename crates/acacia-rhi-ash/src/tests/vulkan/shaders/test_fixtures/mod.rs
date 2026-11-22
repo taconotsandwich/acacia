@@ -352,7 +352,16 @@ fn descriptor(
         .flat_map(u32::to_le_bytes)
         .collect::<Vec<_>>();
     let mut abi = abi.clone();
-    crate::bake_ash_shader_reflection(&mut abi, &payload).unwrap();
+    let reflection_module = naga::front::spv::parse_u8_slice(
+        &payload,
+        &naga::front::spv::Options {
+            adjust_coordinate_space: false,
+            strict_capabilities: false,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    crate::bake_ash_shader_reflection(&mut abi, &payload, &reflection_module).unwrap();
     ShaderDescriptor {
         label: None,
         package_digest,

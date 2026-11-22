@@ -29,7 +29,9 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
 
     // Metal prefixes symbols because variants share one linked namespace. Each
     // SPIR-V module is isolated, and its variant entry list is already unique.
-    let (payload, emitted_entries) = emit_spirv(&variant.module, &variant.info)?;
+    let emitted = emit_spirv(&variant.module, &variant.info)?;
+    let payload = emitted.bytes;
+    let emitted_entries = emitted.entry_points;
     if !payload.len().is_multiple_of(4) || !payload.starts_with(&SPIRV_MAGIC) {
         return Err(format!(
             "SPIR-V emission for '{}' produced an invalid module",
@@ -112,7 +114,7 @@ pub(super) fn compile_ash_variant(variant: &PreparedVariant) -> Result<AshVarian
             entry_points,
         },
     };
-    acacia_rhi_ash::bake_ash_shader_reflection(&mut abi, &payload)
+    acacia_rhi_ash::bake_ash_shader_reflection(&mut abi, &payload, &emitted.reflection_module)
         .map_err(|error| format!("failed to bake Vulkan reflection: {error}"))?;
     let backend_abi = encode_ash_backend_abi(&abi)
         .map_err(|error| format!("failed to encode Vulkan backend ABI: {error}"))?;

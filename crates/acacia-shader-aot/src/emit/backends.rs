@@ -208,10 +208,16 @@ pub(crate) fn assign_msl_resource_slots(
     Ok(resources)
 }
 
+pub(crate) struct SpirvEmission {
+    pub bytes: Vec<u8>,
+    pub entry_points: Vec<EmittedEntryPoint>,
+    pub reflection_module: naga::Module,
+}
+
 pub(crate) fn emit_spirv(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
-) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
+) -> Result<SpirvEmission, String> {
     use naga::back::spv;
 
     let has_dynamic_binding_array = module.global_variables.iter().any(|(_, variable)| {
@@ -263,6 +269,17 @@ pub(crate) fn emit_spirv(
         }
     }
 
+    // Retain the writer's interface changes for reflection baking.
+    let reflection_module = naga::front::spv::Frontend::new(
+        words.iter().copied(),
+        &naga::front::spv::Options {
+            adjust_coordinate_space: false,
+            strict_capabilities: false,
+            ..Default::default()
+        },
+    )
+    .parse()
+    .map_err(|error| format!("SPIR-V reflection parsing failed: {error}"))?;
     let mut bytes = Vec::with_capacity(words.len() * 4);
     for word in &words {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -277,7 +294,11 @@ pub(crate) fn emit_spirv(
         });
     }
 
-    Ok((bytes, entry_points))
+    Ok(SpirvEmission {
+        bytes,
+        entry_points,
+        reflection_module,
+    })
 }
 
 fn non_uniform_binding_capabilities(

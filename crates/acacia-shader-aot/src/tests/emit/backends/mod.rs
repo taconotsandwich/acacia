@@ -57,7 +57,7 @@ fn main(
 }
 "#;
     let (module, info) = parse_and_validate(source).unwrap();
-    let (bytes, _) = emit_spirv(&module, &info).unwrap();
+    let bytes = emit_spirv(&module, &info).unwrap().bytes;
     let words = words(&bytes);
     let declarations = declarations(&words);
     let opcodes = opcodes(&words);
@@ -100,7 +100,7 @@ fn main() -> VertexOutput {
 }
 "#;
     let (module, info) = parse_and_validate(source).unwrap();
-    let (bytes, _) = emit_spirv(&module, &info).unwrap();
+    let bytes = emit_spirv(&module, &info).unwrap().bytes;
     let options = naga::front::spv::Options {
         adjust_coordinate_space: false,
         strict_capabilities: false,
@@ -142,7 +142,7 @@ fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 }
 "#;
     let (module, info) = parse_and_validate(source).unwrap();
-    let (bytes, _) = emit_spirv(&module, &info).unwrap();
+    let bytes = emit_spirv(&module, &info).unwrap().bytes;
     let declarations = declarations(&words(&bytes));
 
     assert!(declarations.contains(&spirv::Capability::SampledImageArrayNonUniformIndexing));

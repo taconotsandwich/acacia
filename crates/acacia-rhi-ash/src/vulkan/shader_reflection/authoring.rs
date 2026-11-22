@@ -8,10 +8,15 @@ use acacia_rhi::{RhiError, RhiResult, ShaderStage};
 #[path = "requirements.rs"]
 mod requirements;
 
-pub fn bake_ash_shader_reflection(abi: &mut AshBackendAbi, payload: &[u8]) -> RhiResult<()> {
+pub fn bake_ash_shader_reflection(
+    abi: &mut AshBackendAbi,
+    payload: &[u8],
+    module: &naga::Module,
+) -> RhiResult<()> {
     use sha2::{Digest, Sha256};
+    reject_component_decorations(payload)?;
     let (entries, required_features, requires_sample_rate_shading) =
-        validate_spirv_module(abi, payload, requirements::supported())?;
+        validate_shader_module(abi, module, requirements::supported())?;
     abi.reflection = crate::VulkanShaderReflection {
         payload_digest: Sha256::digest(payload).into(),
         required_features,
@@ -28,23 +33,13 @@ pub fn bake_ash_shader_reflection(abi: &mut AshBackendAbi, payload: &[u8]) -> Rh
     Ok(())
 }
 
-pub(super) fn validate_spirv_module(
+fn validate_shader_module(
     abi: &AshBackendAbi,
-    payload: &[u8],
+    module: &naga::Module,
     capabilities: naga::valid::Capabilities,
 ) -> RhiResult<(Vec<NativeShaderEntry>, acacia_rhi::GraphicsFeatures, bool)> {
-    reject_component_decorations(payload)?;
-    let options = naga::front::spv::Options {
-        adjust_coordinate_space: false,
-        // Naga 29 emits ShaderNonUniform but its reader does not list that declaration. The
-        // caller's explicit declaration scan applies the logical-device allowlist first.
-        strict_capabilities: false,
-        ..Default::default()
-    };
-    let module = naga::front::spv::parse_u8_slice(payload, &options)
-        .map_err(|error| rejected(format!("SPIR-V parsing failed: {error}")))?;
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), capabilities)
-        .validate(&module)
+        .validate(module)
         .map_err(|error| rejected(format!("SPIR-V validation failed: {error:?}")))?;
     if module.entry_points.len() != abi.shader.entry_points.len() {
         return Err(rejected(
@@ -72,7 +67,7 @@ pub(super) fn validate_spirv_module(
             })?;
         let entry = &module.entry_points[entry_index];
         let entry_info = info.get_entry_point(entry_index);
-        let interface = reflect_entry_interface(&module, entry, entry_info.dual_source_blending)?;
+        let interface = reflect_entry_interface(module, entry, entry_info.dual_source_blending)?;
         let mut bindings = Vec::new();
         let mut reflected_bindings = Vec::new();
         let mut sized_bindings = Vec::new();
@@ -85,7 +80,7 @@ pub(super) fn validate_spirv_module(
             }
             if let Some(binding) = variable.binding {
                 bindings.push((binding.group, binding.binding));
-                reflected_bindings.push(reflect_binding(&module, variable, binding)?);
+                reflected_bindings.push(reflect_binding(module, variable, binding)?);
                 if needs_array_length(variable.ty, &module.types) {
                     sized_bindings.push((binding.group, binding.binding));
                 }
@@ -177,7 +172,7 @@ pub(super) fn validate_spirv_module(
             interface,
         });
     }
-    let (required_features, sample_rate_shading) = requirements::reflect(&module);
+    let (required_features, sample_rate_shading) = requirements::reflect(module);
     Ok((native_entries, required_features, sample_rate_shading))
 }
 

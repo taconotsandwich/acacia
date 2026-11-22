@@ -15,7 +15,7 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-vulkan-video-capabilities = { path = "../acacia-vulkan-video-capabilities" }
 ash = "=0.38.0"
 vk-mem.workspace = true
-naga = { version = "=30.0.1", features = ["spv-in"], optional = true }
+naga = { version = "=30.0.1", optional = true }
 postcard.workspace = true
 serde.workspace = true
 sha2.workspace = true

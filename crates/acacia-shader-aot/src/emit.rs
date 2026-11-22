@@ -294,7 +294,8 @@ pub fn emit_registries(
                 for &target in targets {
                     let emitted = match target {
                         EmitTarget::Msl => emit_msl(&module, &info),
-                        EmitTarget::SpirV => emit_spirv(&module, &info),
+                        EmitTarget::SpirV => emit_spirv(&module, &info)
+                            .map(|emission| (emission.bytes, emission.entry_points)),
                     };
                     match emitted {
                         Ok((bytes, entry_points)) => artifacts.push(EmittedArtifact {
