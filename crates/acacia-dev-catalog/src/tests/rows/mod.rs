@@ -105,6 +105,7 @@ fn cold_windows_rows_get_a_longer_limit() {
                 args: Vec::new(),
                 mode: "each",
             },
+            1,
         )
         .timeout
     };

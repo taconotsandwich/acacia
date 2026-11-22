@@ -130,10 +130,10 @@ fn an_audio_output_step_requires_its_device_resource() {
     );
     device.probes = vec!["audio-output-device".to_owned()];
     assert_eq!(
-        missing_resources(std::slice::from_ref(&device)),
+        missing_resources(std::slice::from_ref(&device), 1),
         ["breadth.acacia-audio-device.device: audio-device"]
     );
 
     device.resources = vec!["audio-device".to_owned()];
-    assert!(missing_resources(&[device]).is_empty());
+    assert!(missing_resources(&[device], 1).is_empty());
 }
