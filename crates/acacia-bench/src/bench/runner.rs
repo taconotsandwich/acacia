@@ -410,16 +410,14 @@ fn run_at(
     for sample in completed.reference.iter().flatten() {
         if super::metrics::absolute(sample)?.is_some() {
             inconclusive = true;
-            println!(
-                "REFERENCE {} {} ({:?})",
-                if sample.failed.is_some() {
-                    "FAILED"
-                } else {
-                    "LIMIT"
-                },
-                sample.id,
-                sample.metric
-            );
+            if let Some(reason) = &sample.failed {
+                println!(
+                    "REFERENCE FAILED {} ({:?}): {reason}",
+                    sample.id, sample.metric
+                );
+            } else {
+                println!("REFERENCE LIMIT {} ({:?})", sample.id, sample.metric);
+            }
         }
     }
     if failed {

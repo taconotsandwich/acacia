@@ -173,6 +173,11 @@ fn failed_or_out_of_bounds_references_are_inconclusive_and_named_as_references()
                     Verdict::Inconclusive(reason)
                         if reason.starts_with("reference ")
                             && reason.contains(&current.id)
+                            && if workload_failed {
+                                reason.contains("FAILED: reference workload exited unsuccessfully")
+                            } else {
+                                reason.contains("LIMIT: absolute bound breached")
+                            }
                 ));
                 let limited = Sample {
                     absolute_limit: Some(99.0),

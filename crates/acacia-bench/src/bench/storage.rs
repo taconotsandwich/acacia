@@ -516,8 +516,12 @@ fn sample_verdict(
     if let Some(reference) = paired
         && super::metrics::absolute(reference)?.is_some()
     {
+        let reason = reference.failed.as_ref().map_or_else(
+            || "LIMIT: absolute bound breached".into(),
+            |reason| format!("FAILED: {reason}"),
+        );
         return Ok(Verdict::Inconclusive(format!(
-            "reference {} ({:?}) failed or breached its bound",
+            "reference {} ({:?}) {reason}",
             reference.id, reference.metric
         )));
     }
