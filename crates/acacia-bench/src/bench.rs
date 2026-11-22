@@ -110,19 +110,62 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
 }
 
 fn print_help() {
-    println!("just bench list|check|build|run|compare [SET|TARGET]");
-    println!("  build prepares every binary and fixture before a run can start");
-    println!("  run [--repeat 5] [--quiet] [--baseline NAME]");
+    println!("Usage: just bench COMMAND [SET|TARGET] [OPTIONS]");
+    println!("Build, measure and compare workloads declared in benchmarks.toml.");
+    println!("SET|TARGET defaults to all; use list to see cases and capabilities.");
+    println!();
+    println!("Commands:");
+    println!("  list [SET|TARGET]     List case IDs, owning targets, runners and capabilities.");
+    println!(
+        "  check                Validate the entire registry and source coverage; no set argument."
+    );
+    println!(
+        "  build [SET|TARGET]    Prepare/cache binaries, samples and fixtures without measuring."
+    );
+    println!(
+        "  run [SET|TARGET]      Prepare current inputs, measure repeats and save the latest run."
+    );
+    println!(
+        "  compare [SET|TARGET]  Compare the latest current-source run with a named baseline."
+    );
+    println!("  help                 Show this help; COMMAND --help shows the same reference.");
+    println!();
+    println!("Run options:");
+    println!("  --repeat N           Independent repeats, 1..30 (default 5).");
+    println!("  --quiet              Attest a reserved host for relative timing comparisons.");
+    println!(
+        "  --baseline NAME      Run retained baseline programs beside the candidate for pairing."
+    );
+    println!("                       Omit when collecting new cases for baseline promotion.");
     println!("  Available timed targets always execute; absolute bounds apply on every host.");
-    println!("  --quiet qualifies relative timing comparisons only.");
-    println!("  Baselines retain conclusive samples and reasons for absent measurements.");
-    println!("  compare --baseline NAME [--set-baseline --reason TEXT]");
-    println!("Results, prepared binaries and reasoned baselines persist outside target.");
+    println!(
+        "  --quiet qualifies relative timing only; missing/noisy qualification is INCONCLUSIVE."
+    );
+    println!();
+    println!("Compare options:");
+    println!("  --baseline NAME      Required named reference for this set/target.");
+    println!("  --set-baseline       Save conclusive latest samples and absence reasons as NAME.");
+    println!("  --reason TEXT        Required nonempty explanation with --set-baseline only.");
+    println!("  Promotion requires current-source results; rebuild/run after a source change.");
+    println!("  Conclusive relative regressions may be accepted with a recorded reason.");
+    println!("  Failed or over-limit targets are saved as absent and still fail the command.");
+    println!();
+    println!("  -h, --help           Show this help without building or probing workloads.");
+    println!("Baseline names start with an ASCII letter/digit; then letters, digits, -, _,");
+    println!("or single dots (no '..'). Results persist outside target under ACACIA_BENCH_HOME");
+    println!("or the platform state directory; runs are per worktree, baselines share the store.");
     println!(
         "Local comparisons fail on every conclusive regression; noisy results are INCONCLUSIVE."
     );
     println!(
-        "ACACIA_BENCH_GATE=linux-instructions limits CI failures to Linux instruction regressions."
+        "ACACIA_BENCH_GATE=linux-instructions limits CI relative failures to Linux instructions."
+    );
+    println!(
+        "Candidate absolute breaches and workload failures always fail; inconclusive commands exit 3."
+    );
+    println!();
+    println!(
+        "Example: just bench compare core --baseline local --set-baseline --reason 'reserved host'"
     );
 }
 

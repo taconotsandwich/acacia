@@ -1,3 +1,21 @@
+//! Retention follows published references rather than age or a fixed run count.
+//! Collection runs after preparation, latest-run publication and baseline promotion.
+//! Before build/run, prepared target manifests for removed registry targets (and
+//! set manifests containing them) are discarded, allowing their inputs to be swept.
+//!
+//! Every prepared manifest and latest run in a live namespace, plus every named
+//! baseline, keeps its referenced artifacts and raw run output. Unreferenced
+//! artifacts, raw runs, all disposable execution workspaces, old baseline-input
+//! snapshots and content objects are pruned. Baseline manifests are never aged out;
+//! reason history is bounded separately during promotion.
+//!
+//! A namespace is stale only after its worktree and registered Git directory are
+//! gone, or its CI job lease is no longer held. Stale namespaces are removed unless
+//! a baseline still references their inputs. Locks protect active namespaces,
+//! including unpublished preparations. Unreadable references or unsafe storage
+//! shapes cause collection to skip the affected scope and shared inputs, preserving
+//! evidence rather than guessing what is safe to delete.
+
 use super::{namespace, read};
 use acacia_file_lock::{FileLock, TryLockError};
 use serde::Deserialize;

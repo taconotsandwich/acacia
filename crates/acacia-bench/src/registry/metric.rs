@@ -7,6 +7,9 @@ use std::{
     hash::{Hash, Hasher},
 };
 
+/// A metric ID from the top-level `metrics` table; target defaults use
+/// `instructions`. Registry references are resolved against that table, while
+/// persisted samples also carry a definition to preserve the original policy.
 #[derive(Clone)]
 pub struct Metric {
     name: Cow<'static, str>,
@@ -161,16 +164,22 @@ impl<'de> Deserialize<'de> for Metric {
     where
         D: Deserializer<'de>,
     {
+        /// Self-contained metric form used by persisted samples.
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Resolved {
+            /// Required metric ID; registry loading still resolves it from the table.
             name: String,
+            /// Required original policy, validated before accepting stored samples.
             definition: MetricDefinition,
         }
+        /// String references and self-contained stored definitions share a reader.
         #[derive(Deserialize)]
         #[serde(untagged)]
         enum Value {
+            /// An ID resolved by the registry before use.
             Name(String),
+            /// A persisted ID and its policy at measurement time.
             Resolved(Resolved),
         }
         match Value::deserialize(deserializer)? {
@@ -189,40 +198,66 @@ impl<'de> Deserialize<'de> for Metric {
     }
 }
 
+/// Required regression direction, serialized as `lower` or `higher`.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
+    /// `lower`: an increase beyond the relative threshold is a regression.
     Lower,
+    /// `higher`: a decrease beyond the relative threshold is a regression.
     Higher,
 }
 
+/// Measurement category, independent of the metric ID or display unit.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Meaning {
+    /// `instructions`: fixed-work instruction counts, collected under Callgrind.
     Instructions,
+    /// `time`: durations whose observations are reduced within each repeat.
     Time,
+    /// `counter` (default): quantities such as bytes or allocations.
     #[default]
     Counter,
 }
 
+/// Policy for a named metric. Numeric observations are divided by `scale`
+/// before comparison; absolute bounds therefore use this definition's units.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct MetricDefinition {
+    /// Required nonblank unit label without control characters, such as `ns`.
     pub unit: String,
+    /// `instructions`, `time` or `counter` (default); controls collection semantics.
     #[serde(default)]
     pub meaning: Meaning,
+    /// Finite positive raw units per displayed unit; default `1.0`.
     #[serde(default = "one")]
     pub scale: f64,
+    /// Require quiet qualification for relative comparisons; default `false`.
+    /// Absolute bounds remain enforceable when qualification fails.
     #[serde(default)]
     pub quiet: bool,
+    /// Compare freshly paired reference/candidate repeats with 95% confidence
+    /// bounds instead of medians; default `false`.
     #[serde(default)]
     pub paired: bool,
+    /// Optional finite nonnegative noise fraction (for example `0.05` = 5%).
+    /// Limits confidence half-width when paired, deviation from median otherwise;
+    /// omission disables the noise limit.
     pub noise: Option<f64>,
+    /// Independent repeats required for paired comparison; default `1`.
+    /// Must be positive, and at least `5` when `paired = true`.
     #[serde(default = "one_repeat")]
     pub minimum_repeats: usize,
+    /// Counter stdout field names emitted as separate `cargo-counter` measurements;
+    /// empty by default. Names must be nonempty, unique here and not shared
+    /// with another metric.
     #[serde(default)]
     pub counter_fields: Vec<String>,
+    /// Required `lower` or `higher` regression direction.
     pub direction: Direction,
+    /// Required finite nonnegative allowed relative change; `0.05` means 5%.
     pub relative_threshold: f64,
 }
 
@@ -290,6 +325,7 @@ impl Default for MetricDefinition {
     }
 }
 
+/// Named policies; metric IDs use the registry ID grammar.
 pub type MetricTable = BTreeMap<Metric, MetricDefinition>;
 
 #[cfg(test)]

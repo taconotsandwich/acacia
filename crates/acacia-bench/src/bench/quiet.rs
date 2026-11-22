@@ -5,6 +5,10 @@ pub(super) struct Session {
 }
 
 impl Session {
+    /// `--quiet` attests that the host is reserved. Linux also checks a finite
+    /// cgroup CPU budget and outside CPU activity before and during measurement;
+    /// failed qualification makes relative timing inconclusive, without hiding
+    /// measured values or disabling absolute limits.
     pub(super) fn begin(attested: bool) -> Result<Self, String> {
         if !attested {
             return Err(

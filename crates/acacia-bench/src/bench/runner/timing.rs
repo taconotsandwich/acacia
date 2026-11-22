@@ -33,6 +33,11 @@ fn quiet_reason(
     }
 }
 
+/// Quiet is qualification for relative limits, not permission to run a workload.
+/// Available targets still execute without it, and absolute bounds always apply:
+/// a busy host can make a speed comparison unfair but cannot excuse a broken
+/// allocation budget, missed deadline or incomplete workload. Workload-sourced
+/// timing qualifies its own reserved environment instead of this host's CPU use.
 pub(super) fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
     if target.timing_source == acacia_bench::registry::TimingSource::Workload {
         return false;

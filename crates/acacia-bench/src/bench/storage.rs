@@ -1,3 +1,23 @@
+//! Durable benchmark state lives outside `target`, so cleaning a build cannot
+//! erase the reference needed to judge a regression. `ACACIA_BENCH_HOME` overrides
+//! the absolute storage root; defaults are `%LOCALAPPDATA%/Acacia/bench` on Windows,
+//! `~/Library/Application Support/Acacia/bench` on macOS, and
+//! `$XDG_STATE_HOME/acacia/bench` (or `~/.local/state/acacia/bench`) elsewhere.
+//! The Fedora runner mounts a persistent `acacia-bench-state` volume there.
+//!
+//! Each machine/store has `namespaces/<hash>/`, keyed by the worktree path and
+//! optional `ACACIA_ATTEMPT`, so parallel worktrees and CI attempts do not replace
+//! each other's latest results. Within a namespace, `prepared/target-<id>.json`
+//! and `prepared/set-<selection>.json` point to retained `artifacts/`; `runs/` keeps
+//! the latest `<selection>.json`, and `raw/<run-id>/` holds tool output. Mutable
+//! `workspaces/<run-id>/` copies isolate execution from retained inputs.
+//!
+//! Named `baselines/<selection>/<name>.json`, pinned `baseline-inputs/<artifact-id>/`
+//! and content-addressed `objects/` are shared across those namespaces in the same
+//! store. A baseline freezes its measurement policy, environment, programs and
+//! inputs; it is a reference for a machine/environment, not a portable score.
+//! See the baseline module for promotion and source freshness rules.
+
 #[path = "storage/baseline.rs"]
 mod baseline;
 pub(super) use baseline::missing_reason;

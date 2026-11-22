@@ -1,3 +1,10 @@
+//! Schema for `benchmarks.toml`; unknown fields are rejected by each record.
+//!
+//! Target, set, case, metric, capability and fixture IDs start with a lowercase
+//! ASCII letter or digit and otherwise contain only those characters, `-`, `_`
+//! or `.`. References name declarations in this file. Required fields have no
+//! implicit value; optional fields below state their omission behavior.
+
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -8,24 +15,41 @@ pub mod validation;
 pub use validation::validate_id;
 use validation::{collect_unique, validate_target};
 
+/// Execution adapter, written in kebab-case; every target must choose one.
+/// Instruction adapters accept instruction primaries and non-time auxiliary
+/// metrics. Criterion/examples accept non-instruction metrics; .NET examples
+/// accept time metrics only. Counter metrics must share units with a declared
+/// `counter_fields` mapping. Commands accept any declared metric category.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Runner {
+    /// `cargo-criterion`: a Criterion bench emitting measurement records in test mode.
     CargoCriterion,
+    /// `cargo-instructions`: a Criterion bench using fixed-work Callgrind counts.
     CargoInstructions,
+    /// `cargo-callgrind`: a custom Cargo bench measured under Callgrind.
     CargoCallgrind,
+    /// `cargo-counter`: a single-case Cargo bench emitting allocator counters on stdout.
     CargoCounter,
+    /// `cargo-example`: a release example emitting measurement records.
     CargoExample,
+    /// `dotnet-callgrind`: a published managed workload with Callgrind case markers.
     DotnetCallgrind,
+    /// `dotnet-example`: a published managed workload emitting time records.
     DotnetExample,
+    /// `command`: a retained source workload with explicit build and runtime argv.
     Command,
 }
 
+/// Where timing qualification happens: `host` (default) or `workload`.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 pub enum TimingSource {
+    /// Qualify quiet metrics using the local host reservation and CPU telemetry.
     #[default]
     Host,
+    /// Trust workload timing context, for example a reserved remote CI worker.
+    /// Requires a time metric and `cargo-example`, `dotnet-example` or `command`.
     Workload,
 }
 
@@ -57,22 +81,31 @@ mod metric;
 pub use cases::Cases;
 pub use metric::{Direction, Meaning, Metric, MetricDefinition, MetricTable};
 
+/// An extra measurement that must be present even without an absolute limit.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Output {
+    /// Required case ID, equal to a target case or a dot-separated descendant.
+    /// A leading `.` expands the suffix under every case in the target.
     pub case: String,
+    /// Required metric declared in the registry's `metrics` table.
     pub metric: Metric,
 }
 fn outputs<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Output>, D::Error> {
+    /// Shorthand for the product of target cases and metric suffixes.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Product {
+        /// Required suffix-to-metric map; each key becomes `.<suffix>` on every case.
         metrics: BTreeMap<String, Metric>,
     }
+    /// `required_outputs` accepts explicit rows or a suffix product.
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Spec {
+        /// Each row supplies its own case and metric.
         Rows(Vec<Output>),
+        /// Expand `metrics = { suffix = "metric-id" }` for every target case.
         Product(Product),
     }
     Ok(match Spec::deserialize(deserializer)? {
@@ -88,93 +121,174 @@ fn outputs<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Outp
     })
 }
 
+/// Availability requirements combined with AND; an unavailable target is recorded
+/// as absent rather than silently dropped. Each omitted field adds no restriction.
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Capability {
+    /// Allowed `std::env::consts::OS` strings; empty (default) accepts every OS.
     #[serde(default)]
     pub platforms: Vec<String>,
+    /// Allowed `std::env::consts::ARCH` strings; empty (default) accepts every CPU.
     #[serde(default)]
     pub architectures: Vec<String>,
+    /// Environment variable that must be set; omitted by default. Its value is
+    /// fingerprinted so a changed device or worker invalidates relative comparisons.
     pub environment: Option<String>,
+    /// Optional `acacia-dev-probe` name from
+    /// [`ProbeKind::ALL`](acacia_dev_support::probe_kind::ProbeKind::ALL).
+    /// Accepted names: `gpu-adapter`, `gpu-bindless-textures`, `vulkan-av1-decoder`,
+    /// `apple-hardware-av1-decoder`, `audio-output-device`, `linux-network-isolation`,
+    /// `packed-player-host`, `ios-device`, `windows-device`, `linux-kde-gui`,
+    /// `macos-gui`, `chrome-for-testing`, `qemu`, `oci-engine`, `kind`, `kubectl`.
+    /// Omission runs no probe; probe exit 77 means unavailable.
     pub probe: Option<String>,
+    /// Program-to-version-argv map; empty by default. Programs must be on PATH,
+    /// and successful stdout is fingerprinted to prevent cross-version comparisons.
     #[serde(default)]
     pub tools: BTreeMap<String, Vec<String>>,
 }
+/// A helper built before measurement and retained alongside the workload.
+/// All four fields are required and nonempty; paths expand `{exe}` to the host's
+/// executable suffix so the same declaration can retain Windows binaries.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fixture {
+    /// Arguments to `acacia-dev-fixtures`, such as `["fixture", "play-child"]`.
     pub build: Vec<String>,
+    /// Workspace-relative path of the built file to copy into the artifact.
     pub output: String,
+    /// Filename/path within the retained artifact for the copied helper.
     pub destination: String,
+    /// Workload environment variable receiving the retained helper's path.
     pub environment: String,
 }
 const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;
 
+/// Top-level registry: classification and policy live together so `bench check`
+/// can verify workload discovery without running the measurements.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RegistryFile {
+    /// Required schema version; only `1` is accepted.
     schema_version: u32,
+    /// Metric ID to policy definition; empty by default. Every referenced metric,
+    /// including the default `instructions`, must be declared here.
     #[serde(default)]
     metrics: MetricTable,
+    /// Cargo benches deliberately excluded from the runner; empty by default.
     #[serde(default)]
     manual_experiments: Vec<ManualExperiment>,
+    /// Required target list, with unique target IDs and globally unique case IDs.
     targets: Vec<BenchmarkTarget>,
+    /// Required list of unique public set IDs. `all` is added automatically;
+    /// target memberships must name declared sets and must not name `all`.
     sets: Vec<String>,
+    /// Named availability requirements referenced by targets; empty by default.
     #[serde(default)]
     capabilities: BTreeMap<String, Capability>,
+    /// Named retained helper definitions referenced by targets; empty by default.
     #[serde(default)]
     fixtures: BTreeMap<String, Fixture>,
 }
 
+/// An explicit exemption from automatic benchmark coverage. Each Cargo bench
+/// must have exactly one classification: registered target or manual experiment.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManualExperiment {
+    /// Required workspace Cargo package ID.
     pub package: String,
+    /// Required Cargo bench name within that package.
     pub bench: String,
+    /// Required explanation containing both package and bench names; no leading
+    /// or trailing whitespace or control characters, to keep exemptions specific.
     pub rationale: String,
 }
 
+/// One buildable workload and its measurement contract. IDs follow the module's
+/// grammar; fields selected by a runner must agree with that runner's adapter.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct BenchmarkTarget {
+    /// Required unique target ID; cannot collide with a public set ID.
     pub id: String,
+    /// Required public set memberships; may be empty. `all` membership is derived.
     pub sets: Vec<String>,
+    /// Required execution adapter; see [`Runner`] for accepted strings.
     pub runner: Runner,
+    /// Workspace package name, required for Cargo runners and absent otherwise.
     pub package: Option<String>,
+    /// Cargo bench name, required for Cargo runners other than `cargo-example`;
+    /// absent for examples and non-Cargo runners.
     pub bench: Option<String>,
+    /// Cargo example name, required only for `cargo-example`; absent otherwise.
     pub example: Option<String>,
+    /// Required nonempty runtime argv for `command`; omitted for other runners.
+    /// Use `{output}` for retained inputs, never `{root}`. An exact `{cases}`
+    /// argument expands a parameter map to JSON.
     pub command: Option<Vec<String>>,
+    /// Optional nonempty build argv for `command` only; omission copies source
+    /// without a build step. `{root}` and `{output}` expand before execution.
     pub build: Option<Vec<String>>,
+    /// Required repository-contained source file or directory for `command`;
+    /// omitted otherwise. Only Git-tracked and nonignored untracked files are copied.
     pub source: Option<String>,
+    /// Extra program-to-version-argv fingerprints; empty by default. Programs
+    /// must be available on PATH, and version commands must succeed.
     #[serde(default)]
     pub tools: BTreeMap<String, Vec<String>>,
+    /// Derived from Cargo target `required-features`; not a registry field.
     #[serde(skip)]
     pub features: Vec<String>,
+    /// Cargo workload argv, empty by default; forbidden for non-Cargo runners.
+    /// An exact `{cases}` argument encodes a case parameter map as JSON.
     #[serde(default)]
     pub args: Vec<String>,
+    /// Resolved top-level metric table; not a per-target registry field.
     #[serde(skip)]
     pub metrics: MetricTable,
+    /// Required workspace-relative project path for .NET runners. Omit for
+    /// Cargo, which derives its manifest, and for `command`.
     pub project: Option<String>,
+    /// Required `dotnet-callgrind` discovery filter, with `|`-separated class
+    /// patterns (surrounding `*` allowed); omitted for every other runner.
     pub filter: Option<String>,
+    /// Canonical sample IDs to inspect and copy into preparation; empty by default.
     #[serde(default)]
     pub samples: Vec<String>,
+    /// IDs from the top-level capability table, all required; empty by default.
     #[serde(default)]
     pub capabilities: Vec<String>,
+    /// Nonempty case ID list or ID-to-parameter map; omission defaults to empty
+    /// and fails validation. Maps require an exact `{cases}` workload argument.
+    /// `cargo-counter` requires exactly one case prefix.
     #[serde(default)]
     pub cases: Cases,
+    /// Extra required measurements, empty by default. Accepts [`Output`] rows
+    /// or `{ metrics = { suffix = "metric-id" } }` to expand under every case.
     #[serde(default)]
     #[serde(deserialize_with = "outputs")]
     pub required_outputs: Vec<Output>,
+    /// Primary metric ID, default `instructions`; it must be declared and
+    /// producible by the runner. Instruction runners require instruction metrics.
     #[serde(default)]
     pub metric: Metric,
+    /// Primary metric overrides keyed by declared case ID; empty by default.
+    /// All cases must retain the target's instruction/non-instruction mode.
     #[serde(default)]
     pub case_metrics: BTreeMap<String, Metric>,
+    /// IDs from the top-level fixture table to retain; empty by default.
     #[serde(default)]
     pub fixtures: Vec<String>,
+    /// Run the Cargo workload's `prepare ROOT DESTINATION` hook before measuring;
+    /// `false` by default and allowed only for Cargo runners.
     #[serde(default)]
     pub prepare: bool,
+    /// Timing qualification location, default `host`; see [`TimingSource`].
     #[serde(default)]
     pub timing_source: TimingSource,
+    /// Absolute limits checked on every host, including noisy runs; empty by default.
     #[serde(default)]
     pub bounds: Vec<MetricBounds>,
 }
@@ -195,12 +309,18 @@ impl BenchmarkTarget {
     }
 }
 
+/// A unique case/metric absolute contract. At least one bound is required;
+/// bounds must be finite, nonnegative and ordered `minimum <= maximum`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MetricBounds {
+    /// Required case ID, equal to a target case or a dot-separated descendant.
     pub case: String,
+    /// Required declared metric ID supported by the runner for auxiliary output.
     pub metric: Metric,
+    /// Inclusive lower bound in metric units; omitted means no lower bound.
     pub minimum: Option<f64>,
+    /// Inclusive upper bound in metric units; omitted means no upper bound.
     pub maximum: Option<f64>,
 }
 

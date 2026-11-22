@@ -1,3 +1,30 @@
+//! Baselines are deliberate snapshots, promoted with
+//! `just bench compare [SET|TARGET] --baseline NAME --set-baseline --reason TEXT`.
+//! Promotion reads the namespace's latest run; it requires a nonempty reason,
+//! at least one completed measurement, sample-to-target identities, and a source
+//! digest matching the current worktree. The digest includes the worktree path,
+//! tracked and nonignored untracked file paths, contents and Unix permissions.
+//! Editing, adding or deleting source therefore makes that run stale: build/run
+//! the current source before comparing or promoting it. Committing unchanged
+//! contents alone does not change the digest.
+//!
+//! Promotion keeps only conclusive samples and their target programs/environment;
+//! unavailable or noisy measurements retain absence reasons. Conclusive relative
+//! regressions can be accepted deliberately with the recorded reason. A workload
+//! failure or absolute-bound breach excludes its whole target and returns an error even
+//! though other usable targets are saved. A partial baseline can be extended by
+//! running without `--baseline`, then promoting again. The new reason and the ten
+//! most recent prior reasons are retained, and inputs are pinned in shared storage.
+//!
+//! A named baseline stays the chosen reference until explicitly replaced. Source
+//! changes invalidate current preparations/results, not the frozen old reference:
+//! `run --baseline NAME` can execute its retained binary beside the new candidate.
+//! Relative comparisons require matching metric identity and a compatible recorded
+//! environment; paired metrics require a freshly paired run for that same name.
+//! Missing, noisy or incompatible measurements are inconclusive; absolute bounds
+//! and workload failures still apply. This prevents stale results from becoming a
+//! new baseline while preserving the old implementation needed for comparison.
+
 use super::*;
 
 pub(super) fn set_baseline(

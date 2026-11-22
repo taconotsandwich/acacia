@@ -5,6 +5,11 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
+/// `cases` accepts an ID array or a table mapping IDs to arbitrary serializable
+/// parameters. The table is encoded as one JSON argument wherever the workload
+/// argv contains exactly `{cases}`; partial substitutions are rejected so argv
+/// boundaries survive encoding. Omission produces an empty list, which target
+/// validation rejects. IDs must be globally unique across targets.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cases {
     ids: Vec<String>,
@@ -111,10 +116,13 @@ impl<'de> Deserialize<'de> for Cases {
     where
         D: Deserializer<'de>,
     {
+        /// The two accepted TOML shapes for a case declaration.
         #[derive(Deserialize)]
         #[serde(untagged)]
         enum Declaration {
+            /// Explicit case IDs in execution order.
             Ids(Vec<String>),
+            /// Case parameters keyed by ID, executed in sorted ID order.
             Parameters(BTreeMap<String, Value>),
         }
         Ok(match Declaration::deserialize(deserializer)? {
