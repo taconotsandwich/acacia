@@ -26,12 +26,15 @@ fn publishing_unverified_images_preserves_the_previous_receipt() {
         fs::write(&input, serde_json::to_vec(&receipt).unwrap()).unwrap();
         fs::write(&output, "previous verified receipt").unwrap();
         let result = Command::new(&bash)
-            .arg(workspace.join("containers/server/publish-images"))
             .args([
-                input.as_os_str(),
-                std::ffi::OsStr::new("localhost:5000/acacia"),
-                output.as_os_str(),
+                "-s",
+                "--",
+                "input.json",
+                "localhost:5000/acacia",
+                "output.json",
             ])
+            .current_dir(staging.path())
+            .stdin(fs::File::open(workspace.join("containers/server/publish-images")).unwrap())
             .env("ACACIA_CONTAINER_ENGINE", "must-not-contact-a-registry")
             .output()
             .unwrap();
