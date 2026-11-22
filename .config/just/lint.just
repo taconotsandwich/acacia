@@ -8,7 +8,12 @@ lint *args:
     case "${1-}" in runtime|editor|dev|cli|fmt|unsafe|taffy) scope=$1; shift ;; esac
     case "${1-}" in --quick) quick=true; shift ;; esac
     [ "$#" -eq 0 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|unsafe|taffy] [--quick]' >&2; exit 2; }
-    if [ "$quick" = true ]; then set -- --no-deps; fi
+    if [ "$quick" = true ]; then
+        set -- --no-deps
+        if [ "$scope" = editor ]; then
+            exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked -- -D warnings
+        fi
+    fi
     case "$scope" in
     fmt|unsafe|taffy)
         [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; } ;;
