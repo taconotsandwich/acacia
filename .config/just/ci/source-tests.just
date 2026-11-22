@@ -37,7 +37,7 @@ _test-worker-images:
     CI_STATE=$ACACIA_CI_STATE
     mkdir -p "$temporary/bin" "$CI_STATE/runs/queued/input" "$CI_STATE/runs/cleaned/input"
     jq -n '{owner:"fixture",cluster:"fixture",registry_port:15066,workers:1,worker_cpus:8,worker_memory_mib:4096}' >"$CI_STATE/config.json"
-    jq -n '{image:("localhost:15066/acacia-worker@sha256:"+("4"*64))}' >"$CI_STATE/runs/queued/input/spec.json"
+    jq -n '{image:("localhost:15066/acacia-worker@sha256:"+("4"*64)),android:{image:("localhost:15066/acacia-worker@sha256:"+("6"*64))}}' >"$CI_STATE/runs/queued/input/spec.json"
     jq -n '{image:("localhost:15066/acacia-worker@sha256:"+("3"*64))}' >"$CI_STATE/runs/cleaned/input/spec.json"
     touch "$CI_STATE/runs/cleaned/cleaned.json"
     cat >"$temporary/bin/engine-stub" <<'SH'
@@ -47,12 +47,18 @@ _test-worker-images:
         'image inspect')
             if [[ $3 == base-local || $3 == *sha256:1* ]]; then id=a
             elif [[ $3 == *sha256:b* || $3 == *sha256:2* ]]; then id=b
+            elif [[ $3 == *sha256:e* || $3 == *sha256:5* ]]; then id=e
             else exit 1; fi
             jq -n --arg id "$(printf "$id%.0s" {1..64})" '[{Os:"linux",Architecture:"amd64",Id:("sha256:"+$id)}]' ;;
         'build --iidfile')
-            [[ ${CI_IMAGE_FIXTURE_FAIL:-0} == 0 ]] || exit 1
-            [[ $4 == --file && $5 == */containers/kde/Containerfile ]]
-            printf 'sha256:%s\n' "$(printf 'b%.0s' {1..64})" >"$3" ;;
+            [[ $4 == --file ]]
+            case $5 in
+                */containers/kde/Containerfile) id=b; variant=kde ;;
+                */containers/android/Containerfile) id=e; variant=android ;;
+                *) exit 1 ;;
+            esac
+            [[ ${CI_IMAGE_FIXTURE_FAIL:-} != "$variant" ]] || exit 1
+            printf 'sha256:%s\n' "$(printf "$id%.0s" {1..64})" >"$3" ;;
         'tag '*|'push '*|'pull '*) printf '%s\n' "$*" >>"$CI_IMAGE_FIXTURE/engine-calls" ;;
         'image ls') printf 'sha256:%s\n' "$(printf 'c%.0s' {1..64})" ;;
         'container ls') [[ " $* " != *"ancestor=sha256:c"* ]] || printf 'in-use\n' ;;
@@ -66,13 +72,13 @@ _test-worker-images:
     set -euo pipefail
     url=${*: -1}
     case $url in
-        */tags/list) jq -n '["a","b","c","d"] | {tags:map(. * 64)}' ;;
+        */tags/list) jq -n '["a","b","c","d","e","f"] | {tags:map(. * 64)}' ;;
         */manifests/*)
             tag=${url##*/}
             if [[ " $* " == *' DELETE '* ]]; then
                 printf '%s\n' "$tag" >>"$CI_IMAGE_FIXTURE/deleted"
             else
-                declare -A digits=([a]=1 [b]=2 [c]=3 [d]=4)
+                declare -A digits=([a]=1 [b]=2 [c]=3 [d]=4 [e]=5 [f]=6)
                 digit=${digits[${tag:0:1}]:?}
                 printf 'Docker-Content-Digest: sha256:%s\r\n' "$(printf "$digit%.0s" {1..64})"
             fi ;;
@@ -85,9 +91,13 @@ _test-worker-images:
     jq -e '.reference == ("localhost:15066/acacia-worker@sha256:"+("1"*64)) and
         .image_id == ("sha256:"+("a"*64)) and
         .kde.reference == ("localhost:15066/acacia-worker@sha256:"+("2"*64)) and
-        .kde.image_id == ("sha256:"+("b"*64))' "$temporary/published.json" >/dev/null
+        .kde.image_id == ("sha256:"+("b"*64)) and
+        .android.reference == ("localhost:15066/acacia-worker@sha256:"+("5"*64)) and
+        .android.image_id == ("sha256:"+("e"*64))' "$temporary/published.json" >/dev/null
     [[ $(cat "$temporary/deleted") == "sha256:$(printf '3%.0s' {1..64})" ]] || die 'pruning removed a current or queued image'
-    [[ $(grep -c '^push ' "$temporary/engine-calls") == 2 ]] || die 'both images must be pushed'
-    [[ $(grep -c '^pull ' "$temporary/engine-calls") == 2 ]] || die 'both published digests must be verified'
-    if CI_IMAGE_FIXTURE_FAIL=1 ci image base-local >"$temporary/failed.log" 2>&1; then die 'failed layer build succeeded'; fi
-    cmp "$temporary/published.json" "$CI_STATE/worker-image.json" || die 'failed build changed the published image pair'
+    [[ $(grep -c '^push ' "$temporary/engine-calls") == 3 ]] || die 'all images must be pushed'
+    [[ $(grep -c '^pull ' "$temporary/engine-calls") == 3 ]] || die 'all published digests must be verified'
+    for variant in kde android; do
+        if CI_IMAGE_FIXTURE_FAIL=$variant ci image base-local >"$temporary/failed.log" 2>&1; then die 'failed layer build succeeded'; fi
+        cmp "$temporary/published.json" "$CI_STATE/worker-image.json" || die 'failed build changed the published images'
+    done

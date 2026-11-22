@@ -18,7 +18,7 @@ test:
     while IFS= read -r recipe; do
         jq -r --arg name "$recipe" '.recipes[$name].body | map(join("")) | join("\n")' "$temporary/recipes.json" | bash -n
     done < <(jq -r '.recipes | to_entries[] | select(.value.shebang) | .key' "$temporary/recipes.json")
-    for script in "$CI_RECIPES/common.sh" "$CI_RECIPES/../../../containers/fedora/worker" "$CI_RECIPES/../../../containers/fedora/session" "$CI_RECIPES/../../../containers/kde/session" "$CI_RECIPES/../../../containers/kde/check" "$CI_RECIPES/worker-runtime"; do
+    for script in "$CI_RECIPES/common.sh" "$CI_RECIPES/../../../containers/fedora/worker" "$CI_RECIPES/../../../containers/fedora/session" "$CI_RECIPES/../../../containers/kde/session" "$CI_RECIPES/../../../containers/kde/check" "$CI_RECIPES/../../../containers/android/device" "$CI_RECIPES/../../../containers/android/run" "$CI_RECIPES/worker-runtime"; do
         bash -n "$script"
     done
     record 'every shell recipe parses as Bash'
@@ -77,7 +77,7 @@ test:
     ci _test-source-layouts
     record 'both source modes reject staged, initialized and uninitialized gitlinks'
     ci _test-worker-images
-    record 'image publication pins both digests atomically and pruning retains current and queued images'
+    record 'image publication pins all three digests atomically and pruning retains current and queued images'
     mkdir "$temporary/artifacts"
     printf '<testsuite/>\n' >"$temporary/artifacts/report.xml"
     artifact=$(ci _artifacts "$temporary/artifacts" "$temporary/results.tar" 16384 '["report.xml","missing"]')
@@ -97,7 +97,7 @@ test:
     jq '.images[0].reference="localhost/test:mutable"' "$temporary/published.json" >"$temporary/mutable.json"
     reject ci _approved "$temporary/mutable.json" rust
     record 'staging selects exactly one tested immutable image'
-    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",registry_port:5055,node_image:("kindest/node@sha256:"+("a"*64)),gpu_shares:8,gpu_udmabuf:true,gpu_render_nodes:["/dev/dri/renderD128","/dev/dri/renderD129"],workers:2,worker_cpus:8,worker_memory_mib:4096,worker_disk_mib:12288,cache_endpoint:"redis://cache:6666",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
+    jq -n --arg state "$CI_STATE" '{state:$state,owner:"test",cluster:"test",namespace:"acacia-ci",registry_port:5055,node_image:("kindest/node@sha256:"+("a"*64)),kvm:true,gpu_shares:8,gpu_udmabuf:true,gpu_render_nodes:["/dev/dri/renderD128","/dev/dri/renderD129"],workers:2,worker_cpus:8,worker_memory_mib:4096,worker_disk_mib:12288,cache_endpoint:"redis://cache:6666",kubeconfig:($state+"/kubeconfig")}' >"$CI_STATE/config.json"
     jq -n --arg reference "localhost/worker@sha256:$hash" '{reference:$reference,kde:{reference:("localhost/kde@sha256:"+("1"*64))}}' >"$CI_STATE/worker-image.json"
     for tier in any host dev-only-host linux web no-std; do
         selected=$(ci _capture --root "$root" --tier "$tier")
@@ -128,6 +128,11 @@ test:
         ($pod.initContainers[0].resources.requests | has("acacia.ci/gpu") | not) and
         all($pod.volumes[]; (.hostPath.path // "" | startswith("/dev/") | not)))' <<<"$manifest"
     check jq -e '.nodes[0].extraMounts | any(.hostPath == "/dev/dri" and .containerPath == "/dev/dri")' <<<"$(ci _kind-config)"
+    check jq -e '.nodes[0].extraMounts | any(.hostPath == "/dev/kvm" and .containerPath == "/dev/kvm")' <<<"$(ci _kind-config)"
+    check jq -e '.spec.template.spec as $pod |
+        ($pod.containers[0].args[-1] | fromjson | .name == "kvm" and .groups == [{count:2,paths:[{path:"/dev/kvm",permissions:"rw"}]}]) and
+        ($pod.volumes | any(.hostPath == {path:"/dev/kvm",type:"CharDevice"})) and
+        $pod.containers[0].securityContext.privileged != true' <<<"$(ci _kvm-plugin)"
     plugin=$(ci _gpu-plugin)
     check jq -e '.spec.template.spec.containers[0] |
         (.image | test("@sha256:[a-f0-9]{64}$")) and

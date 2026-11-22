@@ -2,7 +2,7 @@
 # run side by side, and the CPUs, memory and disk each one gets. They start at 4 workers of
 # 8 CPUs, 8192 MiB and 16384 MiB of disk, are saved, and any later up changes them.
 # --gpu-shares N allows N workers to share the render nodes (default 8).
-# Existing nodes without /dev/dri require down then up after current runs finish.
+# Existing nodes without /dev/dri or /dev/kvm require down then up after current runs finish.
 # --cluster NAME, --registry-port PORT and --node-image DIGEST are fixed at the first up.
 # ACACIA_KIND selects the Kind executable.
 # Docker without user-namespace mapping, such as rootful docker or Docker Desktop's
@@ -30,6 +30,9 @@ up *args:
     [[ ! -c /dev/udmabuf ]] || udmabuf=true
     settings=$(jq --argjson udmabuf "$udmabuf" '.gpu_udmabuf=$udmabuf' <<<"$settings")
     settings=$(jq --argjson nodes "$(jq -cn --args '$ARGS.positional' -- "${render_nodes[@]}")" '.gpu_render_nodes=$nodes' <<<"$settings")
+    kvm=false
+    [[ ! -c /dev/kvm ]] || kvm=true
+    settings=$(jq --argjson kvm "$kvm" '.kvm=$kvm' <<<"$settings")
     # Check the existing node before publishing settings the coordinator will read.
     if [[ -f $CI_STATE/config.json ]]; then
         config
@@ -37,6 +40,10 @@ up *args:
             if ((${#render_nodes[@]})); then
                 engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/dri" and .Destination == "/dev/dri")' >/dev/null ||
                     die "GPU passthrough needs a recreated node: after current runs finish, run just ci down then just ci up"
+            fi
+            if $kvm; then
+                engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/kvm" and .Destination == "/dev/kvm")' >/dev/null ||
+                    die "Android emulation needs a recreated node: after current runs finish, run just ci down then just ci up"
             fi
             if $udmabuf; then
                 engine container inspect "$CI_CLUSTER-control-plane" | jq -e '.[0].Mounts | any(.Source == "/dev/udmabuf" and .Destination == "/dev/udmabuf")' >/dev/null ||
@@ -60,6 +67,7 @@ up *args:
     # bound each worker instead, as containers/fedora/run bounds the dev container.
     engine update --cpus "$cpus" --memory "${memory}m" --memory-swap "$((2*memory))m" --pids-limit -1 "$CI_CLUSTER-control-plane" >&2
     ci _gpu-setup
+    ci _kvm-setup
     port=$(jq -r .registry_port <<<"$CI_CONFIG")
     ci _service registry docker.io/library/registry@sha256:21078ecfcba8a0cd7e1a384f75b3509899661dd21823bf1da21b5a4674aaceb9 "$CI_STATE/registry:/var/lib/registry" --publish "127.0.0.1:$port:5000" -- >/dev/null
     # Kvrocks keeps the compiled crates on disk, so the cache outgrows memory. The block cache fits the
@@ -145,7 +153,7 @@ _service suffix image mount +args:
         --security-opt label=disable --cpus 1 --memory 1g --volume "$mount" "${extra[@]}" "$image" "$@" >&2
     engine container inspect "$name"
 
-# Publish the worker and a standalone bundle-only KDE image by digest.
+# Publish the worker, bundle-only KDE and Android device images by digest.
 [group("infrastructure")]
 image local-image:
     #!/usr/bin/env bash
@@ -159,14 +167,17 @@ image local-image:
     printf '[[registry]]\nlocation = "localhost:%s"\ninsecure = true\n' "$port" >"$CI_STATE/registries.conf"
     export CONTAINERS_REGISTRIES_CONF=$CI_STATE/registries.conf
     base=$(ci _publish-image "$1" "$repository")
-    # The runtime image contains no worker toolchains. Its build can outlast
-    # the short host-operation deadline.
+    # The device and runtime images contain no worker toolchains. Their builds
+    # can outlast the short host-operation deadline.
     iid=$(mktemp "$CI_STATE/kde-image.XXXXXX")
     trap 'rm -f "$iid"' EXIT
     ACACIA_CI_HOST_TIMEOUT=1800 engine build --iidfile "$iid" \
         --file "$CI_RECIPES/../../../containers/kde/Containerfile" "$CI_RECIPES/../../.." >&2
     kde=$(ci _publish-image "$(cat "$iid")" "$repository")
-    atomic "$CI_STATE/worker-image.json" jq -n --argjson base "$base" --argjson kde "$kde" '$base + {kde:$kde}'
+    ACACIA_CI_HOST_TIMEOUT=1800 engine build --iidfile "$iid" \
+        --file "$CI_RECIPES/../../../containers/android/Containerfile" "$CI_RECIPES/../../.." >&2
+    android=$(ci _publish-image "$(cat "$iid")" "$repository")
+    atomic "$CI_STATE/worker-image.json" jq -n --argjson base "$base" --argjson kde "$kde" --argjson android "$android" '$base + {kde:$kde,android:$android}'
     ci _prune-images
     cat "$CI_STATE/worker-image.json"
 
@@ -204,7 +215,7 @@ _prune-images:
     for spec in "$CI_STATE"/runs/*/input/spec.json; do
         [[ -f ${spec%/input/spec.json}/cleaned.json ]] || unfinished+=("$spec")
     done
-    keep=$(jq -n -c --slurpfile current "$CI_STATE/worker-image.json" '[$current[0].reference, $current[0].kde.reference] + [inputs.image]' "${unfinished[@]}" </dev/null)
+    keep=$(jq -n -c --slurpfile current "$CI_STATE/worker-image.json" '[$current[0].reference, $current[0].kde.reference, $current[0].android.reference] + [inputs | .image, .android.image // empty]' "${unfinished[@]}" </dev/null)
     # image tags each published image with its image ID.
     tags=$(curl -fsS --max-time 30 "$registry/tags/list" | jq -r '.tags // [] | .[]')
     kept_ids=
