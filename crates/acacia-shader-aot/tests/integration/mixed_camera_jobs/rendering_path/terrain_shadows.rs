@@ -37,7 +37,8 @@ fn device_without_multiview() -> GpuDevice {
         .remove(acacia_gpu::GraphicsFeatures::MULTIVIEW);
     let gpu = GpuDevice::new_with_config(&config)
         .and_then(acacia_gpu::test_helpers::validate_gpu_test_adapter)
-        .expect("the test adapter opens a device without optional multiview");
+        .expect("the test adapter opens a device without optional multiview")
+        .with_pipeline_waiting(true);
     assert!(!gpu.supports_multiview());
     gpu
 }
