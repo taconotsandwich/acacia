@@ -293,6 +293,18 @@ test:
     record 'worker supervision bounds inherited pipes and finalization while preserving command failures'
     ci _test-benchmark-status "$root" "$temporary/benchmark-status"
     record 'benchmark inconclusiveness retains exit 3 and a bound marker while unrelated or stale exit 3 fails'
+    config
+    run_dir "$name"
+    kube_spec=$(worker_spec kubernetes)
+    container_spec=$(worker_spec container)
+    check jq -e --argjson other "$container_spec" '.command == $other.command and .caches == $other.caches and
+        (.env | del(.SCCACHE_REDIS_ENDPOINT)) == ($other.env | del(.SCCACHE_REDIS_ENDPOINT))' <<<"$kube_spec"
+    check jq -e --arg endpoint "$(jq -r .cache_endpoint <<<"$CI_CONFIG")" '.env.SCCACHE_REDIS_ENDPOINT == $endpoint' <<<"$kube_spec"
+    check jq -e --arg endpoint "$(jq -r .container_cache_endpoint <<<"$CI_CONFIG")" '.env.SCCACHE_REDIS_ENDPOINT == $endpoint' <<<"$container_spec"
+    CI_SPEC=$(jq '.tiers=["ui"]' <<<"$CI_SPEC")
+    ui_spec=$(worker_spec container)
+    check jq -e '.caches == {} and (.env | keys) == ["ACACIA_BENCH_HOME", "ACACIA_CONTRACT", "ACACIA_OUTPUT"]' <<<"$ui_spec"
+    record 'both worker backends share commands, caches and environments while UI omits build settings'
     printf '%s checks passed\n' "$passed"
 
 

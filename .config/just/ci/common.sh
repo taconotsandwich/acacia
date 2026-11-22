@@ -90,6 +90,11 @@ run_dir() {
     [[ -f $CI_RUN/input/spec.json ]] || die "unknown run: $1"
     CI_SPEC=$(cat "$CI_RUN/input/spec.json")
 }
+worker_spec() {
+    jq -n --arg backend "$1" --argjson config "$CI_CONFIG" --argjson spec "$CI_SPEC" \
+        --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" --arg ttl "$CI_CACHE_TTL" \
+        --argjson caches "$CI_DOWNLOAD_CACHES" -f "$CI_RECIPES/worker-spec.jq"
+}
 receipt_check() {
     jq -e -s -L "$CI_RECIPES" --argjson spec "$CI_SPEC" --arg contract "$(jq -r .input_sha256 "$CI_RUN/contract.json")" 'include "evidence"; length==1 and (.[0]|valid_receipt($spec;$contract))' "$CI_RUN/retained.json" >/dev/null
 }
