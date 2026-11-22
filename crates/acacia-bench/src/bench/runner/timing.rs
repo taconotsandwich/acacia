@@ -11,7 +11,7 @@ pub(super) fn timing_reason(
         || !std::iter::once(current)
             .chain(reference)
             .flat_map(|batch| &batch.samples)
-            .any(|sample| sample.metric.time())
+            .any(|sample| sample.metric.quiet())
     {
         return None;
     }
@@ -41,10 +41,10 @@ pub(super) fn needs_quiet(target: &BenchmarkTarget, cases: &[&str]) -> bool {
         || target
             .bounds
             .iter()
-            .any(|bound| within_cases(&bound.case, cases) && bound.metric.time())
+            .any(|bound| within_cases(&bound.case, cases) && bound.metric.quiet())
         || target
             .required_outputs
             .iter()
-            .any(|output| within_cases(&output.case, cases) && output.metric.time())
-        || cases.iter().any(|case| metric(target, case).time())
+            .any(|output| within_cases(&output.case, cases) && output.metric.quiet())
+        || cases.iter().any(|case| metric(target, case).quiet())
 }

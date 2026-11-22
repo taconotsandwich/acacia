@@ -128,3 +128,5 @@ pub fn cargo_subcommand_command(subcommand: &str) -> Command {
     command.arg(subcommand);
     command
 }
+
+pub mod probe_kind;

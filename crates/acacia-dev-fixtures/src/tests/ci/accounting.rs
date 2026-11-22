@@ -2,8 +2,6 @@ use super::*;
 use serde_json::json;
 
 const BOOT: &str = "12345678-1234-1234-1234-123456789abc";
-const COLD: &str = "cold-worker";
-const SHARED: &str = "shared-cache-worker";
 
 fn metadata() -> Value {
     json!({"resource_ratio":"2:1","spec":{
@@ -53,7 +51,7 @@ fn reason(measured: &Value) -> Option<String> {
         &telemetry(108000, 1010.0),
         measured,
         &metadata(),
-        COLD,
+        false,
     )
 }
 
@@ -98,7 +96,7 @@ fn every_pre_and_post_telemetry_field_is_required() {
                 after[field] = Value::Null;
             }
             assert!(
-                measurement_reason(&before, &after, &measured(), &metadata(), COLD).is_some(),
+                measurement_reason(&before, &after, &measured(), &metadata(), false).is_some(),
                 "missing {field}; before={before_missing}"
             );
         }
@@ -120,7 +118,7 @@ fn host_identity_clock_and_counters_must_remain_consistent() {
         let mut after = telemetry(108000, 1010.0);
         after[field] = value;
         assert!(
-            measurement_reason(&before, &after, &measured(), &metadata(), COLD).is_some(),
+            measurement_reason(&before, &after, &measured(), &metadata(), false).is_some(),
             "invalid post {field}"
         );
     }
@@ -187,13 +185,13 @@ fn shared_cache_subtracts_both_warmup_and_measured_worker_usage() {
     let mut shared = json!({"elapsed_nanoseconds":5_000_000_000_u64,
         "worker_runs":[worker("warmup",40_000_000),worker("measured",40_000_000)]});
     assert_eq!(
-        measurement_reason(&before, &after, &shared, &metadata(), SHARED),
+        measurement_reason(&before, &after, &shared, &metadata(), true),
         None
     );
     shared["worker_runs"].as_array_mut().unwrap().remove(0);
-    assert!(measurement_reason(&before, &after, &shared, &metadata(), SHARED).is_some());
+    assert!(measurement_reason(&before, &after, &shared, &metadata(), true).is_some());
     shared["worker_runs"] = json!([worker("same", 40_000_000), worker("same", 40_000_000)]);
-    assert!(measurement_reason(&before, &after, &shared, &metadata(), SHARED).is_some());
+    assert!(measurement_reason(&before, &after, &shared, &metadata(), true).is_some());
 }
 
 #[test]
@@ -220,7 +218,7 @@ fn all_resource_ratios_qualify_only_matching_worker_receipts() {
                 &telemetry(108000, 1010.0),
                 &measured,
                 &metadata,
-                COLD
+                false
             ),
             None
         );
@@ -231,7 +229,7 @@ fn all_resource_ratios_qualify_only_matching_worker_receipts() {
                 &telemetry(108000, 1010.0),
                 &measured,
                 &metadata,
-                COLD
+                false
             )
             .is_some()
         );
@@ -239,17 +237,12 @@ fn all_resource_ratios_qualify_only_matching_worker_receipts() {
 }
 
 #[test]
-fn worker_receipt_count_comes_from_cache_mode_instead_of_case_names() {
+fn worker_receipt_count_comes_from_explicit_warmup_instead_of_case_names() {
     let before = telemetry(100000, 1000.0);
     let after = telemetry(108000, 1010.0);
     assert_eq!(
-        measurement_reason(&before, &after, &measured(), &metadata(), COLD),
+        measurement_reason(&before, &after, &measured(), &metadata(), false),
         None
     );
-    assert!(measurement_reason(&before, &after, &measured(), &metadata(), SHARED).is_some());
-    assert!(
-        measurement_reason(&before, &after, &measured(), &metadata(), "typo")
-            .unwrap()
-            .contains("unknown CI worker cache mode")
-    );
+    assert!(measurement_reason(&before, &after, &measured(), &metadata(), true).is_some());
 }

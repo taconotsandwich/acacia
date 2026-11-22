@@ -352,3 +352,67 @@ metric="count"
     let error = crate::test_support::registry(document).unwrap_err();
     assert!(error.contains("one case prefix"), "{error}");
 }
+
+#[test]
+fn unknown_capability_probe_is_rejected_before_preparation() {
+    let mut registry: toml::Value = toml::from_str(&text()).unwrap();
+    let capability = registry["capabilities"]
+        .as_table_mut()
+        .unwrap()
+        .iter_mut()
+        .map(|(_, value)| value)
+        .find(|value| value.get("probe").is_some())
+        .unwrap();
+    capability["probe"] = "misspelled-probe".into();
+    let error = BenchmarkRegistry::parse(&toml::to_string(&registry).unwrap()).unwrap_err();
+    assert!(error.contains("unknown probe misspelled-probe"), "{error}");
+}
+
+#[test]
+fn counter_aliases_use_the_canonical_units_counter_field_mapping() {
+    let document = r#"
+schema_version = 1
+sets = ["fixture"]
+[metrics.event-total]
+unit = "events"
+meaning = "counter"
+direction = "lower"
+relative_threshold = 0.05
+counter_fields = ["completed"]
+[metrics.kilo-events]
+unit = "events"
+meaning = "counter"
+scale = 1000.0
+direction = "lower"
+relative_threshold = 0.05
+[[targets]]
+id = "counter"
+sets = ["fixture"]
+runner = "cargo-counter"
+package = "fixture"
+bench = "fixture"
+cases = ["case"]
+metric = "kilo-events"
+required_outputs = [{case = "case.operation.1.completed", metric = "kilo-events"}]
+bounds = [{case = "case.operation.1.completed", metric = "kilo-events", maximum = 2}]
+"#;
+    let registry = BenchmarkRegistry::parse(document).unwrap();
+    let target = registry.targets.values().next().unwrap();
+    assert!(
+        target
+            .metric
+            .definition()
+            .unwrap()
+            .counter_fields
+            .is_empty()
+    );
+    assert_eq!(target.metric.scale(), 1000.0);
+
+    for replacement in [
+        document.replace(r#"counter_fields = ["completed"]"#, "counter_fields = []"),
+        document.replacen(r#"unit = "events""#, r#"unit = "other""#, 1),
+    ] {
+        let error = BenchmarkRegistry::parse(&replacement).unwrap_err();
+        assert!(error.contains("cannot produce"), "{error}");
+    }
+}

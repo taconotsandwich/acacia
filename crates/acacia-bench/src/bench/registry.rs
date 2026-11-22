@@ -42,67 +42,11 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
             | Runner::CargoCounter => {
                 let package = target.package.as_deref().expect("validated package");
                 let bench = target.bench.as_deref().expect("validated bench");
-                let manifest = root.join(
-                    target
-                        .project
-                        .as_deref()
-                        .ok_or_else(|| format!("{}: Cargo manifest missing", target.id))?,
-                );
-                let crate_root = manifest
-                    .parent()
-                    .ok_or_else(|| {
-                        format!(
-                            "{}: Cargo manifest {} has no parent",
-                            target.id,
-                            manifest.display()
-                        )
-                    })?
-                    .to_path_buf();
-                let manifest_path = crate_root.join("Cargo.toml");
-                let manifest = fs::read_to_string(&manifest_path).map_err(|err| {
-                    format!(
-                        "{}: read benchmark package manifest {}: {err}",
-                        target.id,
-                        manifest_path.display()
-                    )
-                })?;
-                let parsed: toml::Value = toml::from_str(&manifest).map_err(|err| {
-                    format!("{}: parse {}: {err}", target.id, manifest_path.display())
-                })?;
-                if parsed
-                    .get("package")
-                    .and_then(|value| value.get("name"))
-                    .and_then(toml::Value::as_str)
-                    != Some(package)
-                    || !parsed
-                        .get("bench")
-                        .and_then(toml::Value::as_array)
-                        .is_some_and(|benches| {
-                            benches.iter().any(|item| {
-                                item.get("name").and_then(toml::Value::as_str) == Some(bench)
-                            })
-                        })
-                {
-                    return Err(format!(
-                        "benchmark target '{}' does not match {}",
-                        target.id,
-                        manifest_path.display()
-                    ));
-                }
-                let entry = parsed
-                    .get("bench")
-                    .and_then(toml::Value::as_array)
-                    .unwrap()
-                    .iter()
-                    .find(|entry| entry.get("name").and_then(toml::Value::as_str) == Some(bench))
-                    .unwrap();
-                let source_path = crate_root.join(
-                    entry
-                        .get("path")
-                        .and_then(toml::Value::as_str)
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| format!("benches/{bench}.rs")),
-                );
+                let (metadata, cargo_target) = registry
+                    .cargo
+                    .resolve(package, bench, cargo_metadata::TargetKind::Bench)
+                    .map_err(|error| format!("{}: {error}", target.id))?;
+                let source_path = cargo_target.src_path.clone().into_std_path_buf();
                 if !source_path.is_file() {
                     return Err(format!(
                         "{}: missing bench source {}",
@@ -118,71 +62,20 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                         .map_err(|error| format!("{}: {error}", target.id))?;
                 }
                 if matches!(target.runner, Runner::CargoCallgrind | Runner::CargoCounter) {
-                    source::validate(root, target, &source_path, &crate_root)?;
+                    source::validate(root, target, &source_path, library_source(metadata))?;
                 }
                 registered_rust.insert(source_path);
             }
             Runner::CargoExample => {
-                let project = root.join(
-                    target
-                        .project
-                        .as_deref()
-                        .expect("validated example manifest"),
-                );
-                let text = fs::read_to_string(&project).map_err(|error| {
-                    format!(
-                        "{}: read example manifest {}: {error}",
-                        target.id,
-                        project.display()
+                let (package, cargo_target) = registry
+                    .cargo
+                    .resolve(
+                        target.package.as_deref().expect("validated package"),
+                        target.example.as_deref().expect("validated example"),
+                        cargo_metadata::TargetKind::Example,
                     )
-                })?;
-                let manifest: toml::Value = toml::from_str(&text).map_err(|error| {
-                    format!(
-                        "{}: parse example manifest {}: {error}",
-                        target.id,
-                        project.display()
-                    )
-                })?;
-                let example = target.example.as_deref().expect("validated example");
-                if manifest
-                    .get("package")
-                    .and_then(|package| package.get("name"))
-                    .and_then(toml::Value::as_str)
-                    != target.package.as_deref()
-                {
-                    return Err(format!(
-                        "{}: example package does not match manifest {}",
-                        target.id,
-                        project.display()
-                    ));
-                }
-                let entry = manifest
-                    .get("example")
-                    .and_then(toml::Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .find(|item| item.get("name").and_then(toml::Value::as_str) == Some(example))
-                    .ok_or_else(|| {
-                        format!(
-                            "{}: example {example} is missing from {}",
-                            target.id,
-                            project.display()
-                        )
-                    })?;
-                let crate_root = project.parent().ok_or_else(|| {
-                    format!(
-                        "{}: example manifest has no parent: {}",
-                        target.id,
-                        project.display()
-                    )
-                })?;
-                let source_path = crate_root.join(
-                    entry
-                        .get("path")
-                        .and_then(toml::Value::as_str)
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| format!("examples/{example}.rs")),
-                );
+                    .map_err(|error| format!("{}: {error}", target.id))?;
+                let source_path = cargo_target.src_path.clone().into_std_path_buf();
                 if !source_path.is_file() {
                     return Err(format!(
                         "{}: example source is missing: {}",
@@ -190,7 +83,7 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                         source_path.display()
                     ));
                 }
-                source::validate(root, target, &source_path, crate_root)?;
+                source::validate(root, target, &source_path, library_source(package))?;
             }
             Runner::DotnetExample => {
                 let project = root.join(target.project.as_deref().expect("validated project"));
@@ -272,14 +165,14 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                         .as_deref()
                         .ok_or_else(|| format!("{}: command source missing", target.id))?,
                 );
-                source::validate(root, target, &path, root)?;
+                source::validate(root, target, &path, None)?;
             }
         }
     }
     for experiment in &registry.manual_experiments {
-        registered_rust.insert(validate_manual_experiment(root, experiment)?);
+        registered_rust.insert(validate_manual_experiment(&registry.cargo, experiment)?);
     }
-    validate_rust_discovery(root, &registered_rust).map_err(|error| {
+    validate_rust_discovery(&registry.cargo, &registered_rust).map_err(|error| {
         format!(
             "benchmark Rust source discovery in {}: {error}",
             root.display()
@@ -292,59 +185,46 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
         )
     })
 }
+fn library_source(package: &cargo_metadata::Package) -> Option<&Path> {
+    use cargo_metadata::TargetKind;
+    package
+        .targets
+        .iter()
+        .find(|target| {
+            target.kind.iter().any(|kind| {
+                matches!(
+                    kind,
+                    TargetKind::Lib
+                        | TargetKind::RLib
+                        | TargetKind::DyLib
+                        | TargetKind::CDyLib
+                        | TargetKind::StaticLib
+                        | TargetKind::ProcMacro
+                )
+            })
+        })
+        .map(|target| target.src_path.as_std_path())
+}
+
 fn validate_manual_experiment(
-    root: &Path,
+    cargo: &acacia_bench::registry::cargo::CargoWorkspace,
     experiment: &ManualExperiment,
 ) -> Result<PathBuf, String> {
-    let crate_root = root.join("crates").join(&experiment.package);
-    let manifest_path = crate_root.join("Cargo.toml");
-    let source = fs::read_to_string(&manifest_path).map_err(|err| {
-        format!(
-            "manual benchmark {}:{}: read manifest {}: {err}",
-            experiment.package,
-            experiment.bench,
-            manifest_path.display()
-        )
-    })?;
-    let manifest: toml::Value = toml::from_str(&source).map_err(|err| {
-        format!(
-            "manual benchmark {}:{}: parse manifest {}: {err}",
-            experiment.package,
-            experiment.bench,
-            manifest_path.display()
-        )
-    })?;
-    let package = manifest
-        .get("package")
-        .and_then(|package| package.get("name"))
-        .and_then(toml::Value::as_str);
-    let bench = manifest
-        .get("bench")
-        .and_then(toml::Value::as_array)
-        .into_iter()
-        .flatten()
-        .find(|bench| {
-            bench.get("name").and_then(toml::Value::as_str) == Some(experiment.bench.as_str())
-        });
-    let relative_path = format!("benches/{}.rs", experiment.bench);
-    let source_path = crate_root.join(&relative_path);
-    if package != Some(experiment.package.as_str())
-        || !bench.is_some_and(|bench| {
-            bench.get("harness").and_then(toml::Value::as_bool) == Some(false)
-                && bench
-                    .get("path")
-                    .and_then(toml::Value::as_str)
-                    .unwrap_or(&relative_path)
-                    == relative_path
-        })
-        || !source_path.is_file()
-    {
+    let (_, target) = cargo.resolve(
+        &experiment.package,
+        &experiment.bench,
+        cargo_metadata::TargetKind::Bench,
+    )?;
+    let source = target.src_path.clone().into_std_path_buf();
+    if !source.is_file() {
         return Err(format!(
-            "manual benchmark '{}:{}' must name an existing harness-free Cargo bench at {relative_path}",
-            experiment.package, experiment.bench
+            "manual benchmark {}:{}: missing source {}",
+            experiment.package,
+            experiment.bench,
+            source.display()
         ));
     }
-    Ok(source_path)
+    Ok(source)
 }
 
 #[cfg(test)]

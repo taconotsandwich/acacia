@@ -11,7 +11,7 @@ use acacia_gpu::{
     test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
 };
 
-use acacia_dev_support::cargo_target::current_host_triple;
+use acacia_dev_support::{cargo_target::current_host_triple, probe_kind::ProbeKind};
 
 use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable};
 
@@ -68,67 +68,11 @@ enum CapabilityPreflight {
     Failed(String),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ProbeKind {
-    GpuAdapter,
-    GpuBindlessTextures,
-    VulkanAv1Decoder,
-    AppleHardwareAv1Decoder,
-    AudioOutputDevice,
-    LinuxNetworkIsolation,
-    PackedPlayerHost,
-    IosDevice,
-    WindowsDevice,
-    LinuxKdeGui,
-    MacOsGui,
-    ChromeForTesting,
-    Qemu,
-    OciEngine,
-    Kind,
-    Kubectl,
+trait ProbePreflight {
+    fn preflight(self) -> CapabilityPreflight;
 }
 
-impl ProbeKind {
-    const ALL: [Self; 16] = [
-        Self::GpuAdapter,
-        Self::GpuBindlessTextures,
-        Self::VulkanAv1Decoder,
-        Self::AppleHardwareAv1Decoder,
-        Self::AudioOutputDevice,
-        Self::LinuxNetworkIsolation,
-        Self::PackedPlayerHost,
-        Self::IosDevice,
-        Self::WindowsDevice,
-        Self::LinuxKdeGui,
-        Self::MacOsGui,
-        Self::ChromeForTesting,
-        Self::Qemu,
-        Self::OciEngine,
-        Self::Kind,
-        Self::Kubectl,
-    ];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::GpuAdapter => "gpu-adapter",
-            Self::GpuBindlessTextures => "gpu-bindless-textures",
-            Self::VulkanAv1Decoder => "vulkan-av1-decoder",
-            Self::AppleHardwareAv1Decoder => "apple-hardware-av1-decoder",
-            Self::AudioOutputDevice => "audio-output-device",
-            Self::LinuxNetworkIsolation => "linux-network-isolation",
-            Self::PackedPlayerHost => "packed-player-host",
-            Self::IosDevice => "ios-device",
-            Self::WindowsDevice => "windows-device",
-            Self::LinuxKdeGui => "linux-kde-gui",
-            Self::MacOsGui => "macos-gui",
-            Self::ChromeForTesting => "chrome-for-testing",
-            Self::Qemu => "qemu",
-            Self::OciEngine => "oci-engine",
-            Self::Kind => "kind",
-            Self::Kubectl => "kubectl",
-        }
-    }
-
+impl ProbePreflight for ProbeKind {
     /// The decision the verifier's preflight makes for a step that needs this
     /// capability, read from this process's environment instead of the step's.
     fn preflight(self) -> CapabilityPreflight {

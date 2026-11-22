@@ -11,6 +11,9 @@ use syn::{
     visit::{self, Visit},
 };
 
+use acacia_bench::registry::cargo::CargoWorkspace;
+use cargo_metadata::TargetKind;
+
 const CASE_MACRO: &str = "criterion_case";
 const PARAMETERIZED_MACRO: &str = "criterion_parameterized_cases";
 const PARAMETERIZED_SETUP_MACRO: &str = "criterion_parameterized_cases_with_setup";
@@ -51,73 +54,18 @@ pub(super) fn validate_rust_source(
 }
 
 pub(super) fn validate_rust_discovery(
-    root: &Path,
+    workspace: &CargoWorkspace,
     registered: &BTreeSet<PathBuf>,
 ) -> Result<(), String> {
-    let crates = root.join("crates");
-    for entry in fs::read_dir(&crates)
-        .map_err(|err| format!("read benchmark crate directory {}: {err}", crates.display()))?
-    {
-        let package = entry
-            .map_err(|err| format!("read benchmark crate entry: {err}"))?
-            .path();
-        let manifest = package.join("Cargo.toml");
-        if manifest.is_file() {
-            let manifest: toml::Value =
-                toml::from_str(&fs::read_to_string(&manifest).map_err(|error| {
-                    format!("read benchmark manifest {}: {error}", manifest.display())
-                })?)
-                .map_err(|error| {
-                    format!("parse benchmark manifest {}: {error}", manifest.display())
-                })?;
-            for bench in manifest
-                .get("bench")
-                .and_then(toml::Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                let name = bench
-                    .get("name")
-                    .and_then(toml::Value::as_str)
-                    .ok_or("Cargo bench has no name")?;
-                let source = package.join(
-                    bench
-                        .get("path")
-                        .and_then(toml::Value::as_str)
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| format!("benches/{name}.rs")),
-                );
-                if !registered.contains(&source) {
-                    return Err(format!(
-                        "benchmark is not classified in benchmarks.toml: {}",
-                        source.display()
-                    ));
-                }
-            }
-        }
-        let benches = package.join("benches");
-        let Ok(sources) = fs::read_dir(&benches) else {
-            continue;
-        };
-        for source in sources {
-            let path = source
-                .map_err(|err| format!("read benchmark source entry: {err}"))?
-                .path();
-            if path.extension().and_then(|value| value.to_str()) != Some("rs") {
+    for package in workspace.packages.values() {
+        for target in &package.targets {
+            if !target.kind.contains(&TargetKind::Bench) {
                 continue;
             }
-            let file = parse_source_file(&path)?;
-            let executable = file.items.iter().any(|item| match item {
-                syn::Item::Fn(function) => function.sig.ident == "main",
-                syn::Item::Macro(item) => item.mac.path.segments.last().is_some_and(|segment| {
-                    segment.ident == "criterion_group" || segment.ident == "instruction_group"
-                }),
-                _ => false,
-            });
-            if executable && !registered.contains(&path) {
+            if !registered.contains(target.src_path.as_std_path()) {
                 return Err(format!(
-                    "benchmark is not classified in benchmarks.toml: {}",
-                    path.display()
+                    "Cargo benchmark {}:{} is not classified in benchmarks.toml: {}",
+                    package.name, target.name, target.src_path
                 ));
             }
         }

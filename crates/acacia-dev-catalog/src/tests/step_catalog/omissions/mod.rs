@@ -6,17 +6,12 @@ fn benchmark_fixture(text: &str) -> String {
         &acacia_dev_support::workspace_root().unwrap(),
     )
     .unwrap();
-    let mut fixture = text.to_owned();
-    for (id, definition) in committed.metrics {
-        let id = serde_json::to_string(id.as_str()).unwrap();
-        let unit = serde_json::to_string(&definition.unit).unwrap();
-        let direction = serde_json::to_string(&definition.direction).unwrap();
-        fixture.push_str(&format!(
-            "\n[metrics.{id}]\nunit={unit}\ndirection={direction}\nrelative_threshold={}\n",
-            definition.relative_threshold
-        ));
-    }
-    fixture
+    let mut fixture: toml::Value = toml::from_str(text).unwrap();
+    fixture.as_table_mut().unwrap().insert(
+        "metrics".into(),
+        toml::Value::try_from(&committed.metrics).unwrap(),
+    );
+    toml::to_string(&fixture).unwrap()
 }
 
 #[test]

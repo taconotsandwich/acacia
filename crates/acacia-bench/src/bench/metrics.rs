@@ -51,7 +51,7 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
     }
     for sample in [baseline, current] {
         if sample.failed.is_some() {
-            return Ok(Verdict::Regression);
+            return Ok(Verdict::Inconclusive("reference workload failed".into()));
         }
         if let Some(reason) = &sample.inconclusive {
             return Ok(Verdict::Inconclusive(reason.clone()));
@@ -63,7 +63,9 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
             ));
         }
     }
-    if baseline.metric.unit() != current.metric.unit() {
+    if baseline.metric.unit() != current.metric.unit()
+        || baseline.metric.scale() != current.metric.scale()
+    {
         return Err(format!(
             "{}: metric {} unit differs: baseline={:?}, current={:?}",
             current.id,
@@ -78,8 +80,10 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
         .ok_or_else(|| format!("{}: unresolved metric {}", current.id, current.metric))?;
     let threshold = definition.relative_threshold;
     let higher = definition.direction == acacia_bench::registry::Direction::Higher;
-    if current.metric.time() {
-        if baseline.values.len() < 5 || current.values.len() < 5 {
+    if current.metric.paired() {
+        if baseline.values.len() < definition.minimum_repeats
+            || current.values.len() < definition.minimum_repeats
+        {
             return Ok(Verdict::Inconclusive(
                 "need at least five independent repeats".into(),
             ));
@@ -91,10 +95,14 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
         }
         let (before, before_error) = confidence(&baseline.values);
         let (after, after_error) = confidence(&current.values);
-        if before_error > before * 0.05 || after_error > after * 0.05 {
-            return Ok(Verdict::Inconclusive(
-                "95% confidence half-width exceeds 5%".into(),
-            ));
+        if definition
+            .noise
+            .is_some_and(|noise| before_error > before * noise || after_error > after * noise)
+        {
+            return Ok(Verdict::Inconclusive(format!(
+                "95% confidence half-width exceeds metric noise limit {:?}",
+                definition.noise
+            )));
         }
         let paired_changes = baseline
             .values
@@ -122,13 +130,15 @@ pub(super) fn compare(baseline: &Sample, current: &Sample) -> Result<Verdict, St
     } else {
         let before = median(&baseline.values);
         let after = median(&current.values);
-        if current.metric.unit() == Some("instructions") {
+        if let Some(noise) = definition.noise {
             for sample in [baseline, current] {
                 let mid = median(&sample.values);
-                if sample.values.iter().any(|v| (*v - mid).abs() > mid * 0.01) {
-                    return Ok(Verdict::Inconclusive(
-                        "instruction variation exceeds 1%".into(),
-                    ));
+                if sample.values.iter().any(|v| (*v - mid).abs() > mid * noise) {
+                    return Ok(Verdict::Inconclusive(format!(
+                        "{} variation exceeds {}%",
+                        current.metric,
+                        noise * 100.0
+                    )));
                 }
             }
         }

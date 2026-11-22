@@ -74,7 +74,13 @@ metric="count"
         .metrics
         .insert(extra.clone(), target.metrics[&Metric::Bytes].clone());
     assert_eq!(
-        counter_metric(&target, "counter.case.allocated_bytes", "bytes").unwrap(),
+        counter_metric(
+            &target,
+            "counter.case.allocated_bytes",
+            "bytes",
+            &crate::test_support::metric("bytes")
+        )
+        .unwrap(),
         Metric::Bytes
     );
     target
@@ -84,11 +90,23 @@ metric="count"
             metric: extra.resolve(&target.metrics).unwrap(),
         });
     assert_eq!(
-        counter_metric(&target, "counter.case.allocated_bytes", "bytes").unwrap(),
+        counter_metric(
+            &target,
+            "counter.case.allocated_bytes",
+            "bytes",
+            &crate::test_support::metric("bytes")
+        )
+        .unwrap(),
         extra
     );
     assert_eq!(
-        counter_metric(&target, "counter.case.freed_bytes", "bytes").unwrap(),
+        counter_metric(
+            &target,
+            "counter.case.freed_bytes",
+            "bytes",
+            &crate::test_support::metric("bytes")
+        )
+        .unwrap(),
         Metric::Bytes
     );
 }
@@ -122,11 +140,64 @@ metric="count"
         alias.resolve(&target.metrics).unwrap(),
     );
     assert_eq!(
-        counter_metric(&target, "counter.case.churn.allocations", "count").unwrap(),
+        counter_metric(
+            &target,
+            "counter.case.churn.allocations",
+            "count",
+            &crate::test_support::metric("count")
+        )
+        .unwrap(),
         alias
     );
     assert_eq!(
-        counter_metric(&target, "counter.case.churn.allocated_bytes", "bytes").unwrap(),
+        counter_metric(
+            &target,
+            "counter.case.churn.allocated_bytes",
+            "bytes",
+            &crate::test_support::metric("bytes")
+        )
+        .unwrap(),
         Metric::Bytes
     );
+}
+
+#[test]
+fn native_counter_case_aliases_use_the_selected_metric_scale() {
+    let mut target = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="counter"
+sets=["fixture"]
+runner="cargo-counter"
+package="fixture"
+bench="fixture"
+cases=["counter.case"]
+metric="count"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("counter")
+    .unwrap();
+    let alias = Metric::from("kilo-events");
+    let mut definition = target.metrics[&Metric::Count].clone();
+    definition.counter_fields.clear();
+    definition.scale = 1000.0;
+    target.metrics.insert(alias.clone(), definition);
+    target.case_metrics.insert(
+        "counter.case".into(),
+        alias.resolve(&target.metrics).unwrap(),
+    );
+    let mut batch = Batch::default();
+    counters(
+        &target,
+        br#"{"case":"operation","size":1,"allocations":1000}"#,
+        &mut batch,
+    )
+    .unwrap();
+    assert_eq!(batch.samples.len(), 1);
+    assert_eq!(batch.samples[0].metric, alias);
+    assert_eq!(batch.samples[0].values, [1.0]);
 }

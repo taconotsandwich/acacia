@@ -16,8 +16,6 @@ pub struct Metric {
 #[allow(non_upper_case_globals)]
 impl Metric {
     pub const Instructions: Self = Self::named("instructions");
-    pub const Nanoseconds: Self = Self::named("nanoseconds");
-    pub const GpuNanoseconds: Self = Self::named("gpu-nanoseconds");
     pub const Bytes: Self = Self::named("bytes");
     pub const Count: Self = Self::named("count");
 
@@ -56,6 +54,24 @@ impl Metric {
 
     pub fn time(&self) -> bool {
         self.definition().is_some_and(MetricDefinition::time)
+    }
+
+    pub fn instructions(&self) -> bool {
+        self.definition()
+            .is_some_and(|definition| definition.meaning == Meaning::Instructions)
+    }
+
+    pub fn paired(&self) -> bool {
+        self.definition()
+            .is_some_and(|definition| definition.paired)
+    }
+
+    pub fn quiet(&self) -> bool {
+        self.definition().is_some_and(|definition| definition.quiet)
+    }
+
+    pub fn scale(&self) -> f64 {
+        self.definition().map_or(1.0, |definition| definition.scale)
     }
 
     pub fn unit(&self) -> Option<&str> {
@@ -182,10 +198,32 @@ pub enum Direction {
     Higher,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Meaning {
+    Instructions,
+    Time,
+    #[default]
+    Counter,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct MetricDefinition {
     pub unit: String,
+    #[serde(default)]
+    pub meaning: Meaning,
+    #[serde(default = "one")]
+    pub scale: f64,
+    #[serde(default)]
+    pub quiet: bool,
+    #[serde(default)]
+    pub paired: bool,
+    pub noise: Option<f64>,
+    #[serde(default = "one_repeat")]
+    pub minimum_repeats: usize,
+    #[serde(default)]
+    pub counter_fields: Vec<String>,
     pub direction: Direction,
     pub relative_threshold: f64,
 }
@@ -198,11 +236,59 @@ impl MetricDefinition {
         if !self.relative_threshold.is_finite() || self.relative_threshold < 0.0 {
             return Err("metric relative_threshold must be finite and nonnegative".into());
         }
+        if !self.scale.is_finite() || self.scale <= 0.0 {
+            return Err("metric scale must be finite and positive".into());
+        }
+        if self.minimum_repeats == 0 || self.paired && self.minimum_repeats < 5 {
+            return Err(
+                "metric minimum_repeats must be positive and at least five when paired".into(),
+            );
+        }
+        if self
+            .noise
+            .is_some_and(|noise| !noise.is_finite() || noise < 0.0)
+        {
+            return Err("metric noise must be finite and nonnegative".into());
+        }
+        if self.counter_fields.iter().any(|field| field.is_empty())
+            || self
+                .counter_fields
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != self.counter_fields.len()
+        {
+            return Err("metric counter_fields must be unique and nonempty".into());
+        }
         Ok(())
     }
 
     pub fn time(&self) -> bool {
-        self.unit == "ns"
+        self.meaning == Meaning::Time
+    }
+}
+
+fn one() -> f64 {
+    1.0
+}
+fn one_repeat() -> usize {
+    1
+}
+
+impl Default for MetricDefinition {
+    fn default() -> Self {
+        Self {
+            unit: String::new(),
+            meaning: Meaning::Counter,
+            scale: 1.0,
+            quiet: false,
+            paired: false,
+            noise: None,
+            minimum_repeats: 1,
+            counter_fields: Vec::new(),
+            direction: Direction::Lower,
+            relative_threshold: 0.0,
+        }
     }
 }
 

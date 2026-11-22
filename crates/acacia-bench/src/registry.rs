@@ -51,11 +51,11 @@ impl std::fmt::Display for Runner {
         })
     }
 }
-mod cargo;
+pub mod cargo;
 mod cases;
 mod metric;
 pub use cases::Cases;
-pub use metric::{Direction, Metric, MetricDefinition, MetricTable};
+pub use metric::{Direction, Meaning, Metric, MetricDefinition, MetricTable};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -63,6 +63,31 @@ pub struct Output {
     pub case: String,
     pub metric: Metric,
 }
+fn outputs<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Output>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Product {
+        metrics: BTreeMap<String, Metric>,
+    }
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Spec {
+        Rows(Vec<Output>),
+        Product(Product),
+    }
+    Ok(match Spec::deserialize(deserializer)? {
+        Spec::Rows(rows) => rows,
+        Spec::Product(product) => product
+            .metrics
+            .into_iter()
+            .map(|(suffix, metric)| Output {
+                case: format!(".{suffix}"),
+                metric,
+            })
+            .collect(),
+    })
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Capability {
@@ -138,6 +163,7 @@ pub struct BenchmarkTarget {
     #[serde(default)]
     pub cases: Cases,
     #[serde(default)]
+    #[serde(deserialize_with = "outputs")]
     pub required_outputs: Vec<Output>,
     #[serde(default)]
     pub metric: Metric,
@@ -167,8 +193,7 @@ impl BenchmarkTarget {
             )
     }
     pub fn instructions(&self) -> bool {
-        self.runner.instructions()
-            || self.runner == Runner::Command && self.metric.unit() == Some("instructions")
+        self.runner.instructions() || self.runner == Runner::Command && self.metric.instructions()
     }
 }
 
@@ -183,6 +208,7 @@ pub struct MetricBounds {
 
 #[derive(Debug)]
 pub struct BenchmarkRegistry {
+    pub cargo: cargo::CargoWorkspace,
     pub targets: BTreeMap<String, BenchmarkTarget>,
     pub metrics: MetricTable,
     pub manual_experiments: Vec<ManualExperiment>,
@@ -212,7 +238,12 @@ impl BenchmarkRegistry {
         let text = fs::read_to_string(&path)
             .map_err(|err| format!("read benchmark registry {}: {err}", path.display()))?;
         let mut registry = Self::parse(&text)?;
-        cargo::hydrate(root, &mut registry.targets)?;
+        registry.cargo = if root.join("Cargo.toml").is_file() {
+            cargo::CargoWorkspace::load(root)?
+        } else {
+            Default::default()
+        };
+        cargo::hydrate(root, &registry.cargo, &mut registry.targets)?;
         Ok(registry)
     }
 
@@ -232,6 +263,16 @@ impl BenchmarkRegistry {
                 .validate()
                 .map_err(|error| format!("metric {name}: {error}"))?;
         }
+        let mut counter_fields = BTreeMap::new();
+        for (metric, definition) in &file.metrics {
+            for field in &definition.counter_fields {
+                if let Some(previous) = counter_fields.insert(field, metric) {
+                    return Err(format!(
+                        "counter field {field} is mapped by both metrics {previous} and {metric}"
+                    ));
+                }
+            }
+        }
         for target in targets.values_mut() {
             if target.project.is_some()
                 && matches!(
@@ -248,6 +289,24 @@ impl BenchmarkRegistry {
                     target.id
                 ));
             }
+            target.required_outputs = target
+                .required_outputs
+                .iter()
+                .flat_map(|output| {
+                    if let Some(suffix) = output.case.strip_prefix('.') {
+                        target
+                            .cases
+                            .iter()
+                            .map(|case| Output {
+                                case: format!("{case}.{suffix}"),
+                                metric: output.metric.clone(),
+                            })
+                            .collect()
+                    } else {
+                        vec![output.clone()]
+                    }
+                })
+                .collect();
             target.metrics = file.metrics.clone();
             let resolve = |metric: &Metric| {
                 metric
@@ -275,6 +334,7 @@ impl BenchmarkRegistry {
         sets.insert("all".into());
         let set_order = sets.iter().cloned().collect();
         let registry = Self {
+            cargo: Default::default(),
             targets,
             metrics: file.metrics,
             manual_experiments: file.manual_experiments,
@@ -305,18 +365,13 @@ impl BenchmarkRegistry {
         if !self.sets.contains(set) {
             return Err(format!("unknown benchmark set '{set}'"));
         }
-        let target_ids = self
+        let chosen = self
             .targets
             .values()
-            .filter(|target| set == "all" || target.sets.iter().any(|id| id == set))
-            .map(|target| target.id.clone());
+            .filter(|target| set == "all" || target.sets.iter().any(|id| id == set));
         let mut targets = Vec::new();
         let mut samples = BTreeSet::new();
-        for id in target_ids {
-            let target = self
-                .targets
-                .get(&id)
-                .ok_or_else(|| format!("benchmark set '{set}' references unknown target '{id}'"))?;
+        for target in chosen {
             samples.extend(target.samples.iter().cloned());
             targets.push(target.clone());
         }
@@ -343,6 +398,13 @@ impl BenchmarkRegistry {
         }
         for (id, capability) in &self.capabilities {
             validate_id("capability", id)?;
+            if let Some(probe) = &capability.probe
+                && !acacia_dev_support::probe_kind::ProbeKind::ALL
+                    .iter()
+                    .any(|known| known.name() == probe)
+            {
+                return Err(format!("capability {id}: unknown probe {probe}"));
+            }
             if capability
                 .tools
                 .keys()

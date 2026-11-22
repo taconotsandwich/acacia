@@ -1,37 +1,83 @@
 use super::{BenchmarkTarget, Runner};
+use cargo_metadata::{Package, Target, TargetKind};
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet},
     fs,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
-use toml::Value;
 
-struct Package {
-    manifest: PathBuf,
-    contents: Value,
+#[derive(Clone, Debug, Default)]
+pub struct CargoWorkspace {
+    pub packages: BTreeMap<String, Package>,
+    pub manifest: PathBuf,
+}
+
+impl CargoWorkspace {
+    pub fn load(root: &Path) -> Result<Self, String> {
+        let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| {
+            format!(
+                "Cargo workspace {}: {error}",
+                root.join("Cargo.toml").display()
+            )
+        })?;
+        let mut packages = BTreeMap::new();
+        for package in metadata.packages {
+            if !metadata.workspace_members.contains(&package.id) {
+                continue;
+            }
+            let name = package.name.to_string();
+            if let Some(previous) = packages.insert(name.clone(), package) {
+                return Err(format!(
+                    "Cargo package {name} is declared by both {} and {}",
+                    previous.manifest_path, packages[&name].manifest_path
+                ));
+            }
+        }
+        Ok(Self {
+            packages,
+            manifest: metadata
+                .workspace_root
+                .join("Cargo.toml")
+                .into_std_path_buf(),
+        })
+    }
+
+    pub fn resolve(
+        &self,
+        package: &str,
+        name: &str,
+        kind: TargetKind,
+    ) -> Result<(&Package, &Target), String> {
+        let package = self.packages.get(package).ok_or_else(|| {
+            format!(
+                "Cargo package {package} is not a member of {}",
+                self.manifest.display()
+            )
+        })?;
+        let label = match kind {
+            TargetKind::Bench => "bench",
+            TargetKind::Example => "example",
+            _ => "target",
+        };
+        let target = package
+            .targets
+            .iter()
+            .find(|target| target.name == name && target.kind.contains(&kind))
+            .ok_or_else(|| {
+                format!(
+                    "Cargo {label} {name} is missing from {}",
+                    package.manifest_path
+                )
+            })?;
+        Ok((package, target))
+    }
 }
 
 pub(super) fn hydrate(
     root: &Path,
+    workspace: &CargoWorkspace,
     targets: &mut BTreeMap<String, BenchmarkTarget>,
 ) -> Result<(), String> {
-    let cargo_targets = targets
-        .values()
-        .filter(|target| cargo_kind(target.runner).is_some())
-        .map(|target| target.id.as_str())
-        .collect::<Vec<_>>();
-    if cargo_targets.is_empty() {
-        return Ok(());
-    }
-    let root = fs::canonicalize(root).map_err(|error| {
-        format!(
-            "benchmark targets {}: resolve workspace {}: {error}",
-            cargo_targets.join(", "),
-            root.display()
-        )
-    })?;
-    let packages = packages(&root)
-        .map_err(|error| format!("benchmark targets {}: {error}", cargo_targets.join(", ")))?;
     for target in targets.values_mut() {
         let Some(kind) = cargo_kind(target.runner) else {
             continue;
@@ -40,62 +86,28 @@ pub(super) fn hydrate(
             .package
             .as_deref()
             .ok_or_else(|| format!("{}: Cargo benchmark package is missing", target.id))?;
-        let package = packages.get(package_name).ok_or_else(|| {
-            format!(
-                "{}: Cargo package {package_name} is not a member of {}",
-                target.id,
-                root.join("Cargo.toml").display()
-            )
-        })?;
-        let name = if kind == "bench" {
+        let name = if kind == TargetKind::Bench {
             target.bench.as_deref()
         } else {
             target.example.as_deref()
         }
-        .ok_or_else(|| format!("{}: Cargo {kind} name is missing", target.id))?;
-        let entry = package
-            .contents
-            .get(kind)
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_table)
-            .find(|entry| entry.get("name").and_then(Value::as_str) == Some(name))
-            .ok_or_else(|| {
-                format!(
-                    "{}: Cargo {kind} {name} is missing from {}",
-                    target.id,
-                    package.manifest.display()
-                )
-            })?;
-        target.features = match entry.get("required-features") {
-            None => Vec::new(),
-            Some(value) => value
-                .as_array()
-                .ok_or_else(|| {
-                    format!(
-                        "{}: required-features for {kind} {name} must be an array in {}",
-                        target.id,
-                        package.manifest.display()
-                    )
-                })?
-                .iter()
-                .map(|value| {
-                    value.as_str().map(str::to_owned).ok_or_else(|| {
-                        format!(
-                            "{}: required-features for {kind} {name} must contain strings in {}",
-                            target.id,
-                            package.manifest.display()
-                        )
-                    })
-                })
-                .collect::<Result<_, _>>()?,
-        };
-        let relative = package.manifest.strip_prefix(&root).map_err(|error| {
+        .ok_or_else(|| format!("{}: Cargo workload name is missing", target.id))?;
+        let (package, cargo_target) = workspace
+            .resolve(package_name, name, kind)
+            .map_err(|error| format!("{}: {error}", target.id))?;
+        let root = fs::canonicalize(root).map_err(|error| {
+            format!(
+                "{}: resolve Cargo workspace {}: {error}",
+                target.id,
+                root.display()
+            )
+        })?;
+        let manifest = package.manifest_path.as_std_path();
+        let relative = manifest.strip_prefix(&root).map_err(|error| {
             format!(
                 "{}: Cargo manifest {} is outside workspace {}: {error}",
                 target.id,
-                package.manifest.display(),
+                manifest.display(),
                 root.display()
             )
         })?;
@@ -106,221 +118,42 @@ pub(super) fn hydrate(
                     format!(
                         "{}: Cargo manifest path is not Unicode: {}",
                         target.id,
-                        relative.display()
+                        manifest.display()
                     )
                 })?
                 .to_owned(),
         );
+        let mut features = BTreeSet::new();
+        for feature in &cargo_target.required_features {
+            if !features.insert(feature) {
+                return Err(format!(
+                    "{}: Cargo target {name} repeats required feature {feature} in {manifest}",
+                    target.id,
+                    manifest = manifest.display()
+                ));
+            }
+            if !package.features.contains_key(feature) {
+                return Err(format!(
+                    "{}: Cargo target {name} requires unknown feature {feature} in {manifest}",
+                    target.id,
+                    manifest = manifest.display()
+                ));
+            }
+        }
+        target.features = cargo_target.required_features.clone();
     }
     Ok(())
 }
 
-fn cargo_kind(runner: Runner) -> Option<&'static str> {
+fn cargo_kind(runner: Runner) -> Option<TargetKind> {
     match runner {
         Runner::CargoCriterion
         | Runner::CargoInstructions
         | Runner::CargoCallgrind
-        | Runner::CargoCounter => Some("bench"),
-        Runner::CargoExample => Some("example"),
+        | Runner::CargoCounter => Some(TargetKind::Bench),
+        Runner::CargoExample => Some(TargetKind::Example),
         _ => None,
     }
-}
-
-fn packages(root: &Path) -> Result<BTreeMap<String, Package>, String> {
-    let canonical = fs::canonicalize(root)
-        .map_err(|error| format!("resolve Cargo workspace {}: {error}", root.display()))?;
-    let root = canonical.as_path();
-    let manifest = root.join("Cargo.toml");
-    let contents = read_manifest(&manifest)?;
-    let mut packages = BTreeMap::new();
-    let mut pending = VecDeque::new();
-    if contents.get("package").is_some() {
-        pending.push_back(manifest.clone());
-    }
-    let workspace = contents.get("workspace");
-    let excluded = workspace_paths(workspace, "exclude", &manifest)?
-        .into_iter()
-        .map(|path| {
-            let path = root.join(path);
-            match fs::canonicalize(&path) {
-                Ok(path) => Ok(path),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(normalize(&path)),
-                Err(error) => Err(format!(
-                    "resolve excluded Cargo package {}: {error}",
-                    path.display()
-                )),
-            }
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    pending.extend(
-        workspace_paths(workspace, "members", &manifest)?
-            .into_iter()
-            .map(|member| root.join(member).join("Cargo.toml")),
-    );
-    let inherited = workspace.and_then(|workspace| workspace.get("dependencies"));
-    let mut visited = BTreeSet::new();
-    while let Some(path) = pending.pop_front() {
-        let normalized = normalize(&path);
-        if !normalized.starts_with(root)
-            || excluded
-                .iter()
-                .any(|excluded| normalized.starts_with(excluded))
-        {
-            continue;
-        }
-        let directory = path
-            .parent()
-            .ok_or_else(|| format!("Cargo manifest has no parent: {}", path.display()))?;
-        let directory = fs::canonicalize(directory)
-            .map_err(|error| format!("resolve Cargo package {}: {error}", directory.display()))?;
-        if !directory.starts_with(root)
-            || excluded
-                .iter()
-                .any(|excluded| directory.starts_with(excluded))
-        {
-            continue;
-        }
-        let path = fs::canonicalize(&path)
-            .map_err(|error| format!("resolve Cargo manifest {}: {error}", path.display()))?;
-        if !visited.insert(path.clone()) {
-            continue;
-        }
-        let package = read_manifest(&path)?;
-        pending.extend(dependency_paths(root, &path, &package, inherited)?);
-        insert_package(&mut packages, path, package)?;
-    }
-    Ok(packages)
-}
-
-fn normalize(path: &Path) -> PathBuf {
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                normalized.pop();
-            }
-            _ => normalized.push(component.as_os_str()),
-        }
-    }
-    normalized
-}
-
-fn workspace_paths<'a>(
-    workspace: Option<&'a Value>,
-    field: &str,
-    manifest: &Path,
-) -> Result<Vec<&'a str>, String> {
-    let Some(paths) = workspace.and_then(|workspace| workspace.get(field)) else {
-        return Ok(Vec::new());
-    };
-    paths
-        .as_array()
-        .ok_or_else(|| {
-            format!(
-                "workspace {field} must be an array in {}",
-                manifest.display()
-            )
-        })?
-        .iter()
-        .map(|path| {
-            path.as_str().ok_or_else(|| {
-                format!(
-                    "workspace {field} must contain paths in {}",
-                    manifest.display()
-                )
-            })
-        })
-        .collect()
-}
-
-fn dependency_paths(
-    root: &Path,
-    manifest: &Path,
-    contents: &Value,
-    inherited: Option<&Value>,
-) -> Result<Vec<PathBuf>, String> {
-    let parent = manifest
-        .parent()
-        .ok_or_else(|| format!("Cargo manifest has no parent: {}", manifest.display()))?;
-    let mut paths = Vec::new();
-    let tables = std::iter::once(contents).chain(
-        contents
-            .get("target")
-            .and_then(Value::as_table)
-            .into_iter()
-            .flat_map(|targets| targets.values()),
-    );
-    for table in tables {
-        for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
-            let Some(dependencies) = table.get(section) else {
-                continue;
-            };
-            let dependencies = dependencies.as_table().ok_or_else(|| {
-                format!("Cargo {section} must be a table in {}", manifest.display())
-            })?;
-            for (name, dependency) in dependencies {
-                let (base, dependency) =
-                    if dependency.get("workspace").and_then(Value::as_bool) == Some(true) {
-                        (
-                            root,
-                            inherited.and_then(|table| table.get(name)).ok_or_else(|| {
-                                format!(
-                                    "Cargo dependency {name} has no workspace definition in {}",
-                                    manifest.display()
-                                )
-                            })?,
-                        )
-                    } else {
-                        (parent, dependency)
-                    };
-                if let Some(path) = dependency.get("path") {
-                    let path = path.as_str().ok_or_else(|| {
-                        format!(
-                            "Cargo dependency {name} path must be a string in {}",
-                            manifest.display()
-                        )
-                    })?;
-                    paths.push(base.join(path).join("Cargo.toml"));
-                }
-            }
-        }
-    }
-    Ok(paths)
-}
-
-fn read_manifest(path: &Path) -> Result<Value, String> {
-    let contents = fs::read_to_string(path)
-        .map_err(|error| format!("read Cargo manifest {}: {error}", path.display()))?;
-    toml::from_str(&contents)
-        .map_err(|error| format!("parse Cargo manifest {}: {error}", path.display()))
-}
-
-fn insert_package(
-    packages: &mut BTreeMap<String, Package>,
-    manifest: PathBuf,
-    contents: Value,
-) -> Result<(), String> {
-    let name = contents
-        .get("package")
-        .and_then(|package| package.get("name"))
-        .and_then(Value::as_str)
-        .ok_or_else(|| {
-            format!(
-                "Cargo manifest {} has no [package] name",
-                manifest.display()
-            )
-        })?
-        .to_owned();
-    if let Some(previous) = packages.get(&name) {
-        return Err(format!(
-            "Cargo package {name} is declared by both {} and {}",
-            previous.manifest.display(),
-            manifest.display()
-        ));
-    }
-    packages.insert(name, Package { manifest, contents });
-    Ok(())
 }
 
 #[cfg(test)]

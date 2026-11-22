@@ -78,3 +78,55 @@ fn discovers_exact_required_and_consumed_samples() {
         ])
     );
 }
+
+fn discovery_workspace() -> tempfile::TempDir {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("Cargo.toml"),
+        "[workspace]\nresolver='3'\nmembers=['nested/*']\n",
+    )
+    .unwrap();
+    let package = directory.path().join("nested/unrelated-directory");
+    fs::create_dir_all(package.join("src")).unwrap();
+    fs::write(
+        package.join("Cargo.toml"),
+        "[package]\nname='discovery-package'\nversion='0.1.0'\nedition='2024'\n[[bench]]\nname='custom-bench'\npath='workloads/custom.rs'\nharness=false\n",
+    )
+    .unwrap();
+    fs::write(package.join("src/lib.rs"), "").unwrap();
+    for path in [
+        "benches/automatic.rs",
+        "benches/multifile/main.rs",
+        "workloads/custom.rs",
+        "examples/automatic.rs",
+    ] {
+        let path = package.join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "fn main() {}\n").unwrap();
+    }
+    directory
+}
+
+#[test]
+fn discovery_checks_metadata_benches_in_glob_members_and_custom_locations() {
+    let directory = discovery_workspace();
+    let workspace = CargoWorkspace::load(directory.path()).unwrap();
+    let registered = workspace
+        .packages
+        .values()
+        .flat_map(|package| &package.targets)
+        .filter(|target| target.kind.contains(&TargetKind::Bench))
+        .map(|target| target.src_path.clone().into_std_path_buf())
+        .collect::<BTreeSet<_>>();
+    assert_eq!(registered.len(), 3);
+    validate_rust_discovery(&workspace, &registered).unwrap();
+
+    for missing in &registered {
+        let mut incomplete = registered.clone();
+        incomplete.remove(missing);
+        let error = validate_rust_discovery(&workspace, &incomplete).unwrap_err();
+        assert!(error.contains("discovery-package"), "{error}");
+        assert!(error.contains("not classified"), "{error}");
+        assert!(error.contains(&missing.display().to_string()), "{error}");
+    }
+}

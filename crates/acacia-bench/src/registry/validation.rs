@@ -74,7 +74,6 @@ pub fn validate_target(
                 || target.package.is_some()
                 || target.bench.is_some()
                 || target.example.is_some()
-                || !target.features.is_empty()
             {
                 return Err(format!(
                     "dotnet target '{}' has invalid runner fields",
@@ -96,9 +95,6 @@ pub fn validate_target(
                     .build
                     .as_ref()
                     .is_some_and(|command| command.is_empty())
-                || !target.samples.is_empty()
-                || !target.fixtures.is_empty()
-                || !target.features.is_empty()
                 || target.package.is_some()
                 || target.project.is_some()
                 || target.bench.is_some()
@@ -127,16 +123,6 @@ pub fn validate_target(
             target.id
         ));
     }
-    let mut features = BTreeSet::new();
-    for feature in &target.features {
-        validate_id("feature", feature)?;
-        if !features.insert(feature) {
-            return Err(format!(
-                "benchmark target '{}' repeats feature '{feature}'",
-                target.id
-            ));
-        }
-    }
     if target.cases.is_empty() {
         return Err(format!("benchmark target '{}' has no cases", target.id));
     }
@@ -146,7 +132,7 @@ pub fn validate_target(
         }
     }
     for metric in std::iter::once(&target.metric).chain(target.case_metrics.values()) {
-        if !supports(target.runner, metric, false) {
+        if !supports(target, metric, false) {
             return Err(format!(
                 "{}: runner {} cannot produce {metric:?}",
                 target.id, target.runner
@@ -156,7 +142,7 @@ pub fn validate_target(
     if target
         .case_metrics
         .values()
-        .any(|metric| (metric.unit() == Some("instructions")) != target.instructions())
+        .any(|metric| metric.instructions() != target.instructions())
     {
         return Err(format!(
             "{}: every case must use the same instruction collection mode",
@@ -205,7 +191,7 @@ pub fn validate_target(
     }
     let mut outputs = BTreeSet::new();
     for output in &target.required_outputs {
-        if !supports(target.runner, &output.metric, true) {
+        if !supports(target, &output.metric, true) {
             return Err(format!(
                 "{}: unsupported required output metric {:?}",
                 target.id, output.metric
@@ -234,7 +220,7 @@ pub fn validate_target(
         }
         let minimum = bound.minimum;
         let maximum = bound.maximum;
-        if !supports(target.runner, &bound.metric, true) {
+        if !supports(target, &bound.metric, true) {
             return Err(format!(
                 "{}: unsupported bound metric {:?}",
                 target.id, bound.metric
@@ -275,18 +261,23 @@ pub fn validate_target(
     Ok(())
 }
 
-fn supports(runner: Runner, metric: &Metric, auxiliary: bool) -> bool {
-    let Some(unit) = metric.unit() else {
+fn supports(target: &BenchmarkTarget, metric: &Metric, auxiliary: bool) -> bool {
+    let Some(definition) = metric.definition() else {
         return false;
     };
-    match runner {
+    match target.runner {
         Runner::Command => true,
         Runner::CargoInstructions | Runner::CargoCallgrind | Runner::DotnetCallgrind => {
-            unit == "instructions" || auxiliary && matches!(unit, "bytes" | "count")
+            metric.instructions() || auxiliary && !metric.time()
         }
-        Runner::CargoCounter => matches!(unit, "bytes" | "count"),
-        Runner::DotnetExample => unit == "ns",
-        Runner::CargoCriterion | Runner::CargoExample => unit != "instructions",
+        Runner::CargoCounter => {
+            !metric.instructions()
+                && target.metrics.values().any(|mapping| {
+                    mapping.unit == definition.unit && !mapping.counter_fields.is_empty()
+                })
+        }
+        Runner::DotnetExample => metric.time(),
+        Runner::CargoCriterion | Runner::CargoExample => !metric.instructions(),
     }
 }
 

@@ -13,9 +13,30 @@ pub(super) fn validate(
     root: &Path,
     target: &BenchmarkTarget,
     entry: &Path,
-    package: &Path,
+    library: Option<&Path>,
 ) -> Result<(), String> {
-    let mut graph = Sources::default();
+    if target.runner == Runner::Command {
+        let metadata = fs::metadata(entry).map_err(|error| {
+            format!("{}: command source {}: {error}", target.id, entry.display())
+        })?;
+        return if metadata.is_file() || metadata.is_dir() {
+            Ok(())
+        } else {
+            Err(format!(
+                "{}: command source {} is not a file or directory",
+                target.id,
+                entry.display()
+            ))
+        };
+    }
+    let mut graph = Sources {
+        counter_fields: target
+            .metrics
+            .values()
+            .flat_map(|definition| definition.counter_fields.iter().cloned())
+            .collect(),
+        ..Sources::default()
+    };
     graph
         .read(root, entry)
         .map_err(|error| format!("{}: {error}", target.id))?;
@@ -26,29 +47,11 @@ pub(super) fn validate(
             .package
             .as_ref()
             .is_some_and(|name| entry_text.contains(&name.replace('-', "_")))
+            && let Some(library) = library
         {
-            let manifest = package.join("Cargo.toml");
-            let manifest: toml::Value =
-                toml::from_str(&fs::read_to_string(&manifest).map_err(|error| {
-                    format!(
-                        "{} source manifest {}: {error}",
-                        target.id,
-                        manifest.display()
-                    )
-                })?)
-                .map_err(|error| format!("{} source manifest: {error}", target.id))?;
-            let library = package.join(
-                manifest
-                    .get("lib")
-                    .and_then(|lib| lib.get("path"))
-                    .and_then(toml::Value::as_str)
-                    .unwrap_or("src/lib.rs"),
-            );
-            if library.is_file() {
-                graph
-                    .read(root, &library)
-                    .map_err(|error| format!("{}: {error}", target.id))?;
-            }
+            graph
+                .read(root, library)
+                .map_err(|error| format!("{}: {error}", target.id))?;
         }
     }
     let contract = &graph.contract;
@@ -83,7 +86,7 @@ pub(super) fn validate(
         }
         Runner::CargoCounter => {
             if !contract.entry || !graph.counter_report {
-                return fail("does not emit the JSON allocation-counter protocol");
+                return fail("does not emit the JSON counter protocol");
             }
         }
         Runner::CargoExample => {
@@ -91,17 +94,10 @@ pub(super) fn validate(
                 return fail("does not expose a benchmark entry and measurement protocol");
             }
         }
-        Runner::Command => {
-            if !contract.measurements {
-                return fail("does not emit the benchmark measurement protocol");
-            }
-        }
         _ => return Ok(()),
     }
-    if matches!(
-        target.runner,
-        Runner::CargoExample | Runner::CargoCallgrind | Runner::Command
-    ) && !contract.dynamic_cases
+    if matches!(target.runner, Runner::CargoExample | Runner::CargoCallgrind)
+        && !contract.dynamic_cases
         && !contract.cases.is_empty()
     {
         for case in target
@@ -115,7 +111,7 @@ pub(super) fn validate(
             }
         }
     }
-    if matches!(target.runner, Runner::CargoExample | Runner::Command)
+    if target.runner == Runner::CargoExample
         && !contract.dynamic_metrics
         && !contract.metrics.is_empty()
     {
@@ -137,6 +133,7 @@ struct Sources {
     visited: BTreeSet<PathBuf>,
     contract: Contract,
     counter_report: bool,
+    counter_fields: BTreeSet<String>,
 }
 
 impl Sources {
@@ -149,9 +146,8 @@ impl Sources {
         let text = fs::read_to_string(&path)
             .map_err(|error| format!("read benchmark source {}: {error}", path.display()))?;
         self.counter_report |= text.contains("println!")
-            && ["case", "size", "allocations", "allocated_bytes"]
-                .iter()
-                .all(|field| text.contains(field));
+            && ["case", "size"].iter().all(|field| text.contains(field))
+            && self.counter_fields.iter().any(|field| text.contains(field));
         if path.extension().is_none_or(|extension| extension != "rs") {
             self.contract.foreign_protocol(&text);
             return Ok(());

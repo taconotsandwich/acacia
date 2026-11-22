@@ -16,6 +16,7 @@ syn = { version = "=3.0.9", features = ["full", "visit"] }
 toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]
+toml = { workspace = true, features = ["display"] }
 roxmltree = "=0.21.2"
 tempfile.workspace = true
 

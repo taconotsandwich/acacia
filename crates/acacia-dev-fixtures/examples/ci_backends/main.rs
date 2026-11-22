@@ -18,7 +18,7 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct CiCase {
     backend: String,
-    cache: String,
+    warmup: bool,
 }
 
 struct Sample {
@@ -58,13 +58,7 @@ fn execute(arguments: &[String]) -> Result<(), String> {
                 .parent()
                 .ok_or_else(|| format!("measurement output has no parent: {}", output.display()))?
                 .join("ci-workers");
-            let case = env::var("ACACIA_BENCH_CASE").ok();
-            let batch = collect(
-                &Path::new(destination).join("ci.json"),
-                &cases,
-                case.as_deref(),
-                &raw,
-            )?;
+            let batch = collect(&Path::new(destination).join("ci.json"), &cases, &raw)?;
             emit(&output, &batch)
         }
         _ => Err("expected prepare ROOT DEST CASES_JSON or run DEST CASES_JSON".into()),
@@ -75,11 +69,11 @@ fn parse_cases(text: &str) -> Result<BTreeMap<String, CiCase>, String> {
     let cases: BTreeMap<String, CiCase> = serde_json::from_str(text)
         .map_err(|error| format!("invalid CI workload cases: {error}"))?;
     if cases.is_empty()
-        || cases.iter().any(|(id, case)| {
-            id.trim().is_empty() || case.backend.trim().is_empty() || case.cache.trim().is_empty()
-        })
+        || cases
+            .iter()
+            .any(|(id, case)| id.trim().is_empty() || case.backend.trim().is_empty())
     {
-        return Err("CI workload cases require nonempty ids, backends and cache modes".into());
+        return Err("CI workload cases require nonempty ids and backends".into());
     }
     Ok(cases)
 }
@@ -145,17 +139,8 @@ fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     Ok(marker)
 }
 
-fn collect(
-    prepared: &Path,
-    cases: &BTreeMap<String, CiCase>,
-    case: Option<&str>,
-    raw: &Path,
-) -> Result<Batch, String> {
-    let selected = match case {
-        Some(case) if cases.contains_key(case) => vec![case],
-        Some(case) => return Err(format!("unknown CI benchmark case {case}")),
-        None => cases.keys().map(String::as_str).collect(),
-    };
+fn collect(prepared: &Path, cases: &BTreeMap<String, CiCase>, raw: &Path) -> Result<Batch, String> {
+    let selected = cases.keys().map(String::as_str).collect::<Vec<_>>();
     fs::create_dir_all(raw)
         .map_err(|error| format!("create CI raw output {}: {error}", raw.display()))?;
     let metadata = read(prepared)?;
@@ -249,7 +234,12 @@ fn collect(
         let measured = match invoke(
             prepared,
             "_benchmark-execute",
-            &[id, &token, backend, &workload.cache],
+            &[
+                id,
+                &token,
+                backend,
+                if workload.warmup { "true" } else { "false" },
+            ],
             &case_raw,
             &id.replace('.', "-"),
         ) {
@@ -297,7 +287,7 @@ fn collect(
         match after {
             Ok(after) => {
                 if let Some(reason) =
-                    measurement_reason(&before, &after, &measured, &metadata, &workload.cache)
+                    measurement_reason(&before, &after, &measured, &metadata, workload.warmup)
                 {
                     inconclusive_reason.get_or_insert(reason);
                 }

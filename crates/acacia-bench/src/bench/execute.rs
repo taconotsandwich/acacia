@@ -119,16 +119,13 @@ fn collect_inner(
             return Err(format!("{}: no measured instructions", target.id));
         }
         let case = case.ok_or("instruction case missing")?;
-        row(
-            &mut batch,
-            case.into(),
-            target
-                .case_metrics
-                .get(case)
-                .cloned()
-                .unwrap_or_else(|| target.metric.clone()),
-            instructions as f64,
-        )?;
+        let metric = target
+            .case_metrics
+            .get(case)
+            .cloned()
+            .unwrap_or_else(|| target.metric.clone());
+        let scaled = instructions as f64 / metric.scale();
+        row(&mut batch, case.into(), metric, scaled)?;
         if result_file.is_file() {
             measurements(
                 &fs::read(&result_file)
@@ -266,17 +263,14 @@ fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Resul
         };
         let case = value["case"].as_str().ok_or("counter operation missing")?;
         let size = value["size"].as_u64().ok_or("counter size missing")?;
-        for (field, unit) in [
-            ("allocations", "count"),
-            ("allocated_bytes", "bytes"),
-            ("deallocations", "count"),
-            ("freed_bytes", "bytes"),
-            ("pool_inline_bytes", "bytes"),
-        ] {
-            if let Some(value) = value[field].as_u64() {
-                let id = format!("{prefix}.{case}.{size}.{field}");
-                let metric = counter_metric(target, &id, unit)?;
-                row(batch, id, metric, value as f64)?;
+        for (metric, definition) in &target.metrics {
+            for field in &definition.counter_fields {
+                if let Some(value) = value[field.as_str()].as_u64() {
+                    let id = format!("{prefix}.{case}.{size}.{field}");
+                    let metric = counter_metric(target, &id, &definition.unit, metric)?;
+                    let scaled = value as f64 / metric.scale();
+                    row(batch, id, metric, scaled)?;
+                }
             }
         }
     }
@@ -287,7 +281,12 @@ fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Resul
     }
 }
 
-fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str) -> Result<Metric, String> {
+fn counter_metric(
+    target: &BenchmarkTarget,
+    case: &str,
+    unit: &str,
+    fallback: &Metric,
+) -> Result<Metric, String> {
     let declared = target
         .bounds
         .iter()
@@ -316,26 +315,7 @@ fn counter_metric(target: &BenchmarkTarget, case: &str, unit: &str) -> Result<Me
     if let Some(metric) = declared {
         return Ok(metric.clone());
     }
-    if let Some((metric, _)) = target
-        .metrics
-        .iter()
-        .find(|(metric, definition)| metric.as_str() == unit && definition.unit == unit)
-    {
-        return metric.resolve(&target.metrics);
-    }
-    let candidates: Vec<_> = target
-        .metrics
-        .iter()
-        .filter(|(_, definition)| definition.unit == unit)
-        .collect();
-    if let [(metric, _)] = candidates.as_slice() {
-        return metric.resolve(&target.metrics);
-    }
-    Err(format!(
-        "{}: counter {case} needs one declared metric for unit {unit}; found {}",
-        target.id,
-        candidates.len()
-    ))
+    fallback.resolve(&target.metrics)
 }
 
 fn row(batch: &mut Batch, id: String, metric: Metric, value: f64) -> Result<(), String> {

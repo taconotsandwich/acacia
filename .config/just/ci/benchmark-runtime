@@ -109,15 +109,8 @@ case "$operation" in
             '{boot_id:$boot,cpus:($cpus|tonumber),load_1m:($load|tonumber),cpu_pressure_avg10:($pressure|tonumber),busy_ticks:($ticks|tonumber),clk_tck:($hz|tonumber),uptime_seconds:($uptime|tonumber)}'
         ;;
     execute)
-        validate "${1:?}"; case_id=${2:?}; token=${3:?}; backend=${4:?}; temperature=${5:?}; live_reservation "$token"
-        case "$backend" in
-            container|kubernetes) ;;
-            *) die "unknown CI benchmark backend: $backend" ;;
-        esac
-        case "$temperature" in
-            cold-worker|shared-cache-worker) ;;
-            *) die "unknown CI benchmark cache mode: $temperature" ;;
-        esac
+        validate "${1:?}"; case_id=${2:?}; token=${3:?}; backend=${4:?}; warmup=${5:?}; live_reservation "$token"
+        [[ $warmup == true || $warmup == false ]] || die "invalid CI benchmark warmup flag: $warmup"
         raw=${ACACIA_BENCH_CI_RAW:?}; mkdir -p "$raw"
         prefix=$(identity bench-cache)
         active_run=
@@ -151,7 +144,7 @@ case "$operation" in
             active_run=
             [[ $code == 0 && $(jq -r .outcome <<<"$result") == passed ]] || die "CI benchmark workload failed"
         }
-        if [[ $temperature == shared-cache-worker ]]; then one_worker warmup; fi
+        if [[ $warmup == true ]]; then one_worker warmup; fi
         one_worker measured
         jq -n --argjson start "$started" --argjson end "$ended" --argjson workers "$worker_runs" '{elapsed_nanoseconds:(($end-$start)*1000000000),worker_runs:$workers}'
         ;;

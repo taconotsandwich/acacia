@@ -2,15 +2,15 @@ use super::*;
 
 #[test]
 fn workload_cases_accept_arbitrary_ids_and_reject_unknown_or_empty_fields() {
-    let cases = parse_cases(
-        r#"{"arbitrarily-renamed":{"backend":"container","cache":"shared-cache-worker"}}"#,
-    )
-    .unwrap();
-    assert_eq!(cases["arbitrarily-renamed"].cache, "shared-cache-worker");
+    let cases =
+        parse_cases(r#"{"arbitrarily-renamed":{"backend":"container","warmup":true}}"#).unwrap();
+    assert!(cases["arbitrarily-renamed"].warmup);
     for text in [
         r#"{}"#,
-        r#"{"work":{"backend":"container","cache":"cold-worker","typo":true}}"#,
-        r#"{"work":{"backend":"","cache":"cold-worker"}}"#,
+        r#"{"work":{"backend":"container","warmup":false,"typo":true}}"#,
+        r#"{"work":{"backend":"","warmup":false}}"#,
+        r#"{"work":{"backend":"container"}}"#,
+        r#"{"work":{"backend":"container","warmup":"typo"}}"#,
     ] {
         assert!(parse_cases(text).is_err());
     }
@@ -180,7 +180,7 @@ _benchmark-reserve directory token reason:
     @printf '%s\n' '{{"available":true}}'
 _benchmark-telemetry directory backend:
     @{telemetry}
-_benchmark-execute directory id token backend cache:
+_benchmark-execute directory id token backend warmup:
     @printf '%s\n' '{{"elapsed_nanoseconds":1234,"worker_runs":[]}}'
 _benchmark-verify-reservation directory token:
     @printf '%s\n' '{{"available":true}}'
@@ -199,10 +199,10 @@ _benchmark-verify-reservation directory token:
         "ci.fixture.case".into(),
         CiCase {
             backend: "container".into(),
-            cache: "cold-worker".into(),
+            warmup: false,
         },
     )]);
-    let batch = super::collect(&prepared, &cases, None, &root.join("raw")).unwrap();
+    let batch = super::collect(&prepared, &cases, &root.join("raw")).unwrap();
     assert_eq!(batch.samples.len(), 1);
     assert_eq!(batch.samples[0].values, [1234.0]);
     assert!(batch.samples[0].inconclusive.is_some());
@@ -243,7 +243,7 @@ _benchmark-reserve directory token reason:
     @printf '%s\n' '{"available":true}'
 _benchmark-telemetry directory backend:
     @exit 7
-_benchmark-execute directory id token backend cache:
+_benchmark-execute directory id token backend warmup:
     @printf '%s\n' '{{id}}' >> '{{directory}}/attempted.txt'
     @if [ '{{id}}' = 'b.failure' ]; then printf '%s\n' 'deliberate case failure' >&2; exit 8; fi
     @printf '%s\n' '{"elapsed_nanoseconds":1234,"worker_runs":[]}'
@@ -259,8 +259,8 @@ _benchmark-verify-reservation directory token:
             .unwrap(),
     )
     .unwrap();
-    let cases = parse_cases(r#"{"a.success":{"backend":"container","cache":"cold-worker"},"b.failure":{"backend":"container","cache":"cold-worker"},"c.success":{"backend":"container","cache":"cold-worker"}}"#).unwrap();
-    let batch = collect(&prepared, &cases, None, &root.join("raw")).unwrap();
+    let cases = parse_cases(r#"{"a.success":{"backend":"container","warmup":false},"b.failure":{"backend":"container","warmup":false},"c.success":{"backend":"container","warmup":false}}"#).unwrap();
+    let batch = collect(&prepared, &cases, &root.join("raw")).unwrap();
     assert_eq!(
         fs::read_to_string(root.join("attempted.txt"))
             .unwrap()

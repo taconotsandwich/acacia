@@ -14,12 +14,13 @@ required-features = ["cli"]
 
 [features]
 default = ["cli"]
-cli = ["dep:acacia-file-lock", "dep:sha2", "dep:acacia-dev-support", "dep:acacia-project", "dep:clap", "dep:syn"]
+cli = ["dep:acacia-file-lock", "dep:sha2", "dep:acacia-project", "dep:clap", "dep:syn"]
 
 [dependencies]
 acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 sha2 = { workspace = true, optional = true }
-acacia-dev-support = { path = "../acacia-dev-support", optional = true }
+acacia-dev-support = { path = "../acacia-dev-support" }
+cargo_metadata.workspace = true
 acacia-project = { path = "../acacia-project", optional = true }
 clap = { workspace = true, optional = true }
 serde.workspace = true

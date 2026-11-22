@@ -7,16 +7,32 @@ fn target(runner: &str, field: &str, name: &str) -> BenchmarkTarget {
     .unwrap()
 }
 
-fn workspace(member: &str, manifest: &str) -> tempfile::TempDir {
+fn write(path: &Path, contents: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, contents).unwrap();
+}
+
+fn workspace(members: &[&str]) -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
-    fs::write(
-        directory.path().join("Cargo.toml"),
-        format!("[workspace]\nmembers=['{member}']\n"),
-    )
-    .unwrap();
-    let package = directory.path().join(member);
-    fs::create_dir_all(&package).unwrap();
-    fs::write(package.join("Cargo.toml"), manifest).unwrap();
+    let members = members
+        .iter()
+        .map(|member| format!("'{member}'"))
+        .collect::<Vec<_>>()
+        .join(",");
+    write(
+        &directory.path().join("Cargo.toml"),
+        &format!("[workspace]\nresolver='3'\nmembers=[{members}]\n"),
+    );
+    directory
+}
+
+fn package(root: &Path, directory: &str, name: &str, extra: &str) -> PathBuf {
+    let directory = root.join(directory);
+    write(
+        &directory.join("Cargo.toml"),
+        &format!("[package]\nname='{name}'\nversion='0.1.0'\nedition='2024'\n{extra}"),
+    );
+    write(&directory.join("src/lib.rs"), "");
     directory
 }
 
@@ -24,14 +40,26 @@ fn one(target: BenchmarkTarget) -> BTreeMap<String, BenchmarkTarget> {
     BTreeMap::from([(target.id.clone(), target)])
 }
 
+fn hydrate_workspace(
+    root: &Path,
+    targets: &mut BTreeMap<String, BenchmarkTarget>,
+) -> Result<(), String> {
+    let workspace = CargoWorkspace::load(root)?;
+    hydrate(root, &workspace, targets)
+}
+
 #[test]
-fn cargo_inputs_come_from_the_member_manifest_not_the_package_name() {
-    let directory = workspace(
+fn cargo_inputs_come_from_metadata_not_the_package_directory_name() {
+    let directory = workspace(&["nested/another-directory"]);
+    let package = package(
+        directory.path(),
         "nested/another-directory",
-        "[package]\nname='fixture-package'\n[[bench]]\nname='fixture-bench'\nrequired-features=['parallel','dimension-3d']\n",
+        "fixture-package",
+        "[features]\nparallel=[]\ndimension-3d=[]\n[[bench]]\nname='fixture-bench'\nrequired-features=['parallel','dimension-3d']\n",
     );
+    write(&package.join("benches/fixture-bench.rs"), "fn main() {}\n");
     let mut targets = one(target("cargo-instructions", "bench", "fixture-bench"));
-    hydrate(directory.path(), &mut targets).unwrap();
+    hydrate_workspace(directory.path(), &mut targets).unwrap();
     let target = &targets["fixture-target"];
     assert_eq!(target.features, ["parallel", "dimension-3d"]);
     assert_eq!(
@@ -41,16 +69,18 @@ fn cargo_inputs_come_from_the_member_manifest_not_the_package_name() {
 }
 
 #[test]
-fn example_inputs_default_to_no_features_and_refresh_derived_values() {
-    let directory = workspace(
-        "nested/example",
-        "[package]\nname='fixture-package'\n[[example]]\nname='fixture-example'\n",
+fn auto_discovered_examples_refresh_derived_inputs() {
+    let directory = workspace(&["nested/example"]);
+    let package = package(directory.path(), "nested/example", "fixture-package", "");
+    write(
+        &package.join("examples/fixture-example.rs"),
+        "fn main() {}\n",
     );
     let mut target = target("cargo-example", "example", "fixture-example");
     target.features = vec!["stale".into()];
     target.project = Some("stale/Cargo.toml".into());
     let mut targets = one(target);
-    hydrate(directory.path(), &mut targets).unwrap();
+    hydrate_workspace(directory.path(), &mut targets).unwrap();
     let target = &targets["fixture-target"];
     assert!(target.features.is_empty());
     assert_eq!(
@@ -60,25 +90,63 @@ fn example_inputs_default_to_no_features_and_refresh_derived_values() {
 }
 
 #[test]
-fn missing_package_sections_and_targets_are_errors_with_context() {
-    for (manifest, expected) in [
-        ("[workspace]\nmembers=[]\n", "has no [package] name"),
+fn glob_members_and_auto_discovered_benches_use_cargos_target_model() {
+    let directory = workspace(&["nested/*"]);
+    let package = package(
+        directory.path(),
+        "nested/unrelated-name",
+        "fixture-package",
+        "",
+    );
+    write(
+        &package.join("benches/fixture-bench/main.rs"),
+        "fn main() {}\n",
+    );
+    let workspace = CargoWorkspace::load(directory.path()).unwrap();
+    let (metadata_package, bench) = workspace
+        .resolve("fixture-package", "fixture-bench", TargetKind::Bench)
+        .unwrap();
+    assert_eq!(metadata_package.name.as_str(), "fixture-package");
+    assert_eq!(
+        bench.src_path.as_std_path(),
+        package.join("benches/fixture-bench/main.rs")
+    );
+    let mut targets = one(target("cargo-instructions", "bench", "fixture-bench"));
+    hydrate(directory.path(), &workspace, &mut targets).unwrap();
+    assert_eq!(
+        Path::new(targets["fixture-target"].project.as_deref().unwrap()),
+        Path::new("nested/unrelated-name/Cargo.toml")
+    );
+}
+
+#[test]
+fn missing_packages_benches_and_examples_have_target_and_manifest_context() {
+    let directory = workspace(&["nested/package"]);
+    package(directory.path(), "nested/package", "fixture-package", "");
+    let workspace = CargoWorkspace::load(directory.path()).unwrap();
+    for (runner, field, package, expected) in [
         (
-            "[package]\nname='fixture-package'\n",
+            "cargo-instructions",
+            "bench",
+            "fixture-package",
             "Cargo bench absent is missing",
         ),
         (
-            "[package]\nname='unrelated-package'\n",
-            "Cargo package fixture-package is not a member",
+            "cargo-example",
+            "example",
+            "fixture-package",
+            "Cargo example absent is missing",
         ),
         (
-            "[package]\nname='fixture-package'\n[[bench]]\nname='absent'\nrequired-features=['good', 2]\n",
-            "required-features for bench absent must contain strings",
+            "cargo-instructions",
+            "bench",
+            "unrelated-package",
+            "Cargo package unrelated-package is not a member",
         ),
     ] {
-        let directory = workspace("nested/package", manifest);
-        let mut targets = one(target("cargo-instructions", "bench", "absent"));
-        let error = hydrate(directory.path(), &mut targets).unwrap_err();
+        let mut target = target(runner, field, "absent");
+        target.package = Some(package.into());
+        let error = hydrate(directory.path(), &workspace, &mut one(target)).unwrap_err();
         assert!(error.contains("fixture-target"), "{error}");
         assert!(error.contains("Cargo.toml"), "{error}");
         assert!(error.contains(expected), "{error}");
@@ -86,15 +154,20 @@ fn missing_package_sections_and_targets_are_errors_with_context() {
 }
 
 #[test]
-fn standalone_package_manifests_are_supported() {
+fn standalone_packages_derive_required_features() {
     let directory = tempfile::tempdir().unwrap();
-    fs::write(
-        directory.path().join("Cargo.toml"),
-        "[package]\nname='fixture-package'\n[[example]]\nname='fixture-example'\nrequired-features=['benchmark']\n",
-    )
-    .unwrap();
+    let package = package(
+        directory.path(),
+        "",
+        "fixture-package",
+        "[features]\nbenchmark=[]\n[[example]]\nname='fixture-example'\nrequired-features=['benchmark']\n",
+    );
+    write(
+        &package.join("examples/fixture-example.rs"),
+        "fn main() {}\n",
+    );
     let mut targets = one(target("cargo-example", "example", "fixture-example"));
-    hydrate(directory.path(), &mut targets).unwrap();
+    hydrate_workspace(directory.path(), &mut targets).unwrap();
     assert_eq!(targets["fixture-target"].features, ["benchmark"]);
     assert_eq!(
         targets["fixture-target"].project.as_deref(),
@@ -103,114 +176,90 @@ fn standalone_package_manifests_are_supported() {
 }
 
 #[test]
-fn non_cargo_targets_do_not_require_a_cargo_manifest() {
+fn non_cargo_targets_need_no_cargo_manifest() {
     let directory = tempfile::tempdir().unwrap();
     let mut target = target("cargo-example", "example", "fixture-example");
     target.runner = Runner::Command;
     target.project = Some("external-program".into());
     let mut targets = one(target);
-    hydrate(directory.path(), &mut targets).unwrap();
+    hydrate(directory.path(), &CargoWorkspace::default(), &mut targets).unwrap();
     assert_eq!(
         targets["fixture-target"].project.as_deref(),
         Some("external-program")
     );
 }
 
-fn package(root: &Path, directory: &str, contents: &str) {
-    let directory = root.join(directory);
-    fs::create_dir_all(&directory).unwrap();
-    fs::write(directory.join("Cargo.toml"), contents).unwrap();
-}
-
 #[test]
-fn examples_in_implicit_nested_members_use_the_declared_package_name() {
-    let directory = workspace(
-        "app-directory",
-        "[package]\nname='application-package'\n[dependencies]\nui={package='fixture-package',path='../nested/unrelated-ui-directory'}\n",
-    );
+fn implicit_local_members_are_resolved_by_their_declared_package_name() {
+    let directory = workspace(&["application"]);
     package(
         directory.path(),
-        "nested/unrelated-ui-directory",
-        "[package]\nname='fixture-package'\n[[example]]\nname='fixture-example'\nrequired-features=['editor-benchmarks']\n",
+        "application",
+        "application-package",
+        "[dependencies]\nui={package='fixture-package',path='../nested/ui-directory'}\n",
     );
-    let mut targets = one(target("cargo-example", "example", "fixture-example"));
-    hydrate(&directory.path().join("app-directory/.."), &mut targets).unwrap();
-    let target = &targets["fixture-target"];
-    assert_eq!(target.features, ["editor-benchmarks"]);
-    assert_eq!(
-        Path::new(target.project.as_deref().unwrap()),
-        Path::new("nested/unrelated-ui-directory/Cargo.toml")
-    );
-}
-
-#[test]
-fn local_dependencies_include_dev_build_target_and_workspace_inheritance() {
-    let directory = tempfile::tempdir().unwrap();
-    fs::write(
-        directory.path().join("Cargo.toml"),
-        "[workspace]\nmembers=['app-directory','nested/ui-directory']\n[workspace.dependencies]\nui-alias={package='fixture-package',path='nested/./ui-directory'}\n",
-    )
-    .unwrap();
-    package(
-        directory.path(),
-        "app-directory",
-        "[package]\nname='application-package'\n[dependencies]\nui-alias.workspace=true\n[dev-dependencies]\ndev={path='../dev-directory'}\n[build-dependencies]\nbuild={path='../build-directory'}\n[target.'cfg(target_os = \"windows\")'.dependencies]\ntarget={path='../target-directory'}\n",
-    );
-    package(
+    let package = package(
         directory.path(),
         "nested/ui-directory",
-        "[package]\nname='fixture-package'\n",
+        "fixture-package",
+        "",
     );
-    package(
-        directory.path(),
-        "dev-directory",
-        "[package]\nname='dev-package'\n[dev-dependencies]\nui={path='../nested/ui-directory/../ui-directory'}\n",
+    write(
+        &package.join("examples/fixture-example.rs"),
+        "fn main() {}\n",
     );
-    package(
-        directory.path(),
-        "build-directory",
-        "[package]\nname='build-package'\n[target.'cfg(unix)'.build-dependencies]\nui-alias.workspace=true\n",
-    );
-    package(
-        directory.path(),
-        "target-directory",
-        "[package]\nname='target-package'\n[target.'cfg(windows)'.dev-dependencies]\nui-alias.workspace=true\n",
-    );
-    let packages = packages(&directory.path().join("app-directory/..")).unwrap();
+    let mut targets = one(target("cargo-example", "example", "fixture-example"));
+    hydrate_workspace(directory.path(), &mut targets).unwrap();
     assert_eq!(
-        packages.keys().map(String::as_str).collect::<Vec<_>>(),
-        [
-            "application-package",
-            "build-package",
-            "dev-package",
-            "fixture-package",
-            "target-package"
-        ]
+        Path::new(targets["fixture-target"].project.as_deref().unwrap()),
+        Path::new("nested/ui-directory/Cargo.toml")
     );
 }
 
 #[test]
-fn excluded_and_outside_dependencies_are_not_read_as_workspace_packages() {
-    let directory = tempfile::tempdir().unwrap();
-    let root = directory.path().join("project");
-    fs::create_dir_all(&root).unwrap();
-    fs::write(
-        root.join("Cargo.toml"),
-        "[workspace]\nmembers=['app']\nexclude=['vendor','unused-vendor']\n",
-    )
-    .unwrap();
-    package(
-        &root,
-        "app",
-        "[package]\nname='fixture-package'\n[dependencies]\nexcluded={path='../vendor/broken'}\nexternal={path='../../outside'}\n[[example]]\nname='fixture-example'\n",
+fn derived_features_are_validated_after_loading_metadata() {
+    let directory = workspace(&["package"]);
+    let package = package(
+        directory.path(),
+        "package",
+        "fixture-package",
+        "[features]\nbenchmark=[]\n",
     );
-    package(&root, "vendor/broken", "this is not a Cargo manifest");
-    package(directory.path(), "outside", "this is not a Cargo manifest");
-    let mut targets = one(target("cargo-example", "example", "fixture-example"));
-    hydrate(&root, &mut targets).unwrap();
-    assert_eq!(
-        Path::new(targets["fixture-target"].project.as_deref().unwrap()),
-        Path::new("app/Cargo.toml")
+    write(&package.join("benches/fixture-bench.rs"), "fn main() {}\n");
+    let workspace = CargoWorkspace::load(directory.path()).unwrap();
+    for (features, expected) in [
+        (vec!["missing"], "requires unknown feature missing"),
+        (
+            vec!["benchmark", "benchmark"],
+            "repeats required feature benchmark",
+        ),
+    ] {
+        let mut workspace = workspace.clone();
+        workspace
+            .packages
+            .get_mut("fixture-package")
+            .unwrap()
+            .targets
+            .iter_mut()
+            .find(|target| target.kind.contains(&TargetKind::Bench))
+            .unwrap()
+            .required_features = features.into_iter().map(str::to_owned).collect();
+        let mut targets = one(target("cargo-instructions", "bench", "fixture-bench"));
+        let error = hydrate(directory.path(), &workspace, &mut targets).unwrap_err();
+        assert!(error.contains("fixture-target"), "{error}");
+        assert!(error.contains("Cargo.toml"), "{error}");
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+#[test]
+fn invalid_package_manifests_return_context_instead_of_panicking() {
+    let directory = workspace(&["missing-package"]);
+    write(
+        &directory.path().join("missing-package/Cargo.toml"),
+        "[workspace]\n",
     );
-    assert_eq!(packages(&root).unwrap().len(), 1);
+    let error = CargoWorkspace::load(directory.path()).unwrap_err();
+    assert!(error.contains("Cargo.toml"), "{error}");
+    assert!(error.contains("metadata"), "{error}");
 }

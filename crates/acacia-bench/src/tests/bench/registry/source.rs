@@ -11,8 +11,8 @@ sets = ["fixture-set"]
 runner = "command"
 metric = "nanoseconds"
 cases = ["fixture.case"]
-command = ["python3", "{output}/workload.py"]
-source = "workload.py"
+command = ["sh", "{output}/workload.sh"]
+source = "workload.sh"
 "#,
     )
     .unwrap();
@@ -24,13 +24,18 @@ source = "workload.py"
 fn check(runner: Runner, source: &str) -> Result<(), String> {
     let directory = tempfile::tempdir().unwrap();
     let extension = if runner == Runner::Command {
-        "py"
+        "sh"
     } else {
         "rs"
     };
     let entry = directory.path().join(format!("main.{extension}"));
     fs::write(&entry, source).unwrap();
-    validate(directory.path(), &target(runner), &entry, directory.path())
+    validate(
+        directory.path(),
+        &target(runner),
+        &entry,
+        Some(directory.path().join("src/lib.rs").as_path()),
+    )
 }
 
 const EXAMPLE: &str = r#"
@@ -63,12 +68,11 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"], "a") as output:
 "#;
 
 #[test]
-fn runner_sources_require_their_actual_output_protocol() {
+fn cargo_runner_sources_require_their_actual_output_protocol() {
     for (runner, source) in [
         (Runner::CargoCallgrind, CALLGRIND),
         (Runner::CargoCounter, COUNTER),
         (Runner::CargoExample, EXAMPLE),
-        (Runner::Command, COMMAND),
     ] {
         check(runner, source).unwrap_or_else(|error| panic!("{runner}: {error}"));
         let error = check(runner, "fn main() {}").unwrap_err();
@@ -102,19 +106,18 @@ fn native_runners_reject_missing_entrypoints_even_with_measurement_code() {
 }
 
 #[test]
-fn command_source_cannot_be_empty_or_missing() {
-    let error = check(Runner::Command, "").unwrap_err();
-    assert!(error.contains("measurement protocol"), "{error}");
+fn command_sources_must_exist() {
     let directory = tempfile::tempdir().unwrap();
-    let entry = directory.path().join("missing.py");
+    let entry = directory.path().join("missing.sh");
     let error = validate(
         directory.path(),
         &target(Runner::Command),
         &entry,
-        directory.path(),
+        Some(directory.path().join("src/lib.rs").as_path()),
     )
     .unwrap_err();
-    assert!(error.contains("missing.py"), "{error}");
+    assert!(error.contains("fixture-target"), "{error}");
+    assert!(error.contains("missing.sh"), "{error}");
 }
 
 #[test]
@@ -209,20 +212,34 @@ fn main() {
 }
 
 #[test]
-fn static_command_outputs_are_checked_against_registered_cases_and_metrics() {
-    for (source, expected) in [
-        (
-            COMMAND.replace("fixture.case", "fixture.other"),
-            "registered case fixture.case",
-        ),
-        (
-            COMMAND.replace("nanoseconds", "bytes"),
-            "registered metric nanoseconds",
-        ),
+fn command_sources_accept_any_language_and_defer_protocol_validation_until_run() {
+    for source in [
+        "",
+        "printf '%s\\n' 'workload output'",
+        "Console.WriteLine(\"workload output\");",
+        "int main(void) { return 0; }",
+        "fn main() {}",
+        &COMMAND.replace("fixture.case", "fixture.other"),
+        &COMMAND.replace("nanoseconds", "bytes"),
     ] {
-        let error = check(Runner::Command, &source).unwrap_err();
-        assert!(error.contains(expected), "{error}");
+        check(Runner::Command, source).unwrap();
     }
+}
+
+#[test]
+fn command_source_can_be_a_directory_with_arbitrary_inputs() {
+    let directory = tempfile::tempdir().unwrap();
+    let entry = directory.path().join("workload");
+    fs::create_dir_all(entry.join("inputs")).unwrap();
+    fs::write(entry.join("main.sh"), "printf '%s\\n' 'workload output'").unwrap();
+    fs::write(entry.join("inputs/data.bin"), [0xff, 0, 0x80]).unwrap();
+    validate(
+        directory.path(),
+        &target(Runner::Command),
+        &entry,
+        Some(directory.path().join("src/lib.rs").as_path()),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -237,7 +254,13 @@ fn a_bound_on_an_unknown_static_subcase_is_rejected() {
         minimum: None,
         maximum: Some(1.0),
     });
-    let error = validate(directory.path(), &target, &entry, directory.path()).unwrap_err();
+    let error = validate(
+        directory.path(),
+        &target,
+        &entry,
+        Some(directory.path().join("src/lib.rs").as_path()),
+    )
+    .unwrap_err();
     assert!(
         error.contains("registered case fixture.case.unknown"),
         "{error}"
@@ -258,10 +281,59 @@ fn callgrind_group_must_match_the_registered_group() {
 }
 
 #[test]
-fn counter_report_requires_all_allocation_protocol_fields() {
-    let source = COUNTER.replace("allocated_bytes", "unrelated");
-    let error = check(Runner::CargoCounter, &source).unwrap_err();
-    assert!(error.contains("allocation-counter protocol"), "{error}");
+fn counter_reports_require_case_size_and_a_declared_counter_field() {
+    check(
+        Runner::CargoCounter,
+        &COUNTER.replace("allocated_bytes", "unrelated"),
+    )
+    .unwrap();
+    for source in [
+        COUNTER.replace("case", "operation-id"),
+        COUNTER.replace("size", "length"),
+        COUNTER
+            .replace("allocations", "unrelated")
+            .replace("allocated_bytes", "payload"),
+    ] {
+        let error = check(Runner::CargoCounter, &source).unwrap_err();
+        assert!(error.contains("counter protocol"), "{error}");
+    }
+}
+
+#[test]
+fn custom_counter_fields_come_only_from_the_toml_metric_definition() {
+    let registry = crate::test_support::registry(
+        r#"
+schema_version = 1
+sets = ["fixture"]
+[metrics.event-total]
+unit = "events"
+meaning = "counter"
+direction = "lower"
+relative_threshold = 0.05
+counter_fields = ["events"]
+[[targets]]
+id = "counter-workload"
+sets = ["fixture"]
+runner = "cargo-counter"
+package = "fixture"
+bench = "fixture"
+cases = ["fixture.case"]
+metric = "event-total"
+"#,
+    )
+    .unwrap();
+    let target = registry.targets.values().next().unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let entry = directory.path().join("main.rs");
+    let source = COUNTER
+        .replace("allocations", "events")
+        .replace("allocated_bytes", "payload");
+    fs::write(&entry, &source).unwrap();
+    validate(directory.path(), target, &entry, None).unwrap();
+    fs::write(&entry, source.replace("events", "unknown")).unwrap();
+    let error = validate(directory.path(), target, &entry, None).unwrap_err();
+    assert!(error.contains("counter-workload"), "{error}");
+    assert!(error.contains("counter protocol"), "{error}");
 }
 
 #[test]
@@ -296,7 +368,7 @@ fn example_measurements_can_be_implemented_in_an_authored_module() {
         directory.path(),
         &target(Runner::CargoExample),
         &entry,
-        directory.path(),
+        Some(directory.path().join("src/lib.rs").as_path()),
     )
     .unwrap();
 }
@@ -305,11 +377,6 @@ fn example_measurements_can_be_implemented_in_an_authored_module() {
 fn example_measurements_can_be_delegated_to_its_package_library() {
     let directory = tempfile::tempdir().unwrap();
     fs::create_dir(directory.path().join("src")).unwrap();
-    fs::write(
-        directory.path().join("Cargo.toml"),
-        "[package]\nname = \"fixture\"\n",
-    )
-    .unwrap();
     fs::write(directory.path().join("src/lib.rs"), "pub mod workload;").unwrap();
     fs::write(
         directory.path().join("src/workload.rs"),
@@ -320,7 +387,28 @@ fn example_measurements_can_be_delegated_to_its_package_library() {
     fs::write(&entry, "fn main() { fixture::workload::measure(); }").unwrap();
     let mut target = target(Runner::CargoExample);
     target.package = Some("fixture".into());
-    validate(directory.path(), &target, &entry, directory.path()).unwrap();
+    validate(
+        directory.path(),
+        &target,
+        &entry,
+        Some(directory.path().join("src/lib.rs").as_path()),
+    )
+    .unwrap();
+}
+
+#[test]
+fn library_sources_use_the_metadata_path_without_reading_a_manifest() {
+    let directory = tempfile::tempdir().unwrap();
+    let library = directory.path().join("authored/custom_library.rs");
+    fs::create_dir_all(library.parent().unwrap()).unwrap();
+    fs::write(&library, EXAMPLE.replace("fn main", "pub fn measure")).unwrap();
+    let entry = directory.path().join("main.rs");
+    fs::write(&entry, "fn main() { fixture::measure(); }").unwrap();
+    let mut target = target(Runner::CargoExample);
+    target.package = Some("fixture".into());
+    validate(directory.path(), &target, &entry, Some(&library)).unwrap();
+    let error = validate(directory.path(), &target, &entry, None).unwrap_err();
+    assert!(error.contains("measurement protocol"), "{error}");
 }
 
 #[test]
@@ -333,7 +421,7 @@ fn example_drivers_can_forward_to_an_authored_script() {
         directory.path(),
         &target(Runner::CargoExample),
         &entry,
-        directory.path(),
+        Some(directory.path().join("src/lib.rs").as_path()),
     )
     .unwrap();
 }

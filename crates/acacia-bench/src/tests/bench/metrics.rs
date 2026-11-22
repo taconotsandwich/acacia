@@ -212,14 +212,16 @@ fn one_noisy_time_observation_still_enforces_absolute_bounds() {
 
 #[test]
 fn a_custom_metric_uses_its_declared_direction_and_threshold() {
-    use acacia_bench::registry::{Direction, MetricDefinition, MetricTable};
+    use acacia_bench::registry::{Direction, Meaning, MetricDefinition, MetricTable};
     let id = Metric::from("completed-work");
     let definitions = MetricTable::from([(
         id.clone(),
         MetricDefinition {
             unit: "jobs".into(),
+            meaning: Meaning::Counter,
             direction: Direction::Higher,
             relative_threshold: 0.05,
+            ..MetricDefinition::default()
         },
     )]);
     let metric = id.resolve(&definitions).unwrap();
@@ -232,4 +234,41 @@ fn a_custom_metric_uses_its_declared_direction_and_threshold() {
         compare(&before, &sample(metric, vec![94.0; 5])).unwrap(),
         Verdict::Regression
     );
+}
+
+#[test]
+fn a_millisecond_metric_uses_only_its_toml_pairing_and_noise_policy() {
+    use acacia_bench::registry::{MetricDefinition, MetricTable};
+    let definition: MetricDefinition = toml::from_str(
+        r#"unit = "ms"
+meaning = "time"
+scale = 1000000
+quiet = true
+paired = true
+noise = 0.05
+minimum_repeats = 5
+direction = "lower"
+relative_threshold = 0.10
+"#,
+    )
+    .unwrap();
+    let id = Metric::from("response-ms");
+    let metric = id
+        .resolve(&MetricTable::from([(id.clone(), definition)]))
+        .unwrap();
+    assert!(metric.time());
+    assert!(metric.quiet());
+    assert!(metric.paired());
+    assert_eq!(metric.scale(), 1_000_000.0);
+    let before = sample(metric.clone(), vec![100.0; 5]);
+    assert_eq!(
+        compare(&before, &sample(metric.clone(), vec![112.0; 5])).unwrap(),
+        Verdict::Regression
+    );
+    for values in [vec![112.0; 4], vec![90.0, 130.0, 100.0, 120.0, 110.0]] {
+        assert!(matches!(
+            compare(&before, &sample(metric.clone(), values)).unwrap(),
+            Verdict::Inconclusive(_)
+        ));
+    }
 }
