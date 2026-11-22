@@ -1,6 +1,5 @@
 # UI document style and linked CSS UX snapshot
-[private]
-[group("ui-doc")]
+[private, group("ui-doc")]
 [metadata("id=ui-doc.style-snapshot", "timeout=450", "host=dev-only-host", "kind=libtest")]
 [metadata("fixtures=import-worker")]
 ui-doc-style-snapshot: import-fixture-worker
