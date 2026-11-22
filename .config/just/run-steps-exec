@@ -1,5 +1,5 @@
 # Sourced by run-steps once the selected steps are in its arrays: runs them,
-# up to $width doing work and twice that many including cargo lock waits,
+# up to $width at once, with cargo lock waits overlapping only at 1:2,
 # and exits with the run's status.
 #
 # Each step runs in a worker, a subshell in a process group of its own, which
@@ -314,16 +314,19 @@ start() {
     begun=$((begun + 1))
 }
 
-# Starts every waiting step that can start, in catalog order, while fewer than
-# $width are not waiting for cargo's lock. Waiting steps keep their resources;
-# at most twice the width run at all.
+# Starts every waiting step that can start, in catalog order, up to $width.
+# Only 1:2 discounts cargo lock waits, with at most twice the width running.
+# Waiting steps keep their resources at every ratio.
 admit() {
-    local i producer resource active=$running
-    for ((i = 0; i < count; i++)); do
-        [ -n "${started_at[i]-}" ] && [ -z "${results[i]-}" ] && [ -e "$tmp/blocked-$i" ] || continue
-        active=$((active - 1))
-    done
-    for ((i = 0; i < count && active < width && running < 2 * width; i++)); do
+    local i producer resource active=$running limit=$width
+    if [ "${ACACIA_CHECK_RATIO-}" = 1:2 ]; then
+        limit=$((2 * width))
+        for ((i = 0; i < count; i++)); do
+            [ -n "${started_at[i]-}" ] && [ -z "${results[i]-}" ] && [ -e "$tmp/blocked-$i" ] || continue
+            active=$((active - 1))
+        done
+    fi
+    for ((i = 0; i < count && active < width && running < limit; i++)); do
         [ -z "${started_at[i]-}" ] || continue
         for producer in ${producers[i]}; do
             [ -n "${results[producer]-}" ] || continue 2

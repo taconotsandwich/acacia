@@ -14,8 +14,9 @@
 # that leaves out every step is an error. --jobs runs up to that many steps at
 # once, defaulting to ACACIA_CHECK_JOBS or one. That width is exported as
 # ACACIA_CHECK_JOBS to catalog generators and steps; feature coverage uses it
-# to claim free cache lanes at runtime. Steps waiting for cargo's file lock
-# leave room for others, up to twice the width in total.
+# to claim free cache lanes at runtime. Only at ACACIA_CHECK_RATIO=1:2 do
+# steps waiting for cargo's file lock leave room for others, up to twice the
+# width in total.
 # plan accepts --jobs too, so it describes the same concurrency as check.
 # --timeout gives every selected step that timeout instead of its own. A check
 # removes the test executables of each build group, and each build folder,

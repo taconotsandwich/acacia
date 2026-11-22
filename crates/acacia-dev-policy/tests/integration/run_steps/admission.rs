@@ -68,7 +68,11 @@ sleep 2
                 30,
             ),
         ]);
-        let output = catalog.run(&["check", "admission", "--jobs", "1"]);
+        let output = catalog
+            .command(&["check", "admission", "--jobs", "1"])
+            .env("ACACIA_CHECK_RATIO", "1:2")
+            .output()
+            .unwrap();
         assert_exit(&output, 0);
         for id in ["admission.blocked", "admission.release", "admission.last"] {
             assert_step(&output, id, "passed", "");
@@ -78,6 +82,17 @@ sleep 2
 
 #[test]
 fn lock_waits_never_admit_more_than_twice_the_width() {
+    assert_admission_limit(Some("1:2"), 4);
+}
+
+#[test]
+fn lock_waits_count_toward_the_width_without_the_one_to_two_ratio() {
+    for ratio in [None, Some("1:1"), Some("2:1")] {
+        assert_admission_limit(ratio, 2);
+    }
+}
+
+fn assert_admission_limit(ratio: Option<&str>, limit: usize) {
     let mut rows = (0..5)
         .map(|index| {
             step(
@@ -99,22 +114,27 @@ done
         .collect::<Vec<_>>();
     rows.push(step("admission.last", "true", 30));
     let catalog = admission_catalog(&rows);
-    let child = catalog
-        .command(&["check", "admission", "--jobs", "2"])
-        .spawn()
-        .unwrap();
+    let mut command = catalog.command(&["check", "admission", "--jobs", "2"]);
+    if let Some(ratio) = ratio {
+        command.env("ACACIA_CHECK_RATIO", ratio);
+    } else {
+        command.env_remove("ACACIA_CHECK_RATIO");
+    }
+    let child = command.spawn().unwrap();
+    let last = format!("started-{}", limit - 1);
+    let beyond = format!("started-{limit}");
     let deadline = Instant::now() + Duration::from_secs(10);
-    while catalog.state("started-3").is_none() && Instant::now() < deadline {
+    while catalog.state(&last).is_none() && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(50));
     }
     thread::sleep(Duration::from_secs(2));
-    let fourth_started = catalog.state("started-3").is_some();
-    let fifth_started = catalog.state("started-4").is_some();
+    let last_started = catalog.state(&last).is_some();
+    let beyond_started = catalog.state(&beyond).is_some();
     fs::write(catalog.root().join("state/release"), "").unwrap();
     let output = child.wait_with_output().unwrap();
     assert_exit(&output, 0);
-    assert!(fourth_started, "{}", stdout(&output));
-    assert!(!fifth_started, "{}", stdout(&output));
+    assert!(last_started, "ratio {ratio:?}: {}", stdout(&output));
+    assert!(!beyond_started, "ratio {ratio:?}: {}", stdout(&output));
 }
 
 #[test]
@@ -144,7 +164,11 @@ done
         shared,
         step("admission.release", ": > \"$RUN_STEPS_STATE/release\"", 30),
     ]);
-    let output = catalog.run(&["check", "admission", "--jobs", "1"]);
+    let output = catalog
+        .command(&["check", "admission", "--jobs", "1"])
+        .env("ACACIA_CHECK_RATIO", "1:2")
+        .output()
+        .unwrap();
     assert_exit(&output, 0);
     assert_step(&output, "admission.shared", "passed", "");
 }
