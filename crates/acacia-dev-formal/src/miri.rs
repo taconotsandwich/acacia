@@ -207,6 +207,9 @@ fn command(program: &str, root: &Path, args: &[String]) -> Command {
         // Miri cannot run under a compiler wrapper such as the workspace's
         // sccache; it ignores one with a warning. Empty overrides the config.
         .env("RUSTC_WRAPPER", "")
+        // cargo-miri cannot read rustc argfiles. Per-unit dependency paths
+        // can exceed the Windows command line limit, so use shared deps paths.
+        .env("CARGO_UNSTABLE_BUILD_DIR_NEW_LAYOUT", "false")
         // Miri ignores the dev profile's opt-level with a warning; native
         // builds keep it.
         .env("CARGO_PROFILE_DEV_OPT_LEVEL", "0");
