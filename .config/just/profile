@@ -1,0 +1,304 @@
+#!/usr/bin/env bash
+# Runs a recipe's script without its --profile arguments, records what the run
+# used, prints a summary and exits with the script's status:
+#
+#   profile <recipe> <script> [argument...]
+#
+# A process belongs to the run when it descends from this runner, or when an
+# sccache server compiles the unit an sccache client in the runner's tree
+# asked for: the server compiles in its own process tree, so the unit's
+# metadata hash and output folder on both command lines are what tie such a
+# rustc to the run. Under `just check`, run-steps lists each step's worker in
+# $ACACIA_PROFILE/workers and the worker's exact CPU time in step-cpu; a server
+# compile belongs to the step of the client that asked for it.
+#
+# CPU time of the runner's own descendants is exact, from `times`. CPU time of
+# server compiles and every memory figure are sampled each
+# ACACIA_PROFILE_INTERVAL seconds (default 1): a process or a spike shorter
+# than that can be missed, and RSS counts a shared page once per process. Disk
+# use is the target volume's, so other writes to it count too. GPU use is the
+# host's: macOS reports it for the whole GPU and Linux for an amdgpu card, and
+# other hosts record "-". Apps that LaunchServices starts are not descendants
+# and are not counted.
+#
+# Files in the profile folder, which the summary names:
+#   samples.tsv       seconds, run RSS KiB, run cores, host memory in use KiB,
+#                     disk used KiB, 1-minute load average, GPU busy percent,
+#                     GPU memory in use KiB
+#   step-samples.tsv  seconds, step, RSS KiB, cores
+#   steps.tsv         step, wall s, CPU s, average cores, peak cores, peak RSS MiB
+#   summary.txt       the summary
+
+set -uo pipefail
+
+die() {
+    printf 'profile: %s\n' "$1" >&2
+    exit 2
+}
+
+[ "$#" -ge 2 ] || die 'usage: profile <recipe> <script> [argument...]'
+recipe=$1 script=$2
+shift 2
+host=$(uname -s)
+case "$host" in
+Darwin | Linux) ;;
+MINGW* | MSYS* | CYGWIN*) die '--profile is not supported on Windows, whose ps cannot see native processes' ;;
+*) die "--profile is not supported on $host" ;;
+esac
+args=()
+for arg; do
+    [ "$arg" = --profile ] || args+=("$arg")
+done
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P) || die 'cannot find the repository root'
+target=${CARGO_TARGET_DIR:-$root/target}
+interval=${ACACIA_PROFILE_INTERVAL:-1}
+dir=$target/acacia-dev/profile/$(date +%Y%m%d-%H%M%S)-$recipe-$$
+mkdir -p "$dir" && dir=$(cd "$dir" && pwd -P) || die "cannot create $dir"
+export ACACIA_PROFILE=$dir
+for file in workers step-cpu samples.tsv step-samples.tsv .cpu .peaks .sampler-times; do
+    : >"$dir/$file"
+done
+
+# Seconds since the epoch with a fraction; bash 3.2 has no EPOCHREALTIME.
+clock() {
+    if [ -n "${EPOCHREALTIME-}" ]; then
+        printf '%s\n' "${EPOCHREALTIME/,/.}"
+    else
+        perl -MTime::HiRes=time -e 'printf "%.3f\n", time' 2>/dev/null || date +%s
+    fi
+}
+
+memory_used() {
+    if [ "$host" = Darwin ]; then
+        vm_stat | awk '
+            /page size of/ { size = $8 }
+            /^Pages (active|wired down|occupied by compressor):/ { gsub(/\./, "", $NF); pages += $NF }
+            END { printf "%d\n", pages * size / 1024 }'
+    else
+        awk '/^MemTotal:/ { total = $2 } /^MemAvailable:/ { free = $2 } END { print total - free }' /proc/meminfo
+    fi
+}
+
+load_average() {
+    if [ "$host" = Darwin ]; then
+        sysctl -n vm.loadavg | awk '{ print $2 }'
+    else
+        awk '{ print $1 }' /proc/loadavg
+    fi
+}
+
+disk_used() {
+    df -Pk "$target" | awk 'NR == 2 { print $3 }'
+}
+
+# Prints the host GPU's busy percent and memory in use in KiB, or "- -". With
+# more than one GPU, the busiest one's percent and their memory summed.
+gpu_usage() {
+    if [ "$host" = Darwin ]; then
+        ioreg -r -d 1 -w 0 -c IOAccelerator 2>/dev/null | awk '
+            match($0, /"Device Utilization %"=[0-9]+/) { v = substr($0, RSTART + 23, RLENGTH - 23) + 0; if (v > busy) busy = v; seen = 1 }
+            match($0, /"In use system memory"=[0-9]+/) { memory += substr($0, RSTART + 23, RLENGTH - 23) }
+            END { if (seen) printf "%d %d\n", busy, memory / 1024; else print "- -" }'
+    else
+        local file
+        for file in /sys/class/drm/card*/device/gpu_busy_percent /sys/class/drm/card*/device/mem_info_vram_used; do
+            [ ! -r "$file" ] || printf '%s %s\n' "${file##*/}" "$(cat "$file")"
+        done | awk '
+            $1 == "gpu_busy_percent" { if ($2 > busy) busy = $2; seen = 1 }
+            $1 == "mem_info_vram_used" { memory += $2 }
+            END { if (seen) printf "%d %d\n", busy, memory / 1024; else print "- -" }'
+    fi
+}
+
+# One sample. A process in the runner's tree counts toward the run, and toward
+# the step whose worker it descends from. A process outside it counts only when
+# the sccache child it descends from compiles a unit that an sccache client in
+# the tree asked for, and then toward that client's step, with its CPU time
+# added to the sampled compile time. Keeps each process's CPU time and each
+# key's peaks for the next.
+IFS= read -r -d '' tick <<'AWK' || true
+function seconds(text, days, parts, count, i, total) {
+    days = 0
+    if (index(text, "-")) { split(text, parts, "-"); days = parts[1]; text = parts[2] }
+    count = split(text, parts, ":")
+    for (i = 1; i <= count; i++) total = total * 60 + parts[i]
+    return days * 86400 + total
+}
+# The unit a rustc command line compiles: its metadata hash and output folder,
+# which sccache passes on unchanged, or "".
+function unit(line, hash) {
+    if (!match(line, /metadata=[^ ]+/)) return ""
+    hash = substr(line, RSTART + 9, RLENGTH - 9)
+    if (!match(line, /--out-dir[ =][^ ]+/)) return ""
+    return hash " " substr(line, RSTART + 10, RLENGTH - 10)
+}
+FILENAME == ARGV[1] { split($0, field, "\t"); worker[field[1]] = field[2]; next }
+FILENAME == ARGV[2] { before[$1] = $2; next }
+FILENAME == ARGV[3] { peak_rss[$1] = $2; peak_cores[$1] = $3; compiled[$1] = $4; keys[$1] = 1; next }
+{
+    pid[++count] = $1; parent[$1] = $2; rss[$1] = $3; cpu[$1] = seconds($4)
+    line = $0
+    for (i = 1; i <= 4; i++) sub(/^ *[^ ]+/, "", line)
+    sub(/^ +/, "", line)
+    command[$1] = line
+    name = line; sub(/ .*/, "", name); sub(/.*\//, "", name)
+    if (name == "sccache") sccache[$1] = 1
+}
+END {
+    # Where each process belongs, and the step of each unit a client in the
+    # tree asked for.
+    for (n = 1; n <= count; n++) {
+        p = pid[n]; step = ""; compile = ""; below = ""; where = 0; depth = 0
+        for (q = p; q > 1 && depth < 256; q = parent[q]) {
+            depth++
+            if (q == self) { where = -1; break }
+            if (step == "" && (q in worker)) step = worker[q]
+            if (q == runner) { where = 1; break }
+            if (compile == "" && below != "" && (q in sccache) && !(below in sccache)) compile = below
+            below = q
+        }
+        tree[p] = where; step_of[p] = step; compile_of[p] = compile
+        if (where == 1 && (p in sccache)) {
+            key = unit(command[p])
+            if (key != "") asked[key] = step
+        }
+    }
+    for (n = 1; n <= count; n++) {
+        p = pid[n]; step = step_of[p]
+        if (tree[p] < 0) continue
+        if (!tree[p]) {
+            if (compile_of[p] == "") continue
+            key = unit(command[compile_of[p]])
+            if (key == "" || !(key in asked)) continue
+            step = asked[key]
+        }
+        used = cpu[p] - (p in before ? before[p] : 0)
+        if (used < 0) used = 0
+        now_cpu[p] = cpu[p]
+        sum_rss["run"] += rss[p]; sum_cpu["run"] += used
+        if (!tree[p]) compiled["run"] += used
+        if (step != "") {
+            sum_rss[step] += rss[p]; sum_cpu[step] += used
+            if (!tree[p]) compiled[step] += used
+        }
+    }
+    split(gpu, part, " ")
+    printf "%s\t%d\t%.2f\t%d\t%d\t%s\t%s\t%s\n", t, sum_rss["run"], sum_cpu["run"] / dt, memory, disk, load, part[1], part[2] >>samples
+    for (key in sum_rss) {
+        keys[key] = 1
+        if (key != "run") printf "%s\t%s\t%d\t%.2f\n", t, key, sum_rss[key], sum_cpu[key] / dt >>step_samples
+        if (sum_rss[key] > peak_rss[key]) peak_rss[key] = sum_rss[key]
+        if (sum_cpu[key] / dt > peak_cores[key]) peak_cores[key] = sum_cpu[key] / dt
+    }
+    for (p in now_cpu) printf "%s\t%s\n", p, now_cpu[p] >cpu_out
+    for (key in keys) printf "%s\t%d\t%.2f\t%.2f\n", key, peak_rss[key], peak_cores[key], compiled[key] >peaks_out
+}
+AWK
+
+sample() {
+    local self start last now
+    trap 'times >"$dir/.sampler-times"; exit 0' TERM
+    trap '' INT
+    self=$(exec sh -c 'echo "$PPID"')
+    start=$(clock)
+    last=
+    while kill -0 "$runner" 2>/dev/null; do
+        now=$(clock)
+        ps -A -ww -o pid=,ppid=,rss=,time=,command= >"$dir/.ps" 2>/dev/null
+        awk -v runner="$runner" -v self="$self" \
+            -v t="$(awk -v a="$start" -v b="$now" 'BEGIN { printf "%.1f", b - a }')" \
+            -v dt="$(awk -v a="$last" -v b="$now" -v i="$interval" 'BEGIN { d = a == "" ? i : b - a; print (d > 0 ? d : i) }')" \
+            -v memory="$(memory_used)" -v disk="$(disk_used)" -v load="$(load_average)" -v gpu="$(gpu_usage)" \
+            -v samples="$dir/samples.tsv" -v step_samples="$dir/step-samples.tsv" \
+            -v cpu_out="$dir/.cpu.next" -v peaks_out="$dir/.peaks.next" \
+            "$tick" "$dir/workers" "$dir/.cpu" "$dir/.peaks" "$dir/.ps" &&
+            mv -f "$dir/.cpu.next" "$dir/.cpu" && mv -f "$dir/.peaks.next" "$dir/.peaks"
+        last=$now
+        sleep "$interval"
+    done
+    times >"$dir/.sampler-times"
+}
+
+# Prints the user plus system seconds of line $2 of a `times` file, or of all
+# its lines.
+cpu_seconds() {
+    awk -v line="$2" '
+        function s(t, p) { gsub(",", ".", t); sub(/s$/, "", t); split(t, p, "m"); return p[1] * 60 + p[2] }
+        line == "all" || NR == line { total += s($1) + s($2) }
+        END { printf "%.2f\n", total }' "$1"
+}
+
+summarize() {
+    local exact
+    exact=$(awk -v a="$(cpu_seconds "$dir/.times" 2)" -v b="$(cpu_seconds "$dir/.sampler-times" all)" \
+        'BEGIN { d = a - b; printf "%.2f\n", (d > 0 ? d : 0) }')
+    awk -F '\t' -v OFS='\t' '
+        FILENAME == ARGV[1] { rss[$1] = $2; cores[$1] = $3; compiled[$1] = $4; next }
+        {
+            cpu = $3 + compiled[$1]
+            print $1, $2, sprintf("%.1f", cpu), ($2 > 0 ? sprintf("%.2f", cpu / $2) : "-"),
+                ($1 in cores ? cores[$1] : "-"), ($1 in rss ? sprintf("%.0f", rss[$1] / 1024) : "-")
+        }' "$dir/.peaks" "$dir/step-cpu" | sort -t "$(printf '\t')" -k6,6nr >"$dir/steps.tsv"
+    {
+        awk -F '\t' -v recipe="$recipe" -v status="$status" -v wall="$wall" -v exact="$exact" \
+            -v total="$memory_total" -v disk0="$disk0" -v disk1="$disk1" '
+            function gib(kib, v) { v = kib / 1048576; return sprintf("%.1f GiB", (v > -0.05 && v < 0.05) ? 0 : v) }
+            FILENAME == ARGV[1] { if ($1 == "run") { rss = $2; cores = $3; compiled = $4 }; next }
+            {
+                if ($4 > memory) memory = $4
+                if ($5 > disk) disk = $5
+                if ($6 > load) load = $6
+                if ($7 != "-") {
+                    if ($7 > gpu) gpu = $7
+                    if ($8 > gpu_memory) gpu_memory = $8
+                    busy += $7; gpu_samples++
+                }
+                loads += $6; samples++
+            }
+            END {
+                cpu = exact + compiled
+                printf "profile: %s, %ss wall, exit %s\n", recipe, wall, status
+                printf "profile: CPU %.0fs (%.1f cores average, %.1f peak), %.0fs of it sampled from sccache server compiles\n",
+                    cpu, (wall > 0 ? cpu / wall : 0), cores, compiled
+                printf "profile: memory peak %s RSS; host in use peak %s of %s\n", gib(rss), gib(memory), gib(total)
+                growth = (samples ? disk : disk0) - disk0
+                if (growth < disk1 - disk0) growth = disk1 - disk0
+                printf "profile: disk peak %s over the start, %s at the end\n", gib(growth), gib(disk1 - disk0)
+                printf "profile: load average peak %.1f, mean %.1f over %d samples\n", load, (samples ? loads / samples : 0), samples
+                if (gpu_samples)
+                    printf "profile: GPU busy peak %d%%, mean %.0f%%; GPU memory in use peak %s\n", gpu, busy / gpu_samples, gib(gpu_memory)
+                else
+                    printf "profile: GPU use not sampled on this host\n"
+            }' "$dir/.peaks" "$dir/samples.tsv"
+        if [ -s "$dir/steps.tsv" ]; then
+            printf 'profile: steps by peak RSS (MiB, CPU s, average and peak cores, wall s):\n'
+            head -n 10 "$dir/steps.tsv" | awk -F '\t' '{ printf "  %8s  %8s  %5s  %5s  %6s  %s\n", $6, $3, $4, $5, $2, $1 }'
+        fi
+        printf 'profile: RSS and server compiles are sampled every %ss; files in %s\n' "$interval" "$dir"
+    } | tee "$dir/summary.txt" >&2
+}
+
+if [ "$host" = Darwin ]; then
+    memory_total=$(($(sysctl -n hw.memsize) / 1024))
+else
+    memory_total=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)
+fi
+runner=$$
+disk0=$(disk_used)
+interrupted=
+trap 'interrupted=1' INT
+sample &
+sampler=$!
+began=$(clock)
+"$script" ${args[@]+"${args[@]}"}
+status=$?
+wall=$(awk -v a="$began" -v b="$(clock)" 'BEGIN { printf "%.1f", b - a }')
+kill -TERM "$sampler" 2>/dev/null
+wait "$sampler" 2>/dev/null
+times >"$dir/.times"
+disk1=$(disk_used)
+summarize
+rm -f "$dir/.ps" "$dir/.cpu" "$dir/.cpu.next" "$dir/.peaks" "$dir/.peaks.next" "$dir/.times" "$dir/.sampler-times"
+[ -z "$interrupted" ] || [ "$status" -ne 0 ] || status=130
+exit "$status"
