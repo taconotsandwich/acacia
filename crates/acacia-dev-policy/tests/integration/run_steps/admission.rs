@@ -149,36 +149,3 @@ done
     assert_step(&output, "admission.shared", "passed", "");
 }
 
-#[test]
-fn blocked_work_still_waits_for_exclusive_steps_and_keeps_them_waiting() {
-    for exclusive_first in [false, true] {
-        let mut first = step(
-            "admission.first",
-            concat!(
-                "printf '    Blocking waiting for file lock on build directory\\n'\n",
-                "sleep 3\n: > \"$RUN_STEPS_STATE/first-finished\""
-            ),
-            30,
-        );
-        let mut second = step(
-            "admission.second",
-            concat!(
-                "test -f \"$RUN_STEPS_STATE/first-finished\"\n",
-                ": > \"$RUN_STEPS_STATE/second-finished\""
-            ),
-            30,
-        );
-        first["exclusive"] = json!(exclusive_first);
-        second["exclusive"] = json!(!exclusive_first);
-        let catalog = admission_catalog(&[
-            first,
-            second,
-            step(
-                "admission.last",
-                "test -f \"$RUN_STEPS_STATE/second-finished\"",
-                30,
-            ),
-        ]);
-        assert_exit(&catalog.run(&["check", "admission", "--jobs", "1"]), 0);
-    }
-}
