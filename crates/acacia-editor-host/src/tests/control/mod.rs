@@ -96,13 +96,17 @@ fn dispatches_real_editor_commands_over_the_socket() {
 #[test]
 fn dropping_guard_cancels_an_in_flight_handler_promptly() {
     let (completed, completion) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
+    let worker = std::thread::spawn(move || {
         shutdown_workload::PendingShutdown::new().finish(drop);
         let _ = completed.send(());
     });
-    completion
-        .recv_timeout(Duration::from_secs(10))
-        .expect("shutdown did not cancel its in-flight handler before the correctness deadline");
+    if matches!(
+        completion.recv_timeout(Duration::from_secs(10)),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    ) {
+        panic!("shutdown did not cancel its in-flight handler before the correctness deadline");
+    }
+    worker.join().expect("shutdown correctness worker panicked");
 }
 
 #[test]

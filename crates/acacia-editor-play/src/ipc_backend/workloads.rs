@@ -204,5 +204,10 @@ pub fn run(destination: &Path, case: Case, timed: bool) -> Duration {
 pub(crate) fn check(case: Case) {
     let fixture = tempfile::tempdir().unwrap();
     prepare(fixture.path()).unwrap();
+    let started = Instant::now();
     run(fixture.path(), case, false);
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "IPC cancellation and cleanup must finish before the 20 s request timeout or 30 s child exit"
+    );
 }
