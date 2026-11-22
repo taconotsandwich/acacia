@@ -48,6 +48,7 @@ pub mod surfaces;
 pub mod tick;
 mod timeline;
 #[cfg(any(test, feature = "benchmarks"))]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 mod workload_access;
 pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
 
