@@ -73,19 +73,20 @@ fn run(
         args.resize(parameters.len().max(args.len()), String::new());
         words = &rest[taken..];
         // Those after `&&` run after the body, but in the same step.
+        // The dump writes a literal argument as a string and any expression
+        // as an array, so only literals are known before just runs.
         for dependency in &recipe.dependencies {
-            if !dependency.arguments.is_empty() {
-                return Err(format!(
-                    "`just {name}`: dependency `{}` takes arguments",
-                    dependency.recipe
-                ));
+            let mut call = vec![dependency.recipe.clone()];
+            for argument in &dependency.arguments {
+                let serde_json::Value::String(word) = argument else {
+                    return Err(format!(
+                        "`just {name}`: dependency `{}` takes a computed argument",
+                        dependency.recipe
+                    ));
+                };
+                call.push(word.clone());
             }
-            found.extend(run(
-                dump,
-                std::slice::from_ref(&dependency.recipe),
-                env,
-                depth + 1,
-            )?);
+            found.extend(run(dump, &call, env, depth + 1)?);
         }
         let mut env = env.clone();
         for (key, value) in recipe.env() {
