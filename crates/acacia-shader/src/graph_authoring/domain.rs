@@ -59,6 +59,28 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         arithmetic(Keys::NODE_SUBTRACT, "Subtract"),
         arithmetic(Keys::NODE_MULTIPLY, "Multiply"),
         arithmetic(Keys::NODE_DIVIDE, "Divide"),
+        math(Keys::NODE_POWER, "Power", &[("Base", 0.0), ("Exponent", 1.0)]),
+        math(Keys::NODE_MIN, "Min", &[("A", 0.0), ("B", 0.0)]),
+        math(Keys::NODE_MAX, "Max", &[("A", 0.0), ("B", 0.0)]),
+        math(Keys::NODE_STEP, "Step", &[("Edge", 0.0), ("In", 0.0)]),
+        math(Keys::NODE_ATAN2, "ATan2", &[("Y", 0.0), ("X", 1.0)]),
+        math(Keys::NODE_SQRT, "Sqrt", &[("In", 0.0)]),
+        math(Keys::NODE_ABS, "Abs", &[("In", 0.0)]),
+        math(Keys::NODE_NEGATE, "Negate", &[("In", 0.0)]),
+        math(Keys::NODE_ONE_MINUS, "One Minus", &[("In", 0.0)]),
+        math(Keys::NODE_SATURATE, "Saturate", &[("In", 0.0)]),
+        math(Keys::NODE_SIN, "Sin", &[("In", 0.0)]),
+        math(Keys::NODE_COS, "Cos", &[("In", 0.0)]),
+        math(Keys::NODE_TAN, "Tan", &[("In", 0.0)]),
+        math(Keys::NODE_ASIN, "ASin", &[("In", 0.0)]),
+        math(Keys::NODE_ACOS, "ACos", &[("In", 0.0)]),
+        math(Keys::NODE_LERP, "Lerp", &[("A", 0.0), ("B", 1.0), ("T", 0.0)]),
+        math(Keys::NODE_CLAMP, "Clamp", &[("In", 0.0), ("Min", 0.0), ("Max", 1.0)]),
+        math(
+            Keys::NODE_SMOOTH_STEP,
+            "Smooth Step",
+            &[("Edge 1", 0.0), ("Edge 2", 1.0), ("In", 0.0)],
+        ),
         fixed(
             Keys::NODE_REMAP,
             "Remap",
@@ -307,6 +329,17 @@ fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {
         ],
         Vec::new(),
     )
+}
+
+fn math(key: &str, title: &str, inputs: &[(&str, f64)]) -> NodeKindDescriptor {
+    let input_types = vec![Keys::TYPE_FLOAT; inputs.len()];
+    let mut definition = fixed(key, title, "Math", &input_types, Keys::TYPE_FLOAT);
+    for (port, (name, default)) in definition.ports.iter_mut().zip(inputs) {
+        port.display_name = (*name).to_string();
+        port.default_value = Some(GraphValue::F64(*default));
+    }
+    definition.ports.last_mut().expect("math output").display_name = "Result".to_string();
+    definition
 }
 
 /// A node with positional inputs of `inputs` types and one output.

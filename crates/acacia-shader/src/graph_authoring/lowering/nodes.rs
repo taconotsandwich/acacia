@@ -141,6 +141,32 @@ pub(super) fn plan_node(
         ShaderGraphDescriptorKeys::NODE_SUBTRACT => (NodeKind::Subtract, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_MULTIPLY => (NodeKind::Multiply, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic, None),
+        ShaderGraphDescriptorKeys::NODE_POWER => (NodeKind::Power, NodeCategory::Polymorphic { input_count: 2 }, None),
+        ShaderGraphDescriptorKeys::NODE_MIN => (NodeKind::Min, NodeCategory::Polymorphic { input_count: 2 }, None),
+        ShaderGraphDescriptorKeys::NODE_MAX => (NodeKind::Max, NodeCategory::Polymorphic { input_count: 2 }, None),
+        ShaderGraphDescriptorKeys::NODE_STEP => (NodeKind::Step, NodeCategory::Polymorphic { input_count: 2 }, None),
+        ShaderGraphDescriptorKeys::NODE_ATAN2 => (NodeKind::ATan2, NodeCategory::Polymorphic { input_count: 2 }, None),
+        ShaderGraphDescriptorKeys::NODE_SQRT => (NodeKind::Sqrt, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_ABS => (NodeKind::Abs, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_NEGATE => {
+            (NodeKind::Negate, NodeCategory::Polymorphic { input_count: 1 }, None)
+        }
+        ShaderGraphDescriptorKeys::NODE_ONE_MINUS => {
+            (NodeKind::OneMinus, NodeCategory::Polymorphic { input_count: 1 }, None)
+        }
+        ShaderGraphDescriptorKeys::NODE_SATURATE => {
+            (NodeKind::Saturate, NodeCategory::Polymorphic { input_count: 1 }, None)
+        }
+        ShaderGraphDescriptorKeys::NODE_SIN => (NodeKind::Sin, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_COS => (NodeKind::Cos, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_TAN => (NodeKind::Tan, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_ASIN => (NodeKind::ASin, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_ACOS => (NodeKind::ACos, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_LERP => (NodeKind::Lerp, NodeCategory::Polymorphic { input_count: 3 }, None),
+        ShaderGraphDescriptorKeys::NODE_CLAMP => (NodeKind::Clamp, NodeCategory::Polymorphic { input_count: 3 }, None),
+        ShaderGraphDescriptorKeys::NODE_SMOOTH_STEP => {
+            (NodeKind::SmoothStep, NodeCategory::Polymorphic { input_count: 3 }, None)
+        }
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
         ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
         ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
