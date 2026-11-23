@@ -1,0 +1,408 @@
+//! The workspace crates a Cargo command compiles, read from the manifests and
+//! resolved the way Cargo turns features on, without running Cargo.
+//!
+//! Every `[target.*]` table counts whatever the platform, as the manifest
+//! model reads them, and a crate's features unify across its normal, build
+//! and development edges: the model answers for every host at once.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::{Component, Path, PathBuf},
+};
+
+use crate::feature_sync::cargo_manifest::{
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info_from_text,
+    read_cargo_package_name, read_cargo_workspace_members,
+};
+
+/// The features a command asks of the crates it selects: Cargo's
+/// `--features`, `--no-default-features` and `--all-features`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FeatureSelection {
+    pub default_features: bool,
+    pub all_features: bool,
+    /// One feature each: `feature` of every selected crate that has it,
+    /// `crate/feature` of a selected crate, or `dependency/feature` and
+    /// `dependency?/feature` of the selected crates that have that
+    /// dependency.
+    pub features: Vec<String>,
+}
+
+impl Default for FeatureSelection {
+    fn default() -> Self {
+        Self {
+            default_features: true,
+            all_features: false,
+            features: Vec::new(),
+        }
+    }
+}
+
+/// The workspace members by package name, each with its manifest model.
+#[derive(Debug)]
+pub struct CargoWorkspace {
+    members: BTreeMap<String, CargoManifestInfo>,
+    /// Each member by the path of its manifest, normalized.
+    manifests: BTreeMap<PathBuf, String>,
+}
+
+impl CargoWorkspace {
+    /// The workspace whose root manifest is in `root`.
+    pub fn read(root: &Path) -> Result<Self, String> {
+        Self::read_with(root, |path| {
+            std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))
+        })
+    }
+
+    /// The workspace in `root`, each manifest's text from `read`.
+    pub fn read_with(
+        root: &Path,
+        mut read: impl FnMut(&Path) -> Result<String, String>,
+    ) -> Result<Self, String> {
+        let root_manifest = root.join("Cargo.toml");
+        let folders = read_cargo_workspace_members(&root_manifest, &read(&root_manifest)?)?;
+        let mut members = BTreeMap::new();
+        let mut manifests = BTreeMap::new();
+        for folder in folders {
+            let path = root.join(folder).join("Cargo.toml");
+            let text = read(&path)?;
+            let name = read_cargo_package_name(&path, &text)?;
+            let info = read_cargo_manifest_info_from_text(&path, &text)?;
+            if members.insert(name.clone(), info).is_some() {
+                return Err(format!("workspace member {name} is listed twice"));
+            }
+            manifests.insert(normalized(&path), name);
+        }
+        Ok(Self { members, manifests })
+    }
+
+    /// The workspace crates Cargo compiles to build `selected` with
+    /// `selection`, each with the features on in it. With `dev_dependencies`,
+    /// as for tests, benches and examples, the selected crates' development
+    /// dependencies build too.
+    pub fn compiled_crates(
+        &self,
+        selected: &[&str],
+        selection: &FeatureSelection,
+        dev_dependencies: bool,
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+        let mut selected_members = Vec::new();
+        for name in selected {
+            let (name, _) = self
+                .members
+                .get_key_value(*name)
+                .ok_or_else(|| format!("{name} is not a workspace member"))?;
+            selected_members.push(name.as_str());
+        }
+        let mut resolution = Resolution {
+            workspace: self,
+            dev: if dev_dependencies {
+                selected_members.iter().copied().collect()
+            } else {
+                BTreeSet::new()
+            },
+            features: BTreeMap::new(),
+            linked: BTreeSet::new(),
+            on: BTreeSet::new(),
+            waiting: BTreeMap::new(),
+        };
+        for name in &selected_members {
+            resolution.compile(name)?;
+            if selection.all_features {
+                let manifest = &self.members[*name];
+                for feature in manifest
+                    .features
+                    .keys()
+                    .map(String::as_str)
+                    .chain(implicit_features(manifest))
+                {
+                    resolution.feature(name, feature)?;
+                }
+            } else if selection.default_features {
+                resolution.feature(name, "default")?;
+            }
+        }
+        for feature in &selection.features {
+            resolution.request(&selected_members, feature)?;
+        }
+        Ok(resolution
+            .features
+            .into_iter()
+            .map(|(name, features)| (name.to_owned(), features))
+            .collect())
+    }
+
+    /// The member an edge reaches, if it is a path edge to one.
+    fn member_at(&self, dependency: &CargoDependencyInfo) -> Option<&str> {
+        let path = dependency.path.as_deref()?;
+        self.manifests.get(&normalized(path)).map(String::as_str)
+    }
+}
+
+/// `path` without `.` and with each `..` taken back, as Cargo joins a
+/// manifest's folder with an edge's `path`.
+fn normalized(path: &Path) -> PathBuf {
+    let mut normal = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir
+                if matches!(normal.components().next_back(), Some(Component::Normal(_))) =>
+            {
+                normal.pop();
+            }
+            other => normal.push(other),
+        }
+    }
+    normal
+}
+
+/// The features Cargo makes of optional dependencies that no feature names
+/// with `dep:`.
+fn implicit_features(manifest: &CargoManifestInfo) -> impl Iterator<Item = &str> {
+    let hidden = manifest
+        .features
+        .values()
+        .flatten()
+        .filter_map(|value| value.strip_prefix("dep:"))
+        .collect::<BTreeSet<_>>();
+    [&manifest.dependencies, &manifest.build_dependencies]
+        .into_iter()
+        .flatten()
+        .filter(move |(name, dependency)| {
+            dependency.optional
+                && !hidden.contains(name.as_str())
+                && !manifest.features.contains_key(*name)
+        })
+        .map(|(name, _)| name.as_str())
+}
+
+fn has_feature(manifest: &CargoManifestInfo, feature: &str) -> bool {
+    manifest.features.contains_key(feature)
+        || implicit_features(manifest).any(|implicit| implicit == feature)
+}
+
+/// Which dependency table an edge is in.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Table {
+    Normal,
+    Build,
+    Dev,
+}
+
+struct Resolution<'a> {
+    workspace: &'a CargoWorkspace,
+    /// The crates whose development dependencies build.
+    dev: BTreeSet<&'a str>,
+    /// Each compiled crate with the features on in it.
+    features: BTreeMap<&'a str, BTreeSet<String>>,
+    /// The edges on: crate, table and dependency name.
+    linked: BTreeSet<(&'a str, Table, String)>,
+    /// The dependencies on, by crate and dependency name.
+    on: BTreeSet<(&'a str, String)>,
+    /// The features `dependency?/feature` values hold back until the
+    /// dependency is on, by crate and dependency name.
+    waiting: BTreeMap<(&'a str, String), Vec<String>>,
+}
+
+impl<'a> Resolution<'a> {
+    /// The tables of `name` that build.
+    fn tables(&self, name: &'a str) -> Vec<(Table, &'a BTreeMap<String, CargoDependencyInfo>)> {
+        let manifest = &self.workspace.members[name];
+        let mut tables = vec![
+            (Table::Normal, &manifest.dependencies),
+            (Table::Build, &manifest.build_dependencies),
+        ];
+        if self.dev.contains(name) {
+            tables.push((Table::Dev, &manifest.dev_dependencies));
+        }
+        tables
+    }
+
+    fn compile(&mut self, name: &'a str) -> Result<(), String> {
+        if self.features.contains_key(name) {
+            return Ok(());
+        }
+        self.features.insert(name, BTreeSet::new());
+        for (table, dependencies) in self.tables(name) {
+            for (key, dependency) in dependencies {
+                if !dependency.optional {
+                    self.link(name, table, key, dependency)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Turns the edge on: the crate it reaches builds with the edge's
+    /// features, and the values waiting for the dependency apply.
+    fn link(
+        &mut self,
+        name: &'a str,
+        table: Table,
+        key: &str,
+        dependency: &'a CargoDependencyInfo,
+    ) -> Result<(), String> {
+        if !self.linked.insert((name, table, key.to_owned())) {
+            return Ok(());
+        }
+        self.on.insert((name, key.to_owned()));
+        if let Some(target) = self.workspace.member_at(dependency) {
+            self.compile(target)?;
+            if dependency.default_features {
+                self.feature(target, "default")?;
+            }
+            for feature in &dependency.features {
+                self.value(target, feature)?;
+            }
+        }
+        let waiting = self
+            .waiting
+            .remove(&(name, key.to_owned()))
+            .unwrap_or_default();
+        for feature in waiting {
+            self.forward(name, key, &feature)?;
+        }
+        Ok(())
+    }
+
+    /// Turns the dependency `key` of `name` on in every table that builds.
+    fn activate(&mut self, name: &'a str, key: &str) -> Result<(), String> {
+        let mut found = false;
+        for (table, dependencies) in self.tables(name) {
+            if let Some(dependency) = dependencies.get(key) {
+                found = true;
+                self.link(name, table, key, dependency)?;
+            }
+        }
+        if found
+            || self.workspace.members[name]
+                .dev_dependencies
+                .contains_key(key)
+        {
+            Ok(())
+        } else {
+            Err(format!("{name} has no dependency {key}"))
+        }
+    }
+
+    fn feature(&mut self, name: &'a str, feature: &str) -> Result<(), String> {
+        let manifest = &self.workspace.members[name];
+        if !has_feature(manifest, feature) {
+            return if feature == "default" {
+                Ok(())
+            } else {
+                Err(format!("{name} has no feature {feature}"))
+            };
+        }
+        let enabled = self
+            .features
+            .get_mut(name)
+            .expect("a crate's features turn on once it compiles");
+        if !enabled.insert(feature.to_owned()) {
+            return Ok(());
+        }
+        match manifest.features.get(feature) {
+            Some(values) => {
+                for value in values {
+                    self.value(name, value)?;
+                }
+                Ok(())
+            }
+            None => self.activate(name, feature),
+        }
+    }
+
+    /// One entry of a feature's list or of an edge's `features`, read in
+    /// `name`.
+    fn value(&mut self, name: &'a str, value: &str) -> Result<(), String> {
+        if let Some(key) = value.strip_prefix("dep:") {
+            return self.activate(name, key);
+        }
+        let Some((key, feature)) = value.split_once('/') else {
+            return self.feature(name, value);
+        };
+        if let Some(key) = key.strip_suffix('?') {
+            if self.on.contains(&(name, key.to_owned())) {
+                return self.forward(name, key, feature);
+            }
+            self.waiting
+                .entry((name, key.to_owned()))
+                .or_default()
+                .push(feature.to_owned());
+            return Ok(());
+        }
+        // A strong `dependency/feature` turns the dependency on, and the
+        // feature of its name when the crate has one.
+        if has_feature(&self.workspace.members[name], key) {
+            self.feature(name, key)?;
+        }
+        self.activate(name, key)?;
+        self.forward(name, key, feature)
+    }
+
+    /// Turns `feature` on in the crate the dependency `key` of `name`
+    /// reaches.
+    fn forward(&mut self, name: &'a str, key: &str, feature: &str) -> Result<(), String> {
+        let mut targets = BTreeSet::new();
+        for (table, dependencies) in self.tables(name) {
+            if let Some(dependency) = dependencies.get(key)
+                && self.linked.contains(&(name, table, key.to_owned()))
+                && let Some(target) = self.workspace.member_at(dependency)
+            {
+                targets.insert(target);
+            }
+        }
+        for target in targets {
+            self.value(target, feature)?;
+        }
+        Ok(())
+    }
+
+    /// One `--features` entry, applied to the selected crates it names.
+    fn request(&mut self, selected: &[&'a str], requested: &str) -> Result<(), String> {
+        let Some((scope, feature)) = requested.split_once('/') else {
+            let having = selected
+                .iter()
+                .copied()
+                .filter(|name| has_feature(&self.workspace.members[*name], requested))
+                .collect::<Vec<_>>();
+            if having.is_empty() {
+                return Err(format!("no selected crate has feature {requested}"));
+            }
+            for name in having {
+                self.feature(name, requested)?;
+            }
+            return Ok(());
+        };
+        if let Some(name) = selected.iter().copied().find(|name| *name == scope) {
+            return self.feature(name, feature);
+        }
+        let key = scope.strip_suffix('?').unwrap_or(scope);
+        let having = selected
+            .iter()
+            .copied()
+            .filter(|name| {
+                let manifest = &self.workspace.members[*name];
+                [
+                    &manifest.dependencies,
+                    &manifest.build_dependencies,
+                    &manifest.dev_dependencies,
+                ]
+                .into_iter()
+                .any(|table| table.contains_key(key))
+            })
+            .collect::<Vec<_>>();
+        if having.is_empty() {
+            return Err(format!("no selected crate has dependency {key}"));
+        }
+        for name in having {
+            self.value(name, requested)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/cargo_workspace/mod.rs"]
+mod tests;

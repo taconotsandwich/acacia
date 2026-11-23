@@ -1,4 +1,4 @@
-mod cargo_manifest;
+pub(crate) mod cargo_manifest;
 mod contracts;
 
 use std::{

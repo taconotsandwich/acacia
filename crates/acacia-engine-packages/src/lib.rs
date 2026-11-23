@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod cargo_workspace;
 pub mod feature_sync;
 pub mod managed_sources;
 

@@ -10,6 +10,7 @@ fn weak_forward_keeps_feature_escalation_on_an_existing_data_dependency() {
         ]),
         dependencies: BTreeMap::new(),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert_eq!(
         incremental_feature_dependencies(
@@ -40,6 +41,7 @@ fn weak_forward_attributes_new_edges_beyond_its_owners_data_features() {
         ]),
         dependencies: BTreeMap::new(),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert_eq!(
         incremental_feature_dependencies(
@@ -133,6 +135,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
             ]),
             dependencies: BTreeMap::new(),
             build_dependencies: BTreeMap::new(),
+            dev_dependencies: BTreeMap::new(),
         },
     )]);
     let consumer = |default_features| CargoManifestInfo {
@@ -146,6 +149,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
             ),
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
 
     assert_eq!(

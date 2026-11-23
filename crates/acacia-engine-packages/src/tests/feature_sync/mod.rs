@@ -161,6 +161,7 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &pre_fix_tilemap,
@@ -213,6 +214,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &pre_fix_tilemap,
@@ -251,6 +253,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert!(
         activated_engine_dependencies(
@@ -294,6 +297,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert!(
         activated_engine_dependencies(
@@ -355,6 +359,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &vfx_manifest,
@@ -412,6 +417,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &manifest,
