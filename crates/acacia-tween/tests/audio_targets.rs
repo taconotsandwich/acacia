@@ -58,7 +58,7 @@ fn audio_easing_overshoot_stays_alive_and_returns_to_the_endpoint() {
         world
             .get_resource::<AudioState>()
             .unwrap()
-            .voice_pitch(voice),
+            .voice_playback_rate(voice),
         Some(1. / 16.)
     );
     tick(&mut world, 0.5);
@@ -101,7 +101,7 @@ fn audio_sequence_captures_each_start_at_activation_and_delays_pitch() {
             world
                 .get_resource::<AudioState>()
                 .unwrap()
-                .voice_pitch(voice),
+                .voice_playback_rate(voice),
             Some(1.5)
         );
         assert!(handle.is_active(&world) && pitch.is_active(&world));
@@ -211,7 +211,7 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
                 .world()
                 .get_resource::<AudioState>()
                 .unwrap()
-                .voice_pitch(voice),
+                .voice_playback_rate(voice),
             Some(1.5)
         );
     }
@@ -220,7 +220,7 @@ fn symbolic_audio_clips_replay_and_preview_restores_both_properties() {
         world
             .get_resource::<AudioState>()
             .unwrap()
-            .voice_pitch(voice),
+            .voice_playback_rate(voice),
         Some(1.)
     );
     for _ in 0..2 {
@@ -285,12 +285,12 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
         }
         let bytes = serde_json::to_vec(&data).unwrap();
         let mut id = acacia_tween::ffi::TweenIdFfi::default();
-        enter_world(&mut world, |_scope| {
+        let (status, error) = enter_world(&mut world, |_scope| {
             // SAFETY: the byte buffer and output storage remain valid for this call.
             let status = unsafe {
                 acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id))
             };
-            let error = acacia_tween_last_error();
+            (status, acacia_tween_last_error())
         })
         .unwrap();
         assert_ne!(status, StatusCode::Ok);

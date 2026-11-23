@@ -71,7 +71,7 @@ impl AudioTarget {
             .ok_or(TweenOutcome::TargetDestroyed)?;
         self.validate(&state)?;
         let value = if self.pitch {
-            state.voice_pitch(self.voice)
+            state.voice_playback_rate(self.voice)
         } else {
             state.voice_volume(self.voice)
         };
@@ -95,7 +95,7 @@ impl AudioTarget {
             .ok_or(TweenOutcome::TargetDestroyed)?;
         self.validate(state)?;
         let previous = if self.pitch {
-            state.voice_pitch(self.voice)
+            state.voice_playback_rate(self.voice)
         } else {
             state.voice_volume(self.voice)
         };
@@ -105,7 +105,7 @@ impl AudioTarget {
             return Ok(());
         }
         let result = if self.pitch {
-            state.set_pitch(self.voice, value)
+            state.set_playback_rate(self.voice, value)
         } else {
             state.set_volume(self.voice, value, Fade::linear(0.))
         };
