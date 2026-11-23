@@ -7,7 +7,13 @@ publish = false
 [dependencies]
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-editor-cli = { path = "../acacia-editor-cli", features = ["import-worker-fixtures"] }
+# The editor with the packages the canonical samples enable, and no others.
+acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, features = [
+    "import-worker-fixtures",
+    "editor-package-acacia-editor",
+    "editor-package-acacia-rendering2d",
+    "editor-package-acacia-rendering3d",
+] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-project = { path = "../acacia-project" }
 tempfile.workspace = true
