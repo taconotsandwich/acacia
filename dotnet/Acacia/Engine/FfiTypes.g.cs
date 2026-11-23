@@ -2764,6 +2764,7 @@ public enum FfiCanvasScaleMode : byte
 {
     ConstantPixelSize = 0,
     ScaleWithScreenSize = 1,
+    ConstantPhysicalSize = 2,
 }
 
 #endif

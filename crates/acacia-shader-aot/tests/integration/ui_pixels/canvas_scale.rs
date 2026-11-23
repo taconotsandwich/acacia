@@ -1,8 +1,15 @@
+use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, TextureFormat};
-use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList};
+use acacia_loader::{AssetEvent, Handle};
+use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui::systems::*;
+use acacia_ui::{CompiledUiDocument, UiDocumentStore};
+use acacia_ui_paint::batch::{
+    BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UiDrawList, UiFilterOp, UiLayerEffect, UiLayerId, UiRectInstance};
-use acacia_window::WindowState;
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use super::{CanvasMode, SIZE, assert_pixel, render_configured, scene};
 
@@ -181,4 +188,95 @@ fn production_isolated_layers_match_direct_drawing_at_twice_the_scale() {
             );
         }
     }
+}
+
+/// A red 16px square 8px from the corner of a canvas that keeps its physical
+/// size, on a window SIZE pixels across at scale 1 on a monitor of
+/// `pixels_per_inch`.
+fn physical_size_square(gpu: &GpuDevice, pixels_per_inch: Option<f32>) -> Vec<u8> {
+    let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
+    let compiled = acacia_ui_compiler::compile_ui_document(
+        "physical-size.html",
+        r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#square { position: absolute; left: 8px; top: 8px; width: 16px; height: 16px; background-color: rgb(255, 0, 0); }
+</style></head><body><div id="square"></div></body></html>"#,
+        &manifest,
+    )
+    .unwrap();
+    let document = Handle::<CompiledUiDocument>::new(acacia_core::AssetId::new());
+    assert!(document.set_loading());
+    assert!(document.set_loaded(compiled));
+    let mut world = World::new();
+    world.register_event::<AssetEvent>();
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(WindowState {
+        width: SIZE,
+        height: SIZE,
+        scale_factor: 1.0,
+        pixels_per_inch,
+        ..Default::default()
+    });
+    world.insert_resource(UiFrameContext::default());
+    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(acacia_ui_text::FontSystem::new());
+    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        UICanvas {
+            document,
+            mode: RenderMode::ScreenSpaceOverlay,
+            scale_mode: CanvasScaleMode::ConstantPhysicalSize,
+            target_window: PRIMARY_WINDOW_ID,
+            sort_order: 0,
+            target_camera: None,
+            world_placement: None,
+            reference_resolution: [SIZE as f32; 2],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+            match_width_or_height: 0.5,
+            pixels_per_unit: 1.0,
+            world_size: [1.0; 2],
+            depth_test: false,
+            face_camera: false,
+        },
+    );
+    ui_canvas_sync_system(&mut world);
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+    let list = world.remove_resource::<UiDrawList>().unwrap();
+    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
+    render_configured(
+        gpu,
+        list,
+        TextureFormat::Rgba8Unorm,
+        CanvasMode::Overlay,
+        |world| world.insert_resource(entries),
+    )
+}
+
+/// A CSS pixel is 1/96 inch, so on a monitor of 192 pixels per inch at
+/// scale 1 it covers two window pixels, and a monitor that reports no
+/// density keeps one.
+#[test]
+fn constant_physical_size_draws_css_pixels_at_the_monitor_density() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Layout [8, 24] is window [16, 48].
+    let dense = physical_size_square(&gpu, Some(192.0));
+    assert_pixel(&dense, [12, 12], [0, 0, 0, 255], 1);
+    assert_pixel(&dense, [18, 18], [255, 0, 0, 255], 1);
+    assert_pixel(&dense, [45, 45], [255, 0, 0, 255], 1);
+    assert_pixel(&dense, [51, 51], [0, 0, 0, 255], 1);
+    let unknown = physical_size_square(&gpu, None);
+    assert_pixel(&unknown, [12, 12], [255, 0, 0, 255], 1);
+    assert_pixel(&unknown, [28, 28], [0, 0, 0, 255], 1);
 }

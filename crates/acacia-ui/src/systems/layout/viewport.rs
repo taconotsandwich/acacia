@@ -89,6 +89,35 @@ pub(crate) fn window_scale_factors_into(world: &World, scales: &mut HashMap<Wind
     }
 }
 
+/// CSS lengths are in a pixel of 1/96 inch.
+const CSS_PIXELS_PER_INCH: f32 = 96.0;
+
+/// Logical pixels per CSS pixel on the monitor `ws` is on. A window whose
+/// monitor reports no density keeps one logical pixel per CSS pixel.
+fn physical_size_scale_from_window_state(ws: &WindowState) -> f32 {
+    let scale = (ws.scale_factor as f32).max(0.0001);
+    ws.pixels_per_inch
+        .filter(|ppi| ppi.is_finite() && *ppi > 0.0)
+        .map_or(1.0, |ppi| ppi / (CSS_PIXELS_PER_INCH * scale))
+}
+
+pub(crate) fn window_physical_size_scales_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
+    scales.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                scales.insert(id, physical_size_scale_from_window_state(state));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        scales.insert(
+            PRIMARY_WINDOW_ID,
+            physical_size_scale_from_window_state(&ws),
+        );
+    }
+}
+
 pub(crate) fn authoring_screen_camera_target(
     state: &MountedUiInstance,
     preview: Option<&UiScreenCameraAuthoringPreview>,
@@ -228,6 +257,13 @@ pub(crate) fn canvas_layout_size(
             CanvasScaleMode::ConstantPixelSize => (viewport_width, viewport_height),
             CanvasScaleMode::ScaleWithScreenSize => {
                 scale_with_screen_size_canvas_size(state, viewport_width, viewport_height)
+            }
+            CanvasScaleMode::ConstantPhysicalSize => {
+                let scale = state.physical_size_scale.max(0.0001);
+                (
+                    (viewport_width / scale).max(1.0),
+                    (viewport_height / scale).max(1.0),
+                )
             }
         },
     }

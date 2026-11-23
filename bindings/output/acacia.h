@@ -2551,6 +2551,7 @@ typedef uint8_t acacia_ffi_render_mode;
 typedef uint8_t acacia_ffi_canvas_scale_mode;
 #define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PIXEL_SIZE 0
 #define ACACIA_FFI_CANVAS_SCALE_MODE_SCALE_WITH_SCREEN_SIZE 1
+#define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PHYSICAL_SIZE 2
 
 typedef uint8_t acacia_ffi_canvas_screen_match_mode;
 #define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_MATCH_WIDTH_OR_HEIGHT 0

@@ -16,7 +16,7 @@ use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::packages::UiPackageRegistry;
 
 use super::mount::CanvasMount;
-use super::{UiActionSource, push_ui_event};
+use super::{UiActionSource, push_ui_event, window_physical_size_scales_into};
 
 mod mount_cycles;
 
@@ -34,6 +34,9 @@ pub(super) struct UiCanvasSyncScratch {
     /// arrive. This survives frames: a canvas is visited every frame, and
     /// the same refusal sixty times a second is noise rather than diagnosis.
     reported_failures: HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
+    /// Logical pixels per CSS pixel on each window, for the canvases that
+    /// keep a constant physical size.
+    physical_scales: HashMap<WindowId, f32>,
 }
 
 impl Resource for UiCanvasSyncScratch {}
@@ -173,6 +176,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     scratch.active_entities.clear();
     scratch.stale_entities.clear();
     scratch.hosts.clear();
+    window_physical_size_scales_into(world, &mut scratch.physical_scales);
     world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
         |(entity, canvas, mount)| {
             scratch.hosts.insert(
@@ -188,6 +192,11 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let target_window =
                 drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
             let mount = mount.copied().filter(|_| !refused.contains(&entity));
+            let physical_size_scale = scratch
+                .physical_scales
+                .get(&target_window)
+                .copied()
+                .unwrap_or(1.0);
             scratch.active_entities.insert(entity);
             let cached = assets
                 .as_deref()
@@ -221,8 +230,10 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 let old_pixels_per_unit = state.pixels_per_unit;
                 let old_world_size = state.world_size;
                 let old_world_placement = state.world_placement;
+                let old_physical_size_scale = state.physical_size_scale;
                 state.render_mode = canvas.mode;
                 state.scale_mode = canvas.scale_mode;
+                state.physical_size_scale = physical_size_scale;
                 state.target_window = target_window;
                 state.sort_order = canvas.sort_order;
                 state.target_camera = canvas.target_camera;
@@ -243,6 +254,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     || old_pixels_per_unit != state.pixels_per_unit
                     || old_world_size != state.world_size
                     || old_world_placement != state.world_placement
+                    || old_physical_size_scale != state.physical_size_scale
                 {
                     mark_canvas_layout_dirty(state);
                 }
@@ -320,6 +332,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                         ..UICanvasBuildConfig::from_canvas(canvas)
                     },
                 );
+                state.physical_size_scale = physical_size_scale;
                 state.mount = mount.map(CanvasMount::new);
                 // The instance is the only thing that knows which identities are
                 // live, so the generation it was born with is what the action
@@ -524,6 +537,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     // whatever node now sits at that index.
     replacement.adopt_identity_of(state);
     replacement.mount = state.mount;
+    replacement.physical_size_scale = state.physical_size_scale;
     *state = replacement;
 }
 

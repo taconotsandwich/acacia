@@ -4,8 +4,9 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 /// FFI-safe UICanvas data. The `document_id` is a 16-byte UUID (RFC 4122
 /// big-endian). `render_mode` encodes: 0 = ScreenSpaceOverlay, 1 =
 /// ScreenSpaceCamera, 2 = WorldSpace. `scale_mode` encodes: 0 =
-/// ConstantPixelSize, 1 = ScaleWithScreenSize. `screen_match_mode` encodes:
-/// 0 = MatchWidthOrHeight, 1 = Expand, 2 = Shrink. `target_window` is an
+/// ConstantPixelSize, 1 = ScaleWithScreenSize, 2 = ConstantPhysicalSize.
+/// `screen_match_mode` encodes: 0 = MatchWidthOrHeight, 1 = Expand, 2 =
+/// Shrink. `target_window` is an
 /// acacia window id. `target_camera` is an entity handle for
 /// ScreenSpaceCamera mode and is required when `render_mode` is
 /// ScreenSpaceCamera. `world_placement` is an entity handle for WorldSpace mode
@@ -63,6 +64,7 @@ pub(crate) fn scale_mode_to_u8(mode: acacia_ui::CanvasScaleMode) -> u8 {
     match mode {
         acacia_ui::CanvasScaleMode::ConstantPixelSize => 0,
         acacia_ui::CanvasScaleMode::ScaleWithScreenSize => 1,
+        acacia_ui::CanvasScaleMode::ConstantPhysicalSize => 2,
     }
 }
 
@@ -70,6 +72,7 @@ pub(crate) fn u8_to_scale_mode(v: u8) -> Option<acacia_ui::CanvasScaleMode> {
     match v {
         0 => Some(acacia_ui::CanvasScaleMode::ConstantPixelSize),
         1 => Some(acacia_ui::CanvasScaleMode::ScaleWithScreenSize),
+        2 => Some(acacia_ui::CanvasScaleMode::ConstantPhysicalSize),
         _ => None,
     }
 }

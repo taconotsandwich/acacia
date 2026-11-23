@@ -116,7 +116,8 @@ pub use layout::ui_layout_system;
 use layout::{
     authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
     screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
-    window_logical_sizes_into, window_safe_areas_into, window_scale_factors_into,
+    window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into,
+    window_scale_factors_into,
 };
 #[cfg(test)]
 use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};

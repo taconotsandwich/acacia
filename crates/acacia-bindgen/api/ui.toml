@@ -12,7 +12,7 @@ kind = "enum"
 repr = "u8"
 generate_ffi = true
 public = true
-variants = ["ConstantPixelSize", "ScaleWithScreenSize"]
+variants = ["ConstantPixelSize", "ScaleWithScreenSize", "ConstantPhysicalSize"]
 
 [[types]]
 name = "FfiCanvasScreenMatchMode"

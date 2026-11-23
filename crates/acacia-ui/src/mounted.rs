@@ -235,6 +235,9 @@ pub struct MountedUiInstance {
     pub(crate) last_style_time_secs: f64,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
+    /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas is
+    /// drawn on, which `ConstantPhysicalSize` divides its viewport by.
+    pub physical_size_scale: f32,
     pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode.
@@ -392,6 +395,7 @@ impl MountedUiInstance {
             last_style_time_secs: 0.0,
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
+            physical_size_scale: 1.0,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,

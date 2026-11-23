@@ -153,7 +153,11 @@ fn builtin_manifest_carries_uicanvas_enum_fields() {
     );
     assert_eq!(
         enum_variants("ScaleMode"),
-        vec!["ConstantPixelSize", "ScaleWithScreenSize"]
+        vec![
+            "ConstantPixelSize",
+            "ScaleWithScreenSize",
+            "ConstantPhysicalSize"
+        ]
     );
     assert_eq!(
         enum_variants("ScreenMatchMode"),

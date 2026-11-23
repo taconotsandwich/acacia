@@ -2400,6 +2400,7 @@ pub struct FfiFfiCanvasScaleMode(pub u8);
 impl FfiFfiCanvasScaleMode {
     pub const CONSTANT_PIXEL_SIZE: Self = Self(0);
     pub const SCALE_WITH_SCREEN_SIZE: Self = Self(1);
+    pub const CONSTANT_PHYSICAL_SIZE: Self = Self(2);
 }
 
 #[repr(C)]

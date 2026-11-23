@@ -188,6 +188,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         let scale_mode_str = match canvas.scale_mode {
             CanvasScaleMode::ConstantPixelSize => "ConstantPixelSize",
             CanvasScaleMode::ScaleWithScreenSize => "ScaleWithScreenSize",
+            CanvasScaleMode::ConstantPhysicalSize => "ConstantPhysicalSize",
         };
         table.insert(
             "ScaleMode".into(),
@@ -292,6 +293,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         let scale_mode = match scale_mode_str {
             "ConstantPixelSize" => CanvasScaleMode::ConstantPixelSize,
             "ScaleWithScreenSize" => CanvasScaleMode::ScaleWithScreenSize,
+            "ConstantPhysicalSize" => CanvasScaleMode::ConstantPhysicalSize,
             _ => {
                 return Err(ui_canvas_deserialize_error(format!(
                     "invalid ScaleMode '{scale_mode_str}'"
@@ -479,6 +481,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             desc::enum_field_type!(vec![
                 "ConstantPixelSize".to_string(),
                 "ScaleWithScreenSize".to_string(),
+                "ConstantPhysicalSize".to_string(),
             ]),
         ),
         desc::field_descriptor!("TargetWindow", "Target Window", desc::FieldType::U64),
