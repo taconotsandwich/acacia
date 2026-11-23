@@ -121,6 +121,11 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.material-texture-lifetime"],
     ),
     (
+        "crates/acacia-material/src/tests/draw/material_bind_groups/graph/color_space.rs",
+        &["gpu.material-texture-lifetime"],
+    ),
+    ("crates/acacia-material/src/tests/surface_programs/mod.rs", &["gpu.material-texture-lifetime"]),
+    (
         "crates/acacia-material/src/tests/shader_graph/pipeline/mod.rs",
         &["gpu.material-texture-lifetime"],
     ),
@@ -340,6 +345,27 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     (
         "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/shader_graph.rs",
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/normals.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/sampling.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/shader_graph/screen_position.rs",
+        ),
         &["gpu.render-integration"],
     ),
     (
