@@ -1,5 +1,5 @@
-use acacia_audio_dsp::time_pitch::TimePitchProcessor;
 use acacia_audio_dsp::testing::TIME_PITCH_WINDOW as WINDOW;
+use acacia_audio_dsp::time_pitch::TimePitchProcessor;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 
 #[test]
