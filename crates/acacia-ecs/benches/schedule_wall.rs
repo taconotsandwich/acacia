@@ -1,0 +1,48 @@
+use std::time::{Duration, Instant};
+
+use acacia_benchmark_support::{criterion_case, record_measurement};
+use acacia_ecs::{PhaseExecutor, World};
+use criterion::{Criterion, criterion_group, criterion_main};
+
+mod scale_nodes;
+
+use scale_nodes::ScaleNode;
+
+/// Frames timed per Criterion iteration; each one is an observation.
+const FRAMES: usize = 20;
+
+/// A (1 ms) then B (10 ms) on one key, beside an independent D (10 ms).
+/// Released when A finishes, B ends near 11 ms; if A's completion waits for
+/// D, B starts after D and the frame takes about 20 ms. Instruction counts
+/// cannot see that wait, so this case is timed.
+fn dependent_workers() -> (PhaseExecutor, World) {
+    let mut executor = PhaseExecutor::new();
+    executor.add_system(ScaleNode::new(&[], &[0], Duration::from_millis(1)));
+    executor.add_system(ScaleNode::new(&[], &[0], Duration::from_millis(10)));
+    executor.add_system(ScaleNode::new(&[], &[1], Duration::from_millis(10)));
+    let mut world = World::new();
+    executor.initialize(&mut world);
+    (executor, world)
+}
+
+fn benchmark_suite(c: &mut Criterion) {
+    let mut group = c.benchmark_group("phase_executor_wall_clock");
+    criterion_case!(group, "ecs.phase-executor.dependent-workers", |b| {
+        let (mut executor, mut world) = dependent_workers();
+        b.iter_custom(|iterations| {
+            let mut total = Duration::ZERO;
+            for _ in 0..iterations * FRAMES as u64 {
+                let start = Instant::now();
+                executor.run(&mut world);
+                let elapsed = start.elapsed();
+                record_measurement("nanoseconds", elapsed.as_nanos() as f64);
+                total += elapsed;
+            }
+            total
+        });
+    });
+    group.finish();
+}
+
+criterion_group!(benches, benchmark_suite);
+criterion_main!(benches);

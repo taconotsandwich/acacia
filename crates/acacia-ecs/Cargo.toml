@@ -69,6 +69,11 @@ required-features = ["parallel"]
 harness = false
 
 [[bench]]
+name = "schedule_wall"
+required-features = ["parallel"]
+harness = false
+
+[[bench]]
 name = "transform_scale"
 harness = false
 required-features = ["dimension-2d", "dimension-3d"]
