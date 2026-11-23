@@ -456,6 +456,33 @@ impl ArchetypeTable {
             .map(TypedColumn::as_mut_slice)
     }
 
+    /// Overwrite `component` on `rows`, marking each one changed at `cursor`.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn write_rows<T: Copy + 'static>(
+        &mut self,
+        component: ComponentTypeId,
+        rows: &[(usize, T)],
+        cursor: ChangeCursor,
+    ) {
+        let trackers = self
+            .changes
+            .get(&component)
+            .expect("component change tracker must exist");
+        let column = self
+            .columns
+            .get_mut(&component)
+            .expect("rows are written only in tables that store the component")
+            .get_mut()
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .expect("typed component id resolved to a non-typed column")
+            .as_mut_slice();
+        for &(row, value) in rows {
+            column[row] = value;
+            trackers.mark_changed(row, cursor);
+        }
+    }
+
     #[inline]
     pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<BorrowMut<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow_mut();

@@ -186,27 +186,40 @@ fn propagate_table<S: TransformSpace>(
     let globals = table.typed_slice_by_id::<S::Global>(ids.global);
     let parent_column = table.typed_slice_by_id::<Parent>(ids.parent);
     let has_children = table.has_component(ids.children);
+    // A row's placement depends only on its parent, and consecutive rows
+    // usually share one, as bodies under a scene root do.
+    let mut last: Option<(Entity, Placement<S::Global>)> = None;
     for &row in rows.iter() {
         let placement = match &parent_column {
             None => Placement::Root,
             Some(column) => {
                 let parent = column[row].0;
-                // A changed parent in this table, as in a moved chain or
-                // skeleton, is not final; its rows' changes are at hand.
-                let parent_moved =
-                    world
-                        .entity_location(parent)
-                        .is_some_and(|(parent_table, parent_row)| {
-                            parent_table == archetype
-                                && (row_changed(local_changes, parent_row, read)
-                                    || parent_changes.is_some_and(|trackers| {
-                                        row_changed(trackers, parent_row, read)
-                                    }))
-                        });
-                if parent_moved {
-                    Placement::Deferred
-                } else {
-                    parent_placement::<S>(world, ids, read, parent, parents, chain)
+                match last {
+                    Some((seen, placement)) if seen == parent => placement,
+                    _ => {
+                        // A changed parent in this table, as in a moved
+                        // chain or skeleton, is not final; its rows'
+                        // changes are at hand.
+                        let parent_moved = world.entity_location(parent).is_some_and(
+                            |(parent_table, parent_row)| {
+                                parent_table == archetype
+                                    && (row_changed(local_changes, parent_row, read)
+                                        || parent_changes.is_some_and(|trackers| {
+                                            row_changed(trackers, parent_row, read)
+                                        }))
+                            },
+                        );
+                        if parent_moved {
+                            // In a moved chain every row has its own parent,
+                            // so this answer is not kept.
+                            Placement::Deferred
+                        } else {
+                            let placement =
+                                parent_placement::<S>(world, ids, read, parent, parents, chain);
+                            last = Some((parent, placement));
+                            placement
+                        }
+                    }
                 }
             }
         };
