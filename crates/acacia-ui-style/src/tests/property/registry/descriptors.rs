@@ -156,6 +156,9 @@ fn damage_classes_match_documented_css_behavior() {
         ("background-color", UiDamage::PAINT),
         // A placeholder is painted from the shape its field already has.
         ("placeholder-color", UiDamage::PAINT),
+        // A stroke is drawn along the glyphs the text already has.
+        ("text-stroke-width", UiDamage::PAINT),
+        ("text-stroke-color", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
@@ -336,6 +339,8 @@ fn inheritance_matches_documented_css_behavior() {
             "scrollbar-transition",
             "fill",
             "fill-rule",
+            "text-stroke-width",
+            "text-stroke-color",
         ]
     );
 }

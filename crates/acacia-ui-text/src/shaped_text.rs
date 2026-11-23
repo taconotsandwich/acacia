@@ -8,6 +8,9 @@ pub struct ShapedText {
     pub lines: Vec<ShapedLine>,
     pub width: f32,
     pub height: f32,
+    /// Logical `text-stroke-width` the glyphs' stroke quads were placed for;
+    /// zero when no stroke was asked of this text.
+    pub stroke_width: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -69,9 +72,39 @@ pub struct ShapedGlyph {
     pub height: f32,
     pub uv_min: [f32; 2],
     pub uv_max: [f32; 2],
+    /// Where the stroke drawn along this glyph's outline paints, from the same
+    /// raster origin as its fill. Empty until a stroke was placed for it.
+    pub stroke: GlyphQuad,
+}
+
+/// One painted bitmap of a glyph: its bearing from the glyph's raster origin
+/// and its size, both logical, and the atlas rectangle it samples.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct GlyphQuad {
+    pub offset: [f32; 2],
+    pub size: [f32; 2],
+    pub uv_min: [f32; 2],
+    pub uv_max: [f32; 2],
+}
+
+impl GlyphQuad {
+    /// Whether the quad covers any pixel at all.
+    pub fn is_empty(&self) -> bool {
+        self.size[0] <= 0.0 || self.size[1] <= 0.0
+    }
 }
 
 impl ShapedGlyph {
+    /// The glyph's filled bitmap, as a quad like its stroke.
+    pub fn fill(&self) -> GlyphQuad {
+        GlyphQuad {
+            offset: self.raster_offset,
+            size: [self.width, self.height],
+            uv_min: self.uv_min,
+            uv_max: self.uv_max,
+        }
+    }
+
     pub const fn is_rtl(&self) -> bool {
         self.bidi_level % 2 == 1
     }

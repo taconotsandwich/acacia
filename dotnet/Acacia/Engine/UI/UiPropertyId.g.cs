@@ -195,6 +195,9 @@ public enum UiPropertyId : uint
     Fill = 340,
     FillRule = 341,
 
+    TextStrokeWidth = 360,
+    TextStrokeColor = 361,
+
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,

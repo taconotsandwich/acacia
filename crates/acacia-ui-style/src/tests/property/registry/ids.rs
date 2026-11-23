@@ -170,6 +170,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (320, "mix-blend-mode", "multiply"),
     (340, "fill", "#00ff00"),
     (341, "fill-rule", "evenodd"),
+    (360, "text-stroke-width", "2px"),
+    (361, "text-stroke-color", "red"),
 ];
 
 #[test]
@@ -300,6 +302,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("animation", "fade 1s ease-in 2s 3 reverse both paused"),
         ("text-decoration", "underline wavy 2px red"),
         ("outline", "2px dashed red"),
+        ("text-stroke", "2px red"),
     ];
     let names: Vec<&str> = shorthand_css_names().collect();
     let sampled: Vec<&str> = sample.iter().map(|(name, _)| *name).collect();

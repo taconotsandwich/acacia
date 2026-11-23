@@ -37,6 +37,6 @@ pub use font_system::{FontStyle, FontSystem};
 pub use line_break::{BreakPolicy, LineBreaks};
 pub use preparation::{InlineFragment, InlinePreparation, prepare_inline_fragments};
 pub use prepared_text::{PreparedRun, PreparedText};
-pub use shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
+pub use shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
 pub use shaper::{ShapingSpan, TextAttributes, TextShaper};
 pub use shelf_packer::ShelfPacker;

@@ -439,6 +439,7 @@ impl Formatter<'_> {
                         lines,
                         width,
                         height,
+                        stroke_width: 0.0,
                     },
                 )
             })

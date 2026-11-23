@@ -86,6 +86,10 @@ pub struct ComputedStyle {
     /// The colour a text field paints its placeholder in. Inherited, so one
     /// rule at the top of a screen styles the hint of every field under it.
     pub placeholder_color: PlaceholderColor,
+    /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
+    /// what colour. Both inherit, the way `color` does.
+    pub text_stroke_width: f32,
+    pub text_stroke_color: ColorOrCurrent,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -353,6 +357,8 @@ impl Default for ComputedStyle {
             direction: Direction::Auto,
             text_transform: TextTransform::None,
             placeholder_color: PlaceholderColor::Auto,
+            text_stroke_width: 0.0,
+            text_stroke_color: ColorOrCurrent::CurrentColor,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,

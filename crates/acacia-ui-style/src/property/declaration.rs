@@ -276,4 +276,10 @@ pub enum CssProperty {
     /// `mix-blend-mode`: how the box's drawn subtree is laid onto what lies
     /// beneath it.
     MixBlendMode(BlendMode),
+
+    /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
+    /// outline, in pixels. Zero draws none.
+    TextStrokeWidth(f32),
+    /// `text-stroke-color`: what colour that stroke is drawn in.
+    TextStrokeColor(ColorOrCurrent),
 }

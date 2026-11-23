@@ -310,3 +310,5 @@ schema_version 1
 340 fill d40200000000000000000000000000000000 transparent
 341 fill-rule d50200 nonzero
 341 fill-rule d50201 evenodd
+360 text-stroke-width e80200000000 0px
+361 text-stroke-color e90200 currentcolor

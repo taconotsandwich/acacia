@@ -1,3 +1,4 @@
+use super::glyphs::{LineOrigin, push_line_glyphs};
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -254,36 +255,12 @@ pub(super) fn append_shaped_text(
             .extend((rect_start..geo.rects.len()).map(|index| (index, baseline)));
         geo.over_text_rect_baselines
             .extend((over_start..geo.over_text_rects.len()).map(|index| (index, baseline)));
-        for glyph in &line.glyphs {
-            // A glyph is drawn in the selection's colour only while the whole
-            // cluster it came from is selected: a cluster the selection ends
-            // inside is one glyph and cannot be two colours.
-            let color = match selected {
-                Some(run)
-                    if glyph.source_start >= run.range.start
-                        && glyph.source_end <= run.range.end =>
-                {
-                    run.color
-                }
-                _ => color,
-            };
-            if glyph.width > 0.0 && glyph.height > 0.0 {
-                geo.text_baselines.insert(geo.text.len(), baseline);
-                // The pen position is logical and the atlas bearing has already
-                // been converted back to logical pixels, so the quad stays the
-                // same size whatever scale it was rasterized at.
-                geo.text.push(UiTextInstance {
-                    position: [
-                        layout.x + text_offset_x + glyph.x + glyph.raster_offset[0],
-                        layout.y + glyph.y + glyph.raster_offset[1],
-                    ],
-                    size: [glyph.width, glyph.height],
-                    uv_min: glyph.uv_min,
-                    uv_max: glyph.uv_max,
-                    color: linear_rgba(color, opacity),
-                });
-            }
-        }
+        let origin = LineOrigin {
+            x: layout.x + text_offset_x,
+            y: layout.y,
+            baseline,
+        };
+        push_line_glyphs(geo, style, line, origin, opacity, color, selected);
     }
 }
 

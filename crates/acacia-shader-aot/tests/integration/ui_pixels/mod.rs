@@ -31,6 +31,7 @@ mod shadows;
 mod small_images;
 mod streaming;
 mod target_formats;
+mod text_paint;
 mod texture_sources;
 mod world_entries;
 mod world_text;

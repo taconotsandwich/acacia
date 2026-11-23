@@ -2,7 +2,7 @@ use acacia_ecs::Resource;
 use cosmic_text::{CacheKey, CacheKeyFlags, SwashContent, SwashImage};
 use hashbrown::HashMap;
 use swash::scale::{Render, ScaleContext, Source, StrikeWith};
-use swash::zeno::{Angle, Format, Mask, Origin, Transform, Vector};
+use swash::zeno::{Angle, Format, Mask, Origin, Stroke, Transform, Vector};
 
 mod embolden;
 
@@ -26,6 +26,11 @@ const PADDING: u32 = 1;
 /// variable face is instanced to the weight, and a synthesized slant skews the
 /// outline -- so without them upright and slanted text set in one face would
 /// share a single entry and paint identically.
+///
+/// A stroked glyph is a different bitmap again -- the band a pen of the stroke
+/// width draws along the outline -- so the stroke width is in the key too, and
+/// a glyph painted with `text-stroke` holds two entries: its fill and its
+/// stroke.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GlyphKey {
     pub font_id: cosmic_text::fontdb::ID,
@@ -34,6 +39,8 @@ pub struct GlyphKey {
     pub raster_size_tenths: u16,
     pub font_weight: cosmic_text::fontdb::Weight,
     pub flags: cosmic_text::CacheKeyFlags,
+    /// Physical stroke width in tenths of a pixel; zero is the filled glyph.
+    pub stroke_tenths: u16,
 }
 
 impl GlyphKey {
@@ -54,12 +61,27 @@ impl GlyphKey {
             raster_size_tenths: (font_size * target_scale * 10.0) as u16,
             font_weight,
             flags,
+            stroke_tenths: 0,
+        }
+    }
+
+    /// The same glyph stroked along its outline by a pen `width_physical`
+    /// physical pixels wide, rather than filled.
+    pub fn stroked(self, width_physical: f32) -> Self {
+        Self {
+            stroke_tenths: (width_physical * 10.0).round() as u16,
+            ..self
         }
     }
 
     /// Physical size the bitmap under this key is rasterized at.
     pub fn raster_size(&self) -> f32 {
         self.raster_size_tenths as f32 / 10.0
+    }
+
+    /// Physical width of the pen the outline is stroked with; zero fills it.
+    pub fn stroke_width(&self) -> f32 {
+        self.stroke_tenths as f32 / 10.0
     }
 }
 
@@ -157,10 +179,16 @@ fn synthetic_missing_glyph(cache_key: cosmic_text::CacheKey) -> RasterizedGlyph 
 /// face, slanted when the face has no slant of its own -- and emboldens it when
 /// bold was asked of a face that is neither bold nor able to be instanced to
 /// it. Shaping adds the same strength once to each nonzero advance.
+///
+/// A nonzero `stroke` draws the band a pen that many physical pixels wide
+/// traces along the outline instead of filling it. A colour glyph has no
+/// outline to stroke apart from the one its plain form has, so a stroke always
+/// takes the outline path.
 fn render_glyph(
     font_system: &mut cosmic_text::FontSystem,
     context: &mut ScaleContext,
     cache_key: CacheKey,
+    stroke: f32,
 ) -> Option<SwashImage> {
     let face_weight = font_system.db().face(cache_key.font_id)?.weight;
     let font = font_system.get_font(cache_key.font_id, cache_key.font_weight)?;
@@ -191,14 +219,15 @@ fn render_glyph(
         .flags
         .contains(CacheKeyFlags::FAKE_ITALIC)
         .then(|| Transform::skew(Angle::from_degrees(14.0), Angle::from_degrees(0.0)));
-    if let Some(image) = Render::new(&[
-        Source::ColorOutline(0),
-        Source::ColorBitmap(StrikeWith::BestFit),
-    ])
-    .format(Format::Alpha)
-    .offset(offset)
-    .transform(slant)
-    .render(&mut scaler, cache_key.glyph_id)
+    if stroke == 0.0
+        && let Some(image) = Render::new(&[
+            Source::ColorOutline(0),
+            Source::ColorBitmap(StrikeWith::BestFit),
+        ])
+        .format(Format::Alpha)
+        .offset(offset)
+        .transform(slant)
+        .render(&mut scaler, cache_key.glyph_id)
     {
         return Some(image);
     }
@@ -208,7 +237,11 @@ fn render_glyph(
         outline.transform(&slant);
     }
     let mut data = Vec::new();
-    let placement = Mask::new(outline.path())
+    let mut mask = Mask::new(outline.path());
+    if stroke > 0.0 {
+        mask.style(Stroke::new(stroke));
+    }
+    let placement = mask
         .format(Format::Alpha)
         .origin(Origin::BottomLeft)
         .offset(offset)
@@ -344,9 +377,14 @@ impl GlyphAtlas {
         key: GlyphKey,
         cache_key: cosmic_text::CacheKey,
     ) -> RasterizedGlyph {
-        if let Some(image) =
-            render_glyph(font_system.inner_mut(), &mut self.scale_context, cache_key)
-                .and_then(|image| normalize_image(image, None))
+        let stroke = key.stroke_width();
+        if let Some(image) = render_glyph(
+            font_system.inner_mut(),
+            &mut self.scale_context,
+            cache_key,
+            stroke,
+        )
+        .and_then(|image| normalize_image(image, None))
         {
             return image;
         }
@@ -358,10 +396,14 @@ impl GlyphAtlas {
         if cache_key.glyph_id != 0 {
             let mut notdef_key = cache_key;
             notdef_key.glyph_id = 0;
-            if let Some(image) =
-                render_glyph(font_system.inner_mut(), &mut self.scale_context, notdef_key)
-                    .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
-                    .filter(|image| image.width > 0 && image.height > 0)
+            if let Some(image) = render_glyph(
+                font_system.inner_mut(),
+                &mut self.scale_context,
+                notdef_key,
+                stroke,
+            )
+            .and_then(|image| normalize_image(image, Some(GlyphFallback::FontNotdef)))
+            .filter(|image| image.width > 0 && image.height > 0)
             {
                 tracing::warn!(
                     %failure,

@@ -1,7 +1,7 @@
 use cosmic_text::{Attrs, Buffer, Shaping, Wrap};
 
 use crate::font_system::FontSystem;
-use crate::shaped_text::{ShapedGlyph, ShapedLine};
+use crate::shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine};
 
 /// U+2026 HORIZONTAL ELLIPSIS, the character a cut line ends with.
 const ELLIPSIS: &str = "\u{2026}";
@@ -239,5 +239,6 @@ fn shape_ellipsis(
         height: 0.0,
         uv_min: [0.0, 0.0],
         uv_max: [0.0, 0.0],
+        stroke: GlyphQuad::default(),
     })
 }

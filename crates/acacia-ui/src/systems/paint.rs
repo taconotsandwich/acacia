@@ -44,6 +44,7 @@ mod decoration;
 mod draw;
 mod generated_text;
 mod geometry;
+mod glyphs;
 pub(crate) mod image_values;
 mod mount;
 mod nine_slice;

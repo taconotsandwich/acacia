@@ -8,7 +8,7 @@ use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::{FontStyle, FontSystem};
 use crate::line_break::{BreakPolicy, LineBreaks, is_word_joiner, suppress_word_opportunities};
 use crate::prepared_text::PreparedText;
-use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
+use crate::shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
 use crate::source_spans::SourceSpans;
 
 #[derive(Clone, Copy, Debug)]
@@ -441,6 +441,7 @@ fn empty_shape() -> ShapedText {
         lines: Vec::new(),
         width: 0.0,
         height: 0.0,
+        stroke_width: 0.0,
     }
 }
 
@@ -508,6 +509,7 @@ fn collect_shape(
                     height: 0.0,
                     uv_min: [0.0, 0.0],
                     uv_max: [0.0, 0.0],
+                    stroke: GlyphQuad::default(),
                 };
                 glyphs.push(shaped);
             }
@@ -541,6 +543,7 @@ fn collect_shape(
         lines,
         width: total_width,
         height: total_height,
+        stroke_width: 0.0,
     }
 }
 

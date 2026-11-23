@@ -124,6 +124,8 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("text-transform", "uppercase"),
     ("font-style", "italic"),
     ("placeholder-color", "#9a9a9a"),
+    ("text-stroke-width", "2px"),
+    ("text-stroke-color", "red"),
     ("opacity", "0.5"),
     ("box-shadow", "0 2px 4px red"),
     ("transition-property", "opacity, margin"),
@@ -181,6 +183,7 @@ pub(super) const SHORTHANDS: &[(&str, &str)] = &[
     ("animation", "fade 1s ease-in 2s 3 reverse both paused"),
     ("text-decoration", "underline wavy 2px red"),
     ("outline", "2px dashed red"),
+    ("text-stroke", "2px red"),
 ];
 
 pub(super) const KEYWORDS: &[&str] = &[

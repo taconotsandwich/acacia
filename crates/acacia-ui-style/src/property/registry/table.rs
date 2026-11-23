@@ -21,6 +21,7 @@ use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
 use crate::parser::scrollbar::*;
 use crate::parser::shorthand::*;
+use crate::parser::text_paint::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;
 use crate::property::*;
@@ -73,6 +74,8 @@ mod scrollbar;
 mod layer_effects;
 #[macro_use]
 mod drawing;
+#[macro_use]
+mod text_paint;
 
 properties! {
     [
@@ -100,5 +103,6 @@ properties! {
         rows_scrollbar,
         rows_layer_effects,
         rows_drawing,
+        rows_text_paint,
     ]
 }
