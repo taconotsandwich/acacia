@@ -158,6 +158,7 @@ fn no_scratch() {
     );
 }
 
+#[cfg(feature = "acacia-water")]
 #[test]
 fn water_fft_abi_allocates_every_threadgroup_argument() {
     let variants = super::super::metadata::prepare_variants(&crate::player_shader_registries(&[

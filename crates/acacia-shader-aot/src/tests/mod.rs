@@ -1,62 +1,10 @@
 use super::*;
 
+mod corpus;
+#[cfg(feature = "acacia-rendering3d")]
 mod light_layout;
+#[cfg(feature = "acacia-rendering3d")]
 mod pbr_shading;
-
-/// The keystone test: the real engine registries compose and fully
-/// naga-validate, and the report's bookkeeping is consistent.
-#[test]
-fn engine_corpus_validates() {
-    let report = validate_engine_corpus().unwrap_or_else(|e| panic!("{e}"));
-
-    assert_eq!(report.crates.len(), ENGINE_SHADER_REGISTRIES.len());
-    for (crate_report, (crate_name, sets)) in report.crates.iter().zip(ENGINE_SHADER_REGISTRIES) {
-        assert_eq!(crate_report.crate_name, *crate_name);
-        assert_eq!(crate_report.set_count, sets.len());
-        let expected_variants: usize = sets.iter().map(|s| s.define_sets.len()).sum();
-        assert_eq!(
-            crate_report.variant_count, expected_variants,
-            "{crate_name}: one composed variant per registered define set"
-        );
-        assert_eq!(crate_report.variants.len(), crate_report.variant_count);
-        assert!(
-            crate_report.set_count > 0,
-            "{crate_name}: a registered crate must declare at least one set"
-        );
-    }
-
-    assert_eq!(
-        report.total_sets,
-        report.crates.iter().map(|c| c.set_count).sum::<usize>()
-    );
-    assert_eq!(
-        report.total_variants,
-        report.crates.iter().map(|c| c.variant_count).sum::<usize>()
-    );
-}
-
-/// Variant identity within one set is unique: no two composed variants of
-/// the same set share a content key (defines are part of the key).
-#[test]
-fn content_keys_unique_within_each_set() {
-    let report = validate_engine_corpus().unwrap_or_else(|e| panic!("{e}"));
-    for crate_report in &report.crates {
-        let mut keys: Vec<(&str, u64)> = crate_report
-            .variants
-            .iter()
-            .map(|v| (v.set_name.as_str(), v.content_key))
-            .collect();
-        let before = keys.len();
-        keys.sort_unstable();
-        keys.dedup();
-        assert_eq!(
-            keys.len(),
-            before,
-            "{}: duplicate (set, content_key) pair",
-            crate_report.crate_name
-        );
-    }
-}
 
 const GOOD_WGSL: &str = "fn ok() -> f32 { return 1.0; }\n";
 const BROKEN_WGSL: &str = "fn bad( -> f32 {\n";

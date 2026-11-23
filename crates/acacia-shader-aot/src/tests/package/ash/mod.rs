@@ -47,18 +47,6 @@ const OVERRIDE_SETS: &[ShaderVariantSet] = &[ShaderVariantSet {
 }];
 
 #[test]
-fn ash_reflection_covers_the_engine_shader_corpus() {
-    let report = crate::validate_engine_corpus().unwrap();
-    let library = crate::build_engine_shader_library(&[ShaderBackend::Ash]).unwrap();
-    assert_eq!(library.len(), report.total_variants);
-    for (_, package) in library.iter() {
-        let artifact = package.artifact(BackendId::VULKAN).unwrap();
-        let abi = acacia_rhi_ash::decode_ash_backend_abi(&artifact.artifact.backend_abi).unwrap();
-        assert_eq!(abi.reflection.entries.len(), package.entries().len());
-    }
-}
-
-#[test]
 fn ash_library_contains_spirv_and_decodable_metadata() {
     let library = build_shader_library(&[("fixture", SETS)], &[ShaderBackend::Ash]).unwrap();
     let package = library.iter().next().unwrap().1;

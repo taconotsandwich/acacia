@@ -69,6 +69,7 @@ fn importer_process_errors_preserve_the_build_deadline_and_cleanup_result() {
         assert_eq!(converted, process);
     }
 }
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn shader_process_failure_preserves_the_cleanup_outcome() {
     let expected = acacia_process_supervisor::ProcessRunError::cleanup_failure(

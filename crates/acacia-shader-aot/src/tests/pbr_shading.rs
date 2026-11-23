@@ -5,6 +5,7 @@ use acacia_material::shader_registry::{PBR_DEFERRED_LIGHTING, PBR_GBUFFER};
 
 use super::*;
 
+#[cfg(feature = "acacia-terrain3d")]
 mod terrain;
 
 const SHADING_DIR: &str = "shaders/pbr/shading/";

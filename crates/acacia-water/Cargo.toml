@@ -70,7 +70,7 @@ glam.workspace = true
 serde = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, features = ["acacia-water"] }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 pollster.workspace = true

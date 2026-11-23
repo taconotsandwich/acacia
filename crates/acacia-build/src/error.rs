@@ -138,6 +138,7 @@ impl From<acacia_import::ImportFailure> for BuildError {
     }
 }
 
+#[cfg(feature = "acacia-rendering")]
 impl From<acacia_shader_aot::ShaderLibraryBuildError> for BuildError {
     fn from(error: acacia_shader_aot::ShaderLibraryBuildError) -> Self {
         match error {

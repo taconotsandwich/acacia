@@ -17,6 +17,7 @@ use super::BuildContext;
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids};
 use super::particle_validation::ParticleEffects;
 use crate::error::BuildError as CliError;
+#[cfg(feature = "acacia-rendering")]
 use crate::platform::GraphicsBackend;
 use acacia_core::AssetId;
 
@@ -87,19 +88,29 @@ pub(super) struct ShaderBuildOutput {
 
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
     let inputs = collect_project_shader_inputs(ctx)?;
-    if ctx.is_server() || !ctx.engine_packages.contains("acacia-rendering") {
-        let mut build_only = inputs.source_ids.into_values().collect::<HashSet<_>>();
-        build_only.extend(inputs.materials.ids());
-        return Ok(ShaderBuildOutput {
-            library_path: None,
-            project_assets: ProjectShaders {
-                runtime: HashMap::new(),
-                build_only,
-            },
-            particle_effects: inputs.particle_effects,
-        });
+    // acacia-build links the shader compiler only with the acacia-rendering
+    // package; a project that enables it fails on a build without it.
+    #[cfg(feature = "acacia-rendering")]
+    if !ctx.is_server() && ctx.engine_packages.contains("acacia-rendering") {
+        return bake_shader_library(ctx, inputs);
     }
+    let mut build_only = inputs.source_ids.into_values().collect::<HashSet<_>>();
+    build_only.extend(inputs.materials.ids());
+    Ok(ShaderBuildOutput {
+        library_path: None,
+        project_assets: ProjectShaders {
+            runtime: HashMap::new(),
+            build_only,
+        },
+        particle_effects: inputs.particle_effects,
+    })
+}
 
+#[cfg(feature = "acacia-rendering")]
+fn bake_shader_library(
+    ctx: &BuildContext,
+    inputs: ProjectShaderInputs,
+) -> Result<ShaderBuildOutput, CliError> {
     // A tool links wgpu next to the native backend and picks one when it
     // starts, so its library carries an artifact for each.
     let backends = ctx
@@ -267,7 +278,7 @@ impl ProjectMaterials {
         self.undecoded.iter().map(|(id, _)| *id).collect()
     }
 
-    #[cfg(not(feature = "acacia-rendering3d"))]
+    #[cfg(all(feature = "acacia-rendering", not(feature = "acacia-rendering3d")))]
     fn compile(
         &self,
         _sources: &[acacia_shader_aot::ProjectShaderSource],
@@ -337,6 +348,7 @@ impl ProjectMaterials {
 }
 
 struct ProjectShaderInputs {
+    #[cfg(feature = "acacia-rendering")]
     sources: Vec<acacia_shader_aot::ProjectShaderSource>,
     source_ids: BTreeMap<String, AssetId>,
     particle_effects: ParticleEffects,
@@ -348,6 +360,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
     let registry = output_index.registry();
     let excluded = editor_only_asset_ids(registry, &output_index)?;
+    #[cfg(feature = "acacia-rendering")]
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut particle_effects = ParticleEffects::default();
@@ -369,19 +382,19 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
         };
         let key = entry.key();
         if type_name == SHADER_TYPE_NAME {
-            let source = String::from_utf8(imported).map_err(|error| {
-                CliError::Other(format!(
-                    "shader asset '{}' ({}) is not valid UTF-8: {error}",
-                    key,
-                    entry.id()
-                ))
-            })?;
             let library_key = format!("project://{}", entry.id());
             source_ids.insert(library_key.clone(), entry.id());
+            #[cfg(feature = "acacia-rendering")]
             sources.push(acacia_shader_aot::ProjectShaderSource {
                 library_key,
                 virtual_path: virtual_path(key.as_str()),
-                source,
+                source: String::from_utf8(imported).map_err(|error| {
+                    CliError::Other(format!(
+                        "shader asset '{}' ({}) is not valid UTF-8: {error}",
+                        key,
+                        entry.id()
+                    ))
+                })?,
             });
         } else if is_particle_effect_type_name(type_name) {
             particle_effects.decode(entry.id(), virtual_path(key.as_str()), &imported)?;
@@ -394,9 +407,11 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
             )?;
         }
     }
+    #[cfg(feature = "acacia-rendering")]
     sources.sort_by(|left, right| left.library_key.cmp(&right.library_key));
     materials.sort();
     Ok(ProjectShaderInputs {
+        #[cfg(feature = "acacia-rendering")]
         sources,
         source_ids,
         particle_effects,

@@ -97,6 +97,9 @@ pub struct EnginePackageSpec {
     /// What a package's feature turns on in acacia-cli besides forwarding the
     /// package to its host commands: the package's test-side crates.
     pub cli_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-shader-aot: the crates
+    /// whose shader registries the package bakes.
+    pub shader_aot_feature_entries: &'static [&'static str],
     pub editor_app_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
 }
@@ -176,6 +179,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     cli_feature_entries: Vec<String>,
     #[serde(default)]
+    shader_aot_feature_entries: Vec<String>,
+    #[serde(default)]
     editor_app_feature_entries: Vec<String>,
     #[serde(default)]
     facade_feature_entries: Vec<String>,
@@ -250,6 +255,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     import_cli_feature_entries: leak_string_slice(raw.import_cli_feature_entries),
                     test_runner_feature_entries: leak_string_slice(raw.test_runner_feature_entries),
                     cli_feature_entries: leak_string_slice(raw.cli_feature_entries),
+                    shader_aot_feature_entries: leak_string_slice(raw.shader_aot_feature_entries),
                     editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                 }
@@ -543,6 +549,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.cli_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.shader_aot_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");

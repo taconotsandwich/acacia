@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use crate::ENGINE_SHADER_REGISTRIES;
 
 fn set_names(registries: &[CrateRegistry]) -> BTreeSet<&'static str> {
     registries
@@ -30,6 +29,7 @@ fn render_only_selects_no_draw_shaders() {
     assert_eq!(variant_count(&registries), 7);
 }
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
     let registries =
@@ -41,6 +41,7 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
     assert_eq!(variant_count(&registries), 11);
 }
 
+#[cfg(all(feature = "acacia-tilemap", feature = "acacia-lighting2d"))]
 #[test]
 fn lit_tiles_need_2d_lighting() {
     let lit =
@@ -63,6 +64,7 @@ fn lit_tiles_need_2d_lighting() {
     ]));
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn tilemap_package_adds_only_its_shader_to_render2d() {
     let render2d = player_shader_registries(&["acacia-rendering", "acacia-rendering2d"]);
@@ -77,6 +79,7 @@ fn tilemap_package_adds_only_its_shader_to_render2d() {
     assert_eq!(variant_count(&tilemap), variant_count(&render2d) + 2);
 }
 
+#[cfg(feature = "acacia-terrain2d")]
 #[test]
 fn terrain2d_package_adds_only_its_four_painter_variants() {
     let render2d = player_shader_registries(&["acacia-rendering", "acacia-rendering2d"]);
@@ -90,6 +93,7 @@ fn terrain2d_package_adds_only_its_four_painter_variants() {
     assert_eq!(variant_count(&terrain2d), variant_count(&render2d) + 4);
 }
 
+#[cfg(feature = "acacia-post")]
 #[test]
 fn post_package_selects_the_shared_effects_without_the_3d_passes() {
     let registries =
@@ -110,6 +114,20 @@ fn post_package_selects_the_shared_effects_without_the_3d_passes() {
     );
 }
 
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    feature = "acacia-tilemap",
+    feature = "acacia-rendering3d",
+    feature = "acacia-post",
+    feature = "acacia-lighting2d",
+    feature = "acacia-terrain3d",
+    feature = "acacia-terrain2d",
+    feature = "acacia-ui",
+    feature = "acacia-particles2d",
+    feature = "acacia-particles3d",
+    feature = "acacia-environment3d",
+    feature = "acacia-water"
+))]
 #[test]
 fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
     let registries = player_shader_registries(&[
@@ -128,14 +146,18 @@ fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         "acacia-water",
     ]);
     let selected_count: usize = registries.iter().map(|(_, sets)| sets.len()).sum();
-    let corpus_count: usize = ENGINE_SHADER_REGISTRIES
+    let corpus_count: usize = crate::ENGINE_SHADER_REGISTRIES
         .iter()
         .map(|(_, sets)| sets.len())
         .sum();
-    assert_eq!(set_names(&registries), set_names(ENGINE_SHADER_REGISTRIES));
+    assert_eq!(
+        set_names(&registries),
+        set_names(crate::ENGINE_SHADER_REGISTRIES)
+    );
     assert_eq!(selected_count, corpus_count);
 }
 
+#[cfg(feature = "acacia-environment3d")]
 #[test]
 fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_shaders() {
     let registries = player_shader_registries(&["acacia-environment3d"]);
@@ -160,6 +182,7 @@ fn environment_selects_its_atmosphere_tables_sky_and_capture_without_other_draw_
     assert_eq!(variant_count(&registries), 13);
 }
 
+#[cfg(feature = "acacia-water")]
 #[test]
 fn water_selects_its_cascades_scene_copy_and_surface_without_other_draw_shaders() {
     let registries = player_shader_registries(&["acacia-water"]);

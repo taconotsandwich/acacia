@@ -22,7 +22,7 @@ pub enum CargoFeatureContext {
     /// acacia-import-cli: its package features forward to the importer.
     ImportCli,
     /// acacia-build: its package features turn on the package's build-side
-    /// crates and forward the package to the importer.
+    /// crates and forward the package to the importer and the shader baker.
     Build,
     /// acacia-run: its package features forward to the build it runs.
     Run,
@@ -32,6 +32,9 @@ pub enum CargoFeatureContext {
     /// acacia-cli: its package features forward to every host command it
     /// links, and turn on the package's test-side crates.
     Cli,
+    /// acacia-shader-aot: its package features turn on the crates whose
+    /// shader registries the package bakes.
+    ShaderAot,
     EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
@@ -87,7 +90,8 @@ pub(crate) fn features_of(
         | CargoFeatureContext::Build
         | CargoFeatureContext::Run
         | CargoFeatureContext::TestRunner
-        | CargoFeatureContext::Cli => spec.import_features,
+        | CargoFeatureContext::Cli
+        | CargoFeatureContext::ShaderAot => spec.import_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
         CargoFeatureContext::Facade => spec.facade_features,
     }
@@ -122,6 +126,7 @@ fn feature_entries_of(
         CargoFeatureContext::Build => spec.build_feature_entries,
         CargoFeatureContext::TestRunner => spec.test_runner_feature_entries,
         CargoFeatureContext::Cli => spec.cli_feature_entries,
+        CargoFeatureContext::ShaderAot => spec.shader_aot_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
     }
@@ -158,6 +163,7 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::Run
         | CargoFeatureContext::TestRunner
         | CargoFeatureContext::Cli
+        | CargoFeatureContext::ShaderAot
         | CargoFeatureContext::EditorApp => Some(
             default_members_of(context)
                 .iter()
@@ -191,6 +197,9 @@ fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
         CargoFeatureContext::PlayChild => &["play-backend"],
         CargoFeatureContext::TestRunner => &["build"],
         CargoFeatureContext::Cli => &["build", "run", "test", "lighting"],
+        // The crates the GPU scene tests, benches and examples drive beside
+        // the baked packages; the baking hosts leave them off.
+        CargoFeatureContext::ShaderAot => &["render-tests"],
         _ => &[],
     }
 }
@@ -240,7 +249,7 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             context: CargoFeatureContext::EditorRuntime,
             optional: true,
         }],
-        CargoFeatureContext::ImportCli | CargoFeatureContext::Build => &[Forward {
+        CargoFeatureContext::ImportCli => &[Forward {
             krate: "acacia-import",
             context: CargoFeatureContext::Import,
             optional: false,
@@ -282,6 +291,24 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
                 optional: true,
             },
         ],
+        CargoFeatureContext::Build => &[
+            Forward {
+                krate: "acacia-import",
+                context: CargoFeatureContext::Import,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-shader-aot",
+                context: CargoFeatureContext::ShaderAot,
+                optional: false,
+            },
+        ],
+        // Their build scripts bake the selected packages' shaders.
+        CargoFeatureContext::EditorHost | CargoFeatureContext::EditorRuntime => &[Forward {
+            krate: "acacia-shader-aot",
+            context: CargoFeatureContext::ShaderAot,
+            optional: true,
+        }],
         _ => &[],
     }
 }

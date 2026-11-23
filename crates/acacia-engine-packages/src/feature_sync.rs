@@ -124,6 +124,11 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-cli/Cargo.toml",
     },
     EnginePackageFeatureContext {
+        name: "shader-aot",
+        context: CargoFeatureContext::ShaderAot,
+        manifest: "crates/acacia-shader-aot/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
         name: "editor-app",
         context: CargoFeatureContext::EditorApp,
         manifest: "crates/acacia-editor-app/Cargo.toml",

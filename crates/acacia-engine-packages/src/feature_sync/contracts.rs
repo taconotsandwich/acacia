@@ -89,7 +89,11 @@ fn validate_generated_feature_entry(
         let (dep, weak) = dep
             .strip_suffix('?')
             .map_or((dep, false), |dep| (dep, true));
-        match manifest.dependencies.get(dep) {
+        match manifest
+            .dependencies
+            .get(dep)
+            .or_else(|| manifest.build_dependencies.get(dep))
+        {
             Some(info) => {
                 if weak && !info.optional {
                     mismatches.push(format!(
