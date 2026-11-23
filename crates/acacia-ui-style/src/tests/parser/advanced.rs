@@ -432,3 +432,68 @@ fn a_grid_line_that_names_no_line_is_refused() {
         assert!(!diagnostics.is_empty(), "`grid-row: {value}` must say why");
     }
 }
+
+fn picture(url: &str, hotspot: Option<[f32; 2]>, fallback: Cursor) -> Cursor {
+    Cursor::Image(CursorImage {
+        url: url.to_owned(),
+        hotspot,
+        fallback: Box::new(fallback),
+    })
+}
+
+/// A picture is named the way any image is, by a catalog key in `url()`,
+/// with an optional hotspot and the shape to fall back on.
+#[test]
+fn parses_a_cursor_picture_with_its_fallback() {
+    for (value, expected) in [
+        (
+            "url(cursor.png), pointer",
+            picture("cursor.png", None, Cursor::Pointer),
+        ),
+        (
+            "url(\"cursor.png\") 4 4, pointer",
+            picture("cursor.png", Some([4.0, 4.0]), Cursor::Pointer),
+        ),
+        (
+            "url('hand.png') 0 2.5, none",
+            picture("hand.png", Some([0.0, 2.5]), Cursor::CursorNone),
+        ),
+    ] {
+        assert_eq!(
+            single_property(&format!(".x {{ cursor: {value}; }}")),
+            CssProperty::Cursor(expected),
+            "`cursor: {value}`"
+        );
+    }
+}
+
+#[test]
+fn a_cursor_picture_the_window_could_not_try_is_refused() {
+    // One picture, one hotspot of two non-negative numbers, and a keyword
+    // after the comma: anything else is dropped with a diagnostic rather than
+    // read as some nearby cursor the author did not write.
+    for value in [
+        "url(cursor.png)",
+        "url(cursor.png) 4 4",
+        "url(cursor.png) 4 4 pointer",
+        "url(cursor.png) 4, pointer",
+        "url(cursor.png) -1 2, pointer",
+        "url(cursor.png) 4 4 4, pointer",
+        "url(cursor.png) 4px 4px, pointer",
+        "url(a.png), url(b.png), pointer",
+        "url(cursor.png), url(cursor.png)",
+        "url(cursor.png), sideways",
+        "url(cursor.png), pointer default",
+        "\"cursor.png\", pointer",
+        "pointer, url(cursor.png)",
+        "pointer default",
+    ] {
+        let css = format!(".x {{ cursor: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`cursor: {value}` must be refused"
+        );
+        assert!(!diagnostics.is_empty(), "`cursor: {value}` must say why");
+    }
+}

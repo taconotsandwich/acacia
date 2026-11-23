@@ -3591,6 +3591,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
+ "acacia-image",
  "acacia-input",
  "acacia-loader",
  "acacia-node",

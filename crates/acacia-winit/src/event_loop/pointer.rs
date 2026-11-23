@@ -33,7 +33,12 @@ fn initialize_pointer(window: &Window, descriptor: &WindowDescriptor) -> Result<
 }
 
 impl AcaciaApp {
-    fn apply_pointer_command(&mut self, id: AcaciaWindowId, command: &WindowCommand) {
+    fn apply_pointer_command(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        id: AcaciaWindowId,
+        command: &WindowCommand,
+    ) {
         let Some(window) = self.windows.get(&id) else {
             return;
         };
@@ -66,6 +71,16 @@ impl AcaciaApp {
                     .map(|state| state.cursor_icon == WindowCursorIcon::Hidden)
             })
             .unwrap_or(false);
+        let picture = match command {
+            WindowCommand::SetCursorImage { image, .. } => match crate::pointer::cursor_source(image) {
+                Ok(source) => Some(source),
+                Err(error) => {
+                    tracing::error!(window = id.0, ?operation, %error, "pointer command failed");
+                    return;
+                }
+            },
+            _ => None,
+        };
         let result = crate::pointer::apply(crate::pointer::capabilities(), operation, || {
             match command {
                 WindowCommand::SetCursorVisible { visible, .. } => {
@@ -81,6 +96,14 @@ impl AcaciaApp {
                         window.set_cursor(winit_cursor_icon(*icon));
                     }
                 }
+                WindowCommand::SetCursorImage { .. } => {
+                    if reveal {
+                        window.set_cursor_visible(true);
+                    }
+                    if let Some(source) = picture {
+                        window.set_cursor(event_loop.create_custom_cursor(source));
+                    }
+                }
                 _ => unreachable!("non-pointer command"),
             }
             Ok(())
@@ -92,7 +115,7 @@ impl AcaciaApp {
         self.update_window_state(id, |state| state.record_pointer_command(command));
     }
 
-    fn apply_cursor_state(&mut self) {
+    fn apply_cursor_state(&mut self, event_loop: &ActiveEventLoop) {
         if !self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             return;
         }
@@ -100,7 +123,7 @@ impl AcaciaApp {
             acacia_window::take_input_cursor_request(&mut self.app.world, PRIMARY_WINDOW_ID)
         {
             for command in &commands {
-                self.apply_pointer_command(PRIMARY_WINDOW_ID, command);
+                self.apply_pointer_command(event_loop, PRIMARY_WINDOW_ID, command);
             }
         }
         acacia_window::report_input_cursor(&mut self.app.world);

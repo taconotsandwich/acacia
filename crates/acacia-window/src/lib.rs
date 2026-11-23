@@ -31,8 +31,8 @@ pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClip
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
-    PointerCapabilities, PointerOperation, WindowCursorIcon, pointer_grab, report_input_cursor,
-    take_input_cursor_request,
+    PointerCapabilities, PointerOperation, WindowCursorIcon, WindowCursorImage, pointer_grab,
+    report_input_cursor, take_input_cursor_request,
 };
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
@@ -303,8 +303,13 @@ pub struct WindowState {
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     /// The shape the pointer takes over this window, last asked for by
-    /// [`WindowCommand::SetCursorIcon`].
+    /// [`WindowCommand::SetCursorIcon`]. An image resets it to `Default`, so
+    /// a pointer an image revealed is not revealed again by the next one.
     pub cursor_icon: WindowCursorIcon,
+    /// The picture the pointer takes over this window instead of
+    /// `cursor_icon`, last asked for by [`WindowCommand::SetCursorImage`] and
+    /// cleared by the next [`WindowCommand::SetCursorIcon`].
+    pub cursor_image: Option<WindowCursorImage>,
     pub text_input_enabled: bool,
     /// Where this window's platform candidate window currently stands, in
     /// physical pixels, or `None` while it has been told nothing. The backend
@@ -345,6 +350,7 @@ impl Default for WindowState {
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             cursor_icon: WindowCursorIcon::Default,
+            cursor_image: None,
             text_input_enabled: false,
             ime_candidate_area: None,
             safe_area: WindowSafeArea::NONE,
@@ -382,6 +388,7 @@ impl WindowState {
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: CursorLockMode::None,
             cursor_icon: WindowCursorIcon::Default,
+            cursor_image: None,
             text_input_enabled: false,
             ime_candidate_area: None,
             safe_area: WindowSafeArea::NONE,

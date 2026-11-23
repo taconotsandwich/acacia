@@ -258,3 +258,15 @@ fn outline_lengths_take_typed_pixels() {
         Err(UiValueRefusal::UnsupportedValue)
     );
 }
+
+/// Every shape reads back as the keyword it was written with. A picture reads
+/// as nothing: no typed kind can carry it, and its fallback alone would write
+/// a different cursor.
+#[test]
+fn cursor_shapes_read_back_and_a_picture_does_not() {
+    let row = descriptor_by_name("cursor").unwrap();
+    for keyword in row.keywords() {
+        assert!(reads_back("cursor", keyword), "`cursor: {keyword}`");
+    }
+    assert!(!reads_back("cursor", "url(\"cursor.png\") 4 4, pointer"));
+}

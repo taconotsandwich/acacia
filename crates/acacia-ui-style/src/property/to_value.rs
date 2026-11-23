@@ -169,6 +169,14 @@ impl ToStyleValue for ZIndex {
     }
 }
 
+/// A picture reads as nothing, since writing back the fallback alone would
+/// drop the picture.
+impl ToStyleValue for Cursor {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        self.keyword().map(keyword)
+    }
+}
+
 impl ToStyleValue for Overflow {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(keyword(match self {

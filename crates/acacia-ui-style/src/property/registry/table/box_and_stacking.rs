@@ -58,29 +58,16 @@ macro_rules! rows_box_and_stacking {
         // The pointer reads this live, so a change rebuilds nothing. `auto` is
         // the initial value because an element that says nothing about the
         // pointer states no preference; `default` is the deliberate arrow, and
-        // says so inside an ancestor that asked for another shape.
+        // says so inside an ancestor that asked for another shape. A picture
+        // names its keyword fallback too, so the published values are still
+        // the whole set of shapes a typed write can state.
         6, "cursor", Cursor -> cursor,
-            grammar keywords!(CssProperty::Cursor {
-                "auto" => Cursor::Auto,
-                "default" => Cursor::Default,
-                "pointer" => Cursor::Pointer,
-                "text" => Cursor::Text,
-                "crosshair" => Cursor::Crosshair,
-                "move" => Cursor::Move,
-                "grab" => Cursor::Grab,
-                "grabbing" => Cursor::Grabbing,
-                "not-allowed" => Cursor::NotAllowed,
-                "wait" => Cursor::Wait,
-                "progress" => Cursor::Progress,
-                "help" => Cursor::Help,
-                "ew-resize" => Cursor::EwResize,
-                "ns-resize" => Cursor::NsResize,
-                "nesw-resize" => Cursor::NeswResize,
-                "nwse-resize" => Cursor::NwseResize,
-                "col-resize" => Cursor::ColResize,
-                "row-resize" => Cursor::RowResize,
-                "none" => Cursor::CursorNone,
-            }),
+            grammar grammar!(parse_cursor => CssProperty::Cursor, values [
+                "auto", "default", "pointer", "text", "crosshair", "move", "grab",
+                "grabbing", "not-allowed", "wait", "progress", "help", "ew-resize",
+                "ns-resize", "nesw-resize", "nwse-resize", "col-resize", "row-resize",
+                "none",
+            ]),
             initial "auto",
             inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;

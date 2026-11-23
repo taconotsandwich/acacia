@@ -130,6 +130,44 @@ pub(crate) fn parse_image_url<'i>(input: &mut Parser<'i>) -> Result<String, ()> 
         .map_err(|_: ParseError<()>| ())
 }
 
+/// `[ <url> [ <x> <y> ]? , ]? <keyword>`: the shape the pointer takes, or a
+/// picture named by a catalog key and the shape to take while it cannot be
+/// drawn.
+///
+/// CSS allows a list of pictures; a window tries one, so a second is refused
+/// rather than silently never tried. The hotspot is two non-negative numbers
+/// of picture pixels, and the fallback is a keyword because it is what shows
+/// when no picture can.
+pub(crate) fn parse_cursor<'i>(input: &mut Parser<'i>) -> Result<Cursor, ()> {
+    let Ok(url) = input.try_parse(|i| i.expect_url().map(|url| url.as_ref().to_owned())) else {
+        return parse_cursor_keyword(input);
+    };
+    let hotspot = input
+        .try_parse(|i| {
+            let mut coordinate = || match i.expect_number() {
+                Ok(value) if value >= 0.0 && value.is_finite() => Ok(value),
+                _ => Err(()),
+            };
+            Ok::<_, ()>([coordinate()?, coordinate()?])
+        })
+        .ok();
+    input.expect_comma().map_err(|_| ())?;
+    Ok(Cursor::Image(CursorImage {
+        url,
+        hotspot,
+        fallback: Box::new(parse_cursor_keyword(input)?),
+    }))
+}
+
+fn parse_cursor_keyword<'i>(input: &mut Parser<'i>) -> Result<Cursor, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    Cursor::KEYWORDS
+        .into_iter()
+        .find(|(spelling, _)| *spelling == ident.as_ref())
+        .map(|(_, shape)| shape)
+        .ok_or(())
+}
+
 /// `none | <string> | attr(<ident>)`: what a derived box holds.
 ///
 /// The three answers are the three a box can be given: no box, a box holding

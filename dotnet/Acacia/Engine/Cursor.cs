@@ -12,7 +12,7 @@ public static class Cursor
     /// </summary>
     /// <param name="texture">Texture for the cursor image (max 256x256; recommended 32x32 or 64x64).</param>
     /// <param name="hotspot">Pixel offset within the texture that represents the click point.</param>
-    /// <param name="mode">Auto selects hardware cursor when supported, ForceSoftware always renders via the engine.</param>
+    /// <param name="mode">Auto lets the platform draw the cursor. ForceSoftware is unsupported, because the engine draws no cursor of its own.</param>
     public static void SetCursor(Texture? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));

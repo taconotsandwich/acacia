@@ -17,6 +17,7 @@ include!("pointer_identity.rs");
 include!("gestures.rs");
 include!("drag.rs");
 include!("cursor.rs");
+include!("cursor_picture.rs");
 include!("interaction_policy.rs");
 include!("window_partition.rs");
 include!("window_views.rs");

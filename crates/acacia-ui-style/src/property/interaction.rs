@@ -64,7 +64,9 @@ pub enum UserSelect {
 /// `Auto` is the absence of a preference rather than a shape: an element that
 /// states it leaves the pointer as the platform draws it. `CursorNone` spells
 /// CSS's `none`, which hides the pointer, and is a decision like any other.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// `Image` is a picture instead of a shape, and comes last so the keywords
+/// keep the indices compiled documents already store them under.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Cursor {
     Auto,
     Default,
@@ -85,4 +87,53 @@ pub enum Cursor {
     ColResize,
     RowResize,
     CursorNone,
+    Image(CursorImage),
+}
+
+impl Cursor {
+    /// Every keyword `cursor` takes and the shape it spells, in the order the
+    /// row publishes them.
+    pub(crate) const KEYWORDS: [(&'static str, Cursor); 19] = [
+        ("auto", Cursor::Auto),
+        ("default", Cursor::Default),
+        ("pointer", Cursor::Pointer),
+        ("text", Cursor::Text),
+        ("crosshair", Cursor::Crosshair),
+        ("move", Cursor::Move),
+        ("grab", Cursor::Grab),
+        ("grabbing", Cursor::Grabbing),
+        ("not-allowed", Cursor::NotAllowed),
+        ("wait", Cursor::Wait),
+        ("progress", Cursor::Progress),
+        ("help", Cursor::Help),
+        ("ew-resize", Cursor::EwResize),
+        ("ns-resize", Cursor::NsResize),
+        ("nesw-resize", Cursor::NeswResize),
+        ("nwse-resize", Cursor::NwseResize),
+        ("col-resize", Cursor::ColResize),
+        ("row-resize", Cursor::RowResize),
+        ("none", Cursor::CursorNone),
+    ];
+
+    /// The keyword that spells this shape, or `None` for a picture.
+    pub(crate) fn keyword(&self) -> Option<&'static str> {
+        Self::KEYWORDS
+            .iter()
+            .find(|(_, shape)| shape == self)
+            .map(|(spelling, _)| *spelling)
+    }
+}
+
+/// A picture the pointer takes, named by the catalog key `url` holds.
+///
+/// The hotspot is the pixel that points, counted from the picture's top-left
+/// corner; `None` leaves it to the platform's convention, the top-left pixel.
+/// `fallback` is always a keyword: it is the shape shown while the picture is
+/// loading and wherever it cannot be drawn, so it has to be one that always
+/// can.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CursorImage {
+    pub url: String,
+    pub hotspot: Option<[f32; 2]>,
+    pub fallback: Box<Cursor>,
 }

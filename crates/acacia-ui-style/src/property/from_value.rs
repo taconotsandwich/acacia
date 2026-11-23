@@ -269,6 +269,17 @@ impl FromStyleValue for ZIndex {
     }
 }
 
+/// A typed write names a shape; a picture is only ever authored, because no
+/// payload kind carries its url, hotspot and fallback together.
+impl FromStyleValue for Cursor {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        Self::KEYWORDS
+            .into_iter()
+            .find(|(spelling, _)| value.is_keyword(spelling))
+            .map(|(_, shape)| shape)
+    }
+}
+
 impl FromStyleValue for Overflow {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         match value {

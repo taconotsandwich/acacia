@@ -44,6 +44,7 @@ fn setup_world() -> World {
         cursor_visible: true,
         cursor_grab: CursorLockMode::None,
         cursor_icon: WindowCursorIcon::Default,
+        cursor_image: None,
         text_input_enabled: false,
         ime_candidate_area: None,
         safe_area: WindowSafeArea::NONE,
