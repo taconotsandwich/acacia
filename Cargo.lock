@@ -924,6 +924,7 @@ dependencies = [
  "acacia-bench",
  "acacia-dev-fixtures",
  "acacia-dev-support",
+ "acacia-engine-packages",
  "acacia-module-files",
  "cargo_metadata",
  "roxmltree 0.21.2",

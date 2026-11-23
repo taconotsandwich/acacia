@@ -53,6 +53,9 @@ pub struct CatalogStep {
     pub resources: Vec<String>,
     /// The runner kind whose zero-test guard judges it.
     pub kind: Option<String>,
+    /// The engine packages it tests beyond its crates' own: catalog ids, or
+    /// `every`.
+    pub packages: Vec<String>,
     pub env: BTreeMap<String, EnvValue>,
     pub unset: Vec<String>,
     /// The program, then its arguments.
@@ -91,6 +94,8 @@ const HOSTS: &[&str] = &[
     "ios",
 ];
 const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
+/// The `packages` value of a step that tests every engine package.
+pub const EVERY_PACKAGE: &str = "every";
 pub const RESOURCES: &[&str] = &[
     "acacia-acceptance-bin",
     "acacia-bindgen-bin",
@@ -347,6 +352,25 @@ fn recipe_step(
     if let Some(kind) = kind.as_deref().filter(|kind| !KINDS.contains(kind)) {
         return Err(format!("{what}: kind `{kind}` is not one of {KINDS:?}"));
     }
+    let packages = metadata
+        .get("packages")
+        .map(|ids| ids.split(',').map(str::to_owned).collect::<Vec<_>>())
+        .unwrap_or_default();
+    for (index, id) in packages.iter().enumerate() {
+        if id == EVERY_PACKAGE {
+            if packages.len() > 1 {
+                return Err(format!(
+                    "{what}: `packages={EVERY_PACKAGE}` names no other package"
+                ));
+            }
+        } else if acacia_engine_packages::package_spec(id).is_none() {
+            return Err(format!(
+                "{what}: package `{id}` is neither a catalog package nor `{EVERY_PACKAGE}`"
+            ));
+        } else if packages[..index].contains(id) {
+            return Err(format!("{what}: package `{id}` is named twice"));
+        }
+    }
     if recipe.dependencies.len() > recipe.priors {
         return Err(format!("{what}: dependencies after `&&` are not supported"));
     }
@@ -398,6 +422,7 @@ fn recipe_step(
             .map_err(|error| format!("{what}: {error}"))?,
         resources,
         kind,
+        packages,
         env,
         unset: body.unset,
         command: body.command,
@@ -491,6 +516,7 @@ fn row_step(row: &Row) -> CatalogStep {
             .map(|name| (*name).to_owned())
             .collect(),
         kind: row.runner_kind().map(str::to_owned),
+        packages: Vec::new(),
         env,
         unset: Vec::new(),
         command: body::unwrap_feature_check(&row.command())

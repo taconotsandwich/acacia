@@ -12,7 +12,7 @@ const TOOLS: [&str; 8] = [
     "acacia-dev-policy",
     "acacia-bench",
 ];
-const UTILITIES: [&str; 7] = [
+const UTILITIES: [&str; 8] = [
     "acacia-file-lock",
     "acacia-process-supervisor",
     "acacia-fs",
@@ -20,6 +20,7 @@ const UTILITIES: [&str; 7] = [
     "acacia-validation",
     "acacia-module-files",
     "acacia-vulkan-host",
+    "acacia-engine-packages",
 ];
 
 #[test]

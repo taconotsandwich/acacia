@@ -43,6 +43,9 @@
 #                          a test fails, and so does a dotnet test that did
 #                          not pass, such as a skipped one
 #   optional=true          the step being unavailable never fails the run
+#   packages=<id>[,<id>]   the engine packages the step tests beyond its
+#                          crates' own, or every; checked by
+#                          `acacia-dev-catalog package-steps`, not here
 #   resource=<name>[,<name>]  steps that share a resource never run at once
 # A step depends only on steps, all listed before `&&`. They are its producers:
 # they run first, at most once, and the step runs only when they passed. A
@@ -76,7 +79,8 @@ def kinds: ["libtest", "nextest", "dotnet"];
 def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo-machete", "cargo-mutants",
   "cargo-nextest", "kani", "miri", "node", "chrome-for-testing",
   "env:ACACIA_VIDEO_SOAK_MEDIA", "env:ACACIA_VIDEO_QUALIFICATION_HOST"];
-def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures"];
+def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures",
+  "packages"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "needs", "probe", "resource", "kind", "optional",
   "after"];
 def member_keys: ["id", "group", "reads", "list", "folders"];
