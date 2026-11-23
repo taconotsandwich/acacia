@@ -177,7 +177,7 @@ impl ProjectImageBuild {
             server,
             mode,
             tests,
-            &project_manifest.build.features,
+            &project_manifest,
         )?;
         write_if_changed(&root.join("source/Cargo.toml"), manifest.as_bytes())?;
         write_if_changed(&source.join("main.rs"), main.as_bytes())?;
@@ -486,6 +486,10 @@ mod backend_tests;
 #[cfg(test)]
 #[path = "../tests/native_plugins/play_image_audio.rs"]
 mod audio_tests;
+
+#[cfg(test)]
+#[path = "../tests/native_plugins/play_image_packages.rs"]
+mod package_tests;
 
 #[cfg(all(test, unix))]
 #[path = "../tests/native_plugins/play_image.rs"]

@@ -12,9 +12,27 @@ pub(super) fn render(
     server: bool,
     mode: ScriptImageMode,
     tests: bool,
-    build_features: &crate::manifest::BuildFeaturesSection,
+    project: &crate::manifest::ProjectManifest,
 ) -> Result<(String, String), String> {
     let crates = engine_root.join("crates");
+    // The child's default features are every engine package, so the image
+    // turns them off and names the packages the project enables: those are
+    // the ones its Play host refuses to run without.
+    let mut child_features = Vec::new();
+    if mode == ScriptImageMode::Play {
+        let backend = if tests {
+            "project-tests"
+        } else {
+            "play-backend"
+        };
+        child_features.push(backend.to_owned());
+        child_features.extend(acacia_engine_packages::cargo_features_for_packages(
+            acacia_engine_packages::CargoFeatureContext::PlayChild,
+            &project
+                .resolve_engine_packages()
+                .map_err(|error| error.to_string())?,
+        ));
+    }
     let mut manifest = toml::Table::new();
     let mut package = toml::Table::from_iter([
         ("name".into(), mode.name().into()),
@@ -51,24 +69,12 @@ pub(super) fn render(
             ("default-features".into(), false.into()),
             (
                 "features".into(),
-                toml::Value::Array(if mode == ScriptImageMode::Play {
-                    vec!["play-backend".into()]
-                } else {
-                    vec![]
-                }),
+                toml::Value::Array(child_features.into_iter().map(Into::into).collect()),
             ),
         ])),
     );
     let mut main = String::new();
     if tests && mode == ScriptImageMode::Play {
-        dependencies
-            .get_mut("acacia-play-child")
-            .and_then(toml::Value::as_table_mut)
-            .expect("play child dependency is a table")
-            .insert(
-                "features".into(),
-                toml::Value::Array(vec!["project-tests".into()]),
-            );
         dependencies.insert(
             "acacia-import".into(),
             toml::Value::Table(toml::Table::from_iter([
@@ -108,7 +114,7 @@ pub(super) fn render(
             ]))]),
         );
     }
-    let audio_backends = build_features.audio_backend_cargo_features();
+    let audio_backends = project.build.features.audio_backend_cargo_features();
     if mode == ScriptImageMode::Play && !server && !audio_backends.is_empty() {
         // Share the same optional backend features as packaged Players. Cargo
         // unifies this runtime dependency with the play child's runtime graph.
