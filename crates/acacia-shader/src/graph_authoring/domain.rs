@@ -11,6 +11,7 @@ use acacia_graph::{
 
 use super::ShaderGraphDescriptorKeys as Keys;
 
+mod custom_function;
 mod uv_procedural;
 mod vector_channel;
 
@@ -309,6 +310,7 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             &[Keys::TYPE_TEXTURE_2D],
             Keys::TYPE_VEC2,
         ),
+        custom_function::node_kind(),
         kind(
             Keys::NODE_OUTPUT_UNLIT,
             "Unlit Output",

@@ -147,6 +147,7 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Texture", "Sample Texture 2D"),
             ("Texture", "Gradient"),
             ("Texture", "Texture Size"),
+            ("Custom", "Custom Function"),
             ("Output", "Unlit Output"),
             ("Output", "PBR Output"),
         ]
@@ -351,4 +352,25 @@ fn geometry_outputs_connect_to_matching_pbr_and_color_inputs() {
     let unlit = node(Keys::NODE_OUTPUT_UNLIT);
     assert_eq!(decide(&color, 0, &pbr, 0), ConnectionDecision::Allowed);
     assert_eq!(decide(&color, 0, &unlit, 0), ConnectionDecision::Allowed);
+}
+
+#[test]
+fn custom_function_ports_follow_their_declared_types() {
+    assert!(
+        schema()
+            .capabilities
+            .contains(acacia_graph::GraphCapabilities::DYNAMIC_PORTS)
+    );
+    let mut custom = node(Keys::NODE_CUSTOM_FUNCTION);
+    custom.ports[0].data_type = descriptor(Keys::TYPE_VEC3).unwrap();
+    custom.ports[1].data_type = descriptor(Keys::TYPE_COLOR).unwrap();
+    let vector = node(Keys::NODE_CONSTANT_VEC3);
+    let color = node(Keys::NODE_CONSTANT_COLOR);
+    let pbr = node(Keys::NODE_OUTPUT_PBR);
+    assert_eq!(decide(&vector, 0, &custom, 0), ConnectionDecision::Allowed);
+    assert!(matches!(
+        decide(&color, 0, &custom, 0),
+        ConnectionDecision::Rejected { .. }
+    ));
+    assert_eq!(decide(&custom, 1, &pbr, 0), ConnectionDecision::Allowed);
 }

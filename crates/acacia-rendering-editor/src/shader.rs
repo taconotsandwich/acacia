@@ -42,7 +42,10 @@ impl GraphSchemaProvider for ShaderGraphSchema {
             subgraphs: Vec::new(),
             domain: shader_graph_domain(),
             version: SHADER_GRAPH_DOMAIN_VERSION,
-            capabilities: GraphCapabilities::VARIABLES | GraphCapabilities::GROUPS | GraphCapabilities::NOTES,
+            capabilities: GraphCapabilities::VARIABLES
+                | GraphCapabilities::GROUPS
+                | GraphCapabilities::NOTES
+                | GraphCapabilities::DYNAMIC_PORTS,
             types: [
                 (Keys::TYPE_FLOAT, "Float"),
                 (Keys::TYPE_VEC2, "Vector 2"),

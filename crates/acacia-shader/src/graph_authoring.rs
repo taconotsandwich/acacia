@@ -92,9 +92,13 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_COLOR_SPACE_CONVERSION: &'static str = "acacia.shader.node.color.space_conversion";
     pub const NODE_GRADIENT: &'static str = "acacia.shader.node.texture.gradient";
     pub const NODE_TEXTURE_SIZE: &'static str = "acacia.shader.node.texture.size";
+    pub const NODE_CUSTOM_FUNCTION: &'static str = "acacia.shader.node.custom_function";
     pub const NODE_OUTPUT_UNLIT: &'static str = "acacia.shader.node.output.unlit";
     pub const NODE_OUTPUT_PBR: &'static str = "acacia.shader.node.output.pbr";
 
+    pub const PROPERTY_FUNCTION_BODY: &'static str = "acacia.shader.property.function_body";
+    pub const PORT_CUSTOM_INPUT_PREFIX: &'static str = "acacia.shader.port.custom.input";
+    pub const PORT_CUSTOM_INPUT_A: &'static str = "acacia.shader.port.custom.input.a";
     pub const PROPERTY_VALUE: &'static str = "acacia.shader.property.value";
     pub const PROPERTY_VARIABLE: &'static str = "acacia.shader.property.variable";
     pub const PROPERTY_MASK: &'static str = "acacia.shader.property.mask";

@@ -14,6 +14,7 @@ pub(super) enum NodeCategory {
     Constant(PortType),
     Parameter(PortType),
     Arithmetic,
+    Custom,
     VertexUV,
     SampleTexture2D,
     Split,
@@ -324,6 +325,7 @@ pub(super) fn plan_node(
             fixed(&[PortType::Texture2D], PortType::Vec2),
             None,
         ),
+        ShaderGraphDescriptorKeys::NODE_CUSTOM_FUNCTION => return super::custom::plan_node(node),
         ShaderGraphDescriptorKeys::NODE_OUTPUT_UNLIT => {
             (NodeKind::Master, NodeCategory::OutputUnlit, Some(MasterType::Unlit))
         }

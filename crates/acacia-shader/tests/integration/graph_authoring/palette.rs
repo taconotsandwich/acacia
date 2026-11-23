@@ -175,3 +175,25 @@ fn texture_channels_feed_scalar_pbr_inputs() {
     assert!(wgsl.contains("struct GBufferOutput"));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
+
+#[test]
+fn custom_function_dynamic_typed_ports_compile_through_the_public_adapter() {
+    let mut definition = node_kind(Keys::NODE_CUSTOM_FUNCTION);
+    definition.ports[0].data_type = reference(Keys::TYPE_VEC3);
+    definition.ports[0].default_value = Some(GraphValue::Vec3([0.25, 0.5, 0.75]));
+    definition.ports[1].data_type = reference(Keys::TYPE_COLOR);
+    definition.ports[1].order = 2;
+    let mut scale = definition.ports[0].clone();
+    scale.reference = reference(&format!("{}.b", Keys::PORT_CUSTOM_INPUT_PREFIX));
+    scale.display_name = "Scale".to_string();
+    scale.data_type = reference(Keys::TYPE_FLOAT);
+    scale.default_value = Some(GraphValue::F64(1.0));
+    scale.order = 1;
+    definition.ports.insert(1, scale);
+    definition.properties[0].default_value = Some(GraphValue::String("return vec4<f32>(a * b, 1.0);".to_string()));
+    let graph = palette_graph(&definition);
+    let (compiled, diagnostics) = compile(&graph).expect("dynamic custom ports compile through the adapter");
+    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    assert!(wgsl.contains("(a: vec3<f32>, b: f32) -> vec4<f32>"));
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+}

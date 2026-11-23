@@ -1,3 +1,4 @@
+mod custom;
 mod defaults;
 mod nodes;
 mod ports;
@@ -208,9 +209,7 @@ pub(super) fn lower(
         let mut ports = node.ports.iter().collect::<Vec<_>>();
         ports.sort_by_key(|port| port.id);
         for port in ports {
-            let Some((direction, index, expectation)) =
-                port_semantic(plan.category, node.kind.key.as_str(), port.definition.key.as_str())
-            else {
+            let Some((direction, index, expectation)) = port_semantic(plan.category, node, port) else {
                 diagnostics.push(
                     GraphDiagnostic::error(
                         "shader.port_unknown",

@@ -1,5 +1,5 @@
 use acacia_core::PortDirection;
-use acacia_graph::DescriptorRef;
+use acacia_graph::{DescriptorRef, GraphNode, GraphPort};
 
 use super::super::{ShaderGraphDescriptorKeys, shader_graph_node_is_polymorphic};
 use super::nodes::NodeCategory;
@@ -25,13 +25,15 @@ impl PortExpectation {
 
 pub(super) fn port_semantic(
     category: NodeCategory,
-    node_kind: &str,
-    key: &str,
+    node: &GraphNode,
+    port: &GraphPort,
 ) -> Option<(PortDirection, u32, PortExpectation)> {
     use PortDirection::{Input, Output};
     use PortExpectation::{Exact, Numeric};
 
+    let key = port.definition.key.as_str();
     let (direction, index, expectation) = match category {
+        NodeCategory::Custom => return super::custom::port_semantic(node, port),
         NodeCategory::Constant(ty) if key == constant_output_port(ty) => Some((Output, 0, Exact(ty))),
         NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_PARAMETER_VALUE => {
             Some((Output, 0, Exact(ty)))
@@ -77,7 +79,7 @@ pub(super) fn port_semantic(
         },
         _ => None,
     }?;
-    let expectation = if shader_graph_node_is_polymorphic(node_kind) {
+    let expectation = if shader_graph_node_is_polymorphic(node.kind.key.as_str()) {
         Numeric
     } else {
         expectation

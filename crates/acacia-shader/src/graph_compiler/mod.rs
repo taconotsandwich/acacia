@@ -33,7 +33,9 @@ use crate::source_provider::InMemorySourceProvider;
 use crate::{
     ShaderGraphMaster, ShaderGraphPropertyType, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform,
 };
-pub(crate) use ir::{EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyDefault, PropertyIR};
+pub(crate) use ir::{
+    CustomFn, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyDefault, PropertyIR,
+};
 use layout::GraphMaterialLayout;
 
 /// Canonical path for the generated root module. Chosen so that
