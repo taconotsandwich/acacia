@@ -1,4 +1,5 @@
 use acacia_app::App;
+use acacia_core::Entity;
 use acacia_node::{
     NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string,
 };
@@ -17,6 +18,7 @@ use acacia_physics3d::{
 mod enablement;
 mod forces;
 mod publish_events;
+mod writeback;
 
 fn make_app() -> App {
     let mut app = App::new();
@@ -39,6 +41,34 @@ fn make_global_transform(pos: Vec3) -> GlobalTransform3D {
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     }
+}
+
+/// An app that runs one fixed tick per update.
+fn ticking_app() -> App {
+    let mut app = make_app();
+    app.add_resource(FixedTimestep {
+        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        delta_secs: DEFAULT_FIXED_DELTA_SECS,
+        max_iterations: 1,
+        ..FixedTimestep::new()
+    });
+    app
+}
+
+fn spawn_body(app: &mut App, position: Vec3) -> Entity {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        Rigidbody3D {
+            gravity_scale: 0.0,
+            ..Rigidbody3D::default()
+        },
+    );
+    app.world.add_component(entity, Collider3D::sphere(0.5));
+    app.world.add_component(entity, make_transform(position));
+    app.world
+        .add_component(entity, make_global_transform(position));
+    entity
 }
 
 #[test]

@@ -1,62 +1,82 @@
 use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, Mut};
 use glam::{Affine3A, Quat, Vec3};
 
 use crate::components::{BodyType3D, Rigidbody3D};
 use crate::resources::{PhysicsParentTransformCache3D, PhysicsWorld3D};
 
+type WritebackQuery<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static Rigidbody3D,
+        Mut<LocalTransform3D>,
+        Mut<GlobalTransform3D>,
+        Option<&'static Parent>,
+    ),
+    Active,
+>;
+
 pub fn physics_writeback(
-    mut query: Query<
-        (
-            Entity,
-            &Rigidbody3D,
-            &mut LocalTransform3D,
-            &mut GlobalTransform3D,
-            Option<&Parent>,
-        ),
-        Active,
-    >,
+    mut query: WritebackQuery<'_>,
     physics_world: Res<PhysicsWorld3D>,
     parent_transforms: Res<PhysicsParentTransformCache3D>,
 ) {
-    for (entity, rb, transform, global_transform, maybe_parent) in query.iter_mut() {
+    for (entity, rb, mut transform, mut global_transform, maybe_parent) in query.iter_mut() {
         if rb.body_type == BodyType3D::Static {
             continue;
         }
+        let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {
+            continue;
+        };
 
-        if let Some((world_pos, world_rot)) = physics_world.body_pose(entity) {
-            // Update GlobalTransform3D with the world-space position from
-            // Rapier so that physics_sync sees the current position.
-            global_transform.position = world_pos;
-            global_transform.rotation = world_rot;
+        // For child entities, convert the world-space body pose into
+        // parent-relative local space. Prefer the parent body pose when
+        // available, otherwise use the transform snapshot captured before
+        // writeback. A root's local pose is its world pose.
+        let parent = maybe_parent.map(|parent| parent.0);
+        let (local_pos, local_rot) = if let Some((parent_pos, parent_rot)) =
+            parent.and_then(|parent| physics_world.body_pose(parent))
+        {
+            let inv_parent_rot = parent_rot.inverse();
+            (
+                inv_parent_rot * (world_pos - parent_pos),
+                inv_parent_rot * world_rot,
+            )
+        } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent))
+        {
+            local_from_parent_global(parent_global, world_pos, world_rot)
+        } else {
+            (world_pos, world_rot)
+        };
 
-            // For child entities, convert the world-space body pose into
-            // parent-relative local space. Prefer the parent body pose when
-            // available, otherwise use the transform snapshot captured before
-            // writeback.
-            if let Some(parent) = maybe_parent {
-                if let Some((parent_pos, parent_rot)) = physics_world.body_pose(parent.0) {
-                    let inv_parent_rot = parent_rot.inverse();
-                    transform.position = inv_parent_rot * (world_pos - parent_pos);
-                    transform.rotation = inv_parent_rot * world_rot;
-                    continue;
-                }
-                if let Some(parent_global) = parent_transforms.get(parent.0) {
-                    let (local_pos, local_rot) =
-                        local_from_parent_global(parent_global, world_pos, world_rot);
-                    transform.position = local_pos;
-                    transform.rotation = local_rot;
-                    continue;
-                }
-            }
-
-            // Root entity: world == local.
-            transform.position = world_pos;
-            transform.rotation = world_rot;
+        // A body that did not move keeps both rows unmarked, so propagation
+        // and change filters pass it by. Propagation starts from local
+        // changes, so a moved body writes its local pose with its world pose.
+        if pose_bits(global_transform.position, global_transform.rotation)
+            == pose_bits(world_pos, world_rot)
+            && pose_bits(transform.position, transform.rotation) == pose_bits(local_pos, local_rot)
+        {
+            continue;
         }
+
+        // Update GlobalTransform3D with the world-space position from
+        // Rapier so that physics_sync sees the current position.
+        global_transform.position = world_pos;
+        global_transform.rotation = world_rot;
+        transform.position = local_pos;
+        transform.rotation = local_rot;
     }
+}
+
+/// A pose's exact bits. `==` takes -0.0 for 0.0 and would skip a write
+/// that changes the stored value.
+fn pose_bits(position: Vec3, rotation: Quat) -> [u32; 7] {
+    let [x, y, z] = position.to_array();
+    let [i, j, k, w] = rotation.to_array();
+    [x, y, z, i, j, k, w].map(f32::to_bits)
 }
 
 pub fn cache_parent_transforms(
