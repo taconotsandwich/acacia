@@ -20,7 +20,7 @@ use acacia_ui_style::property::registry::{
 use super::{Content, Entry, Language, NameList, site_link};
 
 /// The pages for what a document imported by a default build is compiled against:
-/// `acacia-ui-authoring`'s default features select every package with a fragment.
+/// this crate selects every package `acacia-ui-authoring` has a fragment for.
 pub(super) fn entries() -> Result<Vec<Entry>, String> {
     let manifest = acacia_ui_authoring::ui_authoring_manifest()
         .map_err(|error| format!("UI authoring manifest: {error}"))?;

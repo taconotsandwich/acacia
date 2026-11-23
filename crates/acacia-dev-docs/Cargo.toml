@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-authoring = { path = "../acacia-ui-authoring" }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", features = ["acacia-video"] }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 cargo_metadata = { workspace = true }
