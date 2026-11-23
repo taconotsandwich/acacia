@@ -50,7 +50,7 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeAwake));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () => ((IAwake)behaviour).Awake());
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IAwake)script).Awake());
     }
 
     public static void InvokeEnable(ulong gcHandle, ulong entityBits)
@@ -59,7 +59,7 @@ public static partial class ScriptBridge
 
         BindScript(behaviour, entityBits);
         if (behaviour.TryActivateLifecycle() && behaviour is IOnEnable enable)
-            InvokeAsCurrent(behaviour, enable.OnEnable);
+            InvokeAsCurrent(behaviour, enable, static script => script.OnEnable());
     }
 
     public static void InvokeDisable(ulong gcHandle, ulong entityBits)
@@ -68,7 +68,7 @@ public static partial class ScriptBridge
 
         BindScript(behaviour, entityBits);
         if (behaviour.TryDeactivateLifecycle() && behaviour is IOnDisable disable)
-            InvokeAsCurrent(behaviour, disable.OnDisable);
+            InvokeAsCurrent(behaviour, disable, static script => script.OnDisable());
     }
 
     public static void InvokeStart(ulong gcHandle, ulong entityBits)
@@ -76,7 +76,7 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeStart));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () => ((IStart)behaviour).Start());
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IStart)script).Start());
     }
 
     public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
@@ -86,7 +86,7 @@ public static partial class ScriptBridge
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.Update;
         Time.DeltaTime = deltaTime;
-        InvokeAsCurrent(behaviour, () => ((IUpdate)behaviour).Update());
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IUpdate)script).Update());
     }
 
     public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
@@ -96,7 +96,7 @@ public static partial class ScriptBridge
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.FixedUpdate;
         Time.FixedDeltaTime = fixedDeltaTime;
-        InvokeAsCurrent(behaviour, () => ((IFixedUpdate)behaviour).FixedUpdate());
+        InvokeAsCurrent(behaviour, behaviour, static script => ((IFixedUpdate)script).FixedUpdate());
     }
 
     public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
@@ -106,7 +106,7 @@ public static partial class ScriptBridge
         BindScript(behaviour, entityBits);
         Acacia.CurrentPhase = Phase.LateUpdate;
         Time.DeltaTime = deltaTime;
-        InvokeAsCurrent(behaviour, () => ((ILateUpdate)behaviour).LateUpdate());
+        InvokeAsCurrent(behaviour, behaviour, static script => ((ILateUpdate)script).LateUpdate());
     }
 
     public static void InvokeApplicationQuit(ulong gcHandle, ulong entityBits)
@@ -114,7 +114,10 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeApplicationQuit));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () => ((IOnApplicationQuit)behaviour).OnApplicationQuit());
+        InvokeAsCurrent(
+            behaviour,
+            behaviour,
+            static script => ((IOnApplicationQuit)script).OnApplicationQuit());
     }
 
     public static void InvokeApplicationFocusGained(ulong gcHandle, ulong entityBits)
@@ -124,7 +127,8 @@ public static partial class ScriptBridge
         BindScript(behaviour, entityBits);
         InvokeAsCurrent(
             behaviour,
-            () => ((IOnApplicationFocusGained)behaviour).OnApplicationFocusGained());
+            behaviour,
+            static script => ((IOnApplicationFocusGained)script).OnApplicationFocusGained());
     }
 
     public static void InvokeApplicationFocusLost(ulong gcHandle, ulong entityBits)
@@ -134,7 +138,8 @@ public static partial class ScriptBridge
         BindScript(behaviour, entityBits);
         InvokeAsCurrent(
             behaviour,
-            () => ((IOnApplicationFocusLost)behaviour).OnApplicationFocusLost());
+            behaviour,
+            static script => ((IOnApplicationFocusLost)script).OnApplicationFocusLost());
     }
 
     public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
@@ -153,7 +158,7 @@ public static partial class ScriptBridge
             }
             if (behaviour is IOnDestroy destroy)
             {
-                InvokeAsCurrent(behaviour, destroy.OnDestroy);
+                InvokeAsCurrent(behaviour, destroy, static script => script.OnDestroy());
             }
         }
         finally
@@ -191,13 +196,16 @@ public static partial class ScriptBridge
         }
     }
 
-    private static void InvokeAsCurrent(AcaciaScript behaviour, Action callback)
+    private static void InvokeAsCurrent<TState>(
+        AcaciaScript behaviour,
+        TState state,
+        Action<TState> callback)
     {
         AcaciaScript? previous = AcaciaScript.Current;
         AcaciaScript.Current = behaviour;
         try
         {
-            callback();
+            callback(state);
         }
         finally
         {
