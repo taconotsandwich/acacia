@@ -39,7 +39,7 @@ impl ResolvedTarget {
         }
     }
 
-    pub(in crate::runtime) fn ownership_keys(&self) -> impl Iterator<Item = (u64, u64)> {
+    pub(in crate::runtime) fn ownership_keys(&self) -> impl Iterator<Item = (u64, u64)> + use<> {
         use core::hash::{Hash, Hasher};
         let mut hasher = OwnerHasher::default();
         self.entity().hash(&mut hasher);
