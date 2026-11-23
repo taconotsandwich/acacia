@@ -8,8 +8,10 @@ use sha2::{Digest, Sha256};
 
 use acacia_shader_aot::{
     PreparedVariant, ProjectShaderError, ProjectShaderSource, VariantPrepareError, compose_project_shader,
-    prepare_variant, project_shader_abi_digest,
+    prepare_variant,
 };
+
+use crate::surfaces::material_abi_digest;
 
 mod passes;
 mod properties;
@@ -27,6 +29,10 @@ pub enum MaterialShaderCompileError {
     Surface(acacia_render::material::MaterialSurfaceError),
     #[error("UI materials require explicit passes; pbr and unlit surfaces are 3D only")]
     UISurfaceUnsupported,
+    #[error("explicit-pass materials require a shader with authored entry points")]
+    PassesOnSurfaceShader,
+    #[error("authored materials require a surface shader source")]
+    SurfaceShaderRequired,
     #[error("surface materials require a material uniform containing engine-owned system fields")]
     MissingSurfaceUniform,
     #[error("surface material uniform is missing engine-owned field '{name}'")]
@@ -156,6 +162,9 @@ pub(super) fn compile(
     validate_no_compute_entries(&prepared)?;
 
     let (domain, render, visibility) = if let Some(declared) = descriptor.render.explicit_passes() {
+        if shader.surface.is_some() {
+            return Err(MaterialShaderCompileError::PassesOnSurfaceShader);
+        }
         let (domain, passes) = compile_passes(declared, &prepared)?;
         let visibility = material_binding_visibilities(&prepared, &passes, domain.material_group());
         (domain, MaterialShaderRender::Passes { passes }, visibility)
@@ -174,7 +183,13 @@ pub(super) fn compile(
         let visibility = surface_binding_visibilities(&prepared, domain.material_group());
         (domain, render, visibility)
     };
-    validate_reserved_bindings(&prepared, domain)?;
+    if shader.surface.is_none() {
+        validate_reserved_bindings(&prepared, domain)?;
+        if descriptor.render.explicit_passes().is_none() {
+            return Err(MaterialShaderCompileError::SurfaceShaderRequired);
+        }
+    }
+
     let material_group = domain.material_group();
     let (uniform_size, uniform_visibility, properties, claimed_bindings) =
         compile_properties(descriptor, &prepared, &visibility, material_group)?;
@@ -186,7 +201,7 @@ pub(super) fn compile(
         &visibility,
         material_group,
     )?;
-    let abi_digest = project_shader_abi_digest();
+    let abi_digest = material_abi_digest(shader.surface.as_ref());
     let descriptor_digest = descriptor_digest(descriptor, abi_digest, prepared.interface_digest)?;
 
     let compiled = MaterialShader {

@@ -124,3 +124,4 @@ mod warmup;
 pub use warmup::{ScenePipelineWarmup, SceneWarmupError, warm_scene};
 
 pub mod script;
+pub mod surface_variants;

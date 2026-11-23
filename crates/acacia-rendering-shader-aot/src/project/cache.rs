@@ -89,6 +89,7 @@ pub(super) fn material_compiler_fingerprint() -> [u8; 32] {
                 "material_instance.rs",
                 include_bytes!("../material_instance.rs").as_slice(),
             ),
+            ("surfaces.rs", include_bytes!("../surfaces.rs").as_slice()),
         ] {
             sha256_hash_field(&mut hasher, name.as_bytes());
             sha256_hash_field(&mut hasher, bytes);
@@ -97,9 +98,10 @@ pub(super) fn material_compiler_fingerprint() -> [u8; 32] {
     })
 }
 
+/// The key of one variant of the program `program_digest` names on `backend`.
 pub(super) fn shader_unit_key(
-    library_key: &str,
-    composed_wgsl: &[u8],
+    variant_key: &VariantKey,
+    program_digest: [u8; 32],
     backend: ShaderBackend,
     metal_fingerprint: Option<[u8; 32]>,
 ) -> [u8; 32] {
@@ -107,8 +109,12 @@ pub(super) fn shader_unit_key(
     sha256_hash_field(&mut hasher, b"acacia-shader-unit-v1");
     sha256_hash_field(&mut hasher, &compiler_fingerprint());
     sha256_hash_field(&mut hasher, &project_shader_abi_digest());
-    sha256_hash_field(&mut hasher, library_key.as_bytes());
-    sha256_hash_field(&mut hasher, composed_wgsl);
+    sha256_hash_field(&mut hasher, variant_key.shader.as_bytes());
+    sha256_hash_field(&mut hasher, &program_digest);
+    sha256_hash_field(&mut hasher, &(variant_key.defines.len() as u64).to_le_bytes());
+    for define in &variant_key.defines {
+        sha256_hash_field(&mut hasher, define.as_bytes());
+    }
     sha256_hash_field(&mut hasher, backend.name().as_bytes());
     if backend == ShaderBackend::Metal {
         sha256_hash_field(&mut hasher, &metal_fingerprint.unwrap_or([0; 32]));
@@ -116,14 +122,14 @@ pub(super) fn shader_unit_key(
     hasher.finalize().into()
 }
 
-pub(super) fn material_shader_unit_key(raw_bytes: &[u8], target_composed_wgsl_sha256: [u8; 32]) -> [u8; 32] {
+pub(super) fn material_shader_unit_key(raw_bytes: &[u8], target_program_digest: [u8; 32]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     sha256_hash_field(&mut hasher, b"acacia-material-shader-unit-v1");
     sha256_hash_field(&mut hasher, &compiler_fingerprint());
     sha256_hash_field(&mut hasher, &material_compiler_fingerprint());
     sha256_hash_field(&mut hasher, &project_shader_abi_digest());
     sha256_hash_field(&mut hasher, raw_bytes);
-    sha256_hash_field(&mut hasher, &target_composed_wgsl_sha256);
+    sha256_hash_field(&mut hasher, &target_program_digest);
     hasher.finalize().into()
 }
 

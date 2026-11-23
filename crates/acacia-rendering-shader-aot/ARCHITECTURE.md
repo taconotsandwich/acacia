@@ -17,6 +17,8 @@ Package: `acacia-rendering`. Zone: tooling.
 - Orchestrates project `.wgsl`, `MaterialShader` and `MaterialInstance`
   compilation across backends with a content-verified per-unit disk cache,
   assembling the project `ShaderLibrary`.
+- Composes the WGSL of an authored PBR or unlit surface material with the
+  engine pass of the caller's `SurfaceShaderContracts`.
 - Holds no runtime code; `acacia-render` holds the material types.
 
 ## Layout
@@ -26,9 +28,10 @@ Package: `acacia-rendering`. Zone: tooling.
 | `src/lib.rs` | `SHADER_GROUPS`, `register`, `compile_material_shader_descriptor`, `compile_material_instance_descriptor`, `MaterialShaderCompileError`, `MaterialInstanceCompileError`, re-exports from `project` |
 | `material_shader` | Header and schema checks, passes, their tags and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, surface system fields, public and WGSL property names, samplers, binding visibility and coverage, digests |
 | `material_instance` | Surface state and property overrides written into uniform words and texture bindings, and the value digest |
+| `surfaces` | `SurfaceShaderContracts`; which project `.wgsl` a material shader declares as a surface (`SurfaceProviders`); the program, contract and material ABI digests |
 | `project` | Public request, output and state types, `project_material_compiler_stamp`, `compile_project_materials` |
 | `src/project/cache.rs` | Framed per-unit disk cache under `<cache_dir>` (`shaders/v0`, `material-shaders/v0`, `material-instances/v0`), SHA-256 verification and atomic replacement |
-| `src/project/shaders.rs` | `.wgsl` `#import` preprocessing, per-backend cache lookup, parallel dirty compilation via `std::thread::scope`, compute gate, package combination and `last_good` checks |
+| `src/project/shaders.rs` | `.wgsl` `#import` preprocessing per variant, cache lookup per variant and backend, one group 3 layout across the variants of a surface, parallel dirty compilation via `std::thread::scope`, compute gate, package combination and `last_good` checks |
 | `src/project/materials.rs` | `MaterialShader` and `MaterialInstance` descriptor decoding, caching, compilation, runtime dependency extraction and digest-compatible `last_good` checks |
 
 ## Key types
@@ -46,11 +49,14 @@ Package: `acacia-rendering`. Zone: tooling.
   and depth-only ones do not; sprite passes disallow depth writes). Any
   other tag compiles as authored and keeps its name on the baked pass.
 - `ProjectMaterialCompileRequest` and `ProjectMaterialCompileOutput`:
-  inputs, cache directory, backend list, `allow_compute`,
+  inputs, cache directory, backend list, `surface_contracts`, `allow_compute`,
   `include_editor_only`, `isolate_failures`, `PreviousProjectMaterialState`
   and cancellation controls; yields per-asset `CompiledAssetOutput`, the
   project `ShaderLibrary`, `compilation_stamp` and
   `ProjectMaterialCompileStats`.
+- `SurfaceShaderContracts`: the engine pass, variants and reserved names of PBR
+  and of unlit surfaces. It is `None` for a project without the package that
+  owns the passes, where a surface material is an error.
 - `PreviousFailedInput`: previous failure digest, source path and
   diagnostic message used to skip unchanged failing inputs.
 
@@ -59,10 +65,13 @@ Package: `acacia-rendering`. Zone: tooling.
 1. `compile_project_materials` checks cancellation, validates backend
    and input uniqueness, and computes `compilation_stamp` (marking all
    inputs `BuildOnly` when `backends` is empty).
-2. Each project `.wgsl` is preprocessed in memory to compute per-backend
-   cache keys. Cache hits load single-backend artifacts directly without
-   running naga; dirty shaders compile in parallel across threads and
-   write content-verified cache files before combining backend artifacts.
+2. The material shaders decide which `.wgsl` is a surface. Each project
+   `.wgsl` is preprocessed in memory per variant (a surface has those of its
+   contract, any other shader the plain one), which gives the program digest
+   and the cache key per variant and backend. Cache hits load single-backend
+   artifacts directly without running naga; dirty shaders compile in
+   parallel across threads and write content-verified cache files before
+   combining backend artifacts.
 3. `MaterialShader`s compile against ready project `.wgsl` sources, then
    `MaterialInstance`s compile against ready `MaterialShader`s, each
    hitting the disk cache when its descriptor and upstream digest match.
@@ -84,19 +93,23 @@ Package: `acacia-rendering`. Zone: tooling.
    digests, and a `MaterialInstance` the descriptor digest of its shader
    and a SHA-256 value digest. Downstream `last_good` outputs are kept
    only when their stored digests match the active upstream outputs.
-3. An instance may override only properties its shader declares, and
+3. The contracts are part of the compilation stamp and of every surface's
+   digests, so a changed engine pass recompiles the surfaces that use it. A
+   `.wgsl` declared both PBR and unlit fails, and a surface keeps its
+   `last_good` only with every variant.
+4. An instance may override only properties its shader declares, and
    both descriptors must match `MATERIAL_SHADER_SCHEMA` and
    `MATERIAL_INSTANCE_SCHEMA`.
-4. Disk cache files carry a magic header, version, key digest, payload
+5. Disk cache files carry a magic header, version, key digest, payload
    length and SHA-256 footer written through `acacia_paths::durable_fs::replace`.
    Corrupt or truncated files are discarded and recomputed cleanly.
-5. Process cancellation and deadlines abort even when `isolate_failures`
+6. Process cancellation and deadlines abort even when `isolate_failures`
    is true, and compute shaders are rejected whenever `allow_compute` is
    false, including on cache hits. Off macOS, a Metal target skips
    `xcrun` fingerprinting so include-only `.wgsl` files succeed as
    `BuildOnly`, while runnable `.wgsl` shaders abort naming Metal and
    `xcrun`.
-6. The crate stays out of every shipped runtime graph; the test
+7. The crate stays out of every shipped runtime graph; the test
    `absent_from_shipped_runtime_graph` in
    `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` checks it.
 
@@ -116,7 +129,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - `src/tests/`: registry validation, baking and emission for every
   backend, group selection by package, the material compilers, and
-  `src/tests/project/` (`mod.rs`, `fixtures.rs`, `failures.rs`) covering
+  `src/tests/project/` (`mod.rs`, `fixtures.rs`, `failures.rs`, `surfaces.rs`) covering
   end-to-end compilation, disk-cache hits, `#import` invalidation, backend
   subsets, corruption recovery, failure isolation, strict aggregation,
   compute gating and Metal on macOS.

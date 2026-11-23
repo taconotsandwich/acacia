@@ -253,6 +253,7 @@ pub(super) fn project_box(app: &mut App, tint: Color) -> acacia_core::Entity {
     }))
     .unwrap();
     let source = ProjectShaderSource {
+        surface: None,
         library_key: format!("project://{}", descriptor.shader.id()),
         virtual_path: "assets/shaders/tint.wgsl".to_string(),
         source: format!(

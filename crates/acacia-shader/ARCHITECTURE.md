@@ -32,7 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `library_codec` | The `ACSL` library codec and `EMPTY_SHADER_LIBRARY` |
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
-| `registry` | `ShaderVariantSet`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
+| `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
 | `graph_authoring` | `ShaderGraphCompiler` for the `acacia.shader` graph domain (`graph-authoring`) |
 | `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` and naga validation; `GraphMaterialLayout` for bind group 3 |
 
@@ -54,6 +54,8 @@ Package: `acacia-rendering`. Zone: runtime.
   use; a compiling target is asked for again, a failed one never.
 - `ShaderVariantSet`: a root source, its includes and its define sets;
   `validate_variant_set` yields one `ComposedVariant` per define set.
+- `SurfaceShaderContract`: the engine pass an authored surface composes with,
+  the define sets it bakes and the flags it may not declare.
 - `SourceMap`: composed-output lines back to file and line, so
   `VariantValidationError` points at the authored file.
 - `ShaderGraphCompiler`: the `GraphCompiler` that turns a Shader Graph
@@ -82,9 +84,8 @@ Package: `acacia-rendering`. Zone: runtime.
    `MAX_LZ4_EXPANSION` times its input refused. Without `compute`, an
    asset that carries compute metadata fails to decode instead of
    losing it.
-3. Library encoding is deterministic: variants in key order, artifacts
-   sorted by backend, payloads and backend ABIs interned once in a blob
-   table. The body is LZ4-compressed only when that is smaller.
+3. Library encoding is deterministic: variants in key order, artifacts sorted by backend, payloads and
+   backend ABIs interned once in a blob table. The body is LZ4-compressed only when that is smaller.
 4. `crates/acacia-runtime/build.rs` hand-copies `EMPTY_SHADER_LIBRARY` for the
    fallback library when `ACACIA_SHADER_LIBRARY_PATH` is unset, so it stays
    readable without the encoder; a codec test pins the bytes.

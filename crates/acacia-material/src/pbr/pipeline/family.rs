@@ -245,7 +245,12 @@ impl PbrProgramPipelines {
         let coverage = (sample_count > 1).then_some("ALPHA_TO_COVERAGE");
         let module = |label: &'static str, defines: &[&str]| {
             let defines = defines.iter().copied().chain(coverage);
-            let package = crate::shader_package::variant(shaders, program, defines.map(str::to_string).collect())?;
+            let package = crate::shader_package::surface_variant(
+                shaders,
+                crate::surface_variants::SurfaceShaderKind::Pbr,
+                program,
+                defines.map(str::to_string).collect(),
+            )?;
             let module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
                 label: Some(label),
                 package: &package,
@@ -270,14 +275,16 @@ impl PbrProgramPipelines {
         let transmissive_cookie_lighting = layouts.lighting.variant(gpu, sampled_textures + 1, false, true);
         let package_pair = |variant: LightingVariant| -> Result<[ShaderArtifactPackage; 2], ShaderError> {
             let mut base = variant.shader_defines();
-            let p0 = crate::shader_package::variant(
+            let p0 = crate::shader_package::surface_variant(
                 shaders,
+                crate::surface_variants::SurfaceShaderKind::Pbr,
                 program,
                 base.iter().copied().chain(coverage).map(str::to_string).collect(),
             )?;
             base.push("LOD_CROSSFADE");
-            let p1 = crate::shader_package::variant(
+            let p1 = crate::shader_package::surface_variant(
                 shaders,
+                crate::surface_variants::SurfaceShaderKind::Pbr,
                 program,
                 base.iter().copied().chain(coverage).map(str::to_string).collect(),
             )?;

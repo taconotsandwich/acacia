@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -267,10 +268,15 @@ pub(super) fn build_previous_from_output(
                 bytes, input_sha256, ..
             }) => {
                 let key = VariantKey::new(format!("project://{id}"), Default::default());
-                let package = output.shader_library.package(&key).ok().cloned();
-                let interface_digest = package
-                    .as_ref()
-                    .and_then(|pkg| pkg.artifacts().first())
+                let packages: BTreeMap<_, _> = output
+                    .shader_library
+                    .iter()
+                    .filter(|(variant, _)| variant.shader == key.shader)
+                    .map(|(variant, package)| (variant.clone(), package.clone()))
+                    .collect();
+                let interface_digest = packages
+                    .get(&key)
+                    .and_then(|package| package.artifacts().first())
                     .map_or([0; 32], |desc| desc.interface_digest);
                 previous.shaders.insert(
                     id,
@@ -279,7 +285,7 @@ pub(super) fn build_previous_from_output(
                         input_sha256: *input_sha256,
                         interface_digest,
                         shader_bytes: bytes.clone(),
-                        package,
+                        packages,
                     },
                 );
             }

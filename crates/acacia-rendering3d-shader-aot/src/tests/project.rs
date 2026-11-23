@@ -18,6 +18,7 @@ fn public_shader_struct_layouts_match_runtime_buffers() {
     );
     let composed = compose_project_shader(
         &ProjectShaderSource {
+            surface: None,
             library_key: "project://layout".to_string(),
             virtual_path: "assets/shaders/layout.wgsl".to_string(),
             source,

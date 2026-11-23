@@ -125,6 +125,7 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     );
     let composed = compose_project_shader(
         &ProjectShaderSource {
+            surface: None,
             library_key: "project://surface".to_string(),
             virtual_path: "assets/shaders/surface.wgsl".to_string(),
             source,
@@ -208,6 +209,7 @@ fn fs_main(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     );
     let composed = compose_project_shader(
         &ProjectShaderSource {
+            surface: None,
             library_key: "project://ui_effect".to_string(),
             virtual_path: "assets/shaders/ui_effect.wgsl".to_string(),
             source,
@@ -244,6 +246,7 @@ fn fs_main(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {{
     );
     let composed = compose_project_shader(
         &ProjectShaderSource {
+            surface: None,
             library_key: "project://sprite_fx".to_string(),
             virtual_path: "assets/shaders/sprite_fx.wgsl".to_string(),
             source,

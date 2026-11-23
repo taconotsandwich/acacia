@@ -1,4 +1,5 @@
 use super::*;
+use crate::compose_project_shader;
 use acacia_core::ShaderBackend;
 use acacia_shader::ShaderVariantSet;
 
@@ -134,6 +135,7 @@ fn artifact_digest_changes_with_backend_payload() {
 fn project_root_is_baked_and_include_stays_build_only() {
     let sources = [
         ProjectShaderSource {
+            surface: None,
             library_key: "project://root".to_string(),
             virtual_path: "assets/shaders/root.wgsl".to_string(),
             source: r#"#import "common.wgsl"
@@ -154,6 +156,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             .to_string(),
         },
         ProjectShaderSource {
+            surface: None,
             library_key: "project://common".to_string(),
             virtual_path: "assets/shaders/common.wgsl".to_string(),
             source: "fn scale_value(value: f32, multiplier: f32) -> f32 { return value * multiplier; }\n".to_string(),
@@ -192,6 +195,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 #[test]
 fn public_surface_abi_is_composed_into_aot_artifact() {
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://surface".to_string(),
         virtual_path: "assets/shaders/surface.wgsl".to_string(),
         source: format!(
@@ -236,11 +240,13 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 fn project_shader_paths_and_library_keys_must_be_unique() {
     let duplicate_key = [
         ProjectShaderSource {
+            surface: None,
             library_key: "project://same".to_string(),
             virtual_path: "a.wgsl".to_string(),
             source: SOURCE.to_string(),
         },
         ProjectShaderSource {
+            surface: None,
             library_key: "project://same".to_string(),
             virtual_path: "b.wgsl".to_string(),
             source: SOURCE.to_string(),
@@ -256,11 +262,13 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
 
     let duplicate_path = [
         ProjectShaderSource {
+            surface: None,
             library_key: "project://a".to_string(),
             virtual_path: "same.wgsl".to_string(),
             source: SOURCE.to_string(),
         },
         ProjectShaderSource {
+            surface: None,
             library_key: "project://b".to_string(),
             virtual_path: "same.wgsl".to_string(),
             source: SOURCE.to_string(),
@@ -278,6 +286,7 @@ fn project_shader_paths_and_library_keys_must_be_unique() {
 #[test]
 fn project_compute_rejects_sampler_runtime_surface() {
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://sampler".to_string(),
         virtual_path: "assets/shaders/sampler.wgsl".to_string(),
         source: r#"@group(0) @binding(0) var source_sampler: sampler;
@@ -304,6 +313,7 @@ fn build_storage_texture_project(
     store: &str,
 ) -> Result<(ShaderLibrary, Vec<BuiltProjectShader>), ShaderLibraryBuildError> {
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://storage".to_string(),
         virtual_path: "assets/shaders/storage.wgsl".to_string(),
         source: format!(
@@ -420,6 +430,7 @@ fn project_compute_refuses_storage_texture_arrays() {
 #[cfg(target_os = "macos")]
 fn project_root_joins_the_shared_engine_metal_library() {
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://metal-compute".to_string(),
         virtual_path: "assets/shaders/metal-compute.wgsl".to_string(),
         source: SOURCE.to_string(),
@@ -478,6 +489,7 @@ fn metal_library_contains_only_metal_artifact() {
 #[test]
 fn compile_prepared_variant_builds_wgpu_and_ash_packages() {
     let source = ProjectShaderSource {
+        surface: None,
         library_key: "project://single".to_string(),
         virtual_path: "assets/shaders/single.wgsl".to_string(),
         source: SOURCE.to_string(),
@@ -514,6 +526,7 @@ fn compile_prepared_variant_builds_wgpu_and_ash_packages() {
 #[cfg(target_os = "macos")]
 fn compile_prepared_variant_builds_metal_package() {
     let source = ProjectShaderSource {
+        surface: None,
         library_key: "project://single-metal".to_string(),
         virtual_path: "assets/shaders/single-metal.wgsl".to_string(),
         source: METAL_BINDING_SOURCE.to_string(),
@@ -533,6 +546,7 @@ fn compile_prepared_variant_builds_metal_package() {
 #[test]
 fn shader_asset_for_variant_distinguishes_runnable_and_include_only() {
     let include_source = ProjectShaderSource {
+        surface: None,
         library_key: "project://include".to_string(),
         virtual_path: "assets/shaders/include.wgsl".to_string(),
         source: "fn helper(x: f32) -> f32 { return x * 2.0; }\n".to_string(),
@@ -542,6 +556,7 @@ fn shader_asset_for_variant_distinguishes_runnable_and_include_only() {
     assert!(compile_prepared_variant(&include_prepared, &[ShaderBackend::Wgpu], None, &|| false).is_err());
 
     let compute_source = ProjectShaderSource {
+        surface: None,
         library_key: "project://runnable".to_string(),
         virtual_path: "assets/shaders/runnable.wgsl".to_string(),
         source: SOURCE.to_string(),
@@ -595,11 +610,12 @@ fn preprocess_project_shader_expands_imports_without_naga() {
         "fn broken_syntax( -> f32 { return 1.0; }\n".to_string(),
     );
     let source = ProjectShaderSource {
+        surface: None,
         library_key: "project://broken".to_string(),
         virtual_path: "assets/shaders/root.wgsl".to_string(),
         source: "#import \"helper.wgsl\"\n".to_string(),
     };
-    let preprocessed = crate::preprocess_project_shader(&source, &imports).unwrap();
+    let preprocessed = crate::preprocess_project_shader(&source, &imports, &BTreeSet::new()).unwrap();
     assert!(preprocessed.wgsl.contains("broken_syntax"));
     assert!(compose_project_shader(&source, &imports).is_err());
 }

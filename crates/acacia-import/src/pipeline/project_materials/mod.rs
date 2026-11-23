@@ -87,6 +87,7 @@ pub(super) struct CollectedMaterialEntry {
 #[derive(Clone, Debug)]
 pub(super) struct ProjectStage2Settings {
     pub(super) has_rendering: bool,
+    pub(super) has_surface_passes: bool,
     pub(super) allow_compute: bool,
     pub(super) project_kind: ProjectKind,
 }
@@ -304,12 +305,14 @@ pub(super) fn resolve_project_settings(
             let resolved = manifest.resolve_engine_packages().map_err(|error| error.to_string())?;
             Ok(ProjectStage2Settings {
                 has_rendering: resolved.contains("acacia-rendering"),
+                has_surface_passes: resolved.contains("acacia-rendering3d"),
                 allow_compute: resolved.contains("acacia-compute"),
                 project_kind: manifest.project.kind,
             })
         }
         Err(ManifestError::NotFound { .. }) => Ok(ProjectStage2Settings {
             has_rendering: fallback_packages.iter().any(|package| package == "acacia-rendering"),
+            has_surface_passes: fallback_packages.iter().any(|package| package == "acacia-rendering3d"),
             allow_compute: fallback_packages.iter().any(|package| package == "acacia-compute"),
             project_kind: ProjectKind::Runtime,
         }),

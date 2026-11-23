@@ -47,8 +47,8 @@ pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 pub use preprocessor::{PreprocessOutput, preprocess};
 #[cfg(feature = "authoring")]
 pub use registry::{
-    ComposedVariant, ShaderVariantSet, VariantValidationError, WgslValidationError, compose_variant, content_key,
-    validate_composed_wgsl, validate_variant_set,
+    ComposedVariant, ShaderVariantSet, SurfaceShaderContract, VariantValidationError, WgslValidationError,
+    compose_variant, content_key, validate_composed_wgsl, validate_variant_set,
 };
 #[cfg(feature = "authoring")]
 pub use source_map::{SourceMap, SourceMapping};

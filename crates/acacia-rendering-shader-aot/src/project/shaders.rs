@@ -1,7 +1,7 @@
 //! Project `.wgsl` preprocessing, caching, parallel backend compilation, and
 //! compatible last-good preservation.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::Mutex;
@@ -11,13 +11,16 @@ use std::time::Instant;
 use acacia_core::{AssetId, ShaderBackend};
 use acacia_gpu::ShaderArtifactPackage;
 use acacia_rhi::ShaderDescriptor;
-use acacia_shader::{ShaderLibrary, VariantKey};
+use acacia_shader::{Shader, ShaderLibrary, VariantKey};
 use acacia_shader_aot::{
-    PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource, ShaderLibraryBuildError, compile_prepared_variant,
-    compiler_fingerprint, compose_project_shader, prepare_variant, preprocess_project_shader,
-    project_shader_abi_digest, sha256_hash_field, shader_asset_for_variant,
+    PUBLIC_SHADER_IMPORT_PREFIX, PreparedVariant, ProjectShaderError, ProjectShaderSource, ShaderLibraryBuildError,
+    compile_prepared_variant, compiler_fingerprint, compose_project_shader_variant, prepare_variant,
+    preprocess_project_shader, project_shader_abi_digest, sha256_hash_field, shader_asset_for_variant,
+    validate_surface_material_layout,
 };
 use sha2::{Digest, Sha256};
+
+use crate::surfaces::{SurfaceProviders, program_digest};
 
 use super::cache::{
     CachedShaderUnit, backend_id, load_shader_unit, save_shader_unit, shader_unit_key, shader_variant_key,
@@ -27,14 +30,19 @@ use super::{
     ProjectMaterialCompileStats, ProjectShaderInput,
 };
 
+type DefineSets = &'static [&'static [&'static str]];
+
+/// A shader whose variants cannot be told, because it has no valid contract.
+const NO_DEFINE_SETS: DefineSets = &[];
+
 pub(super) enum ShaderCompileState {
     Ready {
-        composed_wgsl_sha256: [u8; 32],
+        program_digest: [u8; 32],
         interface_digest: [u8; 32],
-        source: ProjectShaderSource,
+        source: Box<ProjectShaderSource>,
     },
     BuildOnly {
-        composed_wgsl_sha256: [u8; 32],
+        program_digest: [u8; 32],
     },
     Failed {
         virtual_path: String,
@@ -49,23 +57,69 @@ pub(super) struct CompiledShadersStage {
     pub shader_library: ShaderLibrary,
 }
 
+/// One project shader and the keys of the variants it bakes, the plain one
+/// first.
+struct ShaderProgram {
+    source: ProjectShaderSource,
+    variants: Vec<VariantKey>,
+    digest: [u8; 32],
+}
+
+impl ShaderProgram {
+    fn preprocess(source: ProjectShaderSource, imports: &BTreeMap<String, String>) -> Result<Self, ProjectShaderError> {
+        let mut variants = Vec::with_capacity(source.define_sets().len());
+        for defines in source.define_sets() {
+            let key = VariantKey::new(source.library_key.clone(), owned_defines(defines));
+            let output = preprocess_project_shader(&source, imports, &key.defines)?;
+            variants.push((key, Sha256::digest(output.wgsl.as_bytes()).into()));
+        }
+        let digest = program_digest(source.surface.as_ref(), &variants);
+        Ok(Self {
+            source,
+            variants: variants.into_iter().map(|(key, _)| key).collect(),
+            digest,
+        })
+    }
+}
+
+fn owned_defines(defines: &[&str]) -> BTreeSet<String> {
+    defines.iter().map(|define| (*define).to_owned()).collect()
+}
+
+/// What the disk cache holds of one variant.
+struct CachedVariant {
+    packages: Vec<(ShaderBackend, ShaderArtifactPackage)>,
+    missed_backends: Vec<ShaderBackend>,
+}
+
 struct DirtyShaderTask {
     asset_id: AssetId,
-    virtual_path: String,
-    source: ProjectShaderSource,
-    variant_key: VariantKey,
-    composed_wgsl: String,
-    composed_wgsl_sha256: [u8; 32],
+    program: ShaderProgram,
     input_sha256: [u8; 32],
-    cached_packages: Vec<(ShaderBackend, ShaderArtifactPackage)>,
-    missed_backends: Vec<ShaderBackend>,
+    /// One entry per variant of `program`.
+    cached: Vec<CachedVariant>,
+}
+
+/// What every dirty shader compiles against.
+struct CompileContext<'a> {
+    imports: &'a BTreeMap<String, String>,
+    cache_dir: &'a Path,
+    allow_compute: bool,
+    metal_fingerprint: Option<[u8; 32]>,
+    deadline: Option<Instant>,
+    should_cancel: &'a (dyn Fn() -> bool + Send + Sync),
+}
+
+struct PreparedProgramVariant {
+    prepared: PreparedVariant,
+    asset: Option<Shader>,
 }
 
 enum DirtyTaskOutcome {
     Ready {
         interface_digest: [u8; 32],
         shader_bytes: Vec<u8>,
-        package: ShaderArtifactPackage,
+        packages: Vec<(VariantKey, ShaderArtifactPackage)>,
         compiled_backends: usize,
         cached_backends: usize,
     },
@@ -77,6 +131,7 @@ enum DirtyTaskOutcome {
 
 pub(super) fn compile_project_shaders(
     request: &ProjectMaterialCompileRequest<'_>,
+    surfaces: &SurfaceProviders,
     sorted_backends: &[ShaderBackend],
     metal_fingerprint: Option<[u8; 32]>,
     outputs: &mut HashMap<AssetId, CompiledAssetOutput>,
@@ -93,9 +148,12 @@ pub(super) fn compile_project_shaders(
         }
     }
 
-    let mut states = HashMap::new();
-    let mut active_interface_digests = HashMap::new();
-    let mut shader_library = ShaderLibrary::new();
+    let mut stage = CompiledShadersStage {
+        imports,
+        states: HashMap::new(),
+        active_interface_digests: HashMap::new(),
+        shader_library: ShaderLibrary::new(),
+    };
     let mut dirty_tasks = Vec::new();
 
     let compiler_fp = compiler_fingerprint();
@@ -107,21 +165,27 @@ pub(super) fn compile_project_shaders(
             request.deadline,
             request.should_cancel,
         )?;
-        let variant_key = shader_variant_key(shader.asset_id);
-        let source = ProjectShaderSource {
-            library_key: variant_key.shader.clone(),
-            virtual_path: shader.virtual_path.clone(),
-            source: shader.source.clone(),
+        let library_key = shader_variant_key(shader.asset_id).shader;
+        let preprocessed = match surfaces.contract(shader.asset_id) {
+            Ok(surface) => {
+                let source = ProjectShaderSource {
+                    surface,
+                    library_key: library_key.clone(),
+                    virtual_path: shader.virtual_path.clone(),
+                    source: shader.source.clone(),
+                };
+                let define_sets = source.define_sets();
+                ShaderProgram::preprocess(source, &stage.imports).map_err(|error| (error.to_string(), define_sets))
+            }
+            Err(error) => Err((error.to_string(), NO_DEFINE_SETS)),
         };
-
-        let preprocessed = match preprocess_project_shader(&source, &imports) {
-            Ok(output) => output,
-            Err(error) => {
-                let error_text = error.to_string();
+        let program = match preprocessed {
+            Ok(program) => program,
+            Err((error_text, define_sets)) => {
                 let input_sha256 = hash_shader_preprocess_failure(
                     compiler_fp,
                     abi_digest,
-                    &variant_key.shader,
+                    &library_key,
                     &shader.virtual_path,
                     shader.source_sha256,
                     &error_text,
@@ -136,30 +200,28 @@ pub(super) fn compile_project_shaders(
                 record_shader_failure(
                     shader.asset_id,
                     &shader.virtual_path,
+                    define_sets,
                     message,
                     input_sha256,
                     request,
                     sorted_backends,
                     outputs,
                     failures,
-                    &mut states,
-                    &mut active_interface_digests,
-                    &mut shader_library,
+                    &mut stage,
                 )?;
                 continue;
             }
         };
 
-        let composed_wgsl_sha256: [u8; 32] = Sha256::digest(preprocessed.wgsl.as_bytes()).into();
         let input_sha256 = hash_shader_effective_input(
             compiler_fp,
             abi_digest,
             sorted_backends,
             metal_fingerprint,
             request.allow_compute,
-            &variant_key.shader,
+            &library_key,
             &shader.virtual_path,
-            composed_wgsl_sha256,
+            program.digest,
         );
 
         if let Some(previous_message) = unchanged_failure_message(request, shader.asset_id, input_sha256) {
@@ -167,96 +229,68 @@ pub(super) fn compile_project_shaders(
             record_shader_failure(
                 shader.asset_id,
                 &shader.virtual_path,
+                program.source.define_sets(),
                 previous_message,
                 input_sha256,
                 request,
                 sorted_backends,
                 outputs,
                 failures,
-                &mut states,
-                &mut active_interface_digests,
-                &mut shader_library,
+                &mut stage,
             )?;
             continue;
         }
 
-        let lookup = lookup_cached_shader_backends(
-            request.cache_dir,
-            &variant_key,
-            preprocessed.wgsl.as_bytes(),
-            sorted_backends,
-            metal_fingerprint,
-        );
-
-        match lookup {
-            CacheLookup::AllBuildOnly => {
+        match lookup_cached_program(request.cache_dir, &program, sorted_backends, metal_fingerprint) {
+            ProgramLookup::BuildOnly => {
                 outputs.insert(shader.asset_id, CompiledAssetOutput::BuildOnly { input_sha256 });
-                states.insert(shader.asset_id, ShaderCompileState::BuildOnly { composed_wgsl_sha256 });
+                stage.states.insert(
+                    shader.asset_id,
+                    ShaderCompileState::BuildOnly {
+                        program_digest: program.digest,
+                    },
+                );
             }
-            CacheLookup::AllRuntime {
+            ProgramLookup::Runtime {
                 interface_digest,
                 shader_bytes,
                 packages,
             } => {
-                if let Some(message) = check_compute_allowed(
-                    &shader_bytes,
-                    &variant_key.shader,
-                    &shader.virtual_path,
-                    request.allow_compute,
-                )? {
+                if let Some(message) =
+                    check_compute_allowed(&shader_bytes, &library_key, &shader.virtual_path, request.allow_compute)?
+                {
                     record_shader_failure(
                         shader.asset_id,
                         &shader.virtual_path,
+                        program.source.define_sets(),
                         message,
                         input_sha256,
                         request,
                         sorted_backends,
                         outputs,
                         failures,
-                        &mut states,
-                        &mut active_interface_digests,
-                        &mut shader_library,
+                        &mut stage,
                     )?;
                     continue;
                 }
-                let combined =
-                    combine_single_backend_packages(&variant_key, &packages).map_err(ShaderLibraryBuildError::Build)?;
-                shader_library
-                    .insert(variant_key, combined)
-                    .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
-                stats.shader_backend_cache_hits += sorted_backends.len();
-                outputs.insert(
+                stats.shader_backend_cache_hits += packages.iter().map(|cached| cached.len()).sum::<usize>();
+                let packages = combine_program_packages(&program, &packages)?;
+                stage.record_ready(
                     shader.asset_id,
-                    CompiledAssetOutput::Ready {
-                        bytes: shader_bytes,
-                        dependencies: Vec::new(),
-                        input_sha256,
-                    },
-                );
-                active_interface_digests.insert(shader.asset_id, interface_digest);
-                states.insert(
-                    shader.asset_id,
-                    ShaderCompileState::Ready {
-                        composed_wgsl_sha256,
-                        interface_digest,
-                        source,
-                    },
-                );
+                    program,
+                    input_sha256,
+                    interface_digest,
+                    shader_bytes,
+                    packages,
+                    outputs,
+                )?;
             }
-            CacheLookup::NeedsCompile {
-                cached_packages,
-                missed_backends,
-            } => {
+            ProgramLookup::NeedsCompile { cached } => {
                 dirty_tasks.push(DirtyShaderTask {
                     asset_id: shader.asset_id,
-                    virtual_path: shader.virtual_path.clone(),
-                    source,
-                    variant_key,
-                    composed_wgsl: preprocessed.wgsl,
-                    composed_wgsl_sha256,
+                    program,
                     input_sha256,
-                    cached_packages,
-                    missed_backends,
+                    cached,
                 });
             }
         }
@@ -264,12 +298,14 @@ pub(super) fn compile_project_shaders(
 
     let task_results = execute_dirty_shader_tasks(
         &dirty_tasks,
-        &imports,
-        request.cache_dir,
-        request.allow_compute,
-        metal_fingerprint,
-        request.deadline,
-        request.should_cancel,
+        &CompileContext {
+            imports: &stage.imports,
+            cache_dir: request.cache_dir,
+            allow_compute: request.allow_compute,
+            metal_fingerprint,
+            deadline: request.deadline,
+            should_cancel: request.should_cancel,
+        },
     )?;
 
     for (task, outcome) in dirty_tasks.into_iter().zip(task_results) {
@@ -277,32 +313,21 @@ pub(super) fn compile_project_shaders(
             DirtyTaskOutcome::Ready {
                 interface_digest,
                 shader_bytes,
-                package,
+                packages,
                 compiled_backends,
                 cached_backends,
             } => {
-                shader_library
-                    .insert(task.variant_key, package)
-                    .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
                 stats.shader_backend_compiles += compiled_backends;
                 stats.shader_backend_cache_hits += cached_backends;
-                outputs.insert(
+                stage.record_ready(
                     task.asset_id,
-                    CompiledAssetOutput::Ready {
-                        bytes: shader_bytes,
-                        dependencies: Vec::new(),
-                        input_sha256: task.input_sha256,
-                    },
-                );
-                active_interface_digests.insert(task.asset_id, interface_digest);
-                states.insert(
-                    task.asset_id,
-                    ShaderCompileState::Ready {
-                        composed_wgsl_sha256: task.composed_wgsl_sha256,
-                        interface_digest,
-                        source: task.source,
-                    },
-                );
+                    task.program,
+                    task.input_sha256,
+                    interface_digest,
+                    shader_bytes,
+                    packages,
+                    outputs,
+                )?;
             }
             DirtyTaskOutcome::BuildOnly => {
                 outputs.insert(
@@ -311,37 +336,139 @@ pub(super) fn compile_project_shaders(
                         input_sha256: task.input_sha256,
                     },
                 );
-                states.insert(
+                stage.states.insert(
                     task.asset_id,
                     ShaderCompileState::BuildOnly {
-                        composed_wgsl_sha256: task.composed_wgsl_sha256,
+                        program_digest: task.program.digest,
                     },
                 );
             }
             DirtyTaskOutcome::Failed { message } => {
                 record_shader_failure(
                     task.asset_id,
-                    &task.virtual_path,
+                    &task.program.source.virtual_path,
+                    task.program.source.define_sets(),
                     message,
                     task.input_sha256,
                     request,
                     sorted_backends,
                     outputs,
                     failures,
-                    &mut states,
-                    &mut active_interface_digests,
-                    &mut shader_library,
+                    &mut stage,
                 )?;
             }
         }
     }
 
-    Ok(CompiledShadersStage {
-        imports,
-        states,
-        active_interface_digests,
-        shader_library,
-    })
+    Ok(stage)
+}
+
+impl CompiledShadersStage {
+    #[allow(clippy::too_many_arguments)]
+    fn record_ready(
+        &mut self,
+        asset_id: AssetId,
+        program: ShaderProgram,
+        input_sha256: [u8; 32],
+        interface_digest: [u8; 32],
+        shader_bytes: Vec<u8>,
+        packages: Vec<(VariantKey, ShaderArtifactPackage)>,
+        outputs: &mut HashMap<AssetId, CompiledAssetOutput>,
+    ) -> Result<(), ShaderLibraryBuildError> {
+        for (key, package) in packages {
+            self.shader_library
+                .insert(key, package)
+                .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
+        }
+        outputs.insert(
+            asset_id,
+            CompiledAssetOutput::Ready {
+                bytes: shader_bytes,
+                dependencies: Vec::new(),
+                input_sha256,
+            },
+        );
+        self.active_interface_digests.insert(asset_id, interface_digest);
+        self.states.insert(
+            asset_id,
+            ShaderCompileState::Ready {
+                program_digest: program.digest,
+                interface_digest,
+                source: Box::new(program.source),
+            },
+        );
+        Ok(())
+    }
+}
+
+enum ProgramLookup {
+    BuildOnly,
+    Runtime {
+        interface_digest: [u8; 32],
+        shader_bytes: Vec<u8>,
+        /// The single-backend packages of each variant.
+        packages: Vec<Vec<(ShaderBackend, ShaderArtifactPackage)>>,
+    },
+    NeedsCompile {
+        cached: Vec<CachedVariant>,
+    },
+}
+
+/// Look every variant of `program` up. The asset and interface digest of a
+/// runtime hit are the plain variant's.
+fn lookup_cached_program(
+    cache_dir: &Path,
+    program: &ShaderProgram,
+    sorted_backends: &[ShaderBackend],
+    metal_fingerprint: Option<[u8; 32]>,
+) -> ProgramLookup {
+    let mut build_only = 0usize;
+    let mut plain = None;
+    let mut cached = Vec::with_capacity(program.variants.len());
+    for key in &program.variants {
+        cached.push(
+            match lookup_cached_shader_backends(cache_dir, key, program.digest, sorted_backends, metal_fingerprint) {
+                CacheLookup::AllBuildOnly => {
+                    build_only += 1;
+                    CachedVariant {
+                        packages: Vec::new(),
+                        missed_backends: sorted_backends.to_vec(),
+                    }
+                }
+                CacheLookup::AllRuntime {
+                    interface_digest,
+                    shader_bytes,
+                    packages,
+                } => {
+                    plain.get_or_insert((interface_digest, shader_bytes));
+                    CachedVariant {
+                        packages,
+                        missed_backends: Vec::new(),
+                    }
+                }
+                CacheLookup::NeedsCompile {
+                    cached_packages,
+                    missed_backends,
+                } => CachedVariant {
+                    packages: cached_packages,
+                    missed_backends,
+                },
+            },
+        );
+    }
+    if build_only == program.variants.len() {
+        return ProgramLookup::BuildOnly;
+    }
+    match plain {
+        Some((interface_digest, shader_bytes)) if cached.iter().all(|variant| variant.missed_backends.is_empty()) => {
+            ProgramLookup::Runtime {
+                interface_digest,
+                shader_bytes,
+                packages: cached.into_iter().map(|variant| variant.packages).collect(),
+            }
+        }
+        _ => ProgramLookup::NeedsCompile { cached },
+    }
 }
 
 enum CacheLookup {
@@ -360,7 +487,7 @@ enum CacheLookup {
 fn lookup_cached_shader_backends(
     cache_dir: &Path,
     variant_key: &VariantKey,
-    composed_wgsl: &[u8],
+    program_digest: [u8; 32],
     sorted_backends: &[ShaderBackend],
     metal_fingerprint: Option<[u8; 32]>,
 ) -> CacheLookup {
@@ -372,7 +499,7 @@ fn lookup_cached_shader_backends(
     let mut inconsistent = false;
 
     for &backend in sorted_backends {
-        let key = shader_unit_key(&variant_key.shader, composed_wgsl, backend, metal_fingerprint);
+        let key = shader_unit_key(variant_key, program_digest, backend, metal_fingerprint);
         match load_shader_unit(cache_dir, key, variant_key, backend) {
             Some(CachedShaderUnit::BuildOnly { .. }) => {
                 if !cached_packages.is_empty() {
@@ -434,178 +561,202 @@ fn lookup_cached_shader_backends(
 
 fn execute_dirty_shader_tasks(
     tasks: &[DirtyShaderTask],
-    imports: &BTreeMap<String, String>,
-    cache_dir: &Path,
-    allow_compute: bool,
-    metal_fingerprint: Option<[u8; 32]>,
-    deadline: Option<Instant>,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    context: &CompileContext<'_>,
 ) -> Result<Vec<DirtyTaskOutcome>, ShaderLibraryBuildError> {
-    if tasks.is_empty() {
-        return Ok(Vec::new());
-    }
-    if tasks.len() == 1 {
-        let outcome = compile_dirty_shader_task(
-            &tasks[0],
-            imports,
-            cache_dir,
-            allow_compute,
-            metal_fingerprint,
-            deadline,
-            should_cancel,
-        )?;
-        return Ok(vec![outcome]);
-    }
+    let available = std::thread::available_parallelism().map_or(1, NonZeroUsize::get);
+    let shader_workers = tasks.len().clamp(1, available);
+    let variant_workers = available / shader_workers;
+    run_in_parallel(shader_workers, tasks.len(), |index| {
+        compile_dirty_shader_task(&tasks[index], context, variant_workers)
+    })
+    .into_iter()
+    .collect()
+}
 
-    let slots: Vec<Mutex<Option<Result<DirtyTaskOutcome, ShaderLibraryBuildError>>>> =
-        (0..tasks.len()).map(|_| Mutex::new(None)).collect();
+/// Call `work` with every index below `count` on up to `workers` threads, and
+/// return the results in index order.
+fn run_in_parallel<T: Send>(workers: usize, count: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let workers = workers.min(count);
+    if workers <= 1 {
+        return (0..count).map(work).collect();
+    }
+    let slots: Vec<Mutex<Option<T>>> = (0..count).map(|_| Mutex::new(None)).collect();
     let next_index = AtomicUsize::new(0);
-    let worker_count = tasks
-        .len()
-        .min(std::thread::available_parallelism().map_or(1, NonZeroUsize::get));
-
     std::thread::scope(|scope| {
-        for _ in 0..worker_count {
-            let next_index = &next_index;
-            let slots = &slots;
-            scope.spawn(move || {
+        for _ in 0..workers {
+            scope.spawn(|| {
                 loop {
                     let index = next_index.fetch_add(1, Ordering::Relaxed);
-                    if index >= tasks.len() {
+                    let Some(slot) = slots.get(index) else {
                         break;
-                    }
-                    let result = compile_dirty_shader_task(
-                        &tasks[index],
-                        imports,
-                        cache_dir,
-                        allow_compute,
-                        metal_fingerprint,
-                        deadline,
-                        should_cancel,
-                    );
-                    *slots[index].lock().expect("shader worker slot poisoned") = Some(result);
+                    };
+                    let result = work(index);
+                    *slot.lock().expect("shader worker slot poisoned") = Some(result);
                 }
             });
         }
     });
-
-    let mut outcomes = Vec::with_capacity(tasks.len());
-    for slot in slots {
-        let result = slot
-            .into_inner()
-            .expect("shader worker slot poisoned")
-            .expect("every shader task must produce a result");
-        outcomes.push(result?);
-    }
-    Ok(outcomes)
+    slots
+        .into_iter()
+        .map(|slot| {
+            slot.into_inner()
+                .expect("shader worker slot poisoned")
+                .expect("every index must produce a result")
+        })
+        .collect()
 }
 
+/// Compile the backends the cache misses for every variant of one shader.
+///
+/// Every variant is prepared and checked against the others first, so that no
+/// unit of a program with an invalid variant reaches the cache.
 fn compile_dirty_shader_task(
     task: &DirtyShaderTask,
-    imports: &BTreeMap<String, String>,
-    cache_dir: &Path,
-    allow_compute: bool,
-    metal_fingerprint: Option<[u8; 32]>,
-    deadline: Option<Instant>,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
+    context: &CompileContext<'_>,
+    workers: usize,
 ) -> Result<DirtyTaskOutcome, ShaderLibraryBuildError> {
+    let CompileContext {
+        cache_dir,
+        metal_fingerprint,
+        deadline,
+        should_cancel,
+        ..
+    } = *context;
     acacia_process_supervisor::check_cancellation("compile project shader", deadline, should_cancel)?;
 
-    let composed = match compose_project_shader(&task.source, imports) {
-        Ok(composed) => composed,
-        Err(error) => {
-            return Ok(DirtyTaskOutcome::Failed {
-                message: error.to_string(),
-            });
-        }
+    let program = &task.program;
+    let variants = run_in_parallel(workers, program.variants.len(), |index| {
+        prepare_program_variant(&program.source, &program.variants[index], context.imports)
+    })
+    .into_iter()
+    .collect::<Result<Vec<_>, _>>();
+    let variants = match variants {
+        Ok(variants) => variants,
+        Err(message) => return Ok(DirtyTaskOutcome::Failed { message }),
     };
-    let prepared = match prepare_variant(composed) {
-        Ok(prepared) => prepared,
-        Err(error) => {
-            return Ok(DirtyTaskOutcome::Failed {
-                message: format!("shader '{}': {error}", task.virtual_path),
-            });
-        }
-    };
-    let asset = match shader_asset_for_variant(&prepared) {
-        Ok(asset) => asset,
-        Err(error) => {
-            return Ok(DirtyTaskOutcome::Failed {
-                message: format!("shader '{}': {error}", task.virtual_path),
-            });
-        }
+    if let Err(error) =
+        validate_surface_material_layout(&program.source, variants.iter().map(|variant| &variant.prepared))
+    {
+        return Ok(DirtyTaskOutcome::Failed {
+            message: error.to_string(),
+        });
+    }
+
+    let missed: Vec<(usize, ShaderBackend)> = task
+        .cached
+        .iter()
+        .enumerate()
+        .flat_map(|(index, cached)| cached.missed_backends.iter().map(move |&backend| (index, backend)))
+        .collect();
+    let save_unit = |index: usize, backend: ShaderBackend, unit: &CachedShaderUnit| {
+        let key = &program.variants[index];
+        let unit_key = shader_unit_key(key, program.digest, backend, metal_fingerprint);
+        save_shader_unit(cache_dir, unit_key, key, unit).map_err(ShaderLibraryBuildError::Build)
     };
 
-    let Some(asset) = asset else {
-        let unit = CachedShaderUnit::BuildOnly {
-            interface_digest: prepared.interface_digest,
-        };
-        for &backend in &task.missed_backends {
-            let key = shader_unit_key(
-                &task.variant_key.shader,
-                task.composed_wgsl.as_bytes(),
-                backend,
-                metal_fingerprint,
-            );
-            save_shader_unit(cache_dir, key, &task.variant_key, &unit).map_err(ShaderLibraryBuildError::Build)?;
+    let Some(assets) = variants
+        .iter()
+        .map(|variant| variant.asset.as_ref())
+        .collect::<Option<Vec<_>>>()
+    else {
+        for (index, backend) in missed {
+            let unit = CachedShaderUnit::BuildOnly {
+                interface_digest: variants[index].prepared.interface_digest,
+            };
+            save_unit(index, backend, &unit)?;
         }
         return Ok(DirtyTaskOutcome::BuildOnly);
     };
 
-    if acacia_shader::engine::shader_compute(&asset).is_some() && !allow_compute {
+    if !context.allow_compute
+        && assets
+            .iter()
+            .any(|asset| acacia_shader::engine::shader_compute(asset).is_some())
+    {
         return Ok(DirtyTaskOutcome::Failed {
-            message: compute_disallowed_message(&task.variant_key.shader, &task.virtual_path),
+            message: compute_disallowed_message(&program.source.library_key, &program.source.virtual_path),
         });
     }
 
-    let shader_bytes = acacia_shader::engine::encode_shader(&asset)
+    let mut shader_bytes = assets
+        .iter()
+        .map(|asset| acacia_shader::engine::encode_shader(asset))
+        .collect::<Result<Vec<_>, _>>()
         .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
 
-    let mut all_packages = task.cached_packages.clone();
-    let cached_backends = task.cached_packages.len();
-    let mut compiled_backends = 0usize;
-
-    for &backend in &task.missed_backends {
+    let compiled = run_in_parallel(workers, missed.len(), |job| {
+        let (index, backend) = missed[job];
         acacia_process_supervisor::check_cancellation("compile project shader backend", deadline, should_cancel)?;
-        let single_package = match compile_prepared_variant(&prepared, &[backend], deadline, should_cancel) {
+        let prepared = &variants[index].prepared;
+        let package = match compile_prepared_variant(prepared, &[backend], deadline, should_cancel) {
             Ok(package) => package,
-            Err(ShaderLibraryBuildError::Process(error)) => {
-                return Err(ShaderLibraryBuildError::Process(error));
+            Err(ShaderLibraryBuildError::Build(message))
+                if cfg!(target_os = "macos") || backend != ShaderBackend::Metal =>
+            {
+                return Ok(Err(format!(
+                    "shader '{}' ({}): {message}",
+                    program.source.virtual_path,
+                    backend.name()
+                )));
             }
-            Err(ShaderLibraryBuildError::Build(message)) => {
-                if !cfg!(target_os = "macos") && backend == ShaderBackend::Metal {
-                    return Err(ShaderLibraryBuildError::Build(message));
-                }
-                return Ok(DirtyTaskOutcome::Failed {
-                    message: format!("shader '{}' ({}): {message}", task.virtual_path, backend.name()),
-                });
-            }
+            Err(error) => return Err(error),
         };
-        let key = shader_unit_key(
-            &task.variant_key.shader,
-            task.composed_wgsl.as_bytes(),
-            backend,
-            metal_fingerprint,
-        );
         let unit = CachedShaderUnit::Runtime {
             interface_digest: prepared.interface_digest,
-            shader_bytes: shader_bytes.clone(),
-            package: single_package.clone(),
+            shader_bytes: shader_bytes[index].clone(),
+            package: package.clone(),
         };
-        save_shader_unit(cache_dir, key, &task.variant_key, &unit).map_err(ShaderLibraryBuildError::Build)?;
-        all_packages.push((backend, single_package));
-        compiled_backends += 1;
-    }
+        save_unit(index, backend, &unit)?;
+        Ok(Ok(package))
+    })
+    .into_iter()
+    .collect::<Result<Result<Vec<_>, String>, ShaderLibraryBuildError>>()?;
+    let compiled = match compiled {
+        Ok(compiled) => compiled,
+        Err(message) => return Ok(DirtyTaskOutcome::Failed { message }),
+    };
 
-    let combined =
-        combine_single_backend_packages(&task.variant_key, &all_packages).map_err(ShaderLibraryBuildError::Build)?;
+    let compiled_backends = compiled.len();
+    let mut packages: Vec<_> = task.cached.iter().map(|cached| cached.packages.clone()).collect();
+    let cached_backends = packages.iter().map(Vec::len).sum();
+    for ((index, backend), package) in missed.into_iter().zip(compiled) {
+        packages[index].push((backend, package));
+    }
     Ok(DirtyTaskOutcome::Ready {
-        interface_digest: prepared.interface_digest,
-        shader_bytes,
-        package: combined,
+        interface_digest: variants[0].prepared.interface_digest,
+        shader_bytes: shader_bytes.swap_remove(0),
+        packages: combine_program_packages(program, &packages)?,
         compiled_backends,
         cached_backends,
     })
+}
+
+fn prepare_program_variant(
+    source: &ProjectShaderSource,
+    key: &VariantKey,
+    imports: &BTreeMap<String, String>,
+) -> Result<PreparedProgramVariant, String> {
+    let composed = compose_project_shader_variant(source, imports, &key.defines).map_err(|error| error.to_string())?;
+    let path = &source.virtual_path;
+    let prepared = prepare_variant(composed).map_err(|error| format!("shader '{path}': {error}"))?;
+    let asset = shader_asset_for_variant(&prepared).map_err(|error| format!("shader '{path}': {error}"))?;
+    Ok(PreparedProgramVariant { prepared, asset })
+}
+
+/// Join the single-backend packages of each variant of `program`.
+fn combine_program_packages(
+    program: &ShaderProgram,
+    packages: &[Vec<(ShaderBackend, ShaderArtifactPackage)>],
+) -> Result<Vec<(VariantKey, ShaderArtifactPackage)>, ShaderLibraryBuildError> {
+    program
+        .variants
+        .iter()
+        .zip(packages)
+        .map(|(key, packages)| {
+            let combined = combine_single_backend_packages(key, packages).map_err(ShaderLibraryBuildError::Build)?;
+            Ok((key.clone(), combined))
+        })
+        .collect()
 }
 
 fn check_compute_allowed(
@@ -637,24 +788,23 @@ fn compute_disallowed_message(library_key: &str, virtual_path: &str) -> String {
 fn record_shader_failure(
     asset_id: AssetId,
     virtual_path: &str,
+    define_sets: DefineSets,
     message: String,
     input_sha256: [u8; 32],
     request: &ProjectMaterialCompileRequest<'_>,
     sorted_backends: &[ShaderBackend],
     outputs: &mut HashMap<AssetId, CompiledAssetOutput>,
     failures: &mut Vec<AssetFailure>,
-    states: &mut HashMap<AssetId, ShaderCompileState>,
-    active_interface_digests: &mut HashMap<AssetId, [u8; 32]>,
-    shader_library: &mut ShaderLibrary,
+    stage: &mut CompiledShadersStage,
 ) -> Result<(), ShaderLibraryBuildError> {
     let keep_last_good = if request.isolate_failures {
         restore_compatible_shader_last_good(
             asset_id,
+            define_sets,
             request.previous,
             sorted_backends,
             request.allow_compute,
-            active_interface_digests,
-            shader_library,
+            stage,
         )?
     } else {
         false
@@ -672,7 +822,7 @@ fn record_shader_failure(
             keep_last_good,
         },
     );
-    states.insert(
+    stage.states.insert(
         asset_id,
         ShaderCompileState::Failed {
             virtual_path: virtual_path.to_string(),
@@ -682,40 +832,51 @@ fn record_shader_failure(
     Ok(())
 }
 
+/// Put the previous library's packages of a failed shader back, if they are
+/// exactly the variants of `define_sets` on every requested backend.
 fn restore_compatible_shader_last_good(
     asset_id: AssetId,
+    define_sets: DefineSets,
     previous: &PreviousProjectMaterialState,
     sorted_backends: &[ShaderBackend],
     allow_compute: bool,
-    active_interface_digests: &mut HashMap<AssetId, [u8; 32]>,
-    shader_library: &mut ShaderLibrary,
+    stage: &mut CompiledShadersStage,
 ) -> Result<bool, ShaderLibraryBuildError> {
     let Some(prev) = previous.shaders.get(&asset_id) else {
         return Ok(false);
     };
-    if prev.interface_digest == [0; 32] {
+    if prev.interface_digest == [0; 32] || define_sets.is_empty() || prev.packages.len() != define_sets.len() {
         return Ok(false);
     }
-    let Some(prev_package) = prev.package.as_ref() else {
-        return Ok(false);
-    };
     let Ok(decoded_shader) = acacia_shader::engine::decode_shader(&prev.shader_bytes) else {
         return Ok(false);
     };
-    let variant_key = shader_variant_key(asset_id);
-    if acacia_shader::engine::shader_key(&decoded_shader) != &variant_key {
+    let plain_key = shader_variant_key(asset_id);
+    if acacia_shader::engine::shader_key(&decoded_shader) != &plain_key {
         return Ok(false);
     }
     if !allow_compute && acacia_shader::engine::shader_compute(&decoded_shader).is_some() {
         return Ok(false);
     }
-    let Some(selected_package) = select_package_backends(&variant_key, prev_package, sorted_backends) else {
-        return Ok(false);
-    };
-    shader_library
-        .insert(variant_key, selected_package)
-        .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
-    active_interface_digests.insert(asset_id, prev.interface_digest);
+    let mut selected = Vec::with_capacity(define_sets.len());
+    for defines in define_sets {
+        let key = VariantKey::new(plain_key.shader.clone(), owned_defines(defines));
+        let Some(package) = prev
+            .packages
+            .get(&key)
+            .and_then(|package| select_package_backends(&key, package, sorted_backends))
+        else {
+            return Ok(false);
+        };
+        selected.push((key, package));
+    }
+    for (key, package) in selected {
+        stage
+            .shader_library
+            .insert(key, package)
+            .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
+    }
+    stage.active_interface_digests.insert(asset_id, prev.interface_digest);
     Ok(true)
 }
 
@@ -823,7 +984,7 @@ fn hash_shader_effective_input(
     allow_compute: bool,
     library_key: &str,
     virtual_path: &str,
-    composed_wgsl_sha256: [u8; 32],
+    program_digest: [u8; 32],
 ) -> [u8; 32] {
     let mut hasher = Sha256::new();
     sha256_hash_field(&mut hasher, b"acacia-shader-effective-input-v1");
@@ -839,7 +1000,7 @@ fn hash_shader_effective_input(
     sha256_hash_field(&mut hasher, &[u8::from(allow_compute)]);
     sha256_hash_field(&mut hasher, library_key.as_bytes());
     sha256_hash_field(&mut hasher, virtual_path.as_bytes());
-    sha256_hash_field(&mut hasher, &composed_wgsl_sha256);
+    sha256_hash_field(&mut hasher, &program_digest);
     hasher.finalize().into()
 }
 

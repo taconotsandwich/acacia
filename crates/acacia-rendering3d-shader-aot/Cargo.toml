@@ -89,6 +89,7 @@ acacia-post-shader-aot = { path = "../acacia-post-shader-aot" }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+acacia-value = { path = "../acacia-value" }
 acacia-zone = { path = "../acacia-zone" }
 bytemuck.workspace = true
 criterion.workspace = true

@@ -10,7 +10,7 @@ use crate::source_provider::InMemorySourceProvider;
 ///
 /// A plain static WGSL module (no imports, no defines) is represented as
 /// `includes: &[]` and `define_sets: &[&[]]`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShaderVariantSet {
     /// Human-readable identifier used in diagnostics.
     pub name: &'static str,
@@ -152,6 +152,21 @@ pub fn validate_variant_set(set: &ShaderVariantSet) -> Result<Vec<ComposedVarian
     }
 
     Ok(composed)
+}
+
+/// Caller-owned pass sources and variant rules for a project surface provider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SurfaceShaderContract {
+    /// Trusted built-in composition, including every reachable engine source.
+    pub trusted: ShaderVariantSet,
+    /// Engine imports placed before the provider, relative to the engine namespace.
+    pub root_imports: &'static [&'static str],
+    /// Shared pass import placed after the provider.
+    pub pass_import: &'static str,
+    /// Variants permitted for authored providers, excluding bindless.
+    pub define_sets: &'static [&'static [&'static str]],
+    /// Engine families whose flags providers cannot redefine.
+    pub reserved_variants: &'static [ShaderVariantSet],
 }
 
 #[cfg(test)]

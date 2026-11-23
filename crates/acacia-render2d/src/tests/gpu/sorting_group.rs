@@ -326,6 +326,7 @@ fn compile_sprite_material_fixture(gpu: &GpuDevice) -> SpriteMaterialFixture {
         other => panic!("unsupported backend {other:?}"),
     };
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://palette_outline_sprite".to_string(),
         virtual_path: "assets/shaders/palette_outline_sprite.wgsl".to_string(),
         source: PALETTE_OUTLINE_WGSL.to_string(),

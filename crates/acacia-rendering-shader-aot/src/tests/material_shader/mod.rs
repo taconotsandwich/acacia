@@ -106,6 +106,7 @@ fn compile(
     compile_material_shader_descriptor(
         descriptor,
         &ProjectShaderSource {
+            surface: None,
             library_key: format!("project://{}", descriptor.shader.id()),
             virtual_path: "assets/shaders/material.wgsl".to_string(),
             source,

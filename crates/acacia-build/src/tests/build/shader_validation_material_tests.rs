@@ -661,3 +661,145 @@ tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
     );
     assert!(!material.render.explicit_passes().unwrap()[0].depth_write);
 }
+
+#[cfg(feature = "acacia-rendering3d")]
+#[test]
+fn pack_ships_every_authored_surface_variant_the_import_compiled() {
+    use acacia_material::surface_variants::SurfaceShaderKind;
+
+    for (kind, declaration, provider) in [
+        (
+            SurfaceShaderKind::Unlit,
+            "unlit",
+            r#"
+fn sample_unlit_surface(input: VertexOutput) -> vec4<f32> { return material.tint; }
+fn material_alpha_cutoff(input: VertexOutput) -> f32 { return material._acacia_alpha_cutoff; }
+"#,
+        ),
+        (
+            SurfaceShaderKind::Pbr,
+            "pbr",
+            r#"
+fn sample_pbr_surface(input: VertexOutput) -> PbrSurface {
+    return pbr_surface_base(
+        material.tint, normalize(input.world_normal), 0.0, 0.5, 1.0, vec3<f32>(0.0), 0.04, input.layer_mask,
+    );
+}
+fn material_double_sided() -> bool { return material._acacia_double_sided != 0u; }
+fn material_alpha_cutoff(input: VertexOutput) -> f32 { return material._acacia_alpha_cutoff; }
+fn material_has_clearcoat() -> bool { return false; }
+fn material_has_sheen() -> bool { return false; }
+fn material_has_anisotropy() -> bool { return false; }
+fn material_ior(input: VertexOutput) -> f32 { return 1.5; }
+fn material_attenuation_color(input: VertexOutput) -> vec3<f32> { return vec3<f32>(1.0); }
+fn material_attenuation_distance(input: VertexOutput) -> f32 { return 0.0; }
+"#,
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        let shader_path = "assets/surface.wgsl";
+        write_surface_project(
+            project_dir,
+            "['acacia-rendering3d']",
+            shader_path,
+            declaration,
+            provider,
+        );
+        let ctx = BuildContext::new(
+            project_dir,
+            BuildProfile::Dev,
+            TargetPlatform::Linux,
+            RuntimeRole::Client,
+            None,
+        )
+        .unwrap();
+        let report = import_for_build_report(&ctx);
+        assert_eq!(
+            report.project_materials.shader_backend_compiles,
+            kind.define_sets().len()
+        );
+
+        let output = build_and_pack_content_groups(&ctx).unwrap();
+        let library =
+            acacia_shader::ShaderLibrary::decode(&std::fs::read(output.library_path.unwrap()).unwrap()).unwrap();
+        let shader = registered_asset_id(project_dir, shader_path);
+        let material = registered_asset_id(project_dir, "assets/surface.acaciadata");
+        let name = format!("project://{shader}");
+        assert_eq!(
+            library.iter().filter(|(key, _)| key.shader == name).count(),
+            kind.define_sets().len()
+        );
+        for defines in kind.define_sets() {
+            let key = acacia_shader::VariantKey::new(&name, defines.iter().map(|define| (*define).into()).collect());
+            assert!(library.package(&key).is_ok(), "missing {key:?}");
+        }
+
+        let (_, payload) = read_group_asset(&ctx.paths.product_dir().join("data/groups/default.group"), material);
+        let compiled: acacia_render::material::MaterialShader =
+            acacia_binary::from_value(acacia_binary::binary_value::decode(&payload).unwrap()).unwrap();
+        assert_eq!(compiled.render.system_uniforms().unwrap().alpha_cutoff_offset, 16);
+        assert!(compiled.render.explicit_passes().is_none());
+    }
+}
+
+#[test]
+fn builds_without_graphics_leave_authored_surfaces_out() {
+    for (role, packages, shader_path) in [
+        (RuntimeRole::Client, "[]", "assets/surface.txt"),
+        (RuntimeRole::Server, "['acacia-rendering']", "assets/surface.wgsl"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        write_surface_project(project_dir, packages, shader_path, "unlit", "this is not WGSL");
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux, role, None).unwrap();
+        step_import(&ctx).unwrap();
+
+        let output = build_and_pack_content_groups(&ctx).unwrap();
+        assert!(output.library_path.is_none());
+        step_generate_catalog(&ctx).unwrap();
+        let catalog =
+            BinaryCatalog::from_bytes(&std::fs::read(ctx.paths.product_dir().join("data/catalog.bin")).unwrap())
+                .unwrap();
+        let material = registered_asset_id(project_dir, "assets/surface.acaciadata");
+        assert!(catalog.resolve_id(material).is_none());
+    }
+}
+
+fn write_surface_project(project_dir: &Path, packages: &str, shader_path: &str, declaration: &str, provider: &str) {
+    std::fs::write(
+        project_dir.join("surface-test.acaprj"),
+        format!("[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = {packages}\n"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(project_dir.join("assets")).unwrap();
+    std::fs::write(
+        project_dir.join(shader_path),
+        format!(
+            r#"struct Params {{ tint: vec4<f32>, _acacia_alpha_cutoff: f32, _acacia_double_sided: u32 }};
+@group(3) @binding(0) var<uniform> material: Params;
+{provider}"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        project_dir.join("assets/surface.acaciadata"),
+        format!(
+            r#"type = 'acacia.material.materialshader'
+schema = {MATERIAL_SHADER_SCHEMA}
+shader = 'project://{shader_path}'
+[[properties]]
+kind = 'color'
+name = 'tint'
+default = {{ color = {{ r = 0.2, g = 0.4, b = 0.6, a = 1.0 }} }}
+[{declaration}]
+"#
+        ),
+    )
+    .unwrap();
+}
+
+fn registered_asset_id(project_dir: &Path, path: &str) -> AssetId {
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    store.registry().lookup_by_path(path).unwrap().id()
+}

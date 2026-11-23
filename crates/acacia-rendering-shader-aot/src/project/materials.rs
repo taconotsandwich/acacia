@@ -8,6 +8,8 @@ use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, Mate
 use acacia_shader_aot::{ShaderLibraryBuildError, compiler_fingerprint, project_shader_abi_digest, sha256_hash_field};
 use sha2::{Digest, Sha256};
 
+use crate::surfaces::{compiled_abi_digest, material_abi_digest};
+
 use super::cache::{
     decode_compiled_material_instance, decode_compiled_material_shader, encode_compiled_material_instance,
     encode_compiled_material_shader, load_material_instance_unit, load_material_shader_unit,
@@ -32,6 +34,7 @@ enum MaterialShaderCompileState {
 
 pub(super) fn compile_project_material_assets(
     request: &ProjectMaterialCompileRequest<'_>,
+    descriptors: &HashMap<AssetId, Result<MaterialShaderDescriptor, String>>,
     shaders_stage: &CompiledShadersStage,
     outputs: &mut HashMap<AssetId, CompiledAssetOutput>,
     failures: &mut Vec<AssetFailure>,
@@ -55,6 +58,7 @@ pub(super) fn compile_project_material_assets(
         )?;
         compile_one_material_shader(
             input,
+            &descriptors[&input.asset_id],
             request,
             shaders_stage,
             compiler_fp,
@@ -96,6 +100,7 @@ pub(super) fn compile_project_material_assets(
 #[allow(clippy::too_many_arguments)]
 fn compile_one_material_shader(
     input: &ProjectMaterialInput,
+    descriptor: &Result<MaterialShaderDescriptor, String>,
     request: &ProjectMaterialCompileRequest<'_>,
     shaders_stage: &CompiledShadersStage,
     compiler_fp: [u8; 32],
@@ -107,7 +112,7 @@ fn compile_one_material_shader(
     states: &mut HashMap<AssetId, MaterialShaderCompileState>,
     active_material_shaders: &mut HashMap<AssetId, MaterialShader>,
 ) -> Result<(), ShaderLibraryBuildError> {
-    let descriptor = match decode_material_shader_descriptor(input.asset_id, &input.virtual_path, &input.raw_bytes) {
+    let descriptor = match descriptor {
         Ok(descriptor) => descriptor,
         Err(error) => {
             let input_sha256 = hash_decode_failure(
@@ -121,7 +126,7 @@ fn compile_one_material_shader(
                     stats.skipped_unchanged_failures += 1;
                     previous_message
                 }
-                None => error,
+                None => error.clone(),
             };
             record_material_shader_failure(
                 input.asset_id,
@@ -130,7 +135,6 @@ fn compile_one_material_shader(
                 input_sha256,
                 request,
                 &shaders_stage.active_interface_digests,
-                abi_digest,
                 outputs,
                 failures,
                 states,
@@ -161,7 +165,6 @@ fn compile_one_material_shader(
             input_sha256,
             request,
             &shaders_stage.active_interface_digests,
-            abi_digest,
             outputs,
             failures,
             states,
@@ -181,7 +184,6 @@ fn compile_one_material_shader(
             input_sha256,
             request,
             &shaders_stage.active_interface_digests,
-            abi_digest,
             outputs,
             failures,
             states,
@@ -190,12 +192,12 @@ fn compile_one_material_shader(
         return Ok(());
     }
 
-    let (composed_wgsl_sha256, interface_digest, source) = match target_state {
+    let (program_digest, interface_digest, source) = match target_state {
         Some(ShaderCompileState::Ready {
-            composed_wgsl_sha256,
+            program_digest,
             interface_digest,
             source,
-        }) => (*composed_wgsl_sha256, *interface_digest, source),
+        }) => (*program_digest, *interface_digest, source),
         Some(ShaderCompileState::BuildOnly { .. }) => {
             record_material_shader_failure(
                 input.asset_id,
@@ -207,7 +209,6 @@ fn compile_one_material_shader(
                 input_sha256,
                 request,
                 &shaders_stage.active_interface_digests,
-                abi_digest,
                 outputs,
                 failures,
                 states,
@@ -227,7 +228,6 @@ fn compile_one_material_shader(
                 input_sha256,
                 request,
                 &shaders_stage.active_interface_digests,
-                abi_digest,
                 outputs,
                 failures,
                 states,
@@ -246,7 +246,6 @@ fn compile_one_material_shader(
                 input_sha256,
                 request,
                 &shaders_stage.active_interface_digests,
-                abi_digest,
                 outputs,
                 failures,
                 states,
@@ -256,8 +255,10 @@ fn compile_one_material_shader(
         }
     };
 
-    let cache_key = material_shader_unit_key(&input.raw_bytes, composed_wgsl_sha256);
-    if let Some(cached) = load_material_shader_unit(request.cache_dir, cache_key, abi_digest, interface_digest, wgsl_id)
+    let cache_key = material_shader_unit_key(&input.raw_bytes, program_digest);
+    let material_abi = material_abi_digest(source.surface.as_ref());
+    if let Some(cached) =
+        load_material_shader_unit(request.cache_dir, cache_key, material_abi, interface_digest, wgsl_id)
     {
         stats.material_shader_cache_hits += 1;
         let dependencies = material_shader_dependencies(&cached.compiled);
@@ -279,7 +280,7 @@ fn compile_one_material_shader(
         return Ok(());
     }
 
-    match crate::compile_material_shader_descriptor(&descriptor, source, &shaders_stage.imports) {
+    match crate::compile_material_shader_descriptor(descriptor, source, &shaders_stage.imports) {
         Ok(compiled) => {
             let compiled_bytes = encode_compiled_material_shader(&compiled).map_err(ShaderLibraryBuildError::Build)?;
             save_material_shader_unit(
@@ -310,7 +311,6 @@ fn compile_one_material_shader(
                 input_sha256,
                 request,
                 &shaders_stage.active_interface_digests,
-                abi_digest,
                 outputs,
                 failures,
                 states,
@@ -510,14 +510,13 @@ fn record_material_shader_failure(
     input_sha256: [u8; 32],
     request: &ProjectMaterialCompileRequest<'_>,
     active_shaders: &HashMap<AssetId, [u8; 32]>,
-    abi_digest: [u8; 32],
     outputs: &mut HashMap<AssetId, CompiledAssetOutput>,
     failures: &mut Vec<AssetFailure>,
     states: &mut HashMap<AssetId, MaterialShaderCompileState>,
     active_material_shaders: &mut HashMap<AssetId, MaterialShader>,
 ) {
     let kept = if request.isolate_failures {
-        try_keep_last_good_material_shader(asset_id, request.previous, active_shaders, abi_digest)
+        try_keep_last_good_material_shader(asset_id, request, active_shaders)
     } else {
         None
     };
@@ -580,12 +579,12 @@ fn record_material_instance_failure(
 
 fn try_keep_last_good_material_shader(
     asset_id: AssetId,
-    previous: &PreviousProjectMaterialState,
+    request: &ProjectMaterialCompileRequest<'_>,
     active_shaders: &HashMap<AssetId, [u8; 32]>,
-    abi_digest: [u8; 32],
 ) -> Option<MaterialShader> {
-    let prev = previous.material_shaders.get(&asset_id)?;
+    let prev = request.previous.material_shaders.get(&asset_id)?;
     let decoded = decode_compiled_material_shader(&prev.compiled_bytes).ok()?;
+    let abi_digest = compiled_abi_digest(&decoded.render, request.surface_contracts.as_ref())?;
     if decoded.abi_digest != abi_digest || decoded.descriptor_digest == [0; 32] || decoded.interface_digest == [0; 32] {
         return None;
     }
@@ -615,6 +614,18 @@ fn try_keep_last_good_material_instance(
     active_material_shaders
         .get(&acacia_render::engine::material_instance_shader(&decoded).id())
         .is_some_and(|shader| shader.descriptor_digest == shader_digest)
+}
+
+pub(super) fn decode_material_shader_descriptors(
+    inputs: &[ProjectMaterialInput],
+) -> HashMap<AssetId, Result<MaterialShaderDescriptor, String>> {
+    inputs
+        .iter()
+        .map(|input| {
+            let descriptor = decode_material_shader_descriptor(input.asset_id, &input.virtual_path, &input.raw_bytes);
+            (input.asset_id, descriptor)
+        })
+        .collect()
 }
 
 fn decode_material_shader_descriptor(
@@ -711,17 +722,17 @@ fn hash_material_shader_input(
     sha256_hash_field(&mut hasher, acacia_core::engine::asset_id_as_bytes(&wgsl_id));
     match shader_state {
         Some(ShaderCompileState::Ready {
-            composed_wgsl_sha256,
+            program_digest,
             interface_digest,
             ..
         }) => {
             sha256_hash_field(&mut hasher, b"ready");
-            sha256_hash_field(&mut hasher, composed_wgsl_sha256);
+            sha256_hash_field(&mut hasher, program_digest);
             sha256_hash_field(&mut hasher, interface_digest);
         }
-        Some(ShaderCompileState::BuildOnly { composed_wgsl_sha256 }) => {
+        Some(ShaderCompileState::BuildOnly { program_digest }) => {
             sha256_hash_field(&mut hasher, b"build-only");
-            sha256_hash_field(&mut hasher, composed_wgsl_sha256);
+            sha256_hash_field(&mut hasher, program_digest);
         }
         Some(ShaderCompileState::Failed { input_sha256, .. }) => {
             sha256_hash_field(&mut hasher, b"failed");

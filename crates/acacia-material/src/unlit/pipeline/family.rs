@@ -158,7 +158,12 @@ impl UnlitProgramPipelines {
         // indices in group 2 instead of the instance table.
         let mut gpu_driven_defines = BTreeSet::new();
         gpu_driven_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
-        let gpu_driven_package = crate::shader_package::variant(shaders, program, gpu_driven_defines)?;
+        let gpu_driven_package = crate::shader_package::surface_variant(
+            shaders,
+            crate::surface_variants::SurfaceShaderKind::Unlit,
+            program,
+            gpu_driven_defines,
+        )?;
         let gpu_driven_shader_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
             label: Some("unlit_shader_gpu_driven"),
             package: &gpu_driven_package,

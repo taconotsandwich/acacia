@@ -206,7 +206,8 @@ fn stage2_publishes_compiled_shaders_materials_shader_library_and_skips_unrelate
     );
 
     // Verify shared input collection and stamp check report up-to-date.
-    let collected = collect_project_material_inputs(&store, &target, &[ShaderBackend::Ash, ShaderBackend::Wgpu], false)
+    let backends = [ShaderBackend::Ash, ShaderBackend::Wgpu];
+    let collected = collect_project_material_inputs(&store, &target, &backends, false, false)
         .expect("collect project material inputs");
     assert!(collected.manifest_up_to_date);
     assert_eq!(collected.shaders.len(), 2);
@@ -532,7 +533,8 @@ fn collect_project_material_inputs_decodes_exact_raw_sha256_bytes() {
     service.import_all().expect("import project materials");
 
     let store = ProjectImportStore::open(&project.root).expect("open store");
-    let collected = collect_project_material_inputs(&store, &target, &[ShaderBackend::Ash, ShaderBackend::Wgpu], false)
+    let backends = [ShaderBackend::Ash, ShaderBackend::Wgpu];
+    let collected = collect_project_material_inputs(&store, &target, &backends, false, false)
         .expect("collect project material inputs");
 
     assert!(!collected.shaders.is_empty());

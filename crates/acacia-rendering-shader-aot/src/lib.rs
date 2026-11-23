@@ -5,6 +5,7 @@
 mod material_instance;
 mod material_shader;
 mod project;
+mod surfaces;
 
 pub use material_instance::MaterialInstanceCompileError;
 pub use material_shader::MaterialShaderCompileError;
@@ -14,6 +15,7 @@ pub use project::{
     ProjectMaterialCompileStats, ProjectMaterialInput, ProjectShaderInput, compile_project_materials,
     project_material_compiler_stamp,
 };
+pub use surfaces::SurfaceShaderContracts;
 
 pub fn compile_material_instance_descriptor(
     descriptor: &acacia_render::material::MaterialInstanceDescriptor,

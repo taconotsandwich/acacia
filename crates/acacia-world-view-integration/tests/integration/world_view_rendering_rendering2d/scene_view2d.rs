@@ -355,6 +355,7 @@ fn fs_sprite(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {
         other => panic!("unsupported backend {other:?}"),
     };
     let sources = [ProjectShaderSource {
+        surface: None,
         library_key: "project://recolor_sprite".to_string(),
         virtual_path: "assets/shaders/recolor_sprite.wgsl".to_string(),
         source: RECOLOR_SPRITE_WGSL.to_string(),

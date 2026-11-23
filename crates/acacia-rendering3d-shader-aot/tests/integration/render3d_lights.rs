@@ -411,6 +411,7 @@ fn lights_can_disable_shadows_without_disabling_their_illumination() {
 /// colour it writes.
 fn lighting_abi_probe(app: &App, gpu: &GpuDevice) -> [u8; 4] {
     let source = ProjectShaderSource {
+        surface: None,
         library_key: "project://lighting_abi_probe".to_string(),
         virtual_path: "assets/shaders/lighting_abi_probe.wgsl".to_string(),
         source: format!("#import \"{LIGHTING_SHADER_IMPORT}\"\n{LIGHTING_ABI_PROBE}"),

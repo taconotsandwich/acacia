@@ -101,6 +101,7 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
         other => panic!("unsupported backend {other:?}"),
     };
     let project = [ProjectShaderSource {
+        surface: None,
         library_key: "project://custom_ui_material".to_string(),
         virtual_path: "assets/shaders/custom_ui_material.wgsl".to_string(),
         source: CUSTOM_SHADER_WGSL.to_string(),

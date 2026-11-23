@@ -13,7 +13,7 @@ use acacia_process_supervisor::ProcessRunErrorKind;
 use acacia_rendering_shader_aot::{
     CompiledAssetOutput, PreviousCompiledMaterial, PreviousCompiledShader, PreviousFailedInput,
     PreviousProjectMaterialState, ProjectMaterialCompileRequest, ProjectMaterialInput, ProjectShaderInput,
-    compile_project_materials, project_material_compiler_stamp,
+    SurfaceShaderContracts, compile_project_materials, project_material_compiler_stamp,
 };
 use acacia_shader::{ShaderLibrary, VariantKey};
 use acacia_shader_aot::ShaderLibraryBuildError;
@@ -52,11 +52,15 @@ impl ProjectMaterialInputs {
 /// inputs from `store` for `target`, compute their deterministic Stage 2
 /// compilation stamp, and check whether the target manifest's compiled outputs
 /// already match that stamp with valid objects on disk.
+///
+/// `has_surface_passes` says whether the project has the engine package whose
+/// passes draw authored surface materials.
 pub fn collect_project_material_inputs(
     store: &ProjectImportStore,
     target: &ImportTarget,
     backends: &[ShaderBackend],
     allow_compute: bool,
+    has_surface_passes: bool,
 ) -> Result<ProjectMaterialInputs, AssetRegistryError> {
     let include_editor_only = target.role() == ImportRole::Editor;
     let manifest = store.manifest(target);
@@ -64,8 +68,15 @@ pub fn collect_project_material_inputs(
         .map(|manifest| collect_manifest_material_entries(store.registry(), manifest, include_editor_only))
         .unwrap_or_default();
 
-    let stamp_bytes = compute_stamp_for_entries(backends, allow_compute, include_editor_only, &entries)
-        .map_err(AssetRegistryError::Import)?;
+    let surface_contracts = surface_shader_contracts(has_surface_passes);
+    let stamp_bytes = compute_stamp_for_entries(
+        backends,
+        allow_compute,
+        include_editor_only,
+        surface_contracts.as_ref(),
+        &entries,
+    )
+    .map_err(AssetRegistryError::Import)?;
     let compilation_stamp = Sha256Digest::from_bytes(stamp_bytes);
 
     let manifest_up_to_date = if entries.is_empty() {
@@ -116,16 +127,23 @@ pub(super) fn has_pending_stage2_changes(
             )
         })?;
     let backends = resolve_target_backends(&pipeline.target, settings.project_kind, settings.has_rendering);
-    let stamp_bytes = compute_stamp_for_entries(&backends, settings.allow_compute, include_editor_only, entries)
-        .map_err(|error| {
-            project_failure(
-                &pipeline.project_root,
-                &pipeline.target,
-                ImportFailurePhase::Preparation,
-                ImportFailureKind::ImporterRejected,
-                error,
-            )
-        })?;
+    let surface_contracts = surface_shader_contracts(settings.has_surface_passes);
+    let stamp_bytes = compute_stamp_for_entries(
+        &backends,
+        settings.allow_compute,
+        include_editor_only,
+        surface_contracts.as_ref(),
+        entries,
+    )
+    .map_err(|error| {
+        project_failure(
+            &pipeline.project_root,
+            &pipeline.target,
+            ImportFailurePhase::Preparation,
+            ImportFailureKind::ImporterRejected,
+            error,
+        )
+    })?;
     let compilation_stamp = Sha256Digest::from_bytes(stamp_bytes);
 
     let up_to_date =
@@ -154,16 +172,23 @@ pub(super) fn run_stage2(
             )
         })?;
     let backends = resolve_target_backends(&pipeline.target, settings.project_kind, settings.has_rendering);
-    let stamp_bytes = compute_stamp_for_entries(&backends, settings.allow_compute, include_editor_only, entries)
-        .map_err(|error| {
-            project_failure(
-                &pipeline.project_root,
-                &pipeline.target,
-                ImportFailurePhase::Publication,
-                ImportFailureKind::ImporterRejected,
-                error,
-            )
-        })?;
+    let surface_contracts = surface_shader_contracts(settings.has_surface_passes);
+    let stamp_bytes = compute_stamp_for_entries(
+        &backends,
+        settings.allow_compute,
+        include_editor_only,
+        surface_contracts.as_ref(),
+        entries,
+    )
+    .map_err(|error| {
+        project_failure(
+            &pipeline.project_root,
+            &pipeline.target,
+            ImportFailurePhase::Publication,
+            ImportFailureKind::ImporterRejected,
+            error,
+        )
+    })?;
     let compilation_stamp = Sha256Digest::from_bytes(stamp_bytes);
 
     if let Some(previous) = previous_manifest
@@ -220,6 +245,7 @@ pub(super) fn run_stage2(
         allow_compute: settings.allow_compute,
         include_editor_only,
         isolate_failures,
+        surface_contracts,
         shaders: &loaded.shaders,
         material_shaders: &loaded.material_shaders,
         material_instances: &loaded.material_instances,
@@ -319,10 +345,30 @@ pub(super) fn run_stage2(
     })
 }
 
+/// The engine passes authored surface materials compose with, or `None` for a
+/// project without the package that owns them.
+#[cfg(feature = "acacia-rendering3d")]
+fn surface_shader_contracts(has_surface_passes: bool) -> Option<SurfaceShaderContracts> {
+    use acacia_material::shader_registry::surface_shader_contract;
+    use acacia_material::surface_variants::SurfaceShaderKind;
+
+    has_surface_passes.then(|| SurfaceShaderContracts {
+        pbr: surface_shader_contract(SurfaceShaderKind::Pbr),
+        unlit: surface_shader_contract(SurfaceShaderKind::Unlit),
+    })
+}
+
+/// An importer built without the package that owns the surface passes.
+#[cfg(not(feature = "acacia-rendering3d"))]
+fn surface_shader_contracts(_has_surface_passes: bool) -> Option<SurfaceShaderContracts> {
+    None
+}
+
 fn compute_stamp_for_entries(
     backends: &[ShaderBackend],
     allow_compute: bool,
     include_editor_only: bool,
+    surface_contracts: Option<&SurfaceShaderContracts>,
     entries: &[CollectedMaterialEntry],
 ) -> Result<[u8; 32], String> {
     let stamp_inputs: Vec<(AssetId, &str, [u8; 32])> = entries
@@ -335,8 +381,14 @@ fn compute_stamp_for_entries(
             )
         })
         .collect();
-    project_material_compiler_stamp(backends, allow_compute, include_editor_only, &stamp_inputs)
-        .map_err(|error| error.to_string())
+    project_material_compiler_stamp(
+        backends,
+        allow_compute,
+        include_editor_only,
+        surface_contracts,
+        &stamp_inputs,
+    )
+    .map_err(|error| error.to_string())
 }
 
 fn compiled_state_matches_stamp(
@@ -530,9 +582,14 @@ fn insert_previous_good(
     match compiled.type_name.as_str() {
         SHADER_TYPE_NAME => {
             let key = VariantKey::new(format!("project://{asset_id}"), Default::default());
-            let package = previous_library.and_then(|lib| lib.package(&key).ok().cloned());
-            let interface_digest = package
-                .as_ref()
+            let packages: BTreeMap<_, _> = previous_library
+                .into_iter()
+                .flat_map(ShaderLibrary::iter)
+                .filter(|(variant, _)| variant.shader == key.shader)
+                .map(|(variant, package)| (variant.clone(), package.clone()))
+                .collect();
+            let interface_digest = packages
+                .get(&key)
                 .and_then(|pkg| pkg.artifacts().first())
                 .map(|artifact| artifact.interface_digest)
                 .unwrap_or([0u8; 32]);
@@ -543,7 +600,7 @@ fn insert_previous_good(
                     input_sha256,
                     interface_digest,
                     shader_bytes: bytes,
-                    package,
+                    packages,
                 },
             );
         }

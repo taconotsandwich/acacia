@@ -148,6 +148,7 @@ pub fn bake_graph_with_textures(
     .resolve(Arc::new(reflection), textures)
     .unwrap();
     let source = ProjectShaderSource {
+        surface: None,
         library_key: material.shader_key().shader,
         virtual_path: format!("assets/graphs/{graph_asset}.wgsl"),
         source: String::from_utf8(output.bytes).unwrap(),

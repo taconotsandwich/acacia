@@ -165,6 +165,7 @@ fn vertex_shader_billboard_orientation_matches_cpu_reference_maths() {
     };
 
     let project_source = ProjectShaderSource {
+        surface: None,
         library_key: "project://billboard_public_surface_probe".to_string(),
         virtual_path: "assets/shaders/billboard_public_surface_probe.wgsl".to_string(),
         source: format!("#import \"{SURFACE_SHADER_IMPORT}\"\n{PUBLIC_SURFACE_PROBE}"),

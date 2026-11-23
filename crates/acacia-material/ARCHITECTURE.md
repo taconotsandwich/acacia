@@ -32,7 +32,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects, decals with the linear light of their sRGB base color; the scene-color pyramid the transmissive pass samples; motion vectors |
 | `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `surface_programs`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, the PBR and unlit pipelines of each program and material layout, `warm_scene`, `SceneWarmupError` |
-| `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; the descriptor and constructor of each authored 3D feature, with `post3d` and indirect draws, each zone override checked as its feature's blendable subset, the temporal resolve the default the screen-space anti-aliasing replaces; the 3D renderer's settings, which are none, marking a composition that draws Camera3D; the contact-shadow zone override |
+| `shader_registry`, `surface_variants`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets and the `SurfaceShaderContract` of each `SurfaceShaderKind`; the PBR and unlit define sets, for engine and authored surfaces; baked package lookup; the descriptor and constructor of each authored 3D feature, with `post3d` and indirect draws, each zone override checked as its feature's blendable subset, the temporal resolve the default the screen-space anti-aliasing replaces; the 3D renderer's settings, which are none, marking a composition that draws Camera3D; the contact-shadow zone override |
 | `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
@@ -124,12 +124,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `dependency_contract` keeps it out of `acacia-zone` and `acacia-zone-editor`.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
   `acacia-rendering-editor`, `acacia-lightbake`, `acacia-world-hydrate`, `acacia-line`, `acacia-environment`,
-  `acacia-terrain`, `acacia-water`, `acacia-build`, `acacia-editor-manifest` and the rendering3d, vfx and tilemap `-shader-aot` crates.
+  `acacia-terrain`, `acacia-water`, `acacia-build`, `acacia-import`, `acacia-editor-manifest` and the rendering3d, vfx and tilemap `-shader-aot` crates.
 
 ## Features
 
-- `shader-authoring`: compiles `shader_registry` (`SHADER_VARIANT_SETS`, `RENDER3D_VARIANT_SETS`)
-  and `shader_source` helpers; on in `-shader-aot` crates and dev-dependency edges.
+- `shader-authoring`: compiles `shader_registry` (`SHADER_VARIANT_SETS`, `RENDER3D_VARIANT_SETS`,
+  `surface_shader_contract`) and `shader_source` helpers; on in `-shader-aot` crates and dev-dependency edges.
 - `profiler-gpu`: turns on `acacia-render/profiler-gpu` (on through rendering editors).
 
 ## Testing

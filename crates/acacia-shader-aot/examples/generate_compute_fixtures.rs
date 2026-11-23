@@ -13,6 +13,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let project = sources::FIXTURES
         .iter()
         .map(|&(name, source)| ProjectShaderSource {
+            surface: None,
             library_key: name.to_string(),
             virtual_path: format!("{name}.wgsl"),
             source: source.to_string(),
