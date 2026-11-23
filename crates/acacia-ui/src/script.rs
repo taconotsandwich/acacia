@@ -25,6 +25,7 @@ mod arena;
 mod collection;
 mod commands;
 mod direct;
+mod draw;
 mod project;
 mod proxy;
 mod query;

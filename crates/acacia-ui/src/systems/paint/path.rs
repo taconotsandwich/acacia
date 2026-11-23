@@ -66,7 +66,7 @@ const PATH_TOLERANCE: f32 = 0.1;
 /// using local coordinates and round caps/joins. CSS supplies its size,
 /// clipping and transform; `d` and `stroke-width` are ordinary writable
 /// attribute slots.
-fn stroke_path(
+pub(super) fn stroke_path(
     data: &str,
     width: f32,
     origin: [f32; 2],
@@ -127,7 +127,7 @@ const SIDE_PROBE: f32 = 0.01;
 /// edge gets a fringe outside it whose coverage the shader measures as it
 /// measures a stroke's, so the fill is antialiased without overlapping itself
 /// and a translucent fill stays even up to its edge.
-fn fill_path(
+pub(super) fn fill_path(
     data: &str,
     rule: FillRule,
     origin: [f32; 2],

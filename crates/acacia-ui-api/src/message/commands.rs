@@ -54,6 +54,11 @@ impl UiMessage<'_> {
                     self.record(record)?;
                 }
             }
+            C::ReplaceDrawList(a) => {
+                for record in self.list(a.records)? {
+                    self.string(record.data)?;
+                }
+            }
             C::ApplyCollectionDiff(a) => {
                 for change in self.list(a.changes)? {
                     match change.data()? {

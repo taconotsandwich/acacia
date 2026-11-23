@@ -238,7 +238,8 @@ impl Proxy {
             | Command::ApplyBindings(_)
             | Command::ReplaceCollection(_)
             | Command::ApplyCollectionDiff(_)
-            | Command::TrySetTreeExpanded(_) => Reach::Recorded,
+            | Command::TrySetTreeExpanded(_)
+            | Command::ReplaceDrawList(_) => Reach::Recorded,
             Command::TryGet(_)
             | Command::TryGetState(_)
             | Command::MoveFocus(_)

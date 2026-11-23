@@ -132,6 +132,9 @@ fn apply_one(
         Command::TrySetTreeExpanded(args) => changed(write(store, args.element, |state| {
             super::tree::set_expanded(state, args, arena)
         })),
+        Command::ReplaceDrawList(args) => changed(write(store, args.element, |state| {
+            super::draw::replace(state, args, arena)
+        })),
         Command::TryGetDocumentInstance(_)
         | Command::TryFindElement(_)
         | Command::TryFindCollectionItem(_)

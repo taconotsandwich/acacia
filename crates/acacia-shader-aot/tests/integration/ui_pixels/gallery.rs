@@ -1,4 +1,4 @@
-use super::{CanvasMode, SIZE, assert_pixel, render_configured};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
 use acacia_ecs::World;
 use acacia_ui::systems::*;
 use acacia_ui::{
@@ -6,6 +6,7 @@ use acacia_ui::{
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
+use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 const RED: [u8; 32] = [
@@ -109,7 +110,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiDrawList::new());
     world.insert_resource(UiOverlayDrawList::new());
     world.insert_resource(UiScreenCameraDrawList::new());
@@ -141,23 +142,24 @@ fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
             sources.register(source, UiDynamicSourceFormat::Rgba8);
         }
     }
-    let pixels = render_configured(
-        gpu,
-        list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
-        CanvasMode::Overlay,
-        |world| {
-            world.insert_resource(entries);
-            world.insert_resource(acacia_loader::AssetServer::new());
-            let mut resolvers = UiImageResolvers::new();
-            resolvers.register(resolve);
-            world.insert_resource(resolvers);
-            world.insert_resource(sources);
-            let mut pumps = UiDynamicFramePumps::new();
-            pumps.register(pump);
-            world.insert_resource(pumps);
-        },
-    );
+    // Text samples the glyphs paint placed in the fixture's atlas, so the frame
+    // draws with that atlas, and the fixture gets it back for its next paint.
+    let atlas = world.remove_resource::<GlyphAtlas>().unwrap();
+    let (format, mode) = (acacia_gpu::TextureFormat::Rgba8Unorm, CanvasMode::Overlay);
+    let (mut frame, feature) = configured_world(gpu, list, format, mode, |world| {
+        world.insert_resource(entries);
+        world.insert_resource(atlas);
+        world.insert_resource(acacia_loader::AssetServer::new());
+        let mut resolvers = UiImageResolvers::new();
+        resolvers.register(resolve);
+        world.insert_resource(resolvers);
+        world.insert_resource(sources);
+        let mut pumps = UiDynamicFramePumps::new();
+        pumps.register(pump);
+        world.insert_resource(pumps);
+    });
+    let pixels = render_prepared(gpu, &frame, feature.as_ref(), format, mode, [SIZE; 2]);
+    world.insert_resource(frame.remove_resource::<GlyphAtlas>().unwrap());
     world.insert_resource(UiDrawList::new());
     world.insert_resource(UiOverlayDrawList::new());
     pixels
@@ -501,4 +503,71 @@ fn authored_vector_fill_rule_cuts_a_hole_under_the_stroke() {
         assert_pixel(&pixels, edge, [255, 0, 0, 255], 2);
     }
     assert_pixel(&pixels, [4, 32], [0, 0, 0, 255], 1);
+}
+
+#[test]
+fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } ui-draw { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
+    let mut world = authored(css, r#"<ui-draw id="draw"></ui-draw>"#, false, SIZE);
+    let shape = |kind, bounds, fill, data: &str| acacia_ui::UiDrawItem {
+        kind,
+        fill_rule: acacia_ui::UiFillRule::NonZero,
+        bounds,
+        fill,
+        stroke: [1.0, 0.0, 0.0, 1.0],
+        stroke_width: 0.0,
+        font_size: 16.0,
+        data: data.into(),
+    };
+    let items = vec![
+        acacia_ui::UiDrawItem {
+            stroke_width: 2.0,
+            ..shape(
+                acacia_ui::UiDrawKind::Rect,
+                [8.0, 8.0, 24.0, 24.0],
+                [0.0, 1.0, 0.0, 1.0],
+                "",
+            )
+        },
+        shape(
+            acacia_ui::UiDrawKind::Path,
+            [40.0, 8.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 1.0],
+            "M 0 0 H 16 V 16 H 0 Z",
+        ),
+        shape(
+            acacia_ui::UiDrawKind::Text,
+            [8.0, 40.0, 0.0, 0.0],
+            [1.0; 4],
+            "W",
+        ),
+    ];
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let (_, state) = store.iter_mut().next().unwrap();
+        let element = state.element_handle("draw").unwrap();
+        assert_eq!(
+            acacia_ui::replace_presentation_draw_list(state, element, items),
+            Ok(true)
+        );
+    }
+    settle(&mut world);
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [20, 20], [0, 255, 0, 255], 2);
+    for edge in [[8, 20], [7, 20], [31, 20], [20, 32]] {
+        assert_pixel(&pixels, edge, [255, 0, 0, 255], 2);
+    }
+    assert_pixel(&pixels, [4, 20], [0, 0, 0, 255], 1);
+    assert_pixel(&pixels, [48, 16], [0, 0, 255, 255], 2);
+    assert_pixel(&pixels, [36, 16], [0, 0, 0, 255], 1);
+    let pixels = pixels.as_slice();
+    let lit = (40..60)
+        .flat_map(|y| (8..32).map(move |x| super::pixel(pixels, [x, y])))
+        .filter(|texel| texel[0] > 128 && texel[1] > 128 && texel[2] > 128)
+        .count();
+    assert!(lit > 4, "the text item paints its glyph: {lit} lit pixels");
+    assert_pixel(pixels, [60, 60], [0, 0, 0, 255], 1);
 }

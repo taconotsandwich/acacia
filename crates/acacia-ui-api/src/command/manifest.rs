@@ -7,8 +7,8 @@
 
 use super::tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 use super::{
-    UiCommandCanvas, UiCommandCollection, UiCommandCollectionFocus, UiCommandFindElement,
-    UiCommandFindItem, UiCommandStateName,
+    UiCommandCanvas, UiCommandCollection, UiCommandCollectionFocus, UiCommandDrawList,
+    UiCommandFindElement, UiCommandFindItem, UiCommandStateName,
 };
 use crate::abi::{AbiPayload8, AbiRecord, AbiType, UiBool};
 use crate::arena::{UiSliceRef, UiStringRef};
@@ -276,6 +276,8 @@ crate::abi_union! {
             TrySetTreeExpanded = 24 (arguments: UiCommandTreeKeyFlag),
             /// Materialize and focus a keyed record local element.
             TryFocusCollectionItem = 25 (arguments: UiCommandCollectionFocus),
+            /// Replace everything one `<ui-draw>` element draws.
+            ReplaceDrawList = 26 (arguments: UiCommandDrawList),
         }
     }
 }
@@ -315,5 +317,6 @@ const _: () = {
     assert!(starts_with_command(UiCommandCollectionRecords::ABI_FIELDS));
     assert!(starts_with_command(UiCommandCollectionChanges::ABI_FIELDS));
     assert!(starts_with_command(UiCommandHitTest::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandDrawList::ABI_FIELDS));
     assert!(core::mem::size_of::<UiPresentationCommand>() == 152);
 };

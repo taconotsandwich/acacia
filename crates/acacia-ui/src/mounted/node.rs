@@ -66,6 +66,8 @@ pub struct MountedNode {
     /// so an element a package feeds frames to needs no CSS at all.
     pub(crate) image_source: Option<UiImageSource>,
     pub(crate) image_placement: Option<acacia_ui_paint::UiImagePlacement>,
+    /// What a script drew into this `<ui-draw>` element, when it drew anything.
+    pub(crate) draw_list: Option<Box<crate::presentation::DrawList>>,
     /// Whether the runtime shows this node. The presentation surface's own
     /// gate: closing it forces `display: none` when styles resolve, so layout,
     /// paint, hit-testing and semantics all honour it without a second model of
@@ -139,6 +141,7 @@ impl MountedNode {
             immediate_styles: Vec::new(),
             image_source: None,
             image_placement: None,
+            draw_list: None,
             visible: true,
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),

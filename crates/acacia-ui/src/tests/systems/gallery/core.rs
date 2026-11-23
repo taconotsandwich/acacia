@@ -60,6 +60,13 @@ pub(super) fn vector_paths() {
     vector_path::a_filled_path_paints_its_inside_under_its_stroke();
 }
 
+pub(super) fn draw_lists() {
+    draw_list::a_draw_list_paints_its_shapes_in_order_and_its_text_over_them();
+    draw_list::draw_list_text_follows_the_element_font();
+    draw_list::an_empty_list_clears_what_the_element_drew();
+    draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
+}
+
 pub(super) fn accessibility() {
     an_author_states_the_meaning_the_engine_cannot_derive();
     control_state_and_value_are_the_mounted_state_input_drives();

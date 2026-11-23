@@ -39,6 +39,7 @@ include!("radio_progress.rs");
 include!("collections.rs");
 include!("select.rs");
 include!("tree.rs");
+include!("draw.rs");
 include!("parity.rs");
 include!("keyed.rs");
 include!("frame_demand.rs");

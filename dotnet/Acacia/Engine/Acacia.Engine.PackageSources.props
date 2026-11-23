@@ -961,6 +961,7 @@
     <Compile Include="UI/UIPresentation.cs" />
     <Compile Include="UI/UIPresentationBindings.cs" />
     <Compile Include="UI/UIPresentationCollections.cs" />
+    <Compile Include="UI/UIPresentationDraw.cs" />
     <Compile Include="UI/UIPresentationFocus.cs" />
     <Compile Include="UI/UIPresentationScroll.cs" />
     <Compile Include="UI/UIPresentationTree.cs" />

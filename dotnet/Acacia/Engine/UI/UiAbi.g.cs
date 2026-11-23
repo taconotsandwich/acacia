@@ -1165,6 +1165,35 @@ internal static class UiAbi
         internal const int @key = 24;
         internal const int @expanded = 48;
     }
+    internal static class UiDrawKind
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Path = 0;
+        internal const uint Rect = 1;
+        internal const uint Text = 2;
+    }
+    internal static class UiDrawRecord
+    {
+        internal const int Size = 72;
+        internal const int Align = 4;
+        internal const int @kind = 0;
+        internal const int @fill_rule = 4;
+        internal const int @bounds = 8;
+        internal const int @fill = 24;
+        internal const int @stroke = 40;
+        internal const int @stroke_width = 56;
+        internal const int @font_size = 60;
+        internal const int @data = 64;
+    }
+    internal static class UiCommandDrawList
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @records = 24;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1195,6 +1224,7 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 23;
         internal const uint TrySetTreeExpanded = 24;
         internal const uint TryFocusCollectionItem = 25;
+        internal const uint ReplaceDrawList = 26;
     }
     internal static class UiPresentationCommand
     {
@@ -1227,6 +1257,7 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 23;
         internal const uint TrySetTreeExpanded = 24;
         internal const uint TryFocusCollectionItem = 25;
+        internal const uint ReplaceDrawList = 26;
     }
     internal static class UiCommandError
     {

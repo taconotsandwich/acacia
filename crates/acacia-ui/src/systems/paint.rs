@@ -41,6 +41,7 @@ mod builder;
 mod cache;
 mod clip_path;
 mod decoration;
+mod draw;
 mod generated_text;
 mod geometry;
 pub(crate) mod image_values;

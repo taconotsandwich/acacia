@@ -194,6 +194,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         ],
     },
     Scenario {
+        assert: core::draw_lists,
+        entries: &[(Element, "ui-draw")],
+    },
+    Scenario {
         assert: core::document_images,
         entries: &[(Attribute, "alt"), (Attribute, "src"), (Element, "img")],
     },

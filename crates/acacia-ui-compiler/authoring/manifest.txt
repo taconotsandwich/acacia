@@ -336,6 +336,7 @@ entry b6696868-006d-57ea-8dd0-42b5ce8bba56 attribute navigation-left acacia-ui-c
 entry b6f83bea-3cef-5dd7-b1ba-b1033d80b038 attribute stroke-width acacia-ui-core.attribute.stroke-width coverage=ui_document_images
 entry b770c5a6-58a2-5bc1-b86b-faca0f0abae6 property order acacia-ui-style.property.order coverage=ui_style_cascade
 entry b780284d-2b61-5586-820d-562fe43dfcad keyword column dense acacia-ui-style.keyword.column dense coverage=ui_style_cascade
+entry b79e1468-0078-5ed8-a40b-f66cd42672f3 element ui-draw acacia-ui-core.element.ui-draw coverage=ui_document_images
 entry b8361d6d-dbfb-5c6a-b8ed-8f72e8ae3177 keyword uppercase acacia-ui-style.keyword.uppercase coverage=ui_style_cascade
 entry b87bafbb-5e69-5f69-b643-56e9227e9c98 keyword box-none acacia-ui-style.keyword.box-none coverage=ui_style_cascade
 entry b97d6651-ca83-5fb0-9b8f-27979dc11813 property border-left-color acacia-ui-style.property.border-left-color coverage=ui_style_cascade

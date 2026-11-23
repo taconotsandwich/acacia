@@ -1105,6 +1105,7 @@ files = [
   "UI/UIPresentation.cs",
   "UI/UIPresentationBindings.cs",
   "UI/UIPresentationCollections.cs",
+  "UI/UIPresentationDraw.cs",
   "UI/UIPresentationFocus.cs",
   "UI/UIPresentationScroll.cs",
   "UI/UIPresentationTree.cs",

@@ -229,6 +229,7 @@ fn emit_cached_node_geometry(
             selected,
         );
         super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
+        super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         if let (true, Some(shaped), Some(node)) =
             (own_text, shaped, view.nodes[idx as usize].taffy_node)
         {

@@ -132,6 +132,33 @@ public class UiCanonicalMessageTests
         System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(message, reference), (int)U32(message, reference + 4)));
 
     [Fact]
+    public void DrawItemsCarryTheirKindPlacementColoursAndText()
+    {
+        using var builder = new UiMessageBuilder();
+        int size = UiAbi.UiDrawRecord.Size;
+        byte[] records = new byte[2 * size];
+        UiDrawItem.Path("M 0 0 L 4 4", new(1, 2), new(0, 1, 0, 1), new(1, 0, 0, 1), 2, UiFillRule.EvenOdd)
+            .Write(builder, records, 0);
+        UiDrawItem.Text("hi", new(3, 4), 12, System.Numerics.Vector4.One, 40).Write(builder, records, size);
+        Assert.Equal((uint)UiDrawKind.Path, U32(records, UiAbi.UiDrawRecord.kind));
+        Assert.Equal((uint)UiFillRule.EvenOdd, U32(records, UiAbi.UiDrawRecord.fill_rule));
+        Assert.Equal(2f, F32(records, UiAbi.UiDrawRecord.bounds + 4));
+        Assert.Equal(1f, F32(records, UiAbi.UiDrawRecord.fill + 4));
+        Assert.Equal(1f, F32(records, UiAbi.UiDrawRecord.stroke));
+        Assert.Equal(2f, F32(records, UiAbi.UiDrawRecord.stroke_width));
+        Assert.Equal((uint)UiDrawKind.Text, U32(records, size + UiAbi.UiDrawRecord.kind));
+        Assert.Equal(40f, F32(records, size + UiAbi.UiDrawRecord.bounds + 8));
+        Assert.Equal(12f, F32(records, size + UiAbi.UiDrawRecord.font_size));
+        ReadOnlySpan<byte> message = builder.Finish(
+            UiAbi.UiPresentationCommand.ReplaceDrawList, new byte[UiAbi.UiCommandDrawList.Size]);
+        int text = size + UiAbi.UiDrawRecord.data;
+        Assert.Equal("hi", System.Text.Encoding.UTF8.GetString(
+            message.Slice((int)U32(records, text), (int)U32(records, text + 4))));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UiDrawItem.Rect(new(float.NaN, 0, 1, 1), System.Numerics.Vector4.One).Write(builder, records, 0));
+    }
+
+    [Fact]
     public void DirectResultRejectsInactivePayloadBytes()
     {
         byte[] message = ResultMessage(UiAbi.UiCommandResultValue.Boolean);
@@ -165,4 +192,5 @@ public class UiCanonicalMessageTests
         return message[(commands + UiAbi.UiPresentationCommand.Payload)..];
     }
     private static uint U32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+    private static float F32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes[offset..]);
 }

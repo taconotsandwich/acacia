@@ -1,4 +1,5 @@
 mod colors;
+mod draw_list;
 mod gallery;
 mod inline_spans;
 mod keyed;

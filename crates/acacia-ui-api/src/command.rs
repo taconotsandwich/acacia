@@ -1,9 +1,11 @@
 //! Presentation commands and their results.
 
 mod collection_focus;
+mod draw;
 mod manifest;
 mod tree;
 pub use collection_focus::UiCommandCollectionFocus;
+pub use draw::{UiCommandDrawList, UiDrawKind, UiDrawRecord};
 pub use tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 mod query;
 pub use query::{

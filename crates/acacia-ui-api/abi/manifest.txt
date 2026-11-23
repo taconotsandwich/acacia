@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 153
+types 156
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -798,6 +798,26 @@ record UiCommandTreeKeyFlag size=56 align=8 lifetime=arena
   field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
   field expanded: u32 offset=48 size=4 align=4 constraint=boolean lifetime=inline
 
+enum UiDrawKind size=4 align=4 repr=u32 lifetime=inline
+  variant Path = 0
+  variant Rect = 1
+  variant Text = 2
+
+record UiDrawRecord size=72 align=4 lifetime=arena
+  field kind: UiDrawKind offset=0 size=4 align=4 lifetime=inline
+  field fill_rule: UiFillRule offset=4 size=4 align=4 lifetime=inline
+  field bounds: [f32; 4] offset=8 size=16 align=4 constraint=finite lifetime=inline
+  field fill: [f32; 4] offset=24 size=16 align=4 constraint=finite lifetime=inline
+  field stroke: [f32; 4] offset=40 size=16 align=4 constraint=finite lifetime=inline
+  field stroke_width: f32 offset=56 size=4 align=4 constraint=finite lifetime=inline
+  field font_size: f32 offset=60 size=4 align=4 constraint=finite lifetime=inline
+  field data: UiStringRef offset=64 size=8 align=4 lifetime=arena
+
+record UiCommandDrawList size=32 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field records: UiSliceRef element=UiDrawRecord offset=24 size=8 align=4 lifetime=arena
+
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGet = 0
   variant TrySet = 1
@@ -825,6 +845,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGetTreeExpanded = 23
   variant TrySetTreeExpanded = 24
   variant TryFocusCollectionItem = 25
+  variant ReplaceDrawList = 26
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGet = 0 payload=UiCommandTargetProperty
@@ -853,6 +874,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryGetTreeExpanded = 23 payload=UiCommandTreeKey
   variant TrySetTreeExpanded = 24 payload=UiCommandTreeKeyFlag
   variant TryFocusCollectionItem = 25 payload=UiCommandCollectionFocus
+  variant ReplaceDrawList = 26 payload=UiCommandDrawList
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

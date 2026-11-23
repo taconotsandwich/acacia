@@ -316,6 +316,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
         (&["vector-path"][..], IMAGE_SCENARIO),
+        (&["ui-draw"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (POPUP_ELEMENTS, POPUP_SCENARIO),
         (COMPONENT_ELEMENTS, COMPONENT_SCENARIO),
