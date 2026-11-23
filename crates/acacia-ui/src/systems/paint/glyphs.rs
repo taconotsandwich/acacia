@@ -2,7 +2,9 @@
 //! glyph's fill, then the stroke `text-stroke` draws along its outline.
 //!
 //! Every fill of the line goes in before any stroke, so a glyph's neighbour
-//! never covers the part of its stroke that reaches past its own ink.
+//! never covers the part of its stroke that reaches past its own ink. A
+//! `text-shadow` is the same bitmaps again, moved and drawn in one colour
+//! before any of them.
 
 use super::geometry::SelectedRun;
 use super::*;
@@ -51,6 +53,26 @@ pub(super) fn push_line_glyphs(
         let stroke = linear_rgba(style.text_stroke_color.resolve(color), opacity);
         for glyph in &line.glyphs {
             push_quad(geo, origin, glyph, glyph.stroke, stroke);
+        }
+    }
+}
+
+/// The shadow of one shaped line: every bitmap the line draws, its strokes
+/// included, from `origin`, which the caller has already moved by the
+/// shadow's offset, in the shadow's one colour.
+pub(super) fn push_line_shadow(
+    geo: &mut NodeGeometry,
+    style: &ComputedStyle,
+    line: &ShapedLine,
+    origin: LineOrigin,
+    color: [f32; 4],
+) {
+    for glyph in &line.glyphs {
+        push_quad(geo, origin, glyph, glyph.fill(), color);
+    }
+    if style.text_stroke_width > 0.0 {
+        for glyph in &line.glyphs {
+            push_quad(geo, origin, glyph, glyph.stroke, color);
         }
     }
 }

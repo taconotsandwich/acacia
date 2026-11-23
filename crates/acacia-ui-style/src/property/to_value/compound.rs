@@ -146,6 +146,23 @@ convert!(
     Vec<TransitionTarget> => Properties, Vec<Option<String>> => AnimationNames,
 );
 
+/// A text shadow is a shadow list holding nothing or one hard shadow.
+impl ToStyleValue for TextShadow {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(TypedValue::Shadows(match *self {
+            Self::None => Vec::new(),
+            Self::Offset { x, y, color } => vec![BoxShadow {
+                offset_x: x,
+                offset_y: y,
+                blur_radius: 0.0,
+                spread_radius: 0.0,
+                color,
+                inset: false,
+            }],
+        }))
+    }
+}
+
 /// One duration is a value; a list of several has no typed form.
 impl ToStyleValue for Vec<f32> {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {

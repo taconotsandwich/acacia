@@ -65,9 +65,9 @@ pub use property::{
     ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion, ScrollbarStyle,
     ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius, Sides,
     StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationThickness, TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction,
+    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use selector::{

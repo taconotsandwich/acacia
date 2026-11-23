@@ -11,8 +11,9 @@ use crate::property::{
     LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap,
     Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
     ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationThickness, TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction,
+    TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace,
+    WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -90,6 +91,8 @@ pub struct ComputedStyle {
     /// what colour. Both inherit, the way `color` does.
     pub text_stroke_width: f32,
     pub text_stroke_color: ColorOrCurrent,
+    /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
+    pub text_shadow: TextShadow,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -359,6 +362,7 @@ impl Default for ComputedStyle {
             placeholder_color: PlaceholderColor::Auto,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
+            text_shadow: TextShadow::None,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,

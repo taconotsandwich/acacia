@@ -1,13 +1,14 @@
 //! The grammars of the text paint and fitting longhands.
 //!
-//! They draw on the glyphs a text already has -- a stroke along each outline --
-//! or choose the size it is shaped at, so none of them is a box property and
-//! none of them has a CSS spelling older than the engine's own.
+//! They draw on the glyphs a text already has -- a stroke along each outline,
+//! a shadow behind them -- or choose the size it is shaped at, so none of them
+//! is a box property.
 
 use cssparser::Parser;
 
-use super::values::{parse_color_or_current, parse_length_percentage};
-use crate::property::{ColorOrCurrent, CssProperty, LengthPercentage};
+use super::advanced::parse_px_value;
+use super::values::{parse_color, parse_color_or_current, parse_length_percentage};
+use crate::property::{Color, ColorOrCurrent, CssProperty, LengthPercentage, TextShadow};
 
 /// `text-stroke-width`: `<length [0,inf]>` in pixels.
 ///
@@ -51,4 +52,23 @@ pub(crate) fn expand_text_stroke<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPr
         CssProperty::TextStrokeWidth(width.unwrap_or_default()),
         CssProperty::TextStrokeColor(color.unwrap_or(ColorOrCurrent::CurrentColor)),
     ])
+}
+
+/// `text-shadow: none | <color>? <length> <length> <color>?`, in pixels.
+///
+/// One hard shadow: a third length would be a blur radius, which this grammar
+/// does not take, and a comma would start a second shadow, which it does not
+/// take either. A shadow with no colour is black, as a `box-shadow` is.
+pub(crate) fn parse_text_shadow<'i>(input: &mut Parser<'i>) -> Result<TextShadow, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(TextShadow::None);
+    }
+    let leading = input.try_parse(parse_color).ok();
+    let x = parse_px_value(input)?;
+    let y = parse_px_value(input)?;
+    let color = match leading {
+        Some(color) => color,
+        None => input.try_parse(parse_color).unwrap_or(Color::BLACK),
+    };
+    Ok(TextShadow::Offset { x, y, color })
 }

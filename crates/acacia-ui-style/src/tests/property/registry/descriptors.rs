@@ -159,6 +159,7 @@ fn damage_classes_match_documented_css_behavior() {
         // A stroke is drawn along the glyphs the text already has.
         ("text-stroke-width", UiDamage::PAINT),
         ("text-stroke-color", UiDamage::PAINT),
+        ("text-shadow", UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
@@ -341,6 +342,7 @@ fn inheritance_matches_documented_css_behavior() {
             "fill-rule",
             "text-stroke-width",
             "text-stroke-color",
+            "text-shadow",
         ]
     );
 }

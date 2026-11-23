@@ -268,6 +268,53 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
     );
 }
 
+fn hard_shadow(blur: f32, spread: f32, inset: bool) -> UiShadow {
+    UiShadow {
+        offset_x: UiLengthPercentage::px(2.0),
+        offset_y: UiLengthPercentage::px(3.0),
+        blur: UiLengthPercentage::px(blur),
+        spread: UiLengthPercentage::px(spread),
+        color: [1.0, 0.0, 0.0, 1.0],
+        inset: inset.into(),
+    }
+}
+
+#[test]
+fn a_typed_text_shadow_is_one_hard_shadow_or_none() {
+    let mut arena = Vec::new();
+    let shadow = list(&mut arena, &[hard_shadow(0.0, 0.0, false)]);
+    equivalent(
+        "text-shadow",
+        UiPropertyValueData::ShadowList(shadow),
+        &arena,
+        "2px 3px red",
+    );
+    equivalent(
+        "text-shadow",
+        UiPropertyValueData::ShadowList(UiSliceRef::EMPTY),
+        &[],
+        "none",
+    );
+    let row = descriptor_by_name("text-shadow").unwrap();
+    for refused in [
+        vec![hard_shadow(4.0, 0.0, false)],
+        vec![hard_shadow(0.0, 1.0, false)],
+        vec![hard_shadow(0.0, 0.0, true)],
+        vec![hard_shadow(0.0, 0.0, false), hard_shadow(0.0, 0.0, false)],
+    ] {
+        let mut arena = Vec::new();
+        let shadows = list(&mut arena, &refused);
+        assert_eq!(
+            row.declaration_from_value(
+                &UiPropertyValue::new(UiPropertyValueData::ShadowList(shadows)),
+                &arena
+            ),
+            Err(UiValueRefusal::UnsupportedValue),
+            "{refused:?}"
+        );
+    }
+}
+
 #[test]
 fn malformed_compound_payloads_are_refused_before_writing() {
     let row = descriptor_by_name("transform").unwrap();

@@ -1,4 +1,6 @@
-use super::glyphs::{LineOrigin, push_line_glyphs};
+use acacia_ui_style::TextShadow;
+
+use super::glyphs::{LineOrigin, push_line_glyphs, push_line_shadow};
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -240,13 +242,27 @@ pub(super) fn append_shaped_text(
     color: Color,
     selected: Option<&SelectedRun>,
 ) {
+    let text_offset_x = |line: &acacia_ui_text::ShapedLine| match positioning {
+        TextPositioning::Flow => {
+            line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
+        }
+        TextPositioning::Positioned => 0.0,
+    };
+    // Every line's shadow goes in before any line's glyphs, so a shadow cast
+    // down onto the next line stays behind that line's text.
+    if let TextShadow::Offset { x, y, color } = style.text_shadow {
+        let shadow = linear_rgba(color, opacity);
+        for line in &shaped.lines {
+            let origin = LineOrigin {
+                x: layout.x + text_offset_x(line) + x,
+                y: layout.y + y,
+                baseline: layout.y + line.y + y,
+            };
+            push_line_shadow(geo, style, line, origin, shadow);
+        }
+    }
     for line in &shaped.lines {
-        let text_offset_x = match positioning {
-            TextPositioning::Flow => {
-                line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
-            }
-            TextPositioning::Positioned => 0.0,
-        };
+        let text_offset_x = text_offset_x(line);
         let baseline = layout.y + line.y;
         let rect_start = geo.rects.len();
         let over_start = geo.over_text_rects.len();

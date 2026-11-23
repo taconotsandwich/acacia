@@ -312,3 +312,4 @@ schema_version 1
 341 fill-rule d50201 evenodd
 360 text-stroke-width e80200000000 0px
 361 text-stroke-color e90200 currentcolor
+362 text-shadow ea0200 none

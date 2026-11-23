@@ -1,5 +1,6 @@
-//! What `text-stroke` puts on screen: the stroke colour along each glyph's
-//! outline, reaching past the fill and drawn over its edge.
+//! What `text-stroke` and `text-shadow` put on screen: the stroke colour along
+//! each glyph's outline, reaching past the fill and drawn over its edge, and
+//! a hard copy of the glyphs moved behind them.
 
 use super::{CanvasMode, SIZE, gallery, render_configured};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
@@ -79,4 +80,48 @@ fn a_text_stroke_paints_its_colour_along_the_outline() {
             .any(|pixel| pixel[..] == [255, 255, 255, 255]),
         "a 2px pen leaves the middle of a 44px stem filled"
     );
+}
+
+#[test]
+fn a_text_shadow_is_the_glyph_moved_behind_it() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let plain = label(&gpu, "");
+    let shadowed = label(&gpu, "text-shadow: 6px 6px red;");
+    let plain = plain.as_chunks::<4>().0;
+    let shadowed = shadowed.as_chunks::<4>().0;
+    let side = SIZE as usize;
+
+    let mut red = 0;
+    for (index, pixel) in shadowed.iter().enumerate() {
+        if !is_red(pixel) {
+            continue;
+        }
+        red += 1;
+        let (x, y) = (index % side, index / side);
+        assert!(
+            x >= 6 && y >= 6,
+            "red at ({x}, {y}) casts from off the canvas"
+        );
+        let caster = plain[(y - 6) * side + (x - 6)];
+        assert_ne!(
+            caster[..3],
+            [0, 0, 0],
+            "red at ({x}, {y}) has no glyph 6px up and left of it to cast it"
+        );
+    }
+    assert!(
+        red > 40,
+        "the shadow shows past the glyph: {red} red pixels"
+    );
+    for (plain, shadowed) in plain.iter().zip(shadowed) {
+        if plain[..] == [255, 255, 255, 255] {
+            assert_eq!(
+                shadowed[..],
+                [255, 255, 255, 255],
+                "the glyph is drawn over its own shadow"
+            );
+        }
+    }
 }

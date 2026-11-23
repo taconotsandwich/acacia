@@ -260,3 +260,17 @@ pub enum FontStyle {
     /// The oblique face: the upright design, slanted.
     Oblique,
 }
+
+/// CSS `text-shadow`: one copy of the glyphs, moved by an offset and drawn in
+/// one colour behind the text.
+///
+/// Only a hard shadow is drawn. The grammar takes no blur radius and no list,
+/// so a shadow is exactly the shape of the glyphs that cast it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum TextShadow {
+    /// No shadow, the initial value.
+    #[default]
+    None,
+    /// A shadow `x` pixels right of and `y` pixels below the text.
+    Offset { x: f32, y: f32, color: super::Color },
+}

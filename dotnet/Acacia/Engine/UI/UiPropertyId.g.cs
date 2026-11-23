@@ -197,6 +197,7 @@ public enum UiPropertyId : uint
 
     TextStrokeWidth = 360,
     TextStrokeColor = 361,
+    TextShadow = 362,
 
     Text = 1000,
     Value = 1001,
