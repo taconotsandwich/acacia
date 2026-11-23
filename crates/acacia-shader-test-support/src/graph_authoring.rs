@@ -8,6 +8,8 @@ use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
     GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphTargetProfile, GraphValue, descriptor,
 };
+use acacia_image::Texture;
+use acacia_loader::Handle;
 use acacia_material::{PendingShaderGraphMaterial, ShaderGraphMaterial};
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection,
@@ -117,6 +119,15 @@ pub struct BakedGraph {
 
 /// Compile `document` and bake its shader as a project build bakes it.
 pub fn bake_graph(gpu: &GpuDevice, document: &GraphDocument, alpha_mode: AlphaMode) -> BakedGraph {
+    bake_graph_with_textures(gpu, document, alpha_mode, HashMap::new())
+}
+
+pub fn bake_graph_with_textures(
+    gpu: &GpuDevice,
+    document: &GraphDocument,
+    alpha_mode: AlphaMode,
+    textures: HashMap<String, Handle<Texture>>,
+) -> BakedGraph {
     let target = GraphTargetProfile::default();
     let mut resolver = SameAsset;
     let mut context = GraphCompileContext::new(&target, &mut resolver);
@@ -134,7 +145,7 @@ pub fn bake_graph(gpu: &GpuDevice, document: &GraphDocument, alpha_mode: AlphaMo
             textures: HashMap::new(),
         },
     )
-    .resolve(Arc::new(reflection), HashMap::new())
+    .resolve(Arc::new(reflection), textures)
     .unwrap();
     let source = ProjectShaderSource {
         library_key: material.shader_key().shader,

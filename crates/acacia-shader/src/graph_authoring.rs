@@ -14,7 +14,7 @@ pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
 pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-texture-colour-space";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-normal-maps";
 
 /// Stable descriptor keys used by the Shader Graph authoring domain.
 pub struct ShaderGraphDescriptorKeys;
@@ -68,6 +68,10 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_LENGTH: &'static str = "acacia.shader.node.vector.length";
     pub const NODE_DISTANCE: &'static str = "acacia.shader.node.vector.distance";
     pub const NODE_REFLECT: &'static str = "acacia.shader.node.vector.reflect";
+    pub const NODE_NORMAL_UNPACK: &'static str = "acacia.shader.node.normal.unpack";
+    pub const NODE_NORMAL_STRENGTH: &'static str = "acacia.shader.node.normal.strength";
+    pub const NODE_NORMAL_BLEND: &'static str = "acacia.shader.node.normal.blend";
+    pub const NODE_TANGENT_TO_WORLD: &'static str = "acacia.shader.node.normal.tangent_to_world";
     pub const NODE_SPLIT: &'static str = "acacia.shader.node.channel.split";
     pub const NODE_COMBINE: &'static str = "acacia.shader.node.channel.combine";
     pub const NODE_SWIZZLE: &'static str = "acacia.shader.node.channel.swizzle";

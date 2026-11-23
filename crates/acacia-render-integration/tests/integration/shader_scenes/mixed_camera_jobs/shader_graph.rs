@@ -228,3 +228,5 @@ fn an_unlit_graph_draws_on_the_forward_path() {
     let graph = bake_graph(&gpu, &unlit_blue_graph(1.0), AlphaMode::Opaque);
     assert_eq!(graph_pixels(&gpu, 1, &graph, &[], FORWARD), want);
 }
+
+mod normals;

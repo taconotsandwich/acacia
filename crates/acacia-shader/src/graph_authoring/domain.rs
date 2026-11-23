@@ -13,6 +13,7 @@ use super::ShaderGraphDescriptorKeys as Keys;
 
 mod custom_function;
 mod inputs;
+mod normals;
 
 use inputs::Input;
 mod uv_procedural;
@@ -364,6 +365,10 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             "Size",
             Keys::TYPE_VEC2,
         ),
+        normals::unpack(),
+        normals::strength(),
+        normals::blend(),
+        normals::tangent_to_world(),
         custom_function::node_kind(),
         kind(
             Keys::NODE_OUTPUT_UNLIT,

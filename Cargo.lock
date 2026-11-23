@@ -5905,6 +5905,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-gpu-test-support",
  "acacia-graph",
+ "acacia-image",
  "acacia-loader",
  "acacia-material",
  "acacia-render",

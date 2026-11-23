@@ -179,6 +179,24 @@ pub(super) fn plan_node(
         ShaderGraphDescriptorKeys::NODE_REFLECT => {
             (NodeKind::Reflect, fixed(&[PortType::Vec3; 2], PortType::Vec3), None)
         }
+        ShaderGraphDescriptorKeys::NODE_NORMAL_UNPACK => (
+            NodeKind::NormalUnpack,
+            fixed(&[PortType::Color, PortType::Float], PortType::Vec3),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_NORMAL_STRENGTH => (
+            NodeKind::NormalStrength,
+            fixed(&[PortType::Vec3, PortType::Float], PortType::Vec3),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_NORMAL_BLEND => (
+            NodeKind::NormalBlend,
+            fixed(&[PortType::Vec3, PortType::Vec3], PortType::Vec3),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_TANGENT_TO_WORLD => {
+            (NodeKind::TangentToWorld, fixed(&[PortType::Vec3], PortType::Vec3), None)
+        }
         ShaderGraphDescriptorKeys::NODE_SPLIT => (NodeKind::Split, NodeCategory::Split, None),
         ShaderGraphDescriptorKeys::NODE_COMBINE => {
             (NodeKind::Combine, fixed(&[PortType::Float; 4], PortType::Vec4), None)

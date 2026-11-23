@@ -101,6 +101,16 @@ pub enum NodeKind {
     Distance,
     Reflect,
 
+    // -- Tangent-space normals --
+    /// Decode RGB in [0, 1], scaling tangent-space XY by strength.
+    NormalUnpack,
+    /// Scale tangent-space XY, preserving Z.
+    NormalStrength,
+    /// Reoriented normal mapping: rotate Detail onto Base.
+    NormalBlend,
+    /// Transform a tangent-space normal through the mesh tangent frame.
+    TangentToWorld,
+
     // -- Channel --
     Split,
     Combine,
@@ -230,6 +240,10 @@ impl NodeKind {
             Length => "Length",
             Distance => "Distance",
             Reflect => "Reflect",
+            NormalUnpack => "NormalUnpack",
+            NormalStrength => "NormalStrength",
+            NormalBlend => "NormalBlend",
+            TangentToWorld => "TangentToWorld",
             Split => "Split",
             Combine => "Combine",
             Swizzle(_) => "Swizzle",

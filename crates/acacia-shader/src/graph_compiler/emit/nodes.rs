@@ -107,6 +107,30 @@ impl<'g> EmitCtx<'g> {
                 Some((format!("reflect({i}, {n})"), t))
             }
 
+            NodeKind::NormalUnpack | NodeKind::NormalStrength => {
+                let normal = self.req_coerced(id, 0, Vec3)?;
+                let strength = self.req_coerced(id, 1, Float)?;
+                let normal = if matches!(node.kind, NodeKind::NormalUnpack) {
+                    let decoded = format!("n{id}_decoded");
+                    self.push_let(&decoded, &format!("({normal}) * 2.0 - 1.0"));
+                    decoded
+                } else {
+                    normal
+                };
+                Some((format!("vec3<f32>(({normal}).xy * {strength}, ({normal}).z)"), Vec3))
+            }
+            NodeKind::NormalBlend => {
+                self.helpers.insert("sg_normal_blend");
+                let base = self.req_coerced(id, 0, Vec3)?;
+                let detail = self.req_coerced(id, 1, Vec3)?;
+                Some((format!("sg_normal_blend({base}, {detail})"), Vec3))
+            }
+            NodeKind::TangentToWorld => {
+                self.helpers.insert("sg_tangent_to_world");
+                let normal = self.req_coerced(id, 0, Vec3)?;
+                Some((format!("sg_tangent_to_world(in, {normal})"), Vec3))
+            }
+
             // -- channel --
             NodeKind::Combine => {
                 let r = self.opt_coerced(id, 0, Float, "0.0")?;

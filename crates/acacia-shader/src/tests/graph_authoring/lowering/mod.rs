@@ -1,6 +1,7 @@
 mod custom;
 mod geometry;
 mod math;
+mod normals;
 mod port_defaults;
 mod support;
 mod textures;
