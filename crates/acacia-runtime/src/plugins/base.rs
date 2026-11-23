@@ -8,7 +8,15 @@ mod core;
 mod domain;
 #[path = "base/media.rs"]
 mod media;
-pub(crate) use media::start_audio_output;
+#[cfg(all(
+    test,
+    feature = "acacia-video",
+    feature = "acacia-rendering",
+    not(feature = "server"),
+    target_os = "linux"
+))]
+pub(crate) use media::install_video_backends_once;
+pub(crate) use media::{install_video_backends, start_audio_output};
 #[path = "base/render_support.rs"]
 mod render_support;
 

@@ -46,6 +46,65 @@ pub(super) fn add_media_plugins(app: &mut App, config: &RuntimeConfig) {
 )))]
 pub(super) fn add_media_plugins(_app: &mut App, _config: &RuntimeConfig) {}
 
+/// Offers Vulkan Video on the renderer's device to video playback, ahead of
+/// the software decoder the registry always puts last, once that device exists.
+///
+/// The installed list is process-wide, so the first app with a device installs
+/// it and every later app in the process plays through the same list. The
+/// once-guard keeps those later apps from installing again; an install that
+/// still fails, because another host installed first or a clip opened before
+/// the device came up, leaves playback on the software decoder and says why.
+/// A device that cannot decode AV1 is declined clip by clip, so playback on it
+/// falls through to the software decoder as well.
+#[cfg(all(
+    feature = "acacia-video",
+    feature = "acacia-rendering",
+    not(feature = "server"),
+    target_os = "linux"
+))]
+pub(crate) fn install_video_backends(app: &App, config: &RuntimeConfig) {
+    static INSTALL: std::sync::Once = std::sync::Once::new();
+    install_video_backends_once(&INSTALL, config, || {
+        app.world.get_resource::<acacia_gpu::GpuDevice>().map(|device| {
+            let vulkan: std::sync::Arc<dyn acacia_video::DecodeBackend> =
+                std::sync::Arc::new(acacia_video_vulkan::VulkanBackend::new(&device));
+            vec![vulkan]
+        })
+    });
+}
+
+#[cfg(all(
+    feature = "acacia-video",
+    feature = "acacia-rendering",
+    not(feature = "server"),
+    target_os = "linux"
+))]
+pub(crate) fn install_video_backends_once(
+    once: &std::sync::Once,
+    config: &RuntimeConfig,
+    backends: impl FnOnce() -> Option<Vec<std::sync::Arc<dyn acacia_video::DecodeBackend>>>,
+) {
+    if !config.has_package("acacia-video") {
+        return;
+    }
+    let Some(backends) = backends() else {
+        return;
+    };
+    once.call_once(|| {
+        if let Err(error) = acacia_video::install_backends(backends) {
+            tracing::warn!("hardware video decode is off: {error}");
+        }
+    });
+}
+
+#[cfg(not(all(
+    feature = "acacia-video",
+    feature = "acacia-rendering",
+    not(feature = "server"),
+    target_os = "linux"
+)))]
+pub(crate) fn install_video_backends(_app: &App, _config: &RuntimeConfig) {}
+
 #[cfg(all(feature = "acacia-audio", not(feature = "server")))]
 pub(crate) fn start_audio_output(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-audio") {

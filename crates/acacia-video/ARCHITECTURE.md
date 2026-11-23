@@ -65,8 +65,9 @@ with a `DecodeRequest` built from the clip's metadata, and keeps the
 first whose `open` succeeds. `acacia-video-vulkan` serves Linux and
 Windows on the renderer's native Vulkan device, and
 `acacia-video-videotoolbox` arm64 macOS, iOS and visionOS;
-`BackendId::WebCodecs` has no implementation. Only tests call
-`install_backends`, so players and the editor decode with rav1d.
+`BackendId::WebCodecs` has no implementation. On Linux `acacia-runtime`
+installs `acacia-video-vulkan` once its renderer's device exists; elsewhere
+only tests call `install_backends`, so playback decodes with rav1d.
 
 ## Invariants and decisions
 

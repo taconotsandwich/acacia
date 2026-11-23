@@ -4932,6 +4932,7 @@ dependencies = [
  "acacia-ui-script",
  "acacia-vfx",
  "acacia-video",
+ "acacia-video-vulkan",
  "acacia-water",
  "acacia-window",
  "acacia-winit",

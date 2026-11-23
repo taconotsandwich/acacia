@@ -74,6 +74,11 @@
 //! no-op, because either one means a clip is already playing on a registry that
 //! does not match the list.
 //!
+//! The runtime is that host for every player on Linux. Once its renderer's
+//! device exists it installs Vulkan Video on that device. The first app with a
+//! device in a process installs, and any later app in the same process plays
+//! through that list. Players elsewhere decode with rav1d.
+//!
 //! Selection is observable and overridable. `VideoSnapshot` carries which
 //! backend was chosen and why the others declined, as structured data.
 //! `ACACIA_VIDEO_BACKEND` forces one, parsed as a pure function over the value
@@ -136,7 +141,7 @@
 //!
 //! ## Vulkan Video
 //!
-//! **Opt-in, one vendor validated of two**
+//! **Installed by the runtime on Linux, one vendor validated of two**
 //!
 //! An RTX 3090 on driver 580.65.06, Vulkan 1.4.312, decodes the six-frame
 //! 256x256 AV1 fixture and the post-seek frame matching rav1d exactly,

@@ -4,7 +4,7 @@ AV1 hardware decoding through Vulkan Video (`VK_KHR_video_decode_av1`) on
 the renderer's own logical device, as a `DecodeBackend` for the registry
 in `acacia-video`.
 
-Package: `acacia-video`. Zone: dev.
+Package: `acacia-video`. Zone: runtime.
 
 ## Responsibilities
 
@@ -108,7 +108,8 @@ Package: `acacia-video`. Zone: dev.
   `acacia-video` cannot depend on it (a cycle).
 - Dev: `acacia-video-fixtures` (conformance suite, committed fixtures,
   rav1d references), `acacia-core`.
-- Dependents: none.
+- Dependents: `acacia-runtime` on Linux, under its `acacia-video`
+  feature.
 
 ## Testing
 
@@ -134,4 +135,6 @@ Package: `acacia-video`. Zone: dev.
 ## Entry points
 
 - `VulkanBackend::new`, passed to `BackendRegistry::new` or
-  `install_backends` ahead of `Av1Backend`. Only this crate's tests do so.
+  `install_backends` ahead of `Av1Backend`. `acacia-runtime` installs it
+  on Linux once the renderer's device exists; this crate's tests build
+  registries of their own with it.
