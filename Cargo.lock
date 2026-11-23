@@ -153,23 +153,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-animation-inspection"
-version = "0.1.0"
-dependencies = [
- "acacia-animation2d",
- "acacia-animation3d",
- "acacia-app",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor-play",
- "acacia-editor-runtime",
- "acacia-loader",
- "linkme",
- "uuid",
-]
-
-[[package]]
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
@@ -585,23 +568,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "acacia-behavior-inspection"
-version = "0.1.0"
-dependencies = [
- "acacia-behavior",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor-play",
- "acacia-editor-runtime",
- "acacia-graph",
- "base64 0.23.1",
- "linkme",
- "serde_json",
- "uuid",
 ]
 
 [[package]]
@@ -1513,6 +1479,7 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-audio-device",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-console",
  "acacia-core",
@@ -1528,6 +1495,7 @@ dependencies = [
  "acacia-fbx",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-graph",
  "acacia-graph-view",
  "acacia-input",
  "acacia-light3d",
@@ -1566,6 +1534,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-world-hydrate",
+ "base64 0.23.1",
  "glam 0.34.2",
  "image",
  "linkme",
@@ -2680,15 +2649,8 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
- "acacia-animation-inspection",
- "acacia-animation2d",
- "acacia-animation3d",
- "acacia-api-desc",
  "acacia-asset",
- "acacia-behavior-inspection",
  "acacia-benchmark-support",
- "acacia-binary",
- "acacia-core",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
@@ -2698,8 +2660,6 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-test-host",
- "glam 0.34.2",
- "serde",
  "serde_json",
  "tempfile",
  "uuid",

@@ -71,8 +71,6 @@ default = [
 # that only publishes what its scripts declare builds without it and links no
 # engine at all - the manifest half needs the registry, not a running world.
 play-backend = [
-    "dep:acacia-animation-inspection",
-    "dep:acacia-behavior-inspection",
     "dep:acacia-editor-play",
     "dep:acacia-editor-runtime",
     # The play backend itself lives in the editor runtime's editor package.
@@ -200,9 +198,6 @@ editor-package-acacia-water = [
 [dependencies]
 acacia-node = { path = "../acacia-node", features = ["authoring"], optional = true }
 acacia-test-host = { path = "../acacia-test-host", default-features = false, features = ["native"], optional = true }
-# Each domain's inspection crate links in and registers its provider.
-acacia-animation-inspection = { path = "../acacia-animation-inspection", optional = true }
-acacia-behavior-inspection = { path = "../acacia-behavior-inspection", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 # The document the child publishes, named where the emission is checked.
@@ -215,15 +210,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-# The animation fixture imports what a project publishes and reads what comes back.
-acacia-animation2d = { path = "../acacia-animation2d" }
-acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
-acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-asset = { path = "../acacia-asset" }
-acacia-binary = { path = "../acacia-binary" }
-acacia-core = { path = "../acacia-core" }
-glam.workspace = true
-serde.workspace = true
 # Only the fixture inspection provider names the world it reads.
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["editor-package-acacia-editor"] }

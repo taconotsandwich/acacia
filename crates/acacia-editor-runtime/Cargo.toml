@@ -188,6 +188,8 @@ editor-package-acacia-navigation3d = [
 ]
 editor-package-acacia-behavior = [
     "acacia-shader-aot?/acacia-behavior",
+    "dep:acacia-behavior",
+    "acacia-behavior/inspection",
     "acacia-runtime/acacia-behavior",
     "acacia-editor?/editor-package-acacia-behavior",
     "acacia-editor-manifest?/editor-package-acacia-behavior",
@@ -244,7 +246,9 @@ editor-package-acacia-http = [
 editor-package-acacia-graph = [
     "editor-package-acacia-ui",
     "acacia-shader-aot?/acacia-graph",
+    "dep:acacia-graph",
     "dep:acacia-graph-view",
+    "acacia-behavior?/graph-authoring",
     "acacia-runtime/acacia-graph",
     "acacia-editor?/editor-package-acacia-graph",
     "acacia-editor-manifest?/editor-package-acacia-graph",
@@ -417,6 +421,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
@@ -424,6 +429,8 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+# Graph authoring, which the behavior inspection tests author a brain's graph with.
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
@@ -524,6 +531,7 @@ acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # `acacia-ui` re-exports none of that, and the test needs the baked shader
 # library this crate's build script produces, which is why it lives here.
 acacia-ui-paint = { path = "../acacia-ui-paint" }
+base64.workspace = true
 tempfile = { workspace = true }
 # The frame comparison rewrites its project copy's manifest to enable the host's
 # platform package.
@@ -559,6 +567,13 @@ test = false
 [[test]]
 name = "native_live_fields"
 required-features = ["native-play"]
+
+# The inspection providers the image's packages link, read through the
+# registry a play child serves them from.
+[[test]]
+name = "inspection"
+path = "tests/inspection/main.rs"
+required-features = ["editor-package-acacia-editor"]
 
 [lints]
 workspace = true

@@ -1,6 +1,5 @@
 //! The providers reading a world the way a session's recorders leave it: each animator under its
-//! entity, and the history under the nil entity. Real sessions are covered by the play child's own
-//! tests.
+//! entity, and the history under the nil entity. Real sessions are covered in `animation_sessions`.
 
 use acacia_animation2d::{AnimationPlugin2D, Animator2D, SpriteAnimationClip};
 use acacia_animation3d::AnimationRuntimePlugin;
@@ -21,11 +20,11 @@ use acacia_core::playback::{
 };
 use acacia_ecs::{Entity, FrameExecution, World};
 use acacia_editor_play::{GraphRevision, InspectionRecord};
-use acacia_editor_runtime::{INSPECTION_PROVIDERS, InspectionProvider};
+use acacia_editor_runtime::InspectionProvider;
 use acacia_loader::Handle;
 use uuid::Uuid;
 
-use super::{AnimatorInspectionProvider, SpriteInspectionProvider};
+use super::provider;
 
 /// An app that runs the animators, prepared for inspection by `provider`.
 fn session(provider: &dyn InspectionProvider) -> App {
@@ -81,38 +80,23 @@ fn loaded_graph() -> (Handle<AnimationGraph>, u64) {
 }
 
 #[test]
-fn linking_this_crate_registers_both_providers() {
-    let mut domains = INSPECTION_PROVIDERS
-        .iter()
-        .map(|provider| provider().domain().to_owned())
-        .collect::<Vec<_>>();
-    domains.sort();
-    let mut expected = [
-        ANIMATION3D_INSPECTION_DOMAIN,
-        SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-    ];
-    expected.sort();
-
-    assert_eq!(domains, expected);
-}
-
-#[test]
 fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
     let world = World::new();
 
     assert_eq!(
-        AnimatorInspectionProvider.capture(&world, &[]),
+        provider(ANIMATION3D_INSPECTION_DOMAIN).capture(&world, &[]),
         Ok(Vec::new())
     );
     assert_eq!(
-        SpriteInspectionProvider.capture(&world, &[]),
+        provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN).capture(&world, &[]),
         Ok(Vec::new())
     );
 }
 
 #[test]
 fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
-    let mut app = session(&AnimatorInspectionProvider);
+    let animators = provider(ANIMATION3D_INSPECTION_DOMAIN);
+    let mut app = session(&*animators);
     let (graph, revision) = loaded_graph();
     let graph_id = graph.id();
     let pending = Handle::<AnimationGraph>::new(AssetId::new());
@@ -125,7 +109,7 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
         .add_component(waiting, Animator3D::from_graph_handle(pending));
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let records = AnimatorInspectionProvider.capture(&app.world, &[]).unwrap();
+    let records = animators.capture(&app.world, &[]).unwrap();
     assert_eq!(records.len(), 3, "one per animator and the history");
 
     let record = record_of(&app, &records, running);
@@ -158,14 +142,15 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
 
 #[test]
 fn a_sprite_animator_reads_as_its_rows_and_its_start_reaches_the_history() {
-    let mut app = session(&SpriteInspectionProvider);
+    let sprites = provider(SPRITE_PLAYBACK_INSPECTION_DOMAIN);
+    let mut app = session(&*sprites);
     let clip = Handle::<SpriteAnimationClip>::new(AssetId::new());
     let clip_id = clip.id();
     let entity = app.world.spawn();
     app.world.add_component(entity, Animator2D::new(clip));
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let records = SpriteInspectionProvider.capture(&app.world, &[]).unwrap();
+    let records = sprites.capture(&app.world, &[]).unwrap();
     assert_eq!(records.len(), 2, "one for the animator and the history");
 
     let record = record_of(&app, &records, entity);

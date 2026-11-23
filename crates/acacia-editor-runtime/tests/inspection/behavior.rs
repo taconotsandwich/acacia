@@ -15,7 +15,7 @@ use acacia_binary::value::Value;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionRecord};
-use acacia_editor_runtime::{INSPECTION_PROVIDERS, InspectionProvider};
+use acacia_editor_runtime::InspectionProvider;
 use acacia_graph::{
     DescriptorKey, DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext,
     GraphCompiler, GraphDocument, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
@@ -24,7 +24,12 @@ use acacia_graph::{
 use base64::Engine;
 use uuid::Uuid;
 
-use super::BehaviorInspectionProvider;
+use super::provider;
+
+/// The provider this image links for the behavior domain.
+fn inspector() -> Box<dyn InspectionProvider> {
+    provider(BEHAVIOR_INSPECTION_DOMAIN)
+}
 
 fn key(key: &str) -> DescriptorKey {
     descriptor(key).expect("a behavior key").key
@@ -245,7 +250,7 @@ impl Running {
     }
 
     fn capture(&self) -> Vec<InspectionRecord> {
-        BehaviorInspectionProvider
+        inspector()
             .capture(&self.world, &[])
             .expect("the capture succeeds")
     }
@@ -286,25 +291,12 @@ fn ready_leaf(records: &[InspectionRecord]) -> (u32, Option<bool>) {
 }
 
 #[test]
-fn linking_this_crate_registers_the_provider() {
-    let domains = INSPECTION_PROVIDERS
-        .iter()
-        .map(|provider| provider().domain().to_owned())
-        .collect::<Vec<_>>();
-
-    assert_eq!(domains, [BEHAVIOR_INSPECTION_DOMAIN]);
-}
-
-#[test]
 fn a_world_without_brains_has_nothing_to_report() {
     let mut world = World::new();
     let entity = world.spawn();
     world.assign_id(entity);
 
-    assert_eq!(
-        BehaviorInspectionProvider.capture(&world, &[]),
-        Ok(Vec::new())
-    );
+    assert_eq!(inspector().capture(&world, &[]), Ok(Vec::new()));
 }
 
 #[test]
@@ -361,7 +353,7 @@ fn a_forced_condition_changes_what_the_brain_does_and_the_answer_says_so() {
 
     let revision = authored_revision(&settled.document);
     let command = running.force(revision, ready, Some(true));
-    let answer = BehaviorInspectionProvider
+    let answer = inspector()
         .command(&mut running.world, &command)
         .expect("the brain runs this revision");
     assert_eq!(ready_leaf(&answer), (ready, Some(true)));
@@ -372,7 +364,7 @@ fn a_forced_condition_changes_what_the_brain_does_and_the_answer_says_so() {
     assert_eq!(strike.identity.source_node, Some(settled.strike.uuid()));
 
     let command = running.force(revision, ready, None);
-    BehaviorInspectionProvider
+    inspector()
         .command(&mut running.world, &command)
         .expect("the brain runs this revision");
     assert_eq!(ready_leaf(&running.capture()), (ready, None));
@@ -386,7 +378,7 @@ fn a_command_for_another_revision_is_refused_and_changes_nothing() {
     let stale = authored_revision(&settled.document).map(|revision| revision ^ 1);
 
     let command = running.force(stale, ready, Some(true));
-    let refused = BehaviorInspectionProvider
+    let refused = inspector()
         .command(&mut running.world, &command)
         .expect_err("the brain runs another revision");
 
@@ -401,7 +393,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
     let revision = authored_revision(&settled.document);
     let (ready, _) = ready_leaf(&running.capture());
 
-    let not_json = BehaviorInspectionProvider
+    let not_json = inspector()
         .command(&mut running.world, b"\xff")
         .expect_err("not a command");
     assert!(not_json.contains("not a behavior command"), "{not_json}");
@@ -414,7 +406,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
         value: Some(true),
     })
     .expect("the command serializes");
-    let no_entity = BehaviorInspectionProvider
+    let no_entity = inspector()
         .command(&mut running.world, &elsewhere)
         .expect_err("no such entity");
     assert!(no_entity.contains("no entity"), "{no_entity}");
@@ -427,7 +419,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
         value: Some(true),
     })
     .expect("the command serializes");
-    let no_brain = BehaviorInspectionProvider
+    let no_brain = inspector()
         .command(&mut running.world, &released)
         .expect_err("no such brain");
     assert!(no_brain.contains("no longer"), "{no_brain}");
