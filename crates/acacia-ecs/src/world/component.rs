@@ -320,8 +320,15 @@ impl World {
 
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
+        self.get_component_mut_by_id(entity, ComponentTypeId::of::<T>())
+    }
+
+    pub(crate) fn get_component_mut_by_id<T: 'static>(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<&mut T> {
         let (archetype_id, row) = self.entity_location(entity)?;
-        let type_id = ComponentTypeId::of::<T>();
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
         }

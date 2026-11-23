@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
-use acacia_core::__private::collections::HashSet;
 use acacia_derive::Component;
 use glam::{Affine3A, Quat, Vec3};
+use hashbrown::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
 
@@ -157,18 +157,17 @@ impl World {
         let global_tid = ComponentTypeId::of::<GlobalTransform3D>();
         let children_tid = ComponentTypeId::of::<Children>();
         let parent_tid = ComponentTypeId::of::<Parent>();
-        let mut dirty = HashSet::new();
-        dirty.extend(
-            self.iter_component_changes_by_id(local_tid, read)
-                .map(|change| change.entity),
-        );
+        // An entity whose local transform and parent both changed is listed
+        // twice; the `propagated` check below visits it once.
+        let mut dirty: Vec<_> = self
+            .iter_component_changes_by_id(local_tid, read)
+            .map(|change| change.entity)
+            .collect();
         dirty.extend(
             self.iter_component_changes_by_id(parent_tid, read)
                 .map(|change| change.entity)
                 .filter(|entity| self.get_component::<LocalTransform3D>(*entity).is_some()),
         );
-
-        let mut dirty: Vec<_> = dirty.into_iter().collect();
         sort_entities_by_hierarchy_depth(self, &mut dirty, parent_tid);
         let mut propagated = HashSet::new();
         let mut child_stack = Vec::new();
@@ -271,14 +270,22 @@ impl World {
         global: GlobalTransform3D,
         global_tid: ComponentTypeId,
     ) -> bool {
-        if self
+        let existing = self
             .get_component_by_id::<GlobalTransform3D>(entity, global_tid)
-            .is_some_and(|existing| *existing == global)
-        {
-            return false;
+            .map(|existing| *existing == global);
+        match existing {
+            Some(true) => false,
+            Some(false) => {
+                *self
+                    .get_component_mut_by_id::<GlobalTransform3D>(entity, global_tid)
+                    .expect("global transform was read above") = global;
+                true
+            }
+            None => {
+                self.add_component(entity, global);
+                true
+            }
         }
-        self.add_component(entity, global);
-        true
     }
 }
 

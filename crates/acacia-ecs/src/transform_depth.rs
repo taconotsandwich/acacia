@@ -1,5 +1,5 @@
-use acacia_core::__private::collections::HashMap;
 use alloc::vec::Vec;
+use hashbrown::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity};
 
@@ -81,5 +81,5 @@ pub(crate) fn sort_entities_by_hierarchy_depth(
         }
     }
 
-    entities.sort_unstable_by_key(|entity| depths.get(entity).copied().unwrap_or(0));
+    entities.sort_by_cached_key(|entity| depths.get(entity).copied().unwrap_or(0));
 }
