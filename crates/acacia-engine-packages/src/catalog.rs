@@ -102,6 +102,10 @@ pub struct EnginePackageSpec {
     pub shader_aot_feature_entries: &'static [&'static str],
     pub editor_app_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-acceptance besides
+    /// forwarding the package to the hosts it drives: the package's crates
+    /// its acceptance tests link.
+    pub acceptance_feature_entries: &'static [&'static str],
 }
 
 const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
@@ -184,6 +188,8 @@ struct RawEnginePackageSpec {
     editor_app_feature_entries: Vec<String>,
     #[serde(default)]
     facade_feature_entries: Vec<String>,
+    #[serde(default)]
+    acceptance_feature_entries: Vec<String>,
 }
 
 fn parsed_catalog() -> &'static [EnginePackageSpec] {
@@ -258,6 +264,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     shader_aot_feature_entries: leak_string_slice(raw.shader_aot_feature_entries),
                     editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
+                    acceptance_feature_entries: leak_string_slice(raw.acceptance_feature_entries),
                 }
             })
             .collect::<Vec<_>>();
@@ -561,6 +568,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.facade_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.acceptance_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "\n");

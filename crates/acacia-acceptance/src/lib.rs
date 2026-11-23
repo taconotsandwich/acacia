@@ -1,5 +1,11 @@
 //! Shared world state and contract validation for Acacia's Gherkin acceptance
 //! suite.
+//!
+//! The whole library is the scenario harness, so it builds only with the
+//! `harness` feature: a test that spans two packages links neither it nor the
+//! packages the scenarios drive.
+
+#![cfg(feature = "harness")]
 
 mod bounded_file;
 mod bounded_wasm;

@@ -39,6 +39,9 @@ pub enum CargoFeatureContext {
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
     Facade,
+    /// acacia-acceptance: one feature per package, named by its id, so each
+    /// test target builds only the packages it names in `required-features`.
+    Acceptance,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,7 +76,7 @@ pub fn cargo_features_for_package(
 /// A package's features in a context's crate.
 pub(crate) fn features_of(
     context: CargoFeatureContext,
-    spec: &EnginePackageSpec,
+    spec: &'static EnginePackageSpec,
 ) -> &'static [&'static str] {
     match context {
         CargoFeatureContext::Runtime => spec.runtime_features,
@@ -94,6 +97,7 @@ pub(crate) fn features_of(
         | CargoFeatureContext::ShaderAot => spec.import_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
         CargoFeatureContext::Facade => spec.facade_features,
+        CargoFeatureContext::Acceptance => std::slice::from_ref(&spec.id),
     }
 }
 
@@ -129,6 +133,7 @@ fn feature_entries_of(
         CargoFeatureContext::ShaderAot => spec.shader_aot_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
+        CargoFeatureContext::Acceptance => spec.acceptance_feature_entries,
     }
 }
 
@@ -164,7 +169,8 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::TestRunner
         | CargoFeatureContext::Cli
         | CargoFeatureContext::ShaderAot
-        | CargoFeatureContext::EditorApp => Some(
+        | CargoFeatureContext::EditorApp
+        | CargoFeatureContext::Acceptance => Some(
             default_members_of(context)
                 .iter()
                 .map(|member| (*member).to_string())
@@ -200,6 +206,7 @@ fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
         // The crates the GPU scene tests, benches and examples drive beside
         // the baked packages; the baking hosts leave them off.
         CargoFeatureContext::ShaderAot => &["render-tests"],
+        CargoFeatureContext::Acceptance => &["harness"],
         _ => &[],
     }
 }
@@ -309,6 +316,18 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             context: CargoFeatureContext::ShaderAot,
             optional: true,
         }],
+        CargoFeatureContext::Acceptance => &[
+            Forward {
+                krate: "acacia-editor-runtime",
+                context: CargoFeatureContext::EditorRuntime,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-import",
+                context: CargoFeatureContext::Import,
+                optional: true,
+            },
+        ],
         _ => &[],
     }
 }
