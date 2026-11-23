@@ -9,10 +9,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import queue
+import threading
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from control import run_fixture
+from control import PATIENCE, run_fixture, wait_until
 from creation_gate import CreationGate
 
 
@@ -137,8 +139,7 @@ class Server:
             '--log-target=stderr', '--log-level=warning',
             '--dl-search-path=' + str(self.sysroot/'lib64/pulseaudio/modules'), '-n', '-F', str(script),
         ], stdout=self.output, stderr=subprocess.STDOUT)
-        deadline = time.monotonic() + 5
-        while True:
+        def ready():
             result = self.command('list', 'short', 'sinks')
             if result.returncode == 0 and 'acacia_sink' in result.stdout:
                 modules = self.command('list', 'short', 'modules')
@@ -147,12 +148,12 @@ class Server:
                               if (fields := line.split('\t'))[1] == 'module-null-sink'
                               and 'sink_name=acacia_sink' in fields[2].split())
                 self.modules['acacia_sink'] = module[0]
-                return
-            if self.process.poll() is not None or time.monotonic() >= deadline:
-                self.stop()
-                raise RuntimeError('private PulseAudio did not start: ' + result.stderr
-                                   + '\n' + (self.directory/'server.log').read_text())
-            time.sleep(0.02)
+                return True
+            if self.process.poll() is not None:
+                raise RuntimeError('private PulseAudio exited before readiness: ' + result.stderr)
+            return False
+
+        wait_until('private PulseAudio did not start', ready)
 
     def stop(self, crash=False):
         if self.creation_gate is not None:
@@ -193,14 +194,17 @@ class Server:
             return self.kill(request['pid'], request['stream'])
         elif action == 'freeze':
             self.process.send_signal(signal.SIGSTOP)
-            deadline = time.monotonic() + 2
-            while True:
-                state = next(line for line in Path(f'/proc/{self.process.pid}/status').read_text().splitlines()
-                             if line.startswith('State:'))
-                if state.split()[1] == 'T':
-                    break
-                assert time.monotonic() < deadline, state
-                time.sleep(0.005)
+            stopped = queue.Queue(maxsize=1)
+
+            def wait_stopped():
+                stopped.put(os.waitpid(self.process.pid, os.WUNTRACED))
+
+            threading.Thread(target=wait_stopped, daemon=True).start()
+            try:
+                pid, status = stopped.get(timeout=PATIENCE)
+            except queue.Empty as error:
+                raise RuntimeError('PulseAudio did not stop after SIGSTOP') from error
+            assert pid == self.process.pid and os.WIFSTOPPED(status), status
         elif action == 'thaw':
             self.process.send_signal(signal.SIGCONT)
         elif action == 'suspend_sink':

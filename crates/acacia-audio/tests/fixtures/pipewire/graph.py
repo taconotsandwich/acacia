@@ -1,5 +1,5 @@
 import json
-import time
+from control import wait_until
 
 
 class Graph:
@@ -52,14 +52,14 @@ class Graph:
         assert result.returncode == 0 or connected(), f'pw-link {source} {target}: {result.stderr}'
 
     def connect(self, pid):
-        deadline = time.monotonic() + 5
-        while True:
+        def duplex():
             objects = self.snapshot()
             streams = self.owned_nodes(objects, pid)
             if len(streams) == 2:
-                break
-            assert time.monotonic() < deadline, f'expected duplex streams: {streams}'
-            time.sleep(0.01)
+                return objects, streams
+            return None
+
+        objects, streams = wait_until('expected duplex streams', duplex)
         metadata = next(item for item in objects if item['type'] == 'Metadata'
                         and item['props'].get('metadata.name') == 'default')
         default = next(item['value']['name'] for item in metadata['metadata']
@@ -80,13 +80,11 @@ class Graph:
                     'format': {'mediaType': 'audio', 'mediaSubtype': 'raw', 'format': 'F32P',
                                'rate': 48000, 'channels': 2, 'position': ['FL', 'FR']},
                 }))
-            while True:
-                objects = self.snapshot()
-                ports = self.ports(objects, stream['id'], direction)
-                if len(ports) == 2:
-                    break
-                assert time.monotonic() < deadline, f'stream ports were not configured: {objects}'
-                time.sleep(0.01)
+            def configured_ports():
+                ports = self.ports(self.snapshot(), stream['id'], direction)
+                return ports if len(ports) == 2 else None
+
+            ports = wait_until('stream ports were not configured', configured_ports)
             sink_ports = self.ports(objects, sink['id'], 'in' if output else 'out')
             for channel in ('FL', 'FR'):
                 source, target = (ports[channel], sink_ports[channel]) if output else (sink_ports[channel], ports[channel])
@@ -109,16 +107,16 @@ class Graph:
 
     def set_rate(self, rate):
         self.command('pw-metadata', '-n', 'settings', '0', 'clock.force-rate', str(rate))
-        deadline = time.monotonic() + 3
-        while True:
+        def negotiated():
             objects = json.loads(self.command('pw-dump'))
             sink = next(item for item in objects
                         if item.get('info', {}).get('props', {}).get('node.name') == 'acacia_sink')
             formats = sink['info']['params']['Format']
             if len(formats) == 1 and formats[0].get('rate') == rate:
                 return {'format': formats[0]}
-            assert time.monotonic() < deadline, f'sink did not negotiate {rate} Hz: {formats}'
-            time.sleep(0.01)
+            return None
+
+        return wait_until(f'sink did not negotiate {rate} Hz', negotiated)
 
     def remove_sink(self, name):
         node = next(item for item in self.snapshot() if item['type'] == 'Node'

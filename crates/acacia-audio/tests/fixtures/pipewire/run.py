@@ -9,7 +9,7 @@ import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from control import run_fixture
+from control import run_fixture, wait_until
 from graph import Graph
 
 
@@ -42,18 +42,17 @@ class Server:
             [str(self.binaries/'pipewire'), '-c', str(path)],
             stdout=self.output, stderr=subprocess.STDOUT,
         )
-        deadline = time.monotonic() + 5
-        while True:
+        def ready():
             result = self.command('pw-dump')
             if result.returncode == 0:
                 objects = json.loads(result.stdout)
                 if any(entry.get('info', {}).get('props', {}).get('node.name') == 'acacia_sink' for entry in objects):
-                    return
-            if self.process.poll() is not None or time.monotonic() > deadline:
-                self.stop()
-                raise RuntimeError('private PipeWire server did not start: ' + result.stderr
-                                   + '\n' + (self.directory/'server.log').read_text())
-            time.sleep(0.02)
+                    return True
+            if self.process.poll() is not None:
+                raise RuntimeError('private PipeWire server exited before readiness: ' + result.stderr)
+            return False
+
+        wait_until('private PipeWire server did not start', ready)
 
     def stop(self, crash=False):
         if self.process is not None:

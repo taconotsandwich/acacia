@@ -8,11 +8,12 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from control import run_fixture
+from control import PATIENCE, run_fixture, wait_until
 
 
 class Server:
@@ -41,6 +42,18 @@ class Server:
             function.restype = result
             function.argtypes = arguments
         self.sentinel = None
+        self.port_changed = threading.Condition()
+        self.port_revision = 0
+        callback = ctypes.CFUNCTYPE(None, ctypes.c_uint, ctypes.c_int, ctypes.c_void_p)
+
+        def registered(_port, _registered, _argument):
+            with self.port_changed:
+                self.port_revision += 1
+                self.port_changed.notify_all()
+
+        self.registration_callback = callback(registered)
+        self.library.jack_set_port_registration_callback.argtypes = [ctypes.c_void_p, callback, ctypes.c_void_p]
+        self.library.jack_set_port_registration_callback.restype = ctypes.c_int
 
     def start(self, rate=48000, frames=256):
         assert self.process is None
@@ -50,15 +63,15 @@ class Server:
              '-d', 'dummy', '-r', str(rate), '-p', str(frames)],
             stdout=self.output, stderr=subprocess.STDOUT,
         )
-        deadline = time.monotonic() + 5
-        while True:
+        def ready():
             status = ctypes.c_uint()
-            self.client = self.library.jack_client_open(b'acacia_fixture', 1, ctypes.byref(status))
-            if self.client:
-                break
-            if self.process.poll() is not None or time.monotonic() > deadline:
-                raise RuntimeError('isolated JACK server did not start')
-            time.sleep(0.05)
+            client = self.library.jack_client_open(b'acacia_fixture', 1, ctypes.byref(status))
+            if not client and self.process.poll() is not None:
+                raise RuntimeError('isolated JACK server exited before readiness')
+            return client
+
+        self.client = wait_until('isolated JACK server did not start', ready)
+        assert self.library.jack_set_port_registration_callback(self.client, self.registration_callback, None) == 0
         names = []
         for name, direction in [(b'sentinel_out', 2), (b'sentinel_in', 1)]:
             port = self.library.jack_port_register(self.client, name, b'32 bit float mono audio', direction, 0)
@@ -108,8 +121,10 @@ class Server:
             time.sleep(request.get('downtime_ms', 100) / 1000)
             self.start(request.get('rate', 48000), request.get('frames', 256))
         elif action == 'connect':
-            deadline = time.monotonic() + 5
+            deadline = time.monotonic() + PATIENCE
             while True:
+                with self.port_changed:
+                    observed = self.port_revision
                 ports = self.ports(request['pid'])
                 pairs = [([name for name in ports if name.endswith(f':out_{channel}')],
                           [name for name in ports if name.endswith(f':in_{channel}')])
@@ -118,7 +133,11 @@ class Server:
                     break
                 if time.monotonic() >= deadline:
                     raise RuntimeError(f'capture/playback ports did not recover: {ports}')
-                time.sleep(0.01)
+                with self.port_changed:
+                    assert self.port_changed.wait_for(
+                        lambda: self.port_revision != observed,
+                        timeout=max(0, deadline - time.monotonic()),
+                    ), f'capture/playback ports did not recover: {ports}'
             for outputs, inputs in pairs:
                 source, destination = outputs[0].encode(), inputs[0].encode()
                 port = self.library.jack_port_by_name(self.client, source)

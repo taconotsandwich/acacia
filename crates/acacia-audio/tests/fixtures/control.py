@@ -3,6 +3,21 @@ import os
 import socket
 import subprocess
 import threading
+import time
+
+
+PATIENCE = 20.0
+
+
+def wait_until(what, condition, patience=PATIENCE):
+    deadline = time.monotonic() + patience
+    while True:
+        value = condition()
+        if value:
+            return value
+        if time.monotonic() >= deadline:
+            raise RuntimeError(what)
+        time.sleep(0.001)
 
 
 def serve(listener, server, stop):
