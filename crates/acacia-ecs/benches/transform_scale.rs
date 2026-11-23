@@ -101,8 +101,9 @@ fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
 }
 
 /// Bodies under one scene root, as an instantiated scene holds them, one in
-/// five moved since the last propagation.
-fn scene_root_3d(sample_offset: f32) -> Fixture3D {
+/// five moved since the last propagation, and the root itself when
+/// `root_moves` is set.
+fn scene_root_3d(sample_offset: f32, root_moves: bool) -> Fixture3D {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
@@ -127,6 +128,13 @@ fn scene_root_3d(sample_offset: f32) -> Fixture3D {
             .expect("body local transform")
             .position
             .y += 1.0;
+    }
+    if root_moves {
+        world
+            .get_component_mut::<LocalTransform3D>(root)
+            .expect("root local transform")
+            .position
+            .x += 1.0;
     }
     Fixture3D {
         world,
@@ -203,7 +211,23 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     });
     criterion_case!(group, "transform.scene-root-8192.3d", |b| {
         b.iter_batched(
-            || scene_root_3d(offset_3d),
+            || scene_root_3d(offset_3d, false),
+            |mut fixture| {
+                fixture.world.propagate_transforms_3d();
+                std::hint::black_box(
+                    fixture
+                        .world
+                        .get_component::<GlobalTransform3D>(fixture.leaf)
+                        .expect("3D body global transform")
+                        .position,
+                );
+            },
+            BatchSize::LargeInput,
+        );
+    });
+    criterion_case!(group, "transform.moved-root-8192.3d", |b| {
+        b.iter_batched(
+            || scene_root_3d(offset_3d, true),
             |mut fixture| {
                 fixture.world.propagate_transforms_3d();
                 std::hint::black_box(
