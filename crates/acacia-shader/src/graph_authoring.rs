@@ -75,6 +75,10 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_SHAPE_RECT: &'static str = "acacia.shader.node.shape.rect";
     pub const NODE_SHAPE_ROUNDED_RECT: &'static str = "acacia.shader.node.shape.rounded_rect";
     pub const NODE_SHAPE_POLYGON: &'static str = "acacia.shader.node.shape.polygon";
+    pub const NODE_TILING_OFFSET: &'static str = "acacia.shader.node.uv.tiling_offset";
+    pub const NODE_ROTATE: &'static str = "acacia.shader.node.uv.rotate";
+    pub const NODE_NOISE_PERLIN: &'static str = "acacia.shader.node.noise.perlin";
+    pub const NODE_CHECKERBOARD: &'static str = "acacia.shader.node.noise.checkerboard";
     pub const NODE_POLAR: &'static str = "acacia.shader.node.uv.polar";
     pub const NODE_SPHERIZE: &'static str = "acacia.shader.node.uv.spherize";
     pub const NODE_FLIPBOOK: &'static str = "acacia.shader.node.uv.flipbook";

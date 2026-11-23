@@ -11,6 +11,7 @@ use acacia_graph::{
 
 use super::ShaderGraphDescriptorKeys as Keys;
 
+mod uv_procedural;
 mod vector_channel;
 
 /// The value type of the color space conversion's mode, which lowering reads
@@ -174,6 +175,8 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             vec![output(Keys::PORT_VERTEX_UV_VALUE, "UV", Keys::TYPE_VEC2)],
             Vec::new(),
         ),
+        uv_procedural::tiling_offset(),
+        uv_procedural::rotate(),
         fixed(
             Keys::NODE_POLAR,
             "Polar Coordinates",
@@ -195,6 +198,8 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT],
             Keys::TYPE_VEC2,
         ),
+        uv_procedural::procedural(Keys::NODE_NOISE_PERLIN, "Perlin Noise"),
+        uv_procedural::procedural(Keys::NODE_CHECKERBOARD, "Checkerboard"),
         fixed(
             Keys::NODE_NOISE_SIMPLEX,
             "Simplex Noise",
@@ -431,4 +436,11 @@ fn fixed(key: &str, title: &str, category: &str, inputs: &[&str], output_type: &
         .collect();
     ports.push(output(Keys::PORT_OUTPUT, "Output", output_type));
     kind(key, title, category, ports, Vec::new())
+}
+
+fn input_default(key: &str, name: &str, ty: &str, value: GraphValue) -> PortDescriptor {
+    PortDescriptor {
+        default_value: Some(value),
+        ..input(key, name, ty)
+    }
 }

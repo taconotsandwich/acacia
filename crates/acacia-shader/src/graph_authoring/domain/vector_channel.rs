@@ -1,6 +1,6 @@
-use acacia_graph::{GraphValue, NodeKindDescriptor, PortDescriptor};
+use acacia_graph::{GraphValue, NodeKindDescriptor};
 
-use super::{Keys, fixed, input, kind, output, property};
+use super::{Keys, fixed, input_default, kind, output, property};
 
 pub(super) fn vector(key: &str, title: &str, inputs: &[(&str, [f64; 3])], output_type: &str) -> NodeKindDescriptor {
     let input_types = vec![Keys::TYPE_VEC3; inputs.len()];
@@ -71,11 +71,4 @@ pub(super) fn swizzle() -> NodeKindDescriptor {
             GraphValue::String("xyzw".to_string()),
         )],
     )
-}
-
-fn input_default(key: &str, name: &str, ty: &str, value: GraphValue) -> PortDescriptor {
-    PortDescriptor {
-        default_value: Some(value),
-        ..input(key, name, ty)
-    }
 }

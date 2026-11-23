@@ -248,6 +248,26 @@ pub(super) fn plan_node(
             ),
             None,
         ),
+        ShaderGraphDescriptorKeys::NODE_TILING_OFFSET => (
+            NodeKind::TilingOffset,
+            fixed(&[PortType::Vec2; 3], PortType::Vec2),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_ROTATE => (
+            NodeKind::Rotate,
+            fixed(&[PortType::Vec2, PortType::Vec2, PortType::Float], PortType::Vec2),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_NOISE_PERLIN => (
+            NodeKind::NoisePerlin,
+            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_CHECKERBOARD => (
+            NodeKind::Checkerboard,
+            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
+            None,
+        ),
         ShaderGraphDescriptorKeys::NODE_POLAR => (NodeKind::Polar, fixed(&[PortType::Vec2], PortType::Vec2), None),
         ShaderGraphDescriptorKeys::NODE_SPHERIZE => (
             NodeKind::Spherize,

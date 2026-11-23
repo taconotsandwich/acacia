@@ -1,4 +1,6 @@
 mod math;
+mod support;
+mod uv_procedural;
 mod vector_channel;
 
 use super::*;
