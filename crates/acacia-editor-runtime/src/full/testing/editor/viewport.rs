@@ -25,8 +25,11 @@ impl EditorViewport {
                 acacia_test::TestGpuAdapter::Software => acacia_gpu::SoftwareAdapterPolicy::Require,
             };
         }
+        // Accumulate complete frames from the first snapshot, before pipelines
+        // are warm, just as the shared GPU test helpers do.
         let gpu = crate::full::app_stack::create_offscreen_gpu(&config)
-            .map_err(|error| TestFailure::new(FailureKind::Capability, error.to_string()))?;
+            .map_err(|error| TestFailure::new(FailureKind::Capability, error.to_string()))?
+            .with_pipeline_waiting(true);
         let mut renderer = ViewportRenderer::new_with_gpu(width, height, gpu);
         renderer
             .set_project_import_store(root.clone(), acacia_asset::ImportTarget::default())
