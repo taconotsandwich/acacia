@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(feature = "acacia-import-gltf")]
 use acacia_asset::Importer;
 
 fn model_dependency(reference: &str, source: &Path) -> ModelDependency {
@@ -131,6 +132,7 @@ fn stage_external_model_rejects_unsupported_extension() {
 }
 
 #[test]
+#[cfg(feature = "acacia-import-gltf")]
 fn model_import_settings_are_complete_and_include_texture_keys() {
     let mut textures = BTreeMap::new();
     textures.insert(
@@ -156,7 +158,7 @@ fn model_import_settings_are_complete_and_include_texture_keys() {
     ));
 }
 
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-import-gltf"))]
 fn glb(json: &str, bin: &[u8]) -> Vec<u8> {
     let json_bytes = json.as_bytes();
     let json_pad = (json_bytes.len() + 3) & !3;
@@ -181,7 +183,7 @@ fn glb(json: &str, bin: &[u8]) -> Vec<u8> {
     out
 }
 
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-import-gltf"))]
 fn triangle_glb() -> Vec<u8> {
     let mut bin = Vec::new();
     for index in [0u16, 1, 2] {
@@ -214,7 +216,7 @@ fn triangle_glb() -> Vec<u8> {
 }
 
 #[test]
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-import-gltf"))]
 fn import_model_rejects_a_service_for_another_project() {
     let external = tempfile::tempdir().expect("external tempdir");
     let service_project = tempfile::tempdir().expect("service project tempdir");
@@ -235,7 +237,7 @@ fn import_model_rejects_a_service_for_another_project() {
 }
 
 #[test]
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-import-gltf"))]
 fn import_model_publishes_fragments_to_the_project_import_store() {
     let external = tempfile::tempdir().expect("external tempdir");
     let project = tempfile::tempdir().expect("project tempdir");
@@ -279,7 +281,7 @@ fn import_model_publishes_fragments_to_the_project_import_store() {
 }
 
 #[test]
-#[cfg(feature = "import-worker-fixtures")]
+#[cfg(all(feature = "import-worker-fixtures", feature = "acacia-import-fbx"))]
 #[ignore = "set ACACIA_TEST_FBX=/absolute/path/to/external.fbx to run this against a real DCC-authored file"]
 fn import_external_fbx_from_env_path() {
     let source = std::env::var("ACACIA_TEST_FBX").expect("ACACIA_TEST_FBX must be set");

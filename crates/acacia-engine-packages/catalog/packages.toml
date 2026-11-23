@@ -320,6 +320,7 @@ editor_app_features = ["editor-package-acacia-import-gltf"]
 import_feature_entries = ["dep:acacia-gltf", "dep:acacia-model-import", "acacia-gltf/mesh"]
 editor_host_features = ["editor-package-acacia-import-gltf"]
 editor_host_feature_entries = ["acacia-import?/acacia-import-gltf"]
+import_cli_feature_entries = ["dep:acacia-gltf", "dep:acacia-model-import"]
 
 [[packages]]
 id = "acacia-import-fbx"
@@ -336,6 +337,7 @@ editor_app_features = ["editor-package-acacia-import-fbx"]
 import_feature_entries = ["dep:acacia-fbx", "dep:acacia-model-import", "acacia-fbx/mesh"]
 editor_host_features = ["editor-package-acacia-import-fbx"]
 editor_host_feature_entries = ["acacia-import?/acacia-import-fbx"]
+import_cli_feature_entries = ["dep:acacia-fbx", "dep:acacia-model-import"]
 
 [[packages]]
 id = "acacia-import-obj"
@@ -352,6 +354,7 @@ editor_app_features = ["editor-package-acacia-import-obj"]
 import_feature_entries = ["dep:acacia-obj", "dep:acacia-model-import", "acacia-obj/mesh"]
 editor_host_features = ["editor-package-acacia-import-obj"]
 editor_host_feature_entries = ["acacia-import?/acacia-import-obj"]
+import_cli_feature_entries = ["dep:acacia-obj", "dep:acacia-model-import"]
 
 [[packages]]
 id = "acacia-terrain2d"

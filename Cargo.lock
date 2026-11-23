@@ -2015,6 +2015,7 @@ dependencies = [
  "acacia-gltf",
  "acacia-import",
  "acacia-loader",
+ "acacia-model-import",
  "acacia-obj",
  "acacia-project",
  "tempfile",

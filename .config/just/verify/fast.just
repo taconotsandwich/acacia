@@ -199,7 +199,7 @@ fast-script-rs-persistence-tests:
 [private, group("fast")]
 [metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest")]
 fast-import-format-contracts:
-    cargo test -p acacia-import-cli --no-default-features --locked
+    cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked
 
 # import CLI model imports through the fixture worker
 [private, group("fast")]
