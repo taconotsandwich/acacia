@@ -1111,6 +1111,7 @@ dependencies = [
  "acacia-profiler",
  "criterion",
  "glam 0.34.2",
+ "hashbrown 0.17.1",
  "insta",
  "proptest",
  "rayon",

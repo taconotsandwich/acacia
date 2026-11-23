@@ -27,11 +27,14 @@ pub struct ArchetypeTable {
     pub(super) component_types: Vec<ComponentTypeId>,
     /// Entity handles, one per row. `entities[row]` owns the data at `columns[*][row]`.
     pub(super) entities: Vec<Entity>,
-    /// Component data columns, keyed by component type.
-    pub(super) columns: HashMap<ComponentTypeId, ColumnCell>,
+    /// Component data columns, keyed by component type. This map and
+    /// `changes` are read on every by-id component access, so they keep
+    /// hashbrown's default hasher on every build; std's SipHash was most of
+    /// the cost of such a read.
+    pub(super) columns: hashbrown::HashMap<ComponentTypeId, ColumnCell>,
     /// Per-component row versions. Storage is fixed per row and does not grow
     /// with the number of systems or external change readers.
-    pub(super) changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
+    pub(super) changes: hashbrown::HashMap<ComponentTypeId, ComponentChangeTrackers>,
     /// Per-row hierarchy activity, kept in lockstep with `entities`.
     pub(super) activity: ActivityBits,
 }

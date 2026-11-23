@@ -43,6 +43,7 @@ acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-derive = { path = "../acacia-derive" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
+hashbrown.workspace = true
 uuid ={ version = "=1.29.0", default-features = false, features = ["serde"] }
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 smallvec.workspace = true
