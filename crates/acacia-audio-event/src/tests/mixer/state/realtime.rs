@@ -5,13 +5,11 @@ use crate::test_allocation::measure_memory_operations;
 mod workload;
 
 #[test]
-#[ignore = "long mixed-play signal and allocation stress"]
 fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects() {
     workload::run_with_matrix(false, false, assert_no_memory_operations);
 }
 
 #[test]
-#[ignore = "long mixed-play signal and allocation stress"]
 fn two_hundred_mixed_plays_with_sixty_four_voices_and_eight_effects_and_default_matrices() {
     workload::run_with_matrix(false, true, assert_no_memory_operations);
 }

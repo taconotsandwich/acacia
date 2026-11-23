@@ -66,7 +66,6 @@ fn sustained_file(notes: u8, seconds: u32) -> MidiFileTimeline {
 }
 
 #[test]
-#[ignore = "long sampler render and seek signal stress; run explicitly"]
 fn midi_sampler_render_and_seek_keep_finite_signals_and_exact_positions() {
     let bank = tone_bank();
     for notes in [1, 16, 32, 64] {

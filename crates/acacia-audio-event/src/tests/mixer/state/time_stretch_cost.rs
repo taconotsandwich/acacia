@@ -14,7 +14,6 @@ struct Case {
 }
 
 #[test]
-#[ignore = "long processed-voice allocation and signal stress; run explicitly"]
 fn processed_voice_callbacks_do_not_allocate_and_stay_finite() {
     const RATE: u32 = 48_000;
     let samples: Vec<_> = (0..RATE as usize)
