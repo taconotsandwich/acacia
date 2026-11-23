@@ -57,18 +57,23 @@ internal static partial class ScriptPacketWire
         BinaryPrimitives.WriteUInt64LittleEndian(destination[8..], entry.EntityBits);
         BinaryPrimitives.WriteUInt64LittleEndian(destination[16..], entry.TypeId);
         BinaryPrimitives.WriteUInt32LittleEndian(destination[24..], (uint)entry.Flags);
+        BinaryPrimitives.WriteUInt32LittleEndian(destination[28..], entry.FixedBlob.Length);
+        BinaryPrimitives.WriteUInt64LittleEndian(destination[32..], entry.FixedBlob.Address);
+        BinaryPrimitives.WriteUInt64LittleEndian(destination[40..], entry.FixedBlob.Generation);
     }
 
     internal static ScriptDispatchPhaseEntry ReadDispatchPhaseEntry(ReadOnlySpan<byte> source)
     {
         RequireSource(source, DispatchPhaseEntrySize, nameof(source));
-        if (BinaryPrimitives.ReadUInt32LittleEndian(source[28..]) != 0)
-            throw new InvalidDataException("Dispatch phase entry reserved bytes are nonzero.");
         return new ScriptDispatchPhaseEntry(
             BinaryPrimitives.ReadUInt64LittleEndian(source),
             BinaryPrimitives.ReadUInt64LittleEndian(source[8..]),
             BinaryPrimitives.ReadUInt64LittleEndian(source[16..]),
-            (ScriptDispatchEntryFlags)BinaryPrimitives.ReadUInt32LittleEndian(source[24..]));
+            (ScriptDispatchEntryFlags)BinaryPrimitives.ReadUInt32LittleEndian(source[24..]),
+            new ScriptFixedBlob(
+                BinaryPrimitives.ReadUInt64LittleEndian(source[32..]),
+                BinaryPrimitives.ReadUInt32LittleEndian(source[28..]),
+                BinaryPrimitives.ReadUInt64LittleEndian(source[40..])));
     }
 
     internal static void ReadDispatchPhaseEntries(

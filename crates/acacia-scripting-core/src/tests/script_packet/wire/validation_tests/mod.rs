@@ -427,12 +427,53 @@ fn request_epoch_required_bytes_and_transaction_semantics_are_strict() {
 }
 
 #[test]
+fn dispatch_phase_entry_blob_needs_a_generation_and_an_address() {
+    let entry = DispatchPhaseEntry {
+        gc_handle: 1,
+        entity_bits: 2,
+        script_type_id: 3,
+        flags: PHASE_ENTRY_FLAG_INVOKE,
+        fixed_blob: DispatchFixedBlob {
+            address: 0x1000,
+            len: 8,
+            generation: 4,
+        },
+    };
+    let mut bytes = [0; DispatchPhaseEntry::SIZE];
+    entry.encode(&mut bytes).unwrap();
+    assert_eq!(DispatchPhaseEntry::decode(&bytes).unwrap(), entry);
+
+    let without_generation = DispatchPhaseEntry {
+        fixed_blob: DispatchFixedBlob {
+            generation: 0,
+            ..entry.fixed_blob
+        },
+        ..entry
+    };
+    assert!(without_generation.encode(&mut bytes).is_err());
+
+    let without_address = DispatchPhaseEntry {
+        fixed_blob: DispatchFixedBlob {
+            address: 0,
+            ..entry.fixed_blob
+        },
+        ..entry
+    };
+    assert!(without_address.encode(&mut bytes).is_err());
+
+    entry.encode(&mut bytes).unwrap();
+    bytes[40..48].fill(0);
+    assert!(DispatchPhaseEntry::decode(&bytes).is_err());
+}
+
+#[test]
 fn dispatch_phase_and_control_semantics_are_strict() {
     let entry = DispatchPhaseEntry {
         gc_handle: 1,
         entity_bits: 2,
         script_type_id: 3,
         flags: PHASE_ENTRY_FLAG_START,
+        fixed_blob: Default::default(),
     };
     let update = DispatchPhaseRecord {
         phase: ScriptDispatchPhase::Update,

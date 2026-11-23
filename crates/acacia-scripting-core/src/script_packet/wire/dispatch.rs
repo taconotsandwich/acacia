@@ -91,19 +91,36 @@ pub struct DispatchPhaseEntry {
     pub entity_bits: u64,
     pub script_type_id: u64,
     pub flags: u32,
+    /// The script's fixed-field blob, valid while the process-wide blob
+    /// generation still equals `fixed_blob.generation`. A zero generation means
+    /// the entry carries no blob, and the address and length are zero too.
+    pub fixed_blob: DispatchFixedBlob,
+}
+
+/// Where one script's fixed-size fields live, and the blob generation that
+/// keeps the address valid.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DispatchFixedBlob {
+    pub address: u64,
+    pub len: u32,
+    pub generation: u64,
 }
 
 impl WireRecord for DispatchPhaseEntry {
-    const SIZE: usize = 32;
+    const SIZE: usize = 48;
 
     fn decode(bytes: &[u8]) -> WireResult<Self> {
         let bytes = record_input(bytes, Self::SIZE)?;
-        validate_zero(bytes, 28, 4, "DispatchPhaseEntry.reserved")?;
         let result = Self {
             gc_handle: read_u64(bytes, 0)?,
             entity_bits: read_u64(bytes, 8)?,
             script_type_id: read_u64(bytes, 16)?,
             flags: read_u32(bytes, 24)?,
+            fixed_blob: DispatchFixedBlob {
+                len: read_u32(bytes, 28)?,
+                address: read_u64(bytes, 32)?,
+                generation: read_u64(bytes, 40)?,
+            },
         };
         result.validate()?;
         Ok(result)
@@ -116,6 +133,9 @@ impl WireRecord for DispatchPhaseEntry {
         write_u64(bytes, 8, self.entity_bits)?;
         write_u64(bytes, 16, self.script_type_id)?;
         write_u32(bytes, 24, self.flags)?;
+        write_u32(bytes, 28, self.fixed_blob.len)?;
+        write_u64(bytes, 32, self.fixed_blob.address)?;
+        write_u64(bytes, 40, self.fixed_blob.generation)?;
         Ok(())
     }
 }
@@ -133,6 +153,17 @@ impl DispatchPhaseEntry {
         if self.flags == 0 {
             return Err(WireError::ZeroValue {
                 field: "DispatchPhaseEntry.flags",
+            });
+        }
+        let blob = self.fixed_blob;
+        if blob.generation == 0 && (blob.address != 0 || blob.len != 0) {
+            return Err(WireError::InvalidSemantics(
+                "dispatch phase entry carries a fixed blob without a generation",
+            ));
+        }
+        if blob.generation != 0 && blob.address == 0 {
+            return Err(WireError::ZeroValue {
+                field: "DispatchPhaseEntry.fixed_blob.address",
             });
         }
         Ok(())

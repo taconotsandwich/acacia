@@ -185,6 +185,9 @@ internal static partial class ScriptPacketWire
         {
             throw new InvalidDataException("Dispatch phase entry is not canonical.");
         }
+        ScriptFixedBlob blob = entry.FixedBlob;
+        if (blob.Generation == 0 ? blob.Address != 0 || blob.Length != 0 : blob.Address == 0)
+            throw new InvalidDataException("Dispatch phase entry fixed blob is not canonical.");
     }
 
     private static void ValidateDispatchControl(ScriptDispatchControlRecord record)

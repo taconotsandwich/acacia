@@ -26,8 +26,10 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
         return true;
     }
     let state_changed = !index.observes_store(world);
+    let fixed_blobs_stale = index.fixed_blob_generation != current_fixed_field_blob_generation();
     if index.observed_type_revision == revision
         && !state_changed
+        && !fixed_blobs_stale
         && !index.order_dirty
         && !index.phase_indexes_dirty
     {
@@ -40,6 +42,9 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     }
     if index.observed_type_revision != revision {
         index.synchronize_metadata(world);
+    }
+    if fixed_blobs_stale {
+        index.refresh_fixed_blobs(world);
     }
     index.prepare_dispatch();
     world.insert_resource(index);
@@ -60,6 +65,7 @@ pub(crate) fn index_attached_script(
                     entry.attachment_identity(),
                     entry.insertion_sequence(),
                     *entry.slot(),
+                    captured_fixed_blob(entry),
                 )
             })
         });
@@ -73,12 +79,12 @@ pub(crate) fn index_attached_script(
         world.insert_resource(index);
         return;
     }
-    if let (Some((attachment_identity, insertion_sequence, slot)), Some(type_map)) =
+    if let (Some((attachment_identity, insertion_sequence, slot, fixed_blob)), Some(type_map)) =
         (attachment_metadata, world.get_resource::<ScriptTypeMap>())
     {
         // Metadata reconciliation may still be pending, but the current type map
         // already provides valid metadata for this new entry.
-        index.upsert(
+        let indexed = index.upsert(
             DispatchAttachmentKey {
                 key: DispatchIndexKey {
                     entity,
@@ -92,6 +98,9 @@ pub(crate) fn index_attached_script(
             acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),
             world.is_active_in_hierarchy(entity),
         );
+        if let Some(indexed) = indexed {
+            indexed.fixed_blob = fixed_blob;
+        }
     }
     world.insert_resource(index);
 }

@@ -182,14 +182,14 @@ fn collect_update_entries(world: &World, frame: &mut ManagedLifecycleFrame) {
                 grouped
                     .entry((ManagedLifecycleStage::Start, type_id))
                     .or_default()
-                    .push(entry(script, PHASE_ENTRY_FLAG_START));
+                    .push(script.phase_entry(PHASE_ENTRY_FLAG_START));
             }
         }
         if mask.has(CallbackMask::CB_UPDATE) {
             grouped
                 .entry((ManagedLifecycleStage::Update, type_id))
                 .or_default()
-                .push(entry(script, PHASE_ENTRY_FLAG_INVOKE));
+                .push(script.phase_entry(PHASE_ENTRY_FLAG_INVOKE));
         }
     }
     frame.entries.extend(
@@ -213,20 +213,11 @@ fn collect_tick_entries(
         grouped
             .entry(ScriptTypeId(script.script_type_id))
             .or_default()
-            .push(entry(script, PHASE_ENTRY_FLAG_INVOKE));
+            .push(script.phase_entry(PHASE_ENTRY_FLAG_INVOKE));
     }
     frame.entries.extend(
         grouped
             .into_iter()
             .map(|(type_id, entries)| ((stage, type_id), Arc::from(entries))),
     );
-}
-
-fn entry(script: &crate::systems::index::IndexedScript, flags: u32) -> DispatchPhaseEntry {
-    DispatchPhaseEntry {
-        gc_handle: script.gc_handle,
-        entity_bits: script.entity_bits,
-        script_type_id: script.script_type_id,
-        flags,
-    }
 }
