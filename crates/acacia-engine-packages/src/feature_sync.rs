@@ -258,6 +258,23 @@ fn write_generated_cargo_features(
     text: &str,
     context: CargoFeatureContext,
 ) -> Result<bool, String> {
+    let updated = generated_manifest_text(manifest, text, context)?;
+    if updated != text {
+        std::fs::write(manifest, updated)
+            .map_err(|err| format!("write {}: {err}", manifest.display()))?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+/// `text` with its generated features rewritten from the catalog, and the rest
+/// of the manifest as it was.
+fn generated_manifest_text(
+    manifest: &Path,
+    text: &str,
+    context: CargoFeatureContext,
+) -> Result<String, String> {
     let mut document = text
         .parse::<DocumentMut>()
         .map_err(|err| format!("parse {}: {err}", manifest.display()))?;
@@ -268,19 +285,24 @@ fn write_generated_cargo_features(
         .as_table_mut()
         .ok_or_else(|| format!("{} [features] is not a table", manifest.display()))?;
     if let Some(default_features) = generated_default_cargo_features_for_context(context) {
-        features.insert("default", cargo_feature_array(&default_features));
+        set_feature(features, "default", &default_features);
     }
     for generated in generated_cargo_features_for_context(context) {
-        features.insert(&generated.name, cargo_feature_array(&generated.entries));
+        set_feature(features, &generated.name, &generated.entries);
     }
+    Ok(ensure_generated_feature_section_marker(
+        document.to_string(),
+    ))
+}
 
-    let updated = ensure_generated_feature_section_marker(document.to_string());
-    if updated != text {
-        std::fs::write(manifest, updated)
-            .map_err(|err| format!("write {}: {err}", manifest.display()))?;
-        Ok(true)
-    } else {
-        Ok(false)
+/// Set a feature's entries in place: re-inserting the key would drop the
+/// comments above it, the generated section marker among them.
+fn set_feature(features: &mut toml_edit::Table, name: &str, entries: &[String]) {
+    match features.get_mut(name) {
+        Some(existing) => *existing = cargo_feature_array(entries),
+        None => {
+            features.insert(name, cargo_feature_array(entries));
+        }
     }
 }
 
