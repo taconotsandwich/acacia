@@ -4222,6 +4222,11 @@ acacia_status_code acacia_rigidbody2d_set_linear_velocity(acacia_entity entity, 
 acacia_status_code acacia_rigidbody2d_get_angular_velocity(acacia_entity entity, float* out);
 acacia_status_code acacia_rigidbody2d_set_angular_velocity(acacia_entity entity, float velocity);
 acacia_status_code acacia_rigidbody2d_wake_up(acacia_entity entity);
+acacia_status_code acacia_screen_capture_request(uint64_t* out_handle);
+acacia_status_code acacia_screen_capture_poll(uint64_t handle, uint8_t* out_status);
+acacia_status_code acacia_screen_capture_size(uint64_t handle, uint32_t* out_width, uint32_t* out_height);
+acacia_status_code acacia_screen_capture_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
+acacia_status_code acacia_screen_capture_release(uint64_t handle);
 uint32_t acacia_script_exchange(uint8_t* packet_ptr, uint32_t packet_len);
 void acacia_script_report_engine_access_fatal(uint64_t entity_bits, uint64_t script_type_id, uint32_t violation, const uint8_t* message_ptr, int32_t message_len);
 void acacia_script_overlay_begin(void);

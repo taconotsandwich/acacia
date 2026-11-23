@@ -7,14 +7,14 @@
 gpu-render-allocator:
     cargo test -p acacia-render --lib allocator::tests:: --locked --
 
-# render graph GPU execution tests
+# render graph GPU execution and screen capture tests
 [private, group("gpu")]
 [metadata("id=gpu.render-execute", "timeout=600", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-render-execute:
-    cargo test -p acacia-render --lib execute::tests:: --locked --
+    cargo test -p acacia-render --lib execute::tests:: --locked -- screen_capture::tests::
 
 # render graph GPU phase-gate tests
 [private, group("gpu")]

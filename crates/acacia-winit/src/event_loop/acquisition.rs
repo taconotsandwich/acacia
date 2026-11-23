@@ -1,8 +1,6 @@
-#[cfg(any(test, all(not(target_arch = "wasm32"), feature = "frame-capture")))]
-use super::PRIMARY_WINDOW_ID;
 use super::{
-    AcaciaApp, AcaciaWindowId, Extent3d, FrameTarget, FrameTargetKind, Poll, Surface, SurfaceWork,
-    TextureStore, WindowFrame,
+    AcaciaApp, AcaciaWindowId, Extent3d, FrameTarget, FrameTargetKind, PRIMARY_WINDOW_ID, Poll,
+    ScreenCaptureRequests, Surface, SurfaceWork, TextureStore, TextureUsages, WindowFrame,
 };
 
 pub(super) trait FrameSource {
@@ -39,6 +37,21 @@ impl FrameSource for AcaciaApp {
     }
 
     fn acquire_one(&mut self, id: AcaciaWindowId) -> Option<WindowFrame> {
+        let capture_waiting = self
+            .app
+            .world
+            .get_resource::<ScreenCaptureRequests>()
+            .is_some_and(|requests| requests.is_waiting());
+        let surface = self.surfaces.get_mut(&id)?;
+        if widens_for_capture(
+            id == PRIMARY_WINDOW_ID,
+            capture_waiting,
+            surface.usage(),
+            surface.supported_usage(),
+        ) && let Err(err) = surface.add_usage(TextureUsages::COPY_SRC)
+        {
+            eprintln!("failed to make window {} capturable: {err}", id.0);
+        }
         let waker = self.surface_waker(id);
         let surface = self.surfaces.get(&id)?;
         let format = surface.format();
@@ -78,29 +91,54 @@ impl FrameSource for AcaciaApp {
             },
             1,
         );
-        #[cfg(not(all(not(target_arch = "wasm32"), feature = "frame-capture")))]
-        frame.schedule_present_with_submission();
         #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
-        if id != PRIMARY_WINDOW_ID
-            || self
-                .capture
-                .as_ref()
-                .is_none_or(|capture| !capture.needs_readback())
-        {
+        let read_back = self
+            .capture
+            .as_ref()
+            .is_some_and(|capture| capture.needs_readback());
+        #[cfg(not(all(not(target_arch = "wasm32"), feature = "frame-capture")))]
+        let read_back = false;
+        if presents_with_submission(id == PRIMARY_WINDOW_ID, capture_waiting || read_back) {
             frame.schedule_present_with_submission();
         }
+        let target =
+            FrameTarget::imported(FrameTargetKind::Swapchain, texture, width, height, format);
         Some(WindowFrame {
             id,
             frame,
-            target: FrameTarget::imported(
-                FrameTargetKind::Swapchain,
-                texture,
-                width,
-                height,
-                format,
-            ),
+            target: if id == PRIMARY_WINDOW_ID {
+                target
+            } else {
+                target.off_screen()
+            },
         })
     }
+}
+
+/// Whether the surface of a window must be reconfigured to carry COPY_SRC
+/// before its next frame: only the primary window's, only while a screen
+/// capture waits for a frame, and only when the surface supports it. A
+/// surface that cannot carry it gives frames the capture cannot copy, which
+/// fails the capture. The usage stays once added, since a game that captured
+/// once likely captures again.
+fn widens_for_capture(
+    primary: bool,
+    capture_waiting: bool,
+    configured: TextureUsages,
+    supported: TextureUsages,
+) -> bool {
+    primary
+        && capture_waiting
+        && !configured.contains(TextureUsages::COPY_SRC)
+        && supported.contains(TextureUsages::COPY_SRC)
+}
+
+/// Whether a window frame may present with the first submission that draws
+/// it. The primary window's frame waits for its explicit present when
+/// something copies it after the frame graph draws it, a screen capture or
+/// the headless frame capture, since a presented texture cannot be copied.
+fn presents_with_submission(primary: bool, copied_after_drawing: bool) -> bool {
+    !primary || !copied_after_drawing
 }
 
 #[cfg(test)]

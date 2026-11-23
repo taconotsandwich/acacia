@@ -9,6 +9,7 @@ use crate::graph::RenderGraph;
 use crate::immediate::{
     ImmediateDrawQueue, clear_immediate_draw_queue, prepare_immediate_draw_gpu,
 };
+use crate::screen_capture::install_screen_capture;
 use crate::settings::RenderPipelineSettings;
 use crate::target_settings::RenderTargetSettings;
 use crate::view_history::{ViewHistoryStore, end_view_history_frame};
@@ -61,6 +62,7 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<RenderTargetSettings>().is_none() {
             app.add_resource(RenderTargetSettings::default());
         }
+        install_screen_capture(&mut app.world);
     }
 }
 

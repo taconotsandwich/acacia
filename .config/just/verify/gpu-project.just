@@ -111,14 +111,14 @@ gpu-window-frame-capture:
 gpu-host-model-thumbnails:
     cargo test -p acacia-editor-host --lib --no-default-features --features editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video model_thumbnails::tests::gpu_tests:: --locked --
 
-# scripting FFI GPU readback contract
+# scripting FFI GPU readback contracts
 [private, group("gpu")]
 [metadata("id=gpu.scripting-ffi-readback", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-scripting-ffi-readback:
-    cargo test -p acacia-scripting-ffi --features acacia-compute --lib ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer --locked -- --exact
+    cargo test -p acacia-scripting-ffi --features acacia-compute --lib ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer --locked -- ffi::screen_capture::tests::
 
 # shell viewport model tests
 [private, group("gpu"), group("gpu-shell")]

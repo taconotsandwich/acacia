@@ -24,6 +24,13 @@ pub enum FrameTargetKind {
     Test,
 }
 
+impl FrameTargetKind {
+    /// Whether a target of this kind shows the game's screen by default.
+    fn shows_screen(self) -> bool {
+        matches!(self, Self::Swapchain | Self::GameView | Self::Test)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct FrameTargetDescriptor {
     pub kind: FrameTargetKind,
@@ -55,6 +62,7 @@ pub struct FrameTarget {
     pub sample_count: u32,
     pub debug_readback: bool,
     output_resource: &'static str,
+    shows_screen: bool,
     render_state: Arc<Mutex<FrameRenderState>>,
 }
 
@@ -153,6 +161,7 @@ impl FrameTargetDescriptor {
             sample_count: self.sample_count,
             debug_readback: self.debug_readback,
             output_resource: self.output_resource,
+            shows_screen: self.kind.shows_screen(),
             render_state: Arc::default(),
         }
     }
@@ -175,8 +184,25 @@ impl FrameTarget {
             sample_count: 1,
             debug_readback: false,
             output_resource: FRAME_TARGET_GRAPH_OUTPUT,
+            shows_screen: kind.shows_screen(),
             render_state: Arc::default(),
         }
+    }
+
+    /// Mark a target of a kind that shows the screen as one that does not,
+    /// such as the swapchain of a window other than the game's primary one.
+    #[must_use]
+    pub fn off_screen(mut self) -> Self {
+        self.shows_screen = false;
+        self
+    }
+
+    /// Whether this target shows the game's screen, the frame a
+    /// [`crate::ScreenCaptureRequests`] capture copies. A swapchain, game
+    /// view or test target does unless marked [`Self::off_screen`]; editor
+    /// viewports, picking targets and thumbnails never do.
+    pub fn shows_screen(&self) -> bool {
+        self.shows_screen
     }
 
     /// The latest frame's result. Failures remain visible even if another

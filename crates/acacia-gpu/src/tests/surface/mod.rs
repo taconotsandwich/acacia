@@ -106,3 +106,23 @@ fn surface_without_srgb_takes_its_first_format_in_either_color_space() {
         );
     }
 }
+
+#[test]
+fn a_surface_widens_its_usage_only_to_what_it_supports() {
+    let configured = TextureUsages::RENDER_ATTACHMENT;
+    let supported = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
+
+    assert_eq!(
+        widened_usage(configured, supported, TextureUsages::COPY_SRC).unwrap(),
+        Some(supported)
+    );
+    assert_eq!(
+        widened_usage(supported, supported, TextureUsages::COPY_SRC).unwrap(),
+        None,
+        "a surface that already carries the usage keeps its configuration"
+    );
+    assert!(matches!(
+        widened_usage(configured, configured, TextureUsages::COPY_SRC),
+        Err(GpuError::UnsupportedSurfaceFormat(_))
+    ));
+}

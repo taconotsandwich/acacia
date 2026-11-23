@@ -845,6 +845,7 @@ files = [
   "Rendering/RenderTexture.cs",
   "Rendering/Renderer.cs",
   "Enablement/Renderer.g.cs",
+  "Rendering/ScreenCapture.cs",
   "Rendering/Texture.cs",
 ]
 

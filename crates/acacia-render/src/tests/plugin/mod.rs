@@ -24,5 +24,27 @@ fn the_render_core_inserts_the_default_target_settings() {
     );
 }
 
+#[test]
+fn the_render_core_installs_screen_capture_and_keeps_a_readback_registry() {
+    let mut readbacks = acacia_gpu::ReadbackRegistry::new();
+    let earlier = readbacks.request_pending();
+    let mut app = App::new();
+    app.add_resource(readbacks);
+
+    app.add_plugin(RenderCorePlugin);
+
+    assert!(
+        !app.world
+            .resource::<crate::ScreenCaptureRequests>()
+            .is_waiting()
+    );
+    assert_eq!(
+        app.world
+            .resource::<acacia_gpu::ReadbackRegistry>()
+            .status(earlier),
+        Some(acacia_gpu::ReadbackStatus::Pending)
+    );
+}
+
 #[cfg(feature = "dimension-3d")]
 mod teleport;

@@ -109,3 +109,6 @@ pub mod environment_effects;
 pub use environment_effects::EnvironmentEffects;
 
 mod scene_color;
+
+mod screen_capture;
+pub use screen_capture::ScreenCaptureRequests;

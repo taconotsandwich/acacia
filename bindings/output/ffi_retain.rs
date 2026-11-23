@@ -2817,6 +2817,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_save_write();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_save_write_async();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_screen_capture_get_data();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_screen_capture_poll();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_screen_capture_release();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_screen_capture_request();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_screen_capture_size();
         fn acacia_script_attach();
         fn acacia_script_collect_handles();
         fn acacia_script_detach();
@@ -6280,6 +6290,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_save_write as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_write_async as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_screen_capture_get_data as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_screen_capture_poll as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_screen_capture_release as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_screen_capture_request as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_screen_capture_size as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
     black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);

@@ -32770,6 +32770,126 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Ask for a capture of the next frame rendered to the screen.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_request")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_request_native(IntPtr out_handle);
+
+    internal static StatusCode acacia_screen_capture_request(IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_request_native(out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_request_native(out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_request", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Poll the status of a screen capture (0=Pending, 1=Done, 2=Error).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_poll")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_poll_native(ulong handle, IntPtr out_status);
+
+    internal static StatusCode acacia_screen_capture_poll(ulong handle, IntPtr out_status)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_poll_native(handle, out_status);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_poll_native(handle, out_status);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_poll", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the width and height of the frame a screen capture copied, known once a frame has taken it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_size_native(ulong handle, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_screen_capture_size(ulong handle, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_size_native(handle, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_size_native(handle, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Copy a finished screen capture, tight RGBA8 rows from the top, as much of it as fits.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_get_data")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_get_data_native(ulong handle, IntPtr out_ptr, int buf_len);
+
+    internal static StatusCode acacia_screen_capture_get_data(ulong handle, IntPtr out_ptr, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_get_data_native(handle, out_ptr, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_get_data_native(handle, out_ptr, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_get_data", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Release a screen capture, freeing its pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_release_native(ulong handle);
+
+    internal static StatusCode acacia_screen_capture_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_release", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Exchange one bounded little-endian script/reference data-plane packet in place.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_exchange")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

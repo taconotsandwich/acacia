@@ -28,7 +28,7 @@ use acacia_input_core::provider::{PendingInputProviders, QueuedInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
 use acacia_input_core::raw::touch::MAX_FINGERS;
 use acacia_input_core::types::ActionValue;
-use acacia_render::{FrameTarget, FrameTargetKind};
+use acacia_render::{FrameTarget, FrameTargetKind, ScreenCaptureRequests};
 use acacia_window::{
     CurrentRenderWindow, PRIMARY_WINDOW_ID, WindowAccessibility, WindowCandidateArea,
     WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowCursorIcon,
