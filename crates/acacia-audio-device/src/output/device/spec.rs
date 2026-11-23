@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_mixer::backend::AudioBackendInternal;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 use acacia_audio_mixer::config::AudioConfigInternal;
 test_access! {
 
