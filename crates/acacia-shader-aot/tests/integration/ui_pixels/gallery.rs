@@ -460,3 +460,45 @@ fn authored_vector_path_strokes_whole_edges_between_sharp_joins_after_a_clipped_
         assert_pixel(&pixels, middle, [255, 0, 0, 255], 2);
     }
 }
+
+#[test]
+fn authored_vector_fill_covers_its_inside_and_softens_its_edge_outward() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } vector-path { position: absolute; width: 64px; height: 64px; fill: #00ff00; }";
+    let mut world = authored(
+        css,
+        r#"<vector-path d="M 16.75 16 H 48 V 48 H 16.75 Z" stroke-width="0"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [32, 32], [0, 255, 0, 255], 2);
+    assert_pixel(&pixels, [17, 32], [0, 255, 0, 255], 2);
+    // The edge lies a quarter pixel into pixel 16, whose middle is a quarter
+    // pixel outside it: a quarter covered, and none of the next one out.
+    assert_pixel(&pixels, [16, 32], [0, 64, 0, 255], 3);
+    assert_pixel(&pixels, [15, 32], [0, 0, 0, 255], 1);
+}
+
+#[test]
+fn authored_vector_fill_rule_cuts_a_hole_under_the_stroke() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } vector-path { position: absolute; width: 64px; height: 64px; color: red; fill: #00ff00; fill-rule: evenodd; }";
+    let mut world = authored(
+        css,
+        r#"<vector-path d="M 8 8 H 56 V 56 H 8 Z M 24 24 H 40 V 40 H 24 Z" stroke-width="2"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [16, 32], [0, 255, 0, 255], 2);
+    assert_pixel(&pixels, [32, 32], [0, 0, 0, 255], 1);
+    for edge in [[8, 32], [24, 32], [39, 32], [32, 55]] {
+        assert_pixel(&pixels, edge, [255, 0, 0, 255], 2);
+    }
+    assert_pixel(&pixels, [4, 32], [0, 0, 0, 255], 1);
+}

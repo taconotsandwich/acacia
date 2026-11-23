@@ -275,6 +275,9 @@ fn damage_classes_match_documented_css_behavior() {
 /// reason the `scrollbar-*` properties CSS already has do: an author decides
 /// once, at the top of a screen, how every list under it shows what it can
 /// scroll to.
+///
+/// `fill` and `fill-rule` inherit as their SVG namesakes do, so a group of
+/// drawn paths takes one fill from the box that holds them.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -331,6 +334,8 @@ fn inheritance_matches_documented_css_behavior() {
             "scrollbar-button-step",
             "scrollbar-track-press",
             "scrollbar-transition",
+            "fill",
+            "fill-rule",
         ]
     );
 }
@@ -383,6 +388,7 @@ fn interpolation_covers_every_animatable_longhand() {
             ("color", UiInterpolation::Color),
             ("font-size", UiInterpolation::Number),
             ("opacity", UiInterpolation::Number),
+            ("fill", UiInterpolation::Color),
         ]
     );
 

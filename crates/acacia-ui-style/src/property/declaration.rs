@@ -263,6 +263,11 @@ pub enum CssProperty {
     /// `mask-mode`: which channel of that image is read.
     MaskMode(MaskMode),
 
+    /// `fill`: the colour that paints the inside of a drawn path.
+    Fill(Color),
+    /// `fill-rule`: how a drawn path decides which points it encloses.
+    FillRule(FillRule),
+
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.
     Filter(FilterList),

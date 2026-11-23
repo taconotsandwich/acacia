@@ -49,14 +49,19 @@ fn interpolated_offsets_vanish_along_every_edge_of_a_sharp_shape() {
         for step in 0..=20 {
             let t = step as f32 / 20.0;
             let point = [0, 1].map(|axis| 8.0 + from[axis] + (to[axis] - from[axis]) * t);
-            let offsets = interpolated_offsets(&vertices, point);
+            let offsets: Vec<f32> = interpolated(&vertices, point)
+                .into_iter()
+                .map(|(offset, _)| offset)
+                .collect();
             assert!(!offsets.is_empty(), "{point:?} is outside the stroke");
             assert!(offsets.iter().all(|o| *o < 1e-3), "{point:?}: {offsets:?}");
         }
     }
 }
 
-fn interpolated_offsets(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<f32> {
+/// The length of the offset from the interpolated center, and the
+/// interpolated radius, in every triangle that holds `[x, y]`.
+fn interpolated(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> {
     let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
         (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
     };
@@ -85,7 +90,12 @@ fn interpolated_offsets(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<f32>
                     .map(|(v, w)| w * (v.position[axis] - v.center[axis]))
                     .sum::<f32>()
             });
-            Some(offset[0].hypot(offset[1]))
+            let radius = triangle
+                .iter()
+                .zip(weights)
+                .map(|(v, w)| w * v.radius)
+                .sum();
+            Some((offset[0].hypot(offset[1]), radius))
         })
         .collect()
 }
@@ -100,4 +110,107 @@ fn invalid_or_invisible_paths_cannot_reach_gpu() {
             .unwrap()
             .is_empty()
     );
+}
+
+/// How much of the fill reaches `point`: the shader's coverage with the pixel
+/// one local unit wide, summed over every triangle that holds it, so a point
+/// covered twice reads as more than one. The point is nudged off the edges
+/// triangles share, where it would be counted once for each side.
+fn fill_coverage(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> f32 {
+    interpolated(vertices, [x + 1e-3, y + 2e-3])
+        .into_iter()
+        .map(|(offset, radius)| (0.5 - (offset - radius)).clamp(0.0, 1.0))
+        .sum()
+}
+
+/// Coverage at a point the nudge moves at most its own length nearer to or
+/// further from the edge.
+fn assert_coverage(vertices: &[UiPathVertex], point: [f32; 2], expected: f32) {
+    let coverage = fill_coverage(vertices, point);
+    assert!(
+        (coverage - expected).abs() < 3e-3,
+        "{point:?}: {coverage}, not {expected}"
+    );
+}
+
+/// A square fills its inside solidly and only its inside, and its edge falls
+/// off over half a pixel outside it rather than inside it.
+#[test]
+fn a_filled_square_covers_its_inside_once_and_softens_its_edge_outward() {
+    let color = [0.2, 0.4, 0.6, 0.5];
+    let square = "M 0 0 H 40 V 20 H 0 Z";
+    let vertices = fill_path(square, FillRule::NonZero, [10.0, 20.0], color).unwrap();
+    assert_eq!(vertices.len() % 3, 0);
+    assert!(vertices.iter().all(|vertex| vertex.color == color));
+    for point in [[11.0, 21.0], [30.0, 30.0], [49.0, 39.0], [10.5, 30.0]] {
+        assert_eq!(fill_coverage(&vertices, point), 1.0, "{point:?} is inside");
+    }
+    assert_coverage(&vertices, [9.75, 30.0], 0.25);
+    assert_coverage(&vertices, [30.0, 40.25], 0.25);
+    for point in [[9.0, 30.0], [5.0, 5.0], [30.0, 41.0]] {
+        assert_eq!(fill_coverage(&vertices, point), 0.0, "{point:?} is outside");
+    }
+}
+
+/// A corner the outline turns away from is rounded, so the fringe does not
+/// stop short of it.
+#[test]
+fn a_convex_corner_is_softened_round() {
+    let square = "M 0 0 H 40 V 20 H 0 Z";
+    let vertices = fill_path(square, FillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    // A quarter pixel from the corner, a third of the way round it: off the
+    // edges' own fringes and off the line the rounding is split along.
+    let (sin, cos) = 30f32.to_radians().sin_cos();
+    assert_coverage(&vertices, [40.0 + 0.25 * sin, -0.25 * cos], 0.25);
+}
+
+/// A ring drawn as two squares turning the same way: nonzero keeps the middle,
+/// even-odd leaves it out and softens the hole's edge into the hole.
+#[test]
+fn the_fill_rule_decides_whether_a_ring_has_a_hole() {
+    let ring = "M 0 0 H 30 V 30 H 0 Z M 10 10 H 20 V 20 H 10 Z";
+    let nonzero = fill_path(ring, FillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let evenodd = fill_path(ring, FillRule::EvenOdd, [0.0; 2], [1.0; 4]).unwrap();
+    assert_eq!(fill_coverage(&nonzero, [15.0, 15.0]), 1.0);
+    assert_eq!(fill_coverage(&nonzero, [10.25, 15.0]), 1.0);
+    assert_eq!(fill_coverage(&evenodd, [15.0, 15.0]), 0.0);
+    assert_coverage(&evenodd, [10.25, 15.0], 0.25);
+    assert_eq!(fill_coverage(&evenodd, [5.0, 15.0]), 1.0);
+}
+
+/// Curves are flattened, an open subpath is closed to be filled, and a
+/// transparent fill or an empty path draws nothing.
+#[test]
+fn curves_and_open_subpaths_fill_and_nothing_fills_for_nothing() {
+    let circle = "M 0 10 A 10 10 0 1 1 20 10 A 10 10 0 1 1 0 10";
+    let circle = fill_path(circle, FillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    assert_eq!(fill_coverage(&circle, [10.0, 10.0]), 1.0);
+    assert_eq!(fill_coverage(&circle, [10.0, 0.5]), 1.0);
+    assert_eq!(fill_coverage(&circle, [1.0, 1.0]), 0.0, "outside the arc");
+    let open = fill_path(
+        "M 0 0 L 20 0 L 20 20",
+        FillRule::NonZero,
+        [0.0; 2],
+        [1.0; 4],
+    )
+    .unwrap();
+    assert_eq!(
+        fill_coverage(&open, [15.0, 5.0]),
+        1.0,
+        "closed back to the start"
+    );
+    let clear = fill_path("M 0 0 H 4 V 4 Z", FillRule::NonZero, [0.0; 2], [0.0; 4]);
+    assert!(clear.unwrap().is_empty());
+    assert!(
+        fill_path("  ", FillRule::NonZero, [0.0; 2], [1.0; 4])
+            .unwrap()
+            .is_empty()
+    );
+    let huge = fill_path(
+        "M 0 0 L 1e99 0 L 0 1 Z",
+        FillRule::NonZero,
+        [0.0; 2],
+        [1.0; 4],
+    );
+    assert!(huge.is_err());
 }

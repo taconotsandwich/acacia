@@ -5,7 +5,7 @@ use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath,
-    Color, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode,
+    Color, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FillRule,
     FilterList, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
     ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
     LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap,
@@ -261,6 +261,12 @@ pub struct ComputedStyle {
     /// CSS `mask-mode`: which channel of that image is read.
     pub mask_mode: MaskMode,
 
+    /// CSS `fill`: the colour that paints the inside of a drawn path,
+    /// transparent -- no fill at all -- until one is given.
+    pub fill: Color,
+    /// CSS `fill-rule`: how a drawn path decides which points it encloses.
+    pub fill_rule: FillRule,
+
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
     /// exactly the room it would have taken sharp even though its ink spreads
@@ -416,6 +422,8 @@ impl Default for ComputedStyle {
             clip_path: ClipPath::None,
             mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),
+            fill: Color::TRANSPARENT,
+            fill_rule: FillRule::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: BlendMode::Normal,

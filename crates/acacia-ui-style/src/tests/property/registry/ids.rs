@@ -168,6 +168,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
         "thumb-size 150ms ease-out 150ms",
     ),
     (320, "mix-blend-mode", "multiply"),
+    (340, "fill", "#00ff00"),
+    (341, "fill-rule", "evenodd"),
 ];
 
 #[test]

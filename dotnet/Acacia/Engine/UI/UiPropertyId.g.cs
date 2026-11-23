@@ -192,6 +192,9 @@ public enum UiPropertyId : uint
 
     MixBlendMode = 320,
 
+    Fill = 340,
+    FillRule = 341,
+
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,

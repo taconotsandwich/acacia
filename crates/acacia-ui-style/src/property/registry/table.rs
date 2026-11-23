@@ -71,6 +71,8 @@ mod filter;
 mod scrollbar;
 #[macro_use]
 mod layer_effects;
+#[macro_use]
+mod drawing;
 
 properties! {
     [
@@ -97,5 +99,6 @@ properties! {
         rows_filter,
         rows_scrollbar,
         rows_layer_effects,
+        rows_drawing,
     ]
 }
