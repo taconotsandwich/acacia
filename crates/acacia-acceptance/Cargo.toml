@@ -29,6 +29,13 @@ required-features = ["acacia-rendering2d", "acacia-post"]
 name = "post_3d_chain"
 required-features = ["acacia-rendering3d", "acacia-ui"]
 
+# Render, physics, audio and input installed through the facade in one app, and
+# a node of all of them saved and loaded back.
+[[test]]
+name = "core_vertical"
+path = "tests/core_vertical.rs"
+required-features = ["acacia-audio", "acacia-input", "acacia-physics3d", "acacia-rendering3d"]
+
 [dependencies]
 acacia-acceptance-native-script-probe = { path = "test-support/native-script-probe" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }

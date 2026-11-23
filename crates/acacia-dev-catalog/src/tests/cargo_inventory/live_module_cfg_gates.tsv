@@ -1,6 +1,5 @@
 acacia	integration	audio_geometry	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
 acacia	integration	audio_surfaces	all(+acacia-audio,+acacia-physics2d,+acacia-physics3d)
-acacia	integration	core_vertical	all(+acacia-audio,+acacia-input,+acacia-physics3d,+acacia-rendering3d)
 acacia	integration	physics_2d_3d_parallel	all(+acacia-physics2d,+acacia-physics3d)
 acacia-audio	integration	audio_parameters	+convolution
 acacia-audio	integration	convolution	+convolution

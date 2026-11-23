@@ -323,17 +323,5 @@ acacia-tilemap3d = [
     "acacia-tilemap/render-3d",
 ]
 
-[dev-dependencies]
-# The verticals prove the facade surface alone. The facade is authoring-free by
-# design, so the save/load round-trip symbols come from dev-deps built with
-# `authoring`: `acacia-node` carries the save/load entry points, and each domain
-# crate contributes the per-component serialize descriptors the boundaries split
-# gated behind its own `authoring` feature (node/authoring alone cannot reach
-# upward into render, physics, or audio).
-acacia-node = { path = "../acacia-node", features = ["authoring"] }
-acacia-render3d = { path = "../acacia-render3d", features = ["authoring"] }
-acacia-physics3d = { path = "../acacia-physics3d", features = ["authoring"] }
-acacia-audio = { path = "../acacia-audio", features = ["authoring"] }
-
 [lints]
 workspace = true
