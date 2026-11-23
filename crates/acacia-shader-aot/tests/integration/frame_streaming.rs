@@ -27,6 +27,8 @@ fn counting_device_with(config: GraphicsConfig) -> GpuDevice {
     GpuDevice::new_with_config(&config)
         .and_then(validate_gpu_test_adapter)
         .expect("the test adapter opens a second device")
+        // Finish lazy pipelines and their first-use uploads in the warm-up frames.
+        .with_pipeline_waiting(true)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -51,6 +53,11 @@ fn frame_writes(gpu: &GpuDevice, count: usize, mut draw: impl FnMut()) -> Vec<Bu
             let before = gpu.transfer_statistics();
             draw();
             let counted = gpu.transfer_statistics().since(before);
+            assert_eq!(
+                gpu.pipeline_cache().statistics().pending_lookups,
+                0,
+                "counted frames must wait for pipeline initialization"
+            );
             gpu.poll_wait().expect("wait for the frame");
             BufferWrites {
                 direct: (counted.direct_buffer_writes, counted.direct_buffer_bytes),
