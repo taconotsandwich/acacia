@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+acacia-vulkan-host = { path = "../acacia-vulkan-host" }
 acacia-rhi = { path = "../acacia-rhi" }
 ash = "=0.38.0"
 

@@ -6,18 +6,15 @@ use std::{
     sync::OnceLock,
 };
 
-use acacia_gpu::{
-    DeviceClass, GpuDevice, GpuError, GraphicsConfig, SoftwareAdapterPolicy,
-    test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
-};
-
 use acacia_dev_support::{cargo_target::current_host_triple, probe_kind::ProbeKind};
 
 use crate::ui_session::{linux_kde_session_unavailable, macos_gui_session_unavailable};
 
 #[path = "probe_gpu.rs"]
 mod gpu;
-use gpu::{probe_gpu_adapter, report_adapter};
+use gpu::{Failure as GpuProbeFailure, HostGpu, probe_gpu_adapter, report_adapter};
+#[path = "probe_audio.rs"]
+mod audio;
 
 const GPU_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
 const REQUIRE_AV1_DECODE_ENV: &str = "ACACIA_REQUIRE_AV1_DECODE";
@@ -54,11 +51,9 @@ const FAILED_STATUS: u8 = 1;
 const USAGE_STATUS: u8 = 2;
 const UNAVAILABLE_STATUS: u8 = 77;
 
-static HARDWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> =
-    OnceLock::new();
-static SOFTWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> =
-    OnceLock::new();
-static ANY_GPU_DEVICE_PREFLIGHT: OnceLock<Result<GpuDevice, GpuProbeFailure>> = OnceLock::new();
+static HARDWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<HostGpu, GpuProbeFailure>> = OnceLock::new();
+static SOFTWARE_GPU_DEVICE_PREFLIGHT: OnceLock<Result<HostGpu, GpuProbeFailure>> = OnceLock::new();
+static ANY_GPU_DEVICE_PREFLIGHT: OnceLock<Result<HostGpu, GpuProbeFailure>> = OnceLock::new();
 static LINUX_NETWORK_ISOLATION_PREFLIGHT: OnceLock<Result<(), String>> = OnceLock::new();
 
 #[derive(Debug, Eq, PartialEq)]
@@ -92,9 +87,7 @@ impl ProbePreflight for ProbeKind {
                 av1_requirement.as_deref(),
                 classify_apple_av1_hardware_decoder(probe_apple_av1_hardware_decoder()),
             ),
-            Self::AudioOutputDevice => {
-                classify_audio_output_device(acacia_audio::probe_default_audio_output_device())
-            }
+            Self::AudioOutputDevice => classify_audio_output_device(audio::probe()),
             Self::LinuxNetworkIsolation => {
                 classify_network_isolation(cached_network_isolation_probe())
             }
@@ -203,59 +196,35 @@ fn preflight_target_device(
     }
 }
 
-fn cached_gpu_device(adapter: Option<&str>) -> Result<GpuDevice, GpuProbeFailure> {
+fn cached_gpu_device(adapter: Option<&str>) -> Result<HostGpu, GpuProbeFailure> {
     match adapter {
         Some("hardware") => HARDWARE_GPU_DEVICE_PREFLIGHT
-            .get_or_init(|| probe_gpu_adapter("hardware", GraphicsConfig::default()))
+            .get_or_init(|| probe_gpu_adapter("hardware"))
             .clone(),
         Some("software") => SOFTWARE_GPU_DEVICE_PREFLIGHT
-            .get_or_init(|| probe_gpu_adapter("software", GraphicsConfig::default()))
+            .get_or_init(|| probe_gpu_adapter("software"))
             .clone(),
         Some("any") => ANY_GPU_DEVICE_PREFLIGHT
-            .get_or_init(|| probe_gpu_adapter("any", GraphicsConfig::default()))
+            .get_or_init(|| probe_gpu_adapter("any"))
             .clone(),
         _ => Err(GpuProbeFailure::new(
-            GpuProbeFailureClass::InitializationFailed,
+            "initialization-failed",
             "required GPU step has no valid adapter policy",
         )),
     }
 }
 
-/// The Vulkan AV1 decoder's answer for the adapter the step's tests open: the
-/// native Vulkan backend's device, which the decoder borrows.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 fn vulkan_av1_decoder_preflight(adapter: Option<&str>) -> CapabilityPreflight {
-    use acacia_video::{DecodeBackend, DecodeRequest, VideoCodec, VideoContainer};
-
-    let Some(adapter @ ("hardware" | "software" | "any")) = adapter else {
-        return classify_vulkan_av1_decoder(Err(GpuProbeFailure::new(
-            GpuProbeFailureClass::InitializationFailed,
-            "required GPU step has no valid adapter policy",
-        )));
-    };
-    let config = GraphicsConfig {
-        backend: acacia_gpu::GraphicsBackendPreference::Native,
-        ..GraphicsConfig::default()
-    };
-    classify_vulkan_av1_decoder(probe_gpu_adapter(adapter, config).map(|device| {
+    classify_vulkan_av1_decoder(cached_gpu_device(adapter).and_then(|device| {
         report_adapter(&device);
-        // Unknown dimensions ask about the device alone, not a clip's size.
-        acacia_video_vulkan::VulkanBackend::new(&device).probe(&DecodeRequest::new(
-            VideoCodec::Av1,
-            VideoContainer::WebM,
-            0,
-            0,
-        ))
+        device.av1
     }))
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn vulkan_av1_decoder_preflight(_adapter: Option<&str>) -> CapabilityPreflight {
-    CapabilityPreflight::Unavailable(
-        "required vulkan-av1-decoder capability is unavailable: the Vulkan AV1 decoder builds \
-         for Linux and Windows only"
-            .to_string(),
-    )
+    CapabilityPreflight::Unavailable("required vulkan-av1-decoder capability is unavailable: the Vulkan AV1 decoder builds for Linux and Windows only".into())
 }
 
 fn cached_network_isolation_probe() -> Result<(), String> {
@@ -347,34 +316,13 @@ fn packed_player_host_preflight_for(current_host: Option<&str>) -> CapabilityPre
     }
 }
 
-/// A device the decoder declines leaves the capability unavailable. Any other
-/// refusal of the probe's AV1 request is the probe asking wrongly.
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-fn classify_vulkan_av1_decoder(
-    result: Result<Result<(), acacia_video::Unsupported>, GpuProbeFailure>,
-) -> CapabilityPreflight {
+fn classify_vulkan_av1_decoder(result: Result<bool, GpuProbeFailure>) -> CapabilityPreflight {
     match result {
-        Ok(Ok(())) => CapabilityPreflight::Ready,
-        Ok(Err(acacia_video::Unsupported::NoDeviceSupport(reason))) => {
-            CapabilityPreflight::Unavailable(format!(
-                "required vulkan-av1-decoder capability is unavailable: the Vulkan AV1 decoder \
-                 declined the adapter: {reason}"
-            ))
-        }
-        Ok(Err(other)) => CapabilityPreflight::Failed(format!(
-            "vulkan-av1-decoder capability preflight failed: the Vulkan AV1 decoder refused the \
-             probe's AV1 Main 8-bit 4:2:0 request: {other}"
-        )),
-        Err(failure) if failure.class == GpuProbeFailureClass::AdapterUnavailable => {
-            CapabilityPreflight::Unavailable(format!(
-                "required vulkan-av1-decoder capability is unavailable: {}",
-                gpu_failure_detail(&failure)
-            ))
-        }
-        Err(failure) => CapabilityPreflight::Failed(format!(
-            "vulkan-av1-decoder capability preflight failed: {}",
-            gpu_failure_detail(&failure)
-        )),
+        Ok(true) => CapabilityPreflight::Ready,
+        Ok(false) => CapabilityPreflight::Unavailable("required vulkan-av1-decoder capability is unavailable: the Vulkan AV1 decoder declined the adapter: no AV1 Main 8-bit 4:2:0 device support".into()),
+        Err(failure) if failure.class == "adapter-unavailable" => CapabilityPreflight::Unavailable(format!("required vulkan-av1-decoder capability is unavailable: {}", gpu_failure_detail(&failure))),
+        Err(failure) => CapabilityPreflight::Failed(format!("vulkan-av1-decoder capability preflight failed: {}", gpu_failure_detail(&failure))),
     }
 }
 
@@ -414,17 +362,17 @@ fn probe_apple_av1_hardware_decoder() -> Option<bool> {
     None
 }
 
-fn gpu_adapter_line(backend: &str, name: &str, driver: Option<&str>, class: DeviceClass) -> String {
+fn gpu_adapter_line(backend: &str, name: &str, driver: Option<&str>, class: &str) -> String {
     let driver = driver
         .filter(|driver| !driver.is_empty())
         .unwrap_or("unknown");
-    format!("gpu adapter: '{name}' on {backend}, driver {driver}, class {class:?}")
+    format!("gpu adapter: '{name}' on {backend}, driver {driver}, class {class}")
 }
 
 fn classify_gpu_adapter(result: Result<(), GpuProbeFailure>) -> CapabilityPreflight {
     match result {
         Ok(()) => CapabilityPreflight::Ready,
-        Err(failure) if failure.class == GpuProbeFailureClass::AdapterUnavailable => {
+        Err(failure) if failure.class == "adapter-unavailable" => {
             CapabilityPreflight::Unavailable(format!(
                 "required gpu-adapter capability is unavailable: {}",
                 gpu_failure_detail(&failure)
@@ -549,10 +497,7 @@ fn classify_oci_engines(
 fn gpu_failure_detail(failure: &GpuProbeFailure) -> String {
     format!(
         "class={} backend={:?} adapter={:?} message={:?}",
-        failure.class.as_str(),
-        failure.backend_name,
-        failure.adapter_name,
-        failure.message
+        failure.class, None::<&str>, None::<&str>, failure.message
     )
 }
 

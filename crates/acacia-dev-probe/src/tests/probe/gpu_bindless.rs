@@ -1,55 +1,40 @@
 use super::*;
-
-fn capable() -> GraphicsCapabilities {
-    GraphicsCapabilities {
-        features: GraphicsFeatures::all(),
-        limits: acacia_gpu::GraphicsLimits {
-            max_binding_array_sampled_image_elements_per_shader_stage: 64,
-            max_sampled_textures_per_shader_stage: 16,
-            max_binding_array_storage_image_elements_per_shader_stage: 16,
-            ..Default::default()
-        },
-        formats: Vec::new(),
-        timestamp_period_picoseconds: acacia_gpu::Fact::unavailable(),
+fn capable() -> HostGpu {
+    HostGpu {
+        name: "fixture".into(),
+        driver: "fixture".into(),
+        backend: "Vulkan",
+        class: "Software",
+        bindless: true,
+        arrays: 64,
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        av1: Ok(false),
     }
 }
-
 #[test]
-fn bindless_rows_require_sampled_image_array_capacity_independently_of_other_classes() {
+fn bindless_requires_both_descriptor_features_and_sampled_image_capacity() {
     assert_eq!(
-        bindless_capabilities(&capable()),
+        bindless_preflight(Ok(capable())),
         CapabilityPreflight::Ready
     );
-    let mut capabilities = capable();
-    capabilities
-        .limits
-        .max_binding_array_sampled_image_elements_per_shader_stage = 16;
-    let CapabilityPreflight::Unavailable(reason) = bindless_capabilities(&capabilities) else {
-        panic!("an undersized sampled-image array must leave the GPU row unavailable");
+    let mut gpu = capable();
+    gpu.arrays = 16;
+    let CapabilityPreflight::Unavailable(reason) = bindless_preflight(Ok(gpu)) else {
+        panic!("undersized array must be unavailable");
     };
     assert!(reason.contains("requires 64"));
     assert!(reason.contains("=16"));
-    for feature in [
-        GraphicsFeatures::TEXTURE_BINDING_ARRAY,
-        GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
-        GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY,
-    ] {
-        let mut capabilities = capable();
-        capabilities.features.remove(feature);
-        assert!(matches!(
-            bindless_capabilities(&capabilities),
-            CapabilityPreflight::Unavailable(_)
-        ));
-    }
+    let mut gpu = capable();
+    gpu.bindless = false;
+    assert!(matches!(
+        bindless_preflight(Ok(gpu)),
+        CapabilityPreflight::Unavailable(_)
+    ));
 }
-
 #[test]
-fn adapter_open_failures_keep_their_existing_probe_classification() {
-    for class in [
-        GpuProbeFailureClass::AdapterUnavailable,
-        GpuProbeFailureClass::DeviceRequestFailed,
-    ] {
-        let failure = GpuProbeFailure::new(class, "fixture failure");
+fn adapter_open_failures_keep_their_probe_classification() {
+    for class in ["adapter-unavailable", "device-request-failed"] {
+        let failure = Failure::new(class, "fixture failure");
         assert_eq!(
             bindless_preflight(Err(failure.clone())),
             classify_gpu_adapter(Err(failure))

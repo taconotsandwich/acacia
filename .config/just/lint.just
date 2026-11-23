@@ -178,6 +178,7 @@ _lint-runtime *args:
         -p acacia-video-fixtures \
         -p acacia-video-videotoolbox \
         -p acacia-video-vulkan \
+        -p acacia-vulkan-host \
         -p acacia-vulkan-video-capabilities \
         -p acacia-water \
         -p acacia-wgsl-minify \

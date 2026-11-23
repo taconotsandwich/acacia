@@ -5,16 +5,13 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acacia-audio = { path = "../acacia-audio" }
+cpal.workspace = true
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-gpu = { path = "../acacia-gpu" }
 
-# The Vulkan AV1 probe asks the decoder its steps run, which builds where the
-# native Vulkan backend does.
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-acacia-video = { path = "../acacia-video", default-features = false }
-acacia-video-vulkan = { path = "../acacia-video-vulkan" }
+ash = "=0.38.0"
+acacia-vulkan-host = { path = "../acacia-vulkan-host" }
 
 [dev-dependencies]
 acacia-paths = { path = "../acacia-paths" }
@@ -27,3 +24,6 @@ acacia-project = { path = "../acacia-project" }
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-metal = { version = "=0.3.2", default-features = false, features = ["MTLDevice", "MTLCommandQueue", "MTLArgument", "MTLTypes", "MTLResource"] }

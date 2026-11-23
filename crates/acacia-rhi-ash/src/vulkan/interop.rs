@@ -3,7 +3,7 @@
 use std::{ffi::CStr, sync::Arc};
 
 use acacia_rhi::RhiDevice;
-use acacia_vulkan_video_capabilities::{Av1DecodeCapabilities, query_av1_video_capabilities};
+use acacia_vulkan_host::{Av1DecodeCapabilities, query_av1_video_capabilities};
 use ash::vk;
 
 use super::{device::VulkanDevice, video_decode_queue::VideoDecodeQueue};

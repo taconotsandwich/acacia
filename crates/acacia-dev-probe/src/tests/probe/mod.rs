@@ -142,10 +142,7 @@ fn ui_session_gates_are_unavailable_with_their_reason() {
 
 #[test]
 fn only_adapter_absence_is_unavailable() {
-    let failure = GpuProbeFailure::new(
-        GpuProbeFailureClass::AdapterUnavailable,
-        "injected missing adapter",
-    );
+    let failure = GpuProbeFailure::new("adapter-unavailable", "injected missing adapter");
     let CapabilityPreflight::Unavailable(reason) = classify_gpu_adapter(Err(failure)) else {
         panic!("adapter absence must be unavailable");
     };
@@ -156,16 +153,16 @@ fn only_adapter_absence_is_unavailable() {
 #[test]
 fn probe_and_initialization_defects_are_failures() {
     for class in [
-        GpuProbeFailureClass::BackendUnavailable,
-        GpuProbeFailureClass::AdapterEnumerationFailed,
-        GpuProbeFailureClass::DeviceRequestFailed,
-        GpuProbeFailureClass::InitializationFailed,
+        "backend-unavailable",
+        "adapter-enumeration-failed",
+        "device-request-failed",
+        "initialization-failed",
     ] {
         let failure = GpuProbeFailure::new(class, "injected probe defect");
         let CapabilityPreflight::Failed(reason) = classify_gpu_adapter(Err(failure)) else {
             panic!("{class:?} must fail");
         };
-        assert!(reason.contains(class.as_str()));
+        assert!(reason.contains(class));
         assert!(reason.contains("injected probe defect"));
     }
 }
@@ -354,7 +351,7 @@ fn network_isolation_probe_failure_is_unavailable() {
 #[test]
 fn vulkan_av1_decoder_capability_is_ready_when_the_decoder_accepts_the_adapter() {
     assert_eq!(
-        classify_vulkan_av1_decoder(Ok(Ok(()))),
+        classify_vulkan_av1_decoder(Ok(true)),
         CapabilityPreflight::Ready
     );
 }
@@ -362,24 +359,16 @@ fn vulkan_av1_decoder_capability_is_ready_when_the_decoder_accepts_the_adapter()
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 #[test]
 fn vulkan_av1_decoder_capability_is_unavailable_with_the_decoders_device_reason() {
-    let CapabilityPreflight::Unavailable(reason) = classify_vulkan_av1_decoder(Ok(Err(
-        acacia_video::Unsupported::NoDeviceSupport("injected decode-only queue family".to_owned()),
-    ))) else {
+    let CapabilityPreflight::Unavailable(reason) = classify_vulkan_av1_decoder(Ok(false)) else {
         panic!("a device the decoder declines must be unavailable");
     };
     assert!(
         reason.starts_with("required vulkan-av1-decoder capability is unavailable: "),
         "{reason}"
     );
-    assert!(
-        reason.contains("injected decode-only queue family"),
-        "{reason}"
-    );
+    assert!(reason.contains("no AV1 Main"), "{reason}");
 
-    let failure = GpuProbeFailure::new(
-        GpuProbeFailureClass::AdapterUnavailable,
-        "injected missing adapter",
-    );
+    let failure = GpuProbeFailure::new("adapter-unavailable", "injected missing adapter");
     let CapabilityPreflight::Unavailable(reason) = classify_vulkan_av1_decoder(Err(failure)) else {
         panic!("adapter absence must be unavailable");
     };
@@ -389,9 +378,9 @@ fn vulkan_av1_decoder_capability_is_unavailable_with_the_decoders_device_reason(
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 #[test]
 fn vulkan_av1_decoder_preflight_fails_when_the_probe_asks_wrongly_or_the_adapter_breaks() {
-    let CapabilityPreflight::Failed(reason) = classify_vulkan_av1_decoder(Ok(Err(
-        acacia_video::Unsupported::Codec(acacia_video::VideoCodec::Vp9),
-    ))) else {
+    let CapabilityPreflight::Failed(reason) = classify_vulkan_av1_decoder(Err(
+        GpuProbeFailure::new("initialization-failed", "invalid profile"),
+    )) else {
         panic!("a request the decoder refuses for its codec is the probe's defect");
     };
     assert!(
@@ -399,10 +388,7 @@ fn vulkan_av1_decoder_preflight_fails_when_the_probe_asks_wrongly_or_the_adapter
         "{reason}"
     );
 
-    let failure = GpuProbeFailure::new(
-        GpuProbeFailureClass::DeviceRequestFailed,
-        "injected device defect",
-    );
+    let failure = GpuProbeFailure::new("device-request-failed", "injected device defect");
     let CapabilityPreflight::Failed(reason) = classify_vulkan_av1_decoder(Err(failure)) else {
         panic!("a device request defect must fail");
     };
@@ -507,17 +493,12 @@ fn unset_target_device_is_unavailable_with_one_fixed_hint_per_target() {
 #[test]
 fn gpu_adapter_line_names_the_adapter_backend_driver_and_class() {
     assert_eq!(
-        gpu_adapter_line(
-            "wgpu",
-            "llvmpipe",
-            Some("Mesa 26.2.4"),
-            DeviceClass::Software
-        ),
+        gpu_adapter_line("wgpu", "llvmpipe", Some("Mesa 26.2.4"), "Software"),
         "gpu adapter: 'llvmpipe' on wgpu, driver Mesa 26.2.4, class Software"
     );
     for driver in [None, Some("")] {
         assert_eq!(
-            gpu_adapter_line("wgpu", "Apple M4", driver, DeviceClass::Integrated),
+            gpu_adapter_line("wgpu", "Apple M4", driver, "Integrated"),
             "gpu adapter: 'Apple M4' on wgpu, driver unknown, class Integrated"
         );
     }

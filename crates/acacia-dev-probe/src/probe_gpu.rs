@@ -1,74 +1,71 @@
-use super::*;
-use acacia_gpu::{GraphicsCapabilities, GraphicsFeatures};
+use super::{CapabilityPreflight, classify_gpu_adapter, gpu_adapter_line};
 
-pub(super) fn report_adapter(device: &GpuDevice) {
-    let info = device.adapter_info();
-    eprintln!(
-        "{}",
-        gpu_adapter_line(
-            &device.backend().name,
-            &info.name,
-            info.driver.as_deref(),
-            info.device_class
-        )
-    );
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[path = "probe_vulkan.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+#[path = "probe_metal.rs"]
+mod platform;
+
+#[derive(Clone, Debug)]
+pub(super) struct Failure {
+    pub class: &'static str,
+    pub message: String,
 }
-
-pub(super) fn probe_gpu_adapter(
-    adapter: &str,
-    mut config: GraphicsConfig,
-) -> Result<GpuDevice, GpuProbeFailure> {
-    let expected = match adapter {
-        "hardware" => SoftwareAdapterPolicy::Forbid,
-        "software" => SoftwareAdapterPolicy::Require,
-        "any" => SoftwareAdapterPolicy::Allow,
-        _ => unreachable!("validated GPU adapter policy"),
-    };
-    config.adapter.software = expected;
-    GpuDevice::new_with_config(&config)
-        .and_then(|device| {
-            let selected = device.adapter_info().device_class;
-            if expected.admits(selected) {
-                Ok(device)
-            } else {
-                Err(GpuError::Command(format!(
-                    "required {adapter} adapter, selected '{}' with class {selected:?}",
-                    device.adapter_info().name
-                )))
-            }
-        })
-        .map_err(GpuProbeFailure::from)
-}
-
-pub(super) fn bindless_preflight(
-    result: Result<GpuDevice, GpuProbeFailure>,
-) -> CapabilityPreflight {
-    match result {
-        Ok(device) => {
-            report_adapter(&device);
-            bindless_capabilities(device.capabilities())
+impl Failure {
+    pub fn new(class: &'static str, message: impl ToString) -> Self {
+        Self {
+            class,
+            message: message.to_string(),
         }
-        Err(failure) => classify_gpu_adapter(Err(failure)),
     }
 }
 
-fn bindless_capabilities(capabilities: &GraphicsCapabilities) -> CapabilityPreflight {
-    let required = GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-    let count = acacia_gpu::BINDLESS_TEXTURE_ARRAY_SIZE;
-    let arrays = capabilities
-        .limits
-        .max_binding_array_sampled_image_elements_per_shader_stage;
-    if capabilities.features.contains(required) && arrays >= count {
-        CapabilityPreflight::Ready
-    } else {
-        CapabilityPreflight::Unavailable(format!(
-            "gpu-bindless-textures requires {count} sampled-image array elements per stage; \
-             adapter exposes sampled-image array elements={arrays}, \
-             missing features={:?}",
-            required & !capabilities.features
-        ))
+#[derive(Clone, Debug)]
+pub(super) struct HostGpu {
+    pub name: String,
+    pub driver: String,
+    pub class: &'static str,
+    pub backend: &'static str,
+    pub bindless: bool,
+    pub arrays: u32,
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    pub av1: Result<bool, Failure>,
+}
+
+pub(super) fn report_adapter(device: &HostGpu) {
+    eprintln!(
+        "{}",
+        gpu_adapter_line(
+            device.backend,
+            &device.name,
+            Some(&device.driver),
+            device.class
+        )
+    );
+}
+pub(super) fn probe_gpu_adapter(adapter: &str) -> Result<HostGpu, Failure> {
+    platform::probe(adapter)
+}
+pub(super) fn bindless_preflight(result: Result<HostGpu, Failure>) -> CapabilityPreflight {
+    match result {
+        Ok(device) => {
+            report_adapter(&device);
+            if device.bindless && device.arrays >= 64 {
+                CapabilityPreflight::Ready
+            } else {
+                CapabilityPreflight::Unavailable(format!(
+                    "gpu-bindless-textures requires 64 sampled-image array elements per stage; adapter exposes sampled-image array elements={}, missing features={}",
+                    device.arrays,
+                    if device.bindless {
+                        "{}"
+                    } else {
+                        "platform descriptor indexing"
+                    }
+                ))
+            }
+        }
+        Err(failure) => classify_gpu_adapter(Err(failure)),
     }
 }
 

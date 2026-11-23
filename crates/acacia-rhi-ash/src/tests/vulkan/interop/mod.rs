@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use acacia_rhi::{Fact, GraphicsFeatures, RhiDevice, VideoDecodeProfile};
-use acacia_vulkan_video_capabilities::{
-    AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families,
-};
+use acacia_vulkan_host::{AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_families};
 use ash::vk;
 
 use super::VulkanInterop;

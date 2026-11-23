@@ -1041,14 +1041,14 @@ dependencies = [
 name = "acacia-dev-probe"
 version = "0.1.0"
 dependencies = [
- "acacia-audio",
  "acacia-chrome-for-testing",
  "acacia-dev-support",
- "acacia-gpu",
  "acacia-paths",
  "acacia-project",
- "acacia-video",
- "acacia-video-vulkan",
+ "acacia-vulkan-host",
+ "ash",
+ "cpal",
+ "objc2-metal 0.3.2",
  "serde_json",
  "tempfile",
  "wait-timeout",
@@ -2847,6 +2847,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-paths",
  "acacia-rhi",
+ "acacia-vulkan-host",
  "acacia-vulkan-video-capabilities",
  "ash",
  "libloading 0.9.0",
@@ -3822,10 +3823,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-vulkan-host"
+version = "0.1.0"
+dependencies = [
+ "ash",
+]
+
+[[package]]
 name = "acacia-vulkan-video-capabilities"
 version = "0.1.0"
 dependencies = [
  "acacia-rhi",
+ "acacia-vulkan-host",
  "ash",
 ]
 

@@ -45,6 +45,7 @@ members = [
     "crates/acacia-model-import",
     "crates/acacia-rhi",
     "crates/acacia-vulkan-video-capabilities",
+    "crates/acacia-vulkan-host",
     "crates/acacia-rhi-ash",
     "crates/acacia-rhi-metal",
     "crates/acacia-rhi-wgpu",

@@ -2,7 +2,7 @@
 
 use std::ffi::CStr;
 
-use acacia_vulkan_video_capabilities::{
+use acacia_vulkan_host::{
     AV1_DECODE_EXTENSIONS, VideoQueueFamily, video_queue_dependencies_available,
     video_queue_families,
 };
