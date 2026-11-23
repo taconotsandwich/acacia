@@ -6,9 +6,10 @@ use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DrawLists;
 use crate::lighting_group::{LightingInputs, LightingVariant};
 use crate::lit::LitPipelineRes;
-use crate::material::{AlphaMode, MaterialPassMask};
+use crate::material::MaterialPassMask;
 use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
+use acacia_core::AlphaMode;
 
 mod opaque;
 pub(crate) mod project_material;

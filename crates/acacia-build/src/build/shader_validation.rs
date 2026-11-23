@@ -224,8 +224,8 @@ fn material_pass_tags(
             .registry()
             .lookup(asset_id)
             .map_or("<unknown>", |entry| entry.key().path_without_scheme());
-        for pass in shader.passes {
-            tags.entry(pass.tag).or_default().insert(path.to_owned());
+        for pass in shader.render.explicit_passes().into_iter().flatten() {
+            tags.entry(pass.tag.clone()).or_default().insert(path.to_owned());
         }
     }
     Ok(tags)

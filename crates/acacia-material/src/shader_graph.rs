@@ -13,7 +13,8 @@ use acacia_shader::{ShaderGraphMaster, ShaderGraphReflection, ShaderGraphTexture
 use acacia_value::Value;
 
 use crate::engine::MaterialEngine;
-use crate::material::{AlphaMode, Material, MaterialPassInfo, MaterialPassMask};
+use crate::material::{Material, MaterialPassInfo, MaterialPassMask};
+use acacia_core::AlphaMode;
 
 pub use loader::{SHADER_GRAPH_MATERIAL_TYPE, ShaderGraphMaterialLoader};
 pub(crate) use pipeline::{GraphPipelineLayouts, prepare_graph_pipeline};

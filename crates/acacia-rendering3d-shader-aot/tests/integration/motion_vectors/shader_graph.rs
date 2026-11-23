@@ -1,8 +1,9 @@
 //! Shader graphs moving under the passes that follow what moved: they write
 //! the motion built-in materials write, and resolve over frames as they do.
 
+use acacia_core::AlphaMode;
 use acacia_gpu::GpuDevice;
-use acacia_material::{AlphaMode, Material};
+use acacia_material::Material;
 use acacia_post::AcaciaTemporalAntiAliasingFeature;
 use acacia_render::AcaciaRenderer;
 use glam::Vec2;

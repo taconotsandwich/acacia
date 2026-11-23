@@ -83,7 +83,7 @@ pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{LitPlugin, prepare_lights};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
-    AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
+    MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED, MATERIAL_FLAG_SHEEN,
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
     MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore,
 };

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, CompareFunction, FrontFace, MaterialPipelineKind};
+use acacia_core::{AlphaMode, AssetId, Color, CompareFunction, FrontFace, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, Buffer, BufferBinding, BufferInitDescriptor,
@@ -48,7 +48,7 @@ use crate::draw::{
 use crate::features::AcaciaOpaqueFeature;
 use crate::lighting_group::{LightingInputs, LightingVariant};
 use crate::lit::{LitMaterial, LitPipelineRes};
-use crate::material::{AlphaMode, MaterialPassMask, MaterialStore};
+use crate::material::{MaterialPassMask, MaterialStore};
 use crate::opaque_batches::draw::{CompactBufferIds, declare_opaque_batch_reads};
 use crate::project_material::{
     AuthoredMaterialAsset, AuthoredMaterialGpuStore, AuthoredMaterialStore, blend_state, cull_mode,
@@ -451,7 +451,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             let Some((material_layout_id, _)) = authored_gpu.shader_gpu_info(material_id) else {
                 return;
             };
-            let Some(pass_desc) = asset.shader.passes.get(desc.pass_index() as usize) else {
+            let Some(pass_desc) = authored_pass(asset, desc.pass_index()) else {
                 tracing::warn!(
                     pass_index = desc.pass_index(),
                     "draw_mesh: authored material pass index out of range"
@@ -575,7 +575,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             let Some((material_layout_id, _)) = authored_gpu.shader_gpu_info(material_id) else {
                 return;
             };
-            let Some(pass_desc) = asset.shader.passes.get(invocation.pass_index as usize) else {
+            let Some(pass_desc) = authored_pass(asset, invocation.pass_index) else {
                 tracing::warn!(
                     pass_index = invocation.pass_index,
                     "blit: authored material pass index out of range"

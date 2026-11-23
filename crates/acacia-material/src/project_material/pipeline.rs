@@ -20,8 +20,10 @@ use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass,
 /// skips every other tag.
 pub(super) fn surface_passes(shader: &MaterialShader) -> impl Iterator<Item = &MaterialPass> {
     shader
-        .passes
-        .iter()
+        .render
+        .explicit_passes()
+        .into_iter()
+        .flatten()
         .filter(|pass| pass.tag == MaterialPassTag::OPAQUE || pass.tag == MaterialPassTag::TRANSPARENT)
 }
 

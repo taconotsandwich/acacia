@@ -26,10 +26,10 @@ fn static_batch_draws_every_instance_in_one_draw() {
     let mut scene = Scene::new(&gpu);
     scene.insert(0.0);
     let modes = [
-        (acacia_material::AlphaMode::Opaque, false),
-        (acacia_material::AlphaMode::Cutoff(0.5), false),
-        (acacia_material::AlphaMode::Opaque, true),
-        (acacia_material::AlphaMode::Cutoff(0.5), true),
+        (acacia_core::AlphaMode::Opaque, false),
+        (acacia_core::AlphaMode::Cutoff(0.5), false),
+        (acacia_core::AlphaMode::Opaque, true),
+        (acacia_core::AlphaMode::Cutoff(0.5), true),
     ];
     let mut vertex_buffer = None;
     for index in 0..32 {
@@ -197,14 +197,14 @@ fn unsupported_static_materials_are_skipped_and_can_recover() {
     scene.insert(0.0);
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
-        UnlitMaterial::default().with_alpha_mode(acacia_material::AlphaMode::Blend),
+        UnlitMaterial::default().with_alpha_mode(acacia_core::AlphaMode::Blend),
     );
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
     scene.app.world.resource_mut::<MaterialStore>().insert(
         scene.material,
-        acacia_material::StylizedMaterial::default().with_alpha_mode(acacia_material::AlphaMode::Blend),
+        acacia_material::StylizedMaterial::default().with_alpha_mode(acacia_core::AlphaMode::Blend),
     );
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().stylized.is_empty());
@@ -271,7 +271,7 @@ impl Scene {
                     0
                 })
                 .with_double_sided(true)
-                .with_alpha_mode(acacia_material::AlphaMode::Cutoff(0.5)),
+                .with_alpha_mode(acacia_core::AlphaMode::Cutoff(0.5)),
         );
         self.path(path);
     }

@@ -1,8 +1,9 @@
 //! An emissive PBR material glowing in nits under the camera's exposure, the
 //! same on the forward paths as on the deferred one.
 
+use acacia_core::AlphaMode;
 use acacia_gpu::GpuDevice;
-use acacia_material::{AlphaMode, PbrMaterial, Transmission};
+use acacia_material::{PbrMaterial, Transmission};
 use acacia_render3d::Camera3D;
 
 use super::{NO_EXTRA, Pixel, world_space_pixels};

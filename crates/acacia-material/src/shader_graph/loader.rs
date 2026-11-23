@@ -7,7 +7,7 @@ use acacia_value::Value;
 use serde::Deserialize;
 
 use super::{PendingShaderGraphMaterial, ShaderGraphMaterial};
-use crate::material::AlphaMode;
+use acacia_core::AlphaMode;
 
 pub const SHADER_GRAPH_MATERIAL_TYPE: &str = "acacia.material.shadergraphmaterial";
 

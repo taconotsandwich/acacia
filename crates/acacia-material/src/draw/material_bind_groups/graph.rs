@@ -4,8 +4,8 @@ use acacia_gpu::CachedBindGroupEntry;
 use acacia_shader::{ShaderGraphPropertyType, ShaderGraphReflection};
 
 use super::*;
-use crate::material::AlphaMode;
 use crate::shader_graph::ShaderGraphMaterial;
+use acacia_core::AlphaMode;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ReflectedTextureLayout {

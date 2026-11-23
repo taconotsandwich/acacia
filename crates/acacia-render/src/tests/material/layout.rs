@@ -6,6 +6,7 @@ fn uniform(name: &str, kind: MaterialPropertyKind) -> MaterialProperty {
 
 fn shader(properties: Vec<MaterialProperty>) -> MaterialShader {
     MaterialShader {
+        schema: crate::material::MATERIAL_SHADER_SCHEMA,
         shader: acacia_core::AssetRef::new(acacia_core::AssetId::new()),
         abi_digest: [0; 32],
         interface_digest: [0; 32],
@@ -14,7 +15,7 @@ fn shader(properties: Vec<MaterialProperty>) -> MaterialShader {
         uniform_visibility: acacia_rhi::ShaderStages::empty(),
         properties,
         samplers: Vec::new(),
-        passes: Vec::new(),
+        render: crate::material::MaterialShaderRender::Passes { passes: Vec::new() },
     }
 }
 

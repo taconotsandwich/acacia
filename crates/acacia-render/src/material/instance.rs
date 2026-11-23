@@ -5,13 +5,19 @@ use acacia_image::Texture;
 use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
-use super::MaterialShader;
+use super::{MaterialShader, MaterialSurfaceState};
 
 pub const MATERIAL_INSTANCE_SCHEMA: u32 = 0;
+
+fn material_instance_schema() -> u32 {
+    MATERIAL_INSTANCE_SCHEMA
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialInstanceDescriptor {
     pub schema: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<MaterialSurfaceState>,
     pub shader: AssetRef<MaterialShader>,
     #[serde(default)]
     pub properties: BTreeMap<String, Value>,
@@ -19,6 +25,10 @@ pub struct MaterialInstanceDescriptor {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialInstance {
+    #[serde(default = "material_instance_schema")]
+    pub(crate) schema: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) surface: Option<MaterialSurfaceState>,
     pub(crate) shader: AssetRef<MaterialShader>,
     pub(crate) shader_descriptor_digest: [u8; 32],
     pub(crate) value_digest: [u8; 32],

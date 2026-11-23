@@ -15,7 +15,10 @@ use acacia_material::{
     AuthoredMaterialAsset, AuthoredMaterialStore, DrawLists, MaterialStore, StylizedMaterial, UnlitMaterial,
 };
 use acacia_mesh::{Mesh, cube_mesh};
-use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassTag, MaterialShader};
+use acacia_render::material::{
+    MATERIAL_SHADER_SCHEMA, MaterialBlendMode, MaterialCullMode, MaterialPass, MaterialPassTag, MaterialShader,
+    MaterialShaderRender,
+};
 use acacia_render3d::engine::{MeshRefParts, instanced_mesh_renderer_from_handle, mesh_ref_from_parts};
 use acacia_render3d::{InstanceSpace, InstancedMeshRenderer, MaterialId, MeshData, RuntimeMeshRegistry};
 use acacia_shader::{ShaderVariantSet, VariantKey};
@@ -334,6 +337,7 @@ fn authored_opaque_material() -> AuthoredMaterialAsset {
         blend: MaterialBlendMode::Opaque,
     };
     let shader = Arc::new(MaterialShader {
+        schema: MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(shader_id),
         abi_digest: [0; 32],
         interface_digest: [0; 32],
@@ -342,7 +346,7 @@ fn authored_opaque_material() -> AuthoredMaterialAsset {
         uniform_visibility: acacia_rhi::ShaderStages::empty(),
         properties: Vec::new(),
         samplers: Vec::new(),
-        passes: vec![pass],
+        render: MaterialShaderRender::Passes { passes: vec![pass] },
     });
     let instance = Arc::new(acacia_render::engine::material_instance_from_data(
         acacia_render::engine::MaterialInstanceData {
@@ -351,6 +355,7 @@ fn authored_opaque_material() -> AuthoredMaterialAsset {
             value_digest: [10; 32],
             uniform_words: Vec::new(),
             textures: Vec::new(),
+            surface: None,
         },
     ));
     AuthoredMaterialAsset::new(
@@ -444,6 +449,7 @@ fn instanced_mesh_authored_material_emits_opaque_and_custom_pass_and_skips_trans
         blend,
     };
     let shader = Arc::new(MaterialShader {
+        schema: MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(shader_id),
         abi_digest: [0; 32],
         interface_digest: [0; 32],
@@ -452,16 +458,18 @@ fn instanced_mesh_authored_material_emits_opaque_and_custom_pass_and_skips_trans
         uniform_visibility: acacia_rhi::ShaderStages::empty(),
         properties: Vec::new(),
         samplers: Vec::new(),
-        passes: vec![
-            make_pass("opaque", MaterialPassTag::OPAQUE, MaterialBlendMode::Opaque, true),
-            make_pass("outline", outline_tag.clone(), MaterialBlendMode::Opaque, true),
-            make_pass(
-                "transparent",
-                MaterialPassTag::TRANSPARENT,
-                MaterialBlendMode::Alpha,
-                false,
-            ),
-        ],
+        render: MaterialShaderRender::Passes {
+            passes: vec![
+                make_pass("opaque", MaterialPassTag::OPAQUE, MaterialBlendMode::Opaque, true),
+                make_pass("outline", outline_tag.clone(), MaterialBlendMode::Opaque, true),
+                make_pass(
+                    "transparent",
+                    MaterialPassTag::TRANSPARENT,
+                    MaterialBlendMode::Alpha,
+                    false,
+                ),
+            ],
+        },
     });
     let instance = Arc::new(acacia_render::engine::material_instance_from_data(
         acacia_render::engine::MaterialInstanceData {
@@ -470,6 +478,7 @@ fn instanced_mesh_authored_material_emits_opaque_and_custom_pass_and_skips_trans
             value_digest: [12; 32],
             uniform_words: Vec::new(),
             textures: Vec::new(),
+            surface: None,
         },
     ));
     let asset = AuthoredMaterialAsset::new(

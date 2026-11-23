@@ -60,7 +60,7 @@ fn the_line_scene_draws_every_line_in_its_ribbon_pass() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = scenes::line_scene(&gpu, 50);
+    let mut app = scenes::effects::line_scene(&gpu, 50);
     scenes::start_timing(&mut app, &gpu);
     for _ in 0..FRAMES {
         let passes = frame_passes(&mut app, &gpu);
@@ -339,7 +339,7 @@ fn the_tilemap_scenes_cover_the_view_with_every_layer_in_the_painter_pass() {
         return;
     };
     for iso in [false, true] {
-        let mut app = scenes::tilemap_scene(&gpu, 256, 2, iso);
+        let mut app = scenes::effects::tilemap_scene(&gpu, 256, 2, iso);
         scenes::start_timing(&mut app, &gpu);
         for _ in 0..FRAMES {
             let passes = frame_passes(&mut app, &gpu);
@@ -377,12 +377,16 @@ fn the_tilemap_scenes_cover_the_view_with_every_layer_in_the_painter_pass() {
 /// the default particle budget, so no scene's spawns are throttled.
 #[test]
 fn the_particle_scenes_grow_within_the_default_budget() {
-    let total = |scale: scenes::ParticleScale| scale.emitters * scale.particles;
-    let scales = [scenes::PARTICLES_INDIE, scenes::PARTICLES_AA, scenes::PARTICLES_AAA];
+    let total = |scale: scenes::effects::ParticleScale| scale.emitters * scale.particles;
+    let scales = [
+        scenes::effects::PARTICLES_INDIE,
+        scenes::effects::PARTICLES_AA,
+        scenes::effects::PARTICLES_AAA,
+    ];
     for pair in scales.windows(2) {
         assert!(total(pair[0]) < total(pair[1]));
     }
-    assert!(total(scenes::PARTICLES_AAA) <= acacia_vfx::DEFAULT_GLOBAL_PARTICLE_BUDGET);
+    assert!(total(scenes::effects::PARTICLES_AAA) <= acacia_vfx::DEFAULT_GLOBAL_PARTICLE_BUDGET);
 }
 
 /// The scene builder checks that its emitters are full; here they draw in the
@@ -393,7 +397,7 @@ fn the_particle_scenes_draw_their_particles_in_the_particle_pass() {
         return;
     };
     for trail in [false, true] {
-        let mut app = scenes::particle_scene(&gpu, scenes::PARTICLES_INDIE, trail);
+        let mut app = scenes::effects::particle_scene(&gpu, scenes::effects::PARTICLES_INDIE, trail);
         scenes::start_timing(&mut app, &gpu);
         for _ in 0..FRAMES {
             let passes = frame_passes(&mut app, &gpu);
@@ -428,7 +432,7 @@ fn the_particle_scene_draws_even_when_pipelines_compile_asynchronously() {
     let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
     let gpu = GpuDevice::new_with_config(&config).expect("fresh test GPU initializes");
     {
-        let mut app = scenes::particle_scene_unwarmed(&gpu, scenes::PARTICLES_INDIE, false);
+        let mut app = scenes::effects::particle_scene_unwarmed(&gpu, scenes::effects::PARTICLES_INDIE, false);
         let mut drawn = 0usize;
         for _ in 0..120 {
             app.run_frame(acacia_app::FrameExecution::UpdateAndRender);
@@ -456,7 +460,7 @@ fn the_particle_scene_draws_even_when_pipelines_compile_asynchronously() {
     {
         let gpu_fresh = GpuDevice::new_with_config(&config).expect("fresh async GPU initializes");
         {
-            let mut app = scenes::particle_scene(&gpu_fresh, scenes::PARTICLES_INDIE, false);
+            let mut app = scenes::effects::particle_scene(&gpu_fresh, scenes::effects::PARTICLES_INDIE, false);
             app.run_frame(acacia_app::FrameExecution::UpdateAndRender);
             gpu_fresh.poll_wait().expect("warmed frame submission completes");
             let target = app.world.resource::<FrameTarget>();
@@ -486,7 +490,7 @@ fn the_sprite_scenes_draw_visible_sprites_in_the_painter_pass() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut app = scenes::sprite_scene(&gpu, 1_000, 4);
+    let mut app = scenes::effects::sprite_scene(&gpu, 1_000, 4);
     scenes::start_timing(&mut app, &gpu);
     for _ in 0..FRAMES {
         let passes = frame_passes(&mut app, &gpu);
@@ -558,9 +562,9 @@ fn an_idle_frame_marks_no_component_changed() {
     check("opaque", scenes::opaque_scene(&gpu, 9));
     check("transparent", scenes::transparent_scene(&gpu, 9));
     check("billboards", scenes::billboard_scene(&gpu, 9));
-    check("tilemap", scenes::tilemap_scene(&gpu, 8, 2, false));
-    check("lines", scenes::line_scene(&gpu, 3));
-    check("sprites", scenes::sprite_scene(&gpu, 64, 2));
+    check("tilemap", scenes::effects::tilemap_scene(&gpu, 8, 2, false));
+    check("lines", scenes::effects::line_scene(&gpu, 3));
+    check("sprites", scenes::effects::sprite_scene(&gpu, 64, 2));
 
     assert_eq!(changed, []);
 }

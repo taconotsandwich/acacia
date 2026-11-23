@@ -14,7 +14,7 @@ use acacia_rhi::Handle;
 use glam::{Mat4, Vec3};
 
 use crate::draw::{AuthoredDrawCommand, DrawCommand, MaterialPassBindGroups};
-use crate::material::{AlphaMode, MaterialPassMask};
+use crate::material::MaterialPassMask;
 use crate::opaque_batches::builder::{
     OpaqueSourceEntry, build_opaque_batch_plan, build_opaque_batches, instance_slice_alignment, resolved_gi_override,
     visibility_words_from_bitset,
@@ -28,6 +28,7 @@ use crate::opaque_batches::{
     OpaqueBatch, OpaqueBatches, OpaqueBucket,
 };
 use crate::sort_key::SortKey;
+use acacia_core::AlphaMode;
 
 mod transparent;
 

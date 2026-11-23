@@ -39,7 +39,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/feature.rs`, `src/feature/` | overlay, screen-camera and world features, backdrop, stencil cuts |
 | `src/renderer.rs` | world canvas transform, raster pixel metrics, assembly-order UI feature registration |
 | `src/authored_features.rs` | `register_authored_feature_constructors` |
-| `src/material/` | authored UI material loading and `UIMaterialGpuCache`, whose buffers hold `MaterialShader::linear_uniform_words`; draws the pass tagged `MaterialPassTag::UI` and skips every other tag |
+| `src/material/` | explicit-pass UI material loading, GPU pipelines, uniform packing and `UIMaterialGpuCache`, whose buffers hold `MaterialShader::linear_uniform_words`; draws the pass tagged `MaterialPassTag::UI` and skips every other tag |
 | `src/image_metrics.rs`, `src/image_coverage.rs` | natural image sizes and alpha coverage for hit tests |
 | `src/pixel_grid.rs`, `src/color.rs` | canvas-to-pixel snapping, sRGB conversion |
 | `src/shader_registry.rs` | `VARIANT_SETS` for the eight UI shaders |

@@ -20,6 +20,12 @@ pub(super) fn is_default_opaque_list(desc: &RendererListDesc) -> bool {
         && desc.projection_matrix().is_none()
 }
 
+/// The pass a script names by index. A surface material has none: the engine
+/// composes its passes.
+pub(super) fn authored_pass(asset: &AuthoredMaterialAsset, index: u32) -> Option<&MaterialPass> {
+    asset.shader.render.explicit_passes()?.get(index as usize)
+}
+
 pub(super) fn resolve_target_formats(
     world: &World,
     res: &RenderResources<'_>,

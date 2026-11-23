@@ -24,8 +24,8 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `SHADER_GROUPS`, `register`, `compile_material_shader_descriptor`, `compile_material_instance_descriptor`, `MaterialShaderCompileError`, `MaterialInstanceCompileError`, re-exports from `project` |
-| `material_shader` | Header and schema checks, passes, their tags and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, properties, samplers, binding visibility and coverage, digests |
-| `material_instance` | Property overrides written into uniform words and texture bindings, and the value digest |
+| `material_shader` | Header and schema checks, passes, their tags and entry points (`src/material_shader/passes.rs`), reserved bindings per `MaterialShaderDomain`, surface system fields, public and WGSL property names, samplers, binding visibility and coverage, digests |
+| `material_instance` | Surface state and property overrides written into uniform words and texture bindings, and the value digest |
 | `project` | Public request, output and state types, `project_material_compiler_stamp`, `compile_project_materials` |
 | `src/project/cache.rs` | Framed per-unit disk cache under `<cache_dir>` (`shaders/v0`, `material-shaders/v0`, `material-instances/v0`), SHA-256 verification and atomic replacement |
 | `src/project/shaders.rs` | `.wgsl` `#import` preprocessing, per-backend cache lookup, parallel dirty compilation via `std::thread::scope`, compute gate, package combination and `last_good` checks |

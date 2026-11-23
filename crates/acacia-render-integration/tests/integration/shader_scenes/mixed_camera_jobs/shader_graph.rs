@@ -3,12 +3,13 @@
 use std::f32::consts::PI;
 
 use acacia_app::App;
+use acacia_core::AlphaMode;
 use acacia_core::Color;
 use acacia_ecs::engine::world_transform_3d;
 use acacia_gpu::GpuDevice;
 use acacia_graph::GraphValue;
 use acacia_light3d::DirectionalLight3D;
-use acacia_material::{AlphaMode, PbrMaterial, UnlitMaterial};
+use acacia_material::{PbrMaterial, UnlitMaterial};
 use acacia_render::AcaciaRenderer;
 use acacia_shader::ShaderGraphDescriptorKeys as Keys;
 use acacia_shader_test_support::graph_authoring::{

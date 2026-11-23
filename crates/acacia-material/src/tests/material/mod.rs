@@ -122,3 +122,56 @@ fn blend_material_passes_are_transparent_and_not_shadow_casters() {
     assert!(info.passes.contains(MaterialPassMask::TRANSPARENT));
     assert!(!info.passes.contains(MaterialPassMask::SHADOW));
 }
+
+#[test]
+fn surface_lobes_route_like_builtin_pbr() {
+    use acacia_render::material::{
+        MaterialPbrLobes, MaterialShaderRender, MaterialSurfaceState, MaterialSystemUniforms,
+    };
+
+    let uniforms = MaterialSystemUniforms {
+        alpha_cutoff_offset: 0,
+        double_sided_offset: 4,
+    };
+    let route = |lobes| {
+        MaterialPassInfo::for_authored(
+            &MaterialShaderRender::Pbr {
+                lobes,
+                system_uniforms: uniforms,
+            },
+            MaterialSurfaceState::default(),
+        )
+        .unwrap()
+        .passes
+    };
+    assert!(route(MaterialPbrLobes::default()).contains(crate::MaterialPassMask::GBUFFER));
+    assert!(
+        route(MaterialPbrLobes {
+            clearcoat: true,
+            ..Default::default()
+        })
+        .contains(crate::MaterialPassMask::GBUFFER)
+    );
+    assert!(
+        route(MaterialPbrLobes {
+            clearcoat: true,
+            sheen: true,
+            ..Default::default()
+        })
+        .contains(crate::MaterialPassMask::FORWARD_PBR)
+    );
+    assert!(
+        route(MaterialPbrLobes {
+            specular: true,
+            ..Default::default()
+        })
+        .contains(crate::MaterialPassMask::FORWARD_PBR)
+    );
+    assert!(
+        route(MaterialPbrLobes {
+            transmission: true,
+            ..Default::default()
+        })
+        .contains(crate::MaterialPassMask::FORWARD_TRANSMISSIVE)
+    );
+}

@@ -432,9 +432,8 @@ fn the_frame_draws_local_shadow_layers_and_outputs_only_import_them() {
 #[test]
 fn shadow_casters_capture_and_pipeline_selection_policies() {
     use crate::draw::{DrawCommand, MaterialPassBindGroups};
-    use crate::material::AlphaMode;
     use crate::sort_key::SortKey;
-    use acacia_core::ShadowCastingMode;
+    use acacia_core::{AlphaMode, ShadowCastingMode};
     use acacia_core::{AssetId, MaterialPipelineKind};
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
     use acacia_mesh::MeshVertexAttributes;

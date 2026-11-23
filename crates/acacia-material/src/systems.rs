@@ -25,10 +25,11 @@ use crate::draw::{
     AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
     MaterialPassBindGroups, ObjectMaterialStore,
 };
-use crate::material::{AlphaMode, MaterialPassMask, MaterialStore};
+use crate::material::{MaterialPassMask, MaterialStore};
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
 use crate::shader_graph::{GraphPipelineLayouts, ShaderGraphMaterial, prepare_graph_pipeline};
 use crate::sort_key::SortKey;
+use acacia_core::AlphaMode;
 
 mod camera_collection;
 mod camera_jobs;

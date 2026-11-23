@@ -11,7 +11,6 @@ use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DefaultMaterialBindGroups;
 use crate::lighting_group::{LightingInputs, LightingVariant};
 use crate::lit::LitPipelineRes;
-use crate::material::AlphaMode;
 use crate::opaque_batches::BatchPipelineSpec;
 use crate::opaque_batches::compact::fallback_model_layout;
 use crate::opaque_batches::draw::{CompactBufferIds, graph_buffer, object_override_buffer};
@@ -21,6 +20,7 @@ use crate::pbr::{PbrPass, PbrPipelineRes, PbrVariantKey};
 use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
 use crate::vertex_media::VertexMediaInputs;
+use acacia_core::AlphaMode;
 
 pub(super) fn draw_transparent_plan(
     ctx: &mut RenderPassContext<'_>,

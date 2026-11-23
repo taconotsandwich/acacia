@@ -24,7 +24,7 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
             continue;
         };
         let info = material.pass_info();
-        if matches!(info.alpha_mode, crate::AlphaMode::Blend) {
+        if matches!(info.alpha_mode, acacia_core::AlphaMode::Blend) {
             continue;
         }
         let side = usize::from(material.double_sided());
@@ -41,7 +41,7 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
             return;
         };
         let info = material.pass_info();
-        if matches!(info.alpha_mode, crate::AlphaMode::Blend) {
+        if matches!(info.alpha_mode, acacia_core::AlphaMode::Blend) {
             return;
         }
         let side = usize::from(material.double_sided());

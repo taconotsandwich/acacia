@@ -111,7 +111,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
         &mut world,
         &mut store,
         crate::UnlitMaterial {
-            alpha_mode: crate::AlphaMode::Blend,
+            alpha_mode: acacia_core::AlphaMode::Blend,
             ..Default::default()
         },
     );

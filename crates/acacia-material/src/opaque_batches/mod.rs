@@ -9,7 +9,7 @@ use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_render3d::DrawIndexedIndirectArgs;
 use glam::Vec3;
 
-use crate::material::AlphaMode;
+use acacia_core::AlphaMode;
 
 pub mod builder;
 pub mod compact;

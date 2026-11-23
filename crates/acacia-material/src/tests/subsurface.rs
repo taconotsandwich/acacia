@@ -7,7 +7,8 @@ use acacia_render3d::{MaterialId, gpu_mesh::GpuMesh};
 use glam::{Mat4, Vec3};
 
 use crate::material::MaterialPassMask;
-use crate::{AcaciaGBufferFeature, AlphaMode, DiffusionProfile, DrawCommand, MaterialPassBindGroups};
+use crate::{AcaciaGBufferFeature, DiffusionProfile, DrawCommand, MaterialPassBindGroups};
+use acacia_core::AlphaMode;
 
 fn graph(world: &World, scatter: bool, samples: u32) -> RhiRenderGraph {
     let mut pipeline = AcaciaRenderer::new();

@@ -17,7 +17,7 @@ use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::draw::{AuthoredDrawCommand, DrawCommand, DrawLists, MaterialPassBindGroups};
-use crate::material::{AlphaMode, MaterialPassMask};
+use crate::material::MaterialPassMask;
 use crate::opaque_batches::builder::{build_gpu_culled_batch_plan, instance_slice_alignment};
 use crate::opaque_batches::transparent::keys::{
     align_up_u32, choose_dispatch_mode, compact_copy_kind, compact_write_kind, compacted_instances_bytes,
@@ -34,6 +34,7 @@ use crate::opaque_batches::transparent::{
 };
 use crate::opaque_batches::{AlphaVariant, BatchPipelineSpec, KEEP_GI_SENTINEL};
 use crate::sort_key::SortKey;
+use acacia_core::AlphaMode;
 
 fn gpu_mesh(index_count: u32, buf_bits: u64) -> GpuMesh {
     let buffer = GpuBufferId::from_bits(buf_bits).unwrap();

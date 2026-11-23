@@ -15,9 +15,10 @@ use acacia_render::material::TextureSampler;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, AssetTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
+    AssetTextureSource, Material, MaterialGpuSignature, MaterialPassInfo, MaterialTextureBindings,
     MaterialTextureSources, MaterialUniforms, UnlitTextureSources,
 };
+use acacia_core::AlphaMode;
 
 mod pipeline;
 

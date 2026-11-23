@@ -77,9 +77,9 @@ pub use frustum::{Frustum, Plane};
 pub use geometry::{Geometry2D, Geometry3D};
 pub use graph::{DiagnosticSeverity, PortCapacity, PortDirection, VariableScope};
 pub use graphics::{
-    CompareFunction, DevicePreference, FilterMode, FrontFace, GizmoPivotMode, GizmoTool, GraphicsBackendPreference,
-    HeightmapFormat, MaterialPipelineKind, ShaderBackend, ShadowCastingMode, SoftwareAdapterPolicy, TextureColorSpace,
-    TextureWrapMode, TransformSpace,
+    AlphaMode, CompareFunction, DevicePreference, FilterMode, FrontFace, GizmoPivotMode, GizmoTool,
+    GraphicsBackendPreference, HeightmapFormat, MaterialPipelineKind, ShaderBackend, ShadowCastingMode,
+    SoftwareAdapterPolicy, TextureColorSpace, TextureWrapMode, TransformSpace,
 };
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};

@@ -210,7 +210,7 @@ fn water_writes_motion_for_its_surface_and_each_view_history() {
             &mut app,
             UnlitMaterial::default()
                 .with_base_color(acacia_core::Color::new(0.0, 1.0, 0.0, 1.0))
-                .with_alpha_mode(acacia_material::AlphaMode::Blend),
+                .with_alpha_mode(acacia_core::AlphaMode::Blend),
             Vec2::ZERO,
         );
         *app.world.get_component_mut::<WorldTransform3D>(depth_witness).unwrap() = acacia_ecs::Transform3D::identity()

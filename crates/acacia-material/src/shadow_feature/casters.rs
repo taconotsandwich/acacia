@@ -6,12 +6,12 @@ use acacia_render3d::{GpuMesh, MeshPool};
 
 use super::*;
 use crate::draw::DrawCommand;
-use crate::material::AlphaMode;
 use crate::opaque_batches::builder::{
     OpaqueSourceEntry, SHADOW_BATCH_BUCKET, SHADOW_BATCH_PIPELINE, SHADOW_BATCH_TWO_SIDED_PIPELINE,
     build_shadow_batch_plan, resolve_mesh_binding,
 };
 use crate::opaque_batches::{ALWAYS_VISIBLE_SENTINEL, KEEP_GI_SENTINEL, OpaqueBatches};
+use acacia_core::AlphaMode;
 
 /// Geometry eligible for light views, retained for the whole frame. Camera
 /// collection and its indirect argument buffers may change between outputs.

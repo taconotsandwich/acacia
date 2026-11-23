@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{AssetId, Color, Entity, MaterialPipelineKind};
+use acacia_core::{AlphaMode, AssetId, Color, Entity, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId};
 use acacia_mesh::MeshVertexAttributes;
@@ -21,7 +21,7 @@ use super::{
 };
 use crate::draw::{AuthoredDrawCommand, DrawCommand, DrawLists, MaterialPassBindGroups};
 use crate::features::AcaciaOpaqueFeature;
-use crate::material::{AlphaMode, MaterialPassMask};
+use crate::material::MaterialPassMask;
 use crate::sort_key::SortKey;
 
 #[test]

@@ -74,6 +74,14 @@ pub(super) fn material_compiler_fingerprint() -> [u8; 32] {
                 include_bytes!("../material_shader/passes.rs").as_slice(),
             ),
             (
+                "material_shader/properties.rs",
+                include_bytes!("../material_shader/properties.rs").as_slice(),
+            ),
+            (
+                "material_shader/system_uniforms.rs",
+                include_bytes!("../material_shader/system_uniforms.rs").as_slice(),
+            ),
+            (
                 "material_shader/visibility.rs",
                 include_bytes!("../material_shader/visibility.rs").as_slice(),
             ),

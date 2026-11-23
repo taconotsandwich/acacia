@@ -13,8 +13,9 @@ use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{InstanceRange, InstanceTable, MaterialId};
 use glam::{Mat4, Vec3};
 
-use crate::material::{AlphaMode, Material, MaterialGpuSignature, MaterialPassMask, MaterialStore};
+use crate::material::{Material, MaterialGpuSignature, MaterialPassMask, MaterialStore};
 use crate::sort_key::SortKey;
+use acacia_core::AlphaMode;
 use acacia_render::material::MaterialPassTag;
 
 mod lists;

@@ -276,7 +276,7 @@ impl AuthoredMaterialGpuStore {
             }
         }
         let mut custom_tags: Vec<MaterialPassTag> = Vec::new();
-        for pass in &asset.shader.passes {
+        for pass in asset.shader.render.explicit_passes().into_iter().flatten() {
             if pass.tag != MaterialPassTag::OPAQUE
                 && pass.tag != MaterialPassTag::TRANSPARENT
                 && !custom_tags.contains(&pass.tag)

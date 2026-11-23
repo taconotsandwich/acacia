@@ -376,6 +376,7 @@ pub fn texture_sampler_descriptor(sampler: &TextureSampler) -> acacia_rhi::Sampl
 /// Engine-side full field bundle for constructing a [`MaterialInstance`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaterialInstanceData {
+    pub surface: Option<crate::material::MaterialSurfaceState>,
     pub shader: acacia_core::AssetRef<MaterialShader>,
     pub shader_descriptor_digest: [u8; 32],
     pub value_digest: [u8; 32],
@@ -386,12 +387,19 @@ pub struct MaterialInstanceData {
 /// Construct a [`MaterialInstance`] from full engine [`MaterialInstanceData`].
 pub fn material_instance_from_data(data: MaterialInstanceData) -> MaterialInstance {
     MaterialInstance {
+        schema: crate::material::MATERIAL_INSTANCE_SCHEMA,
+        surface: data.surface,
         shader: data.shader,
         shader_descriptor_digest: data.shader_descriptor_digest,
         value_digest: data.value_digest,
         uniform_words: data.uniform_words,
         textures: data.textures,
     }
+}
+
+/// The surface state declared on an authored surface [`MaterialInstance`], if any.
+pub const fn material_instance_surface(instance: &MaterialInstance) -> Option<crate::material::MaterialSurfaceState> {
+    instance.surface
 }
 
 /// The [`MaterialShader`] asset referenced by `instance`.

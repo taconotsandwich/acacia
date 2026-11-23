@@ -6,10 +6,10 @@ use serde::Deserialize;
 
 use acacia_render::material::TextureSampler;
 
-use crate::material::AlphaMode;
 use crate::pbr::PbrMaterial;
 use crate::stylized::{DEFAULT_OUTLINE_COLOR, DEFAULT_RIM_COLOR, DEFAULT_SHADE_COLOR, StylizedMaterial};
 use crate::unlit::UnlitMaterial;
+use acacia_core::AlphaMode;
 
 mod pbr;
 pub use pbr::PbrMaterialLoader;

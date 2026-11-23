@@ -13,9 +13,10 @@ use acacia_render::RenderTargetSettings;
 
 use crate::engine::MaterialEngine;
 use crate::material::{
-    AlphaMode, AssetTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature,
-    MaterialPassInfo, MaterialTextureBindings, MaterialTextureSources, MaterialUniforms,
+    AssetTextureSource, ForwardPipelineLayouts, LitTextureSources, Material, MaterialGpuSignature, MaterialPassInfo,
+    MaterialTextureBindings, MaterialTextureSources, MaterialUniforms,
 };
+use acacia_core::AlphaMode;
 
 mod pipeline;
 

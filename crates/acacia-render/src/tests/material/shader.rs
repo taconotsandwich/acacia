@@ -89,8 +89,14 @@ cull = "back"
         Some(acacia_core::TextureColorSpace::Srgb)
     );
     assert_eq!(descriptor.samplers[0].state.wrap_u, acacia_core::TextureWrapMode::Clamp);
-    assert_eq!(descriptor.passes[0].tag, MaterialPassTag::OPAQUE);
-    assert_eq!(descriptor.passes[0].cull, MaterialCullMode::Back);
+    assert_eq!(
+        descriptor.render.explicit_passes().unwrap()[0].tag,
+        MaterialPassTag::OPAQUE
+    );
+    assert_eq!(
+        descriptor.render.explicit_passes().unwrap()[0].cull,
+        MaterialCullMode::Back
+    );
 }
 
 #[test]
@@ -138,6 +144,7 @@ fn texture_default_value_is_nil_and_other_kinds_use_shape_defaults() {
 fn only_the_colors_of_a_shader_become_linear_light() {
     let zero = Value::from_f32(0.0);
     let shader = MaterialShader {
+        schema: MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(acacia_core::AssetId::new()),
         abi_digest: [0; 32],
         interface_digest: [0; 32],
@@ -152,7 +159,7 @@ fn only_the_colors_of_a_shader_become_linear_light() {
             MaterialProperty::uniform("beyond", MaterialPropertyKind::Color, 40, zero),
         ],
         samplers: Vec::new(),
-        passes: Vec::new(),
+        render: MaterialShaderRender::Passes { passes: Vec::new() },
     };
     let half = Color::new(1.0, 0.5, 2.0, 0.5);
     let words = |tint: Color| {
@@ -175,9 +182,27 @@ fn only_the_colors_of_a_shader_become_linear_light() {
 }
 
 #[test]
+fn property_shader_name_defaults_to_public_name_for_every_kind() {
+    for kind in [
+        "float", "vec2", "vec3", "vec4", "color", "int", "uint", "bool", "texture",
+    ] {
+        let sampler = if kind == "texture" {
+            "sampler = 'main_sampler'\n"
+        } else {
+            ""
+        };
+        let source = format!("kind = '{kind}'\nname = 'tint'\n{sampler}");
+        let property: MaterialPropertyDescriptor = toml::from_str(&source).unwrap();
+        assert_eq!(property.name(), "tint", "{kind}");
+        assert_eq!(property.shader_name(), "tint", "{kind}");
+    }
+}
+
+#[test]
 fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
     let half = Color::new(1.0, 0.5, 0.25, 0.5);
     let shader = MaterialShader {
+        schema: MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(acacia_core::AssetId::new()),
         abi_digest: [0; 32],
         interface_digest: [0; 32],
@@ -195,7 +220,7 @@ fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
             MaterialProperty::uniform("gain", MaterialPropertyKind::Float, 32, Value::from_f32(0.5)),
         ],
         samplers: Vec::new(),
-        passes: Vec::new(),
+        render: MaterialShaderRender::Passes { passes: Vec::new() },
     };
     let light = half.to_linear();
     let expected_words = |tail: [f32; 4]| {
@@ -212,6 +237,8 @@ fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
         .map(f32::to_bits)
         .collect::<Vec<u32>>();
     let explicit = crate::material::MaterialInstance {
+        schema: crate::material::MATERIAL_INSTANCE_SCHEMA,
+        surface: None,
         shader: AssetRef::new(acacia_core::AssetId::new()),
         shader_descriptor_digest: [0; 32],
         value_digest: [0; 32],
@@ -224,6 +251,8 @@ fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
     );
 
     let fallback = crate::material::MaterialInstance {
+        schema: crate::material::MATERIAL_INSTANCE_SCHEMA,
+        surface: None,
         shader: AssetRef::new(acacia_core::AssetId::new()),
         shader_descriptor_digest: [0; 32],
         value_digest: [0; 32],
@@ -233,5 +262,150 @@ fn pack_material_instance_uniforms_turns_only_colors_into_linear_light() {
     assert_eq!(
         crate::engine::pack_material_instance_uniforms(&shader, &fallback),
         bytemuck::cast_slice::<u32, u8>(&expected_words([0.5, 0.0, 0.0, 0.0]))
+    );
+}
+
+#[test]
+fn property_shader_name_can_differ_from_public_name() {
+    let property: MaterialPropertyDescriptor =
+        toml::from_str("kind = 'float'\nname = 'Surface roughness'\nshader_name = 'roughness'\n").unwrap();
+    assert_eq!(property.name(), "Surface roughness");
+    assert_eq!(property.shader_name(), "roughness");
+}
+
+const MATERIAL_HEADER: &str = "schema = 0\nshader = '11111111-1111-1111-1111-111111111111'\n";
+
+#[test]
+fn top_level_surface_declarations_round_trip() {
+    for (source, expected) in [
+        (
+            "[pbr]\n",
+            MaterialShaderRenderDescriptor::Pbr {
+                lobes: MaterialPbrLobes::default(),
+            },
+        ),
+        ("[unlit]\n", MaterialShaderRenderDescriptor::Unlit),
+    ] {
+        let document = format!("{MATERIAL_HEADER}{source}");
+        let descriptor: MaterialShaderDescriptor = toml::from_str(&document).unwrap();
+        assert_eq!(descriptor.render, expected);
+        let encoded = acacia_binary::to_value(&descriptor).unwrap();
+        let cooked: MaterialShaderDescriptor = acacia_binary::from_value(encoded).unwrap();
+        assert_eq!(cooked, descriptor);
+        let json = serde_json::to_value(&descriptor).unwrap();
+        assert!(
+            json.get(if source.starts_with("[pbr]") { "pbr" } else { "unlit" })
+                .is_some()
+        );
+        assert!(json.get("render").is_none());
+        assert!(json.get("passes").is_none());
+        assert_eq!(
+            serde_json::from_value::<MaterialShaderDescriptor>(json).unwrap(),
+            descriptor
+        );
+    }
+}
+
+#[test]
+fn material_descriptor_requires_one_render_field() {
+    let error = toml::from_str::<MaterialShaderDescriptor>(MATERIAL_HEADER).unwrap_err();
+    assert!(
+        error.to_string().contains("exactly one of passes, pbr, or unlit"),
+        "{error}"
+    );
+}
+
+#[test]
+fn material_descriptor_rejects_multiple_render_fields() {
+    for fields in ["passes = []\n[pbr]\n", "passes = []\n[unlit]\n", "[pbr]\n[unlit]\n"] {
+        let document = format!("{MATERIAL_HEADER}{fields}");
+        let error = toml::from_str::<MaterialShaderDescriptor>(&document).unwrap_err();
+        assert!(
+            error.to_string().contains("exactly one of passes, pbr, or unlit"),
+            "{error}"
+        );
+    }
+    let json = serde_json::json!({
+        "schema": 0,
+        "shader": "11111111-1111-1111-1111-111111111111",
+        "passes": [],
+        "pbr": {},
+        "unlit": {},
+    });
+    let error = serde_json::from_value::<MaterialShaderDescriptor>(json).unwrap_err();
+    assert!(
+        error.to_string().contains("exactly one of passes, pbr, or unlit"),
+        "{error}"
+    );
+}
+
+#[test]
+fn surface_validation_identifies_invalid_state_and_uniform_ranges() {
+    use MaterialSurfaceError as E;
+    let state = MaterialSurfaceState::default();
+    let invalid = MaterialSurfaceState {
+        alpha_mode: acacia_core::AlphaMode::Cutoff(f32::NAN),
+        ..state
+    };
+    assert_eq!(invalid.validate(), Err(E::NonFiniteAlphaCutoff));
+    let mut shader = MaterialShader {
+        schema: MATERIAL_SHADER_SCHEMA,
+        shader: acacia_core::AssetRef::new(acacia_core::AssetId::new()),
+        abi_digest: [1; 32],
+        interface_digest: [2; 32],
+        descriptor_digest: [3; 32],
+        uniform_size: 16,
+        uniform_visibility: acacia_rhi::ShaderStages::FRAGMENT,
+        properties: vec![],
+        samplers: vec![],
+        render: MaterialShaderRender::Passes { passes: vec![] },
+    };
+    assert_eq!(state.write_uniforms(&shader, &mut [0; 4]), Err(E::MissingSurfaceState));
+    let render = |offset| MaterialShaderRender::Unlit {
+        system_uniforms: MaterialSystemUniforms {
+            alpha_cutoff_offset: 0,
+            double_sided_offset: offset,
+        },
+    };
+    shader.render = render(0);
+    assert_eq!(shader.validate_uniform_layout(), Err(E::SystemFieldsOverlap));
+    for offset in [1, 16, u32::MAX] {
+        shader.render = render(offset);
+        assert_eq!(
+            shader.validate_uniform_layout(),
+            Err(E::SystemFieldOutOfBounds { offset })
+        );
+    }
+    shader.render = render(4);
+    assert_eq!(
+        state.write_uniforms(&shader, &mut [0; 3]),
+        Err(E::UniformPayloadSize { expected: 4, actual: 3 })
+    );
+    shader.properties.push(MaterialProperty::uniform(
+        "gain",
+        MaterialPropertyKind::Float,
+        4,
+        Value::from_f32(0.0),
+    ));
+    assert_eq!(
+        shader.validate_uniform_layout(),
+        Err(E::PropertyOverlapsSystemField {
+            property: "gain".into()
+        })
+    );
+    shader.properties[0].offset = 16;
+    assert_eq!(
+        shader.validate_uniform_layout(),
+        Err(E::PropertyOutsideUniform {
+            property: "gain".into()
+        })
+    );
+    shader.properties[0].offset = 12;
+    shader.properties[0].shader_name = Some(MATERIAL_ALPHA_CUTOFF_FIELD.into());
+    assert_eq!(
+        shader.validate_uniform_layout(),
+        Err(E::PropertyClaimsSystemField {
+            property: "gain".into()
+        })
     );
 }

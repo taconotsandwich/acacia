@@ -7,11 +7,12 @@ use std::{env, fs};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_benchmark_support::Instructions;
+use acacia_core::AlphaMode;
 use acacia_core::{Asset, AssetId, Color};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
-use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
+use acacia_material::{DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::material::MaterialPropertyKind;
 use acacia_render::{AcaciaRenderer, CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};

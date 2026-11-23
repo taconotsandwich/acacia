@@ -3,12 +3,13 @@
 use std::f32::consts::{FRAC_PI_4, PI};
 
 use acacia_app::{App, FrameExecution};
+use acacia_core::AlphaMode;
 use acacia_core::AssetId;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial, ShadingPath, Specular,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore, PbrMaterial, ShadingPath, Specular,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};

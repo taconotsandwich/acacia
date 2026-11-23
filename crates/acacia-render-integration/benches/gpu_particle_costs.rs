@@ -27,7 +27,8 @@ mod frame_device;
 mod render_pass_scenes;
 
 use render_pass_scenes as scenes;
-use render_pass_scenes::{HEIGHT, ParticleScale, WIDTH};
+use render_pass_scenes::effects::ParticleScale;
+use render_pass_scenes::{HEIGHT, WIDTH};
 
 /// The step of a timed frame.
 const DT: f32 = 1.0 / 60.0;
@@ -173,10 +174,10 @@ fn changed_pixels(before: &[u8], after: &[u8]) -> usize {
         .count()
 }
 
-/// The emitters of `scenes::particle_scene`, with the same effect and seeds,
+/// The emitters of `scenes::effects::particle_scene`, with the same effect and seeds,
 /// simulated on the GPU.
 fn effects_3d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
-    let mut app = scenes::particle_scene(gpu, scale, false);
+    let mut app = scenes::effects::particle_scene(gpu, scale, false);
     let mut systems = Vec::new();
     app.world
         .query_each::<(Entity, &CpuParticleSystem3D), Active, ()>(|(emitter, system)| {
@@ -216,7 +217,7 @@ fn effect_2d(particles: u32) -> ParticleEffect {
 
 /// `scale`'s emitters on a grid over the sprites of an indie 2D game.
 fn effects_2d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
-    let mut app = scenes::sprite_scene(gpu, 1_000, 4);
+    let mut app = scenes::effects::sprite_scene(gpu, 1_000, 4);
     app.add_plugin(ParticlePlugin2D);
     app.add_plugin(ParticleRenderPlugin2D);
     let id = AssetId::new();
@@ -339,7 +340,7 @@ fn benchmark_suite(c: &mut Criterion) {
     group.measurement_time(Duration::from_millis(50));
 
     criterion_case!(group, "gpu-particles.simulate.3d.2048", |b| {
-        time_simulation(b, &mut effects_3d(gpu, scenes::PARTICLES_INDIE), gpu);
+        time_simulation(b, &mut effects_3d(gpu, scenes::effects::PARTICLES_INDIE), gpu);
     });
     criterion_case!(group, "gpu-particles.simulate.3d.32768", |b| {
         time_simulation(b, &mut effects_3d(gpu, SIMULATED_32K), gpu);
@@ -355,7 +356,7 @@ fn benchmark_suite(c: &mut Criterion) {
     // the runner filters to one case builds one scene.
     {
         let mut scene = None;
-        let build = || effects_3d(gpu, scenes::PARTICLES_INDIE);
+        let build = || effects_3d(gpu, scenes::effects::PARTICLES_INDIE);
         criterion_case!(group, "gpu-particles.record.3d.indie", |b| {
             time_recording(b, scene.get_or_insert_with(build), gpu);
         });
@@ -365,7 +366,7 @@ fn benchmark_suite(c: &mut Criterion) {
     }
     {
         let mut scene = None;
-        let build = || effects_3d(gpu, scenes::PARTICLES_AA);
+        let build = || effects_3d(gpu, scenes::effects::PARTICLES_AA);
         criterion_case!(group, "gpu-particles.record.3d.aa", |b| {
             time_recording(b, scene.get_or_insert_with(build), gpu);
         });
@@ -383,7 +384,7 @@ fn benchmark_suite(c: &mut Criterion) {
     }
     {
         let mut scene = None;
-        let build = || effects_3d(gpu, scenes::PARTICLES_AAA);
+        let build = || effects_3d(gpu, scenes::effects::PARTICLES_AAA);
         criterion_case!(group, "gpu-particles.record.3d.aaa", |b| {
             time_recording(b, scene.get_or_insert_with(build), gpu);
         });
@@ -393,7 +394,7 @@ fn benchmark_suite(c: &mut Criterion) {
     }
     {
         let mut scene = None;
-        let build = || effects_2d(gpu, scenes::PARTICLES_AA);
+        let build = || effects_2d(gpu, scenes::effects::PARTICLES_AA);
         criterion_case!(group, "gpu-particles.record.2d.aa", |b| {
             time_recording(b, scene.get_or_insert_with(build), gpu);
         });

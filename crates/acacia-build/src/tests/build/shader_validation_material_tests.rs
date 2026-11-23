@@ -9,11 +9,7 @@ struct MaterialFixtureIds {
 }
 
 fn stylized_surface_wgsl(with_include: bool) -> String {
-    let include_line = if with_include {
-        "#import \"common.wgsl\"\n"
-    } else {
-        ""
-    };
+    let include_line = if with_include { "#import \"common.wgsl\"\n" } else { "" };
     let tint_expr = if with_include {
         "scale_tint(material.tint)"
     } else {
@@ -239,8 +235,8 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
     assert_eq!(texture_visibility.bits(), 1 << 1);
     assert_eq!(material.samplers[0].binding, 2);
     assert_eq!(material.samplers[0].visibility.bits(), 1 << 1);
-    assert_eq!(material.passes[0].name, "surface");
-    assert!(material.passes[0].depth_write);
+    assert_eq!(material.render.explicit_passes().unwrap()[0].name, "surface");
+    assert!(material.render.explicit_passes().unwrap()[0].depth_write);
     assert_ne!(material.abi_digest, [0; 32]);
     assert_ne!(material.interface_digest, [0; 32]);
     assert_ne!(material.descriptor_digest, [0; 32]);
@@ -288,9 +284,7 @@ fn pack_bakes_authored_material_shader_and_instance_metadata() {
             .is_ok()
     );
     assert!(
-        library
-            .iter()
-            .any(|(key, _)| !key.shader.starts_with("project://")),
+        library.iter().any(|(key, _)| !key.shader.starts_with("project://")),
         "merged shaders.acsl must retain engine shader variants"
     );
 
@@ -436,8 +430,10 @@ fn build_reuses_stage2_client_outputs_without_recompiling() {
     );
     assert!(library.iter().any(|(key, _)| !key.shader.starts_with("project://")));
 
-    let (group_ids, shader_payload) =
-        read_group_asset(&ctx.paths.product_dir().join("data/groups/shaders.group"), ids.shader_id);
+    let (group_ids, shader_payload) = read_group_asset(
+        &ctx.paths.product_dir().join("data/groups/shaders.group"),
+        ids.shader_id,
+    );
     assert_eq!(group_ids, vec![ids.shader_id]);
     assert_eq!(&shader_payload[..4], b"ACSA");
 
@@ -659,6 +655,9 @@ tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
     let material: acacia_render::material::MaterialShader = acacia_binary::from_value(value).unwrap();
-    assert_eq!(material.passes[0].tag, acacia_render::material::MaterialPassTag::UI);
-    assert!(!material.passes[0].depth_write);
+    assert_eq!(
+        material.render.explicit_passes().unwrap()[0].tag,
+        acacia_render::material::MaterialPassTag::UI
+    );
+    assert!(!material.render.explicit_passes().unwrap()[0].depth_write);
 }

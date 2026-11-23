@@ -1,4 +1,4 @@
-//! The sprites of [`sprite_scene`](super::sprite_scene) under 2D lights.
+//! The sprites of [`sprite_scene`](super::effects::sprite_scene) under 2D lights.
 
 use std::collections::BTreeSet;
 
@@ -8,7 +8,8 @@ use acacia_light2d::{LightBuffer2D, LightPlugin2D, PointLight2D, ShadowCaster, S
 use acacia_render::FrameTarget;
 use glam::Vec2;
 
-use super::{HEIGHT, WIDTH, frame_passes, sprite_scene, sprite_scene_with, start_timing};
+use super::effects::{sprite_scene, sprite_scene_with};
+use super::{HEIGHT, WIDTH, frame_passes, start_timing};
 
 /// The sprites of the scenes, as many as an AA game draws, and their atlases.
 const SPRITES: u32 = 10_000;

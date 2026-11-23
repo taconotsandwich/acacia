@@ -15,7 +15,7 @@ use acacia_shader::{ShaderError, ShaderGraphMaster, ShaderVariantCache};
 
 use super::ShaderGraphMaterial;
 use crate::gbuffer_contract::gbuffer_color_targets;
-use crate::material::AlphaMode;
+use acacia_core::AlphaMode;
 
 #[derive(Clone, Copy)]
 pub(crate) struct GraphPipelineLayouts {

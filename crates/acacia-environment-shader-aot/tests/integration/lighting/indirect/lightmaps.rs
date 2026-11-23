@@ -1,10 +1,11 @@
 use std::path::Path;
 
 use acacia_core::Aabb3D;
+use acacia_core::AlphaMode;
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, LightmapData, ProbeVolumeSample};
-use acacia_material::{AlphaMode, PbrMaterial};
+use acacia_material::PbrMaterial;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_node::NodeInstanceSource;
 use acacia_render::RenderingPath;

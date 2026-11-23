@@ -1,13 +1,14 @@
 use std::{collections::HashMap, sync::Arc};
 
 use acacia_app::App;
+use acacia_core::AlphaMode;
 use acacia_core::AssetId;
 use acacia_gpu::GpuDevice;
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
     GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphTargetProfile, GraphValue, descriptor,
 };
-use acacia_material::{AlphaMode, PendingShaderGraphMaterial, ShaderGraphMaterial};
+use acacia_material::{PendingShaderGraphMaterial, ShaderGraphMaterial};
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection,
     ShaderLibrary, ShaderVariantCache, shader_graph_domain, shader_graph_node_kinds,

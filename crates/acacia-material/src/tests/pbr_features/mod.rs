@@ -73,7 +73,7 @@ fn gbuffer_command() -> DrawCommand {
         slot: 0,
         previous_vertex_buffer: None,
         moving: false,
-        alpha_mode: crate::AlphaMode::Opaque,
+        alpha_mode: acacia_core::AlphaMode::Opaque,
         pipeline_kind: acacia_core::MaterialPipelineKind::Pbr,
         material_passes: MaterialPassMask::GBUFFER,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,

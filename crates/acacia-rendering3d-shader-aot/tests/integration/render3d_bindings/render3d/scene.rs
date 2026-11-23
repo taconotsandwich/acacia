@@ -1,5 +1,6 @@
 use super::*;
-use acacia_material::{AlphaMode, PbrPass, PbrVariantKey};
+use acacia_core::AlphaMode;
+use acacia_material::{PbrPass, PbrVariantKey};
 use geometry::{SIZE, Target};
 
 pub fn sampled_texture(gpu: &GpuDevice, rgba: [u8; 4]) -> api::Texture {

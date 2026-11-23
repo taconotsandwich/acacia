@@ -34,6 +34,7 @@ fn textured(foam: AssetRef<Texture>) -> AuthoredMaterialAsset {
     AuthoredMaterialAsset::new(
         Arc::new(acacia_render::engine::material_instance_from_data(
             acacia_render::engine::MaterialInstanceData {
+                surface: None,
                 shader: AssetRef::new(AssetId::new()),
                 shader_descriptor_digest: [3; 32],
                 value_digest: [4; 32],
@@ -48,6 +49,7 @@ fn textured(foam: AssetRef<Texture>) -> AuthoredMaterialAsset {
             },
         )),
         Arc::new(MaterialShader {
+            schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
             shader: AssetRef::new(AssetId::new()),
             abi_digest: [1; 32],
             interface_digest: [2; 32],
@@ -56,7 +58,7 @@ fn textured(foam: AssetRef<Texture>) -> AuthoredMaterialAsset {
             uniform_visibility: acacia_rhi::ShaderStages::FRAGMENT,
             properties: Vec::new(),
             samplers: Vec::new(),
-            passes: Vec::new(),
+            render: acacia_render::material::MaterialShaderRender::Passes { passes: Vec::new() },
         }),
         Arc::new(acacia_shader::engine::new_shader(VariantKey::new(
             "project://drawn",

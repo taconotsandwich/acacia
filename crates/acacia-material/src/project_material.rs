@@ -89,13 +89,25 @@ impl AuthoredMaterialAsset {
     }
 
     /// The words of the uniform property `key` within the instance's
-    /// uniform words; `None` for a texture or a key no property names.
+    /// uniform words; `None` for a texture, an engine-owned system field, or
+    /// a key no property names.
     pub fn uniform_range(&self, key: u64) -> Option<Range<usize>> {
         let property = self
             .shader
             .properties
             .iter()
             .find(|property| material_property_key(property.name()) == key)?;
+        if let Some(fields) = self.shader.render.system_uniforms() {
+            if property.shader_name().starts_with("_acacia_") {
+                return None;
+            }
+            let bytes = property.uniform_range()?;
+            for offset in [fields.alpha_cutoff_offset, fields.double_sided_offset] {
+                if bytes.start < offset + 4 && offset < bytes.end {
+                    return None;
+                }
+            }
+        }
         let words = property.kind.uniform_word_count()?;
         let offset = (property.offset / 4) as usize;
         Some(offset..offset + words)

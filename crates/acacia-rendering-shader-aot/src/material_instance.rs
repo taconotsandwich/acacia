@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
-use acacia_core::{AssetId, AssetRef, TextureColorSpace};
+use acacia_core::{AlphaMode, AssetId, AssetRef, TextureColorSpace};
 use acacia_render::material::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor, MaterialInstanceTexture, MaterialProperty,
-    MaterialShader,
+    MaterialShader, MaterialSurfaceState,
 };
 use acacia_value::Value;
 use sha2::{Digest, Sha256};
@@ -11,6 +11,10 @@ use sha2::{Digest, Sha256};
 /// Why compiling a [`MaterialInstanceDescriptor`] against its compiled shader failed.
 #[derive(Debug, thiserror::Error)]
 pub enum MaterialInstanceCompileError {
+    #[error("{0}")]
+    Surface(acacia_render::material::MaterialSurfaceError),
+    #[error("explicit-pass materials cannot declare surface state")]
+    SurfaceStateOnExplicitPasses,
     #[error("material instance: unsupported version {actual}; expected {expected}")]
     UnsupportedSchema { actual: u32, expected: u32 },
     #[error("material instance references a nil material shader")]
@@ -59,6 +63,9 @@ pub(super) fn compile(
         });
     }
 
+    shader
+        .validate_uniform_layout()
+        .map_err(MaterialInstanceCompileError::Surface)?;
     let declared = shader
         .properties
         .iter()
@@ -78,10 +85,23 @@ pub(super) fn compile(
         let override_value = descriptor.properties.get(property.name());
         compile_property(property, override_value, &mut uniform_words, &mut textures)?;
     }
-    let value_digest = value_digest(shader, &uniform_words, &textures);
+    let surface = if shader.render.system_uniforms().is_some() {
+        let state = descriptor.surface.unwrap_or_default();
+        state
+            .write_uniforms(shader, &mut uniform_words)
+            .map_err(MaterialInstanceCompileError::Surface)?;
+        Some(state)
+    } else {
+        if descriptor.surface.is_some() {
+            return Err(MaterialInstanceCompileError::SurfaceStateOnExplicitPasses);
+        }
+        None
+    };
+    let value_digest = value_digest(shader, &uniform_words, &textures, surface);
 
     Ok(acacia_render::engine::material_instance_from_data(
         acacia_render::engine::MaterialInstanceData {
+            surface,
             shader: descriptor.shader,
             shader_descriptor_digest: shader.descriptor_digest,
             value_digest,
@@ -152,10 +172,23 @@ fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), Mat
     Ok(())
 }
 
-fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[MaterialInstanceTexture]) -> [u8; 32] {
+fn value_digest(
+    shader: &MaterialShader,
+    uniform_words: &[u32],
+    textures: &[MaterialInstanceTexture],
+    surface: Option<MaterialSurfaceState>,
+) -> [u8; 32] {
     let mut hasher = Sha256::new();
     acacia_shader_aot::sha256_hash_field(&mut hasher, b"acacia-material-instance-values");
     acacia_shader_aot::sha256_hash_field(&mut hasher, &shader.descriptor_digest);
+    if let Some(state) = surface {
+        let mode = match state.alpha_mode {
+            AlphaMode::Opaque => 0,
+            AlphaMode::Cutoff(_) => 1,
+            AlphaMode::Blend => 2,
+        };
+        acacia_shader_aot::sha256_hash_field(&mut hasher, &[mode, u8::from(state.double_sided)]);
+    }
     for word in uniform_words {
         acacia_shader_aot::sha256_hash_field(&mut hasher, &word.to_le_bytes());
     }

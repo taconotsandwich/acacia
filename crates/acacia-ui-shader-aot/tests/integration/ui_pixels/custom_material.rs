@@ -124,6 +124,7 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
     let green_tex_id = AssetId::new();
 
     let shader_asset = MaterialShader {
+        schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
         shader: acacia_core::AssetRef::new(wgsl_id),
         abi_digest: [1; 32],
         interface_digest: [2; 32],
@@ -152,17 +153,19 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
             visibility: ShaderStages::FRAGMENT,
             state: TextureSampler::default(),
         }],
-        passes: vec![MaterialPass {
-            name: "ui".to_string(),
-            tag: MaterialPassTag::UI,
-            vertex_entry: "vs_main".to_string(),
-            fragment_entry: Some("fs_main".to_string()),
-            cull: MaterialCullMode::None,
-            front_face: Default::default(),
-            depth_compare: CompareFunction::LessEqual,
-            depth_write: false,
-            blend: MaterialBlendMode::Premultiplied,
-        }],
+        render: acacia_render::material::MaterialShaderRender::Passes {
+            passes: vec![MaterialPass {
+                name: "ui".to_string(),
+                tag: MaterialPassTag::UI,
+                vertex_entry: "vs_main".to_string(),
+                fragment_entry: Some("fs_main".to_string()),
+                cull: MaterialCullMode::None,
+                front_face: Default::default(),
+                depth_compare: CompareFunction::LessEqual,
+                depth_write: false,
+                blend: MaterialBlendMode::Premultiplied,
+            }],
+        },
     };
     MaterialFixture {
         library: Arc::new(library),
@@ -206,6 +209,7 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
     let tex_mat_id = AssetId::new();
     let encode_inst = |words: Vec<u32>, tex_id: AssetId| {
         let inst = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
+            surface: None,
             shader: acacia_core::AssetRef::new(fixture.shader_id),
             shader_descriptor_digest: fixture.shader_asset.descriptor_digest,
             value_digest: [9; 32],

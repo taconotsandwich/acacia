@@ -44,7 +44,7 @@ fn built_in_tags_keep_their_saved_names() {
 fn every_built_in_tag_round_trips_through_a_descriptor_by_name() {
     for tag in MaterialPassTag::BUILT_IN {
         let descriptor = descriptor_with_pass(&format!("phase = \"{tag}\""));
-        assert_eq!(descriptor.passes[0].tag, tag);
+        assert_eq!(descriptor.render.explicit_passes().unwrap()[0].tag, tag);
 
         let saved = acacia_binary::to_value(&descriptor).unwrap();
         assert_eq!(
@@ -86,14 +86,17 @@ fn a_baked_pass_carries_its_tag_name() {
 #[test]
 fn an_untagged_pass_is_the_default_forward_pass() {
     let descriptor = descriptor_with_pass("");
-    assert_eq!(descriptor.passes[0].tag, MaterialPassTag::OPAQUE);
+    assert_eq!(
+        descriptor.render.explicit_passes().unwrap()[0].tag,
+        MaterialPassTag::OPAQUE
+    );
     assert_eq!(MaterialPassTag::default(), MaterialPassTag::OPAQUE);
 }
 
 #[test]
 fn a_custom_tag_is_kept_by_name() {
     let descriptor = descriptor_with_pass("phase = \"outline\"");
-    let tag = &descriptor.passes[0].tag;
+    let tag = &descriptor.render.explicit_passes().unwrap()[0].tag;
     assert_eq!(tag, &MaterialPassTag::new("outline"));
     assert_eq!(tag.name(), "outline");
     assert_eq!(tag.to_string(), "outline");

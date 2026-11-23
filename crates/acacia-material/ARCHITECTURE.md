@@ -9,7 +9,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - Owns the `Material` trait, the four built-in kinds (`UnlitMaterial`,
   `LitMaterial`, `PbrMaterial`, `StylizedMaterial`), project-authored
-  materials (`AuthoredMaterialAsset`), diffusion profiles and graph materials.
+  materials (`AuthoredMaterialAsset`) with protected surface uniforms, diffusion profiles and graph materials.
 - Turns renderers into `DrawLists` and registers the 3D render features:
   shadows, clusters, G-buffer, deferred and forward passes, sky, probes,
   decals, contact shadows, subsurface diffusion and object motion.

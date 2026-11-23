@@ -251,6 +251,7 @@ impl Scene {
 fn instance_body(material_shader: AssetId, glow: f32) -> Vec<u8> {
     baked(acacia_render::engine::material_instance_from_data(
         acacia_render::engine::MaterialInstanceData {
+            surface: None,
             shader: AssetRef::new(material_shader),
             shader_descriptor_digest: [3; 32],
             value_digest: [4; 32],
@@ -266,6 +267,7 @@ fn shader_body(shader: AssetId, names: &[&str]) -> Vec<u8> {
         MaterialProperty::uniform(*name, MaterialPropertyKind::Float, index * 4, Value::from_f32(0.0))
     });
     baked(MaterialShader {
+        schema: acacia_render::material::MATERIAL_SHADER_SCHEMA,
         shader: AssetRef::new(shader),
         abi_digest: [1; 32],
         interface_digest: [2; 32],
@@ -274,7 +276,7 @@ fn shader_body(shader: AssetId, names: &[&str]) -> Vec<u8> {
         uniform_visibility: ShaderStages::FRAGMENT,
         properties: properties.collect(),
         samplers: Vec::new(),
-        passes: Vec::new(),
+        render: acacia_render::material::MaterialShaderRender::Passes { passes: Vec::new() },
     })
 }
 
