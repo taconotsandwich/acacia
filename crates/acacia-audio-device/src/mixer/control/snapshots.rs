@@ -56,7 +56,7 @@ impl AudioMixer {
                 bus.snapshot_mix = mix;
             }
         }
-        let mut order = [0; super::super::topology::MAX_BUSES];
+        let mut order = [0; acacia_audio_mixer::mixer::topology::MAX_BUSES];
         for (index, slot) in order[..self.buses.len()].iter_mut().enumerate() {
             *slot = index;
         }

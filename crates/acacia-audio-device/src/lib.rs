@@ -167,6 +167,8 @@ pub use acacia_audio_mixer::mixer::compensation::{
     CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
 };
 pub use acacia_audio_mixer::mixer::meter::BusMeterSnapshot;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 pub use acacia_audio_mixer::voice::{
     fade::{Fade, FadeShape},
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
@@ -214,8 +216,6 @@ pub use input::{
     AudioInputProcessingStatus, AudioInputSession, AudioInputSessionId,
     AudioInputSessionInspection, AudioPcmRead, AudioTimestampSource,
 };
-#[cfg(test)]
-use mixer::MixerEngine;
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectHandle, EffectTarget, VcaInfo};
 pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, BusCpuCost, CpuCost, RenderLimits};

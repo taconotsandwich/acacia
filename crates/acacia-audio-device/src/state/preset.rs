@@ -42,14 +42,17 @@ impl AudioState {
                 if sends.is_empty() {
                     return Ok(());
                 }
-                crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
-                    for send in sends {
-                        if layout.index(send.bus).is_none() {
-                            return Err(AudioError::InvalidBus(send.bus.0.to_string()));
+                acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
+                    &self.runtime_config,
+                    |layout| {
+                        for send in sends {
+                            if layout.index(send.bus).is_none() {
+                                return Err(AudioError::InvalidBus(send.bus.0.to_string()));
+                            }
                         }
-                    }
-                    Ok(())
-                })
+                        Ok(())
+                    },
+                )
             },
         )
     }

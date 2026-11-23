@@ -1,11 +1,11 @@
 use std::f32::consts::PI;
 
-use crate::mixer::MixerEngine;
 use crate::{AudioCommand, AudioMixer, AudioState, VoiceSource, VoiceStart};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::analysis::{SpectrumOptions, SpectrumWindow};
 use acacia_audio_mixer::config::{AudioConfig, BusConfig};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 
 const RATE: u32 = 48_000;
 const BIN: usize = 43;

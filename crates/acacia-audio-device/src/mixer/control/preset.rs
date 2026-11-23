@@ -182,7 +182,7 @@ impl AudioMixer {
             .zip(proposed.sends().iter())
             .enumerate()
         {
-            if !super::super::topology::preset::same_send(*before, *after) {
+            if !acacia_audio_mixer::mixer::topology::preset::same_send(*before, *after) {
                 self.send_automation[slot] = Default::default();
             }
         }

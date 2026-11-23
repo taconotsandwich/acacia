@@ -1,9 +1,9 @@
 use crossbeam_channel::Receiver;
 
 use super::*;
-use crate::mixer::state::MixerEngine;
 use crate::test_allocation::measure_memory_operations;
 use crate::{AmbisonicOptions, AudioCommand, AudioConfig};
+use acacia_audio_mixer::mixer::state::MixerEngine;
 
 #[path = "cap.rs"]
 mod cap;

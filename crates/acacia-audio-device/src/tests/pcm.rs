@@ -1,9 +1,10 @@
 use super::*;
-use crate::mixer::{MixerEngine, RenderLimits};
+use crate::mixer::RenderLimits;
 use crate::test_allocation::measure_memory_operations;
 use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState, Fade, VoiceSource, VoiceStart};
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 
 fn pair(capacity: u32) -> (Tap, AudioPcmSubscription) {
     let clock = Arc::new(DspClock::new(1000));

@@ -373,12 +373,15 @@ impl AudioState {
         key: Option<acacia_audio_core::BusId>,
     ) -> Result<(), AudioError> {
         if let Some(key) = key {
-            crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
-                if layout.index(key).is_none() {
-                    return Err(AudioError::InvalidBus(key.0.to_string()));
-                }
-                Ok(())
-            })?;
+            acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
+                &self.runtime_config,
+                |layout| {
+                    if layout.index(key).is_none() {
+                        return Err(AudioError::InvalidBus(key.0.to_string()));
+                    }
+                    Ok(())
+                },
+            )?;
         }
         Ok(())
     }

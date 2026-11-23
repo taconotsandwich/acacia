@@ -48,7 +48,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
             let (reclaim_tx, reclaim_rx) =
                 acacia_audio_mixer::mixer::reclaim::reclaim_channel(1, &control.memory).unwrap();
             let generation = control.begin_generation();
-            let mixer = crate::mixer::MixerEngine::new_realtime(
+            let mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_realtime(
                 &config,
                 AudioDiagnostics::default(),
                 reclaim_tx,
@@ -155,7 +155,7 @@ fn bridge(
     let (reclaim_tx, reclaim_rx) =
         acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &control.memory).unwrap();
     let generation = control.begin_generation();
-    let mixer = crate::mixer::MixerEngine::new_realtime(
+    let mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_realtime(
         &config,
         AudioDiagnostics::default(),
         reclaim_tx,

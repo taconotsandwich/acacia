@@ -106,13 +106,13 @@ pub use native::RecoveredOutput;
 
 use crate::clock::DspClock;
 use crate::device_config::select_stream_config;
-use crate::mixer::MixerEngine;
 use crate::state::{AudioRuntimeControl, RuntimeAudioCommand};
 use acacia_audio_dsp::cost::Stopwatch;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 /// The device an open output runs on and the format it delivers.

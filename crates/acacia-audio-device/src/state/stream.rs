@@ -95,12 +95,15 @@ impl AudioState {
             options.channels,
             self.clock.sample_rate(),
         )?;
-        crate::mixer::topology::GraphLayout::with_config(&self.runtime_config, |layout| {
-            layout
-                .index(options.bus)
-                .map(|_| ())
-                .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
-        })?;
+        acacia_audio_mixer::mixer::topology::GraphLayout::with_config(
+            &self.runtime_config,
+            |layout| {
+                layout
+                    .index(options.bus)
+                    .map(|_| ())
+                    .ok_or_else(|| AudioError::InvalidBus(options.bus.0.to_string()))
+            },
+        )?;
         let (producer, consumer) = acacia_audio_mixer::voice::stream::streaming_voice_with_drift(
             options.sample_rate,
             options.channels,

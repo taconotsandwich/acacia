@@ -372,7 +372,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
             .set_limit(Some(AudioMemoryCategory::Dsp), dsp + preparing)
             .unwrap();
         let bytes = (size_of::<acacia_audio_mixer::command::VoiceTransition>()
-            + 2 * size_of::<Option<crate::mixer::state::ActiveVoice>>()
+            + 2 * size_of::<Option<acacia_audio_mixer::mixer::state::ActiveVoice>>()
             + (old.len() + usize::from(bridge_frames.is_some())) * size_of::<VoiceId>())
             as u64;
         let transition = |state: &mut AudioState| {

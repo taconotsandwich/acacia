@@ -77,7 +77,7 @@ impl AudioState {
         let rate = self.clock.sample_rate();
         let mut voices = Vec::with_capacity(prepared.len());
         for voice in &mut prepared {
-            let mut voice = crate::mixer::state::ActiveVoice::from_prepared(
+            let mut voice = acacia_audio_mixer::mixer::state::ActiveVoice::from_prepared(
                 voice.command.take().expect("prepared replacement"),
                 rate,
             )?;
