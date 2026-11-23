@@ -170,7 +170,29 @@ pub(crate) fn world_with_hierarchy_activity(
     world
 }
 
-pub(crate) fn world_with_64_tables(sample_bias: u32) -> World {
+pub(crate) struct MarkG;
+
+impl Component for MarkG {
+    fn name() -> &'static str {
+        "MarkG"
+    }
+}
+
+pub(crate) struct MarkH;
+
+impl Component for MarkH {
+    fn name() -> &'static str {
+        "MarkH"
+    }
+}
+
+/// `tables` position/velocity tables of `rows` rows each, told apart by up to
+/// eight marker components.
+pub(crate) fn world_with_mark_tables(tables: u32, rows: u32, sample_bias: u32) -> World {
+    assert!(
+        tables <= 256,
+        "eight markers distinguish at most 256 tables"
+    );
     let mut world = World::new();
     world.register_component::<Position>("Position");
     world.register_component::<Velocity>("Velocity");
@@ -180,13 +202,15 @@ pub(crate) fn world_with_64_tables(sample_bias: u32) -> World {
     world.register_component::<MarkD>("MarkD");
     world.register_component::<MarkE>("MarkE");
     world.register_component::<MarkF>("MarkF");
-    for mask in 0..64u32 {
-        for index in 0..16u32 {
+    world.register_component::<MarkG>("MarkG");
+    world.register_component::<MarkH>("MarkH");
+    for mask in 0..tables {
+        for index in 0..rows {
             let entity = world.spawn();
             world.insert(
                 entity,
                 Position {
-                    x: (mask * 16 + index + sample_bias) as f32,
+                    x: (mask * rows + index + sample_bias) as f32,
                     y: 0.0,
                     z: 0.0,
                 },
@@ -216,6 +240,12 @@ pub(crate) fn world_with_64_tables(sample_bias: u32) -> World {
             }
             if (mask & 32) != 0 {
                 world.insert(entity, MarkF);
+            }
+            if (mask & 64) != 0 {
+                world.insert(entity, MarkG);
+            }
+            if (mask & 128) != 0 {
+                world.insert(entity, MarkH);
             }
         }
     }

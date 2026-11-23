@@ -3,7 +3,7 @@ use acacia_ecs::{Active, IncludeInactive, Query, SystemParam, WorldAccess};
 use criterion::Criterion;
 
 use super::helpers::{
-    Position, Velocity, world_with_64_tables, world_with_hierarchy_activity,
+    Position, Velocity, world_with_hierarchy_activity, world_with_mark_tables,
     world_with_positions_and_velocities,
 };
 
@@ -84,7 +84,53 @@ fn bench_query_param(c: &mut Criterion<acacia_benchmark_support::Instructions>, 
         });
     });
 
-    let mut world = world_with_64_tables(sample_bias);
+    criterion_parameterized_cases!(
+        group,
+        [
+            (
+                "ecs.query-param.par-each-64-tables-64-rows",
+                (64_u32, 64_u32)
+            ),
+            (
+                "ecs.query-param.par-each-256-tables-16-rows",
+                (256_u32, 16_u32)
+            ),
+        ],
+        |b, &(tables, rows)| {
+            let mut world = world_with_mark_tables(tables, rows, sample_bias);
+            let mut state =
+                <Query<'_, &Position, IncludeInactive> as SystemParam>::init_state(&mut world);
+            b.iter(|| {
+                pool.install(|| {
+                    let access = WorldAccess::from_world(&mut world);
+                    let query = <Query<'_, &Position, IncludeInactive> as SystemParam>::get_param(
+                        &mut state, access,
+                    );
+                    query.par_each(|(_, position)| {
+                        std::hint::black_box(position);
+                    });
+                });
+            });
+        }
+    );
+
+    let mut world = world_with_positions_and_velocities(1_000, sample_bias);
+    let mut state =
+        <Query<'_, (&Position, &mut Velocity), IncludeInactive> as SystemParam>::init_state(
+            &mut world,
+        );
+    criterion_case!(group, "ecs.query-param.build-1-table", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let query =
+                <Query<'_, (&Position, &mut Velocity), IncludeInactive> as SystemParam>::get_param(
+                    &mut state, access,
+                );
+            std::hint::black_box(&query);
+        });
+    });
+
+    let mut world = world_with_mark_tables(64, 16, sample_bias);
     let mut state =
         <Query<'_, (&Position, &mut Velocity), IncludeInactive> as SystemParam>::init_state(
             &mut world,
@@ -100,7 +146,7 @@ fn bench_query_param(c: &mut Criterion<acacia_benchmark_support::Instructions>, 
         });
     });
 
-    let mut world = world_with_64_tables(sample_bias);
+    let mut world = world_with_mark_tables(64, 16, sample_bias);
     let mut state =
         <Query<'_, (&Position, &mut Velocity), IncludeInactive> as SystemParam>::init_state(
             &mut world,

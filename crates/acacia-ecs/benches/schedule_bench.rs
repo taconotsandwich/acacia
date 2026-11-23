@@ -4,6 +4,9 @@ use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_ecs::{IntoSystem, PhaseExecutor, Res, Resource, World};
 use criterion::{Criterion, criterion_main};
 
+mod scale_nodes;
+mod schedule_scale;
+
 const WORK_ITEMS: usize = 64;
 const FIXED_DECLARED_SYSTEMS: usize = 16;
 const EXCLUSIVE_ONLY_BARRIERS: usize = 16;
@@ -261,6 +264,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     bench_serialized_declared_systems(c, sample_bias);
     bench_world_barriers(c, sample_bias);
     bench_world_exclusive_only(c, sample_bias);
+    schedule_scale::run(c, sample_bias);
 }
 
 acacia_benchmark_support::instruction_group!(benches, benchmark_suite);
