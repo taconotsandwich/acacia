@@ -64,7 +64,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
         for spec in catalog() {
             let mut allowed = package_dependency_closure(spec.id);
             allowed.insert(spec.id);
-            for feature in package_features_for_context(spec, context.context) {
+            for feature in features_of(context.context, spec) {
                 let Some(entries) = generated.get(*feature) else {
                     continue;
                 };

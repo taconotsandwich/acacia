@@ -5,9 +5,10 @@ use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo, read_target_
 use super::contracts::{
     CrateActivation, activated_crate_target, activated_engine_dependencies, crate_ownership_map,
     crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
-    package_dependency_closure_for_context, package_features_for_context,
+    package_dependency_closure_for_context,
 };
 use super::*;
+use crate::features::features_of;
 use crate::{
     cargo_features_for_package, catalog, editor_build_profile_root,
     generated_cargo_feature_entries_for_package, package_spec,
@@ -94,7 +95,7 @@ fn generated_context_features_cover_catalog_package_surface() {
             .collect::<BTreeSet<_>>();
 
         for spec in catalog() {
-            for feature in package_features_for_context(spec, context.context) {
+            for feature in features_of(context.context, spec) {
                 assert!(
                     generated.contains(*feature),
                     "{} generated features must include catalog package {} feature {}",

@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::features::package_requires_for_context;
+use crate::features::{features_of, package_requires_for_context};
 use crate::{
     CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageSpec, catalog, catalog_hash,
     editor_build_profile_root, editor_cargo_features_for_packages,
@@ -165,7 +165,7 @@ fn validate_catalog_requires_in_generated_features(mismatches: &mut Vec<String>)
             })
             .collect::<BTreeMap<_, _>>();
         for spec in catalog() {
-            for feature in package_features_for_context(spec, context.context) {
+            for feature in features_of(context.context, spec) {
                 let Some(entries) = generated.get(*feature) else {
                     continue;
                 };
@@ -173,9 +173,7 @@ fn validate_catalog_requires_in_generated_features(mismatches: &mut Vec<String>)
                     let Some(required_spec) = package_spec(required) else {
                         continue;
                     };
-                    for required_feature in
-                        package_features_for_context(required_spec, context.context)
-                    {
+                    for required_feature in features_of(context.context, required_spec) {
                         if !entries.contains(*required_feature) {
                             mismatches.push(format!(
                                 "{} feature {feature} does not enable required package feature {required_feature}",
@@ -417,27 +415,6 @@ pub(super) fn crate_ownership_mismatches(
         }
     }
     mismatches
-}
-
-pub(super) fn package_features_for_context(
-    spec: &EnginePackageSpec,
-    context: CargoFeatureContext,
-) -> &'static [&'static str] {
-    match context {
-        CargoFeatureContext::Runtime => spec.runtime_features,
-        CargoFeatureContext::Import => spec.import_features,
-        CargoFeatureContext::Scripting => spec.scripting_features,
-        CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_features,
-        CargoFeatureContext::Editor => spec.editor_features,
-        CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
-        CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
-        CargoFeatureContext::EditorHost => spec.editor_host_features,
-        CargoFeatureContext::EditorCli => spec.editor_features,
-        CargoFeatureContext::PlayChild => spec.editor_runtime_features,
-        CargoFeatureContext::ImportCli | CargoFeatureContext::Build => spec.import_features,
-        CargoFeatureContext::EditorApp => spec.editor_app_features,
-        CargoFeatureContext::Facade => spec.facade_features,
-    }
 }
 
 mod edge_feature_purity;

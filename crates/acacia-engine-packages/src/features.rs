@@ -55,22 +55,30 @@ pub fn cargo_features_for_package(
     id: &str,
 ) -> &'static [&'static str] {
     package_spec(id)
-        .map(|spec| match context {
-            CargoFeatureContext::Runtime => spec.runtime_features,
-            CargoFeatureContext::Import => spec.import_features,
-            CargoFeatureContext::Scripting => spec.scripting_features,
-            CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_features,
-            CargoFeatureContext::Editor => spec.editor_features,
-            CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
-            CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
-            CargoFeatureContext::EditorHost => spec.editor_host_features,
-            CargoFeatureContext::EditorCli => spec.editor_features,
-            CargoFeatureContext::PlayChild => spec.editor_runtime_features,
-            CargoFeatureContext::ImportCli | CargoFeatureContext::Build => spec.import_features,
-            CargoFeatureContext::EditorApp => spec.editor_app_features,
-            CargoFeatureContext::Facade => spec.facade_features,
-        })
+        .map(|spec| features_of(context, spec))
         .unwrap_or(&[])
+}
+
+/// A package's features in a context's crate.
+pub(crate) fn features_of(
+    context: CargoFeatureContext,
+    spec: &EnginePackageSpec,
+) -> &'static [&'static str] {
+    match context {
+        CargoFeatureContext::Runtime => spec.runtime_features,
+        CargoFeatureContext::Import => spec.import_features,
+        CargoFeatureContext::Scripting => spec.scripting_features,
+        CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_features,
+        CargoFeatureContext::Editor => spec.editor_features,
+        CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
+        CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
+        CargoFeatureContext::EditorHost => spec.editor_host_features,
+        CargoFeatureContext::EditorCli => spec.editor_features,
+        CargoFeatureContext::PlayChild => spec.editor_runtime_features,
+        CargoFeatureContext::ImportCli | CargoFeatureContext::Build => spec.import_features,
+        CargoFeatureContext::EditorApp => spec.editor_app_features,
+        CargoFeatureContext::Facade => spec.facade_features,
+    }
 }
 
 pub fn cargo_feature_entries_for_package(
