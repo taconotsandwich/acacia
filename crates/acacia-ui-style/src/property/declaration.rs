@@ -267,4 +267,8 @@ pub enum CssProperty {
     /// the operations were written.
     Filter(FilterList),
     BackdropFilter(FilterList),
+
+    /// `mix-blend-mode`: how the box's drawn subtree is laid onto what lies
+    /// beneath it.
+    MixBlendMode(BlendMode),
 }

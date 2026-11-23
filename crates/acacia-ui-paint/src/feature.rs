@@ -257,7 +257,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
         let top_level: Vec<String> = plans
             .iter()
             .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-            .map(|plan| layer::ui_layer_result_name(target, plan))
+            .flat_map(|plan| layer::ui_layer_reads(target, plan))
             .collect();
 
         graph.add_pass("ui_overlay", |b| {

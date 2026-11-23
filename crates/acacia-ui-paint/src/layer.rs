@@ -22,8 +22,8 @@ mod plan;
 mod surface;
 
 pub use effect::{
-    COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass,
-    UiLayerComposite,
+    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId,
+    UiEffectPass, UiLayerComposite,
 };
 pub use plan::{
     UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans,

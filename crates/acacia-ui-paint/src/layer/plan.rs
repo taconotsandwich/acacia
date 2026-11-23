@@ -73,8 +73,16 @@ pub struct UiLayerPlan {
 }
 
 impl UiLayerPlan {
+    /// Whether a pass draws what lies behind the layer: the layer's own, when
+    /// its surface starts from its backdrop, or the copy a blend that reads the
+    /// backdrop composites against. Either takes one more uniform slot, for
+    /// the capture of what the target held before the canvas drew.
+    pub fn draws_behind(&self) -> bool {
+        self.backdrop || self.composite.blend.reads_backdrop()
+    }
+
     pub fn uniform_count(&self) -> usize {
-        self.passes.len() + 1 + usize::from(self.backdrop)
+        self.passes.len() + 1 + usize::from(self.draws_behind())
     }
 
     /// The projection the layer's batches are drawn through.
@@ -181,8 +189,13 @@ pub fn ui_layer_plans(
         ) else {
             continue;
         };
+        let (passes, composite) = UiEffectPass::ordered(chain);
+        // The views of every batch a pass of this layer draws: what lies
+        // behind it as well as its own, when anything draws what lies behind.
         let source_batches = if backdrop {
             canvas.batch_start..batches.start
+        } else if composite.blend.reads_backdrop() {
+            canvas.batch_start..batches.end
         } else {
             batches.clone()
         };
@@ -191,9 +204,7 @@ pub fn ui_layer_plans(
             .map(|batch| batch.view_slot as usize)
             .max()
             .unwrap_or(0);
-        let (passes, composite) = UiEffectPass::ordered(chain);
-        let uniform_count = passes.len() + 1 + usize::from(backdrop);
-        plans.push(UiLayerPlan {
+        let plan = UiLayerPlan {
             layer,
             canvas: canvas.id(),
             parent,
@@ -209,9 +220,10 @@ pub fn ui_layer_plans(
             passes,
             backdrop,
             composite,
-        });
-        view_slot += view_count;
-        uniform_slot += uniform_count;
+        };
+        view_slot += plan.view_count;
+        uniform_slot += plan.uniform_count();
+        plans.push(plan);
     }
     plans
 }

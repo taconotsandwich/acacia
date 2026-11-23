@@ -13,6 +13,7 @@ use acacia_ui_paint::{UiDrawList, UiEffect, UiGpuBuffers, UiLayerId, UiRectInsta
 pub const SIZE: u32 = 64;
 mod atlas_growth;
 mod backdrop;
+mod blend;
 mod canvas_lifecycle;
 mod canvas_scale;
 mod colors;

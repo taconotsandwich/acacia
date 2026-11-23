@@ -167,6 +167,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
         "scrollbar-transition",
         "thumb-size 150ms ease-out 150ms",
     ),
+    (320, "mix-blend-mode", "multiply"),
 ];
 
 #[test]

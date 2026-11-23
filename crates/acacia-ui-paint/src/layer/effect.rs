@@ -8,6 +8,9 @@
 //! A step is a value rather than a property it was authored with, so whatever
 //! wants a blurred, tinted copy beneath a subtree asks for [`UiEffect::DropShadow`]
 //! whether the author spelled it as a filter or otherwise.
+//!
+//! A blend ends the chain: it is how the composite lays the result down rather
+//! than a pass over it.
 
 use crate::instance::{UiBlurAxis, UiImageSource};
 use crate::layer::UiMaskMode;
@@ -37,6 +40,7 @@ impl UiEffectId {
     /// carries it yet.
     pub const SHADER: Self = Self(4);
     pub const DROP_SHADOW: Self = Self(5);
+    pub const BLEND: Self = Self(6);
 
     pub const fn get(self) -> u16 {
         self.0
@@ -97,6 +101,55 @@ impl UiColorMatrix {
     }
 }
 
+/// How a layer's result is laid onto what lies behind it: the blend modes of
+/// the compositing specification, in its order, and `plus-lighter`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum UiBlendMode {
+    #[default]
+    Normal,
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    ColorDodge,
+    ColorBurn,
+    HardLight,
+    SoftLight,
+    Difference,
+    Exclusion,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
+    PlusLighter,
+}
+
+impl UiBlendMode {
+    /// Whether the composite reads a copy of what lies behind the layer.
+    ///
+    /// Five modes are one blend state each, which the GPU computes against
+    /// the target as it writes; every other mode needs the backdrop's colour
+    /// in the shader, so the backdrop is drawn into a surface of its own.
+    pub fn reads_backdrop(self) -> bool {
+        !matches!(
+            self,
+            Self::Normal
+                | Self::Multiply
+                | Self::Screen
+                | Self::Darken
+                | Self::Lighten
+                | Self::PlusLighter
+        )
+    }
+
+    /// The number the composite shader knows this mode by: its place in the
+    /// list above.
+    pub fn shader_code(self) -> f32 {
+        f32::from(self as u8)
+    }
+}
+
 /// One step of a layer's effect chain.
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEffect {
@@ -122,6 +175,10 @@ pub enum UiEffect {
         deviation: f32,
         color: [f32; 4],
     },
+    /// Lay what the chain produced onto what lies behind the layer in this
+    /// mode. The composite does it, so it is the chain's last word wherever
+    /// it is listed.
+    Blend(UiBlendMode),
 }
 
 impl UiEffect {
@@ -132,6 +189,7 @@ impl UiEffect {
             Self::Mask { .. } => UiEffectId::MASK,
             Self::Backdrop => UiEffectId::BACKDROP,
             Self::DropShadow { .. } => UiEffectId::DROP_SHADOW,
+            Self::Blend(_) => UiEffectId::BLEND,
         }
     }
 
@@ -144,7 +202,11 @@ impl UiEffect {
     pub fn image_source(&self) -> Option<&UiImageSource> {
         match self {
             Self::Mask { source, .. } => Some(source),
-            Self::Blur(_) | Self::ColorMatrix(_) | Self::Backdrop | Self::DropShadow { .. } => None,
+            Self::Blur(_)
+            | Self::ColorMatrix(_)
+            | Self::Backdrop
+            | Self::DropShadow { .. }
+            | Self::Blend(_) => None,
         }
     }
 }
@@ -155,6 +217,7 @@ pub struct UiLayerComposite {
     pub color: UiColorTransform,
     pub alpha: f32,
     pub mask: Option<(UiImageSource, UiMaskMode)>,
+    pub blend: UiBlendMode,
 }
 
 impl Default for UiLayerComposite {
@@ -163,6 +226,7 @@ impl Default for UiLayerComposite {
             color: COLOR_IDENTITY,
             alpha: 1.0,
             mask: None,
+            blend: UiBlendMode::Normal,
         }
     }
 }
@@ -207,8 +271,12 @@ impl UiEffectPass {
     /// A drop shadow is the blur's two passes and one more: the shadow pass
     /// reads the blurred stage for coverage and the stage before the blur for
     /// what lands on top, so the shadow needs no blur of its own.
+    ///
+    /// A blend that reads the backdrop is handed the backdrop where a mask
+    /// would be, so a masking step stays a pass of its own beside one.
     pub fn ordered(chain: &[UiEffect]) -> (Vec<Self>, UiLayerComposite) {
         let mut passes = Vec::new();
+        let mut blend = UiBlendMode::Normal;
         for effect in chain {
             match effect {
                 UiEffect::Blur(sigma) => blur(&mut passes, *sigma),
@@ -228,19 +296,22 @@ impl UiEffectPass {
                 UiEffect::ColorMatrix(matrix) => passes.push(Self::Color(UiLayerComposite {
                     color: matrix.color,
                     alpha: matrix.alpha.clamp(0.0, 1.0),
-                    mask: None,
+                    ..UiLayerComposite::default()
                 })),
                 UiEffect::Mask { source, mode } => passes.push(Self::Color(UiLayerComposite {
                     mask: Some((source.clone(), *mode)),
                     ..UiLayerComposite::default()
                 })),
+                UiEffect::Blend(mode) => blend = *mode,
                 UiEffect::Backdrop => {}
             }
         }
-        let composite = match passes.pop_if(|pass| matches!(pass, Self::Color(_))) {
+        let folds = |pass: &mut Self| matches!(pass, Self::Color(step) if step.mask.is_none() || !blend.reads_backdrop());
+        let mut composite = match passes.pop_if(folds) {
             Some(Self::Color(composite)) => composite,
             _ => UiLayerComposite::default(),
         };
+        composite.blend = blend;
         (passes, composite)
     }
 }

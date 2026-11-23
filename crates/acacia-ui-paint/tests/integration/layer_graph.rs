@@ -17,7 +17,7 @@ use acacia_ui_paint::batch::{
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::UiOverlayFeature;
 use acacia_ui_paint::instance::UiImageSampler;
-use acacia_ui_paint::{UiColorMatrix, UiEffect, UiLayerId};
+use acacia_ui_paint::{UiBlendMode, UiColorMatrix, UiEffect, UiLayerId};
 
 const TARGET: u32 = 128;
 
@@ -189,6 +189,32 @@ fn a_drop_shadow_blurs_the_layer_and_then_lays_the_shadow_beneath_it() {
     );
 }
 
+/// A blend that reads its backdrop is composited against a copy of what lies
+/// behind the layer, drawn in a pass of its own; a blend the GPU's blend state
+/// computes is only the composite.
+#[test]
+fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
+    let world = filtered_layer_world(vec![UiEffect::Blend(UiBlendMode::Overlay)]);
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+    assert!(graph.has_resource("ui_layer_ldr_1_backdrop"));
+    assert_eq!(
+        graph.pass_count(),
+        4,
+        "the scene, the copy of what lies behind the layer, the layer, and the overlay"
+    );
+
+    let world = filtered_layer_world(vec![UiEffect::Blend(UiBlendMode::Multiply)]);
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+    assert!(!graph.has_resource("ui_layer_ldr_1_backdrop"));
+    assert_eq!(
+        graph.pass_count(),
+        3,
+        "the scene, the layer, and the overlay"
+    );
+}
+
 /// A colour step that another step reads runs as a pass; the last colour step
 /// is applied by the composite and needs none.
 #[test]
@@ -238,6 +264,10 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
         nested_layer_world(),
         filtered_layer_world(vec![UiEffect::Blur(3.0)]),
         filtered_layer_world(vec![UiEffect::Blur(1.0), drop_shadow()]),
+        filtered_layer_world(vec![
+            UiEffect::Blur(1.0),
+            UiEffect::Blend(UiBlendMode::Overlay),
+        ]),
     ] {
         execute_layered_graph(&gpu, world);
     }

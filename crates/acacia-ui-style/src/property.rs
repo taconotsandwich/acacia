@@ -9,6 +9,7 @@ pub use declaration::CssProperty;
 
 mod animation;
 mod background;
+mod blend;
 mod clip_path;
 mod color;
 mod filter;
@@ -22,6 +23,7 @@ mod text;
 mod touch;
 pub use animation::*;
 pub use background::*;
+pub use blend::BlendMode;
 pub use clip_path::*;
 pub use color::*;
 pub use filter::*;

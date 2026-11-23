@@ -1,5 +1,8 @@
 use super::*;
 
+use acacia_ui_paint::UiBlendMode;
+use acacia_ui_style::BlendMode;
+
 use crate::systems::controls::field_scroll;
 use crate::systems::coordinates::{NodeCoordinates, field_text_rect};
 
@@ -45,8 +48,9 @@ fn mask_effect(style: &ComputedStyle) -> Option<UiEffect> {
 /// What the subtree of a box carrying `style` is put through as a whole, and
 /// how far outside its own boxes the result reaches.
 ///
-/// CSS filters what the box drew and masks the filtered result, so the filter
-/// functions come first and the mask reads what they produced. The reach is
+/// CSS filters what the box drew, masks the filtered result and blends what
+/// survives onto the backdrop, so the filter functions come first, the mask
+/// reads what they produced, and the blend is last. The reach is
 /// asked of the style crate rather than worked out here, because how far a
 /// blur reads is a fact about the operation and not about the walk: paint is
 /// handed the distance already, and carries the radius only to blur by it.
@@ -58,7 +62,33 @@ fn subtree_effects(style: &ComputedStyle) -> (f32, Vec<UiEffect>) {
         .map(|op| paint_filter_op(op, style.color))
         .collect();
     chain.extend(mask_effect(style));
+    chain.extend(blend_effect(style.mix_blend_mode));
     (style.filter.reach(), chain)
+}
+
+/// How the subtree is laid onto its backdrop, when that is anything but the
+/// plain OVER every box gets unasked: a normal blend isolates nothing.
+fn blend_effect(mode: BlendMode) -> Option<UiEffect> {
+    let mode = match mode {
+        BlendMode::Normal => return None,
+        BlendMode::Multiply => UiBlendMode::Multiply,
+        BlendMode::Screen => UiBlendMode::Screen,
+        BlendMode::Overlay => UiBlendMode::Overlay,
+        BlendMode::Darken => UiBlendMode::Darken,
+        BlendMode::Lighten => UiBlendMode::Lighten,
+        BlendMode::ColorDodge => UiBlendMode::ColorDodge,
+        BlendMode::ColorBurn => UiBlendMode::ColorBurn,
+        BlendMode::HardLight => UiBlendMode::HardLight,
+        BlendMode::SoftLight => UiBlendMode::SoftLight,
+        BlendMode::Difference => UiBlendMode::Difference,
+        BlendMode::Exclusion => UiBlendMode::Exclusion,
+        BlendMode::Hue => UiBlendMode::Hue,
+        BlendMode::Saturation => UiBlendMode::Saturation,
+        BlendMode::Color => UiBlendMode::Color,
+        BlendMode::Luminosity => UiBlendMode::Luminosity,
+        BlendMode::PlusLighter => UiBlendMode::PlusLighter,
+    };
+    Some(UiEffect::Blend(mode))
 }
 
 /// The same operation in paint's own vocabulary, with `current` the colour the
@@ -413,11 +443,11 @@ pub(super) fn paint_node_cached(
     }
 
     // A node wants a layer when something belongs to its subtree as a whole
-    // rather than to each box in it: a mask, a filter, or the value a promoted
-    // node's compositor is carrying. Isolating it records where the subtree
-    // drew and what composites it -- which is what something applying the
-    // value once, instead of once per instance as the replay below still does,
-    // has to be handed.
+    // rather than to each box in it: a mask, a filter, a blend, or the value a
+    // promoted node's compositor is carrying. Isolating it records where the
+    // subtree drew and what composites it -- which is what something applying
+    // the value once, instead of once per instance as the replay below still
+    // does, has to be handed.
     //
     // A box asking for several gets one layer whose chain runs them in order.
     // Promotion adds nothing beyond them: an effect layer is already the

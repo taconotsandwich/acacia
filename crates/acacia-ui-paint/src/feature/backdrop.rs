@@ -5,8 +5,9 @@ pub(super) fn source_steps(
     plans: &[UiLayerPlan],
     plan: &UiLayerPlan,
     entry: &UiCanvasDrawEntry,
+    behind: bool,
 ) -> Vec<UiLayerStep> {
-    if !plan.backdrop {
+    if !behind {
         return ui_layer_steps(layers, plans, plan.layer);
     }
     let steps = if plan.parent == UiLayerId::ROOT {

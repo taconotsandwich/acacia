@@ -279,6 +279,7 @@ fn effect_ids_are_fixed() {
     assert_eq!(UiEffectId::BACKDROP.get(), 3);
     assert_eq!(UiEffectId::SHADER.get(), 4);
     assert_eq!(UiEffectId::DROP_SHADOW.get(), 5);
+    assert_eq!(UiEffectId::BLEND.get(), 6);
 
     assert_eq!(UiEffect::Blur(1.0).id(), UiEffectId::BLUR);
     assert_eq!(
@@ -293,6 +294,10 @@ fn effect_ids_are_fixed() {
         color: [0.0, 0.0, 0.0, 1.0],
     };
     assert_eq!(shadow.id(), UiEffectId::DROP_SHADOW);
+    assert_eq!(
+        UiEffect::Blend(UiBlendMode::Multiply).id(),
+        UiEffectId::BLEND
+    );
 }
 
 #[test]

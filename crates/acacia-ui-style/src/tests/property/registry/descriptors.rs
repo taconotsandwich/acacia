@@ -151,6 +151,8 @@ fn damage_classes_match_documented_css_behavior() {
         // A mask scales what a subtree already drew: the boxes keep the room
         // and the positions they were given, so it costs no layout either.
         ("mask-image", UiDamage::PAINT),
+        // A blend changes how a drawn subtree lands, never where.
+        ("mix-blend-mode", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
         // A placeholder is painted from the shape its field already has.
         ("placeholder-color", UiDamage::PAINT),

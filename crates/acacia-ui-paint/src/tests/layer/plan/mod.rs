@@ -10,7 +10,7 @@ use crate::UiPixelGrid;
 use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
 use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
-use crate::layer::{UiColorMatrix, UiEffect, UiEffectPass, UiMaskMode};
+use crate::layer::{UiBlendMode, UiColorMatrix, UiEffect, UiEffectPass, UiMaskMode};
 
 fn batch(view_slot: u32) -> UiBatch {
     UiBatch {
@@ -503,4 +503,40 @@ fn surface_padding_cannot_overflow_before_limit_checks() {
         (u32::MAX, u32::MAX)
     );
     assert_eq!(padded_surface_size(0, 1), (64, 64));
+}
+
+/// A blend that reads its backdrop is composited against a copy of what lies
+/// behind the layer, drawn as a backdrop's surface is: from the paint before
+/// the layer as well as the layer's own, and with the one slot the capture
+/// takes. A blend the GPU's blend state computes needs neither.
+#[test]
+fn a_blend_that_reads_its_backdrop_draws_what_lies_behind_as_well() {
+    let plan = |mode| {
+        let mut list = draw_list(4);
+        list.batches[0] = batch(3);
+        let layer = list.layers.open(UiLayerId::ROOT, 2, 0.0);
+        list.layers.set_chain(layer, vec![UiEffect::Blend(mode)]);
+        list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
+        list.layers.close(layer, 4);
+        ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192).remove(0)
+    };
+
+    let overlay = plan(UiBlendMode::Overlay);
+    assert!(
+        !overlay.backdrop,
+        "the layer's own surface is still its own"
+    );
+    assert!(overlay.draws_behind());
+    assert_eq!(overlay.composite.blend, UiBlendMode::Overlay);
+    assert_eq!(overlay.uniform_count(), 2, "the composite and the capture");
+    assert_eq!(
+        overlay.view_count, 4,
+        "the views of the paint behind the layer, which the copy draws"
+    );
+
+    let multiply = plan(UiBlendMode::Multiply);
+    assert!(!multiply.draws_behind());
+    assert_eq!(multiply.composite.blend, UiBlendMode::Multiply);
+    assert_eq!(multiply.uniform_count(), 1);
+    assert_eq!(multiply.view_count, 1);
 }

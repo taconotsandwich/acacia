@@ -55,8 +55,8 @@ pub use instance::{
     UiShadowInstance, UiTextInstance,
 };
 pub use layer::{
-    COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass,
-    UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode,
+    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId,
+    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode,
     padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
     ui_layer_view_end,
 };

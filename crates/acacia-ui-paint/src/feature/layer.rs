@@ -6,8 +6,24 @@ pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {
     format!("ui_layer_{target}_{}", layer.index())
 }
 
-pub(super) fn ui_layer_result_name(target: &str, plan: &UiLayerPlan) -> String {
+fn ui_layer_result_name(target: &str, plan: &UiLayerPlan) -> String {
     ui_layer_filter_name(target, plan, plan.passes.len())
+}
+
+/// The copy of what lies behind a layer, drawn for a blend that reads it.
+fn ui_layer_backdrop_name(target: &str, plan: &UiLayerPlan) -> Option<String> {
+    plan.composite
+        .blend
+        .reads_backdrop()
+        .then(|| format!("{}_backdrop", ui_layer_surface_name(target, plan.layer)))
+}
+
+/// Every surface the composite of `plan` reads: what its chain produced, and
+/// the copy of its backdrop when its blend reads one.
+pub(super) fn ui_layer_reads(target: &str, plan: &UiLayerPlan) -> Vec<String> {
+    let mut reads = vec![ui_layer_result_name(target, plan)];
+    reads.extend(ui_layer_backdrop_name(target, plan));
+    reads
 }
 
 fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> String {
@@ -17,6 +33,14 @@ fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> Strin
     } else {
         format!("{surface}_filter_{stage}")
     }
+}
+
+/// One pass drawing into a surface of the layer planned at `index`: what the
+/// layer holds, or, `behind`, what lies behind it.
+#[derive(Clone, Copy)]
+struct SurfaceDraw {
+    index: usize,
+    behind: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -61,13 +85,36 @@ fn add_layer(
             add_layer(targets, graph, plans, layers, entry, child_index);
         }
     }
-    let LayerTargets {
-        prefix: target,
-        root: root_target,
-        format,
-    } = targets;
-    let steps = super::backdrop::source_steps(layers, plans, plan, entry);
-    let surface = ui_layer_surface_name(target, plan.layer);
+    // A blend that reads its backdrop composites against a copy of what lies
+    // behind the layer, drawn the way a backdrop filter's surface is.
+    if let Some(backdrop) = ui_layer_backdrop_name(targets.prefix, plan) {
+        let draw = SurfaceDraw {
+            index,
+            behind: true,
+        };
+        add_surface_pass(targets, graph, plans, layers, entry, draw, backdrop);
+    }
+    let surface = ui_layer_surface_name(targets.prefix, plan.layer);
+    let draw = SurfaceDraw {
+        index,
+        behind: plan.backdrop,
+    };
+    add_surface_pass(targets, graph, plans, layers, entry, draw, surface);
+    add_ui_filter_passes(targets, graph, plans, index);
+}
+
+/// The pass that draws `draw` into the surface the graph knows as `surface`.
+fn add_surface_pass(
+    targets: LayerTargets,
+    graph: &mut RenderGraph,
+    plans: &Arc<Vec<UiLayerPlan>>,
+    layers: &crate::UiLayerTree,
+    entry: &UiCanvasDrawEntry,
+    draw: SurfaceDraw,
+    surface: String,
+) {
+    let plan = &plans[draw.index];
+    let steps = super::backdrop::source_steps(layers, plans, plan, entry, draw.behind);
     let (width, height) = plan.surface;
     let children: Vec<String> = steps
         .iter()
@@ -76,10 +123,11 @@ fn add_layer(
                 return None;
             };
             let (_, child) = ui_layer_plan(plans, *child)?;
-            Some(ui_layer_result_name(target, child))
+            Some(ui_layer_reads(targets.prefix, child))
         })
+        .flatten()
         .collect();
-    let capture = plan.backdrop && plan.parent == UiLayerId::ROOT;
+    let capture = draw.behind && plan.parent == UiLayerId::ROOT;
     let pass_plans = Arc::clone(plans);
     let pass_entry = entry.clone();
     let pass_name = surface.clone();
@@ -88,9 +136,9 @@ fn add_layer(
             b.read(&child);
         }
         if capture {
-            b.read(root_target);
+            b.read(targets.root);
         }
-        b.write_color_fixed(&surface, format, width, height);
+        b.write_color_fixed(&surface, targets.format, width, height);
         b.write_depth_region(
             &format!("{surface}_stencil"),
             crate::pipeline::UI_STENCIL_FORMAT,
@@ -105,10 +153,9 @@ fn add_layer(
             store: acacia_gpu::StoreOp::Discard,
         });
         b.set_execute_with_world(move |ctx, world, res| {
-            draw_ui_layer(ctx, world, res, targets, &pass_plans, &pass_entry, index);
+            draw_ui_layer(ctx, world, res, targets, &pass_plans, &pass_entry, draw);
         });
     });
-    add_ui_filter_passes(targets, graph, plans, index);
 }
 
 fn add_ui_filter_passes(
@@ -143,7 +190,8 @@ fn add_ui_filter_passes(
     }
 }
 
-/// Draw what one isolated layer holds, into the surface it was given.
+/// Draw what one isolated layer holds, or what lies behind it, into a surface
+/// the size of the layer's.
 fn draw_ui_layer(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
@@ -151,14 +199,14 @@ fn draw_ui_layer(
     targets: LayerTargets,
     plans: &[UiLayerPlan],
     entry: &UiCanvasDrawEntry,
-    index: usize,
+    draw: SurfaceDraw,
 ) {
     let LayerTargets {
         prefix: target,
         root: root_target,
         format,
     } = targets;
-    let Some(plan) = plans.get(index) else {
+    let Some(plan) = plans.get(draw.index) else {
         return;
     };
     let Some(pipelines) = world.get_resource::<UiPipelines>() else {
@@ -176,15 +224,15 @@ fn draw_ui_layer(
 
     let base = plan.view_matrix();
     let [x, y, width, height] = plan.surface_rect();
-    let steps = super::backdrop::source_steps(&draw_list.layers, plans, plan, entry);
+    let steps = super::backdrop::source_steps(&draw_list.layers, plans, plan, entry, draw.behind);
     let parent_clip = ui_layer_plan(plans, plan.parent)
         .map_or(crate::ClipId::ROOT, |(_, parent)| parent.boundary_clip);
-    let clip_stop = if plan.backdrop {
+    let clip_stop = if draw.behind {
         parent_clip
     } else {
         plan.boundary_clip
     };
-    let batches = if plan.backdrop {
+    let batches = if draw.behind {
         entry.batch_start..draw_list.layers.batches(plan.layer).start
     } else {
         draw_list.layers.batches(plan.layer)
@@ -197,7 +245,7 @@ fn draw_ui_layer(
     pass.set_scissor_rect(x, y, width, height);
     pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
-    if plan.backdrop && plan.parent == UiLayerId::ROOT {
+    if draw.behind && plan.parent == UiLayerId::ROOT {
         super::backdrop::capture_root(
             pass,
             res,
@@ -404,6 +452,15 @@ pub(super) fn composite_ui_layer(
     let Some(view) = graph_texture_view(res, &ui_layer_result_name(target, plan)) else {
         return;
     };
+    let backdrop = match ui_layer_backdrop_name(target, plan) {
+        Some(name) => {
+            let Some(backdrop) = graph_texture_view(res, &name) else {
+                return;
+            };
+            Some(backdrop)
+        }
+        None => None,
+    };
     let mut cut = match attachment {
         CompositeTarget::Stencil {
             stop,
@@ -443,24 +500,27 @@ pub(super) fn composite_ui_layer(
     let extent = [plan.bounds[2], plan.bounds[3]];
     let mask = mask_view(gpu_buffers, &plan.composite, &mut uniform, plan, extent);
     gpu_buffers.record_composite_at(pass, slot, &uniform);
+    // The backdrop is bound where a mask would be: a layer whose blend reads
+    // one runs its mask as a pass of its own.
     let Some(bind_group) =
-        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, mask)
+        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, backdrop.or(mask))
     else {
         return;
     };
+    let flavours = pipeline_res.composite.for_blend(plan.composite.blend);
     pass.set_pipeline(match attachment {
-        CompositeTarget::Stencil { .. } => &pipeline_res.stencil.composite,
+        CompositeTarget::Stencil { .. } => &flavours.stencil,
         CompositeTarget::Depth {
             attached: false, ..
-        } => &pipeline_res.layer.composite,
+        } => &flavours.plain,
         CompositeTarget::Depth {
             test: true,
             attached: true,
-        } => &pipeline_res.layer.composite_depth,
+        } => &flavours.depth,
         CompositeTarget::Depth {
             test: false,
             attached: true,
-        } => &pipeline_res.layer.composite_depth_always,
+        } => &flavours.depth_always,
     });
     pass.set_bind_group(0, &bind_group, &[]);
     pass.draw(0..6, 0..1);

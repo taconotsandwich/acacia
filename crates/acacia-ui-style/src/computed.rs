@@ -4,15 +4,15 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color,
-    ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList,
-    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode,
-    ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor,
-    PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility,
-    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth,
-    TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    BackgroundRepeat, BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath,
+    Color, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode,
+    FilterList, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
+    ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
+    LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap,
+    Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
+    ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
+    TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -267,6 +267,9 @@ pub struct ComputedStyle {
     /// well outside it.
     pub filter: FilterList,
     pub backdrop_filter: FilterList,
+    /// CSS `mix-blend-mode`: how this box's drawn subtree, filtered and
+    /// masked, is laid onto what lies beneath it.
+    pub mix_blend_mode: BlendMode,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -415,6 +418,7 @@ impl Default for ComputedStyle {
             mask_mode: MaskMode::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
+            mix_blend_mode: BlendMode::Normal,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

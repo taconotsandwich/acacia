@@ -108,6 +108,7 @@ include!("transforms.rs");
 include!("layers.rs");
 include!("masks.rs");
 include!("filters.rs");
+include!("blends.rs");
 include!("gradient_background.rs");
 
 include!("panels.rs");

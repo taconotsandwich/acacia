@@ -190,6 +190,8 @@ public enum UiPropertyId : uint
     ScrollbarTrackPress = 301,
     ScrollbarTransition = 302,
 
+    MixBlendMode = 320,
+
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,

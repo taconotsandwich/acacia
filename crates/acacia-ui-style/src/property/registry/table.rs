@@ -69,6 +69,8 @@ mod mask;
 mod filter;
 #[macro_use]
 mod scrollbar;
+#[macro_use]
+mod layer_effects;
 
 properties! {
     [
@@ -94,5 +96,6 @@ properties! {
         rows_mask,
         rows_filter,
         rows_scrollbar,
+        rows_layer_effects,
     ]
 }

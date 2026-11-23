@@ -102,7 +102,9 @@ impl RenderFeature for UiWorldSpaceFeature {
                     .iter()
                     .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
                 {
-                    b.read(&layer::ui_layer_result_name("world", plan));
+                    for surface in layer::ui_layer_reads("world", plan) {
+                        b.read(&surface);
+                    }
                 }
                 b.read(target);
                 if depth_attachment {

@@ -251,3 +251,57 @@ fn a_colour_step_after_a_drop_shadow_is_the_composite() {
     assert!(matches!(passes[2], UiEffectPass::Shadow { source: 0, .. }));
     assert_eq!(composite.alpha, 0.5);
 }
+
+/// A blend is how the composite lays the chain's result down, not a pass over
+/// it, so it costs no pass wherever it is listed.
+#[test]
+fn a_blend_is_the_composite_and_runs_no_pass() {
+    let (passes, composite) = UiEffectPass::ordered(&[
+        UiEffect::Blend(UiBlendMode::Screen),
+        UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+    ]);
+    assert!(passes.is_empty());
+    assert_eq!(composite.blend, UiBlendMode::Screen);
+    assert_eq!(composite.alpha, 0.5, "the colour step still folds into it");
+}
+
+/// The backdrop a blend reads is bound where a mask would be, so a mask on a
+/// layer blended that way runs as a pass of its own; a blend the GPU computes
+/// reads nothing and leaves the mask in the composite.
+#[test]
+fn a_mask_runs_as_a_pass_only_beside_a_blend_that_reads_its_backdrop() {
+    let chain = |mode| [mask(UiMaskMode::Alpha), UiEffect::Blend(mode)];
+    let (passes, composite) = UiEffectPass::ordered(&chain(UiBlendMode::Difference));
+    assert!(matches!(&passes[..], [UiEffectPass::Color(step)] if step.mask.is_some()));
+    assert!(composite.mask.is_none());
+    assert_eq!(composite.blend, UiBlendMode::Difference);
+
+    let (passes, composite) = UiEffectPass::ordered(&chain(UiBlendMode::Multiply));
+    assert!(passes.is_empty());
+    assert_eq!(composite.mask_mode(), 1.0);
+}
+
+/// Five modes are one blend state each; every other one is computed in the
+/// shader from a copy of the backdrop.
+#[test]
+fn only_the_modes_no_blend_state_expresses_read_the_backdrop() {
+    use UiBlendMode::*;
+    let fixed = [Normal, Multiply, Screen, Darken, Lighten, PlusLighter];
+    let read = [
+        Overlay, ColorDodge, ColorBurn, HardLight, SoftLight, Difference, Exclusion, Hue,
+        Saturation, Color, Luminosity,
+    ];
+    assert!(fixed.iter().all(|mode| !mode.reads_backdrop()));
+    assert!(read.iter().all(|mode| mode.reads_backdrop()));
+}
+
+/// The composite shader knows each mode by the number it is listed at in the
+/// compositing specification, `plus-lighter` last.
+#[test]
+fn a_blend_reaches_the_shader_by_its_place_in_the_specification() {
+    assert_eq!(UiBlendMode::Normal.shader_code(), 0.0);
+    assert_eq!(UiBlendMode::Overlay.shader_code(), 3.0);
+    assert_eq!(UiBlendMode::Darken.shader_code(), 4.0);
+    assert_eq!(UiBlendMode::Luminosity.shader_code(), 15.0);
+    assert_eq!(UiBlendMode::PlusLighter.shader_code(), 16.0);
+}

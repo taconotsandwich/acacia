@@ -393,7 +393,7 @@ pub struct UiCompositeUniform {
     pub mask_uv: [f32; 4],
     /// The layer's colour transform, a row per channel: weights then offset.
     pub color: [[f32; 4]; 3],
-    /// `[alpha multiplier, mask mode, 0, 0]`.
+    /// `[alpha multiplier, mask mode, blend mode, 0]`.
     pub params: [f32; 4],
     /// One blur step: `[du, dv, deviation in steps, taps either side]`.
     pub blur: [f32; 4],
@@ -432,7 +432,12 @@ impl UiCompositeUniform {
             uv: content_uv(content, surface),
             mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: effect.color,
-            params: [effect.alpha, effect.mask_mode(), 0.0, 0.0],
+            params: [
+                effect.alpha,
+                effect.mask_mode(),
+                effect.blend.shader_code(),
+                0.0,
+            ],
             blur: [0.0; 4],
         }
     }
