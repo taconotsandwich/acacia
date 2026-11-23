@@ -13,10 +13,13 @@ fn public_clock_types_keep_their_unwind_safety_bounds() {
 
 #[test]
 fn public_control_signatures_use_audio_state() {
-    use crate::processor::{
-        AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorRegistry, sdk,
-    };
     use crate::{AudioError, AudioState, BeatClock, Quantization, ScheduledTime};
+    use acacia_audio_device::processor::AudioProcessorRegistry;
+    use acacia_audio_mixer::{
+        processor::plugin::AudioPluginId, processor::registry::AudioProcessor,
+        processor::registry::AudioProcessorId,
+    };
+    use acacia_audio_plugin_api as sdk;
     let _: fn(&mut BeatClock, &AudioState, f64) -> Result<ScheduledTime, AudioError> =
         BeatClock::schedule_beat;
     let _: fn(&mut BeatClock, &AudioState, Quantization) -> Result<ScheduledTime, AudioError> =
@@ -45,7 +48,8 @@ fn public_control_signatures_use_audio_state() {
     let _: fn(&crate::RecordedGraph) -> &crate::SourceGraphDefinition = |graph| &graph.definition;
     let _: fn(
         &crate::SourceGraphNodeKind,
-        Option<&crate::processor::AudioProcessors>,
-    ) -> Result<Vec<crate::source_graph::GraphNodePin>, crate::AudioError> =
+        Option<&acacia_audio_device::processor::AudioProcessors>,
+    )
+        -> Result<Vec<acacia_audio_mixer::source_graph::GraphNodePin>, crate::AudioError> =
         crate::SourceGraphNodeKind::input_pins;
 }

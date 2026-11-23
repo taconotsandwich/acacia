@@ -1,17 +1,35 @@
 use super::*;
-use crate::command_capture::{analyzers::AnalyzerReplayRegistry, bus_graph::BorrowedBusGraph};
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_mixer::clock::AutomationCurve;
+use acacia_audio_mixer::clock::AutomationPoint;
+use acacia_audio_mixer::command_capture::RecordedBusGraph;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
     graph::BusGraph,
     snapshot_ramp::{SnapshotLayer, SnapshotMix, SnapshotRamp},
     topology::{BusSend, SidechainDuck},
 };
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::modulation::LfoWaveform;
+use acacia_audio_mixer::voice::modulation::ModulationCombination;
+use acacia_audio_mixer::voice::modulation::ModulationTarget;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
 use acacia_audio_mixer::voice::{fade::state::FadeState, modulation::ModulatorState};
+use acacia_audio_mixer::{
+    command_capture::analyzers::replay::AnalyzerReplayRegistry,
+    command_capture::bus_graph::borrowed::BorrowedBusGraph,
+};
 
 fn graph() -> Box<BusGraph> {
     let config = AudioConfig {
         buffer_size: 64,
-        vcas: vec![crate::config::VcaConfig {
+        vcas: vec![acacia_audio_mixer::config::VcaConfig {
             name: "Music".into(),
             volume_db: -3.0,
         }],
@@ -192,8 +210,8 @@ fn restore(recorded: RecordedBusGraph) -> Box<BusGraph> {
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap(),
-            &mut crate::clock::deadline::ReplaySchedule::new(
-                std::sync::Arc::new(crate::clock::DspClock::new(48000)),
+            &mut acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
+                std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48000)),
                 &acacia_audio_core::AudioMemory::default(),
             ),
         )

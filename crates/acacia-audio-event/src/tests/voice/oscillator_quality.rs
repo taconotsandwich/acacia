@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer::state::options::PlayOptions;
 use std::f64::consts::PI;
 
 #[test]

@@ -1,6 +1,8 @@
 use super::{Harness, definition};
+use crate::AudioEvents;
 use crate::ffi::notices::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
-use crate::{AudioEventId, AudioEvents, AudioNotice, Instrument, Marker, Quantization};
+use acacia_audio_device::{AudioNotice, Instrument, Marker};
+use acacia_audio_mixer::{clock::Quantization, event::AudioEventId};
 use acacia_ecs::World;
 use acacia_scripting_core::FfiAudioNotice;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -202,7 +204,10 @@ fn released_events_discard_undelivered_managed_markers_and_mark_the_terminal_not
 
 #[test]
 fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_fields() {
-    use crate::AudioInputPermission::{Denied, Granted, Pending, Undetermined};
+    use acacia_audio_core::{
+        AudioInputPermission::Denied, AudioInputPermission::Granted, AudioInputPermission::Pending,
+        AudioInputPermission::Undetermined,
+    };
     let mut world = World::new();
     let h = Harness::new(1);
     world.insert_resource(h.events);
@@ -210,7 +215,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
         let events = world.resource_mut::<AudioEvents>();
         events.push_managed_notice(AudioNotice::DeviceListChanged(Default::default()));
         events.push_managed_notice(AudioNotice::InputDeviceLost {
-            session: crate::AudioInputSessionId(42),
+            session: acacia_audio_device::AudioInputSessionId(42),
         });
         for state in [Undetermined, Pending, Granted, Denied] {
             events.push_managed_notice(AudioNotice::InputPermission(state));
@@ -268,7 +273,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
 
 #[test]
 fn managed_only_notices_share_the_queue_cap_and_the_drop_count() {
-    use acacia_audio_device::event::notices::MAX_PENDING_NOTICES;
+    use acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
     let h = Harness::new(1);
     let mut events = h.events;
     for _ in 0..=MAX_PENDING_NOTICES {
@@ -285,8 +290,10 @@ fn managed_only_notices_share_the_queue_cap_and_the_drop_count() {
 
 #[test]
 fn the_plugin_forwards_stream_only_notices_to_managed_scripts_once() {
-    use crate::{AudioConfig, AudioInputPermission, AudioPlugin};
+    use crate::AudioPlugin;
     use acacia_app::App;
+    use acacia_audio_core::AudioInputPermission;
+    use acacia_audio_mixer::config::AudioConfig;
     use acacia_loader::AssetLoaderPlugin;
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);

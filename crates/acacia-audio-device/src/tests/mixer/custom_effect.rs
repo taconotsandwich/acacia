@@ -3,6 +3,10 @@
 //! built-in effect.
 
 use crate::custom_effect_workload::{Harness, MASTER, Scale, config};
+
+use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_dsp::{dsp::DspEffect, dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParam};
+use acacia_audio_mixer::{event::snapshot::SnapshotData, voice::fade::Fade};
 use std::sync::Arc;
 
 use crate::*;

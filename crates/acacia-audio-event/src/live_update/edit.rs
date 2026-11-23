@@ -1,11 +1,14 @@
 use acacia_audio_device::state::source_graph::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    AudioEventId, AudioEvents, AudioMixer, AudioState, BeatClock, DspEffectConfig, DspValue,
-    EffectHandle, EffectTarget, Fade, GraphValue, Quantization, SendTap,
-};
+use crate::AudioEvents;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspValue};
+use acacia_audio_mixer::{
+    EffectHandle, EffectTarget, clock::Quantization, config::SendTap, event::AudioEventId,
+    source_graph::GraphValue, voice::fade::Fade,
+};
 
 mod delivery;
 mod mix;
@@ -22,8 +25,8 @@ pub enum AudioLiveEdit {
     GraphDefinition {
         voice: VoiceId,
         graph_id: u64,
-        definition: Box<crate::SourceGraphDefinition>,
-        options: crate::SourceGraphOptions,
+        definition: Box<acacia_audio_device::source_graph::SourceGraphDefinition>,
+        options: acacia_audio_mixer::source_graph::SourceGraphOptions,
         at: u64,
         fade: Fade,
     },
@@ -195,8 +198,8 @@ pub struct AudioLiveContext<'a> {
     pub mixer: &'a mut AudioMixer,
     pub events: Option<&'a mut AudioEvents>,
     pub beat: Option<&'a mut BeatClock>,
-    pub input: Option<&'a crate::AudioInput>,
-    pub processors: Option<&'a crate::processor::AudioProcessors>,
+    pub input: Option<&'a acacia_audio_device::AudioInput>,
+    pub processors: Option<&'a acacia_audio_device::processor::AudioProcessors>,
     /// Who keeps this game's command captures, if anyone does.
     pub capture: Option<&'a mut (dyn AudioLiveCaptureHost + 'a)>,
 }

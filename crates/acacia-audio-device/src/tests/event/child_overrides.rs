@@ -4,11 +4,16 @@
 use std::cell::RefCell;
 
 use super::*;
-use crate::Fade;
-use crate::event::{
-    DialogueEntry, DialogueEvent, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync,
-    MusicTransitionRule, ParameterDefinition, ParameterFlags, ParameterKind, PlaylistItem,
-    SelectionMode, StealingMode, Stinger, StingerTable, SwitchCase, SwitchContainer, Timeline,
+use crate::{
+    event::DialogueEntry, event::DialogueEvent, event::MusicPlaylist, event::MusicRuleMatch,
+    event::MusicSwitchContainer, event::MusicSync, event::MusicTransitionRule, event::PlaylistItem,
+    event::SelectionMode, event::StealingMode, event::Stinger, event::StingerTable,
+    event::SwitchCase, event::SwitchContainer, event::Timeline,
+};
+use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::{
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::parameter::ParameterKind,
 };
 
 fn definition(

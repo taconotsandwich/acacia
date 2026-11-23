@@ -1,6 +1,9 @@
 use super::*;
 use crate::{AudioCommandCaptureLog, AudioMixer, RecordedAudioCommand};
 use acacia_audio_core::BusId;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_scripting_core::{
     FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus,
 };

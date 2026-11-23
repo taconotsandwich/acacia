@@ -2,10 +2,12 @@ use jni::Env;
 use jni::objects::{JObject, JValue};
 
 use super::java::{Resource, call};
-use crate::input::{
-    AudioInputProcessingCapabilities, AudioInputProcessingMode as Mode,
-    AudioInputProcessingOptions as Options, AudioInputProcessingState as State,
-    AudioInputProcessingStatus as Status,
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingCapabilities,
+    input::processing::AudioInputProcessingMode as Mode,
+    input::processing::AudioInputProcessingOptions as Options,
+    input::processing::AudioInputProcessingState as State,
+    input::processing::AudioInputProcessingStatus as Status,
 };
 
 #[derive(Clone, Copy)]

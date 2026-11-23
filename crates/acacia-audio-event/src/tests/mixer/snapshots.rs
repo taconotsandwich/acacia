@@ -1,4 +1,13 @@
-use crate::*;
+use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{
+    clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,
+    config::AudioConfig, event::snapshot::SnapshotData, state::options::PlayOptions,
+    voice::fade::Fade, voice::fade::FadeShape,
+};
 use std::sync::Arc;
 
 #[path = "snapshots/priority.rs"]
@@ -181,7 +190,7 @@ fn effect_value(h: &Harness) -> f32 {
 
 #[test]
 fn snapshots_drive_and_restore_the_last_multiband_parameter() {
-    use crate::dsp::MultibandDynamics;
+    use acacia_audio_dsp::dsp::MultibandDynamics;
     let mut h = Harness::new(32);
     let config = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
     let handle = h.mixer.add_effect(BusId(0), &config).unwrap();

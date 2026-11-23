@@ -1,10 +1,14 @@
+use acacia_audio_core::AudioError;
+
+use acacia_audio_device::{AudioInputMonitorOptions, AudioInputSession};
+use acacia_audio_mixer::input::types::AudioInputDiagnostics;
 use crossbeam_channel::Receiver;
 
 use super::*;
-use crate::config::AudioConfig;
-use crate::state::AudioState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_device::AudioState;
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::source::VoiceState;
@@ -24,13 +28,13 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.audio
         .configure_concurrency(
             "live",
-            crate::ConcurrencySettings {
-                rule: crate::ConcurrencyRule::StopOldest,
+            acacia_audio_mixer::event::concurrency::ConcurrencySettings {
+                rule: acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopOldest,
                 ..Default::default()
             },
         )
         .unwrap();
-    let concurrency = crate::ConcurrencyOptions {
+    let concurrency = acacia_audio_mixer::event::concurrency::ConcurrencyOptions {
         groups: vec!["live".into()],
         protected: true,
         ..Default::default()
@@ -43,8 +47,8 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.apply_commands();
     assert!(
         rig.audio
-            .play_pcm_stream(crate::AudioPcmStreamOptions {
-                concurrency: crate::ConcurrencyOptions {
+            .play_pcm_stream(acacia_audio_mixer::pcm::push::AudioPcmStreamOptions {
+                concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions {
                     protected: false,
                     ..concurrency.clone()
                 },
@@ -61,7 +65,7 @@ fn protected_monitoring_shares_pcm_limits_but_allows_explicit_replacement() {
     rig.apply_commands();
     let stream = rig
         .audio
-        .play_pcm_stream(crate::AudioPcmStreamOptions {
+        .play_pcm_stream(acacia_audio_mixer::pcm::push::AudioPcmStreamOptions {
             concurrency,
             ..Default::default()
         })
@@ -395,5 +399,3 @@ fn monitor_budget_rejection_preserves_the_previous_monitor_and_retires_after_rec
     drop(rig);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
-
-use crate::*;

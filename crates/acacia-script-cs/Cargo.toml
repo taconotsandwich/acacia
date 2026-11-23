@@ -180,6 +180,7 @@ acacia-dylib = { path = "../acacia-dylib", default-features = false, features = 
 libloading = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 sha2.workspace = true
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

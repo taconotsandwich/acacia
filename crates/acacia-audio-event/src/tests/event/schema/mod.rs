@@ -1,3 +1,19 @@
+use acacia_audio_device::{
+    AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode,
+    Timeline, TransitionDestination, event::child_options::ChildOptions,
+    event::dialogue::DIALOGUE_WILDCARD, event::dialogue::DialogueEntry,
+    event::dialogue::DialogueEvent, event::layer_crossfade::LayerCrossfade,
+    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
+    event::music_switch::MusicTransitionRule, event::playlist::MusicPlaylist,
+    event::playlist::PlaylistItem, event::stinger::MusicSync, event::stinger::Stinger,
+    event::stinger::StingerTable, event::switch::SwitchCase, event::switch::SwitchContainer,
+};
+use acacia_audio_dsp::CurveShape;
+
+use acacia_audio_mixer::{
+    event::TransitionLatePolicy, event::parameter::ParameterDefinition,
+    event::parameter::ParameterFlags, event::parameter::ParameterKind,
+};
 use std::collections::BTreeMap;
 use std::fmt::Debug;
 
@@ -6,8 +22,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::*;
-use crate::Fade;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::voice::fade::Fade;
 
 mod automation;
 mod compatibility;
@@ -256,7 +272,7 @@ fn transition(destination: TransitionDestination) -> EventTransition {
         source_region: None,
         conditions: Vec::new(),
         automatic: false,
-        quantization: crate::Quantization::Immediate,
+        quantization: acacia_audio_mixer::clock::Quantization::Immediate,
         fade: Fade::linear(0.1),
         late_policy: TransitionLatePolicy::default(),
     }

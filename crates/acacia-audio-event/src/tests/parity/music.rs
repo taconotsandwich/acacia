@@ -3,10 +3,18 @@
 //! a game Trigger plays.
 
 use super::*;
-use crate::event::{
-    MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule, Stinger, StingerTable,
-    TimelineTempo, TriggerStatus,
+use crate::event::TriggerStatus;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::schema::SwitchCase;
+use acacia_audio_device::{
+    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
+    event::music_switch::MusicTransitionRule, event::stinger::MusicSync, event::stinger::Stinger,
+    event::stinger::StingerTable, event::tempo::TimelineTempo,
 };
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 /// A bar of the 90 bpm exploration segment.
 const EXPLORE_BAR: u64 = 4 * 32_000;

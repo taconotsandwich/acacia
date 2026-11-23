@@ -1,12 +1,13 @@
 use super::{PreparedPreset, invalid};
+use crate::AudioBanks;
 use crate::mixer::control::EffectLoadState;
 use crate::mixer::control::impulse_response::PendingImpulse;
-use crate::{AudioBanks, AudioPreset};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
+use acacia_audio_mixer::voice::preset::AudioPreset;
 use acacia_loader::Handle;
 test_access! {
 
@@ -27,7 +28,7 @@ impl PendingAssets {
                 return Err(invalid("at most eight effects are supported"));
             }
             let names = preset.effects.iter().try_fold(0usize, |bytes, effect| {
-                if let Some(crate::DspEffectConfig::ConvolutionReverb { ir, .. }) =
+                if let Some(acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb { ir, .. }) =
                     effect.effect.builtin()
                 {
                     if ir.is_empty() {
@@ -43,7 +44,7 @@ impl PendingAssets {
             let storage = memory.reserve(AudioMemoryCategory::Dsp, names as u64)?;
             let mut impulses = std::array::from_fn(|_| None);
             for (slot, effect) in preset.effects.iter().enumerate() {
-                if let Some(config @ crate::DspEffectConfig::ConvolutionReverb { .. }) =
+                if let Some(config @ acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb { .. }) =
                     effect.effect.builtin()
                 {
                     impulses[slot] = Some(PendingImpulse::new(config, banks)?);
@@ -61,7 +62,7 @@ impl PendingAssets {
         pub(crate) fn prepare(
             &mut self,
             prepared: &mut PreparedPreset,
-            limits: crate::RenderLimits,
+            limits: acacia_audio_mixer::mixer::RenderLimits,
             rate: u32,
             layout: &acacia_audio_core::SpeakerLayout,
             memory: &AudioMemory,

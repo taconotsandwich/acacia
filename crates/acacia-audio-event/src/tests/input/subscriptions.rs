@@ -1,3 +1,8 @@
+#[cfg(feature = "ffi")]
+use acacia_audio_device::AudioInput;
+use acacia_audio_device::AudioInputSession;
+use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
+
 use super::*;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 use acacia_audio_mixer::pcm::AudioPcmOptions;
@@ -9,7 +14,9 @@ fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overfl
     let mut session =
         AudioInputSession::with_capture(reader, format(24_000, 2, 48_000, 1)).unwrap();
     let recording = session
-        .start_recording(crate::AudioRecordingOptions { max_frames: 8 })
+        .start_recording(acacia_audio_mixer::pcm::recording::AudioRecordingOptions {
+            max_frames: 8,
+        })
         .unwrap();
     let operations = measure_memory_operations(|| {
         writer.write(&[0.1, 0.2, 0.3, 0.4]);
@@ -169,7 +176,7 @@ fn managed_input_subscriptions_read_independently_through_the_common_abi() {
     let session_id = input.retain_managed(session);
     let mut world = acacia_ecs::World::new();
     world.insert_resource(input);
-    world.insert_resource(crate::pcm::ManagedSubscriptions::default());
+    world.insert_resource(acacia_audio_device::pcm::ManagedSubscriptions::default());
     let mut out = [0.0; 4];
     let mut info = FfiAudioPcmRead {
         source_frame: 0,

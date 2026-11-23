@@ -6,12 +6,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
-use acacia_audio::event::CurveShape;
 use acacia_audio::{
     AudioConfig, AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer,
     AudioPlugin, AudioState, Automation, AutomationTarget, ParameterDefinition, ParameterFlags,
     ParameterKind,
 };
+use acacia_audio_dsp::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::console::NoGame;

@@ -1,6 +1,6 @@
 use super::AudioState;
-use crate::AudioCommand;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::pcm::AudioPcmFormat;
 use acacia_audio_mixer::pcm::AudioPcmOptions;
@@ -40,7 +40,7 @@ impl AudioState {
         voice: VoiceId,
         create: impl FnOnce(
             AudioPcmFormat,
-            std::sync::Arc<crate::DspClock>,
+            std::sync::Arc<acacia_audio_mixer::clock::DspClock>,
         ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let tracked = self

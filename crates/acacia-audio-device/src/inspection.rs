@@ -1,14 +1,14 @@
-use crate::BusCpuCost;
-use crate::BusMeterSnapshot;
-use crate::DspEffectKind;
-use crate::DspParam;
-use crate::DspValue;
-use crate::EffectHandle;
-use crate::ListenerSelection;
-use crate::VoiceSend;
-use crate::VoiceStatus;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_dsp::cost::CpuCost;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_dsp::dsp::DspParam;
+use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_dsp::spatial::listeners::ListenerSelection;
+use acacia_audio_mixer::EffectHandle;
+use acacia_audio_mixer::mixer::BusCpuCost;
+use acacia_audio_mixer::mixer::meter::BusMeterSnapshot;
+use acacia_audio_mixer::voice::monitor::VoiceStatus;
+use acacia_audio_mixer::voice::routing::VoiceSend;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,7 +39,7 @@ pub struct AudioVoiceInspection {
     pub sends: Vec<VoiceSend>,
     /// In processing order; the slot remains the handle's identity.
     pub effects: Vec<AudioEffectInspection>,
-    pub graph_inputs: Option<Vec<crate::GraphInterfacePin>>,
+    pub graph_inputs: Option<Vec<acacia_audio_mixer::source_graph::GraphInterfacePin>>,
     /// Identifies the graph accepting controls, including an accepted replacement.
     pub graph_id: Option<u64>,
 }

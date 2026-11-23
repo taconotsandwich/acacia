@@ -14,7 +14,7 @@ pub(super) struct Stream {
 }
 
 impl Stream {
-    pub(super) fn buffering(&self) -> crate::AudioStreamBuffering {
+    pub(super) fn buffering(&self) -> acacia_audio_mixer::buffering::AudioStreamBuffering {
         #[cfg(not(target_os = "ios"))]
         return acacia_audio_mixer::buffering::stream_buffering(
             &self.stream,
@@ -56,7 +56,7 @@ pub(super) fn open(
     config: &mut cpal::StreamConfig,
     sample_format: cpal::SampleFormat,
     capture: Arc<port::CapturePort>,
-    processing: super::super::AudioInputProcessingOptions,
+    processing: acacia_audio_mixer::input::processing::AudioInputProcessingOptions,
 ) -> Result<Stream, AudioError> {
     match build(device, *config, sample_format, capture.clone(), processing) {
         Err(error)
@@ -76,7 +76,7 @@ fn build(
     config: cpal::StreamConfig,
     sample_format: cpal::SampleFormat,
     capture: Arc<port::CapturePort>,
-    processing: super::super::AudioInputProcessingOptions,
+    processing: acacia_audio_mixer::input::processing::AudioInputProcessingOptions,
 ) -> Result<Stream, OpenError> {
     #[cfg(not(target_os = "ios"))]
     let _ = processing;

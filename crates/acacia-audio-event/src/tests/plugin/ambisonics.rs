@@ -1,6 +1,13 @@
 use super::*;
-use crate::{AmbisonicOptions, AmbisonicSpace, Placement, PlayOptions};
 use acacia_audio_core::{AmbisonicFormat, AudioClip};
+use acacia_audio_device::AudioSourceDomain;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::state::AudioSourceVelocityCache;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::{
+    channels::soundfield::AmbisonicOptions, channels::soundfield::AmbisonicSpace,
+    state::options::Placement, state::options::PlayOptions,
+};
 use glam::{Quat, Vec3};
 
 fn scene() -> (App, Entity, AudioClip) {
@@ -45,7 +52,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     app.world
         .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
     app.world
-        .add_component(entity, crate::AudioSource2D::default());
+        .add_component(entity, acacia_audio_device::AudioSource2D::default());
     app.world.add_component(
         entity,
         acacia_ecs::GlobalTransform2D {

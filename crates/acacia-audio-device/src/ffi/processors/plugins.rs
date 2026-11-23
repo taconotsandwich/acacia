@@ -1,5 +1,5 @@
 use super::*;
-use crate::processor::AudioPluginId;
+use acacia_audio_mixer::processor::plugin::AudioPluginId;
 use acacia_audio_mixer::processor::plugin::AudioProcessorRegistryInternal;
 
 /// # Safety

@@ -7,7 +7,7 @@ pub struct RuntimeControlInner {
     pub autoplay_resumed: Arc<AtomicBool>,
     pub output_selection_supported: Arc<AtomicBool>,
     pub(super) generation: Arc<AtomicU64>,
-    render: Arc<std::sync::Mutex<Option<crate::mixer::control::RenderResources>>>,
+    render: Arc<std::sync::Mutex<Option<acacia_audio_mixer::mixer::control::RenderResources>>>,
     output: Arc<std::sync::Mutex<std::sync::Weak<crate::output::OutputAccess>>>,
     #[cfg(not(target_arch = "wasm32"))]
     streams: Arc<std::sync::Mutex<Option<Arc<acacia_audio_mixer::stream::worker::StreamDriver>>>>,
@@ -44,8 +44,8 @@ impl AudioRuntimeControl {
         capacity: usize,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
-        clock: Arc<crate::DspClock>,
-        limits: crate::RenderLimits,
+        clock: Arc<acacia_audio_mixer::clock::DspClock>,
+        limits: acacia_audio_mixer::mixer::RenderLimits,
     ) -> Result<Arc<acacia_audio_mixer::stream::worker::StreamDriver>, acacia_audio_core::AudioError>
     {
         let mut streams = self
@@ -67,7 +67,7 @@ impl AudioRuntimeControl {
         Ok(driver)
     }
 
-    pub fn render_resources(&self) -> Option<crate::mixer::control::RenderResources> {
+    pub fn render_resources(&self) -> Option<acacia_audio_mixer::mixer::control::RenderResources> {
         self.render.lock().expect("audio render resources").clone()
     }
 
@@ -92,7 +92,7 @@ impl AudioRuntimeControl {
     }
     test_access! {
 
-        pub(crate) fn set_render_resources(&self, resources: crate::mixer::control::RenderResources) {
+        pub(crate) fn set_render_resources(&self, resources: acacia_audio_mixer::mixer::control::RenderResources) {
             *self.render.lock().expect("audio render resources") = Some(resources);
         }
     }

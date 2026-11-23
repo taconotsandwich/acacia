@@ -1,12 +1,18 @@
 use super::*;
-use crate::AudioObjectConfig;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_device::state::output::objects::AudioStateInternal as _;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::schema::output::AudioObjectConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 fn positioned(priority: u8) -> PlayOptions {
     PlayOptions {
         looping: true,
         priority,
-        placement: Some(crate::Placement::At3D(glam::Vec3::new(1.0, 0.0, 1.0))),
+        placement: Some(acacia_audio_mixer::state::options::Placement::At3D(
+            glam::Vec3::new(1.0, 0.0, 1.0),
+        )),
         ..Default::default()
     }
 }
@@ -33,7 +39,7 @@ fn folding_and_promotion_replay_at_any_block_size() {
             &AudioObjectConfig {
                 bus: "Master".into(),
                 max_objects: 2,
-                fallback: crate::Spatializer::Panning,
+                fallback: acacia_audio_dsp::spatial::hrtf::Spatializer::Panning,
             },
         )
         .unwrap();
@@ -92,7 +98,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
             &AudioObjectConfig {
                 bus: "Master".into(),
                 max_objects: 1,
-                fallback: crate::Spatializer::Panning,
+                fallback: acacia_audio_dsp::spatial::hrtf::Spatializer::Panning,
             },
         )
         .unwrap();
@@ -111,7 +117,7 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
     capture.stop();
     let log = capture.snapshot();
     assert_eq!(log.status.unavailable, 0);
-    let swaps: Vec<crate::Spatializer> = log
+    let swaps: Vec<acacia_audio_dsp::spatial::hrtf::Spatializer> = log
         .commands
         .iter()
         .filter_map(|record| match &record.command {
@@ -124,7 +130,10 @@ fn a_named_spatializer_returns_after_a_fold_in_replay() {
         .collect();
     assert_eq!(
         swaps,
-        [crate::Spatializer::Panning, crate::Spatializer::Hrtf]
+        [
+            acacia_audio_dsp::spatial::hrtf::Spatializer::Panning,
+            acacia_audio_dsp::spatial::hrtf::Spatializer::Hrtf
+        ]
     );
     assert_eq!(replay(log, &[41, 7]), run.samples);
 }

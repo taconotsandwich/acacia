@@ -1,5 +1,6 @@
-use crate::{AudioState, PlayOptions, SourceGraph};
+use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
+use acacia_audio_mixer::{source_graph::SourceGraph, state::options::PlayOptions};
 use std::sync::Arc;
 
 #[cfg(feature = "test-support")]

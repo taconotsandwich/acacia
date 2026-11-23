@@ -1,3 +1,24 @@
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::clip::AudioCodec;
+use acacia_audio_core::clip::Waveform;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedSource;
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::source_graph::GraphPin;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_mixer::source_graph::SourceGraph;
+use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::granular::GranularOptions;
+use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+
 use super::*;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
@@ -188,7 +209,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
             .instantiate_clips(
                 &acacia_audio_core::AudioMemory::default(),
                 &mut |_, clip, looping, autoplay| {
-                    crate::mixer::state::GraphClip::with_source(
+                    acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
                         clip,
                         48000,
                         looping,
@@ -276,7 +297,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
         .instantiate_clips(
             &acacia_audio_core::AudioMemory::default(),
             &mut |_, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::with_source(
+                acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
                     clip,
                     48000,
                     looping,

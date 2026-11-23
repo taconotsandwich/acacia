@@ -1,7 +1,7 @@
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi;
 
-use crate::ffi::value;
+use acacia_audio_core::ffi::value;
 use acacia_audio_device::ffi::voice::with_audio_state_mut;
 
 /// # Safety

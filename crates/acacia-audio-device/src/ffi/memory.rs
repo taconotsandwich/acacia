@@ -6,8 +6,9 @@ use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::handle_ids::alloc_handle;
 use acacia_scripting_core::{FfiAudioMemoryUsage, FfiAudioSampleMemory, StatusCode};
 
-use super::{status_from_audio_error, value};
+use super::status_from_audio_error;
 use crate::AudioState;
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 
 static HANDLES: OnceLock<Mutex<BTreeMap<u64, AudioMemory>>> = OnceLock::new();

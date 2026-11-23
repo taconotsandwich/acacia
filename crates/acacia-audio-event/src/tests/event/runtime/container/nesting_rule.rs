@@ -2,7 +2,11 @@
 //! what the rule passes plays, and what it refuses the runtime refuses.
 
 use super::*;
-use crate::event::MAX_EVENT_NESTING;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::event::reference::MAX_EVENT_NESTING;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
 
 fn nested(name: &str, event: &str) -> AudioEventDefinition {
     let mut event = definition(Instrument::Nested {

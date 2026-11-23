@@ -14,13 +14,14 @@ use crate::event::music::{
 };
 use crate::event::nested::ChildRequest;
 use crate::event::reference::refuse_cycle;
-use crate::event::{
-    AudioEventDefinition, AudioEventId, AudioEvents, EventInstance, EventState, MusicPlaylist,
-    MusicSync,
-};
-use crate::{Fade, Quantization};
+use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::ConcurrencyPlayback;
+use acacia_audio_device::{
+    AudioEventDefinition, event::playlist::MusicPlaylist, event::stinger::MusicSync,
+};
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::{clock::Quantization, voice::fade::Fade};
 
 /// How far ahead of its boundary a segment starts. Short enough that a pause
 /// rarely meets a stop already sent, long enough for a stream to get ready.

@@ -1,5 +1,15 @@
 use super::*;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::EventCommand;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::StealingMode;
 use acacia_audio_device::state::AudioStateInternal as _;
+use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 
 fn controller(h: &Harness) -> AudioEvents {
     AudioEvents::new(&h.audio, 16, 123).unwrap()

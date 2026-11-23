@@ -1,6 +1,8 @@
 use super::*;
 use crate::mixer::control::AudioMixerInternal as _;
 use crate::state::AudioStateInternal as _;
+use acacia_audio_dsp::spatial::listeners::ListenerSet;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 
 #[test]
 fn requested_buffer_size_uses_and_clamps_reported_range() {
@@ -201,16 +203,16 @@ fn buffered_play_command(
     voice_id: acacia_audio_core::VoiceId,
     samples: std::sync::Arc<[f32]>,
     start_at: Option<u64>,
-) -> crate::AudioCommand {
-    crate::AudioCommand::PlayVoice {
+) -> acacia_audio_mixer::command::AudioCommand {
+    acacia_audio_mixer::command::AudioCommand::PlayVoice {
         voice_id,
-        source: crate::VoiceSource::Buffer,
+        source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
         clip_data: samples,
         clip_sample_rate: 48_000,
         clip_channels: 1,
-        start: crate::VoiceStart {
+        start: acacia_audio_mixer::command::VoiceStart {
             start_at: start_at.map(Into::into),
-            ..crate::VoiceStart::default()
+            ..acacia_audio_mixer::command::VoiceStart::default()
         },
     }
 }
@@ -262,8 +264,8 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
         .listeners
         .set(
             0,
-            Some(crate::AudioListener {
-                state: crate::ListenerState {
+            Some(acacia_audio_dsp::spatial::listeners::AudioListener {
+                state: acacia_audio_dsp::spatial::ListenerState {
                     position: glam::Vec3::ONE,
                     ..Default::default()
                 },
@@ -293,7 +295,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     assert!(mixer.scheduled_voices.is_empty());
     assert_eq!(mixer.master_volume, 1.0);
     assert_eq!(mixer.speed_of_sound, config.speed_of_sound);
-    assert_eq!(mixer.listeners, crate::ListenerSet::default());
+    assert_eq!(mixer.listeners, ListenerSet::default());
     assert!(!mixer.clock.is_paused());
     assert_eq!(mixer.graph.buses[0].volume, 1.0);
     assert!(!mixer.graph.buses[0].muted);
@@ -331,9 +333,9 @@ fn stale_commands_are_reclaimed_while_new_generation_commands_apply() {
     command_tx
         .try_send(RuntimeAudioCommand {
             generation: old_generation,
-            command: crate::AudioCommand::StopVoice {
+            command: acacia_audio_mixer::command::AudioCommand::StopVoice {
                 voice_id: acacia_audio_core::VoiceId(2),
-                fade: crate::Fade::NONE,
+                fade: acacia_audio_mixer::voice::fade::Fade::NONE,
             },
         })
         .unwrap();
@@ -371,17 +373,17 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     let (old_sender, mut receiver) = runtime_channel(1);
     let samples: std::sync::Arc<[f32]> = std::sync::Arc::from([0.25]);
     let weak = std::sync::Arc::downgrade(&samples);
-    let monitor = crate::VoiceMonitor::default();
+    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
     old_sender
         .try_send(RuntimeAudioCommand {
             generation: active,
-            command: crate::AudioCommand::PlayVoice {
+            command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::VoiceId(1),
-                source: crate::VoiceSource::Buffer,
+                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
                 clip_data: samples,
                 clip_sample_rate: 48_000,
                 clip_channels: 1,
-                start: crate::VoiceStart {
+                start: acacia_audio_mixer::command::VoiceStart {
                     monitor: Some(monitor.clone()),
                     ..Default::default()
                 },
@@ -394,7 +396,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     new_sender
         .try_send(RuntimeAudioCommand {
             generation,
-            command: crate::AudioCommand::SetMasterVolume { volume: 0.5 },
+            command: acacia_audio_mixer::command::AudioCommand::SetMasterVolume { volume: 0.5 },
         })
         .unwrap();
     let graph = crate::AudioMixer::reset_graph(
@@ -422,7 +424,10 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     assert!(weak.upgrade().is_some());
     mixer.drain_reclaims();
     assert!(weak.upgrade().is_none());
-    assert_eq!(monitor.read().state, crate::PlaybackState::Stopped);
+    assert_eq!(
+        monitor.read().state,
+        acacia_audio_mixer::voice::monitor::PlaybackState::Stopped
+    );
 }
 
 #[test]
@@ -449,7 +454,7 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
     let generation = control.begin_generation();
     let state = crate::AudioState::from_runtime(
         sender,
-        std::sync::Arc::new(crate::DspClock::new(config.sample_rate)),
+        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(config.sample_rate)),
         AudioDiagnostics::default(),
         reclaim_rx,
         control.clone(),

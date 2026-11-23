@@ -671,6 +671,7 @@ web-sys = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }

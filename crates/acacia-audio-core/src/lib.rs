@@ -72,13 +72,6 @@ mod wav_metadata;
 #[cfg(feature = "wav")]
 pub use wav_metadata::WavMetadataInternal;
 
-#[cfg(feature = "test-support")]
-pub mod testing {
-    pub fn resample_bank_storage_bytes() -> u64 {
-        crate::resample::PreparedBank::storage_bytes()
-    }
-}
-
 pub use error::GraphErrorInternal;
 
 pub mod validation;

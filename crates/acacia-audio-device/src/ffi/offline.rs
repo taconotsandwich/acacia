@@ -16,8 +16,9 @@ use acacia_scripting_core::{
     FfiAudioClipAnalysisOptions, FfiAudioClipAnalysisProgress, StatusCode,
 };
 
-use super::{status_from_audio_error, value};
-use crate::{AudioClipAnalysis, AudioClipAnalysisProgress};
+use super::status_from_audio_error;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{analysis::AudioClipAnalysis, analysis::AudioClipAnalysisProgress};
 
 type Job = Arc<Mutex<AudioClipAnalysis>>;
 static JOBS: Mutex<HandleTable<Job>> = Mutex::new(HandleTable::new());

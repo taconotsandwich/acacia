@@ -1,7 +1,7 @@
 use crate::AudioState;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::Placement;
 use crate::ffi::types::FfiAudioPreset;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio_mixer::state::options::Placement;
 #[cfg(feature = "dimension-2d")]
 use acacia_scripting_core::FfiVec2;
 #[cfg(feature = "dimension-3d")]
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_audio_play(
         Err(error) => return status_from_audio_error(error),
     };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { super::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
@@ -135,7 +135,7 @@ fn play_spatial_audio_at(
     spatializer: &[u8],
     preset: Option<super::preset::PresetInput<'_>>,
     markers: &[f32],
-    concurrency: crate::ConcurrencyOptions,
+    concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
     mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn acacia_audio_play_at(
         Err(error) => return status_from_audio_error(error),
     };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { super::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
@@ -324,7 +324,7 @@ pub unsafe extern "C" fn acacia_audio_play_at_2d(
         Err(error) => return status_from_audio_error(error),
     };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { super::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };

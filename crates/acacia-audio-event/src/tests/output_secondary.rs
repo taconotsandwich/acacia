@@ -1,11 +1,17 @@
 use acacia_app::App;
+use acacia_audio_core::AudioError;
+
 use acacia_audio_device::state::output::secondary::CAPACITY_FRAMES;
 use acacia_audio_device::state::output::secondary::SinkKind;
-
-use crate::{
-    AudioBackend, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, PlayOptions,
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_mixer::{
+    AudioOutputMode, pcm::AudioPcmOptions, pcm::AudioPcmStatus,
+    schema::output::SecondaryOutputConfig,
 };
+
+use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
+use acacia_audio_mixer::{backend::AudioBackend, state::options::PlayOptions};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FRAMES: usize = 256;
@@ -149,7 +155,7 @@ fn volume_scales_only_the_secondary_and_ramps_the_same_at_any_block_size() {
     assert_eq!(radio, other_radio);
     assert_eq!(radio.len(), main.len());
     let half = radio.len() / 2;
-    let quiet = crate::config::db_to_linear(-6.0);
+    let quiet = acacia_audio_mixer::config::db_to_linear(-6.0);
     for (index, sample) in radio[..half].iter().enumerate() {
         assert!(
             (sample - main[index] * quiet).abs() < 1e-5,
@@ -157,7 +163,7 @@ fn volume_scales_only_the_secondary_and_ramps_the_same_at_any_block_size() {
         );
     }
     let ramp = (48_000 / 200) * 2;
-    let quieter = crate::config::db_to_linear(-20.0);
+    let quieter = acacia_audio_mixer::config::db_to_linear(-20.0);
     for (index, sample) in radio[half + ramp..].iter().enumerate() {
         let expected = main[half + ramp + index] * quieter;
         assert!((sample - expected).abs() < 1e-5, "sample {index}");
@@ -471,7 +477,6 @@ fn inspection_and_live_edits_reach_a_secondary_output() {
     );
 }
 
-use crate::*;
 use acacia_audio_device::state::output::secondary::renderer::SecondaryRenderer;
 use acacia_audio_device::state::output::secondary::renderer::SecondaryShared;
 use std::sync::Arc;

@@ -1,5 +1,3 @@
-pub use acacia_audio_device::processor::AudioProcessors;
-
 #[cfg(test)]
 #[path = "../tests/processor/shared.rs"]
 pub(crate) mod tests;

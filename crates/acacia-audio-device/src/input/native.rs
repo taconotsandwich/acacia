@@ -7,18 +7,19 @@ use cpal::traits::DeviceTrait;
 #[cfg(not(target_os = "ios"))]
 use cpal::traits::StreamTrait;
 
-use crate::clock::DspClock;
 use crate::device_config::select_stream_config;
 pub(crate) use crate::output::{
     ThreadOwner, requested_stream_buffer_size, should_retry_with_default,
 };
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::clock::DspClock;
 
-#[cfg(any(not(target_os = "ios"), any(test, feature = "test-support")))]
-use super::AudioTimestampSource;
-use super::{AudioInputOptions, DeviceFormat, Opened};
+use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};
+#[cfg(any(not(target_os = "ios"), any(test, feature = "test-support")))]
+use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_mixer::input::types::AudioInputOptions;
 
 #[cfg(feature = "test-support")]
 pub mod convert;

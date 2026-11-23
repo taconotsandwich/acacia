@@ -1,5 +1,7 @@
 use super::*;
-use crate::{MidiQueueOptions, MidiSamplerOptions, MidiSamplerStatus};
+use acacia_audio_mixer::{
+    MidiQueueOptions, midi::sampler::MidiSamplerOptions, midi::sampler::MidiSamplerStatus,
+};
 
 /// The sampler configuration a script passed, refused when a flag is out of
 /// range or a limit fails validation.

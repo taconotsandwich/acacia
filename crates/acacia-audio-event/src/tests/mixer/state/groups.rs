@@ -3,6 +3,8 @@ use acacia_audio_mixer::command::VoiceGroup;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
+#[cfg(test)]
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::ActiveVoice;
 use acacia_audio_mixer::voice::group::GroupStart;
@@ -16,7 +18,7 @@ fn group(
     AudioCommand,
     StreamingVoiceProducer,
     Arc<GroupStart>,
-    [crate::VoiceMonitor; 2],
+    [acacia_audio_mixer::voice::monitor::VoiceMonitor; 2],
 ) {
     let (producer, stream) = streaming_voice_with_latency(48_000, 1, 100).unwrap();
     let gate = Arc::new(
@@ -27,7 +29,7 @@ fn group(
         .unwrap(),
     );
     let monitors = std::array::from_fn(|_| {
-        crate::VoiceMonitor::new(
+        acacia_audio_mixer::voice::monitor::VoiceMonitor::new(
             &[0.0],
             48_000,
             0.0,
@@ -98,7 +100,10 @@ fn mixed_group_waits_for_stream_priming_without_advancing_buffered_layers_or_mar
     assert!(render(&mut engine, 300).iter().all(|value| *value == 0.0));
     assert_eq!(gate.sample(), None);
     for monitor in &monitors {
-        assert_eq!(monitor.read().state, crate::PlaybackState::Scheduled);
+        assert_eq!(
+            monitor.read().state,
+            acacia_audio_mixer::voice::monitor::PlaybackState::Scheduled
+        );
         assert_eq!(monitor.position_seconds(), 0.0);
         assert!(monitor.poll_marker().is_none());
     }
@@ -137,11 +142,8 @@ fn a_waiting_group_keeps_commands_responsive_and_cancels_on_fade_stop() {
     assert!(render(&mut engine, 1).iter().all(|value| *value == 0.0));
     assert!(gate.cancelled());
     assert!(engine.active_voices.is_empty());
-    assert!(
-        monitors
-            .iter()
-            .all(|monitor| monitor.read().state == crate::PlaybackState::Stopped)
-    );
+    assert!(monitors.iter().all(|monitor| monitor.read().state
+        == acacia_audio_mixer::voice::monitor::PlaybackState::Stopped));
     engine.drain_reclaims();
 }
 
@@ -236,7 +238,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
                 voices,
                 old: Box::new([VoiceId(3)]),
                 progress: Arc::new(
-                    crate::event::transition_status::TransitionProgress::new(
+                    acacia_audio_mixer::event::transition_status::TransitionProgress::new(
                         Arc::clone(&group.start),
                         0,
                         &acacia_audio_core::AudioMemory::default(),
@@ -248,7 +250,7 @@ fn a_decoder_priming_after_boundary_selection_does_not_skip_the_outgoing_fade() 
                 fade_at: None,
                 fade_ready: false,
                 fade: Fade::linear(0.002),
-                late_policy: crate::TransitionLatePolicy::WaitForReady,
+                late_policy: acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                 overlap: false,
                 bridge: None,
                 rate: 48_000,

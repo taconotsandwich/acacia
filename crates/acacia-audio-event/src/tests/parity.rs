@@ -243,6 +243,17 @@
 //!   `a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again`.
 
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::automation::Automation;
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer::event::bus_bindings::AudioBusBindings;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "parity/banks.rs"]
 mod banks;

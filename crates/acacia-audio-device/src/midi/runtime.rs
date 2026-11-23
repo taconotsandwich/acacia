@@ -1,8 +1,9 @@
+use crate::AudioState;
 use crate::state::AudioStateInternal as _;
 use crate::state::command_sink::AudioStateInternal as _;
-use crate::{AudioState, DspClock, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_mixer::{clock::DspClock, clock::ScheduledTime};
 use std::sync::Arc;
 test_access! {
 

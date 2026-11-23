@@ -2,14 +2,15 @@
 //! it, so an edit reaches that effect or is refused: when the game has replaced
 //! it, the handle never quietly becomes the new one.
 
-use acacia_audio::mixer::control::EffectLoadState;
 use acacia_audio::{
     AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection,
     DspEffectConfig, EffectHandle, EffectTarget, VoiceId,
 };
+use acacia_audio_device::mixer::control::EffectLoadState;
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use super::console::MixSource;
-use super::plans::MASTER_BUS;
+
 use super::rack::{effect_kind, parameter_value};
 
 /// Whose chain a live rack shows.

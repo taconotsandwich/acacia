@@ -53,7 +53,7 @@ pub use output::{OutputChoice, OutputEntry, OutputHost, SystemOutputHost, Trial}
 pub use output_panel::set_output_host;
 pub use panel::MIXER_DATA_TYPE;
 pub use plans::{
-    MASTER_BUS, load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_vca_volume,
+    load_mixer, plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_vca_volume,
     plan_set_volume,
 };
 pub use rack::{

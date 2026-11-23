@@ -7,11 +7,12 @@ use acacia_scripting_core::{
     FfiAudioDeviceInfo, FfiAudioDeviceListChange, FfiAudioNotice, StatusCode,
 };
 
+use crate::AudioEvents;
 use crate::ffi::device_changes::acacia_audio_device_change_get;
 use crate::ffi::device_changes::acacia_audio_device_change_get_device;
 use crate::ffi::device_changes::acacia_audio_device_change_get_device_text;
 use crate::ffi::notices::acacia_audio_poll_notices;
-use crate::{AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioEvents, AudioNotice};
+use acacia_audio_device::{AudioDeviceInfo, AudioDeviceKind, AudioDeviceListChange, AudioNotice};
 
 fn empty_notice() -> FfiAudioNotice {
     FfiAudioNotice {
@@ -49,7 +50,7 @@ fn empty_info() -> FfiAudioDeviceInfo {
 #[test]
 fn a_notice_batch_keeps_distinct_device_observations_until_the_next_poll() {
     let device = AudioDeviceInfo {
-        backend: crate::AudioBackend::CoreAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         id: "core:duplex".into(),
         name: "Mikrofon ü".into(),
         kind: AudioDeviceKind::Input,
@@ -65,7 +66,10 @@ fn a_notice_batch_keeps_distinct_device_observations_until_the_next_poll() {
     };
     let mut world = World::new();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let audio = crate::AudioState::new(sender, &crate::AudioConfig::default());
+    let audio = acacia_audio_device::AudioState::new(
+        sender,
+        &acacia_audio_mixer::config::AudioConfig::default(),
+    );
     let mut events = AudioEvents::new(&audio, 512, 0x6163_6163_6961).unwrap();
     events.push_managed_notice(AudioNotice::DeviceListChanged(change));
     events.push_managed_notice(AudioNotice::DeviceListChanged(AudioDeviceListChange {

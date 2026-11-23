@@ -1,9 +1,10 @@
+use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
 use std::path::PathBuf;
 
 use acacia_audio::{MidiInstrument, MidiSampleLoop};
 
-use super::document::{MidiSamplerDocument, new_instrument, sampler_template};
 use super::rig::MidiLoad;
+use super::{document::new_instrument, document::sampler_template};
 use crate::document::parse_document;
 
 pub(super) const RATE: u32 = 48_000;

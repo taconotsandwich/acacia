@@ -3,8 +3,12 @@ use acacia_scripting_core::{
     FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus, StatusCode,
 };
 
-use super::{input, status_from_audio_error, value};
-use crate::{AudioInput, AudioInputProcessingMode, AudioInputProcessingOptions};
+use super::{input, status_from_audio_error};
+use crate::AudioInput;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
+};
 
 pub(super) fn options(
     echo: u8,

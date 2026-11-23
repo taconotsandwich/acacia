@@ -16,7 +16,7 @@ test_access! {
 
 pub(super) struct PresetApplication {
     prepared: PreparedPreset,
-    retired_sends: DspBuffer<crate::AutomationCurve>,
+    retired_sends: DspBuffer<acacia_audio_mixer::clock::AutomationCurve>,
 }
 }
 
@@ -29,7 +29,7 @@ impl AudioMixer {
     pub fn apply_preset(
         &mut self,
         bus: BusId,
-        preset: &crate::AudioPreset,
+        preset: &acacia_audio_mixer::voice::preset::AudioPreset,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let prepared = PreparedPreset::new(
@@ -49,7 +49,11 @@ impl AudioMixer {
             &self.memory,
             |modulator| {
                 modulator.validate_bus()?;
-                if let crate::ModulationTarget::SendLevel { bus: target, .. } = modulator.target {
+                if let acacia_audio_mixer::voice::modulation::ModulationTarget::SendLevel {
+                    bus: target,
+                    ..
+                } = modulator.target
+                {
                     self.bus_index(target)?;
                     if target == bus {
                         return Err(invalid(
@@ -117,10 +121,10 @@ impl AudioMixer {
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         let prepared = &mut application.prepared;
-        let mut sends = [crate::VoiceSend {
+        let mut sends = [acacia_audio_mixer::voice::routing::VoiceSend {
             bus: BusId(0),
             level: 0.0,
-            tap: crate::SendTap::PreFader,
+            tap: acacia_audio_mixer::config::SendTap::PreFader,
         }; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS];
         let mut count = 0;
         for send in prepared.sends.iter().flatten() {

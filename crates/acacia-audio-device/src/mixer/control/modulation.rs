@@ -1,10 +1,13 @@
 use super::*;
-use crate::{Modulator, ModulatorAction, ModulatorHandle, ModulatorOwner};
 use acacia_audio_mixer::voice::modulation::ModulatorInternal;
 use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_mixer::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
+};
+use acacia_audio_mixer::{
+    voice::modulation::Modulator, voice::modulation::ModulatorAction,
+    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
 
 impl AudioMixer {
@@ -49,10 +52,14 @@ impl AudioMixer {
             modulator.validate_custom_target(|slot| {
                 self.buses[index].effects[slot]
                     .as_ref()
-                    .filter(|effect| effect.kind == crate::DspEffectKind::Custom)
+                    .filter(|effect| effect.kind == acacia_audio_dsp::dsp::DspEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
-            if let crate::ModulationTarget::SendLevel { bus: target, .. } = modulator.target {
+            if let acacia_audio_mixer::voice::modulation::ModulationTarget::SendLevel {
+                bus: target,
+                ..
+            } = modulator.target
+            {
                 self.bus_index(target)?;
                 if target == bus {
                     return Err(invalid(

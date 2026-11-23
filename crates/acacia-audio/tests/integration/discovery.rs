@@ -1,7 +1,7 @@
 use super::support::{kept, written};
-use acacia_audio::config::VcaConfig;
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioConfig, AudioMixer, AudioState, BusConfig, Fade};
+use acacia_audio_mixer::config::VcaConfig;
 use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;

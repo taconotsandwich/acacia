@@ -1,6 +1,8 @@
 use super::*;
-use crate::AudioOutputMode;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::AudioOutputMode;
+use acacia_audio_mixer::config::AudioConfig;
 
 fn config() -> AudioConfig {
     AudioConfig {
@@ -138,9 +140,11 @@ fn restarting_the_process_generation_keeps_its_memory_owner_and_limits() {
 
 #[test]
 fn refused_process_graph_reset_preserves_generation_output_and_live_commands() {
-    use crate::state::RuntimeAudioCommand;
-    use crate::{AudioCommand, VoiceSource, VoiceStart};
     use acacia_audio_core::VoiceId;
+    use acacia_audio_mixer::state::RuntimeAudioCommand;
+    use acacia_audio_mixer::{
+        command::AudioCommand, command::VoiceStart, voice::source::VoiceSource,
+    };
     let config = config();
     let memory = AudioMemory::default();
     let mut process = None;
@@ -267,7 +271,7 @@ fn promoting_another_owner_retires_the_previous_process_and_preserves_its_bank_b
 #[test]
 fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
     let first = AudioConfig {
-        ambisonic_order: crate::AmbisonicOrder(1),
+        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(1),
         ..config()
     };
     let mut process = None;
@@ -288,7 +292,7 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
     let mut app = App::new();
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_resource(AudioConfig {
-        ambisonic_order: crate::AmbisonicOrder(3),
+        ambisonic_order: acacia_audio_mixer::schema::output::AmbisonicOrder(3),
         ..config()
     });
     app.add_resource(state);
@@ -299,7 +303,7 @@ fn a_session_on_a_process_runtime_caps_soundfields_by_its_own_settings() {
         .resource::<AudioState>()
         .runtime_config()
         .ambisonic_order;
-    assert_eq!(held, crate::AmbisonicOrder(3));
+    assert_eq!(held, acacia_audio_mixer::schema::output::AmbisonicOrder(3));
     drop(app);
     close(&mut process);
 }

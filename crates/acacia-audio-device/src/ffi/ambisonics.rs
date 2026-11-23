@@ -3,9 +3,13 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiAudioSpeakerLayout, StatusCode};
 
-use super::{channels, status_from_audio_error, value::invalid};
-use crate::{AmbisonicOptions, AmbisonicSpace, AudioState};
+use super::status_from_audio_error;
+use crate::AudioState;
 use acacia_audio_core::{AmbisonicFormat, AudioError, ChannelMixMatrix, VoiceId};
+use acacia_audio_core::{ffi::channels, ffi::value::invalid};
+use acacia_audio_mixer::{
+    channels::soundfield::AmbisonicOptions, channels::soundfield::AmbisonicSpace,
+};
 
 /// Copies the matrix gains into the caller's buffer, or writes nothing.
 ///

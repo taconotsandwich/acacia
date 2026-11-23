@@ -1,6 +1,17 @@
 //! Events and containers, built the way a Wwise project builds them.
 
 use super::*;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::EventCommand;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::SelectionMode;
+use acacia_audio_device::TimelineAction;
+use acacia_audio_device::schema::SwitchCase;
+use acacia_audio_device::schema::SwitchContainer;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 const CROSSFADE_FRAMES: usize = 4_800;
 

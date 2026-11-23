@@ -1,7 +1,9 @@
 use super::Instrument;
 use super::parameter_value::invalid;
-use crate::{TimeStretchOptions, TimeStretchQuality};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::{
+    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+};
 
 pub fn validate(instrument: &Instrument, options: TimeStretchOptions) -> Result<(), AudioError> {
     options.validate()?;

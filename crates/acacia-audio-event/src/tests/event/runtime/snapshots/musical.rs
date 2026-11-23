@@ -1,4 +1,10 @@
 use super::*;
+use acacia_audio_core::BusId;
+use acacia_audio_device::Instrument;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 fn quantized(h: &mut Harness) -> AudioEventId {
     let id = h

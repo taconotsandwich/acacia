@@ -3,9 +3,13 @@ use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 
-use super::{status_from_audio_error, value, voice::with_audio_state_mut};
-use crate::{AudioState, TimeStretchOptions, TimeStretchQuality};
+use super::{status_from_audio_error, voice::with_audio_state_mut};
+use crate::AudioState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{
+    voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
+};
 
 #[cfg(test)]
 #[path = "../tests/ffi_time_stretch.rs"]

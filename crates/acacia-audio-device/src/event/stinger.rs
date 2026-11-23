@@ -95,7 +95,7 @@ impl StingerTable {
                 if !(stinger.dont_repeat_seconds.is_finite() && stinger.dont_repeat_seconds >= 0.0) {
                     return invalid("dont_repeat_seconds: must be finite and non-negative");
                 }
-                super::nested_field(&format!("entries[{index}]"), stinger.sync.validate())?;
+                acacia_audio_core::validation::nested_field(&format!("entries[{index}]"), stinger.sync.validate())?;
             }
             Ok(())
         }

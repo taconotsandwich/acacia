@@ -1,5 +1,17 @@
 use super::*;
 use crate::*;
+#[cfg(feature = "convolution")]
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+
+use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::{
+    clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,
+    config::AudioConfig, config::SendTap, mixer::RenderLimits, state::options::PlayOptions,
+    voice::fade::FadeShape, voice::modulation::LfoWaveform, voice::modulation::Modulator,
+    voice::modulation::ModulatorSource, voice::preset::AudioPreset, voice::routing::VoiceSend,
+};
+
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 struct Harness {

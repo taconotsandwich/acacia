@@ -1,8 +1,8 @@
 //! The Game Sync manager's project view: what is listed, searched and resolved, what
 //! is wrong across documents, and which renames and scopes it refuses.
 
-use acacia_audio::event::DIALOGUE_WILDCARD;
 use acacia_audio::{EventCommand, ParameterFlags};
+use acacia_audio_device::event::dialogue::DIALOGUE_WILDCARD;
 
 use super::catalog::{
     SyncKind, check_rename, check_scope, index, project_problems, resolve, set_scope,

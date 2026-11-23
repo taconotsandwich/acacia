@@ -1,5 +1,5 @@
-use crate::AudioEventId;
 use acacia_audio_core::BusId;
+use acacia_audio_mixer::event::AudioEventId;
 use acacia_scripting_core::StatusCode;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

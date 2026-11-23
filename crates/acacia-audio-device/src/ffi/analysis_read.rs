@@ -11,10 +11,11 @@ use acacia_scripting_core::{
 };
 use acacia_scripting_core::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, StatusCode};
 
-use super::{analysis::ffi_loudness, value};
-use crate::LoudnessHistogram;
+use super::analysis::ffi_loudness;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::analysis::LoudnessHistogram;
 #[cfg(feature = "analysis")]
-use crate::{ConstantQSnapshot, SpectrumSnapshot};
+use acacia_audio_mixer::{analysis::ConstantQSnapshot, analysis::SpectrumSnapshot};
 
 thread_local! {
     static LOUDNESS: RefCell<LoudnessHistogram> = RefCell::new(LoudnessHistogram::default());
@@ -34,7 +35,9 @@ pub(super) fn disabled() -> i32 {
     -1
 }
 
-pub(super) fn envelope(snapshot: crate::EnvelopeSnapshot) -> FfiAudioEnvelopeSnapshot {
+pub(super) fn envelope(
+    snapshot: acacia_audio_mixer::analysis::EnvelopeSnapshot,
+) -> FfiAudioEnvelopeSnapshot {
     FfiAudioEnvelopeSnapshot {
         level: snapshot.level,
         sample_rate: snapshot.sample_rate,
@@ -44,7 +47,9 @@ pub(super) fn envelope(snapshot: crate::EnvelopeSnapshot) -> FfiAudioEnvelopeSna
 }
 
 #[cfg(feature = "analysis")]
-pub(super) fn onset(snapshot: crate::OnsetSnapshot) -> FfiAudioOnsetSnapshot {
+pub(super) fn onset(
+    snapshot: acacia_audio_mixer::analysis::OnsetSnapshot,
+) -> FfiAudioOnsetSnapshot {
     FfiAudioOnsetSnapshot {
         flux: snapshot.flux,
         threshold: snapshot.threshold,
@@ -59,7 +64,7 @@ pub(super) fn onset(snapshot: crate::OnsetSnapshot) -> FfiAudioOnsetSnapshot {
 }
 
 #[cfg(feature = "analysis")]
-pub(super) fn onset_event(event: crate::OnsetEvent) -> FfiAudioOnsetEvent {
+pub(super) fn onset_event(event: acacia_audio_mixer::analysis::OnsetEvent) -> FfiAudioOnsetEvent {
     FfiAudioOnsetEvent {
         dsp_sample: event.dsp_sample,
         strength: event.strength,

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::Fade;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::voice::fade::Fade;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -39,7 +39,7 @@ impl Default for SequenceSettings {
 impl SequenceSettings {
     test_access! {
         pub(super) fn validate(&self) -> Result<(), AudioError> {
-            super::nested_field("item_crossfade", self.item_crossfade.validate())
+            acacia_audio_core::validation::nested_field("item_crossfade", self.item_crossfade.validate())
         }
     }
 }

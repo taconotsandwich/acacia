@@ -12,9 +12,9 @@ use std::time::Duration;
 use objc2::rc::autoreleasepool;
 use objc2::runtime::Bool;
 
-use super::AudioInputPermission;
 use super::watch::Watched;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioInputPermission;
 
 /// The longest the answer to a prompt, or a change in the system settings, takes
 /// to show.

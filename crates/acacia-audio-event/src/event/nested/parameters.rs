@@ -1,6 +1,9 @@
 use super::*;
-use crate::event::{ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_device::event::parameter_value::normalize;
+use acacia_audio_mixer::{
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::parameter::ParameterKind,
+};
 
 impl AudioEvents {
     /// Whether this nested instrument passes matching local parameters to its child.

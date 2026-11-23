@@ -1,4 +1,16 @@
 use super::*;
+use acacia_audio_core::BusId;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::automation::Automation;
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
+use acacia_audio_mixer::voice::modulation::LfoWaveform;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
 
 #[path = "modulation/retrigger.rs"]
 mod retrigger;
@@ -9,7 +21,10 @@ fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release
     h.clip("tone", 48_000);
     let id = h.events.create(Arc::new(event(vec![gain(0.5)]))).unwrap();
     let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
-    assert_eq!(first.owner(), crate::ModulatorOwner::Event(id));
+    assert_eq!(
+        first.owner(),
+        acacia_audio_mixer::voice::modulation::ModulatorOwner::Event(id)
+    );
     assert!(h.audio.modulator(first).is_err());
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -74,22 +89,26 @@ fn identical_event_modulator_replacement_restarts_phase_after_queue_retry() {
 }
 
 fn gain(value: f32) -> Modulator {
-    Modulator::volume(crate::ModulatorSource::Random {
-        min: value,
-        max: value,
-        rate_hz: 0.0,
-        seed: 123,
-    })
+    Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+            min: value,
+            max: value,
+            rate_hz: 0.0,
+            seed: 123,
+        },
+    )
 }
 
 fn envelope(attack: f32, release: f32) -> Modulator {
-    Modulator::volume(crate::ModulatorSource::Ahdsr {
-        attack,
-        hold: 0.0,
-        decay: 0.0,
-        sustain: 1.0,
-        release,
-    })
+    Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr {
+            attack,
+            hold: 0.0,
+            decay: 0.0,
+            sustain: 1.0,
+            release,
+        },
+    )
 }
 
 fn event(modulators: Vec<Modulator>) -> AudioEventDefinition {
@@ -114,7 +133,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         gain(0.5),
         Modulator::send(
             acacia_audio_core::BusId(42),
-            crate::SendTap::PreFader,
+            acacia_audio_mixer::config::SendTap::PreFader,
             gain(0.25).source,
         ),
         Modulator::playback_rate(envelope(0.01, 0.2).source),
@@ -129,10 +148,10 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
             invert: true,
         }),
     ]);
-    definition.sends = vec![crate::VoiceSend {
+    definition.sends = vec![acacia_audio_mixer::voice::routing::VoiceSend {
         bus: acacia_audio_core::BusId(42),
         level: 0.5,
-        tap: crate::SendTap::PreFader,
+        tap: acacia_audio_mixer::config::SendTap::PreFader,
     }];
     let decoded: AudioEventDefinition =
         toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
@@ -283,13 +302,15 @@ fn queue_pressure_retries_each_voice_and_each_slot_without_restarting_accepted_s
 fn modulation_phase_freezes_on_pause_and_is_not_reset_by_event_ticks() {
     let mut h = Harness::new(8);
     h.clip("tone", 48_000);
-    let lfo = Modulator::volume(crate::ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
-        frequency_hz: 1000.0,
-        phase: 0.0,
-        min: 0.0,
-        max: 1.0,
-    });
+    let lfo = Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Lfo {
+            waveform: LfoWaveform::Saw,
+            frequency_hz: 1000.0,
+            phase: 0.0,
+            min: 0.0,
+            max: 1.0,
+        },
+    );
     let id = h.events.create(Arc::new(event(vec![lfo]))).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();

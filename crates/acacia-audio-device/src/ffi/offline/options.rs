@@ -1,7 +1,9 @@
 use acacia_scripting_core::{FfiAudioClipAnalysisOptions, StatusCode};
 
-use super::super::value;
-use crate::{AudioClipAnalysisOptions, EnvelopeMode, EnvelopeOptions};
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{
+    analysis::AudioClipAnalysisOptions, analysis::EnvelopeMode, analysis::EnvelopeOptions,
+};
 
 pub(super) fn decode(
     raw: &FfiAudioClipAnalysisOptions,
@@ -38,7 +40,7 @@ pub(super) fn decode(
         spectrum: if raw.flags & 4 == 0 {
             None
         } else {
-            Some(crate::SpectrumOptions {
+            Some(acacia_audio_mixer::analysis::SpectrumOptions {
                 window_size: raw.spectrum_window_size as usize,
                 hop_size: raw.spectrum_hop_size as usize,
                 window: window(raw.spectrum_window)?,
@@ -54,7 +56,7 @@ pub(super) fn decode(
         constant_q: if raw.flags & 8 == 0 {
             None
         } else {
-            Some(crate::ConstantQOptions {
+            Some(acacia_audio_mixer::analysis::ConstantQOptions {
                 min_hz: raw.constant_q_min_hz,
                 bands: raw.constant_q_bands as usize,
                 bands_per_octave: raw.constant_q_bands_per_octave as usize,
@@ -66,7 +68,7 @@ pub(super) fn decode(
         onset: if raw.flags & 16 == 0 {
             None
         } else {
-            Some(crate::OnsetOptions {
+            Some(acacia_audio_mixer::analysis::OnsetOptions {
                 window_size: raw.onset_window_size as usize,
                 hop_size: raw.onset_hop_size as usize,
                 sensitivity: raw.onset_sensitivity,
@@ -80,7 +82,7 @@ pub(super) fn decode(
 }
 
 #[cfg(feature = "analysis")]
-fn window(value: u32) -> Result<crate::SpectrumWindow, StatusCode> {
+fn window(value: u32) -> Result<acacia_audio_mixer::analysis::SpectrumWindow, StatusCode> {
     let byte = u8::try_from(value).map_err(|_| value::invalid("invalid spectrum window"))?;
     super::super::analysis::window(byte)
 }

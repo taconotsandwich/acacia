@@ -1,5 +1,13 @@
 use super::*;
 use ModulationCombination::{Add, Multiply, Replace};
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_mixer::clock::AutomationPoint;
+use acacia_audio_mixer::clock::ClockAutomationTarget;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::voice::fade::FadeShape;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
 
 fn point(value: f32) -> [AutomationPoint; 1] {
     [AutomationPoint {
@@ -153,7 +161,7 @@ fn composed_delay_bounds_keep_the_entire_tail() {
             Modulator::effect_parameter(
                 0,
                 DspEffectKind::Delay,
-                dsp::Delay::TIME_MS,
+                acacia_audio_dsp::dsp::Delay::TIME_MS,
                 amount,
                 source,
             )

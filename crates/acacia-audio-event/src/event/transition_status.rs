@@ -1,9 +1,8 @@
-use super::{AudioEventId, AudioEvents};
+use super::AudioEvents;
 use acacia_audio_core::AudioError;
-pub(crate) use acacia_audio_mixer::event::transition_status::{
-    TransitionObservation, TransitionProgress,
-};
-pub use acacia_audio_mixer::event::transition_status::{TransitionPhase, TransitionStatus};
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::transition_status::TransitionStatus;
+
 impl AudioEvents {
     /// Latest accepted transition or live seek, retained until restart or a new
     /// request. Renderer progress may lead the audible output clock. Nested
@@ -22,7 +21,7 @@ impl AudioEvents {
         let mut status = instance
             .last_transition
             .as_ref()
-            .map(TransitionObservation::read);
+            .map(acacia_audio_mixer::event::transition_status::TransitionObservation::read);
         if let (Some(status), Some(request)) = (&mut status, &instance.transition) {
             status.cancellation_requested = request.cancel_requested;
             if request.start.is_none() {

@@ -1,11 +1,15 @@
 use super::*;
-use crate::dsp::chain::EffectChain;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::dsp::chain::EffectChain;
+#[cfg(test)]
+use acacia_audio_mixer::dsp::chain::PreparedEffect;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::dsp::chain::preparation::EffectImpulse;
 use acacia_audio_mixer::dsp::chain::preparation::EffectPreparation;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::dsp::chain::preparation::RetainedPreparation;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn gain() -> DspEffectConfig {
@@ -69,8 +73,11 @@ fn effect_recipe_refuses_before_construction_and_releases_partial_chain() {
 
 #[test]
 fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
-    use crate::{AudioConfig, AudioMixer, AudioPreset, AudioState, PlayOptions};
     use acacia_audio_core::BusId;
+    use acacia_audio_device::{AudioMixer, AudioState};
+    use acacia_audio_mixer::{
+        config::AudioConfig, state::options::PlayOptions, voice::preset::AudioPreset,
+    };
     let config = AudioConfig {
         buffer_size: 8,
         physical_voices: 1,

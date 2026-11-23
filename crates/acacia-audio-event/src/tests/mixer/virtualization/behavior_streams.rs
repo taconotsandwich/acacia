@@ -1,3 +1,10 @@
+use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_mixer::{
+    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice,
+    voice::stream::streaming_voice_with_latency,
+};
+
 use super::*;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumer;
@@ -14,8 +21,11 @@ fn ring(samples: &[f32]) -> (StreamingVoiceProducer, StreamingVoiceConsumer) {
 fn play_stream(
     h: &mut Harness,
     settings: VirtualBehavior,
-) -> (StreamingVoiceProducer, crate::VoiceMonitor) {
-    let monitor = crate::VoiceMonitor::new(
+) -> (
+    StreamingVoiceProducer,
+    acacia_audio_mixer::voice::monitor::VoiceMonitor,
+) {
+    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::new(
         &[],
         48_000,
         0.0,

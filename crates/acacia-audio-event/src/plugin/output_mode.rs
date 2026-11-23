@@ -1,6 +1,7 @@
 use super::*;
-use crate::{AudioNotice, AudioOutputMode};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_mixer::AudioOutputMode;
 use acacia_ecs::{Command, World};
 
 /// Apply an output-mode request. `false` means the browser worker or callback

@@ -2,7 +2,8 @@ use acacia_scripting_core::abi::{self, ArgError, IdOut, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioCue, FfiAudioSampleLoop, FfiAudioSpeakerLayout, StatusCode};
 
-use super::{clip::resolve_audio_clip_handle, status_from_audio_error, value};
+use super::{clip::resolve_audio_clip_handle, status_from_audio_error};
+use acacia_audio_core::ffi::value;
 
 /// Read the clip's first-order soundfield format: 0 Ambix, 1 FuMa. `present`
 /// is zero for ordinary PCM. Failures leave both outputs unchanged.
@@ -101,7 +102,7 @@ pub extern "C" fn acacia_audio_clip_with_speaker_layout(
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }
-    let layout = match super::channels::layout("layout", layout) {
+    let layout = match acacia_audio_core::ffi::channels::layout("layout", layout) {
         Ok(layout) => layout,
         Err(status) => return status,
     };

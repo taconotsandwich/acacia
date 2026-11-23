@@ -400,3 +400,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
         self.0.preset_ready.store(ready, Ordering::Release);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/voice/processed_loop_markers.rs"]
+mod processed_loop_markers_tests;

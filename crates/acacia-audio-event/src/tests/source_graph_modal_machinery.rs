@@ -1,8 +1,18 @@
 //! The graph's machinery around a modal bank: allocation, its memory budget,
 //! replacement, snapshots, and what validation refuses.
 
+use acacia_audio_core::AudioError;
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_mixer::source_graph::GraphReplacementState;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::SourceGraph;
+use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::fade::Fade;
+
 use super::*;
-use crate::source_graph::MAX_MODAL_MODES;
+use acacia_audio_mixer::source_graph::MAX_MODAL_MODES;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
@@ -206,7 +216,7 @@ fn options_out_of_range_are_refused_and_the_pins_are_the_documented_ones() {
     let kind = SourceGraphNodeKind::Modal {
         options: ModalOptions::default(),
     };
-    let names = |pins: Vec<crate::source_graph::GraphNodePin>| {
+    let names = |pins: Vec<acacia_audio_mixer::source_graph::GraphNodePin>| {
         pins.into_iter()
             .map(|pin| (pin.name, pin.signal, pin.required))
             .collect::<Vec<_>>()

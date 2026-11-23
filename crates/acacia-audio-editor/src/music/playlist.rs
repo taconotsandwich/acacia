@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::event::{MusicPlaylist, PlaylistItem};
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
+use acacia_audio_device::{event::playlist::MusicPlaylist, event::playlist::PlaylistItem};
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CollectionField, CollectionRecord, UiAction};
 

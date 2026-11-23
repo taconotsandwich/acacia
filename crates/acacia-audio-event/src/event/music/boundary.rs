@@ -1,9 +1,11 @@
 use super::playhead::SegmentPlayhead;
-use crate::event::{EventInstance, MusicSync, TimelineTempo};
-use crate::{AudioState, BeatClock, Quantization, ScheduledTime};
+use crate::event::EventInstance;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::state::AudioStateInternal as _;
+use acacia_audio_device::{AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{event::stinger::MusicSync, event::tempo::TimelineTempo};
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::{clock::Quantization, clock::ScheduledTime};
 
 /// The next line of the event's own grid, as a plain sample that never touches
 /// the shared `TempoMap`. None while the event is paused: it has no arrival time

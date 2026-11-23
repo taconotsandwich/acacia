@@ -1,4 +1,24 @@
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_dsp::spatial::ListenerState;
+use acacia_audio_dsp::spatial::listeners::AudioListener;
+use acacia_audio_dsp::{
+    spatial::hrtf::Spatializer, spatial::listeners::ListenerBlend,
+    spatial::listeners::ListenerSelection,
+};
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::voice::source::VoiceState;
+
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::PlayOptions;
+
 use super::*;
+#[cfg(all(test, feature = "dimension-3d"))]
+use acacia_audio_mixer::mixer::state::render::reflections::ReflectionLimits;
 
 #[test]
 fn a_tap_outlasts_the_source_and_then_the_voice_ends() {

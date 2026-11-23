@@ -1,5 +1,4 @@
 use super::AudioState;
-use crate::processor::{AudioProcessor, AudioProcessorId, NativeSpatializerFactory};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{
     AudioError,
@@ -8,8 +7,12 @@ use acacia_audio_core::{
         vector::{DspVec, Insertion},
     },
 };
+use acacia_audio_dsp::processor::NativeSpatializerFactory;
 use acacia_audio_dsp::spatial::hrtf::{self, HrtfSpatializer, Spatializer};
 use acacia_audio_dsp::spatial::renderers::PreparedSpatializersInternal;
+use acacia_audio_mixer::{
+    processor::registry::AudioProcessor, processor::registry::AudioProcessorId,
+};
 
 type RustFactory = Box<dyn Fn(u32) -> Result<Box<dyn HrtfSpatializer>, AudioError> + Send + Sync>;
 
@@ -82,11 +85,11 @@ impl Spatializers {
             selection: Option<&str>,
             sample_rate: u32,
             memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Option<Box<crate::PreparedSpatializers>>, AudioError> {
+        ) -> Result<Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>, AudioError> {
             let Some(name) = selection.or(self.default_name()) else {
                 return Ok(None);
             };
-            crate::PreparedSpatializers::new(|| self.prepare_one(name, sample_rate, memory), memory)
+            acacia_audio_dsp::spatial::renderers::PreparedSpatializers::new(|| self.prepare_one(name, sample_rate, memory), memory)
                 .map(|mut prepared| {
                     prepared.set_builtin(
                         match name {

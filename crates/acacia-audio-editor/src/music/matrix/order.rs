@@ -2,7 +2,10 @@
 //! asks `rule_for`, and only words what it answers.
 
 use acacia_audio::Fade;
-use acacia_audio::event::{MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule};
+use acacia_audio_device::{
+    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
+    event::music_switch::MusicTransitionRule, event::stinger::MusicSync,
+};
 
 use super::super::fields::fade_text;
 use super::rows::rule_row;

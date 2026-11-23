@@ -5,8 +5,8 @@ use symphonia::core::formats::{FormatReader, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream, ReadBytes};
 use symphonia_bundle_mp3::MpaReader;
 
-use super::decode_error;
 use super::probe::AudioProbe;
+use acacia_audio_core::error::decode_error;
 use acacia_audio_core::{AudioCodec, AudioError};
 
 // The demuxer otherwise estimates a no-Xing stream's frame count from its

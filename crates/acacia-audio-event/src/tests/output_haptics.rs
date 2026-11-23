@@ -1,16 +1,17 @@
+use acacia_audio_core::AudioError;
 use acacia_audio_device::state::output::haptics::LEASE_SECONDS;
+use acacia_audio_device::{AudioMixer, AudioState, HapticMotors};
 use std::sync::{Arc, Mutex};
 
 use acacia_app::App;
 use acacia_ecs::{Res, ResMut};
 use acacia_loader::AssetLoaderPlugin;
 
-use super::*;
-use crate::{
-    AudioConfig, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, EnvelopeOptions,
-    PlayOptions,
-};
+use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin};
 use acacia_audio_core::{AudioClip, BusId};
+use acacia_audio_mixer::{
+    analysis::EnvelopeOptions, config::AudioConfig, state::options::PlayOptions,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 enum Call {
@@ -195,7 +196,7 @@ fn the_bus_fader_moves_the_level_with_it() {
     {
         let mixer = app.world.resource_mut::<AudioMixer>();
         mixer
-            .set_bus_volume(music, 0.5, crate::Fade::default())
+            .set_bus_volume(music, 0.5, acacia_audio_mixer::voice::fade::Fade::default())
             .unwrap();
     }
     step(&mut app, 48_000);
@@ -218,7 +219,7 @@ fn silence_stops_the_device_once_and_a_new_sound_moves_it_again() {
 
     app.world
         .resource_mut::<AudioState>()
-        .stop(voice, crate::Fade::default())
+        .stop(voice, acacia_audio_mixer::voice::fade::Fade::default())
         .unwrap();
     step(&mut app, 4_096);
     step(&mut app, 4_096);
@@ -397,5 +398,3 @@ fn inspection_and_live_edits_reach_a_haptic_bus() {
     app.run_once();
     assert_eq!(provider.take(), [Call::Stop(8), Call::Stop(7)]);
 }
-
-use crate::*;

@@ -1,7 +1,7 @@
 use super::Instrument;
 use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
-pub use acacia_audio_mixer::event::automation::MASTER_BUS;
-pub use acacia_audio_mixer::event::automation::{Automation, AutomationTarget};
+use acacia_audio_mixer::{event::automation::AutomationTarget, event::automation::MASTER_BUS};
+
 pub(crate) trait AutomationTargetEventInternal {
     fn validate(
         &self,

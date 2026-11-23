@@ -1,4 +1,15 @@
 use super::*;
+use acacia_audio_core::clip::AudioClipData;
+use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_mixer::analysis::EnvelopeOptions;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 #[test]
 fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {

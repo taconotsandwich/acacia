@@ -1,9 +1,9 @@
 //! The output device behind the state: what is open, and requests to move
 //! it that the plugin applies between frames.
 
-use crate::AudioBackend;
 use crate::output::AudioOutputFormat;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::backend::AudioBackend;
 use acacia_audio_mixer::backend::AudioBackendInternal;
 
 use super::AudioState;
@@ -41,14 +41,17 @@ impl AudioState {
     }
 
     /// The active renderer's mode, or `None` when no renderer is installed.
-    pub fn output_mode(&self) -> Option<crate::AudioOutputMode> {
+    pub fn output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode> {
         let output = self.output_access().ok()?;
         Some(output.mode())
     }
 
     /// Request a mode change before the next frame. Browser worker handoff
     /// can take additional frames. The active mode changes only on completion.
-    pub fn set_output_mode(&mut self, mode: crate::AudioOutputMode) -> Result<(), AudioError> {
+    pub fn set_output_mode(
+        &mut self,
+        mode: acacia_audio_mixer::AudioOutputMode,
+    ) -> Result<(), AudioError> {
         self.output_access()?;
         self.pending_output_mode = Some(mode);
         self.pending_output_device = None;
@@ -201,11 +204,11 @@ pub(crate) struct OutputState {
 }
 
 pub trait AudioStateInternal: Sized {
-    fn finish_output_mode(&mut self, mode: crate::AudioOutputMode, succeeded: bool);
+    fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool);
 
     fn output_access(&self) -> Result<std::sync::Arc<crate::output::OutputAccess>, AudioError>;
 
-    fn requested_output_mode(&self) -> Option<crate::AudioOutputMode>;
+    fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode>;
 
     fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend);
 
@@ -217,7 +220,7 @@ pub trait AudioStateInternal: Sized {
 }
 
 impl AudioStateInternal for AudioState {
-    fn finish_output_mode(&mut self, mode: crate::AudioOutputMode, succeeded: bool) {
+    fn finish_output_mode(&mut self, mode: acacia_audio_mixer::AudioOutputMode, succeeded: bool) {
         if self.pending_output_mode == Some(mode) {
             self.pending_output_mode = None;
         }
@@ -234,14 +237,14 @@ impl AudioStateInternal for AudioState {
             .ok_or_else(|| AudioError::Device("audio renderer is unavailable or retired".into()))
     }
 
-    fn requested_output_mode(&self) -> Option<crate::AudioOutputMode> {
+    fn requested_output_mode(&self) -> Option<acacia_audio_mixer::AudioOutputMode> {
         self.pending_output_mode
     }
 
     fn set_output_device(&mut self, device: Option<String>, backend: AudioBackend) {
         self.runtime_config.output_device = device;
         self.runtime_config.output_backend = Some(backend);
-        self.runtime_config.output_mode = crate::AudioOutputMode::Realtime;
+        self.runtime_config.output_mode = acacia_audio_mixer::AudioOutputMode::Realtime;
     }
 
     fn set_output_error(&mut self, error: Option<String>) {

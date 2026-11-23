@@ -1,11 +1,15 @@
 //! One voice heard from several places, checked by what reaches the output.
 
 use acacia_audio_device::state::reflect::AudioStateBoundary2Internal as _;
+use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_dsp::spatial::ListenerState;
+use acacia_audio_dsp::spatial::listeners::AudioListener;
+use acacia_audio_mixer::config::AudioConfig;
 use std::collections::{HashMap, HashSet};
 
 use super::*;
-use crate::{MultiPositionEmitter, MultiPositionMode};
 use acacia_audio_dsp::spatial::rooms::emitters::VoiceEmitter;
+use acacia_audio_dsp::{schema::MultiPositionEmitter, schema::MultiPositionMode};
 
 const PLACES: [Vec3; 4] = [
     Vec3::new(1.3, 0.7, -0.4),

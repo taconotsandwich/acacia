@@ -1,4 +1,7 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_dsp::{dsp::DspParamKind, dsp::DspValue};
+use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
 
 use crate::test_effect::TypedEffect;
 

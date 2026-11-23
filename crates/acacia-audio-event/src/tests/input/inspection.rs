@@ -1,13 +1,16 @@
 use super::*;
+use acacia_audio_device::AudioInput;
+use acacia_audio_device::AudioInputSession;
 use acacia_audio_device::input::inspection::AudioInputInternal as _;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal as _;
+use acacia_audio_mixer::input::processing::AudioInputProcessingStatus;
 
 #[test]
 fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (tx, _rx) = crossbeam_channel::bounded(32);
-    let audio = crate::AudioState::new(tx, &config);
-    let mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let audio = acacia_audio_device::AudioState::new(tx, &config);
+    let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let clock = audio.clock_handle();
     let (mut writer, reader) = ring(16, 1, &clock);
     let mut session =
@@ -18,7 +21,7 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     writer.write(&[0.1, 0.2, 0.3]);
     clock.set_manual_output(true);
     let snapshot = input.inspect();
-    use crate::processor::AudioProcessors;
+    use acacia_audio_device::processor::AudioProcessors;
     use acacia_benchmark_support::audio_processor_fixture as test_fixture;
     use std::sync::atomic::Ordering;
     let counts = Arc::new(test_fixture::Counters::default());

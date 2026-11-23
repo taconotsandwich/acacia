@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use acacia_loader::{Handle, HandleState};
 
-use super::{AudioEventDefinition, AudioEvents, EventInstance, EventState};
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioEventDefinition;
 
 const MAX_PENDING_ACTIONS: usize = 4096;
 

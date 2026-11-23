@@ -1,5 +1,14 @@
 use super::voice_history::{context, playing, record};
 use super::*;
+use acacia_audio_core::channels::ChannelMixMatrix;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_dsp::spatial::PreparedAttenuation;
+use acacia_audio_dsp::{
+    SpatialParams, spatial::attenuation::AttenuationModel, spatial::occlusion::OcclusionParams,
+};
+use acacia_audio_mixer::clock::ScheduledTime;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::voice::routing::VoiceSend;
 use acacia_audio_mixer::{
     mixer::state::reverb_zones::ReverbSends,
     voice::{fade::state::FadeState, source::VoiceState},

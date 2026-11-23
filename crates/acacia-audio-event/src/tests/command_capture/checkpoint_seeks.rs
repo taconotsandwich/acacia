@@ -1,6 +1,16 @@
 use super::streams::{finish, pcm, start};
 use super::*;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::RecordedPendingSeek;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_mixer::{
+    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
+    voice::stream::streaming_voice_with_latency,
+};
 
 fn replacement(
     stream: StreamingVoiceConsumer,
@@ -46,7 +56,7 @@ fn command_capture_checkpoint_replays_pending_stream_seek_readiness_and_release(
                     && stretched
                 {
                     start.time_stretch = Some(
-                        crate::voice::time_stretch::PreparedTimeStretch::new(
+                        acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
                             TimeStretchOptions {
                                 tempo: 0.79,
                                 transpose_semitones: 2.1,

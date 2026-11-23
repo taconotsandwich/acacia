@@ -1,6 +1,10 @@
 use super::core::AudioSourceFfiDomain;
-use super::data::source_data;
-use crate::{Attenuation, AttenuationModel, AudioSourceComponent, AudioState, PreparedAttenuation};
+use acacia_audio_device::ffi::source_data::source_data;
+use acacia_audio_device::{AudioSourceComponent, AudioState};
+use acacia_audio_dsp::{
+    spatial::PreparedAttenuation, spatial::attenuation::Attenuation,
+    spatial::attenuation::AttenuationModel,
+};
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world, write_world};

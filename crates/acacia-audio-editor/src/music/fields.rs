@@ -2,8 +2,10 @@
 //! edit reaches the document. Tables are rows of text, one element per line, so
 //! an edit stays one field.
 
-use acacia_audio::event::{MusicSync, SequenceMode, SequenceSettings};
 use acacia_audio::{AudioEventDefinition, Instrument, Quantization, SelectionMode};
+use acacia_audio_device::{
+    event::sequence::SequenceMode, event::sequence::SequenceSettings, event::stinger::MusicSync,
+};
 
 use crate::document::Diagnostic;
 use crate::event::instrument_kind;

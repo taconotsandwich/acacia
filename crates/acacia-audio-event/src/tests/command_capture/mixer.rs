@@ -1,9 +1,26 @@
 use super::*;
-use crate::config::VcaConfig;
-use crate::mixer::RenderLimits;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::AudioCommandCapture;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::reverb_zone::ReverbZone;
+use acacia_audio_mixer::clock::AutomationCurve;
+use acacia_audio_mixer::clock::AutomationPoint;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::RecordedMixerCommand;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::config::VcaConfig;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
+use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 fn config() -> AudioConfig {
     AudioConfig {
@@ -176,7 +193,7 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
         (SpeakerLayout::mono(), 48000),
         (SpeakerLayout::stereo(), 44100),
     ] {
-        let compensation = crate::mixer::compensation::LatencyCompensation::new(
+        let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
             32,
             &speakers,
             64,

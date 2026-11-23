@@ -1,9 +1,10 @@
-use super::{invalid, sdk};
+use super::invalid;
 use crate::{
     DspParam, DspParamKind, DspValue,
     dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS},
 };
 use acacia_audio_core::AudioError;
+use acacia_audio_plugin_api as sdk;
 use std::borrow::Cow;
 
 /// The parameter entries, after the count and setter checks.

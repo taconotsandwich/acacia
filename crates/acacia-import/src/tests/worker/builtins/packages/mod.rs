@@ -46,7 +46,7 @@ fn omits_behavior_graph_compiler_when_behavior_is_disabled() {
 #[cfg(feature = "acacia-audio")]
 #[test]
 fn registers_audio_graph_compiler_only_when_graph_and_audio_are_enabled() {
-    let domain = acacia_audio::source_graph::authoring::audio_graph_domain();
+    let domain = acacia_audio_mixer::source_graph::authoring::audio_graph_domain();
     let compilers_with = |enabled: &'static [&'static str]| {
         built_in_graph_compilers(move |package| enabled.contains(&package))
     };

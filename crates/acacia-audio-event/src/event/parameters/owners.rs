@@ -1,12 +1,12 @@
-use crate::event::ParameterFlags;
 use crate::event::globals::GlobalParameter;
-use crate::event::instance::AudioEventId;
 use crate::event::runtime::AudioEvents;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, AudioMemoryCategory};
 use acacia_audio_device::event::parameter_value::{ParameterValue, invalid};
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
 use serde::{Deserialize, Serialize};
 
 /// Live owners allowed until `set_audio_owner_budget` says otherwise.

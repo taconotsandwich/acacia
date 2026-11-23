@@ -1,10 +1,10 @@
 //! Concurrency groups: what a plan writes, how a group reads, and what conflicts.
 
-use acacia_audio::config::ConcurrencyGroupConfig;
 use acacia_audio::{
     AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings,
     DuckingMode, Fade, FadeShape,
 };
+use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use crate::document::FieldEdit;
 use crate::mixer::concurrency::{

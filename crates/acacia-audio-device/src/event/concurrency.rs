@@ -1,4 +1,9 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_mixer::{
+    event::concurrency::ConcurrencyOptions, event::concurrency::ConcurrencyRule,
+    event::concurrency::ConcurrencySettings, event::concurrency::MAX_CONCURRENCY_GROUPS,
+    event::concurrency::invalid, event::concurrency::validate_group,
+};
 
 pub mod decisions;
 
@@ -7,10 +12,11 @@ pub mod storage;
 
 #[cfg(not(feature = "test-support"))]
 mod storage;
-use super::{AudioEventDefinition, AudioEventId};
-use crate::{Fade, VoiceMonitor};
+use super::AudioEventDefinition;
 use acacia_audio_core::memory::table::Table;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::{voice::fade::Fade, voice::monitor::VoiceMonitor};
 pub use decisions::{
     ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyReason,
     ConcurrencyScope,
@@ -19,15 +25,10 @@ pub use decisions::{DecisionCause, PlanError, Rejection, Victims};
 pub(crate) use storage::AdmissionUndo;
 use storage::GroupSettings;
 #[cfg(feature = "ffi")]
-pub const MAX_POLLED_DECISIONS: usize = 2 * super::notices::MAX_PENDING_NOTICES;
+pub const MAX_POLLED_DECISIONS: usize =
+    2 * acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-pub use acacia_audio_mixer::event::concurrency::{
-    ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings,
-};
-pub(crate) use acacia_audio_mixer::event::concurrency::{
-    MAX_CONCURRENCY_GROUPS, invalid, validate_group, validate_name,
-};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConcurrencyPlayback {
     Event(AudioEventId),
@@ -43,7 +44,7 @@ pub enum MemberSource {
 }
 
 pub struct Member {
-    pub ducking: super::ducking::DuckGains,
+    pub ducking: acacia_audio_mixer::event::ducking::DuckGains,
     pub source: MemberSource,
     pub owner: u64,
     pub order: u64,
@@ -51,7 +52,7 @@ pub struct Member {
     pub volume: f32,
     pub distance: f32,
     pub position: Option<glam::Vec3>,
-    pub listeners: crate::ListenerSelection,
+    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
     pub protected: bool,
     pub monitor: Option<VoiceMonitor>,
 }
@@ -77,7 +78,7 @@ pub struct SharedConcurrency(Arc<Mutex<Concurrency>>);
 
 impl SharedConcurrency {
     pub fn new(
-        clock: Arc<crate::DspClock>,
+        clock: Arc<acacia_audio_mixer::clock::DspClock>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         let storage = memory.reserve(
@@ -131,8 +132,8 @@ pub struct Concurrency {
         ConcurrencyDecision,
         Option<acacia_audio_core::memory::MemoryReservation>,
     )>,
-    pub clock: Arc<crate::DspClock>,
-    pub listeners: crate::ListenerSet,
+    pub clock: Arc<acacia_audio_mixer::clock::DspClock>,
+    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSet,
     pub(super) settings: Table<String, GroupSettings>,
     pub members: Table<ConcurrencyPlayback, Member>,
     pub forced_stops: Table<ConcurrencyPlayback, Fade>,
@@ -150,7 +151,7 @@ impl Concurrency {
     pub fn set_listener(
         &mut self,
         index: usize,
-        listener: Option<crate::AudioListener>,
+        listener: Option<acacia_audio_dsp::spatial::listeners::AudioListener>,
     ) -> Result<(), AudioError> {
         self.listeners.set(index, listener)?;
         self.refresh_distances();
@@ -319,14 +320,14 @@ impl Concurrency {
                 continue;
             }
             let Some((id, _)) = select(candidates(), incoming, settings.rule) else {
-                let reason = if settings.rule == ConcurrencyRule::PreventNew {
+                let reason = if settings.rule == acacia_audio_mixer::event::concurrency::ConcurrencyRule::PreventNew {
                     ConcurrencyReason::CountLimit
                 } else if candidates().all(|(_, member)| member.protected) {
                     ConcurrencyReason::ProtectedMembers
                 } else if matches!(
                     settings.rule,
-                    ConcurrencyRule::StopLowestPriority
-                        | ConcurrencyRule::StopLowestPriorityThenPreventNew
+                    acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopLowestPriority
+                        | acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopLowestPriorityThenPreventNew
                 ) {
                     ConcurrencyReason::Priority
                 } else {
@@ -378,15 +379,15 @@ fn select<'a>(
     };
     let candidates = candidates.filter(|(_, member)| !member.protected);
     let selected = match rule {
-        ConcurrencyRule::PreventNew => return None,
-        ConcurrencyRule::StopOldest => candidates.min_by(oldest),
-        ConcurrencyRule::StopQuietest => {
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::PreventNew => return None,
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopOldest => candidates.min_by(oldest),
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopQuietest => {
             candidates.min_by(|a, b| a.1.volume.total_cmp(&b.1.volume).then_with(|| oldest(a, b)))
         }
-        ConcurrencyRule::StopLowestPriority | ConcurrencyRule::StopLowestPriorityThenPreventNew => {
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopLowestPriority | acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopLowestPriorityThenPreventNew => {
             candidates.min_by(|a, b| a.1.priority.cmp(&b.1.priority).then_with(|| oldest(a, b)))
         }
-        ConcurrencyRule::StopFarthestThenOldest | ConcurrencyRule::StopFarthestThenPreventNew => {
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopFarthestThenOldest | acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopFarthestThenPreventNew => {
             candidates.min_by(|a, b| {
                 b.1.distance
                     .total_cmp(&a.1.distance)
@@ -395,12 +396,12 @@ fn select<'a>(
         }
     }?;
     let reject = match rule {
-        ConcurrencyRule::StopLowestPriority => selected.1.priority > incoming.priority,
-        ConcurrencyRule::StopLowestPriorityThenPreventNew => {
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopLowestPriority => selected.1.priority > incoming.priority,
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopLowestPriorityThenPreventNew => {
             selected.1.priority >= incoming.priority
         }
-        ConcurrencyRule::StopFarthestThenOldest => selected.1.distance < incoming.distance,
-        ConcurrencyRule::StopFarthestThenPreventNew => selected.1.distance <= incoming.distance,
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopFarthestThenOldest => selected.1.distance < incoming.distance,
+        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopFarthestThenPreventNew => selected.1.distance <= incoming.distance,
         _ => false,
     };
     (!reject).then_some(selected)

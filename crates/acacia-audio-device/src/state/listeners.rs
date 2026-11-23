@@ -1,7 +1,11 @@
 use super::AudioState;
-use crate::{AudioCommand, AudioListener, ListenerSelection, ListenerSet};
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_dsp::ListenerSelectionInternal;
+use acacia_audio_dsp::{
+    spatial::listeners::AudioListener, spatial::listeners::ListenerSelection,
+    spatial::listeners::ListenerSet,
+};
+use acacia_audio_mixer::command::AudioCommand;
 
 impl AudioState {
     /// The last accepted listener configuration. Changes reach the mixer at
@@ -30,7 +34,7 @@ impl AudioState {
     }
 
     pub fn voice_listeners(&self, voice: VoiceId) -> Result<ListenerSelection, AudioError> {
-        if self.voice_state(voice) == crate::VoiceState::Inactive {
+        if self.voice_state(voice) == acacia_audio_mixer::voice::source::VoiceState::Inactive {
             return Err(AudioError::NoVoiceSlot);
         }
         Ok(ListenerSelection::from_bits(
@@ -55,7 +59,7 @@ impl AudioState {
 }
 
 pub(super) fn validate_index(index: usize) -> Result<(), AudioError> {
-    if index >= crate::MAX_LISTENERS {
+    if index >= acacia_audio_dsp::spatial::listeners::MAX_LISTENERS {
         return Err(AudioError::InvalidParameter {
             name: "listener",
             reason: "listener index must be in 0..8",

@@ -1,4 +1,4 @@
-use crate::AudioState;
+use acacia_audio_device::AudioState;
 use acacia_audio_device::ffi::types::FfiAudioPreset;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
@@ -7,7 +7,8 @@ use acacia_scripting_core::{
     FfiAudioMixMatrix, FfiAudioSource, FfiEntity, StatusCode,
 };
 
-use crate::ffi::{FfiAudioPlayOptions, event, status_from_audio_error};
+use crate::ffi::status_from_audio_error;
+use acacia_audio_device::ffi::options::FfiAudioPlayOptions;
 
 #[cfg(feature = "dimension-2d")]
 use super::AudioSource2DDomain;
@@ -71,18 +72,21 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     };
     // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
     // zero length.
-    let markers = match unsafe { crate::ffi::marker_positions(markers_ptr, markers_len) } {
+    let markers = match unsafe {
+        acacia_audio_device::ffi::options::marker_positions(markers_ptr, markers_len)
+    } {
         Ok(markers) => markers,
         Err(status) => return status,
     };
     // SAFETY: C# passes the concurrency groups as this export's contract
     // states.
-    let concurrency = match unsafe { event::concurrency::resolve_options(concurrency) } {
-        Ok(concurrency) => concurrency,
-        Err(error) => return status_from_audio_error(error),
-    };
+    let concurrency =
+        match unsafe { acacia_audio_device::ffi::concurrency::resolve_options(concurrency) } {
+            Ok(concurrency) => concurrency,
+            Err(error) => return status_from_audio_error(error),
+        };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { crate::ffi::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
@@ -141,7 +145,8 @@ pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCo
         |state| {
             !matches!(
                 state,
-                crate::VoiceState::Paused | crate::VoiceState::Inactive
+                acacia_audio_mixer::voice::source::VoiceState::Paused
+                    | acacia_audio_mixer::voice::source::VoiceState::Inactive
             )
         },
         AudioState::pause,
@@ -154,7 +159,7 @@ pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCo
 pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusCode {
     update_all_source_voices::<AudioSource3DDomain>(
         entity,
-        |state| state == crate::VoiceState::Paused,
+        |state| state == acacia_audio_mixer::voice::source::VoiceState::Paused,
         AudioState::resume,
     )
 }
@@ -238,18 +243,21 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     };
     // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
     // zero length.
-    let markers = match unsafe { crate::ffi::marker_positions(markers_ptr, markers_len) } {
+    let markers = match unsafe {
+        acacia_audio_device::ffi::options::marker_positions(markers_ptr, markers_len)
+    } {
         Ok(markers) => markers,
         Err(status) => return status,
     };
     // SAFETY: C# passes the concurrency groups as this export's contract
     // states.
-    let concurrency = match unsafe { event::concurrency::resolve_options(concurrency) } {
-        Ok(concurrency) => concurrency,
-        Err(error) => return status_from_audio_error(error),
-    };
+    let concurrency =
+        match unsafe { acacia_audio_device::ffi::concurrency::resolve_options(concurrency) } {
+            Ok(concurrency) => concurrency,
+            Err(error) => return status_from_audio_error(error),
+        };
     // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { crate::ffi::channels::resolve_matrix(mix_matrix) } {
+    let mix_matrix = match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(mix_matrix) } {
         Ok(matrix) => matrix,
         Err(error) => return status_from_audio_error(error),
     };
@@ -308,7 +316,8 @@ pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCo
         |state| {
             !matches!(
                 state,
-                crate::VoiceState::Paused | crate::VoiceState::Inactive
+                acacia_audio_mixer::voice::source::VoiceState::Paused
+                    | acacia_audio_mixer::voice::source::VoiceState::Inactive
             )
         },
         AudioState::pause,
@@ -321,7 +330,7 @@ pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCo
 pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusCode {
     update_all_source_voices::<AudioSource2DDomain>(
         entity,
-        |state| state == crate::VoiceState::Paused,
+        |state| state == acacia_audio_mixer::voice::source::VoiceState::Paused,
         AudioState::resume,
     )
 }

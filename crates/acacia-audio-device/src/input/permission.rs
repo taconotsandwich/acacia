@@ -82,7 +82,6 @@ pub use fake::Permission;
 #[cfg(all(not(any(test, feature = "test-support")), target_arch = "wasm32"))]
 pub(super) use web::Permission;
 
-pub use acacia_audio_core::AudioInputPermission;
 test_access! {
 
 /// Platforms without a microphone permission.
@@ -109,8 +108,8 @@ pub(super) struct Permission;
     ))
 ))]
 impl Permission {
-    pub(super) fn poll(&mut self) -> Result<AudioInputPermission, String> {
-        Ok(AudioInputPermission::Granted)
+    pub(super) fn poll(&mut self) -> Result<acacia_audio_core::AudioInputPermission, String> {
+        Ok(acacia_audio_core::AudioInputPermission::Granted)
     }
 
     pub(super) fn request(&mut self) -> Result<(), acacia_audio_core::AudioError> {

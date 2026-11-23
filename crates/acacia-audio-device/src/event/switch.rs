@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::ChildOptions;
-use super::parameter::ParameterDefinition;
-use crate::Fade;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::labeled_parameter;
+use acacia_audio_mixer::voice::fade::Fade;
 
 /// A label of the selecting parameter and the event it plays.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -48,8 +48,8 @@ impl SwitchContainer {
 
         pub(super) fn validate(&self) -> Result<(), AudioError> {
             validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
-            super::nested_field("crossfade", self.crossfade.validate())?;
-            super::nested_field("child", self.child.validate())
+            acacia_audio_core::validation::nested_field("crossfade", self.crossfade.validate())?;
+            acacia_audio_core::validation::nested_field("child", self.child.validate())
         }
     }
 

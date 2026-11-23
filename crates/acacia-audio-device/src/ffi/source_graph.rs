@@ -9,8 +9,8 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional};
 use acacia_scripting_core::{FfiAudioGraphClip, StatusCode};
 
-use super::value;
 use crate::{AudioBanks, AudioState, SourceGraphDefinition};
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioClip, AudioMemory};
 

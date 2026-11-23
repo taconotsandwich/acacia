@@ -1,9 +1,9 @@
 use super::options::{FfiAudioPlayOptions, PLAY_OPT_ATTENUATION, SourceDefaults};
-use crate::{Attenuation, AttenuationModel};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_dsp::AttenuationModelInternal;
+use acacia_audio_dsp::{spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel};
 use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioAttenuationPoint, StatusCode};

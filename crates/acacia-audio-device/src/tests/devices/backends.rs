@@ -1,6 +1,6 @@
 use super::*;
-use crate::AudioBackend;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::backend::AudioBackend;
 
 #[test]
 fn a_failed_host_keeps_its_cache_while_other_hosts_refresh() {

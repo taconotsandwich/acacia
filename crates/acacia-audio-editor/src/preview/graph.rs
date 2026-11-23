@@ -12,13 +12,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_audio::source_graph::authoring::AudioGraphCompiler;
 use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioState,
     Fade, GraphReplacementState, PlayOptions, SourceGraph, SourceGraphDefinition,
     SourceGraphOptions, VoiceId, VoiceState, switch_audio_output_mode,
 };
+use acacia_audio_mixer::source_graph::authoring::AudioGraphCompiler;
 use acacia_graph::{DiagnosticSeverity, GraphCompileFailure, GraphDocument};
 
 use super::{PreviewOutput, SESSION, codec_of};

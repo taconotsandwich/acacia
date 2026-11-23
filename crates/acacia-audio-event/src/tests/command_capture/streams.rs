@@ -1,3 +1,18 @@
+use acacia_audio_core::PreparedResampleHistory;
+use acacia_audio_device::command_capture::AudioCommandCapture;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::RecordedStreamEvent;
+use acacia_audio_mixer::command_capture::RecordedStreamReadStatus;
+use acacia_audio_mixer::input::drift::AudioInputDriftOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_mixer::{
+    voice::stream::StreamingVoiceConsumer, voice::stream::streaming_voice,
+    voice::stream::streaming_voice_with_latency,
+};
+
 use super::*;
 use acacia_audio_mixer::command::VoiceGroupStorageInternal;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
@@ -201,7 +216,7 @@ fn command_capture_replays_stream_time_stretch_and_source_cursors() {
         panic!()
     };
     start.time_stretch = Some(
-        crate::voice::time_stretch::PreparedTimeStretch::new(
+        acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
             TimeStretchOptions {
                 tempo: 0.8,
                 transpose_semitones: 2.0,

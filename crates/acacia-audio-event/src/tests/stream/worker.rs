@@ -1,6 +1,6 @@
 use super::*;
-use crate::DspEffect;
 use acacia_audio_device::state::AudioRuntimeControl;
+use acacia_audio_dsp::dsp::DspEffect;
 use acacia_audio_mixer::mixer::reclaim::{Reclaim, reclaim_channel};
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::stream::worker::StreamDriver;
@@ -27,27 +27,27 @@ impl DspEffect for DropNotice {
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
     ) {
     }
     fn reset(&mut self) {}
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, _: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
         None
     }
-    fn params(&self) -> &'static [crate::DspParam] {
+    fn params(&self) -> &'static [acacia_audio_dsp::dsp::DspParam] {
         &[]
     }
     fn name(&self) -> &'static str {
         "drop notice"
     }
-    fn kind(&self) -> crate::DspEffectKind {
-        crate::DspEffectKind::Gain
+    fn kind(&self) -> acacia_audio_dsp::dsp::DspEffectKind {
+        acacia_audio_dsp::dsp::DspEffectKind::Gain
     }
 }
 
@@ -62,14 +62,14 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
             2,
             diagnostics.clone(),
             reclaim_rx.clone(),
-            Arc::new(crate::DspClock::new(48_000)),
-            crate::RenderLimits::new(512, 2),
+            Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+            acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         )
         .unwrap();
     let first_generation = control.begin_generation();
     reclaim_tx
         .push(Reclaim::Effect(
-            crate::dsp::chain::PreparedEffect::new(
+            acacia_audio_mixer::dsp::chain::PreparedEffect::new(
                 Box::new(DropNotice(notice_tx.clone())),
                 &acacia_audio_core::AudioMemory::default(),
             )
@@ -84,7 +84,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
 
     reclaim_tx
         .push(Reclaim::Effect(
-            crate::dsp::chain::PreparedEffect::new(
+            acacia_audio_mixer::dsp::chain::PreparedEffect::new(
                 Box::new(DropNotice(notice_tx.clone())),
                 &acacia_audio_core::AudioMemory::default(),
             )
@@ -103,14 +103,14 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
             2,
             diagnostics,
             reclaim_rx,
-            Arc::new(crate::DspClock::new(48_000)),
-            crate::RenderLimits::new(512, 2),
+            Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+            acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         )
         .unwrap();
     assert!(Arc::ptr_eq(&weak.upgrade().unwrap(), &next));
     reclaim_tx
         .push(Reclaim::Effect(
-            crate::dsp::chain::PreparedEffect::new(
+            acacia_audio_mixer::dsp::chain::PreparedEffect::new(
                 Box::new(DropNotice(notice_tx)),
                 &acacia_audio_core::AudioMemory::default(),
             )
@@ -154,7 +154,7 @@ pub(super) fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
         codec: AudioCodec::Wav,
         source_rate: 48_000,
         channels: 1,
-        buffers: crate::StreamBufferOptions {
+        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
             ring_ms: 20,
             decode_frames: 1024,
             ..Default::default()
@@ -175,8 +175,8 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
         1,
         AudioDiagnostics::default(),
         reclaim_rx,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -205,8 +205,8 @@ fn a_replacement_may_take_one_extra_slot_per_voice() {
         1,
         AudioDiagnostics::default(),
         reclaim_rx,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -234,15 +234,16 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
         1,
         AudioDiagnostics::default(),
         reclaim_rx,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(256, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let (producer, consumer) = crate::streaming_voice_with_latency(48_000, 1, 1).unwrap();
+    let (producer, consumer) =
+        acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
     let request = StreamRequest {
         restart: None,
-        buffers: crate::StreamBufferOptions {
+        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
             decode_frames: 128,
             ..Default::default()
         },
@@ -275,8 +276,8 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
         1,
         AudioDiagnostics::default(),
         reclaim_rx,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(256, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -343,8 +344,8 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
         1,
         AudioDiagnostics::default(),
         reclaim_rx,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(256, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

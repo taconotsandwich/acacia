@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
-use crate::{AudioConfig, AudioState, PlayOptions};
+use crate::AudioState;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
 fn playing_voice() -> (
     AudioState,

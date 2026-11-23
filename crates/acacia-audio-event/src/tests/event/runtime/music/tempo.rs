@@ -1,6 +1,16 @@
 use super::*;
-use crate::event::TimelineTempo;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::EventTransition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::Marker;
+use acacia_audio_device::Region;
+use acacia_audio_device::TransitionDestination;
+use acacia_audio_device::event::tempo::TimelineTempo;
+use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
 const SEGMENT_FRAMES: usize = 8 * 48_000;
 

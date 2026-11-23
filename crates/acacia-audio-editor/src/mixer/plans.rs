@@ -4,14 +4,12 @@
 
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
 use acacia_audio::AudioConfig;
-use acacia_audio::config::{BusConfig, RetiredBusConfig};
+use acacia_audio_mixer::event::automation::MASTER_BUS;
+use acacia_audio_mixer::{config::BusConfig, config::RetiredBusConfig};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, next_available_project_bus_id};
 
 use super::bus_bindings::{names_in_bindings, rename_in_bindings};
 use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
-
-/// The root bus every mixer has, which no file declares.
-pub use acacia_audio::event::MASTER_BUS;
 
 /// The mixer `text` declares. A missing file reads as an empty text, and means
 /// the engine's default mixer.
@@ -53,7 +51,7 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
     let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string())
         .map_err(|error| error.to_string())?;
     let index = config.buses.len();
-    config.buses.push(acacia_audio::config::BusConfig {
+    config.buses.push(acacia_audio_mixer::config::BusConfig {
         name: name.to_string(),
         id: Some(id),
         ..Default::default()

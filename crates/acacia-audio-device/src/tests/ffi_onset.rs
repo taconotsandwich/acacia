@@ -24,7 +24,8 @@ const NO_EVENT: FfiAudioOnsetEvent = FfiAudioOnsetEvent {
 #[cfg(feature = "analysis")]
 #[test]
 fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
-    use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState};
+    use crate::{AudioMixer, AudioState};
+    use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
     use acacia_ecs::world::World;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 

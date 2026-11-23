@@ -1,6 +1,12 @@
 use super::*;
+use acacia_audio_core::VoiceId;
+use acacia_audio_device::state::AudioSourceVelocityCache;
+use acacia_audio_device::{AudioMixer, AudioSource3D, AudioState};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::transport::runtime_channel;
+use acacia_audio_mixer::{
+    clock::DspClock, command::AudioCommand, config::AudioConfig, voice::fade::Fade,
+};
 
 #[test]
 fn old_runtime_guard_cannot_retire_a_new_generation() {
@@ -96,7 +102,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         sample_rate: 22_050,
         physical_voices: 3,
         speed_of_sound: 111.0,
-        master: crate::config::MasterConfig {
+        master: acacia_audio_mixer::config::MasterConfig {
             volume_db: -6.0,
             ..Default::default()
         },
@@ -106,7 +112,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
         sample_rate: 48_000,
         physical_voices: 9,
         speed_of_sound: 222.0,
-        master: crate::config::MasterConfig {
+        master: acacia_audio_mixer::config::MasterConfig {
             volume_db: -12.0,
             ..Default::default()
         },
@@ -141,7 +147,7 @@ fn mixer_refresh_prefers_the_installed_runtime_config() {
     assert_eq!(mixer.sample_rate(), runtime_config.sample_rate);
     assert_eq!(
         mixer.bus(acacia_audio_core::BusId(0)).unwrap().volume,
-        crate::config::db_to_linear(runtime_config.master.volume_db)
+        acacia_audio_mixer::config::db_to_linear(runtime_config.master.volume_db)
     );
 }
 
@@ -154,7 +160,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
     let mutable_config = AudioConfig {
         physical_voices: 9,
         speed_of_sound: 222.0,
-        master: crate::config::MasterConfig {
+        master: acacia_audio_mixer::config::MasterConfig {
             volume_db: -12.0,
             ..Default::default()
         },
@@ -170,7 +176,7 @@ fn mixer_refresh_uses_mutable_config_without_a_process_runtime() {
     let mixer = app.world.resource::<AudioMixer>();
     assert_eq!(
         mixer.bus(acacia_audio_core::BusId(0)).unwrap().volume,
-        crate::config::db_to_linear(mutable_config.master.volume_db)
+        acacia_audio_mixer::config::db_to_linear(mutable_config.master.volume_db)
     );
 }
 
@@ -290,5 +296,3 @@ fn cleanup_retries_a_stop_rejected_by_the_command_queue() {
     assert_eq!(stopped_voice, voice_id);
     assert_eq!(fade, Fade::NONE);
 }
-
-use crate::*;

@@ -4,9 +4,11 @@ use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
 use acacia_loader::{Handle, HandleState};
 
 use super::tick::EventTick;
-use super::{AudioEventId, AudioEvents, EventInstance, EventState, Instrument, SnapshotData};
-use crate::Fade;
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::{event::AudioEventId, event::snapshot::SnapshotData};
 
 pub(super) struct SnapshotState {
     pending: Option<Handle<SnapshotData>>,

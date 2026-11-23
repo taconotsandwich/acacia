@@ -1,9 +1,17 @@
 use acacia_app::App;
+use acacia_audio_device::{
+    schema::AudioConversionProfile, schema::AudioConversionProfileLoader, schema::AudioStateGroup,
+    schema::AudioStateGroupLoader, schema::AudioSurfaceMaterialLoader,
+};
+use acacia_audio_dsp::schema::AudioSurfaceMaterial;
 use acacia_binary::{binary_value, to_value};
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, AssetLoaderPlugin, AssetServer, HandleState, LoadContext};
 
-use crate::{AudioConversionSettings, AudioPlugin, AudioStateEntry, Fade, OcclusionParams};
+use crate::AudioPlugin;
+use acacia_audio_device::{schema::AudioConversionSettings, schema::AudioStateEntry};
+use acacia_audio_dsp::spatial::occlusion::OcclusionParams;
+use acacia_audio_mixer::voice::fade::Fade;
 
 fn state_group() -> AudioStateGroup {
     AudioStateGroup {
@@ -79,5 +87,3 @@ fn document_loaders_read_acaciadata_and_validate_what_they_decode() {
             .is_err()
     );
 }
-
-use crate::*;

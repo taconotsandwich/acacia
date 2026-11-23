@@ -1,8 +1,10 @@
 use super::core::AudioSourceFfiDomain;
-use crate::AudioSourceComponent;
-pub(super) use acacia_audio_device::ffi::source_data::{
-    apply_source_data, source_cone, source_data, source_time_stretch,
+use acacia_audio_device::AudioSourceComponent;
+use acacia_audio_device::{
+    ffi::source_data::apply_source_data, ffi::source_data::source_cone,
+    ffi::source_data::source_data, ffi::source_data::source_time_stretch,
 };
+
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -55,7 +57,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
         Err(err) => return report("data", err),
     };
     if data.falloff_model > 4 {
-        return crate::ffi::value::invalid("source attenuation model must be in 0..=4");
+        return acacia_audio_core::ffi::value::invalid("source attenuation model must be in 0..=4");
     }
     if let Err(error) =
         acacia_audio_device::ffi::listeners::selection(data.listener_mask, data.listener_blend)
@@ -63,15 +65,18 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
         return crate::ffi::status_from_audio_error(error);
     }
     if data.cone_enabled > 1 {
-        return crate::ffi::value::invalid("source cone_enabled must be 0 or 1");
+        return acacia_audio_core::ffi::value::invalid("source cone_enabled must be 0 or 1");
     }
     if let Err(error) = source_time_stretch(data) {
         return crate::ffi::status_from_audio_error(error);
     }
     if let Err(error) = source_cone(data)
-        .map_or(Ok(()), crate::DirectionalCone::validate)
+        .map_or(
+            Ok(()),
+            acacia_audio_dsp::spatial::cone::DirectionalCone::validate,
+        )
         .and_then(|()| {
-            crate::OcclusionParams {
+            acacia_audio_dsp::spatial::occlusion::OcclusionParams {
                 occlusion: data.occlusion,
                 obstruction: data.obstruction,
             }
@@ -101,7 +106,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
                 script_commands::overlay_record_value(
                     e,
                     D::CURVE_KEY,
-                    crate::PreparedAttenuation::default(),
+                    acacia_audio_dsp::spatial::PreparedAttenuation::default(),
                 );
             }
             script_commands::overlay_record_value(e, D::OVERLAY_KEY, data);

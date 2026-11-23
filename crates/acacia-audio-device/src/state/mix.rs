@@ -1,11 +1,12 @@
+use crate::AudioState;
 use crate::state::AudioStateInternal as _;
-use crate::{AudioCommand, AudioState, HdrConfig};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::MixCommand;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::voice::monitor::VoiceContribution;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_mixer::{command::AudioCommand, schema::hdr::HdrConfig};
 
 impl AudioState {
     /// Give a bus an HDR window, or take it away with `None`. The window keeps

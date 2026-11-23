@@ -1,7 +1,13 @@
 use super::*;
-use crate::mixer::MixerEngine;
-use crate::{AudioCommand, AudioConfig, AudioState, Fade, PlayOptions};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+};
+use acacia_audio_mixer::{
+    voice::granular::GrainEnvelope, voice::granular::GranularOptions, voice::granular::Granulator,
+};
 
 fn clip(rate: u32, data: Vec<f32>, channels: u16) -> AudioClip {
     let frames = (data.len() / usize::from(channels)) as u64;

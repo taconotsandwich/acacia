@@ -1,10 +1,17 @@
 use super::*;
-use crate::{
-    MidiArticulation, MidiBankOptions, MidiEnvelope, MidiFile, MidiFileOptions, MidiInstrument,
-    MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSampleOptions,
-};
 use acacia_audio_core::AudioClip;
+#[cfg(test)]
+use acacia_audio_mixer::midi::bank::MidiSampleBank;
+#[cfg(test)]
+use acacia_audio_mixer::midi::file::MidiFileTimeline;
 use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_mixer::{
+    midi::bank::MidiArticulation, midi::bank::MidiBankOptions, midi::bank::MidiEnvelope,
+    midi::bank::MidiInstrument, midi::bank::MidiKeyRange, midi::bank::MidiRegion,
+    midi::bank::MidiSampleLoop, midi::bank::MidiSampleOptions, midi::file::MidiFile,
+    midi::file::MidiFileOptions,
+};
+use acacia_audio_mixer::{midi::sampler::MidiSamplerOptions, midi::sampler::Sampler};
 
 #[path = "sampler_acceptance.rs"]
 mod acceptance;

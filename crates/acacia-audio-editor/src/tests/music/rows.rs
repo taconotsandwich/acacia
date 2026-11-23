@@ -1,10 +1,10 @@
 //! Every table reads back what it shows, and leaves the rest of a document alone.
 
-use acacia_audio::event::MusicSync;
 use acacia_audio::{
     AudioEventDefinition, EventCommand, EventLayer, EventTransition, Fade, FadeShape, Instrument,
     Quantization, TimeStretchQuality, TransitionDestination, TransitionLatePolicy,
 };
+use acacia_audio_device::event::stinger::MusicSync;
 
 use super::super::fields::{
     fade_text, parse_fade, parse_quantization, parse_sync, quantization_text, rows, sync_text,

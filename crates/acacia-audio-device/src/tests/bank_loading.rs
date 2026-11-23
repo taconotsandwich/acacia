@@ -1,5 +1,10 @@
 use crate::*;
 use acacia_audio_core::AudioClipMetadataInternal;
+use acacia_audio_core::{
+    AudioError, AudioMemoryCategory, clip::AudioClip, clip::AudioClipData, clip::AudioClipLoadType,
+    clip::AudioCodec,
+};
+use acacia_audio_dsp::stream::decoder::AudioDecoder;
 use acacia_audio_dsp::stream::source::StreamSource;
 use std::sync::Arc;
 

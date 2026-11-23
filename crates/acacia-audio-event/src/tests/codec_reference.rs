@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::AudioDecoder;
 use crate::codec_seek_workload::{ffmpeg, write_signal, write_signal_with_depth};
 use acacia_audio_core::AudioCodec;
+use acacia_audio_dsp::stream::decoder::AudioDecoder;
 use acacia_audio_dsp::stream::opus::OpusDecoder;
 use acacia_audio_dsp::stream::source::StreamSource;
 

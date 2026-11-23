@@ -1,5 +1,11 @@
 use super::*;
 use acacia_audio_core::resample::{BufferedLoop, ResampleScratch, buffered_frame};
+use acacia_audio_mixer::midi::bank::MidiArticulation;
+use acacia_audio_mixer::midi::bank::MidiBankOptions;
+use acacia_audio_mixer::midi::bank::MidiEnvelope;
+#[cfg(test)]
+use acacia_audio_mixer::midi::bank::MidiSampleBank;
+use acacia_audio_mixer::midi::bank::MidiSampleLoop;
 use acacia_audio_mixer::sampler::SamplerInternal;
 
 #[test]

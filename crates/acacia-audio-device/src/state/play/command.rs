@@ -110,7 +110,7 @@ impl AudioState {
     test_access! {
         pub(crate) fn prepare_graph(
             &mut self,
-            graph: &crate::SourceGraph,
+            graph: &acacia_audio_mixer::source_graph::SourceGraph,
         ) -> Result<Box<acacia_audio_mixer::source_graph::runtime::GraphRenderer>, AudioError> {
             self.banks.admit(graph.clips())?;
             let driver = graph
@@ -141,7 +141,12 @@ impl AudioState {
         if self.streams.is_none() {
             let capacity = self.runtime_config.max_stream_voices as usize;
             let limits = self.render_resources().map_or_else(
-                || crate::RenderLimits::new(self.runtime_config.buffer_size as usize, 2),
+                || {
+                    acacia_audio_mixer::mixer::RenderLimits::new(
+                        self.runtime_config.buffer_size as usize,
+                        2,
+                    )
+                },
                 |resources| resources.limits,
             );
             #[cfg(not(target_arch = "wasm32"))]

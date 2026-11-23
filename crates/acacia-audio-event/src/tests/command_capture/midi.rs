@@ -1,6 +1,32 @@
 use super::*;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::clock::beat_clock::BeatClock;
+use acacia_audio_device::command_capture::AudioCommandCapture;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_device::command_capture::RecordedSource;
+use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::RecordedPendingSeek;
+use acacia_audio_mixer::command_capture::RecordedPreparedCommand;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::midi::bank::MidiArticulation;
+use acacia_audio_mixer::midi::bank::MidiEnvelope;
+use acacia_audio_mixer::midi::bank::MidiInstrument;
+use acacia_audio_mixer::midi::bank::MidiRegion;
+use acacia_audio_mixer::midi::bank::MidiSampleBank;
+use acacia_audio_mixer::midi::bank::MidiSampleLoop;
+use acacia_audio_mixer::midi::bank::MidiSampleOptions;
+use acacia_audio_mixer::midi::file::MidiFile;
+use acacia_audio_mixer::midi::file::MidiFileTimeline;
+use acacia_audio_mixer::midi::message::MidiMessage;
+use acacia_audio_mixer::midi::sampler::MidiSamplerOptions;
 use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 fn bank() -> MidiSampleBank {
     let sample = clip();
@@ -435,8 +461,8 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
     let RecordedSource::Midi { sampler } = &voice.playback.source else {
         panic!()
     };
-    let mut schedule = crate::clock::deadline::ReplaySchedule::new(
-        std::sync::Arc::new(crate::DspClock::new(48000)),
+    let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
+        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48000)),
         &acacia_audio_core::AudioMemory::default(),
     );
     let restored = sampler

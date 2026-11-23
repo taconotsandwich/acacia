@@ -5,8 +5,8 @@ fn effective_device_format_and_stable_capture_format_cross_the_abi_separately() 
     let (mut world, writer, session) = capturing_world(2);
     writer
         .shared()
-        .set_device_format(crate::input::DeviceFormat {
-            buffering: crate::AudioStreamBuffering {
+        .set_device_format(acacia_audio_mixer::input::DeviceFormat {
+            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering {
                 callback_frames: Some(120),
                 maximum_frames: Some(960),
                 fragment_frames: Some(120),

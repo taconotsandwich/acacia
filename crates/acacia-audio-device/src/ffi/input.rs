@@ -1,6 +1,6 @@
 //! The microphone exports: the managed twin of `AudioInput`.
 
-use crate::AudioInputPermission;
+use acacia_audio_core::AudioInputPermission;
 use core::mem::MaybeUninit;
 
 use acacia_ecs::Resource;
@@ -14,13 +14,15 @@ use acacia_scripting_core::{
     FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioPcmRead, StatusCode,
 };
 
-use super::options::resolve_fade;
-use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
+use super::{FFI_ERROR_BOOL, status_from_audio_error};
 use crate::{
-    AudioClock, AudioInput, AudioInputDriftOptions, AudioInputMonitorOptions, AudioInputOptions,
-    AudioInputSession, AudioInputSessionId, AudioState,
+    AudioClock, AudioInput, AudioInputMonitorOptions, AudioInputSession, AudioInputSessionId,
+    AudioState,
 };
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_mixer::ffi::options::resolve_fade;
+use acacia_audio_mixer::{input::drift::AudioInputDriftOptions, input::types::AudioInputOptions};
 
 const WITH_STATE: &str = "AudioInput or AudioState resource or world not found";
 

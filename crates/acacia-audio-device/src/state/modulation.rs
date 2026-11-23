@@ -1,11 +1,14 @@
 use super::AudioState;
-use crate::{AudioCommand, Modulator, ModulatorAction, ModulatorHandle, ModulatorOwner};
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::voice::modulation::ModulatorInternal;
 use acacia_audio_mixer::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_mixer::voice::modulation::control::ModulatorHandleInternal;
 use acacia_audio_mixer::voice::modulation::control::{
     ModulatorSlot, invalid_handle, validate_slot,
+};
+use acacia_audio_mixer::{
+    command::AudioCommand, voice::modulation::Modulator, voice::modulation::ModulatorAction,
+    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
 };
 
 impl AudioState {
@@ -122,7 +125,7 @@ impl AudioStateInternal for AudioState {
             modulator.validate_custom_target(|slot| {
                 self.tracked_voices[&voice].effects[slot]
                     .as_ref()
-                    .filter(|effect| effect.kind == crate::DspEffectKind::Custom)
+                    .filter(|effect| effect.kind == acacia_audio_dsp::dsp::DspEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
             if let Some(action) = initial_control {

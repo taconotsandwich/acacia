@@ -1,7 +1,10 @@
 use acacia_audio_device::bank::inspection::AudioBanksInternal as _;
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioBankAssetInspection, AudioEvents, AudioMixer, AudioState, BeatClock};
+use crate::AudioEvents;
+use acacia_audio_device::{
+    AudioBankAssetInspection, AudioMixer, AudioState, clock::beat_clock::BeatClock,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeliveryInspection {

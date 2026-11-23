@@ -205,7 +205,7 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
     let command = rx.recv().unwrap();
     #[cfg(feature = "test-support")]
     {
-        let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(&config);
+        let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
         mixer.apply_command(command).unwrap();
         let mut output = [0.0; 32];
         mixer.render(&mut output, 32, 1, 48_000);
@@ -373,7 +373,7 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
         let start = rx.recv().unwrap();
         #[cfg(feature = "test-support")]
         {
-            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(&config);
+            let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
             mixer.apply_command(start).unwrap();
             let mut output = [0.0; 32];
             mixer.render(&mut output, 32, 1, 48_000);

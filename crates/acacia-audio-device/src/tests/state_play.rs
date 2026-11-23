@@ -1,29 +1,32 @@
 use super::*;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::state::options::PlayOptions;
 use std::sync::Arc;
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callback_allocations() {
     for start_at in [None, Some(1)] {
-        let config = crate::AudioConfig::default();
+        let config = acacia_audio_mixer::config::AudioConfig::default();
         let (sender, receiver) = crossbeam_channel::bounded(8);
         let mut audio = AudioState::new(sender, &config);
         let mut mixer = crate::MixerEngine::new_from_config(&config);
         let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
-        let cone = crate::DirectionalCone {
+        let cone = acacia_audio_dsp::spatial::cone::DirectionalCone {
             inner_angle: 30.0,
             outer_angle: 90.0,
             outer_gain: 0.2,
             ..Default::default()
         };
-        let occlusion = crate::OcclusionParams {
+        let occlusion = acacia_audio_dsp::spatial::occlusion::OcclusionParams {
             occlusion: 0.7,
             obstruction: 0.3,
         };
-        let attenuation = crate::Attenuation {
+        let attenuation = acacia_audio_dsp::spatial::attenuation::Attenuation {
             min_distance: 2.0,
             max_distance: 20.0,
-            model: crate::AttenuationModel::Custom {
+            model: acacia_audio_dsp::spatial::attenuation::AttenuationModel::Custom {
                 curve: vec![(0.0, 1.0), (1.0, 0.0)],
             },
         };
@@ -68,11 +71,11 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         assert_eq!(spatial.max_distance, attenuation.max_distance);
         assert_eq!(spatial.attenuation_model, attenuation.model);
 
-        let changed_cone = crate::DirectionalCone {
+        let changed_cone = acacia_audio_dsp::spatial::cone::DirectionalCone {
             outer_gain: 0.5,
             ..cone
         };
-        let changed_occlusion = crate::OcclusionParams {
+        let changed_occlusion = acacia_audio_dsp::spatial::occlusion::OcclusionParams {
             occlusion: 0.2,
             obstruction: 0.8,
         };
@@ -116,7 +119,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
 
 #[test]
 fn spatial_controls_reject_invalid_values_and_report_backpressure() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);
@@ -130,7 +133,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
         audio
             .set_cone(
                 voice,
-                Some(crate::DirectionalCone {
+                Some(acacia_audio_dsp::spatial::cone::DirectionalCone {
                     inner_angle: 361.0,
                     ..Default::default()
                 })
@@ -141,7 +144,7 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
         audio
             .set_occlusion(
                 voice,
-                crate::OcclusionParams {
+                acacia_audio_dsp::spatial::occlusion::OcclusionParams {
                     occlusion: f32::NAN,
                     obstruction: 0.0
                 }
@@ -157,14 +160,23 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
 
 #[test]
 fn fade_factories_keep_the_requested_shape() {
-    assert_eq!(Fade::ease_in(0.5).shape, crate::FadeShape::EaseIn);
-    assert_eq!(Fade::ease_out(0.5).shape, crate::FadeShape::EaseOut);
-    assert_eq!(Fade::s_curve(0.5).shape, crate::FadeShape::SCurve);
+    assert_eq!(
+        Fade::ease_in(0.5).shape,
+        acacia_audio_mixer::voice::fade::FadeShape::EaseIn
+    );
+    assert_eq!(
+        Fade::ease_out(0.5).shape,
+        acacia_audio_mixer::voice::fade::FadeShape::EaseOut
+    );
+    assert_eq!(
+        Fade::s_curve(0.5).shape,
+        acacia_audio_mixer::voice::fade::FadeShape::SCurve
+    );
 }
 
 #[test]
 fn play_rejects_sources_above_the_channel_limit_before_enqueueing() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(vec![0.0; 65].into(), 48_000, 65, 1, 0.0);
@@ -184,7 +196,7 @@ fn play_rejects_sources_above_the_channel_limit_before_enqueueing() {
 
 #[test]
 fn play_rejects_five_times_source_rate_before_enqueueing() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(vec![0.0].into(), 240_000, 1, 1, 0.0);
@@ -204,7 +216,7 @@ fn play_rejects_five_times_source_rate_before_enqueueing() {
 
 #[test]
 fn stop_at_sends_the_clock_sample_and_leaves_the_mirror_playing() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let mut state = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([0.25; 480]), 48_000, 1, 480, 0.01);

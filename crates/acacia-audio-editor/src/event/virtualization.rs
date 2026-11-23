@@ -2,7 +2,7 @@
 //! a voice may be before it gives one up.
 
 use acacia_audio::AudioEventDefinition;
-use acacia_audio::event::VirtualBehavior;
+use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

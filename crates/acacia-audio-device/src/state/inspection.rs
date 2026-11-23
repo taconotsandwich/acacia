@@ -1,6 +1,7 @@
+use crate::AudioState;
 use crate::inspection::{AudioVoiceInspection, effect_snapshot};
-use crate::{AudioState, EffectHandle, EffectTarget};
 use acacia_audio_dsp::ListenerSelectionInternal;
+use acacia_audio_mixer::{EffectHandle, EffectTarget};
 
 impl AudioState {}
 
@@ -52,7 +53,7 @@ impl AudioStateInternal for AudioState {
                     dropped_markers: tracked.monitor.dropped_markers(),
                     looping: tracked.looping,
                     loop_region: tracked.loop_region.clone(),
-                    listeners: crate::ListenerSelection::from_bits(
+                    listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection::from_bits(
                         tracked.listeners.load(std::sync::atomic::Ordering::Relaxed),
                     ),
                     sends: tracked.sends.iter().flatten().copied().collect(),

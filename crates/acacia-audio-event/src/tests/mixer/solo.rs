@@ -1,6 +1,16 @@
 use super::*;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::command::VoiceStart;
+use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::SendConfig;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_audio_mixer::voice::source::VoiceSource;
 
 fn play(engine: &mut MixerEngine, id: u32, bus: u32, value: f32) {
     engine
@@ -105,7 +115,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
         engine
             .apply_command(AudioCommand::SetVoiceSend {
                 voice_id: VoiceId(id),
-                send: crate::VoiceSend {
+                send: acacia_audio_mixer::voice::routing::VoiceSend {
                     bus: BusId(3),
                     level: 0.5,
                     tap: SendTap::PostFader,
@@ -121,7 +131,7 @@ fn voice_sends_keep_selected_returns_and_live_changes_rebuild_the_solo_paths() {
     engine
         .apply_command(AudioCommand::SetVoiceSend {
             voice_id: VoiceId(2),
-            send: crate::VoiceSend {
+            send: acacia_audio_mixer::voice::routing::VoiceSend {
                 bus: BusId(3),
                 level: 0.0,
                 tap: SendTap::PostFader,
@@ -199,7 +209,7 @@ fn solo_discards_excluded_delay_history_and_callback_changes_do_not_allocate() {
     engine
         .prepare_render(RenderLimits::new(4, 1), 1000)
         .unwrap();
-    let compensation = crate::mixer::compensation::LatencyCompensation::new(
+    let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
         8,
         &acacia_audio_core::SpeakerLayout::mono(),
         engine.graph.limits.max_frames,

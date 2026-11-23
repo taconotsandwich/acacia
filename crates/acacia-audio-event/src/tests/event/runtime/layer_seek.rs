@@ -1,4 +1,15 @@
 use super::*;
+use acacia_audio_core::VoiceId;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::Marker;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 pub(super) fn layered() -> AudioEventDefinition {
     let mut data = definition(Instrument::Layered {
@@ -222,7 +233,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
             slot: 0,
             bypass: false,
             effect: Some(
-                crate::dsp::chain::PreparedEffect::new(
+                acacia_audio_mixer::dsp::chain::PreparedEffect::new(
                     DspEffectConfig::Gain { gain_db: 0.0 }
                         .build(64, 2, 48_000, &acacia_audio_core::AudioMemory::default())
                         .unwrap(),

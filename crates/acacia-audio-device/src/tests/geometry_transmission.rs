@@ -1,6 +1,15 @@
 use crate::state::geometry::AudioStateInternal as _;
 use crate::state::spatial::rooms::AudioStateInternal as _;
 use crate::*;
+use acacia_audio_core::{VoiceId, clip::AudioClip};
+use acacia_audio_dsp::{
+    geometry::GeometryDimension, geometry::GeometryOcclusionOptions,
+    geometry::GeometryOcclusionState, geometry::GeometryOcclusionStatus,
+    reverb_zone::ReverbZoneBounds, schema::AudioRoom, spatial::ListenerState,
+    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
+    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use glam::Vec3;
 
 const THIN: OcclusionParams = OcclusionParams {

@@ -9,10 +9,12 @@ use acacia_core::AssetId;
 use acacia_ecs::{Active, Query, ResMut};
 use acacia_loader::{AssetServer, Handle, HandleState};
 
-use crate::{
-    AudioBankLease, AudioBanks, AudioRoom, AudioSurface, AudioSurfaceMaterial, OcclusionParams,
-};
 use acacia_audio_core::memory::buffer::DspBuffer;
+use acacia_audio_device::{AudioBankLease, AudioBanks};
+use acacia_audio_dsp::{
+    schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial,
+    spatial::occlusion::OcclusionParams,
+};
 
 /// Each material reference the asset server answered so far, and each the scene
 /// took from a bank. A reference that cannot resolve yet is tried again on its

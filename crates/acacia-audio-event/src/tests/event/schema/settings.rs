@@ -1,11 +1,16 @@
 use glam::{Quat, Vec3};
 
 use super::*;
-use crate::{
-    AmbisonicOrder, AudioBackend, AudioDiffractionSettings, AudioLanguageVariant,
-    AudioLanguageVariants, AudioObjectConfig, AudioPortal, AudioReflectSettings, AudioRoom,
-    HdrConfig, HdrReleaseMode, MultiPositionEmitter, MultiPositionMode, ReverbZoneBounds,
-    SecondaryOutputConfig, Spatializer,
+use acacia_audio_device::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_dsp::{
+    reverb_zone::ReverbZoneBounds, schema::AudioDiffractionSettings, schema::AudioPortal,
+    schema::AudioReflectSettings, schema::AudioRoom, schema::MultiPositionEmitter,
+    schema::MultiPositionMode, spatial::hrtf::Spatializer,
+};
+use acacia_audio_mixer::{
+    backend::AudioBackend, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
+    schema::output::AmbisonicOrder, schema::output::AudioObjectConfig,
+    schema::output::SecondaryOutputConfig,
 };
 
 fn box_bounds() -> ReverbZoneBounds {

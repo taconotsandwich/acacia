@@ -1,5 +1,10 @@
 use super::*;
+use acacia_audio_core::AudioError;
+
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::AudioInputSession;
+#[cfg(test)]
+use acacia_audio_mixer::input::ring::construction::capture_ring;
 
 #[test]
 fn converter_admission_precedes_storage_and_tracks_each_live_owner() {
@@ -34,7 +39,11 @@ fn converter_admission_precedes_storage_and_tracks_each_live_owner() {
         );
         assert_eq!(
             memory.usage(None).reserved_bytes,
-            bytes + acacia_audio_core::testing::resample_bank_storage_bytes()
+            bytes + {
+                let memory = acacia_audio_core::AudioMemory::default();
+                let _scratch = acacia_audio_core::resample::ResampleScratch::new(&memory).unwrap();
+                memory.usage(None).reserved_bytes
+            }
         );
         assert!(matches!(
             Converter::new(44_100, 48_000, channels, 2, Some(&memory)),
@@ -93,5 +102,3 @@ fn input_session_uses_capture_budget_for_delivered_format_conversion() {
     drop(writer);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
-
-use crate::*;

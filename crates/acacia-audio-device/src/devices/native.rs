@@ -38,7 +38,7 @@ test_access! {
 
 #[derive(Debug)]
 pub(super) struct HostProbe {
-    pub backend: crate::AudioBackend,
+    pub backend: acacia_audio_mixer::backend::AudioBackend,
     pub devices: Vec<DeviceProbe>,
     pub default_input: Option<String>,
     pub default_output: Option<String>,
@@ -115,7 +115,7 @@ fn probe_host(host: cpal::Host) -> Result<HostProbe, AudioError> {
         .filter_map(probe_device)
         .collect();
     let mut probe = HostProbe {
-        backend: crate::AudioBackend::from_host(host.id())?,
+        backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())?,
         devices,
         default_input: None,
         default_output: None,
@@ -192,7 +192,7 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
     let mut probes = hosts
         .into_iter()
         .map(|id| {
-            let backend = crate::AudioBackend::from_host(id)?;
+            let backend = acacia_audio_mixer::backend::AudioBackend::from_host(id)?;
             let probe = cpal::host_from_id(id)
                 .map_err(|error| AudioError::Device(error.to_string()))
                 .and_then(probe_host);
@@ -204,9 +204,9 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
         // PHASE has a system route, not independently selectable HAL devices.
         // Its stream's PCM format is selected when opening the pull node.
         probes.push((
-            crate::AudioBackend::Phase,
+            acacia_audio_mixer::backend::AudioBackend::Phase,
             Ok(HostProbe {
-                backend: crate::AudioBackend::Phase,
+                backend: acacia_audio_mixer::backend::AudioBackend::Phase,
                 devices: vec![DeviceProbe {
                     id: crate::output::phase::DEVICE_ID.into(),
                     name: crate::output::phase::DEVICE_NAME.into(),
@@ -225,7 +225,10 @@ fn discover(previous: &[AudioDeviceInfo]) -> Result<Vec<AudioDeviceInfo>, AudioE
 }
 
 pub(super) fn merge_probes(
-    probes: Vec<(crate::AudioBackend, Result<HostProbe, AudioError>)>,
+    probes: Vec<(
+        acacia_audio_mixer::backend::AudioBackend,
+        Result<HostProbe, AudioError>,
+    )>,
     previous: &[AudioDeviceInfo],
 ) -> Result<Vec<AudioDeviceInfo>, AudioError> {
     let mut devices = Vec::new();

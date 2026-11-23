@@ -2,9 +2,10 @@ use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiAudioDeviceInfo, FfiAudioDeviceListChange, StatusCode};
 
-use super::value;
-use crate::{AudioDeviceInfo, AudioDeviceListChange, AudioEvents};
+use crate::AudioEvents;
+use acacia_audio_core::ffi::value;
 use acacia_audio_device::ffi::devices;
+use acacia_audio_device::{AudioDeviceInfo, AudioDeviceListChange};
 
 #[cfg(test)]
 #[path = "../tests/ffi_device_changes.rs"]

@@ -37,7 +37,7 @@ pub mod runtime;
 
 #[cfg(not(feature = "test-support"))]
 mod runtime;
-pub use mode::AudioOutputMode;
+
 pub(crate) use mode::OutputAccess;
 pub use mode::OutputModeChange;
 
@@ -104,22 +104,23 @@ pub use native::OutputLifetime;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::RecoveredOutput;
 
-use crate::clock::DspClock;
 use crate::device_config::select_stream_config;
-use crate::state::{AudioRuntimeControl, RuntimeAudioCommand};
+use crate::state::AudioRuntimeControl;
 use acacia_audio_dsp::cost::Stopwatch;
+use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 /// The device an open output runs on and the format it delivers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioOutputFormat {
-    pub buffering: crate::AudioStreamBuffering,
-    pub backend: crate::AudioBackend,
+    pub buffering: acacia_audio_mixer::buffering::AudioStreamBuffering,
+    pub backend: acacia_audio_mixer::backend::AudioBackend,
     /// The host's id of the device, as `AudioDeviceInfo::id` lists it;
     /// empty when the host reports none.
     pub device_id: String,
@@ -129,7 +130,7 @@ pub struct AudioOutputFormat {
 }
 
 pub struct OutputResources {
-    pub clock: std::sync::Arc<crate::DspClock>,
+    pub clock: std::sync::Arc<acacia_audio_mixer::clock::DspClock>,
     pub commands: RuntimeSender,
     pub reclaims: ReclaimReceiver,
     pub format: Option<AudioOutputFormat>,
@@ -404,7 +405,7 @@ impl AudioOutputStream {
         clock: Option<Arc<DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let web_autoplay_resumed = std::sync::Arc::clone(&runtime_control.autoplay_resumed);
-        if config.output_mode == AudioOutputMode::Manual {
+        if config.output_mode == acacia_audio_mixer::AudioOutputMode::Manual {
             let prepared = runtime::prepare(
                 runtime::OutputPlatform::current(None),
                 config,
@@ -415,7 +416,7 @@ impl AudioOutputStream {
                 clock,
             )?;
             let access = prepared.access;
-            access.publish(AudioOutputMode::Manual);
+            access.publish(acacia_audio_mixer::AudioOutputMode::Manual);
             let resources = OutputResources {
                 clock: access.clock.clone(),
                 commands: prepared.commands,
@@ -466,7 +467,7 @@ impl AudioOutputStream {
         .0;
 
         stream.start(&consumer)?;
-        access.publish(AudioOutputMode::Realtime);
+        access.publish(acacia_audio_mixer::AudioOutputMode::Realtime);
 
         web_autoplay_resumed.store(autoplay_resumed_at_open(), Ordering::Release);
         Ok((

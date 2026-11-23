@@ -1,10 +1,15 @@
 //! A session over the synthetic microphone goes through the `AudioInput` a game
 //! uses: its gates, its watch and its notices.
 
-use super::testing::{SyntheticDevice, SyntheticMicrophone};
 use super::*;
+use acacia_audio_device::input::testing::{SyntheticDevice, SyntheticMicrophone};
+
 use acacia_audio_core::AudioMemory;
+
+use acacia_audio_core::{AudioError, AudioInputPermission};
+use acacia_audio_device::{AudioInput, AudioInputSession, AudioNotice};
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal as _;
+use acacia_audio_mixer::input::types::AudioInputOptions;
 
 fn input(microphone: &SyntheticMicrophone) -> AudioInput {
     let mut input = AudioInput::new();
@@ -13,7 +18,7 @@ fn input(microphone: &SyntheticMicrophone) -> AudioInput {
 }
 
 fn open(input: &mut AudioInput) -> Result<AudioInputSession, AudioError> {
-    let clock = crate::state::AudioClock(clock(48_000));
+    let clock = acacia_audio_device::AudioClock(clock(48_000));
     input.open(
         &AudioInputOptions::default(),
         &clock,
@@ -70,7 +75,7 @@ fn what_it_says_comes_out_of_the_session_at_the_requested_format() {
     let mut session = input
         .open(
             &AudioInputOptions::default(),
-            &crate::state::AudioClock(output),
+            &acacia_audio_device::AudioClock(output),
             &AudioMemory::default(),
         )
         .unwrap();
@@ -113,5 +118,3 @@ fn a_device_that_refuses_to_open_leaves_no_session() {
     assert_eq!(microphone.opened().len(), 1);
     assert!(!microphone.is_open());
 }
-
-use crate::*;

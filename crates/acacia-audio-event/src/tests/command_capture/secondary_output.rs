@@ -1,5 +1,8 @@
 use super::*;
-use crate::SecondaryOutputConfig;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 /// A secondary rides an existing bus tap, so capture needs no new record.
 #[test]

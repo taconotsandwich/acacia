@@ -2,8 +2,8 @@
 //! be typed in bars and beats of that grid; the document holds seconds, the same
 //! seconds the runtime's grid puts that line on.
 
-use acacia_audio::event::{SegmentCues, Timeline, TimelineTempo};
 use acacia_audio::{AudioEventDefinition, Quantization};
+use acacia_audio_device::{Timeline, event::tempo::SegmentCues, event::tempo::TimelineTempo};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

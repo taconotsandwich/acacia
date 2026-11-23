@@ -51,7 +51,10 @@ impl AudioPanel for MixerPanel {
         let config = load_mixer(host.document.text())?;
         let buses = std::iter::once(format!("Master {} dB", config.master.volume_db))
             .chain(config.buses.iter().map(|bus| {
-                let parent = bus.parent.as_deref().unwrap_or(super::MASTER_BUS);
+                let parent = bus
+                    .parent
+                    .as_deref()
+                    .unwrap_or(acacia_audio_mixer::event::automation::MASTER_BUS);
                 format!("{} {} dB -> {parent}", bus.name, bus.volume_db)
             }))
             .collect::<Vec<_>>()

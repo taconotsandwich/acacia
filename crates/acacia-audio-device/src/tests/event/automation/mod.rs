@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer::event::automation::Automation;
 use acacia_binary::{Value, to_value};
 use proptest::prelude::*;
 

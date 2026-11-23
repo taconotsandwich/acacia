@@ -6,7 +6,7 @@
 /// managed side reads anything else as "the call failed, read the error
 /// buffer".
 pub const FFI_ERROR_BOOL: u8 = 255;
-use acacia_audio_core::ffi::{channels, status_from_audio_error, value};
+use acacia_audio_core::ffi::status_from_audio_error;
 
 pub mod clock;
 mod concurrency_notices;
@@ -18,15 +18,6 @@ pub mod modulator_control;
 pub mod notices;
 mod output;
 pub mod snapshots;
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) use acacia_audio_device::ffi::options::{
-    FfiAudioPlayOptions, marker_positions, resolve_play_options,
-};
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) use acacia_audio_device::ffi::clip::resolve_audio_clip_asset;
-pub(crate) use acacia_audio_device::ffi::clip::resolve_audio_clip_handle;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod source;

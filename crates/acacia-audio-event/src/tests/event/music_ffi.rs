@@ -1,16 +1,15 @@
 use super::*;
-use crate::event::{Stinger, StingerTable, Timeline};
-use crate::{
-    AudioConfig, AudioEventDefinition, AudioEvents, AudioPlugin, AudioState, Fade, Instrument,
-    Quantization, StealingMode,
-};
+use crate::{AudioEvents, AudioPlugin};
 use acacia_app::App;
+use acacia_audio_device::{AudioEventDefinition, AudioState, Instrument, StealingMode};
+use acacia_audio_device::{Timeline, event::stinger::Stinger, event::stinger::StingerTable};
+use acacia_audio_mixer::{clock::Quantization, config::AudioConfig, voice::fade::Fade};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::ptr::null_mut;
 use std::sync::Arc;
 
-fn music_app() -> (App, crate::AudioEventId) {
+fn music_app() -> (App, acacia_audio_mixer::event::AudioEventId) {
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioConfig::default());

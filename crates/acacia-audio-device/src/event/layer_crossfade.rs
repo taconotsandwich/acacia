@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use super::CurveShape;
 use acacia_audio_core::AudioError;
+use acacia_audio_dsp::CurveShape;
 
 /// The range of a parameter over which one blend layer sounds. The layer is
 /// silent outside `start..=end` and at full level between `start + fade_in`

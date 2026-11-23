@@ -14,8 +14,8 @@ pub(super) mod loading;
 use crate::preset::PreparedPreset;
 #[cfg(feature = "convolution")]
 use crate::preset::needs_assets;
-use crate::{AudioCommand, AudioPreset};
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_mixer::{command::AudioCommand, voice::preset::AudioPreset};
 
 impl AudioState {
     pub(super) fn prepare_voice_preset(
@@ -132,7 +132,7 @@ impl PresetApplication {
         &mut self,
         voice: VoiceId,
         tracked: &mut TrackedVoice,
-        sender: &crate::state::command_sink::CommandSink,
+        sender: &acacia_audio_mixer::state::command_sink::CommandSink,
     ) -> Result<(), AudioError> {
         let prepared_now = self.time_stretch.is_some();
         let prepared = &mut self.prepared;

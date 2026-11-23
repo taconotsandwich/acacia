@@ -1,4 +1,7 @@
 use super::*;
+use acacia_audio_mixer::event::automation::Automation;
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 fn automation(parameter: &str, target: AutomationTarget) -> Automation {
     Automation::new(parameter, target, vec![(0.0, 0.0), (1.0, 1.0)]).unwrap()

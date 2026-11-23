@@ -2,12 +2,14 @@
 //! plans the mixer's own pages make. Each reads the file as it stands now.
 
 use acacia_audio::{AudioEventDefinition, ParameterDefinition, ParameterKind};
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use crate::document::FieldEdit;
-use crate::mixer::{
-    MASTER_BUS, ParamPlace, SendChoice, bus_chain, load_mixer, param_place, plan_add_send,
-    plan_remove_window, plan_set_binding_parameter, plan_set_parameter, plan_set_send,
-    plan_set_vca_volume, plan_set_volume, plan_set_window, window_of,
+use crate::{
+    mixer::ParamPlace, mixer::SendChoice, mixer::bus_chain, mixer::load_mixer, mixer::param_place,
+    mixer::plan_add_send, mixer::plan_remove_window, mixer::plan_set_binding_parameter,
+    mixer::plan_set_parameter, mixer::plan_set_send, mixer::plan_set_vca_volume,
+    mixer::plan_set_volume, mixer::plan_set_window, mixer::window_of,
 };
 
 use super::mapping::{RemoteTarget, RemoteValue, number};

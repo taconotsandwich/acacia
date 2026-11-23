@@ -1,21 +1,25 @@
 use crate::mixer::control::EffectControl;
-use crate::{AudioPreset, Modulator, VoiceSend};
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_mixer::dsp::chain::{EffectChain, MAX_EFFECTS};
 use acacia_audio_mixer::voice::modulation::ModulatorInternal;
 use acacia_audio_mixer::voice::routing::{MAX_VOICE_SENDS, update_send};
+use acacia_audio_mixer::{
+    voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend,
+};
 
-pub trait PlayPresetOptions: std::borrow::Borrow<crate::PlayOptions> {
+pub trait PlayPresetOptions:
+    std::borrow::Borrow<acacia_audio_mixer::state::options::PlayOptions>
+{
     fn preset_parameters(&self) -> Option<&[acacia_audio_mixer::preset::effect::PresetParameters]> {
         None
     }
-    fn virtualization(&self) -> crate::event::VirtualSettings {
+    fn virtualization(&self) -> acacia_audio_mixer::event::virtual_behavior::VirtualSettings {
         Default::default()
     }
 }
 
-impl PlayPresetOptions for crate::PlayOptions {}
+impl PlayPresetOptions for acacia_audio_mixer::state::options::PlayOptions {}
 
 #[cfg(feature = "convolution")]
 #[cfg(feature = "test-support")]
@@ -27,7 +31,7 @@ pub(crate) mod assets;
 test_access! {
 
 pub(crate) struct PreparedPreset {
-    pub modulators: [Option<Modulator>; crate::MAX_MODULATORS],
+    pub modulators: [Option<Modulator>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
     pub chain: EffectChain,
     pub controls: [Option<EffectControl>; MAX_EFFECTS],
     pub sends: [Option<VoiceSend>; MAX_VOICE_SENDS],
@@ -37,7 +41,7 @@ pub(crate) struct PreparedPreset {
 impl Default for PreparedPreset {
     fn default() -> Self {
         Self {
-            modulators: [None; crate::MAX_MODULATORS],
+            modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
             chain: EffectChain::default(),
             controls: std::array::from_fn(|_| None),
             sends: [None; MAX_VOICE_SENDS],
@@ -51,7 +55,7 @@ impl PreparedPreset {
             preset: &AudioPreset,
             mut prepare_effect: impl FnMut(
                 usize,
-                &crate::EffectPreset,
+                &acacia_audio_mixer::voice::preset::EffectPreset,
             ) -> Result<acacia_audio_mixer::dsp::chain::PreparedEffect, AudioError>,
             memory: &AudioMemory,
             mut validate_modulator: impl FnMut(&Modulator) -> Result<(), AudioError>,
@@ -59,7 +63,7 @@ impl PreparedPreset {
         ) -> Result<Self, AudioError> {
             if preset.effects.len() > MAX_EFFECTS
                 || preset.sends.len() > MAX_VOICE_SENDS
-                || preset.modulators.len() > crate::MAX_MODULATORS
+                || preset.modulators.len() > acacia_audio_mixer::voice::modulation::MAX_MODULATORS
             {
                 return Err(invalid(
                     "at most eight effects, eight sends and eight modulators are supported",
@@ -87,7 +91,7 @@ impl PreparedPreset {
             for modulator in prepared.modulators.iter().flatten() {
                 modulator.validate_custom_target(|slot| {
                     let effect = prepared.chain.slots().get(slot)?.as_ref()?.effect();
-                    (effect.kind() == crate::DspEffectKind::Custom).then(|| effect.params())
+                    (effect.kind() == acacia_audio_dsp::dsp::DspEffectKind::Custom).then(|| effect.params())
                 })?;
             }
             Ok(prepared)
@@ -101,7 +105,7 @@ pub(crate) fn needs_assets(preset: &AudioPreset) -> bool {
     preset.effects.iter().any(|effect| {
         matches!(
             effect.effect.builtin(),
-            Some(crate::DspEffectConfig::ConvolutionReverb { .. })
+            Some(acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb { .. })
         )
     })
 }

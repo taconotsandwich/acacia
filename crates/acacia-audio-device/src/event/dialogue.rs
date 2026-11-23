@@ -3,9 +3,9 @@ use std::cmp::Ordering;
 use serde::{Deserialize, Serialize};
 
 use super::ChildOptions;
-use super::parameter::ParameterDefinition;
 use super::selection::Random;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::labeled_parameter;
 
 /// A path component matching every label of its argument.
@@ -95,7 +95,7 @@ impl DialogueEvent {
                     "fallback: must not be empty".into(),
                 ));
             }
-            super::nested_field("child", self.child.validate())
+            acacia_audio_core::validation::nested_field("child", self.child.validate())
         }
     }
 

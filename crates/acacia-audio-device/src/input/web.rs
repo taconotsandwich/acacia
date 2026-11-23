@@ -23,12 +23,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
-use crate::clock::DspClock;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::clock::DspClock;
 
-use super::{AudioInputOptions, AudioTimestampSource, DeviceFormat, Opened};
+use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureShared, CaptureWriter, capture_ring};
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_mixer::{input::timestamp::AudioTimestampSource, input::types::AudioInputOptions};
 
 #[cfg(feature = "test-support")]
 pub mod lifecycle;
@@ -104,7 +105,7 @@ struct StreamRequest {
     source_channel: Option<u16>,
     chunk_frames: u32,
     buffer_count: u32,
-    processing: super::AudioInputProcessingOptions,
+    processing: acacia_audio_mixer::input::processing::AudioInputProcessingOptions,
 }
 
 /// Build the ring and the context now and let the stream arrive.
@@ -205,15 +206,18 @@ pub(super) fn open(
 }
 
 impl Owner {
-    pub(super) fn processing_status(&self) -> super::AudioInputProcessingStatus {
+    pub(super) fn processing_status(
+        &self,
+    ) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
         CAPTURES.with(|captures| {
             captures
                 .borrow()
                 .get(&self.id)
                 .and_then(|capture| capture.connected.as_ref())
-                .map_or_else(super::AudioInputProcessingStatus::default, |connected| {
-                    processing::status(&connected.stream)
-                })
+                .map_or_else(
+                    acacia_audio_mixer::input::processing::AudioInputProcessingStatus::default,
+                    |connected| processing::status(&connected.stream),
+                )
         })
     }
 

@@ -1,4 +1,10 @@
 use super::*;
+use acacia_audio_core::BusId;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::event::snapshot::ActiveSnapshot;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::event::snapshot::blend;
+use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FADE_SECONDS: f32 = 1.0;

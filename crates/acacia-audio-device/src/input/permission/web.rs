@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
-use super::AudioInputPermission;
 use crate::input::web::{describe, stop_tracks};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioInputPermission;
 
 const UNDETERMINED: u8 = 0;
 const PENDING: u8 = 1;

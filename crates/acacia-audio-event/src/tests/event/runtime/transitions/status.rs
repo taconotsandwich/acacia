@@ -1,6 +1,14 @@
 use super::*;
-use TransitionPhase::*;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::transition_status::TransitionPhase::*;
+use acacia_audio_mixer::event::transition_status::TransitionStatus;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 
 fn status(h: &Harness, id: AudioEventId) -> TransitionStatus {
     h.events.transition_status(id).unwrap().unwrap()

@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer::config::AudioConfig;
 use midir::os::unix::{VirtualInput, VirtualOutput};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 

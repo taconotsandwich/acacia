@@ -1,4 +1,4 @@
-use super::AudioSessionState;
+use acacia_audio_mixer::session::AudioSessionState;
 
 /// The platform event responsible for a session transition and its recovery.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -2,7 +2,9 @@
 //! typed asset that holds the runtime's own bank and sampler types, with its
 //! samples and MIDI file as asset references.
 
-pub use acacia_audio::MidiSamplerDocument;
+use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
+use acacia_audio_mixer::event::automation::MASTER_BUS;
+
 use acacia_audio::{
     MidiArticulation, MidiInstrument, MidiKeyRange, MidiRegion, MidiSampleLoop, MidiSamplerOptions,
 };
@@ -11,7 +13,6 @@ use crate::document::{
     Diagnostic, asset_reference_diagnostics, bus_reference_diagnostics, document_check,
     parse_document,
 };
-use crate::mixer::MASTER_BUS;
 
 pub const MIDI_SAMPLER_DATA_TYPE: &str = "acacia.audio.midisampler";
 

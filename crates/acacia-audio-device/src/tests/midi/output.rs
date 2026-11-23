@@ -1,5 +1,7 @@
 use super::*;
-use crate::{AudioConfig, MidiDirection};
+use crate::MidiDirection;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::midi::message::MidiMessage;
 use crossbeam_channel::{Receiver, Sender, bounded};
 use std::time::Duration;
 

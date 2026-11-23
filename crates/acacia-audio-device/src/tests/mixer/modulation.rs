@@ -1,5 +1,17 @@
 use crate::*;
+
+use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
+use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
+use acacia_audio_mixer::{
+    clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,
+    config::AudioConfig, config::BusConfig, config::SendTap, event::snapshot::SnapshotData,
+    state::options::PlayOptions, voice::fade::Fade, voice::fade::FadeShape,
+    voice::modulation::LfoWaveform, voice::modulation::MAX_MODULATORS,
+    voice::modulation::ModulationCombination, voice::modulation::Modulator,
+    voice::modulation::ModulatorHandle, voice::modulation::ModulatorOwner,
+    voice::modulation::ModulatorSource,
+};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
@@ -51,7 +63,7 @@ impl Harness {
         let audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(crate::mixer::RenderLimits::new(4, 1), 1000)
+            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(4, 1), 1000)
             .unwrap();
         engine.clock = audio.clock_handle();
         let mixer = AudioMixer::new(&audio, &config).unwrap();

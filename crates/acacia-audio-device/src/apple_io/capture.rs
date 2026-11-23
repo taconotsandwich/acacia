@@ -13,9 +13,9 @@ use objc2_avf_audio::AVAudioSession;
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList, AudioTimeStamp, AudioTimeStampFlags};
 
 use super::{Callback, Port};
-use crate::input::AudioTimestampSource;
 use crate::input::shared::{CaptureBuffers, Destination};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 test_access! {
 

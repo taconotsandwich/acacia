@@ -2,6 +2,7 @@
 //! of them. Blending is the runtime's: an audition renders the real mix through
 //! the current mixer, and never works out a weighted sum here.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::f32::consts::TAU;
 
 use acacia_app::App;
@@ -12,7 +13,7 @@ use acacia_loader::AssetLoaderPlugin;
 
 use crate::document::{document_table, merge_document};
 
-use super::plans::{MASTER_BUS, load_mixer};
+use super::plans::load_mixer;
 use super::rack::{bus_chain, descriptor, editable_kind, parameter_value};
 
 /// `text` with `edit` made to its snapshot. Only what `edit` changes reaches

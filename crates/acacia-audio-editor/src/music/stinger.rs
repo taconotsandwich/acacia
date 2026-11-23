@@ -4,8 +4,10 @@
 
 use std::collections::BTreeSet;
 
-use acacia_audio::event::{MusicSync, Stinger, StingerTable, Timeline};
 use acacia_audio::{AudioEventDefinition, Instrument};
+use acacia_audio_device::{
+    Timeline, event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
+};
 use acacia_editor_rs::UiAction;
 
 use crate::document::{

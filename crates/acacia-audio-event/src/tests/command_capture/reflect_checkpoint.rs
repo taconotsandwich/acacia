@@ -1,12 +1,16 @@
 //! A capture started while taps are sounding replays what they still hold.
 
+use acacia_audio_core::AudioMemory;
+use acacia_audio_device::command_capture::AudioCommandCapture;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::state::reflect::AudioStateBoundary2Internal as _;
+use acacia_audio_dsp::schema::AudioReflectSettings;
 use std::collections::HashMap;
 
 use super::*;
-use crate::mixer::state::RecordedReflections;
-use crate::{MultiPositionEmitter, MultiPositionMode};
 use acacia_audio_dsp::spatial::rooms::emitters::VoiceEmitter;
+use acacia_audio_dsp::{schema::MultiPositionEmitter, schema::MultiPositionMode};
+use acacia_audio_mixer::mixer::state::render::reflections::checkpoint::RecordedReflections;
 
 fn capture(scene: &Scene) -> AudioCommandCapture {
     scene

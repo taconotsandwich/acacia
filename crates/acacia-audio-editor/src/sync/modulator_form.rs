@@ -1,6 +1,7 @@
 //! The fields of one modulator as text, and the spelling of its target: what the
 //! panel shows and what it reads back, held to what the runtime accepts.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::BTreeMap;
 
 use acacia_audio::{
@@ -10,7 +11,6 @@ use acacia_audio::{
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use crate::document::MIXER_SETTINGS_PATH;
-use crate::mixer::MASTER_BUS;
 
 use super::parameters::number;
 

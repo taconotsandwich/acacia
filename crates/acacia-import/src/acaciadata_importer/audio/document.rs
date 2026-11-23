@@ -10,11 +10,11 @@ use std::sync::Arc;
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
 };
-use acacia_audio::event::AudioEventLoader;
 use acacia_audio::{
     AudioConversionProfile, AudioError, AudioEventDefinition, AudioLanguageVariants,
     AudioReflectSettings, AudioStateGroup, AudioSurfaceMaterial, MidiSamplerDocument, SnapshotData,
 };
+use acacia_audio_device::event::definition::AudioEventLoader;
 use acacia_core::Asset;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::Serialize;

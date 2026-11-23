@@ -1,10 +1,19 @@
 //! The synth sources along the authored path: a document holding one compiles
 //! to the node the programmatic API builds, and plays the same samples.
 
+use acacia_audio_device::AudioState;
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind as Kind;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_mixer::source_graph::authoring::AudioGraphSchema;
 use acacia_graph::GraphListValue;
 
 use super::*;
-use crate::source_graph::{MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions, WindOptions};
+use acacia_audio_mixer::{
+    source_graph::MAX_MODAL_MODES, source_graph::ModalMaterial, source_graph::ModalMode,
+    source_graph::ModalOptions, source_graph::WindOptions,
+};
 
 fn descriptor_of(kind: &str) -> NodeKindDescriptor {
     AudioGraphSchema

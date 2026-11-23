@@ -37,8 +37,10 @@ use acacia_scripting_core::{
     FfiAudioCommandCaptureOptions, StatusCode, ffi::access::read_resource, handle_ids::alloc_handle,
 };
 
-use super::{status_from_audio_error, value};
-use crate::{AudioCommandCapture, AudioCommandCaptureOptions, AudioState};
+use super::status_from_audio_error;
+use crate::{AudioCommandCapture, AudioState};
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 test_access! {
 
 type Registry<T> = OnceLock<Mutex<BTreeMap<u64, Arc<Registered<T>>>>>;

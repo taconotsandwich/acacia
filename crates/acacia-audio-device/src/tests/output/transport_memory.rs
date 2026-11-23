@@ -33,7 +33,7 @@ fn refused_transport_growth_preserves_queued_pcm_and_retries_after_budget_increa
         &control,
         (0..256).map(|n| n as f32).collect(),
         48_000,
-        crate::VoiceStart::default(),
+        acacia_audio_mixer::command::VoiceStart::default(),
     );
     producer.pump();
     let memory = control.memory.clone();

@@ -1,7 +1,9 @@
 use super::*;
 use crate::ffi::options::{FfiAudioPlayOptions, resolve_play_options};
-use crate::{AudioCommand, AudioConfig, PlayOptions};
 use acacia_audio_core::AudioClip;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

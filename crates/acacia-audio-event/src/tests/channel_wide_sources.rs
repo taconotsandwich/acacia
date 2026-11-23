@@ -1,4 +1,18 @@
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::{PreparedResampleHistory, VoiceId};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+use acacia_audio_mixer::{command::VoiceStart, voice::source::VoiceSource};
+
 use super::*;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 
 struct Harness {
     audio: AudioState,

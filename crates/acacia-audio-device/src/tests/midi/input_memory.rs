@@ -1,6 +1,6 @@
 use super::*;
-use crate::AudioConfig;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]

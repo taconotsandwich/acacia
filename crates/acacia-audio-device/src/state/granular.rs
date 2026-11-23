@@ -1,7 +1,10 @@
 use super::{AudioState, oscillator::StartSource};
-use crate::{AudioCommand, GranularMonitor, GranularOptions, PlayOptions};
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_mixer::voice::granular::invalid;
+use acacia_audio_mixer::{
+    command::AudioCommand, state::options::PlayOptions, voice::granular::GranularMonitor,
+    voice::granular::GranularOptions,
+};
 
 pub(crate) struct TrackedGranular {
     pub options: GranularOptions,

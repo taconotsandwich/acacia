@@ -1,9 +1,9 @@
 use super::AudioState;
-use crate::{AudioCommand, TimeStretchOptions};
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch;
 use acacia_audio_mixer::voice::time_stretch::TimeStretchOptionsInternal;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_mixer::{command::AudioCommand, voice::time_stretch::TimeStretchOptions};
 
 impl AudioState {
     pub(super) fn prepare_transposition(

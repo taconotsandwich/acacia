@@ -1,4 +1,7 @@
 use super::*;
+use acacia_audio_core::channels::ChannelMixMatrix;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
 
 #[test]
 fn command_capture_replays_live_matrix_replacements_with_unchanged_recorded_values() {

@@ -18,7 +18,8 @@ use crate::ffi::{
     acacia_audio_mixer_is_capture_running, acacia_audio_mixer_set_capture_paused,
     acacia_audio_mixer_start_capture, acacia_audio_mixer_stop_capture,
 };
-use crate::{AudioCommand, AudioMixer, AudioState};
+use crate::{AudioMixer, AudioState};
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;

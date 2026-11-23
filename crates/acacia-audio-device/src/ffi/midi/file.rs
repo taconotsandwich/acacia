@@ -1,5 +1,8 @@
 use super::*;
-use crate::{MidiFile, MidiFileEvent, MidiFileEventKind, MidiFileOptions, MidiFileTimeline};
+use acacia_audio_mixer::{
+    midi::file::MidiFile, midi::file::MidiFileEvent, midi::file::MidiFileEventKind,
+    midi::file::MidiFileOptions, midi::file::MidiFileTimeline,
+};
 use acacia_scripting_core::{
     FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,
     FfiMidiFileTrackInfo,

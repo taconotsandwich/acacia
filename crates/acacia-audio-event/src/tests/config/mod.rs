@@ -1,5 +1,9 @@
 use super::*;
 use acacia_audio_mixer::config::AudioConfigInternal;
+use acacia_audio_mixer::{
+    config::AudioConfig, config::BusConfig, config::SendConfig, config::SendTap,
+    config::SidechainConfig, config::VcaConfig, config::db_to_linear,
+};
 
 mod concurrency;
 
@@ -203,7 +207,7 @@ fn settings_round_trip_routing_effects_and_sidechains() {
     config.buses[0].vca = Some("Game".into());
     config.buses[0]
         .effects
-        .push(crate::dsp::DspEffectConfig::Gain { gain_db: -3.0 });
+        .push(acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: -3.0 });
     config.buses[0].sidechain = Some(SidechainConfig {
         key_bus: "Voice".into(),
         ..Default::default()
@@ -364,8 +368,8 @@ fn retired_bus_config() -> AudioConfig {
 fn a_retired_id_is_not_handed_to_a_bus_without_an_explicit_id() {
     let config = retired_bus_config();
     let (sender, _receiver) = crossbeam_channel::bounded(1);
-    let state = crate::AudioState::new(sender, &config);
-    let mixer = crate::AudioMixer::new(&state, &config).unwrap();
+    let state = acacia_audio_device::AudioState::new(sender, &config);
+    let mixer = acacia_audio_device::AudioMixer::new(&state, &config).unwrap();
 
     assert_eq!(mixer.find_bus("Master"), Some(acacia_audio_core::BusId(0)));
     assert_eq!(mixer.find_bus("Music"), Some(acacia_audio_core::BusId(2)));

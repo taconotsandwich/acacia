@@ -3,14 +3,17 @@
 //! of the mixer before the first edit reaches the file.
 
 use acacia_audio::AudioConfig;
-use acacia_audio::config::{
-    BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
+use acacia_audio_mixer::event::automation::MASTER_BUS;
+use acacia_audio_mixer::{
+    config::BusConfig, config::RetiredBusConfig, config::SendConfig, config::SendTap,
+    config::SidechainConfig, config::VcaConfig,
 };
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;
 
-use super::plans::{
-    MASTER_BUS, bus_index, checked, declared_mixer, load_mixer, named_by, parent_of, removal_of,
+use super::{
+    plans::bus_index, plans::checked, plans::declared_mixer, plans::load_mixer, plans::named_by,
+    plans::parent_of, plans::removal_of,
 };
 use crate::document::FieldEdit;
 

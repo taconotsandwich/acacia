@@ -5,15 +5,16 @@
 //! document closing, the game starting, or the window closing, and each of those
 //! lets go of the notes it holds.
 
+use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
-pub use self::document::{MIDI_SAMPLER_DATA_TYPE, MidiSamplerDocument, sampler_template};
 pub use self::rig::{AuditionStatus, MidiRender, MidiStatus};
 use self::rig::{MidiCommand, MidiLoad, MidiRig, RenderPlan, spawn_sampler};
+pub use self::{document::MIDI_SAMPLER_DATA_TYPE, document::sampler_template};
 use super::controls::{Bindings, not_a_number, number, on_click, on_field};
 use super::input::project_mixer;
 use super::worker::Worker;

@@ -14,7 +14,7 @@
 //! [`Rules`] holds that reasoning and compiles everywhere so the host tests
 //! it; the JNI calls below it are the Android-only part.
 
-use super::AudioInputPermission;
+use acacia_audio_core::AudioInputPermission;
 test_access! {
 
 /// What one poll of the system sees.
@@ -147,8 +147,8 @@ pub mod jni_calls {
     use super::super::watch::Watched;
     use super::{Observation, RequestAction, Rules};
     use crate::android::with_activity;
-    use crate::input::AudioInputPermission;
     use acacia_audio_core::AudioError;
+    use acacia_audio_core::AudioInputPermission;
 
     const RECORD_AUDIO: &str = "android.permission.RECORD_AUDIO";
     /// `PackageManager.PERMISSION_GRANTED`.
@@ -269,8 +269,8 @@ mod jni_calls {
     use super::super::watch::Watched;
     use super::{Observation, RequestAction, Rules};
     use crate::android::with_activity;
-    use crate::input::AudioInputPermission;
     use acacia_audio_core::AudioError;
+    use acacia_audio_core::AudioInputPermission;
 
     const RECORD_AUDIO: &str = "android.permission.RECORD_AUDIO";
     /// `PackageManager.PERMISSION_GRANTED`.

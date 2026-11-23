@@ -122,8 +122,8 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         2,
         diagnostics.clone(),
         reclaim_rx,
-        std::sync::Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -134,7 +134,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
             codec: AudioCodec::Wav,
             source_rate: 48_000,
             channels: 2,
-            buffers: crate::StreamBufferOptions {
+            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
                 ring_ms: 1_500,
                 decode_frames: 1024,
                 ..Default::default()
@@ -162,7 +162,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
             codec: AudioCodec::Flac,
             source_rate: rate,
             channels,
-            buffers: crate::StreamBufferOptions {
+            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
                 ring_ms: 1_500,
                 decode_frames: 1024,
                 ..Default::default()

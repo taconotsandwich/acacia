@@ -1,12 +1,13 @@
 use crate::ffi::types::{FfiAudioEffectPreset, FfiAudioPreset, FfiAudioProcessorValue};
-use crate::{
-    AudioPreset, DspEffectConfig, DspEffectKind, DspValue, EffectDefinition, EffectPreset, SendTap,
-    VoiceSend,
-};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_dsp::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
+use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspValue};
+use acacia_audio_mixer::{
+    config::SendTap, voice::preset::AudioPreset, voice::preset::EffectDefinition,
+    voice::preset::EffectPreset, voice::routing::VoiceSend,
+};
 use acacia_scripting_core::abi;
 use acacia_scripting_core::{FfiAudioModulator, FfiAudioVoiceSend};
 use std::borrow::Cow;
@@ -140,7 +141,7 @@ impl<'a> PresetInput<'a> {
             let modulators = unsafe { slice(raw.modulators, raw.modulator_count, 8)? };
             let mut bytes = effects.len() * size_of::<EffectPreset>()
                 + sends.len() * size_of::<VoiceSend>()
-                + modulators.len() * size_of::<Option<crate::Modulator>>();
+                + modulators.len() * size_of::<Option<acacia_audio_mixer::voice::modulation::Modulator>>();
             for effect in effects {
                 // SAFETY: the caller's contract covers each effect's nested arrays.
                 bytes += unsafe { validate_effect(effect)? };

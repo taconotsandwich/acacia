@@ -1,6 +1,12 @@
+#[cfg(feature = "analysis")]
+use acacia_audio_mixer::analysis::{
+    ConstantQSnapshot, OnsetEvent, OnsetSnapshot, SpectrumSnapshot,
+};
+use acacia_audio_mixer::analysis::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
+
 use super::AudioCommandCaptureLog;
 use crate::control_host::DeviceHost;
-use crate::*;
+
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_mixer::command_capture::host::Rehost;
 
@@ -64,7 +70,8 @@ impl AudioCommandReplay {
         &mut self,
         analyzer: u64,
         path: impl AsRef<std::path::Path>,
-    ) -> Result<crate::AudioCaptureStatus, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_mixer::mixer::capture::AudioCaptureStatus, acacia_audio_core::AudioError>
+    {
         self.inner.export_capture(analyzer, path)
     }
 
@@ -95,7 +102,8 @@ impl AudioCommandReplay {
         &mut self,
         analyzer: u64,
         output: &mut [f32],
-    ) -> Result<crate::AudioPcmRead, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_mixer::input::timestamp::AudioPcmRead, acacia_audio_core::AudioError>
+    {
         self.inner.read_pcm(analyzer, output)
     }
     #[cfg(feature = "analysis")]

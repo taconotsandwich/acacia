@@ -5,11 +5,10 @@ use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world, handle_ids::alloc_handle};
 
-use super::{status_from_audio_error, value};
-use crate::{
-    AudioEvents, AudioLiveContext, AudioLiveSession, AudioMixer, AudioState, BeatClock,
-    MAX_AUDIO_LIVE_REQUEST_BYTES,
-};
+use super::status_from_audio_error;
+use crate::{AudioEvents, AudioLiveContext, AudioLiveSession, MAX_AUDIO_LIVE_REQUEST_BYTES};
+use acacia_audio_core::ffi::value;
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
 
 #[derive(Default)]
 struct LiveHandles(BTreeMap<u64, Entry>);
@@ -79,8 +78,8 @@ fn dispatch<T>(
             .ok_or_else(|| value::invalid("audio mixer not found"))?;
         let mut events = resources.borrow_mut::<AudioEvents>();
         let mut beat = resources.borrow_mut::<BeatClock>();
-        let input = resources.borrow::<crate::AudioInput>();
-        let processors = resources.borrow::<crate::processor::AudioProcessors>();
+        let input = resources.borrow::<acacia_audio_device::AudioInput>();
+        let processors = resources.borrow::<acacia_audio_device::processor::AudioProcessors>();
         f(
             entry,
             &mut AudioLiveContext {

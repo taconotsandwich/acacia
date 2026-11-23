@@ -1,6 +1,19 @@
-use crate::*;
+use acacia_audio_core::{VoiceId, clip::AudioClip};
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_mixer::{
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+    voice::granular::GranularOptions, voice::modulation::LfoWaveform,
+    voice::modulation::ModulationCombination, voice::modulation::Modulator,
+    voice::modulation::ModulatorSource, voice::monitor::PlaybackState,
+    voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions, voice::preset::AudioPreset,
+    voice::source::VoiceSource, voice::stream::StreamingVoiceProducer,
+    voice::stream::streaming_voice_with_latency,
+};
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -76,7 +89,7 @@ fn engine(
         }
         Source::Granular => AudioCommand::PlayGranular {
             voice_id,
-            granular: crate::voice::granular::Granulator::new(
+            granular: acacia_audio_mixer::voice::granular::Granulator::new(
                 &AudioClip::buffered(data, 48_000, 1, 8192, 8192.0 / 48_000.0),
                 GranularOptions {
                     grain_seconds: 0.02,
@@ -379,7 +392,7 @@ fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_co
 fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer
-        .prepare_render(crate::mixer::RenderLimits::new(512, 8), 48_000)
+        .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(512, 8), 48_000)
         .unwrap();
     let mut start = VoiceStart {
         looping: true,

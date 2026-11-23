@@ -1,7 +1,8 @@
 use super::*;
-use crate::MidiQueueOptions;
 use acacia_audio_core::memory::arc_storage_bytes;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_mixer::MidiQueueOptions;
+use acacia_audio_mixer::midi::bank::MidiArticulation;
 use acacia_audio_mixer::midi::sampler::recording::{BorrowedMidiSampler, RecordedMidiSampler};
 use acacia_audio_mixer::sampler::SamplerInternal;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -131,8 +132,8 @@ fn sampler_replay_restores_into_admitted_storage_and_releases_failed_restore() {
     drop(restored_bank);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     let retained = retained + bank_bytes;
-    let mut schedule = crate::clock::deadline::ReplaySchedule::new(
-        Arc::new(crate::DspClock::new(100)),
+    let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(100)),
         &acacia_audio_core::AudioMemory::default(),
     );
     memory.set_limit(None, retained - 1).unwrap();

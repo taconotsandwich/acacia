@@ -1,6 +1,12 @@
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_mixer::source_graph::GraphPin;
+use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+
 use super::*;
 use crate::bank::dependencies::AudioBanksInternal as _;
 use crate::bank::inspection::AudioBanksInternal as _;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
 
@@ -182,10 +188,10 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
     assert_eq!(banks.memory().samples().pcm_bytes, 64);
 }
 
-fn surface(occlusion: f32) -> crate::AudioSurfaceMaterial {
-    crate::AudioSurfaceMaterial {
+fn surface(occlusion: f32) -> acacia_audio_dsp::schema::AudioSurfaceMaterial {
+    acacia_audio_dsp::schema::AudioSurfaceMaterial {
         name: "Wall".into(),
-        transmission: crate::OcclusionParams {
+        transmission: acacia_audio_dsp::spatial::occlusion::OcclusionParams {
             occlusion,
             obstruction: 0.0,
         },
@@ -195,7 +201,8 @@ fn surface(occlusion: f32) -> crate::AudioSurfaceMaterial {
 
 #[test]
 fn a_surface_material_is_a_bank_asset_under_its_original_identity() {
-    use crate::{AudioBankAssetKind, AudioSurfaceMaterial};
+    use crate::AudioBankAssetKind;
+    use acacia_audio_dsp::schema::AudioSurfaceMaterial;
 
     let banks = AudioBanks::default();
     let bank = banks.create("walls").unwrap();
@@ -260,7 +267,8 @@ fn the_closure_of_a_surface_material_retains_its_bank() {
 
 #[test]
 fn a_language_document_reaches_a_surface_material_in_its_closure() {
-    use crate::{AudioLanguageVariant, AudioLanguageVariants, AudioSurfaceMaterial};
+    use crate::{AudioLanguageVariant, AudioLanguageVariants};
+    use acacia_audio_dsp::schema::AudioSurfaceMaterial;
 
     let banks = AudioBanks::default();
     let documents = banks.create("documents").unwrap();

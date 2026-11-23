@@ -1,5 +1,8 @@
 use super::*;
 use crate::test_effect::TypedEffect;
+use acacia_audio_core::{AudioMemory, AudioMemoryCategory, clip::AudioClip};
+use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_mixer::{command::AudioCommand, state::options::PlayOptions};
 
 #[test]
 fn effect_data_budget_refusal_preserves_bus_and_voice_values_without_copying() {

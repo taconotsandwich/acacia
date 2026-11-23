@@ -1,5 +1,8 @@
 use super::*;
-use crate::{MidiFileDivision, MidiFileFormat, MidiFileTimedEvent, MidiFrameRate};
+use acacia_audio_mixer::{
+    midi::file::MidiFileDivision, midi::file::MidiFileFormat, midi::file::MidiFileTimedEvent,
+    midi::file::MidiFrameRate,
+};
 use acacia_scripting_core::{
     FfiMidiFileDispatchInfo, FfiMidiFileEventInfo, FfiMidiFileInfo, FfiMidiFilePlaybackStatus,
     FfiMidiFileTimedInfo, FfiMidiFileTimelineInfo,

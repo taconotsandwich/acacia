@@ -41,8 +41,11 @@ fn read(
 #[cfg(feature = "analysis")]
 #[test]
 fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
-    use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState, SpectrumOptions};
+    use crate::{AudioMixer, AudioState};
     use acacia_audio_core::BusId;
+    use acacia_audio_mixer::{
+        analysis::SpectrumOptions, command::AudioCommand, config::AudioConfig,
+    };
     let (sender, receiver) = crossbeam_channel::bounded(8);
     let config = AudioConfig::default();
     let state = AudioState::new(sender, &config);

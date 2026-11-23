@@ -1,4 +1,12 @@
 use super::*;
+use acacia_audio_core::clip::Waveform;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedSource;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::granular::GrainEnvelope;
+use acacia_audio_mixer::voice::granular::GranularOptions;
+use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
 
 #[test]
 fn command_capture_checkpoint_preserves_generator_phase_random_state_and_live_controls() {

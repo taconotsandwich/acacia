@@ -1,4 +1,13 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::{SpatialParams, spatial::hrtf::HrtfSpatializer};
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_mixer::voice::monitor::VoiceStatus;
 
 fn impulse_clip(frames: usize) -> AudioClip {
     let mut samples = vec![0.0; frames];
@@ -136,12 +145,21 @@ fn custom_spatializer_history_is_reset_once_when_demoted() {
     assert_eq!(h.render(1), [0.0; 2]);
     let high = h.tone(255);
     render_without_memory_operations(&mut h, &mut [0.0; 8]);
-    assert_eq!(resets.load(Ordering::Relaxed), crate::MAX_LISTENERS);
+    assert_eq!(
+        resets.load(Ordering::Relaxed),
+        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+    );
     render_without_memory_operations(&mut h, &mut [0.0; 8]);
-    assert_eq!(resets.load(Ordering::Relaxed), crate::MAX_LISTENERS);
+    assert_eq!(
+        resets.load(Ordering::Relaxed),
+        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+    );
     h.audio.stop(high, Fade::NONE).unwrap();
     assert_eq!(h.render(1), [0.0; 2]);
-    assert_eq!(resets.load(Ordering::Relaxed), crate::MAX_LISTENERS);
+    assert_eq!(
+        resets.load(Ordering::Relaxed),
+        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+    );
 }
 
 #[test]

@@ -1,8 +1,12 @@
 use super::*;
-use crate::AudioEventId;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_mixer::event::AudioEventId;
+#[cfg(test)]
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_mixer::mixer::snapshots::SnapshotActivation;
 use acacia_audio_mixer::mixer::snapshots::Snapshots;
+#[cfg(test)]
+use acacia_audio_mixer::voice::fade::Fade;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn snapshot(name: &str) -> SnapshotData {
@@ -357,10 +361,10 @@ fn snapshot_event_definition_is_admitted_and_shared_until_its_last_owner_retires
 
 #[test]
 fn mixer_snapshot_registration_reports_budget_failure_without_replacing_the_definition() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
-    let audio = crate::AudioState::new(sender, &config);
-    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let audio = acacia_audio_device::AudioState::new(sender, &config);
+    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let memory = audio.memory();
     let mut data = snapshot("Room");
     data.bus_volumes.truncate(1);
@@ -383,8 +387,13 @@ fn mixer_snapshot_registration_reports_budget_failure_without_replacing_the_defi
     assert!(receiver.is_empty());
     memory.set_limit(None, u64::MAX).unwrap();
     mixer.update_snapshots().unwrap();
-    let crate::AudioCommand::SetBusSnapshot { mix, .. } = receiver.try_recv().unwrap() else {
+    let acacia_audio_mixer::command::AudioCommand::SetBusSnapshot { mix, .. } =
+        receiver.try_recv().unwrap()
+    else {
         panic!("snapshot command");
     };
-    assert_eq!(mix.gain_at(0), crate::config::db_to_linear(-12.0));
+    assert_eq!(
+        mix.gain_at(0),
+        acacia_audio_mixer::config::db_to_linear(-12.0)
+    );
 }

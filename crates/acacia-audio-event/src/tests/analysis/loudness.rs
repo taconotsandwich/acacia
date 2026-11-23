@@ -1,9 +1,12 @@
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-use crate::analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot};
 use acacia_audio_mixer::analysis::loudness::filter::KWeighting;
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::{
+    analysis::LoudnessHistogram, analysis::LoudnessSnapshot, analysis::loudness::LoudnessAnalyzer,
+    analysis::loudness::LoudnessShared,
+};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;

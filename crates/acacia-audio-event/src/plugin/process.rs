@@ -222,7 +222,8 @@ pub(super) fn reopen_output(
             runtime.handles.output_error = Some(error.clone());
         })?;
         runtime.handles.output_error = None;
-        runtime.handles.effective_config.output_mode = crate::AudioOutputMode::Realtime;
+        runtime.handles.effective_config.output_mode =
+            acacia_audio_mixer::AudioOutputMode::Realtime;
         runtime.handles.effective_config.output_backend = Some(format.backend);
         runtime.handles.output = Some(format);
         runtime.handles.effective_config.output_device = config.output_device.clone();
@@ -366,7 +367,7 @@ fn owns(runtime: &ProcessRuntime, control: &AudioRuntimeControl, generation: u64
 pub(super) fn refresh_output_route(
     control: &AudioRuntimeControl,
     generation: u64,
-) -> Option<crate::AudioOutputFormat> {
+) -> Option<acacia_audio_device::AudioOutputFormat> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");
     let runtime = process
         .as_mut()
@@ -382,7 +383,7 @@ pub(super) fn refresh_output_route(
 pub(super) fn set_output_mode(
     control: &AudioRuntimeControl,
     generation: u64,
-    mode: crate::AudioOutputMode,
+    mode: acacia_audio_mixer::AudioOutputMode,
     config: &AudioConfig,
 ) -> Result<Option<acacia_audio_device::output::OutputModeChange>, String> {
     let mut process = PROCESS_AUDIO_RUNTIME.lock().expect("process audio runtime");

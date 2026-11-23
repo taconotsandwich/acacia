@@ -2,8 +2,8 @@
 //! seconds. A drag previews on the control and reaches the document once, when
 //! it ends; Escape takes it back and nothing is written.
 
-use acacia_audio::event::CurveShape;
 use acacia_audio::{AudioEventDefinition, Marker};
+use acacia_audio_dsp::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
 use crate::document::{PanelCurve, PanelCurveDomain};

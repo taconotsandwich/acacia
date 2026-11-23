@@ -8,7 +8,6 @@ use glam::Vec3;
 use super::AudioSourceDomain;
 use super::oscillator::StartSource;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
-use crate::{Placement, PlayOptions};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
 use acacia_audio_dsp::SpatialParams;
 use acacia_audio_mixer::command::AudioCommand;
@@ -16,6 +15,7 @@ use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::scoring::VirtualVoice;
 use acacia_audio_mixer::voice::source::VoiceState;
+use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
 
 #[cfg(feature = "test-support")]
 pub mod command;
@@ -140,7 +140,7 @@ impl AudioState {
     pub fn stop_at(
         &self,
         voice_id: VoiceId,
-        at: crate::ScheduledTime,
+        at: acacia_audio_mixer::clock::ScheduledTime,
         fade: Fade,
     ) -> Result<(), AudioError> {
         at.validate(self)?;
@@ -223,7 +223,7 @@ impl AudioState {
             if state.is_terminal() {
                 return VoiceState::Inactive;
             }
-            if state == crate::PlaybackState::Virtualized
+            if state == acacia_audio_mixer::voice::monitor::PlaybackState::Virtualized
                 && self
                     .find_voice(voice_id)
                     .is_some_and(|voice| voice.state == VoiceState::Playing)
@@ -375,12 +375,11 @@ impl AudioState {
     }
 }
 
-pub(crate) use acacia_audio_mixer::state::{validate_clip, validate_render_format};
-
 fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
-    options
-        .cone
-        .map_or(Ok(()), crate::DirectionalCone::validate)?;
+    options.cone.map_or(
+        Ok(()),
+        acacia_audio_dsp::spatial::cone::DirectionalCone::validate,
+    )?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;
     validate_positive(options.playback_rate, "playback_rate")?;

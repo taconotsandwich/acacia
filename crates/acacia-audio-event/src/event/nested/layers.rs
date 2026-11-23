@@ -8,10 +8,10 @@ use std::sync::Arc;
 use acacia_loader::HandleState;
 
 use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTick};
-use crate::ScheduledTime;
 use crate::event::tick::VoiceControls;
-use crate::event::{AudioEventDefinition, EventLayer};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::{AudioEventDefinition, EventLayer};
+use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_audio_mixer::command::MAX_GROUP_VOICES;
 
 #[derive(Clone, Copy)]

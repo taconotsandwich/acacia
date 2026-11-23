@@ -92,7 +92,7 @@ fn granular_ffi_roundtrips_preserves_failed_updates_and_owns_source_pcm() {
         let seek = rx.recv().unwrap();
         #[cfg(feature = "test-support")]
         {
-            let mut mixer = acacia_audio::testing::MixerEngine::new_from_config(
+            let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
                 &acacia_audio::AudioConfig::default(),
             );
             for command in [start, update, seek] {

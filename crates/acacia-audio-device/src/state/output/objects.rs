@@ -7,10 +7,12 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::cmp::Reverse;
 
-use crate::{AudioCommand, AudioMixer, AudioObjectConfig, AudioState, Spatializer};
+use crate::{AudioMixer, AudioState};
 use acacia_audio_core::memory::{AudioMemoryCategory, MemoryReservation};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_dsp::spatial::hrtf::Spatializer;
 use acacia_audio_mixer::command::OutputCommand;
+use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
 
 #[derive(Default)]
 pub(crate) struct AudioObjects {
@@ -167,7 +169,8 @@ impl AudioState {
     fn prepare_restored(
         &self,
         named: Option<&str>,
-    ) -> Result<Option<Box<crate::PreparedSpatializers>>, AudioError> {
+    ) -> Result<Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>, AudioError>
+    {
         let (sample_rate, memory) = (self.clock.sample_rate(), self.memory());
         match self.spatializers.prepare(named, sample_rate, &memory) {
             Err(AudioError::InvalidParameter {
@@ -203,7 +206,7 @@ impl AudioState {
         fn prepare_fallback(
             &self,
             kind: Spatializer,
-        ) -> Result<Option<Box<crate::PreparedSpatializers>>, AudioError> {
+        ) -> Result<Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>, AudioError> {
             self.spatializers.prepare(
                 Some(builtin_name(kind)),
                 self.clock.sample_rate(),
@@ -217,7 +220,7 @@ impl AudioState {
         fn send_voice_spatializer(
             &self,
             voice_id: VoiceId,
-            spatializer: Option<Box<crate::PreparedSpatializers>>,
+            spatializer: Option<Box<acacia_audio_dsp::spatial::renderers::PreparedSpatializers>>,
         ) -> Result<(), AudioError> {
             self.send_control(AudioCommand::Output(OutputCommand::SetVoiceSpatializer {
                 voice_id,

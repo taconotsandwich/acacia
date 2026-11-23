@@ -47,8 +47,8 @@ impl DeviceSpec {
             config
                 .output_device
                 .as_deref()
-                .and_then(crate::AudioBackend::from_device_id)
-        }) == Some(crate::AudioBackend::Phase)
+                .and_then(acacia_audio_mixer::backend::AudioBackend::from_device_id)
+        }) == Some(acacia_audio_mixer::backend::AudioBackend::Phase)
         {
             super::super::phase::validate_device(config.output_device.as_deref())?;
             let format = required.unwrap_or(acacia_audio_mixer::pcm::AudioPcmFormat {
@@ -70,7 +70,7 @@ impl DeviceSpec {
                 selected,
                 format: AudioOutputFormat {
                     buffering: Default::default(),
-                    backend: crate::AudioBackend::Phase,
+                    backend: acacia_audio_mixer::backend::AudioBackend::Phase,
                     device_id: super::super::phase::DEVICE_ID.into(),
                     device_name: super::super::phase::DEVICE_NAME.into(),
                     sample_rate: format.sample_rate,
@@ -116,7 +116,7 @@ impl DeviceSpec {
             .ok_or_else(|| format!("output device has no supported PCM configuration at {} Hz or its default rate {} Hz", config.sample_rate, default.sample_rate()))?;
         let format = AudioOutputFormat {
             buffering: Default::default(),
-            backend: crate::AudioBackend::from_host(host.id())
+            backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())
                 .map_err(|error| error.to_string())?,
             device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
             device_name: device.description().map_or_else(

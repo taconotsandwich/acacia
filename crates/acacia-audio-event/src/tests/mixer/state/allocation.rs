@@ -24,7 +24,7 @@ fn matrix_voice_command(
         clip_sample_rate: source_rate,
         clip_channels: source_channels,
         start: VoiceStart {
-            monitor: Some(crate::VoiceMonitor::default()),
+            monitor: Some(acacia_audio_mixer::voice::monitor::VoiceMonitor::default()),
             playback_rate,
             looping: true,
             ..VoiceStart::default()

@@ -1,13 +1,18 @@
 use super::{instance, mutate, read};
-use crate::ffi::{status_from_audio_error, value};
-use crate::{AudioEventId, ConcurrencySettings};
+use crate::ffi::status_from_audio_error;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{event::AudioEventId, event::concurrency::ConcurrencySettings};
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioConcurrencySettings, StatusCode};
 
-fn change(operation: impl FnOnce(&mut crate::AudioState) -> Result<(), AudioError>) -> StatusCode {
-    match acacia_scripting_core::ffi::access::write_resource::<crate::AudioState, _>(operation) {
+fn change(
+    operation: impl FnOnce(&mut acacia_audio_device::AudioState) -> Result<(), AudioError>,
+) -> StatusCode {
+    match acacia_scripting_core::ffi::access::write_resource::<acacia_audio_device::AudioState, _>(
+        operation,
+    ) {
         Ok(result) => result.map_or_else(status_from_audio_error, |()| StatusCode::Ok),
         Err(status) => {
             acacia_scripting_core::error_buffer::set_last_error(
@@ -101,6 +106,3 @@ pub extern "C" fn acacia_audio_event_get_concurrency_owner(
         read(|events| Ok(instance(events, id)?.concurrency_owner())),
     )
 }
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(crate) use acacia_audio_device::ffi::concurrency::resolve_options;

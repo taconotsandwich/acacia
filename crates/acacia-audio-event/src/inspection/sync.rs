@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AudioBusBindingInspection, AudioBusMeterInspection, AudioEvents, AudioMixer,
-    AudioOwnerInspection, AudioState, AudioStateGroupInspection, BeatClock,
+    AudioBusBindingInspection, AudioEvents, AudioOwnerInspection, AudioStateGroupInspection,
 };
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncInspection {

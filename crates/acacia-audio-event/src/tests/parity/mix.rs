@@ -2,6 +2,12 @@
 //! loud events moving it and every event under it following.
 
 use super::*;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::schema::hdr::HdrConfig;
+use acacia_audio_mixer::schema::hdr::HdrReleaseMode;
 
 /// A full-volume event sits 12 dB over this window, so it lowers the bus 9 dB.
 const WINDOW: HdrConfig = HdrConfig {

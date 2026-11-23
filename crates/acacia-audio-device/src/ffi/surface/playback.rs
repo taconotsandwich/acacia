@@ -272,7 +272,3 @@ pub use super::super::voice::acacia_audio_voice_stop;
 pub use super::super::voice_mix::acacia_audio_voice_get_mix_matrix_gains;
 pub use super::super::voice_mix::acacia_audio_voice_get_mix_matrix_info;
 pub use super::super::voice_mix::acacia_audio_voice_set_mix_matrix;
-pub use acacia_audio_core::ffi::channels::{
-    acacia_audio_layout_from_wave_mask, acacia_audio_layout_get_wave_mask,
-    acacia_audio_layout_validate, acacia_audio_mix_matrix_default, acacia_audio_mix_matrix_process,
-};

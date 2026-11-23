@@ -1,6 +1,4 @@
-use super::RenderLimits;
-use crate::state::command_sink::CommandSink;
-use crate::{AudioCommand, AudioConfig, AudioState, Fade};
+use crate::AudioState;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, BusId, VcaId};
@@ -8,15 +6,17 @@ use acacia_audio_dsp::cost::CpuCost;
 use acacia_audio_dsp::dsp::{DspEffect, DspEffectKind};
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
+use acacia_audio_mixer::mixer::RenderLimits;
+use acacia_audio_mixer::mixer::control::RenderResources;
 use acacia_audio_mixer::mixer::meter::BusMeterInternal;
 use acacia_audio_mixer::mixer::meter::{BusMeter, BusMeterSnapshot};
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
+use acacia_audio_mixer::state::command_sink::CommandSink;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, voice::fade::Fade};
 use acacia_ecs::Resource;
 use std::sync::Arc;
-
-pub(crate) use acacia_audio_mixer::mixer::control::RenderResources;
 
 pub mod effect_control;
 pub use effect_control::{EffectControl, EffectLoadState, EffectParameters};
@@ -38,7 +38,7 @@ pub struct BusInfo {
     pub paused: bool,
     snapshot_mix: acacia_audio_mixer::mixer::snapshot_ramp::SnapshotMix,
     modulators: [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>;
-        crate::MAX_MODULATORS],
+        acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
     effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
     pub effects: [Option<EffectControl>; MAX_EFFECTS],
     #[cfg(feature = "convolution")]
@@ -59,8 +59,8 @@ pub struct BusInfo {
 }
 
 impl BusInfo {
-    pub fn cost(&self) -> super::BusCpuCost {
-        super::BusCpuCost {
+    pub fn cost(&self) -> acacia_audio_mixer::mixer::BusCpuCost {
+        acacia_audio_mixer::mixer::BusCpuCost {
             exclusive: self.meter.exclusive_cost().read(),
             inclusive: self.meter.inclusive_cost().read(),
         }
@@ -101,7 +101,7 @@ pub struct AudioMixer {
     pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: acacia_audio_mixer::mixer::snapshots::Snapshots,
     compensation: Option<Arc<acacia_audio_mixer::mixer::compensation::CompensationMeter>>,
-    clock: Arc<crate::DspClock>,
+    clock: Arc<acacia_audio_mixer::clock::DspClock>,
     buses: DspBuffer<BusInfo>,
     vcas: DspBuffer<VcaInfo>,
     layout: GraphLayout,
@@ -173,7 +173,7 @@ impl AudioMixer {
                 soloed: false,
                 paused: false,
                 snapshot_mix: Default::default(),
-                modulators: [None; crate::MAX_MODULATORS],
+                modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
                 effect_order: acacia_audio_mixer::dsp::chain::EffectOrder::from_count(
                     effects.len(),
                 ),
@@ -271,7 +271,7 @@ impl AudioMixer {
     }
 
     /// The bus's HDR window as the render last ran it, if it has one.
-    pub fn bus_hdr(&self, id: BusId) -> Option<crate::BusHdrInspection> {
+    pub fn bus_hdr(&self, id: BusId) -> Option<acacia_audio_mixer::BusHdrInspection> {
         self.bus(id)?.meter.hdr().read(id)
     }
 
@@ -440,7 +440,6 @@ pub mod onset;
 mod onset;
 
 pub mod pcm;
-pub use handles::{EffectHandle, EffectTarget};
 
 #[cfg(feature = "analysis")]
 #[cfg(feature = "test-support")]

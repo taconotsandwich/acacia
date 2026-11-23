@@ -14,7 +14,7 @@ use acacia_scripting_core::{
 /// readable bytes, for this call.
 pub unsafe fn resolve_options(
     options: In<'_, FfiAudioConcurrencyOptions>,
-) -> Result<crate::ConcurrencyOptions, AudioError> {
+) -> Result<acacia_audio_mixer::event::concurrency::ConcurrencyOptions, AudioError> {
     let Some(options) = options else {
         return Ok(Default::default());
     };
@@ -38,7 +38,7 @@ pub unsafe fn resolve_options(
             .map_err(|_| AudioError::InvalidEvent("concurrency name is not UTF-8".into()))?;
         names.push(name.to_owned());
     }
-    let resolved = crate::ConcurrencyOptions {
+    let resolved = acacia_audio_mixer::event::concurrency::ConcurrencyOptions {
         groups: names,
         owner: options.owner,
         protected: options.protect_from_stealing != 0,

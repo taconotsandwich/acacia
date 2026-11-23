@@ -1,6 +1,6 @@
 use super::AudioState;
-use crate::{AudioCommand, Fade};
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_mixer::{command::AudioCommand, voice::fade::Fade};
 
 impl AudioState {
     /// Ramp buffered/encoded clip transport from its current speed to 0..=1.

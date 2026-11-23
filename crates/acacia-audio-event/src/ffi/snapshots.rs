@@ -1,6 +1,6 @@
-use super::value;
-use crate::SnapshotData;
-use acacia_audio_device::ffi::{mixer, options};
+use acacia_audio_core::ffi::value;
+use acacia_audio_device::ffi::mixer;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi;
 use acacia_scripting_core::assets::loaded_asset;
@@ -38,7 +38,10 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
         Err(status) => return status,
     };
     mixer::mutate(|mixer| {
-        mixer.activate_snapshot(name, options::resolve_fade(fade_ms as f32 / 1000.0, shape)?)
+        mixer.activate_snapshot(
+            name,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
+        )
     })
 }
 
@@ -59,7 +62,10 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
         Err(status) => return status,
     };
     mixer::mutate(|mixer| {
-        mixer.deactivate_snapshot(name, options::resolve_fade(fade_ms as f32 / 1000.0, shape)?)
+        mixer.deactivate_snapshot(
+            name,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
+        )
     })
 }
 

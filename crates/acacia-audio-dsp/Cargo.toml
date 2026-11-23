@@ -69,7 +69,7 @@ wasm-bindgen.workspace = true
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
-acacia-audio-core = { path = "../acacia-audio-core", features = ["test-support"] }
+acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }

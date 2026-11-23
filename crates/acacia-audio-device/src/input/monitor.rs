@@ -9,17 +9,20 @@
 //! plays out what is queued. A finished producer stays with the input until
 //! the mixer has released the ring, and is freed on the game thread.
 
-use crate::VoiceMonitor;
 use crate::state::AudioStateInternal as _;
 use crate::state::{AudioState, StreamPlay};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::input::drift::AudioInputDriftOptionsInternal;
 use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_mixer::voice::stream::{StreamingVoiceProducer, streaming_voice_with_drift};
 
-use super::{AudioInputDriftOptions, AudioInputDriftStatus, Capture, SessionState};
+use super::{Capture, SessionState};
+use acacia_audio_mixer::{
+    input::drift::AudioInputDriftOptions, input::drift::AudioInputDriftStatus,
+};
 
 /// The voice ring holds four times the latency: one part fills before the
 /// voice starts, the rest takes callback jitter.
@@ -28,7 +31,7 @@ const RING_LATENCY_FACTOR: u32 = 4;
 /// How to play the microphone back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AudioInputMonitorOptions {
-    pub concurrency: crate::ConcurrencyOptions,
+    pub concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
     /// The bus the voice plays on, with its effects and meters.
     pub bus: BusId,
     pub volume: f32,

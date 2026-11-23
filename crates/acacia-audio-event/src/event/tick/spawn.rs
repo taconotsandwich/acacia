@@ -8,8 +8,9 @@ use super::EventTick;
 use super::voices::VoiceControls;
 use crate::event::instance::EventVoice;
 use crate::event::voice_options::EventVoiceOptions;
-use crate::event::{AudioEventId, AudioEvents, EventInstance};
+use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_mixer::event::AudioEventId;
 
 impl EventInstance {
     /// Whether the event still owes a voice and its time has come.
@@ -102,7 +103,7 @@ impl AudioEvents {
         controls: &VoiceControls,
         clip: &AudioClip,
         markers: bool,
-        at: crate::ScheduledTime,
+        at: acacia_audio_mixer::clock::ScheduledTime,
     ) -> Result<(), AudioError> {
         let bus = tick
             .mixer

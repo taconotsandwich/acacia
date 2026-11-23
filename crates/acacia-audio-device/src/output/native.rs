@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::config::output::AudioConfigOutputInternal;
 
 enum SwitchRequest {
@@ -57,7 +58,8 @@ impl NativeOutput {
 
     fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
         let mut restore = false;
-        if self.current_config.output_backend == Some(crate::AudioBackend::Asio)
+        if self.current_config.output_backend
+            == Some(acacia_audio_mixer::backend::AudioBackend::Asio)
             && let Some(stream) = &mut self.stream._stream
         {
             restore = !stream.has_failed();

@@ -1,6 +1,7 @@
 use super::mixer;
-use crate::{SendTap, Sidechain};
+use crate::Sidechain;
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_mixer::config::SendTap;
 use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioSidechain, StatusCode};

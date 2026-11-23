@@ -1,4 +1,3 @@
-use crate as runtime_api;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "../../../../benches/support/realtime.rs"]

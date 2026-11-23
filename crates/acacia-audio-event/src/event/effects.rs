@@ -1,7 +1,10 @@
-use super::{AudioEventDefinition, AudioEventId, AudioEvents};
-use crate::{AudioState, DspEffectKind, DspParam, DspValue, PreparedDspValue};
+use super::AudioEvents;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::{dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue};
+use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_mixer::preset::effect::PresetParameters;
 use acacia_audio_mixer::voice::modulation::ModulatorInternal;
@@ -21,13 +24,13 @@ fn invalid() -> AudioError {
 
 pub(super) fn prepare(
     definition: &AudioEventDefinition,
-    processors: &crate::processor::AudioProcessors,
+    processors: &acacia_audio_device::processor::AudioProcessors,
     memory: &AudioMemory,
 ) -> Result<DspBuffer<EventEffect>, AudioError> {
-    if definition.effects.len() > crate::dsp::chain::MAX_EFFECTS {
+    if definition.effects.len() > acacia_audio_mixer::dsp::chain::MAX_EFFECTS {
         return Err(invalid());
     }
-    let mut schemas: [Option<PresetParameters>; crate::dsp::chain::MAX_EFFECTS] =
+    let mut schemas: [Option<PresetParameters>; acacia_audio_mixer::dsp::chain::MAX_EFFECTS] =
         std::array::from_fn(|_| None);
     for (slot, effect) in definition.effects.iter().enumerate() {
         schemas[slot] = Some(effect.resolve_parameters(Some(processors))?);

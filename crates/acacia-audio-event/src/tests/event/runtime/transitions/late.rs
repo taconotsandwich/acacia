@@ -1,5 +1,8 @@
 use super::super::{layer_seek::level, layer_stream_seek::delay_replacement};
 use super::*;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::TransitionLatePolicy;
 
 #[test]
 fn authored_and_overridden_late_policies_control_whether_the_old_audio_keeps_playing() {

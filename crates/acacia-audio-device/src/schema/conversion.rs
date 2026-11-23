@@ -2,9 +2,9 @@ use acacia_binary::Value;
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
-use super::{invalid, non_empty, unit_range};
-use crate::event::nested_field;
+use acacia_audio_core::validation::nested_field;
 use acacia_audio_core::{AudioCodec, AudioError};
+use acacia_audio_core::{validation::invalid, validation::non_empty, validation::unit_range};
 
 /// QOA frame headers hold a channel count the decoder caps here, and the FLAC
 /// format holds no more.

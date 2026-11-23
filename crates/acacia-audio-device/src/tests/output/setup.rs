@@ -1,5 +1,8 @@
 use super::*;
 use crate::output::runtime::OutputPlatform;
+use acacia_audio_mixer::AudioOutputMode;
+use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn playing_output(
@@ -34,13 +37,13 @@ fn playing_output(
         .commands
         .try_send(RuntimeAudioCommand {
             generation,
-            command: crate::AudioCommand::PlayVoice {
+            command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::VoiceId(1),
-                source: crate::VoiceSource::Buffer,
+                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.25; sample_rate as usize + callback_frames].into(),
                 clip_sample_rate: sample_rate,
                 clip_channels: 1,
-                start: crate::VoiceStart::default(),
+                start: acacia_audio_mixer::command::VoiceStart::default(),
             },
         })
         .unwrap();

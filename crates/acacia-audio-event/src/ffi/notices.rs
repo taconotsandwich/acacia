@@ -1,5 +1,7 @@
-use super::{event, value};
-use crate::{AudioEvents, AudioNotice, BeatClock};
+use super::event;
+use crate::AudioEvents;
+use acacia_audio_core::ffi::value;
+use acacia_audio_device::{AudioNotice, clock::beat_clock::BeatClock};
 use acacia_scripting_core::FfiAudioNotice;
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;
@@ -35,7 +37,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
         .len()
         .min(acacia_audio_device::event::concurrency::MAX_POLLED_DECISIONS);
     let out = &mut out[..limit];
-    let concurrency = super::concurrency_notices::begin_poll();
+    let concurrency = acacia_audio_device::ffi::concurrency_notices::begin_poll();
     let sample_rate = read_resource_optional::<BeatClock, _>(BeatClock::sample_rate)
         .flatten()
         .unwrap_or(0);
@@ -65,8 +67,11 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
                     let Some(shared) = concurrency.as_ref() else {
                         continue;
                     };
-                    value.index =
-                        super::concurrency_notices::retain(shared, decision, stored._storage);
+                    value.index = acacia_audio_device::ffi::concurrency_notices::retain(
+                        shared,
+                        decision,
+                        stored._storage,
+                    );
                 }
                 AudioNotice::Marker {
                     event,
@@ -163,7 +168,7 @@ pub unsafe extern "C" fn acacia_audio_poll_notices(out: *mut FfiAudioNotice, cap
     })
     .flatten()
     .unwrap_or(0);
-    super::concurrency_notices::append(out, count) as i32
+    acacia_audio_device::ffi::concurrency_notices::append(out, count) as i32
 }
 
 /// # Safety
@@ -178,7 +183,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_marker_name(
 ) -> i32 {
     event::read(|events| {
         let marker = events
-            .marker(crate::AudioEventId(id), marker)
+            .marker(acacia_audio_mixer::event::AudioEventId(id), marker)
             .ok_or_else(|| acacia_audio_core::AudioError::InvalidEvent("unknown marker".into()))?;
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.

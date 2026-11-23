@@ -14,12 +14,12 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use acacia_app::App;
-use acacia_audio::processor::AudioProcessors;
 use acacia_audio::{
     AudioCommandCapture, AudioCommandCaptureLog, AudioCommandCaptureOptions, AudioError,
     AudioEvents, AudioInput, AudioLiveCaptureHost, AudioLiveContext, AudioLiveUpdate,
     AudioLiveUpdateOptions, AudioMixer, AudioState, BeatClock,
 };
+use acacia_audio_device::processor::AudioProcessors;
 use acacia_ecs::{Phase, Res, ResMut, Resource};
 use serde::Serialize;
 

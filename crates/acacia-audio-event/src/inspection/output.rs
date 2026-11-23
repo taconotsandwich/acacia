@@ -1,8 +1,11 @@
 use acacia_audio_device::state::output::secondary::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, EnvelopeOptions, Spatializer};
+use crate::AudioEvents;
 use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_dsp::spatial::hrtf::Spatializer;
+use acacia_audio_mixer::analysis::EnvelopeOptions;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutputInspection {

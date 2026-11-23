@@ -1,5 +1,5 @@
 use super::*;
-use crate::{MidiBankOptions, MidiSampleBank};
+use acacia_audio_mixer::{midi::bank::MidiBankOptions, midi::bank::MidiSampleBank};
 use acacia_scripting_core::abi::{IdOut, In};
 use acacia_scripting_core::{
     FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiInstrument, FfiMidiRegion,

@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_device::EventLayer;
 
 #[test]
 fn rejected_predecessor_storage_preserves_jump_and_updates_reuse_its_slot() {

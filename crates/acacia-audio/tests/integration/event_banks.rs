@@ -119,7 +119,7 @@ fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
         assert_eq!((value.residency_leases, value.unloading), (1, 1));
         scope.with_mut(tick);
         let mut engine =
-            acacia_audio::testing::MixerEngine::new_from_config(&AudioConfig::default());
+            acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
         for command in receiver.try_iter() {
             engine.apply_command(command).unwrap();
         }

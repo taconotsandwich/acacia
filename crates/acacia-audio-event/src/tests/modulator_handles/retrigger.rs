@@ -1,5 +1,14 @@
 use super::*;
-use crate::{Fade, LfoWaveform, ModulatorHandle};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
+use acacia_audio_mixer::voice::preset::AudioPreset;
+use acacia_audio_mixer::{
+    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle,
+};
 
 struct Fixture {
     audio: AudioState,
@@ -144,7 +153,7 @@ fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() 
     f.render(8192, 64);
     assert_eq!(
         f.audio.voice_monitor(f.voice).unwrap().read().state,
-        crate::PlaybackState::Finished
+        acacia_audio_mixer::voice::monitor::PlaybackState::Finished
     );
 }
 
@@ -163,7 +172,9 @@ fn modulator_restart_clears_sidechain_history() {
     let mut state = acacia_audio_mixer::voice::modulation::ModulatorState::new(definition);
     assert!(state.next(1000, 1.0) > 0.9);
     assert!(state.next(1000, 0.0) > 0.9);
-    state.control(crate::ModulatorAction::Restart { release: false });
+    state.control(
+        acacia_audio_mixer::voice::modulation::ModulatorAction::Restart { release: false },
+    );
     assert_eq!(state.next(1000, 0.0), 0.0);
 }
 

@@ -1,19 +1,14 @@
 //! The data contract of the event, mix, spatial, music, and delivery features.
 //! Everything here parses, serializes, and validates so editors can author it.
 
-pub use crate::event::{
-    ChildOptions, CurveShape, DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent, LayerCrossfade,
-    MusicPlaylist, MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule,
-    PlaylistItem, SegmentCues, SequenceMode, SequenceSettings, Stinger, StingerTable, SwitchCase,
-    SwitchContainer, TimelineTempo, VirtualBehavior, VirtualSettings,
+pub use crate::{
+    event::ChildOptions, event::DIALOGUE_WILDCARD, event::DialogueEntry, event::DialogueEvent,
+    event::LayerCrossfade, event::MusicPlaylist, event::MusicRuleMatch,
+    event::MusicSwitchContainer, event::MusicSync, event::MusicTransitionRule, event::PlaylistItem,
+    event::SegmentCues, event::SequenceMode, event::SequenceSettings, event::Stinger,
+    event::StingerTable, event::SwitchCase, event::SwitchContainer, event::TimelineTempo,
 };
-pub use acacia_audio_dsp::schema::{AudioDiffractionSettings, AudioPortal, AudioRoom};
-pub use acacia_audio_dsp::schema::{AudioReflectSettings, MultiPositionEmitter, MultiPositionMode};
-pub use acacia_audio_dsp::schema::{AudioSurface, AudioSurfaceMaterial};
-pub use acacia_audio_mixer::schema::hdr::{HdrConfig, HdrReleaseMode};
-pub use acacia_audio_mixer::schema::output::{
-    AmbisonicOrder, AudioObjectConfig, SecondaryOutputConfig,
-};
+
 pub use conversion::{
     AudioConversionProfile, AudioConversionSettings, AudioConversionTarget, CONVERSION_TARGETS,
 };
@@ -24,8 +19,6 @@ pub use loaders::{
 pub use localization::{AudioLanguageVariant, AudioLanguageVariants};
 pub use midi_sampler::MidiSamplerDocument;
 pub use state_group::{AudioStateEntry, AudioStateGroup, AudioStateTransition};
-
-pub(crate) use acacia_audio_core::validation::{invalid, non_empty, unit_range};
 
 pub mod conversion;
 

@@ -1,6 +1,6 @@
 use super::*;
-use crate::MidiDecoder;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_mixer::midi::decoder::MidiDecoder;
 use rtrb::{Consumer, Producer as RingProducer, RingBuffer};
 
 struct Slot {

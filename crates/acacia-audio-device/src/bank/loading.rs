@@ -169,7 +169,7 @@ impl Registry {
                 }
                 clip
             };
-            crate::state::validate_clip(&clip, rate)?;
+            acacia_audio_mixer::state::validate_clip(&clip, rate)?;
             Ok(clip)
         })?;
         registry.insert_asset(

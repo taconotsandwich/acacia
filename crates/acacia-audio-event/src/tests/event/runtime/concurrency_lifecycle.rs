@@ -1,4 +1,11 @@
 use super::*;
+use acacia_audio_device::EventCommand;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
 
 #[test]
 fn cooldown_history_is_bounded_and_expired_owners_free_capacity() {

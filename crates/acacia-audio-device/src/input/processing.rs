@@ -1,9 +1,6 @@
-pub use acacia_audio_mixer::input::processing::AudioInputProcessingCapabilities;
-pub use acacia_audio_mixer::input::processing::AudioInputProcessingMode;
-pub use acacia_audio_mixer::input::processing::AudioInputProcessingOptions;
-pub use acacia_audio_mixer::input::processing::AudioInputProcessingState;
-pub use acacia_audio_mixer::input::processing::AudioInputProcessingStatus;
-
+use acacia_audio_mixer::input::processing::AudioInputProcessingCapabilities;
+#[cfg(any(target_os = "ios", test, feature = "test-support"))]
+use acacia_audio_mixer::input::processing::AudioInputProcessingMode;
 #[cfg(any(target_os = "ios", any(test, feature = "test-support")))]
 #[cfg(feature = "test-support")]
 pub mod apple;
@@ -33,7 +30,7 @@ pub(super) fn capabilities() -> Result<AudioInputProcessingCapabilities, AudioEr
         any(not(target_os = "android"), test)
     ))]
     {
-        Ok(AudioInputProcessingCapabilities::default())
+        Ok(acacia_audio_mixer::input::processing::AudioInputProcessingCapabilities::default())
     }
 }
 test_access! {
@@ -43,7 +40,7 @@ test_access! {
 pub(super) fn shared_echo_preference(
     modes: impl Iterator<Item = AudioInputProcessingMode>,
 ) -> Result<bool, AudioError> {
-    use AudioInputProcessingMode::{Preferred, RequireDisabled, Required};
+use acacia_audio_mixer::{input::processing::AudioInputProcessingMode::Preferred, input::processing::AudioInputProcessingMode::RequireDisabled, input::processing::AudioInputProcessingMode::Required};
     let (mut prefer, mut required, mut forbidden) = (false, false, false);
     for mode in modes {
         prefer |= matches!(mode, Preferred | Required);

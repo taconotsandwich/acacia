@@ -6,7 +6,6 @@ publish = false
 
 [features]
 default = []
-test-support = []
 wav = []
 # The shared KEMAR HRTF dataset cache in `AudioMemory`; acacia-audio's `hrtf`
 # turns it on.

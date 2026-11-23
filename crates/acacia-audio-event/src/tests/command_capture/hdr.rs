@@ -1,5 +1,10 @@
 use super::checkpoint::finish;
 use super::*;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::schema::hdr::HdrConfig;
+use acacia_audio_mixer::schema::hdr::HdrReleaseMode;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 const WINDOW: HdrConfig = HdrConfig {
     threshold_db: -12.0,

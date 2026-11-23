@@ -5,12 +5,13 @@ use std::sync::Arc;
 use acacia_loader::{Handle, HandleState};
 use serde::{Deserialize, Serialize};
 
-use crate::event::SnapshotData;
-use crate::event::instance::AudioEventId;
 use crate::event::runtime::AudioEvents;
-use crate::{AudioMixer, AudioStateGroup, Fade, ScheduledTime};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::event::parameter_value::invalid;
+use acacia_audio_device::{AudioMixer, schema::AudioStateGroup};
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::{clock::ScheduledTime, voice::fade::Fade};
 
 /// One registered group as the inspector sees it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

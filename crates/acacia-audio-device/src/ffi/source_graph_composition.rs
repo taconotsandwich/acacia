@@ -5,12 +5,12 @@ use acacia_scripting_core::error_buffer::report;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::value;
-use crate::GraphComposition;
-use crate::GraphPin;
-use crate::GraphPreset;
 use crate::SourceGraphDefinition;
 use acacia_audio_core::GraphError;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::source_graph::GraphComposition;
+use acacia_audio_mixer::source_graph::GraphPin;
+use acacia_audio_mixer::source_graph::GraphPreset;
 
 const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
 

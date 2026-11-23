@@ -84,8 +84,9 @@ volume = 0.25
         assert!(matches!(&command, AudioCommand::PlayGroup(_)));
         #[cfg(feature = "test-support")]
         {
-            let mut engine =
-                acacia_audio::testing::MixerEngine::new_from_config(&AudioConfig::default());
+            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
+                &AudioConfig::default(),
+            );
             engine.apply_command(command).unwrap();
             let mut output = [0.0; 16];
             engine.render(&mut output, 8, 2, 48_000);
@@ -118,8 +119,9 @@ volume = 0.25
         assert!(matches!(transition, AudioCommand::TransitionGroup(_)));
         #[cfg(feature = "test-support")]
         {
-            let mut engine =
-                acacia_audio::testing::MixerEngine::new_from_config(&AudioConfig::default());
+            let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(
+                &AudioConfig::default(),
+            );
             engine.apply_command(transition).unwrap();
             let mut output = [0.0; 256];
             engine.render(&mut output, 128, 2, 48_000);

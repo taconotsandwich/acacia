@@ -8,12 +8,13 @@ use std::sync::Arc;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use crate::stream::decoder::AudioDecoder;
+use crate::stream::load_clip;
 use crate::stream::probe::{OPUS_SAMPLE_RATE, OpusHead, parse_opus_head};
 use crate::stream::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
-use crate::stream::{decode_error, load_clip};
 use acacia_audio_core::AudioCodec;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::error::AudioError;
+use acacia_audio_core::error::decode_error;
 
 /// Opus always decodes at this rate, regardless of its recorded input rate.
 pub const OUTPUT_SAMPLE_RATE: u32 = OPUS_SAMPLE_RATE;

@@ -8,13 +8,17 @@ use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiAudioCaptureStatus, StatusCode};
 
+use super::FFI_ERROR_BOOL;
 #[cfg(feature = "wav")]
 use super::mixer;
-use super::{FFI_ERROR_BOOL, value};
-#[cfg(feature = "wav")]
-use crate::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
 #[cfg(feature = "wav")]
 use acacia_audio_core::BusId;
+use acacia_audio_core::ffi::value;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::{
+    mixer::capture::AudioCaptureFormat, mixer::capture::AudioCaptureOptions,
+    mixer::capture::AudioCaptureStatus,
+};
 
 #[cfg(not(feature = "wav"))]
 fn disabled() -> StatusCode {

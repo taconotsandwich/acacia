@@ -1,7 +1,10 @@
-use crate::{
-    AudioConfig, AudioState, MixerEngine, PlayOptions, TimeStretchOptions, TimeStretchQuality,
-};
+use crate::MixerEngine;
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::{
+    config::AudioConfig, state::options::PlayOptions, voice::time_stretch::TimeStretchOptions,
+    voice::time_stretch::TimeStretchQuality,
+};
 
 #[derive(Clone, Copy)]
 struct Case {

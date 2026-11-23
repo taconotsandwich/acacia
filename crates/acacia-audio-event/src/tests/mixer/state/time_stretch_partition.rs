@@ -1,6 +1,10 @@
 use super::*;
+#[cfg(test)]
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::MixerEngine;
+use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
 
 #[test]
 fn buffered_stretch_preserves_pcm_markers_and_live_controls_across_callback_sizes() {

@@ -52,7 +52,7 @@ crossbeam-channel.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp", features = ["test-support"] }
-acacia-audio-core = { path = "../acacia-audio-core", features = ["test-support"] }
+acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }

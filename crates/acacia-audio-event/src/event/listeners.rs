@@ -1,6 +1,7 @@
-use super::{AudioEventId, AudioEvents, EventInstance};
-use crate::{ListenerSelection, ListenerSet};
+use super::{AudioEvents, EventInstance};
 use acacia_audio_core::AudioError;
+use acacia_audio_dsp::{spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet};
+use acacia_audio_mixer::event::AudioEventId;
 
 impl EventInstance {
     /// Local selection copied from the definition when the event is created.
@@ -28,9 +29,11 @@ impl EventInstance {
             .or(self.placement)
             .and_then(|placement| match placement {
                 #[cfg(feature = "dimension-3d")]
-                crate::Placement::At3D(position) => Some(position),
+                acacia_audio_mixer::state::options::Placement::At3D(position) => Some(position),
                 #[cfg(feature = "dimension-2d")]
-                crate::Placement::At2D(position) => Some(position.extend(0.0)),
+                acacia_audio_mixer::state::options::Placement::At2D(position) => {
+                    Some(position.extend(0.0))
+                }
                 _ => self.position,
             })
     }

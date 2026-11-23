@@ -8,10 +8,12 @@ mod order;
 #[path = "matrix/rows.rs"]
 mod rows;
 
-use acacia_audio::event::{
-    MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule, Stinger, SwitchCase,
-};
 use acacia_audio::{AudioEventDefinition, Fade, FadeShape, Instrument, ParameterKind};
+use acacia_audio_device::{
+    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
+    event::music_switch::MusicTransitionRule, event::stinger::MusicSync, event::stinger::Stinger,
+    event::switch::SwitchCase,
+};
 
 use super::super::matrix::rows::{parse_rules, rules_text};
 use super::super::matrix::{
@@ -408,7 +410,7 @@ fn a_new_music_switch_starts_on_a_labeled_parameter_and_says_what_it_lacks() {
 
     // A timeline, or what only voices carry, stays until a person clears it.
     let mut timed = parse(&single);
-    timed.timeline.cues = Some(acacia_audio::event::SegmentCues {
+    timed.timeline.cues = Some(acacia_audio_device::event::tempo::SegmentCues {
         entry_seconds: 0.5,
         exit_seconds: None,
     });

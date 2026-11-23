@@ -1,10 +1,11 @@
 use super::*;
 use acacia_audio_mixer::backend::AudioBackendInternal;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 
 fn format() -> AudioOutputFormat {
     AudioOutputFormat {
         buffering: Default::default(),
-        backend: crate::AudioBackend::CoreAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         device_id: "test:output".into(),
         device_name: "Output".into(),
         sample_rate: 44_100,
@@ -14,7 +15,10 @@ fn format() -> AudioOutputFormat {
 
 #[test]
 fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
-    for selected in [None, Some(crate::AudioBackend::Wasapi)] {
+    for selected in [
+        None,
+        Some(acacia_audio_mixer::backend::AudioBackend::Wasapi),
+    ] {
         let config = AudioConfig {
             output_backend: selected,
             output_device: Some("wasapi:missing".into()),
@@ -26,17 +30,23 @@ fn recovery_defaults_to_the_requested_backend_when_a_device_disappears() {
             if requested.output_device.is_some() {
                 Err("disconnected".into())
             } else {
-                assert_eq!(requested.output_backend, Some(crate::AudioBackend::Wasapi));
+                assert_eq!(
+                    requested.output_backend,
+                    Some(acacia_audio_mixer::backend::AudioBackend::Wasapi)
+                );
                 Ok(AudioOutputFormat {
                     buffering: Default::default(),
-                    backend: crate::AudioBackend::Wasapi,
+                    backend: acacia_audio_mixer::backend::AudioBackend::Wasapi,
                     ..format()
                 })
             }
         })
         .unwrap();
         assert_eq!(attempts, 2);
-        assert_eq!(output.format.backend, crate::AudioBackend::Wasapi);
+        assert_eq!(
+            output.format.backend,
+            acacia_audio_mixer::backend::AudioBackend::Wasapi
+        );
     }
 }
 
@@ -102,7 +112,10 @@ fn recovery_reports_both_failures_and_never_retries_the_default_twice() {
 #[ignore = "requires a real default audio output device; injects device failure"]
 fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voice() {
     let config = AudioConfig {
-        output_backend: Some(crate::AudioBackend::from_host(cpal::default_host().id()).unwrap()),
+        output_backend: Some(
+            acacia_audio_mixer::backend::AudioBackend::from_host(cpal::default_host().id())
+                .unwrap(),
+        ),
         buffer_size: 256,
         physical_voices: 2,
         ..Default::default()
@@ -116,18 +129,18 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
         None,
     )
     .unwrap();
-    let monitor = crate::VoiceMonitor::default();
+    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
     resources
         .commands
         .try_send(RuntimeAudioCommand {
             generation,
-            command: crate::AudioCommand::PlayVoice {
+            command: acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::VoiceId(1),
-                source: crate::VoiceSource::Buffer,
+                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
                 clip_data: vec![0.0; 96_000].into(),
                 clip_sample_rate: 48_000,
                 clip_channels: 1,
-                start: crate::VoiceStart {
+                start: acacia_audio_mixer::command::VoiceStart {
                     looping: true,
                     monitor: Some(monitor.clone()),
                     ..Default::default()
@@ -168,7 +181,10 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
         ((resources.clock.current_samples() > before) && (monitor.played_seconds() > played))
             .then_some(())
     });
-    assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
+    assert_eq!(
+        monitor.read().state,
+        acacia_audio_mixer::voice::monitor::PlaybackState::Playing
+    );
     assert_eq!(control.current_generation(), generation);
     let owner_stopped = Arc::downgrade(&owner.consumer);
     drop(owner);

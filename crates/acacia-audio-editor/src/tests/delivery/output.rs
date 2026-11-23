@@ -1,9 +1,9 @@
 use acacia_app::{AuthoringSettingsProvider, SettingsProvider};
-use acacia_audio::config::{HapticBusRow, SecondaryOutputRow};
 use acacia_audio::{
     AmbisonicOrder, AudioBackend, AudioConfig, AudioMixer, AudioObjectConfig, AudioState,
     EnvelopeMode, EnvelopeOptions, Spatializer,
 };
+use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
 use crate::document::FieldEdit;
 use crate::mixer::load_mixer;

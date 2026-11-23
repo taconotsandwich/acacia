@@ -3,11 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_audio::event::DIALOGUE_WILDCARD;
 use acacia_audio::{
     AudioEventDefinition, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags,
     ParameterKind,
 };
+use acacia_audio_device::event::dialogue::DIALOGUE_WILDCARD;
 
 use super::modulator_form::named;
 use super::names::{

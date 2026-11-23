@@ -1,7 +1,8 @@
-use super::{AudioEventId, AudioEvents, EventInstance, EventState, TransitionPhase};
-use crate::AudioState;
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioState;
 use acacia_audio_device::state::play::transition::AudioStateInternal as _;
+use acacia_audio_mixer::{event::AudioEventId, event::transition_status::TransitionPhase};
 
 impl AudioEvents {
     /// Request cancellation of a pending transition or seek. True queues an
@@ -121,7 +122,9 @@ impl AudioEvents {
     }
 }
 
-fn request_is_committed(progress: &super::transition_status::TransitionProgress) -> bool {
+fn request_is_committed(
+    progress: &acacia_audio_mixer::event::transition_status::TransitionProgress,
+) -> bool {
     matches!(
         progress.read().0,
         TransitionPhase::Fading | TransitionPhase::Started

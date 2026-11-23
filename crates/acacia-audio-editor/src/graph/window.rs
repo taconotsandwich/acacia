@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use acacia_audio::source_graph::authoring::AudioGraphDescriptorKeys as Keys;
+use acacia_audio_mixer::source_graph::authoring::AudioGraphDescriptorKeys as Keys;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window, json};

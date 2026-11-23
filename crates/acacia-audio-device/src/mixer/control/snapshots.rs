@@ -1,6 +1,6 @@
 use super::*;
-use crate::event::SnapshotData;
 use crate::mixer::control::effect_control::EffectControlInternal as _;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 impl AudioMixer {
     pub fn register_snapshot(&mut self, snapshot: &SnapshotData) -> Result<(), AudioError> {
@@ -150,16 +150,16 @@ impl AudioMixer {
 pub trait AudioMixerInternal: Sized {
     fn acquire_snapshot_event(
         &mut self,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_mixer::event::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
-        start_at: crate::ScheduledTime,
+        start_at: acacia_audio_mixer::clock::ScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError>;
 
     fn release_snapshot_event(
         &mut self,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_mixer::event::AudioEventId,
         name: &str,
         sample: u64,
         fade: Fade,
@@ -167,7 +167,7 @@ pub trait AudioMixerInternal: Sized {
 
     fn set_snapshot_event_intensity(
         &mut self,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_mixer::event::AudioEventId,
         name: &str,
         sample: u64,
         intensity: f32,
@@ -178,9 +178,9 @@ pub trait AudioMixerInternal: Sized {
 impl AudioMixerInternal for AudioMixer {
     fn acquire_snapshot_event(
         &mut self,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_mixer::event::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
-        start_at: crate::ScheduledTime,
+        start_at: acacia_audio_mixer::clock::ScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {
@@ -193,7 +193,7 @@ impl AudioMixerInternal for AudioMixer {
 
     fn release_snapshot_event(
         &mut self,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_mixer::event::AudioEventId,
         name: &str,
         sample: u64,
         fade: Fade,
@@ -205,7 +205,7 @@ impl AudioMixerInternal for AudioMixer {
 
     fn set_snapshot_event_intensity(
         &mut self,
-        owner: crate::AudioEventId,
+        owner: acacia_audio_mixer::event::AudioEventId,
         name: &str,
         sample: u64,
         intensity: f32,

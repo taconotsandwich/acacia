@@ -1,4 +1,11 @@
 use super::*;
+use acacia_audio_mixer::midi::bank::MidiArticulation;
+
+#[cfg(test)]
+use acacia_audio_mixer::midi::bank::MidiSampleBank;
+use acacia_audio_mixer::midi::bank::MidiSampleLoop;
+#[cfg(test)]
+use acacia_audio_mixer::midi::file::MidiFileTimeline;
 use acacia_audio_mixer::sampler::SamplerInternal;
 use std::hint::black_box;
 

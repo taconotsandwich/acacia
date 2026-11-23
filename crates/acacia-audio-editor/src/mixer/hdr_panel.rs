@@ -1,6 +1,7 @@
 //! The HDR page: the mixer's windows, what one holds a level to, and what it
 //! does to the game.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -19,7 +20,7 @@ use super::hdr::{
     send_window, window_of, window_view_text, windows_text,
 };
 use super::panel::MIXER_DATA_TYPE;
-use super::plans::{MASTER_BUS, load_mixer};
+use super::plans::load_mixer;
 
 const WINDOWS: &str = "mixer-hdr-windows";
 const VIEW_TEXT: &str = "mixer-hdr-view-text";

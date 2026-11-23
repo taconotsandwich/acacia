@@ -2,8 +2,9 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 
-use crate::{AudioState, VoiceState};
+use crate::AudioState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_mixer::voice::source::VoiceState;
 
 use super::status_from_audio_error;
 
@@ -19,7 +20,7 @@ pub extern "C" fn acacia_audio_voice_set_tape_speed(
         state.set_tape_speed(
             VoiceId(voice),
             speed,
-            super::options::resolve_fade(seconds, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(seconds, shape)?,
         )
     })
 }
@@ -40,7 +41,7 @@ pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8
     with_audio_state_mut(|state| {
         state.stop(
             VoiceId(voice_id),
-            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }
@@ -75,7 +76,7 @@ pub extern "C" fn acacia_audio_voice_set_volume(
         state.set_volume(
             VoiceId(voice_id),
             volume,
-            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }

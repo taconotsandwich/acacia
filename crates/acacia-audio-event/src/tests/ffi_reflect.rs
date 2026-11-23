@@ -1,5 +1,7 @@
 use super::*;
-use crate::{AudioConfig, AudioState};
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 #[test]

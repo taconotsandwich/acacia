@@ -1,4 +1,7 @@
 use super::*;
+use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::SidechainConfig;
+use acacia_audio_mixer::mixer::RenderLimits;
 
 fn render(chunk: usize, attack_ms: f32, release_ms: f32) -> [f32; 192] {
     let config = config(vec![

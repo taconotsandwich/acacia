@@ -6,12 +6,11 @@ use std::sync::Arc;
 use acacia_loader::HandleState;
 
 use super::tick::EventTick;
-use super::{
-    AudioEventDefinition, AudioEventId, AudioEvents, EventCommand, EventInstance, EventState,
-    ParameterFlags,
-};
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::event::parameter_value::{ParameterValue, invalid};
+use acacia_audio_device::{AudioEventDefinition, EventCommand};
+use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterFlags};
 
 impl AudioEvents {
     pub(super) fn update_command_instrument(
@@ -73,7 +72,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         command: &EventCommand,
         definition: Option<Arc<AudioEventDefinition>>,
-        start_at: Option<crate::ScheduledTime>,
+        start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
     ) -> Result<(), AudioError> {
         if let EventCommand::StartEvent { event, parameters } = command {
             let launched = self.start_referenced(

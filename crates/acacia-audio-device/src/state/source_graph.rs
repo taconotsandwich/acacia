@@ -1,6 +1,6 @@
 use super::AudioState;
-use crate::GraphValue;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::source_graph::runtime::GraphRendererControlInternal;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphReplacementInternal;
 
@@ -13,9 +13,9 @@ impl AudioState {
     pub fn replace_graph(
         &mut self,
         voice: VoiceId,
-        graph: &crate::SourceGraph,
+        graph: &acacia_audio_mixer::source_graph::SourceGraph,
         at: u64,
-        fade: crate::Fade,
+        fade: acacia_audio_mixer::voice::fade::Fade,
     ) -> Result<(), AudioError> {
         self.replace_graph_edit(voice, None, graph, at, fade)
     }
@@ -23,7 +23,7 @@ impl AudioState {
     pub fn graph_replacement_state(
         &self,
         voice: VoiceId,
-    ) -> Result<crate::GraphReplacementState, AudioError> {
+    ) -> Result<acacia_audio_mixer::source_graph::GraphReplacementState, AudioError> {
         self.tracked(voice)?
             .graph
             .as_ref()
@@ -81,9 +81,9 @@ pub trait AudioStateInternal: Sized {
         &mut self,
         voice: VoiceId,
         identity: Option<u64>,
-        graph: &crate::SourceGraph,
+        graph: &acacia_audio_mixer::source_graph::SourceGraph,
         at: u64,
-        fade: crate::Fade,
+        fade: acacia_audio_mixer::voice::fade::Fade,
     ) -> Result<(), AudioError>;
 
     fn send_graph_edit(
@@ -105,9 +105,9 @@ impl AudioStateInternal for AudioState {
         &mut self,
         voice: VoiceId,
         identity: Option<u64>,
-        graph: &crate::SourceGraph,
+        graph: &acacia_audio_mixer::source_graph::SourceGraph,
         at: u64,
-        fade: crate::Fade,
+        fade: acacia_audio_mixer::voice::fade::Fade,
     ) -> Result<(), AudioError> {
         fade.validate()?;
         if graph.sample_rate() != self.clock.sample_rate() {
@@ -125,7 +125,7 @@ impl AudioStateInternal for AudioState {
             .find(|pin| pin.name == "audio")
             .map(|pin| pin.signal);
         if channels
-            != Some(crate::GraphSignal::Audio {
+            != Some(acacia_audio_mixer::source_graph::GraphSignal::Audio {
                 channels: control.channels as u16,
             })
         {
@@ -141,10 +141,12 @@ impl AudioStateInternal for AudioState {
                 renderer, at, fade,
             )?;
         let status = replacement.status_handle();
-        self.try_send(crate::AudioCommand::ReplaceSourceGraph {
-            voice_id: voice,
-            replacement,
-        })
+        self.try_send(
+            acacia_audio_mixer::command::AudioCommand::ReplaceSourceGraph {
+                voice_id: voice,
+                replacement,
+            },
+        )
         .map_err(|_| AudioError::CommandQueueFull)?;
         self.tracked_voices
             .get_mut(&voice)

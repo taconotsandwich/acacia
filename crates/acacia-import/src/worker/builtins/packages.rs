@@ -236,7 +236,7 @@ fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphComp
     if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_AUDIO) {
         graph_compilers
             .register(Arc::new(
-                acacia_audio::source_graph::authoring::AudioGraphCompiler::new(),
+                acacia_audio_mixer::source_graph::authoring::AudioGraphCompiler::new(),
             ))
             .expect("the built-in Audio Graph compiler domain is unique and valid");
     }

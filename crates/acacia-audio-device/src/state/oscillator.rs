@@ -1,21 +1,23 @@
 use super::AudioState;
-use crate::{AudioCommand, OscillatorOptions, PlayOptions};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
 use acacia_audio_mixer::sampler::options::MidiSamplerOptionsInternal;
 use acacia_audio_mixer::voice::oscillator::OscillatorInternal;
+use acacia_audio_mixer::{
+    command::AudioCommand, state::options::PlayOptions, voice::oscillator::OscillatorOptions,
+};
 test_access! {
 
 #[derive(Clone, Copy)]
 pub(crate) enum StartSource<'a> {
     Clip(&'a AudioClip),
     Midi(
-        &'a crate::MidiSampleBank,
-        Option<&'a crate::MidiFileTimeline>,
-        crate::MidiSamplerOptions,
+        &'a acacia_audio_mixer::midi::bank::MidiSampleBank,
+        Option<&'a acacia_audio_mixer::midi::file::MidiFileTimeline>,
+        acacia_audio_mixer::midi::sampler::MidiSamplerOptions,
     ),
-    Graph(&'a crate::SourceGraph),
+    Graph(&'a acacia_audio_mixer::source_graph::SourceGraph),
     Oscillator(OscillatorOptions),
-    Granular(&'a AudioClip, crate::GranularOptions),
+    Granular(&'a AudioClip, acacia_audio_mixer::voice::granular::GranularOptions),
 }
 }
 
@@ -30,7 +32,10 @@ impl<'a> StartSource<'a> {
                 .outputs
                 .iter()
                 .find_map(|pin| match (&*pin.name, pin.signal) {
-                    ("audio", crate::GraphSignal::Audio { channels }) => Some(channels),
+                    (
+                        "audio",
+                        acacia_audio_mixer::source_graph::GraphSignal::Audio { channels },
+                    ) => Some(channels),
                     _ => None,
                 })
                 .expect("prepared graph has an audio output"),
@@ -43,7 +48,7 @@ impl<'a> StartSource<'a> {
             options: &PlayOptions,
         ) -> Result<(), AudioError> {
             match self {
-                Self::Clip(clip) => super::play::validate_clip(clip, output_rate),
+                Self::Clip(clip) => acacia_audio_mixer::state::validate_clip(clip, output_rate),
                 Self::Midi(_, timeline, sampler) => {
                     sampler.validate_timeline(timeline, output_rate)?;
                     if options.start_seconds != 0.0 || options.looping || options.loop_region.is_some()

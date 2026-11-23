@@ -1,17 +1,12 @@
-use acacia_audio_dsp::testing::TIME_PITCH_WINDOW as WINDOW;
+use crate::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_dsp::time_pitch::TimePitchProcessor;
-use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 
 #[test]
 fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
-    let mut processor = TimePitchProcessor::new(
-        1,
-        48_000,
-        WINDOW,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
-    let monitor = crate::VoiceMonitor::new(
+    let mut processor =
+        TimePitchProcessor::new(1, 48_000, 2_048, &acacia_audio_core::AudioMemory::default())
+            .unwrap();
+    let monitor = crate::voice::monitor::VoiceMonitor::new(
         &[0.05],
         48_000,
         0.0,
@@ -27,7 +22,7 @@ fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {
         assert!(processor.push(&[0.0], 0.7, pitch));
         while let Some(position) = processor.pop(&mut output) {
             monitor.record_progress(
-                crate::voice::monitor::RenderProgress {
+                crate::voice::monitor::timeline::RenderProgress {
                     start: position.frame % 4800.0 / 48_000.0,
                     end: (position.frame + position.step) % 4800.0 / 48_000.0,
                     step: position.step / 48_000.0,

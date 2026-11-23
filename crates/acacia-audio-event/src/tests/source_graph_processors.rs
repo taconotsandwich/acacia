@@ -1,3 +1,16 @@
+use acacia_audio_core::clip::AudioClip;
+#[cfg(feature = "convolution")]
+use acacia_audio_core::{AudioCodec, ChannelMixMatrix, Speaker, SpeakerLayout};
+
+use acacia_audio_device::AudioPlayable;
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::granular::GranularOptions;
+
 use super::*;
 #[cfg(feature = "convolution")]
 use acacia_audio_core::SpeakerLayoutInternal;
@@ -425,7 +438,7 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
         .unwrap();
     let (mut audio, mut mixer, rx) = engine_channels(2);
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
-    let mut expected = crate::voice::granular::Granulator::new(
+    let mut expected = acacia_audio_mixer::voice::granular::Granulator::new(
         &data,
         granular,
         &acacia_audio_core::AudioMemory::default(),

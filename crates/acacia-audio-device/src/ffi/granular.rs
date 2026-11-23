@@ -7,9 +7,13 @@ use acacia_scripting_core::{
     FfiAudioGranularOptions, FfiAudioGranularStatus, FfiAudioMixMatrix, StatusCode,
 };
 
-use super::{FfiAudioPlayOptions, status_from_audio_error, value};
-use crate::{AudioState, GrainEnvelope, GranularOptions, Placement};
+use super::{FfiAudioPlayOptions, status_from_audio_error};
+use crate::AudioState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{
+    state::options::Placement, voice::granular::GrainEnvelope, voice::granular::GranularOptions,
+};
 test_access! {
 
 /// The grain configuration a script passed as `arg`, refused when null or
@@ -127,10 +131,11 @@ unsafe fn play(
     };
     // SAFETY: the caller passes the matrix gains as this function's
     // contract states.
-    let mix_matrix = match unsafe { super::channels::resolve_matrix(playback.mix_matrix) } {
-        Ok(matrix) => matrix,
-        Err(error) => return status_from_audio_error(error),
-    };
+    let mix_matrix =
+        match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(playback.mix_matrix) } {
+            Ok(matrix) => matrix,
+            Err(error) => return status_from_audio_error(error),
+        };
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
     let curve = match unsafe { super::attenuation::curve(playback.curve_ptr, playback.curve_len) } {

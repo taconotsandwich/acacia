@@ -113,7 +113,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
             {
                 parsed.push(resolve_region(*region)?);
             }
-            definitions.push(crate::MidiInstrument {
+            definitions.push(acacia_audio_mixer::midi::bank::MidiInstrument {
                 bank: instrument.bank,
                 program: instrument.program,
                 drums: flag(instrument.drums)?,

@@ -1,5 +1,21 @@
-use crate::event::{Timeline, VirtualBehavior, VirtualSettings};
 use crate::*;
+
+use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
+use acacia_audio_device::Timeline;
+use acacia_audio_device::{
+    AudioEventDefinition, AudioMixer, AudioState, EventLayer, EventTransition, Instrument, Marker,
+    Region, StealingMode, TransitionDestination, clock::beat_clock::BeatClock,
+};
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{
+    clock::Quantization, command::AudioCommand, config::AudioConfig, event::AudioEventId,
+    event::TransitionLatePolicy, state::options::PlayOptions, voice::fade::Fade,
+    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
+};
+use acacia_audio_mixer::{
+    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
+};
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::{collections::HashMap, sync::Arc};

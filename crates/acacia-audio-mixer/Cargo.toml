@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-dsp/test-support", "acacia-audio-core/test-support"]
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-dsp/test-support"]
 vorbis = ["acacia-audio-dsp/vorbis"]
 wav = ["acacia-audio-dsp/wav", "dep:hound", "acacia-audio-core/wav"]
 convolution = ["acacia-audio-dsp/convolution"]

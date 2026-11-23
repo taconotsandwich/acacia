@@ -1,4 +1,20 @@
 use super::*;
+use acacia_audio_core::channels::Speaker;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
+use acacia_audio_mixer::command_capture::RecordedAnalyzerEvent;
+use acacia_audio_mixer::config::AudioConfig;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::mixer::capture::AudioCaptureFormat;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
 use std::path::PathBuf;
 
 struct Scratch(PathBuf);
@@ -373,7 +389,7 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
             acacia_audio_mixer::mixer::capture::start(
                 &scratch.path("invalid.wav"),
                 &SpeakerLayout::stereo(),
-                std::sync::Arc::new(crate::DspClock::new(u32::MAX)),
+                std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(u32::MAX)),
                 &AudioCaptureOptions {
                     format,
                     buffer_ms: u32::MAX

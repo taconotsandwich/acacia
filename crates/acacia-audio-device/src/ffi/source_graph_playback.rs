@@ -10,9 +10,13 @@ use acacia_scripting_core::{
     FfiAudioGraphClip, FfiAudioMixMatrix, StatusCode,
 };
 
-use super::{FfiAudioPlayOptions, status_from_audio_error, value};
-use crate::{GraphValue, Placement, SourceGraph, SourceGraphOptions};
+use super::{FfiAudioPlayOptions, status_from_audio_error};
 use acacia_audio_core::VoiceId;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{
+    source_graph::GraphValue, source_graph::SourceGraph, source_graph::SourceGraphOptions,
+    state::options::Placement,
+};
 
 const MAX_INPUT_NAME: u32 = 128;
 
@@ -113,7 +117,7 @@ pub extern "C" fn acacia_audio_graph_replace(
         Ok(graph) => graph,
         Err(error) => return error,
     };
-    let fade = match super::options::resolve_fade(fade_seconds, fade_shape) {
+    let fade = match acacia_audio_mixer::ffi::options::resolve_fade(fade_seconds, fade_shape) {
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };
@@ -216,10 +220,11 @@ unsafe fn play(
     };
     // SAFETY: the caller passes the matrix gains as this function's
     // contract states.
-    let mix_matrix = match unsafe { super::channels::resolve_matrix(playback.mix_matrix) } {
-        Ok(matrix) => matrix,
-        Err(error) => return status_from_audio_error(error),
-    };
+    let mix_matrix =
+        match unsafe { acacia_audio_core::ffi::channels::resolve_matrix(playback.mix_matrix) } {
+            Ok(matrix) => matrix,
+            Err(error) => return status_from_audio_error(error),
+        };
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
     let curve = match unsafe { super::attenuation::curve(playback.curve_ptr, playback.curve_len) } {

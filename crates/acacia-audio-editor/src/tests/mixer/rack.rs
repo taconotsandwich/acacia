@@ -2,10 +2,12 @@
 //! against the file as written, and a live rack's order and handles hold up in
 //! the PCM of a real mixer.
 
-use acacia_audio::processor::{AudioProcessorId, AudioProcessorKind};
 use acacia_audio::{
     AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
     DspEffectConfig, DspEffectKind, DspParam, DspParamKind,
+};
+use acacia_audio_mixer::{
+    processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
 };
 
 use super::console::Game;

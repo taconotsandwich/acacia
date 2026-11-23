@@ -1,10 +1,11 @@
 use super::instance::EventInstance;
 use super::runtime::AudioEvents;
-use super::{Automation, AutomationTarget};
-use crate::config::SendTap;
-use crate::{AudioMixer, Placement};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioMixer;
 use acacia_audio_device::mixer::control::routing::AudioMixerInternal as _;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::{event::automation::Automation, event::automation::AutomationTarget};
 
 impl AudioEvents {
     pub(super) fn apply_automation(
@@ -93,15 +94,18 @@ impl AudioEvents {
                 instance.builtins = [0.0; 4];
                 if instance.placement.is_some() && instance.position.is_some() {
                     instance.state = super::EventState::Stopping;
-                    instance.stop_fade = crate::Fade::NONE;
+                    instance.stop_fade = acacia_audio_mixer::voice::fade::Fade::NONE;
                 }
                 instance.position = None;
                 continue;
             };
             instance.position = Some(location);
-            let speed =
-                crate::state::velocity_from_delta(instance.previous_position, location, seconds)
-                    .length();
+            let speed = acacia_audio_device::state::velocity_from_delta(
+                instance.previous_position,
+                location,
+                seconds,
+            )
+            .length();
             instance.previous_position = Some(location);
             instance.builtins =
                 spatial_builtins(&listeners, instance.effective_listeners(), location, speed);
@@ -111,8 +115,8 @@ impl AudioEvents {
 }
 
 pub(super) fn spatial_builtins(
-    listeners: &crate::ListenerSet,
-    selection: crate::ListenerSelection,
+    listeners: &acacia_audio_dsp::spatial::listeners::ListenerSet,
+    selection: acacia_audio_dsp::spatial::listeners::ListenerSelection,
     location: glam::Vec3,
     speed: f32,
 ) -> [f32; 4] {

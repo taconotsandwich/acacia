@@ -1,6 +1,16 @@
-use crate::*;
+use acacia_audio_core::{VoiceId, clip::AudioClip};
+
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspValue};
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, pcm::push::AudioPcmStreamOptions,
+    state::options::PlayOptions, voice::fade::Fade, voice::monitor::PlaybackState,
+    voice::monitor::VoiceStatus, voice::oscillator::OscillatorOptions, voice::source::VoiceState,
+};
 #[path = "virtualization/behaviors.rs"]
 mod behaviors;
 #[path = "virtualization/eviction.rs"]
@@ -143,7 +153,7 @@ impl DspEffect for CountBlocks {
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
     ) {
         self.0.fetch_add(1, Ordering::Relaxed);
     }
@@ -304,7 +314,7 @@ fn virtual_state_is_published_with_device_consumption_and_can_be_promoted() {
     let monitor = h.audio.voice_monitor(low).unwrap();
     h.render(8);
     assert_eq!(monitor.read().state, PlaybackState::Pending);
-    let mut batch = crate::voice::monitor::delivery::PlaybackBatch::default();
+    let mut batch = acacia_audio_mixer::voice::monitor::delivery::batch::PlaybackBatch::default();
     delivery.take(&mut batch);
     batch.consume(0, 8);
     batch.finish();

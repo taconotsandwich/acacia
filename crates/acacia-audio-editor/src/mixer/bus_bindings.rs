@@ -6,19 +6,20 @@
 //! which writes floats, and a discrete or labeled range reads integers, so those
 //! are shown and stay as the file wrote them.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::ops::RangeInclusive;
 
-use acacia_audio::event::CurveShape;
 use acacia_audio::{
     AudioBusBindings, AudioBusMeter, AudioConfig, Automation, AutomationTarget, EnvelopeMode,
     EnvelopeOptions, ParameterDefinition, ParameterFlags, ParameterKind,
 };
+use acacia_audio_dsp::CurveShape;
 
 use crate::document::FieldEdit;
 
 use super::bus_bindings_view::target_text;
-use super::plans::{MASTER_BUS, checked, load_mixer};
 use super::rack::{bus_chain, editable_kind};
+use super::{plans::checked, plans::load_mixer};
 
 const SECTION: &str = "bus_bindings";
 

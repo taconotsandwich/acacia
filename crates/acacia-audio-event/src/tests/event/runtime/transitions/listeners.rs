@@ -1,4 +1,7 @@
 use super::*;
+use acacia_audio_dsp::{spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection};
+
+use acacia_audio_mixer::state::options::Placement;
 
 #[test]
 fn listener_changes_reach_both_sides_of_an_active_crossfade() {

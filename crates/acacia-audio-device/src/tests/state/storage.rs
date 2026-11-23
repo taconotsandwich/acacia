@@ -4,8 +4,8 @@ use crate::state::play::group::AudioStateInternal as _;
 use crate::state::play::transition::AudioStateInternal as _;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::state::source_pose::AudioStateInternal as _;
-use crate::{Fade, PlaybackState};
 use acacia_audio_core::{AudioClip, AudioError, AudioMemoryCategory};
+use acacia_audio_mixer::{voice::fade::Fade, voice::monitor::PlaybackState};
 
 fn setup() -> (
     AudioState,
@@ -40,7 +40,7 @@ fn group_receipts_keep_their_admitted_storage_after_playback_owners_drop() {
                     false,
                     Fade::NONE,
                     Default::default(),
-                    crate::TransitionLatePolicy::WaitForReady,
+                    acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                     false,
                     None,
                 )
@@ -172,7 +172,8 @@ fn voice_storage_refusal_precedes_every_start_path() {
                 .map(drop),
             _ => {
                 let (_producer, consumer) =
-                    crate::streaming_voice_with_latency(48_000, 1, 10).unwrap();
+                    acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 10)
+                        .unwrap();
                 state
                     .play_stream(
                         consumer,
@@ -293,7 +294,7 @@ fn rejected_transition_restores_sources_and_does_not_retain_table_growth() {
             false,
             Fade::linear(0.1),
             Default::default(),
-            crate::TransitionLatePolicy::WaitForReady,
+            acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
             overlap,
             None,
         );
@@ -383,7 +384,7 @@ fn transition_payload_budget_failure_restores_sources_and_retry_keeps_storage_un
                 false,
                 Fade::linear(0.01),
                 Default::default(),
-                crate::TransitionLatePolicy::WaitForReady,
+                acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                 false,
                 bridge_frames,
             )

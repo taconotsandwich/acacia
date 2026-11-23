@@ -11,8 +11,11 @@ pub(super) mod rows;
 
 use std::collections::BTreeMap;
 
-use acacia_audio::event::{ChildOptions, MusicSwitchContainer, StingerTable, Timeline};
 use acacia_audio::{AudioEventDefinition, Instrument, ParameterKind};
+use acacia_audio_device::{
+    Timeline, event::child_options::ChildOptions, event::music_switch::MusicSwitchContainer,
+    event::stinger::StingerTable,
+};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

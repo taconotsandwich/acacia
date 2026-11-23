@@ -1,4 +1,8 @@
 use crate::*;
+use acacia_audio_mixer::{
+    midi::decoder::MidiDecoder, midi::decoder::MidiDecoderStatus,
+    midi::message::MAX_MIDI_MESSAGE_BYTES, midi::message::MidiMessage,
+};
 use proptest::prelude::*;
 
 #[path = "midi/schedule.rs"]

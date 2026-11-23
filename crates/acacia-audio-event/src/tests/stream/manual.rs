@@ -1,18 +1,22 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
 use acacia_audio_mixer::stream::restart::GraphStreamContext;
 
 #[test]
 fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks() {
     let (_, reclaims) = reclaim_channel(4, &acacia_audio_core::AudioMemory::default()).unwrap();
-    let clock = Arc::new(crate::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
     clock.set_manual_output(true);
     let driver = StreamDriver::new(
         4,
         AudioDiagnostics::default(),
         reclaims,
         clock,
-        crate::RenderLimits::new(256, 2),
+        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -68,6 +72,5 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     driver.shutdown();
 }
 
-use crate::*;
 use acacia_audio_mixer::stream::worker::StreamDriver;
 use std::sync::Arc;

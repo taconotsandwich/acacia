@@ -3,9 +3,9 @@ use std::sync::mpsc::sync_channel;
 
 fn output() -> RecoveredOutput {
     RecoveredOutput {
-        format: crate::AudioOutputFormat {
+        format: acacia_audio_device::AudioOutputFormat {
             buffering: Default::default(),
-            backend: crate::AudioBackend::CoreAudio,
+            backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
             device_id: "test:restored".into(),
             device_name: "Restored".into(),
             sample_rate: 44_100,
@@ -98,29 +98,38 @@ fn backoff_is_bounded_and_a_manual_switch_discards_stale_automatic_results() {
 #[test]
 fn recovery_events_update_hardware_format_without_replacing_the_mixer_or_spamming_failures() {
     let mut app = crate::plugin::output::tests::offline_app();
-    let mix = app.world.resource::<crate::AudioState>().mix_format();
-    let clock = app.world.resource::<crate::AudioState>().clock_handle();
+    let mix = app
+        .world
+        .resource::<acacia_audio_device::AudioState>()
+        .mix_format();
+    let clock = app
+        .world
+        .resource::<acacia_audio_device::AudioState>()
+        .clock_handle();
     apply_event(&mut app.world, RecoveryEvent::Lost);
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
     apply_event(&mut app.world, RecoveryEvent::Failed("no device".into()));
     apply_event(&mut app.world, RecoveryEvent::Restored(output()));
     app.world.swap_events();
-    let notices = app.world.read_events::<crate::AudioNotice>().unwrap();
+    let notices = app
+        .world
+        .read_events::<acacia_audio_device::AudioNotice>()
+        .unwrap();
     assert_eq!(
         notices
             .iter()
-            .filter(|notice| **notice == crate::AudioNotice::OutputDeviceFailed)
+            .filter(|notice| **notice == acacia_audio_device::AudioNotice::OutputDeviceFailed)
             .count(),
         2
     );
     assert_eq!(
         notices
             .iter()
-            .filter(|notice| **notice == crate::AudioNotice::OutputDeviceChanged)
+            .filter(|notice| **notice == acacia_audio_device::AudioNotice::OutputDeviceChanged)
             .count(),
         1
     );
-    let state = app.world.resource::<crate::AudioState>();
+    let state = app.world.resource::<acacia_audio_device::AudioState>();
     assert_eq!(state.output_format().unwrap().sample_rate, 44_100);
     assert_eq!(state.mix_format(), mix);
     assert!(std::sync::Arc::ptr_eq(&state.clock_handle(), &clock));

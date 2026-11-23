@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_benchmark_support::audio_processor_fixture as fixture;
 use std::sync::atomic::Ordering;
 

@@ -1,6 +1,10 @@
 use super::*;
-use crate::{AudioCommand, VoiceSource, VoiceStart};
 use acacia_audio_core::VoiceId;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::AudioOutputMode;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
 use acacia_loader::AssetLoaderPlugin;
 
 fn app() -> App {
@@ -9,9 +13,9 @@ fn app() -> App {
     app.add_resource(AudioConfig {
         buffer_size: 8,
         output_backend: Some(if cfg!(target_os = "windows") {
-            crate::AudioBackend::CoreAudio
+            acacia_audio_mixer::backend::AudioBackend::CoreAudio
         } else {
-            crate::AudioBackend::Wasapi
+            acacia_audio_mixer::backend::AudioBackend::Wasapi
         }),
         ..Default::default()
     });
@@ -123,7 +127,7 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin::without_output());
-    let monitor = crate::VoiceMonitor::default();
+    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
     let state = app.world.resource::<AudioState>();
     let clock = state.clock_handle();
     let (control, generation) = state.runtime_lifecycle().unwrap();
@@ -180,7 +184,10 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         assert!(state.output_format().is_none());
         assert_eq!(state.render(1000).unwrap(), vec![0.0; 2000]);
         assert_eq!(clock.current_samples(), manual_start + 1000);
-        assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
+        assert_eq!(
+            monitor.read().state,
+            acacia_audio_mixer::voice::monitor::PlaybackState::Playing
+        );
         assert!(
             (monitor.played_seconds() - clock.current_samples() as f64 / 48_000.0).abs() < 1e-9
         );

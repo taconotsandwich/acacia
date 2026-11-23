@@ -1,4 +1,9 @@
 use super::*;
+use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[test]
 fn global_storage_refusal_is_atomic_and_reuses_retained_definitions() {

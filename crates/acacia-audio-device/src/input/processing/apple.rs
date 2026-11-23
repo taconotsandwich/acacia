@@ -1,7 +1,13 @@
-use super::{AudioInputProcessingMode as Mode, AudioInputProcessingOptions as Options};
-use super::{AudioInputProcessingState as State, AudioInputProcessingStatus as Status};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::input::processing::AudioInputProcessingVerificationInternal;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingMode as Mode,
+    input::processing::AudioInputProcessingOptions as Options,
+};
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingState as State,
+    input::processing::AudioInputProcessingStatus as Status,
+};
 test_access! {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

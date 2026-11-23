@@ -1,5 +1,8 @@
-use super::{ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::{
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::parameter::ParameterKind,
+};
 
 #[derive(Debug, Clone)]
 pub struct ParameterValue {

@@ -1,11 +1,13 @@
 use serde::{Deserialize, Serialize};
 
-use super::parameter::{BuiltinParameter, ParameterDefinition};
 use super::{
     DialogueEvent, LayerCrossfade, MusicPlaylist, MusicSwitchContainer, SequenceMode,
     SequenceSettings, SwitchContainer,
 };
 use acacia_audio_core::error::AudioError;
+use acacia_audio_mixer::{
+    event::parameter::BuiltinParameter, event::parameter::ParameterDefinition,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,7 +72,7 @@ impl EventLayer {
                 ));
             }
             if let Some(crossfade) = &self.crossfade {
-                super::nested_field("crossfade", crossfade.validate())?;
+                acacia_audio_core::validation::nested_field("crossfade", crossfade.validate())?;
             }
             Ok(())
         }
@@ -217,7 +219,10 @@ impl Instrument {
                     ));
                 }
                 for (index, layer) in layers.iter().enumerate() {
-                    super::nested_field(&format!("layers[{index}]"), layer.validate())?;
+                    acacia_audio_core::validation::nested_field(
+                        &format!("layers[{index}]"),
+                        layer.validate(),
+                    )?;
                 }
                 Ok(())
             }
@@ -240,7 +245,7 @@ impl Instrument {
                             "sequence: requires sequential selection".into(),
                         ));
                     }
-                    super::nested_field("sequence", sequence.validate())?;
+                    acacia_audio_core::validation::nested_field("sequence", sequence.validate())?;
                 }
                 Ok(())
             }

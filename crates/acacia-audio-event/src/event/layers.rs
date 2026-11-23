@@ -1,12 +1,14 @@
 use super::instance::EventVoice;
 use super::tick::{EventTick, VoiceControls};
 use super::voice_options::EventVoiceOptions;
-use super::{AudioEventId, AudioEvents, AutomationTarget, EventInstance, EventLayer, Instrument};
+use super::{AudioEvents, EventInstance};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::event::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_device::state::play::group::AudioStateInternal as _;
+use acacia_audio_device::{EventLayer, Instrument};
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use acacia_audio_mixer::command::MAX_GROUP_VOICES;
+use acacia_audio_mixer::{event::AudioEventId, event::automation::AutomationTarget};
 use acacia_loader::HandleState;
 
 /// What the event's parameters do to one layer this tick, on top of its authored

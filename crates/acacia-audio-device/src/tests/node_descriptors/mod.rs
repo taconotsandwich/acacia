@@ -103,9 +103,9 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.sound_id, Some(sound_id));
     assert_eq!(
         settings.listeners,
-        crate::ListenerSelection {
+        acacia_audio_dsp::spatial::listeners::ListenerSelection {
             mask: 129,
-            blend: crate::ListenerBlend::Weighted
+            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted
         }
     );
     assert_eq!(
@@ -118,10 +118,10 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.playback_rate, 1.25);
     assert_eq!(
         settings.time_stretch,
-        crate::TimeStretchOptions {
+        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
             tempo: 0.75,
             transpose_semitones: 7.0,
-            quality: crate::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
         }
     );
     assert_eq!(settings.pan, -0.5);
@@ -159,8 +159,14 @@ where
     assert_eq!(settings.bus, BusId(0));
     assert_eq!(settings.volume, 1.0);
     assert_eq!(settings.playback_rate, 1.0);
-    assert_eq!(settings.time_stretch, crate::TimeStretchOptions::default());
-    assert_eq!(settings.listeners, crate::ListenerSelection::default());
+    assert_eq!(
+        settings.time_stretch,
+        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions::default()
+    );
+    assert_eq!(
+        settings.listeners,
+        acacia_audio_dsp::spatial::listeners::ListenerSelection::default()
+    );
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);
     assert_eq!(settings.max_distance, 100.0);

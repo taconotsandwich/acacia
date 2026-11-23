@@ -1,8 +1,9 @@
 use super::*;
-use crate::mixer::capture::AudioCaptureOptions;
-use crate::{AudioConfig, AudioMixer, AudioState, DspClock};
 use acacia_audio_core::{BusId, SpeakerLayout};
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
+use acacia_audio_mixer::{clock::DspClock, config::AudioConfig};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 struct FilePath(std::path::PathBuf);
@@ -159,7 +160,7 @@ fn capture_io_and_queue_failures_release_prepared_budgets() {
     assert!(receiver.is_empty());
     assert_eq!(memory.usage(None).reserved_bytes, before);
     sender
-        .send(crate::AudioCommand::SetBusAnalyzer {
+        .send(acacia_audio_mixer::command::AudioCommand::SetBusAnalyzer {
             bus: BusId(0),
             slot: 0,
             analyzer: None,

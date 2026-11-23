@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_mixer::config::AudioConfig;
 
 fn complete_log() -> Vec<u8> {
     let config = AudioConfig {

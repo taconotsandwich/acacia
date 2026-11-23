@@ -2,7 +2,7 @@ use std::sync::mpsc;
 use std::time::Instant;
 
 use super::*;
-use crate::input::AudioInputPermission;
+use acacia_audio_core::AudioInputPermission;
 
 fn heard(watched: &Watched<AudioInputPermission>, answer: &Answer<AudioInputPermission>) {
     let deadline = Instant::now() + Duration::from_secs(30);

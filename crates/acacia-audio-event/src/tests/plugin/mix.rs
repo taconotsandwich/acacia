@@ -1,7 +1,7 @@
 use super::*;
-use crate::PlayOptions;
-use crate::state::AudioState;
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 
 #[test]

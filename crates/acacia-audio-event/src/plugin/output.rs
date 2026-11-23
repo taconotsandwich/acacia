@@ -2,11 +2,12 @@
 //! counting.
 
 use super::*;
-use crate::{AudioBackend, AudioNotice};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioNotice;
 use acacia_audio_device::state::output::objects::AudioStateInternal as _;
 use acacia_audio_device::state::output::secondary::AudioStateInternal as _;
 use acacia_audio_device::state::output::validate_device_request;
+use acacia_audio_mixer::backend::AudioBackend;
 use acacia_ecs::{Command, Commands, ResMut, World};
 
 /// Move the output to `device`, an `AudioDeviceInfo::id`, or to the host
@@ -49,8 +50,8 @@ fn switch_output(
     let name = device
         .and_then(|id| {
             world
-                .get_resource::<crate::AudioDevices>()?
-                .find(crate::AudioDeviceKind::Output, id)
+                .get_resource::<acacia_audio_device::AudioDevices>()?
+                .find(acacia_audio_device::AudioDeviceKind::Output, id)
         })
         .map(|entry| entry.name)
         .unwrap_or_else(|| device.unwrap_or("Default audio output").to_owned());
@@ -86,7 +87,7 @@ fn switch_output(
             && requested == current.device_id
             && state.runtime_config().output_device.as_deref() == Some(requested)
             && backend.is_none_or(|backend| backend == current.backend)
-            && !crate::audio_has_error()
+            && !acacia_audio_device::audio_has_error()
         {
             return Ok(());
         }
@@ -116,13 +117,13 @@ fn switch_output(
         let state = world.resource_mut::<AudioState>();
         state.set_output_device(config.output_device, format.backend);
         state.set_output_format(Some(format));
-        state.finish_output_mode(crate::AudioOutputMode::Realtime, true);
+        state.finish_output_mode(acacia_audio_mixer::AudioOutputMode::Realtime, true);
         return Ok(());
     }
     let existing = process::has_runtime(&control, generation);
     config.output_device = device.map(str::to_owned);
     config.output_backend = backend;
-    config.output_mode = crate::AudioOutputMode::Realtime;
+    config.output_mode = acacia_audio_mixer::AudioOutputMode::Realtime;
     let opened = process::reopen_output(&control, generation, &config, Arc::clone(&clock));
     let (handles, requested_error) = match opened {
         Ok(handles) => (handles, None),
@@ -217,7 +218,9 @@ fn install(world: &mut World, handles: AudioRuntimeHandles) {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     {
         spatial_systems::clear_source_instances(world);
-        if let Some(cache) = world.get_resource_mut::<crate::state::AudioSourceVelocityCache>() {
+        if let Some(cache) =
+            world.get_resource_mut::<acacia_audio_device::state::AudioSourceVelocityCache>()
+        {
             cache.voice_updates_internal().clear();
         }
     }

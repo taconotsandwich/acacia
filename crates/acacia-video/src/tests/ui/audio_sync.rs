@@ -1,6 +1,6 @@
 use crate::workloads::audio_fixture::{audio_world, settings, voice, wait_for_voice};
 
-struct TestAudioRenderer(std::sync::Mutex<acacia_audio::testing::MixerEngine>);
+struct TestAudioRenderer(std::sync::Mutex<acacia_audio_mixer::mixer::state::MixerEngine>);
 impl acacia_ecs::Resource for TestAudioRenderer {}
 
 /// Where the one session in this world has its clock.
@@ -32,7 +32,7 @@ fn capture_audio_commands_with_capacity(
     let (command_tx, command_rx) = crossbeam_channel::bounded(capacity);
     app.world
         .insert_resource(TestAudioRenderer(std::sync::Mutex::new(
-            acacia_audio::testing::MixerEngine::new_from_config(&config),
+            acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config),
         )));
     *app.world.resource_mut::<acacia_audio::AudioState>() =
         acacia_audio::AudioState::new(command_tx, &config);

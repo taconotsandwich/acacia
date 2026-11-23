@@ -2,9 +2,9 @@
 //! PCM decoders, so every feature shape reports the same metadata whether or
 //! not the runtime can decode the clip.
 
-use crate::stream::decode_error;
 use acacia_audio_core::AudioCodec;
 use acacia_audio_core::error::AudioError;
+use acacia_audio_core::error::decode_error;
 
 /// Opus decodes at 48 kHz whatever rate its header records, so a probe
 /// reports the rate the decoder will produce.
@@ -47,7 +47,8 @@ pub fn probe(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
 }
 
 fn probe_wav(bytes: &[u8]) -> Result<AudioProbe, AudioError> {
-    let (format, _, frames) = super::wav_format::WavFormat::read(&mut std::io::Cursor::new(bytes))?;
+    let (format, _, frames) =
+        acacia_audio_core::wav_format::WavFormat::read(&mut std::io::Cursor::new(bytes))?;
     Ok(AudioProbe {
         codec: AudioCodec::Wav,
         sample_rate: format.sample_rate,

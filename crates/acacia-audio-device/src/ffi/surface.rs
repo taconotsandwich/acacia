@@ -161,8 +161,6 @@ pub use playback::{
     acacia_audio_graph_set_boolean, acacia_audio_graph_set_float, acacia_audio_graph_set_integer,
     acacia_audio_graph_trigger, acacia_audio_input_start_file_recording,
     acacia_audio_input_start_recording, acacia_audio_input_subscribe_pcm,
-    acacia_audio_layout_from_wave_mask, acacia_audio_layout_get_wave_mask,
-    acacia_audio_layout_validate, acacia_audio_mix_matrix_default, acacia_audio_mix_matrix_process,
     acacia_audio_mixer_get_bus_muted, acacia_audio_mixer_get_bus_paused,
     acacia_audio_mixer_get_bus_soloed, acacia_audio_mixer_get_bus_volume,
     acacia_audio_mixer_get_latency_compensation, acacia_audio_mixer_set_bus_muted,

@@ -7,7 +7,7 @@ use glam::Vec3;
 
 #[derive(Debug, Clone)]
 pub struct AudioSourceSettings {
-    pub listeners: crate::ListenerSelection,
+    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<VoiceId>,
@@ -16,7 +16,7 @@ pub struct AudioSourceSettings {
     pub playback_rate: f32,
     /// Initial processing settings for new voices. Live voices keep their
     /// own tempo, transposition and prepared quality.
-    pub time_stretch: crate::TimeStretchOptions,
+    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub pan: f32,
     pub min_distance: f32,
     pub max_distance: f32,
@@ -71,7 +71,10 @@ impl AudioSourceSettings {
             velocity,
             min_distance: self.min_distance,
             max_distance: self.max_distance,
-            attenuation_model: crate::PreparedAttenuation::copy(&self.attenuation_model, memory)?,
+            attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::copy(
+                &self.attenuation_model,
+                memory,
+            )?,
             cone: self.cone,
             occlusion: self.occlusion,
         })

@@ -1,4 +1,9 @@
 use super::*;
+use acacia_audio_mixer::midi::bank::MidiArticulation;
+use acacia_audio_mixer::midi::bank::MidiBankOptions;
+use acacia_audio_mixer::midi::bank::MidiKeyRange;
+#[cfg(test)]
+use acacia_audio_mixer::midi::bank::MidiSampleBank;
 use acacia_audio_mixer::sampler::SamplerInternal;
 
 #[test]

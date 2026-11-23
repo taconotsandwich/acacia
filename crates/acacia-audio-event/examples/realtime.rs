@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use acacia_audio_event as runtime_api;
 #[path = "../benches/support/realtime.rs"]
 mod workload;
 

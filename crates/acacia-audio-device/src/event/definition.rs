@@ -8,14 +8,16 @@ use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::Fade;
-use crate::event::automation::Automation;
 use crate::event::instrument::{EventLayer, Instrument};
-use crate::event::nested_field;
-use crate::event::parameter::{BuiltinParameter, ParameterDefinition};
 use crate::event::timeline::Timeline;
 use crate::event::transition::EventTransition;
 use acacia_audio_core::error::AudioError;
+use acacia_audio_core::validation::nested_field;
+use acacia_audio_mixer::event::automation::Automation;
+use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::{
+    event::parameter::BuiltinParameter, event::parameter::ParameterDefinition,
+};
 
 /// Which playing instance yields when an event is at `max_instances`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,11 +31,11 @@ pub enum StealingMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioEventDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub listeners: Option<crate::ListenerSelection>,
+    pub listeners: Option<acacia_audio_dsp::spatial::listeners::ListenerSelection>,
     /// Initial independent tempo and transposition; nested quality is selected
     /// by the leaf event. Layered/scatterer scheduling stays on the DSP clock.
     #[serde(default)]
-    pub time_stretch: crate::TimeStretchOptions,
+    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub concurrency: Vec<String>,
     #[serde(default)]
@@ -50,11 +52,11 @@ pub struct AudioEventDefinition {
     #[serde(default)]
     pub automation: Vec<Automation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub modulators: Vec<crate::Modulator>,
+    pub modulators: Vec<acacia_audio_mixer::voice::modulation::Modulator>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub sends: Vec<crate::VoiceSend>,
+    pub sends: Vec<acacia_audio_mixer::voice::routing::VoiceSend>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<crate::EffectPreset>,
+    pub effects: Vec<acacia_audio_mixer::voice::preset::EffectPreset>,
     #[serde(default)]
     pub timeline: Timeline,
     #[serde(default)]
@@ -139,8 +141,8 @@ macro_rules! walk_asset_references {
                     .$iter()
                     .filter_map(|effect| match & $($mutable)? effect.effect {
                         #[cfg(feature = "convolution")]
-                        crate::EffectDefinition::BuiltIn(
-                            crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_mixer::voice::preset::EffectDefinition::BuiltIn(
+                            acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                         ) => Some($reference(ir)),
                         _ => None,
                     })
@@ -196,7 +198,7 @@ impl AudioEventDefinition {
         for (index, name) in self.concurrency.iter().enumerate() {
             nested_field(
                 &format!("concurrency[{index}]"),
-                super::concurrency::validate_name(name),
+                acacia_audio_mixer::event::concurrency::validate_name(name),
             )?;
             if self.concurrency[..index].contains(name) {
                 return Err(AudioError::InvalidEvent(format!(
@@ -240,22 +242,21 @@ impl AudioEventDefinition {
                 .validate_parameter_references(&self.parameters),
         )?;
         self.validate_automation()?;
-        if self.modulators.len() > crate::MAX_MODULATORS {
+        if self.modulators.len() > acacia_audio_mixer::voice::modulation::MAX_MODULATORS {
             return Err(AudioError::InvalidEvent(
                 "modulators: at most eight slots are supported".into(),
             ));
         }
         for (index, modulator) in self.modulators.iter().enumerate() {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
-            if let crate::ModulationTarget::EffectParameter {
+            if let acacia_audio_mixer::voice::modulation::ModulationTarget::EffectParameter {
                 slot,
-                kind: crate::DspEffectKind::Custom,
+                kind: acacia_audio_dsp::dsp::DspEffectKind::Custom,
                 ..
             } = modulator.target
-                && self
-                    .effects
-                    .get(slot)
-                    .is_none_or(|effect| effect.effect.kind() != crate::DspEffectKind::Custom)
+                && self.effects.get(slot).is_none_or(|effect| {
+                    effect.effect.kind() != acacia_audio_dsp::dsp::DspEffectKind::Custom
+                })
             {
                 return Err(AudioError::InvalidEvent(format!(
                     "modulators[{index}]: custom modulation requires a registered effect in its target slot"
@@ -302,7 +303,8 @@ impl AudioEventDefinition {
     /// An event parameter may shadow a built-in name.
     fn validate_automation(&self) -> Result<(), AudioError> {
         for (index, automation) in self.automation.iter().enumerate() {
-            if automation.target == super::AutomationTarget::Transposition
+            if automation.target
+                == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
                 && !self.instrument.has_audio()
             {
                 return Err(AudioError::InvalidEvent(format!(
@@ -378,7 +380,8 @@ pub trait AudioEventDefinitionInternal: Sized {
     fn initial_sends(
         &self,
     ) -> Result<
-        [Option<crate::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+        [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
+            acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
         AudioError,
     >;
 }
@@ -387,7 +390,8 @@ impl AudioEventDefinitionInternal for AudioEventDefinition {
     fn initial_sends(
         &self,
     ) -> Result<
-        [Option<crate::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+        [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
+            acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
         AudioError,
     > {
         use acacia_audio_mixer::voice::routing::{MAX_VOICE_SENDS, update_send};

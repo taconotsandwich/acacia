@@ -60,7 +60,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(
         mixer.set_bus_volume(
             BusId(bus_id),
             volume,
-            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }
@@ -141,5 +141,5 @@ pub extern "C" fn acacia_audio_mixer_get_latency_compensation(
             state: status.state as u8,
         })
     });
-    super::value::write(out, result)
+    acacia_audio_core::ffi::value::write(out, result)
 }

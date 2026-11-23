@@ -1,4 +1,8 @@
 use super::*;
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 fn render_markers(
     source_rate: u32,
@@ -6,7 +10,7 @@ fn render_markers(
     chunk: usize,
     streamed: bool,
     imported: bool,
-) -> Vec<crate::VoiceMarker> {
+) -> Vec<acacia_audio_mixer::voice::monitor::VoiceMarker> {
     let config = AudioConfig {
         mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
         ..Default::default()
@@ -59,7 +63,8 @@ fn render_markers(
         else {
             unreachable!()
         };
-        let (mut writer, stream) = crate::streaming_voice(source_rate, 1).unwrap();
+        let (mut writer, stream) =
+            acacia_audio_mixer::voice::stream::streaming_voice(source_rate, 1).unwrap();
         writer.write_interleaved(&vec![0.25; writer.capacity_frames()]);
         producer = Some(writer);
         AudioCommand::PlayStream {
@@ -84,7 +89,10 @@ fn render_markers(
     std::iter::from_fn(|| monitor.poll_marker()).collect()
 }
 
-fn expected_markers(rate: u32, playback_rate: f32) -> Vec<crate::VoiceMarker> {
+fn expected_markers(
+    rate: u32,
+    playback_rate: f32,
+) -> Vec<acacia_audio_mixer::voice::monitor::VoiceMarker> {
     let effective_rate = (f64::from(rate) * f64::from(playback_rate)).max(1.0) as u64;
     let mut occurrences = vec![(0, 0)];
     for (index, position) in [(1, 7), (2, 9), (3, 18)] {
@@ -97,10 +105,12 @@ fn expected_markers(rate: u32, playback_rate: f32) -> Vec<crate::VoiceMarker> {
     occurrences.sort_unstable();
     occurrences
         .into_iter()
-        .map(|(frame, index)| crate::VoiceMarker {
-            index,
-            dsp_sample: (frame * 48_000).div_ceil(effective_rate),
-        })
+        .map(
+            |(frame, index)| acacia_audio_mixer::voice::monitor::VoiceMarker {
+                index,
+                dsp_sample: (frame * 48_000).div_ceil(effective_rate),
+            },
+        )
         .collect()
 }
 

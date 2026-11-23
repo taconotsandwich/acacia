@@ -9,18 +9,20 @@ use acacia_scripting_core::{
     FfiAudioNotice, FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout, StatusCode,
 };
 
+use crate::AudioPlugin;
 use crate::ffi::notices::acacia_audio_poll_notices;
-use crate::output::AudioOutputFormat;
 use crate::plugin::output::audio_output_switch;
 use crate::plugin::output::tests::{app_with_dead_runtime, offline_app};
-use crate::{AudioConfig, AudioNotice, AudioPlugin, AudioState, PlayOptions};
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
+use acacia_audio_device::AudioOutputFormat;
 use acacia_audio_device::ffi::output::{
     acacia_audio_get_mix_format, acacia_audio_get_mix_layout, acacia_audio_get_output_device_id,
     acacia_audio_get_output_device_name, acacia_audio_get_output_error,
     acacia_audio_get_output_format, acacia_audio_output_device_selection_supported,
     acacia_audio_switch_output_device,
 };
+use acacia_audio_device::{AudioNotice, AudioState};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 
 /// Runs `f` with `world` bound as the script world.
 fn bound<R>(world: &mut World, f: impl FnOnce() -> R) -> R {
@@ -37,7 +39,7 @@ fn fallback_policy_crosses_the_c_abi_without_replacing_the_renderer() {
     let mix = app.world.resource::<AudioState>().mix_format();
     let fallback = || acacia_audio_get_output_fallback_backend();
     assert_eq!(bound(&mut app.world, fallback), 255);
-    for backend in crate::AudioBackend::ALL {
+    for backend in acacia_audio_mixer::backend::AudioBackend::ALL {
         bound(&mut app.world, || {
             assert_eq!(
                 acacia_audio_set_output_fallback_backend(backend as u8),
@@ -82,13 +84,13 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
     let mut app = offline_app();
     app.world
         .resource::<AudioState>()
-        .try_send(crate::AudioCommand::PlayVoice {
+        .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
             voice_id: acacia_audio_core::VoiceId(1),
-            source: crate::VoiceSource::Buffer,
+            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
             clip_data: vec![0.5; 512].into(),
             clip_sample_rate: 48_000,
             clip_channels: 1,
-            start: crate::VoiceStart::default(),
+            start: acacia_audio_mixer::command::VoiceStart::default(),
         })
         .unwrap();
     bound(&mut app.world, || {
@@ -191,11 +193,11 @@ fn manual_mode_controls_and_caller_owned_pcm_cross_the_c_abi() {
 #[test]
 fn backend_selection_and_actual_output_backend_cross_the_abi() {
     let (mut app, _control, _generation, _receiver) = app_with_dead_runtime();
-    let backend = crate::AudioBackend::Alsa;
+    let backend = acacia_audio_mixer::backend::AudioBackend::Alsa;
     app.world
         .resource_mut::<AudioState>()
         .set_output_format(Some(AudioOutputFormat {
-            buffering: crate::AudioStreamBuffering {
+            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering {
                 requested_frames: Some(256),
                 requested_latency_nanos: Some(10_666_666),
                 maximum_frames: Some(512),
@@ -216,7 +218,7 @@ fn backend_selection_and_actual_output_backend_cross_the_abi() {
             sample_rate: 0,
             channels: 0,
             backend: 255,
-            buffering: crate::AudioStreamBuffering::default().into(),
+            buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
         };
         assert_eq!(acacia_audio_get_output_format(Out::from(&mut format)), 1);
         assert_eq!(format.backend, backend as u8);
@@ -340,7 +342,7 @@ fn format() -> Result<Option<(u32, u16)>, ()> {
         sample_rate: 0,
         channels: 0,
         backend: 0,
-        buffering: crate::AudioStreamBuffering::default().into(),
+        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
     };
     match acacia_audio_get_output_format(Out::from(&mut out)) {
         1 => Ok(Some((out.sample_rate, out.channels))),
@@ -416,7 +418,7 @@ fn mixer_format_is_available_offline_and_independent_of_the_hardware_format() {
                 .resource_mut::<AudioState>()
                 .set_output_format(Some(AudioOutputFormat {
                     buffering: Default::default(),
-                    backend: crate::AudioBackend::CoreAudio,
+                    backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
                     device_id: "test:converted".into(),
                     device_name: "Converted output".into(),
                     sample_rate: 44_100,
@@ -491,7 +493,7 @@ fn a_missing_device_keeps_its_text_and_an_open_output_crosses_with_its_format() 
         .resource_mut::<AudioState>()
         .set_output_format(Some(AudioOutputFormat {
             buffering: Default::default(),
-            backend: crate::AudioBackend::CoreAudio,
+            backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
             device_id: "acacia-test:open".into(),
             device_name: "Open (ünïcode)".into(),
             sample_rate: 44_100,

@@ -3,11 +3,10 @@ use std::sync::Arc;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{Handle, UntypedHandle};
 
-use crate::{
-    AudioEventDefinition, AudioLanguageVariants, AudioSurfaceMaterial, SnapshotData,
-    SourceGraphDefinition,
-};
+use crate::{AudioEventDefinition, AudioLanguageVariants, SourceGraphDefinition};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
+use acacia_audio_dsp::schema::AudioSurfaceMaterial;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -61,7 +60,7 @@ impl AudioBankAsset {
                 return Err(super::invalid("bank asset identity must not be nil"));
             }
             match self {
-                Self::Clip(_, clip) => crate::state::validate_clip(clip, clip.sample_rate),
+                Self::Clip(_, clip) => acacia_audio_mixer::state::validate_clip(clip, clip.sample_rate),
                 Self::Event(_, event) => event.validate(),
                 Self::SourceGraph(_, graph) => graph
                     .validate_structure()

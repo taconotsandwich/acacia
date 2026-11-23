@@ -1,5 +1,13 @@
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::clip::AudioCodec;
+use acacia_audio_device::command_capture::RecordedSource;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::RecordedGraphClipSource;
+use acacia_audio_mixer::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
+
 use super::*;
-use crate::source_graph::runtime::GraphRenderer;
+use acacia_audio_mixer::source_graph::runtime::GraphRenderer;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphReplacementInternal;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
 use acacia_audio_mixer::source_graph::runtime::replacement::{GraphReplacement, GraphVoice};
@@ -33,7 +41,7 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
         .instantiate_clips(
             &acacia_audio_core::AudioMemory::default(),
             &mut |_, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::with_source(
+                acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
                     clip,
                     48000,
                     looping,

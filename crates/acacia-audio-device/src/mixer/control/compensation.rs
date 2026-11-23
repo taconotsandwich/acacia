@@ -1,7 +1,7 @@
 use super::*;
-use crate::LatencyCompensationStatus;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensation;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
+use acacia_audio_mixer::mixer::compensation::LatencyCompensationStatus;
 
 impl AudioMixer {
     /// Align every audio route to this total DSP delay. Zero disables

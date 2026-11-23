@@ -1,6 +1,7 @@
 //! The recording rig on a real engine with no device. Each test reads back the
 //! file the runtime wrote.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -13,7 +14,7 @@ use super::rig::{RecordingCommand, RecordingRig, RunningTake, TakePlan, spawn_re
 use super::take::{FinishedTake, take_name};
 use super::{RecordingForm, RecordingStatus, lines};
 use crate::media::worker::Rig;
-use crate::mixer::MASTER_BUS;
+
 use crate::preview::PreviewOutput;
 
 const RATE: u32 = 48_000;

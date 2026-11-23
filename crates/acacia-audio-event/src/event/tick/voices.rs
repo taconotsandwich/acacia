@@ -1,11 +1,12 @@
 use super::EventTick;
-use crate::Fade;
 use crate::event::layers::{LayerControl, LayerControls};
 use crate::event::update::offset_placement;
-use crate::event::{AudioEventId, AudioEvents, EventInstance, EventState};
+use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::state::play::AudioStateInternal as _;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::voice::fade::Fade;
 
 /// The controls this tick applied to the live voices of an event. New voices
 /// start from the same values.
@@ -14,7 +15,7 @@ pub(in crate::event) struct VoiceControls {
     pub playback_rate: f32,
     pub layers: LayerControls,
     pub ducking: acacia_audio_mixer::command::DuckingRamp,
-    pub time_stretch: crate::TimeStretchOptions,
+    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub paused: bool,
     defer_transition: bool,
 }

@@ -16,9 +16,6 @@ pub mod symphonia;
 pub mod vorbis;
 #[cfg(feature = "wav")]
 pub mod wav;
-pub(crate) use acacia_audio_core::wav_format;
-
-pub(crate) use acacia_audio_core::error::decode_error;
 
 #[cfg(any(
     feature = "wav",

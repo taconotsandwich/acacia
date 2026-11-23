@@ -1,5 +1,10 @@
 use super::*;
+use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_mixer::{
+    EffectTarget, event::snapshot::SnapshotData, voice::fade::Fade, voice::modulation::LfoWaveform,
+    voice::preset::AudioPreset,
+};
 
 fn add(h: &mut Harness, config: DspEffectConfig) -> EffectHandle {
     if h.target(0).is_bus() {

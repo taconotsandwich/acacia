@@ -1,5 +1,14 @@
-use crate::mixer::MixerEngine;
-use crate::*;
+use acacia_audio_core::{AudioError, clip::AudioClip};
+
+use acacia_audio_device::{
+    AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
+};
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, source_graph::GraphPin, source_graph::GraphSignal,
+    source_graph::GraphValue, source_graph::SourceGraphOptions, state::options::PlayOptions,
+    voice::fade::Fade, voice::oscillator::OscillatorOptions,
+};
 use std::sync::Arc;
 
 #[path = "source_graph_registered.rs"]
@@ -287,11 +296,12 @@ fn graph_callback_partition_and_independent_instances_preserve_audio_rate_modula
     let a = render_chunks(&[64, 64, 64]);
     let b = render_chunks(&[1, 7, 23, 33, 64, 11, 53]);
     assert_eq!(a, b);
-    let mut oscillator = crate::voice::oscillator::Oscillator::new(OscillatorOptions {
-        frequency: 400.0,
-        ..Default::default()
-    });
-    let mut modulator = crate::voice::oscillator::Oscillator::new(OscillatorOptions {
+    let mut oscillator =
+        acacia_audio_mixer::voice::oscillator::Oscillator::new(OscillatorOptions {
+            frequency: 400.0,
+            ..Default::default()
+        });
+    let mut modulator = acacia_audio_mixer::voice::oscillator::Oscillator::new(OscillatorOptions {
         frequency: 1200.0,
         ..Default::default()
     });

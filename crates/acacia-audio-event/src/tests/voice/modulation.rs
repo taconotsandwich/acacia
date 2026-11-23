@@ -1,7 +1,9 @@
-use super::*;
-use crate::{AudioCommand, AudioConfig, AudioState, MixerEngine, PlayOptions};
+use crate::MixerEngine;
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::AudioState;
 use acacia_audio_mixer::voice::modulation::ModulatorState;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_mixer::{voice::modulation::LfoWaveform, voice::modulation::Modulator};
 use std::sync::Arc;
 
 #[path = "effect_modulation.rs"]
@@ -28,13 +30,15 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
         .set_modulator(
             voice,
             0,
-            Some(Modulator::volume(crate::ModulatorSource::Ahdsr {
-                attack: 0.001,
-                hold: 0.0,
-                decay: 0.0,
-                sustain: 1.0,
-                release: 0.001,
-            })),
+            Some(Modulator::volume(
+                acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr {
+                    attack: 0.001,
+                    hold: 0.0,
+                    decay: 0.0,
+                    sustain: 1.0,
+                    release: 0.001,
+                },
+            )),
         )
         .unwrap();
     for command in receiver.try_iter() {
@@ -80,23 +84,27 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
 
 #[test]
 fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
-    let mut lfo = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Lfo {
-        waveform: LfoWaveform::Sine,
-        frequency_hz: 1.0,
-        phase: 0.0,
-        min: 0.0,
-        max: 1.0,
-    }));
+    let mut lfo = ModulatorState::new(Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Lfo {
+            waveform: LfoWaveform::Sine,
+            frequency_hz: 1.0,
+            phase: 0.0,
+            min: 0.0,
+            max: 1.0,
+        },
+    ));
     for value in [0.0, 0.5, 1.0, 0.5, 0.0] {
         assert!((lfo.next(4, 0.0) - value).abs() < 1e-6);
     }
-    let envelope = Modulator::volume(crate::ModulatorSource::Ahdsr {
-        attack: 0.25,
-        hold: 0.25,
-        decay: 0.25,
-        sustain: 0.5,
-        release: 0.25,
-    });
+    let envelope = Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Ahdsr {
+            attack: 0.25,
+            hold: 0.25,
+            decay: 0.25,
+            sustain: 0.5,
+            release: 0.25,
+        },
+    );
     let mut state = ModulatorState::new(envelope);
     for value in [0.0, 0.5, 1.0, 1.0, 1.0, 0.75, 0.5] {
         assert_eq!(state.next(8, 0.0), value);
@@ -116,12 +124,14 @@ fn lfo_and_envelope_have_sample_rate_shapes_and_release_from_current_level() {
 
 #[test]
 fn seeded_random_values_change_only_at_their_sample_hold_boundaries() {
-    let definition = Modulator::volume(crate::ModulatorSource::Random {
-        min: 0.2,
-        max: 0.8,
-        rate_hz: 2.0,
-        seed: 42,
-    });
+    let definition = Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+            min: 0.2,
+            max: 0.8,
+            rate_hz: 2.0,
+            seed: 42,
+        },
+    );
     let mut state = ModulatorState::new(definition);
     let values: Vec<_> = (0..12).map(|_| state.next(8, 0.0)).collect();
     assert!(values.iter().all(|value| (0.2..=0.8).contains(value)));
@@ -134,24 +144,28 @@ fn seeded_random_values_change_only_at_their_sample_hold_boundaries() {
         values,
         (0..12).map(|_| replay.next(8, 0.0)).collect::<Vec<_>>()
     );
-    let mut fixed = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Random {
-        min: 0.2,
-        max: 0.8,
-        rate_hz: 0.0,
-        seed: 42,
-    }));
+    let mut fixed = ModulatorState::new(Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+            min: 0.2,
+            max: 0.8,
+            rate_hz: 0.0,
+            seed: 42,
+        },
+    ));
     assert!((0..100).all(|_| fixed.next(8, 0.0) == values[0]));
 }
 
 #[test]
 fn random_hold_periods_land_on_integer_output_samples() {
     for frequency in [1.0, 7.0, 100.0, 800.0, 1000.0] {
-        let mut state = ModulatorState::new(Modulator::volume(crate::ModulatorSource::Random {
-            min: 0.0,
-            max: 1.0,
-            rate_hz: frequency,
-            seed: 17,
-        }));
+        let mut state = ModulatorState::new(Modulator::volume(
+            acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+                min: 0.0,
+                max: 1.0,
+                rate_hz: frequency,
+                seed: 17,
+            },
+        ));
         let mut previous = state.next(48_000, 0.0);
         let mut previous_period = 0;
         for frame in 1..96_000 {
@@ -190,25 +204,29 @@ fn rendered(chunk: usize) -> Vec<f32> {
         .set_modulator(
             voice,
             0,
-            Some(Modulator::volume(crate::ModulatorSource::Lfo {
-                waveform: LfoWaveform::Triangle,
-                frequency_hz: 137.0,
-                phase: 0.0,
-                min: 0.2,
-                max: 0.8,
-            })),
+            Some(Modulator::volume(
+                acacia_audio_mixer::voice::modulation::ModulatorSource::Lfo {
+                    waveform: LfoWaveform::Triangle,
+                    frequency_hz: 137.0,
+                    phase: 0.0,
+                    min: 0.2,
+                    max: 0.8,
+                },
+            )),
         )
         .unwrap();
     audio
         .set_modulator(
             voice,
             1,
-            Some(Modulator::volume(crate::ModulatorSource::Random {
-                min: 0.5,
-                max: 1.0,
-                rate_hz: 800.0,
-                seed: 19,
-            })),
+            Some(Modulator::volume(
+                acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+                    min: 0.5,
+                    max: 1.0,
+                    rate_hz: 800.0,
+                    seed: 19,
+                },
+            )),
         )
         .unwrap();
     for command in receiver.try_iter() {
@@ -245,12 +263,14 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
     let mut audio = AudioState::new(sender, &config);
     let clip = AudioClip::buffered(Arc::from([1.0; 128]), 48_000, 1, 128, 128.0 / 48_000.0);
     let voice = audio.play(&clip, &PlayOptions::default()).unwrap();
-    let definition = Modulator::volume(crate::ModulatorSource::Random {
-        min: 0.5,
-        max: 0.5,
-        rate_hz: 0.0,
-        seed: 0,
-    });
+    let definition = Modulator::volume(
+        acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+            min: 0.5,
+            max: 0.5,
+            rate_hz: 0.0,
+            seed: 0,
+        },
+    );
     assert!(audio.set_modulator(voice, 0, Some(definition)).is_err());
     assert_eq!(
         audio

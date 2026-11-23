@@ -10,11 +10,14 @@ use jni::objects::{JObject, JValue};
 use super::java::call;
 use super::record::Record;
 use super::{Ready, device};
-use crate::clock::DspClock;
 use crate::input::android_recovery::Recovery;
-use crate::input::{AudioInputOptions, AudioInputProcessingStatus, AudioTimestampSource};
+use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::input::ring::capture_ring;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingStatus, input::timestamp::AudioTimestampSource,
+    input::types::AudioInputOptions,
+};
 
 const READ_NON_BLOCKING: i32 = 1;
 const ERROR_DEAD_OBJECT: i32 = -6;

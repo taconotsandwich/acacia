@@ -1,9 +1,13 @@
 use super::*;
 use crate::output::prepared::tests::{bridge, play};
-use crate::{AudioCommand, PlaybackState, VoiceMonitor, VoiceSource, VoiceStart};
 use acacia_audio_core::VoiceId;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_mixer::{
+    command::AudioCommand, command::VoiceStart, voice::monitor::PlaybackState,
+    voice::monitor::VoiceMonitor, voice::source::VoiceSource,
+};
 
 #[test]
 fn manual_calls_render_exactly_the_requested_frames_before_applying_the_next_control() {
@@ -241,10 +245,10 @@ fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
     let (mut producer, mut consumer, sender, control) = bridge(37);
     let monitor = VoiceMonitor::default();
     let stretch = acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
-        crate::TimeStretchOptions {
+        acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
             tempo: 4.0,
             transpose_semitones: 24.0,
-            quality: crate::TimeStretchQuality::LowLatency,
+            quality: acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
         },
         1,
         192_000,
@@ -307,7 +311,7 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
             generation: control.current_generation(),
             command: AudioCommand::StopVoice {
                 voice_id: VoiceId(1),
-                fade: crate::Fade::NONE,
+                fade: acacia_audio_mixer::voice::fade::Fade::NONE,
             },
         })
         .unwrap();

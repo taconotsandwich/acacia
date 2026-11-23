@@ -1,21 +1,23 @@
-use super::instance::{AudioEventId, EventInstance, EventState};
-use super::notices::AudioNotice;
-use super::{AudioEventDefinition, Instrument, ParameterFlags};
-use crate::clock::BeatTracker;
-use crate::{Fade, Placement, Quantization};
+use super::{instance::EventInstance, instance::EventState};
 use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyPlayback;
+use acacia_audio_device::clock::BeatTracker;
 use acacia_audio_device::event::instrument::InstrumentInternal as _;
 use acacia_audio_device::event::notices::Notices;
 use acacia_audio_device::event::parameter_value::invalid;
 use acacia_audio_device::event::selection::{Random, Selections};
 use acacia_audio_device::state::concurrency::AudioStateConcurrencyInternal;
+use acacia_audio_device::{AudioEventDefinition, Instrument};
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::{clock::Quantization, state::options::Placement, voice::fade::Fade};
 use std::sync::Arc;
 
 pub struct AudioEvents {
-    pub(super) processors: crate::processor::AudioProcessors,
+    pub(super) processors: acacia_audio_device::processor::AudioProcessors,
     pub(super) memory: acacia_audio_core::AudioMemory,
-    pub(super) banks: crate::AudioBanks,
+    pub(super) banks: acacia_audio_device::AudioBanks,
     pub(super) concurrency: acacia_audio_device::event::concurrency::SharedConcurrency,
     pub(super) instances: acacia_audio_core::memory::table::Table<AudioEventId, EventInstance>,
     pub(super) retired_definitions:
@@ -37,11 +39,15 @@ impl acacia_ecs::Resource for AudioEvents {}
 
 impl AudioEvents {
     /// Create an event controller bound to this engine. Update it with the same `AudioState`.
-    pub fn new(audio: &crate::AudioState, capacity: usize, seed: u64) -> Result<Self, AudioError> {
+    pub fn new(
+        audio: &acacia_audio_device::AudioState,
+        capacity: usize,
+        seed: u64,
+    ) -> Result<Self, AudioError> {
         acacia_audio_mixer::config::register_event_apply(crate::plugin::apply_event_settings);
         let notices = Notices::new(&audio.memory())?;
         let pending_markers = acacia_audio_core::memory::buffer::DspBuffer::filled(
-            2 * acacia_audio_device::event::notices::MAX_PENDING_NOTICES,
+            2 * acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES,
             AudioEventId(0),
             &audio.memory(),
         )?;
@@ -132,7 +138,7 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         quantization: Quantization,
-        inherited: &[Arc<crate::AudioBankLease>],
+        inherited: &[Arc<acacia_audio_device::AudioBankLease>],
     ) -> Result<(), AudioError> {
         if matches!(
             quantization,
@@ -344,7 +350,7 @@ impl AudioEvents {
                     seconds,
                     Quantization::Immediate,
                     Fade::linear(0.002),
-                    crate::TransitionLatePolicy::WaitForReady,
+                    acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                     true,
                     None,
                     None,

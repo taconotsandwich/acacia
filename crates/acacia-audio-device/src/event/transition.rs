@@ -1,7 +1,9 @@
-use super::{AudioEventDefinition, BuiltinParameter, Timeline};
+use super::{AudioEventDefinition, Timeline};
 use crate::event::instrument::InstrumentInternal as _;
-use crate::{Fade, Quantization};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::parameter::BuiltinParameter;
+use acacia_audio_mixer::{clock::Quantization, voice::fade::Fade};
 use serde::{Deserialize, Serialize};
 
 /// An inclusive range on a local, global, or built-in event parameter.
@@ -11,8 +13,6 @@ pub struct TransitionCondition {
     pub min: f32,
     pub max: f32,
 }
-
-pub use acacia_audio_mixer::event::TransitionLatePolicy;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -115,12 +115,12 @@ impl Timeline {
                     "[{index}].name must be nonempty and unique"
                 )));
             }
-            super::nested_field(
+            acacia_audio_core::validation::nested_field(
                 &format!("timeline.transitions[{index}].destination"),
                 transition.destination.resolve(self).map(|_| ()),
             )?;
             if let Some(instrument) = &transition.instrument {
-                super::nested_field(
+                acacia_audio_core::validation::nested_field(
                     &format!("timeline.transitions[{index}].instrument"),
                     instrument.validate(),
                 )?;
@@ -158,7 +158,7 @@ impl Timeline {
                     "[{index}].quantization needs a nonzero multiple"
                 )));
             }
-            super::nested_field(
+            acacia_audio_core::validation::nested_field(
                 &format!("timeline.transitions[{index}].fade"),
                 transition.fade.validate(),
             )?;

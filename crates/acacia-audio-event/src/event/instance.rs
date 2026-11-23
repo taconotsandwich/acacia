@@ -1,13 +1,15 @@
 use acacia_audio_device::definition::AudioEventDefinitionInternal as _;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
 use std::sync::Arc;
 
-use super::{AudioEventDefinition, ParameterDefinition, ParameterFlags};
-use crate::{Fade, Placement, Quantization, VoiceMonitor};
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
+use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::ParameterValue;
-
-pub use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::{
+    clock::Quantization, state::options::Placement, voice::fade::Fade, voice::monitor::VoiceMonitor,
+};
+use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -20,16 +22,17 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
-    pub listeners: crate::ListenerSelection,
-    pub time_stretch: crate::TimeStretchOptions,
+    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
+    pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub ducking_gain: f32,
     pub layer_volume: f32,
     pub layer_playback_rate: f32,
     /// Index into the layers of a layered instrument, when this voice plays one.
     pub layer: Option<u8>,
-    pub sends: [Option<crate::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+    pub sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
+        acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>;
-        crate::MAX_MODULATORS],
+        acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
     pub id: VoiceId,
     pub monitor: VoiceMonitor,
     pub volume: f32,
@@ -44,14 +47,15 @@ pub(super) struct EventVoice {
 
 pub struct EventInstance {
     pub(super) bank_leases:
-        acacia_audio_core::memory::buffer::DspBuffer<Arc<crate::AudioBankLease>>,
-    pub(super) listeners: Option<crate::ListenerSelection>,
+        acacia_audio_core::memory::buffer::DspBuffer<Arc<acacia_audio_device::AudioBankLease>>,
+    pub(super) listeners: Option<acacia_audio_dsp::spatial::listeners::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
-    pub(super) time_stretch: crate::TimeStretchOptions,
-    pub(super) ducking: super::ducking::DuckingState,
+    pub(super) time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
+    pub(super) ducking: acacia_audio_mixer::event::ducking::DuckingState,
     pub(super) concurrency_owner: u64,
     pub(super) transition: Option<super::transition_runtime::PendingTransition>,
-    pub(super) last_transition: Option<super::transition_status::TransitionObservation>,
+    pub(super) last_transition:
+        Option<acacia_audio_mixer::event::transition_status::TransitionObservation>,
     pub(super) transition_matches: acacia_audio_core::memory::buffer::DspBuffer<bool>,
     pub(super) layer_start: Option<Arc<acacia_audio_mixer::voice::group::GroupStart>>,
     pub(super) auto_release: bool,
@@ -60,10 +64,10 @@ pub struct EventInstance {
     pub(super) music: super::music::MusicState,
     pub(super) inherited: super::nested::InheritedControls,
     pub(super) effects: acacia_audio_core::memory::buffer::DspBuffer<super::effects::EventEffect>,
-    pub(super) sends:
-        [Option<crate::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+    pub(super) sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>;
+        acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
     pub(super) modulators: [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>;
-        crate::MAX_MODULATORS],
+        acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
     pub(super) definition: Arc<AudioEventDefinition>,
     pub(super) state: EventState,
     pub(super) parameters: acacia_audio_core::memory::buffer::DspBuffer<ParameterValue>,
@@ -77,7 +81,7 @@ pub struct EventInstance {
     pub(super) released: bool,
     pub(super) key_off: bool,
     pub(super) requested_start: Option<Quantization>,
-    pub(super) start_at: Option<crate::ScheduledTime>,
+    pub(super) start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
     pub(super) last_sample: Option<u64>,
     pub(super) timeline: f64,
     /// A timeline position the game asked for, applied to the voices on the
@@ -107,9 +111,9 @@ impl EventInstance {
 
     pub(super) fn scheduled_start(
         &self,
-        audio: &crate::AudioState,
-        beat: &mut crate::BeatClock,
-    ) -> Result<crate::ScheduledTime, AudioError> {
+        audio: &acacia_audio_device::AudioState,
+        beat: &mut acacia_audio_device::clock::beat_clock::BeatClock,
+    ) -> Result<acacia_audio_mixer::clock::ScheduledTime, AudioError> {
         if let Some(at) = &self.start_at {
             return Ok(at.clone());
         }

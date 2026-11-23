@@ -17,20 +17,24 @@ use acacia_node::NodeComponentRegistry;
 use glam::{Quat, Vec3};
 
 use super::surfaces::SurfaceMaterials;
-use crate::mixer::AudioMixer;
-use crate::state::{AudioSourceDomain, AudioSourceKey};
-use crate::{
-    AudioEventDefinition, AudioEventId, AudioEvents, AudioPortal, AudioRoom, AudioState,
-    AudioSurface, EventState, Fade, MultiPositionEmitter, Placement, Quantization, ReverbZone,
-    ReverbZoneBounds,
-};
+use crate::{AudioEvents, EventState};
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::{AudioEventDefinition, AudioState};
+use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
 use acacia_audio_dsp::spatial::rooms::descriptors::{
     register_audio_portal_descriptor, register_audio_room_descriptor,
     register_audio_surface_descriptor, register_multi_position_emitter_descriptor,
 };
 use acacia_audio_dsp::spatial::rooms::emitters::VoiceEmitter;
 use acacia_audio_dsp::spatial::rooms::{ReflectiveRoom, RoomGraph, world_bounds};
+use acacia_audio_dsp::{
+    reverb_zone::ReverbZone, reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom,
+    schema::AudioSurface, schema::MultiPositionEmitter,
+};
+use acacia_audio_mixer::{
+    clock::Quantization, event::AudioEventId, state::options::Placement, voice::fade::Fade,
+};
 
 const TONE_FADE_OUT: Fade = Fade {
     seconds: 0.25,

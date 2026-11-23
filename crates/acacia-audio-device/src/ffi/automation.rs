@@ -4,19 +4,21 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 use acacia_scripting_core::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, StatusCode};
 
-use super::{status_from_audio_error, value, value::invalid};
-use crate::{
-    AudioMixer, AudioState, AutomationCurve, AutomationHandle, AutomationPoint,
-    ClockAutomationTarget,
-};
+use super::status_from_audio_error;
+use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_core::{ffi::value, ffi::value::invalid};
+use acacia_audio_mixer::{
+    clock::AutomationCurve, clock::AutomationHandle, clock::AutomationPoint,
+    clock::ClockAutomationTarget,
+};
 test_access! {
 
 fn resolve(point: FfiAudioAutomationPoint) -> Result<AutomationPoint, StatusCode> {
     Ok(AutomationPoint {
         dsp_sample: point.dsp_sample,
         value: point.value,
-        shape: super::options::resolve_fade(0.0, point.shape)
+        shape: acacia_audio_mixer::ffi::options::resolve_fade(0.0, point.shape)
             .map_err(status_from_audio_error)?
             .shape,
     })
@@ -75,11 +77,11 @@ fn resolve_target(
                 return Err(invalid("invalid effect automation target"));
             }
             Ok(ClockAutomationTarget::EffectParameter {
-                effect: crate::EffectHandle {
+                effect: acacia_audio_mixer::EffectHandle {
                     target: if target.kind == 5 {
-                        crate::EffectTarget::Voice(VoiceId(owner))
+                        acacia_audio_mixer::EffectTarget::Voice(VoiceId(owner))
                     } else {
-                        crate::EffectTarget::Bus(BusId(owner))
+                        acacia_audio_mixer::EffectTarget::Bus(BusId(owner))
                     },
                     slot: target.slot as usize,
                     generation: target.generation,

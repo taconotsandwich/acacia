@@ -1,11 +1,15 @@
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::config::AudioConfig;
+
 use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::*;
-use crate::{
-    AudioBackend, AudioCommand, AudioNotice, AudioOutputMode, PlaybackState, VoiceSource,
-    VoiceStart,
-};
 use acacia_audio_core::VoiceId;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_mixer::{
+    AudioOutputMode, backend::AudioBackend, command::AudioCommand, command::VoiceStart,
+    voice::monitor::PlaybackState, voice::source::VoiceSource,
+};
 
 fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
     crate::workloads::wait::wait_until("process output recovery timed out", None, || {
@@ -42,7 +46,7 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     assert_eq!(state.output_fallback_backend(), None);
     let clock = state.clock_handle();
     let (control, generation) = state.runtime_lifecycle().unwrap();
-    let monitor = crate::VoiceMonitor::default();
+    let monitor = acacia_audio_mixer::voice::monitor::VoiceMonitor::default();
     state
         .try_send(AudioCommand::PlayVoice {
             voice_id: VoiceId(1),

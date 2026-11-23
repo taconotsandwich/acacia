@@ -1,14 +1,16 @@
-pub(super) use acacia_audio_mixer::ffi::modulator::encode;
+use acacia_audio_mixer::ffi::modulator::encode;
 use acacia_audio_mixer::ffi::modulator::resolve;
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{FfiAudioModulator, FfiAudioModulatorHandle, StatusCode};
 
-use super::{status_from_audio_error, value};
-use crate::{AudioState, ModulatorOwner};
+use super::status_from_audio_error;
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_device::AudioState;
 use acacia_audio_device::ffi::modulation;
+use acacia_audio_mixer::voice::modulation::ModulatorOwner;
 
 fn missing_resource(status: StatusCode) -> StatusCode {
     set_last_error("AudioState resource or world not found");

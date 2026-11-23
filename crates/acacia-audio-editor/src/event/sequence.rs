@@ -1,8 +1,8 @@
 //! The sequence panel: how a multi instrument walks its entries, and the events
 //! it nests among them.
 
-use acacia_audio::event::{SequenceMode, SequenceSettings};
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
+use acacia_audio_device::{event::sequence::SequenceMode, event::sequence::SequenceSettings};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

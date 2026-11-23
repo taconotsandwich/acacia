@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn timestamp(frame: usize, rate: u32) -> CaptureTimestamp {
@@ -259,7 +260,11 @@ fn device_capture_conversion_admits_storage_before_allocating() {
         );
         assert_eq!(
             memory.usage(None).reserved_bytes,
-            bytes + acacia_audio_core::testing::resample_bank_storage_bytes()
+            bytes + {
+                let memory = acacia_audio_core::AudioMemory::default();
+                let _scratch = acacia_audio_core::resample::ResampleScratch::new(&memory).unwrap();
+                memory.usage(None).reserved_bytes
+            }
         );
         assert!(matches!(
             CaptureAdapter::new(source, destination, None, Some(&memory)),

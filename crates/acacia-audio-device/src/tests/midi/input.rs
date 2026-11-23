@@ -1,5 +1,5 @@
 use super::*;
-use crate::AudioConfig;
+use acacia_audio_mixer::config::AudioConfig;
 
 fn setup(capacity: u32) -> (crate::AudioState, Producer, Reader) {
     let (tx, _rx) = crossbeam_channel::bounded(4);

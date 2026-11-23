@@ -1,6 +1,11 @@
 use super::*;
-use crate::{LfoWaveform, ModulationCombination, Modulator, ModulatorSource};
+use acacia_audio_mixer::clock::AutomationCurve;
+use acacia_audio_mixer::clock::ClockAutomationTarget;
 use acacia_audio_mixer::mixer::MixerEngine;
+use acacia_audio_mixer::{
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource,
+};
 
 fn constant(value: f32) -> ModulatorSource {
     ModulatorSource::Random {
@@ -117,7 +122,10 @@ fn pan_modulation_advances_without_stereo_and_freezes_on_pause() {
     for channels in [1, 4] {
         let mut mixer = constant_voice(None);
         mixer
-            .prepare_render(crate::mixer::RenderLimits::new(8, channels), 48_000)
+            .prepare_render(
+                acacia_audio_mixer::mixer::RenderLimits::new(8, channels),
+                48_000,
+            )
             .unwrap();
         configure(&mut mixer, false, true);
         let mut prefix = vec![0.0; 32 * channels];
@@ -135,7 +143,7 @@ fn pan_modulation_advances_without_stereo_and_freezes_on_pause() {
             })
             .unwrap();
         mixer
-            .prepare_render(crate::mixer::RenderLimits::new(8, 2), 48_000)
+            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(8, 2), 48_000)
             .unwrap();
         let mut output = [0.0; 2];
         render(&mut mixer, &mut output, 2);

@@ -1,15 +1,16 @@
 use super::AudioState;
-use crate::{
-    AudioCommand, GeometryOcclusionOptions, GeometryOcclusionState, MAX_LISTENERS, OcclusionParams,
-    VoiceState,
-};
-#[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
-use crate::{GeometryOcclusionStatus, ListenerSelection};
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_dsp::GeometryOcclusionOptionsInternal;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use acacia_audio_dsp::ListenerSelectionInternal;
 use acacia_audio_dsp::geometry::{GeometryVoice, invalid};
+use acacia_audio_dsp::{
+    geometry::GeometryOcclusionOptions, geometry::GeometryOcclusionState,
+    spatial::listeners::MAX_LISTENERS, spatial::occlusion::OcclusionParams,
+};
+#[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
+use acacia_audio_dsp::{geometry::GeometryOcclusionStatus, spatial::listeners::ListenerSelection};
+use acacia_audio_mixer::{command::AudioCommand, voice::source::VoiceState};
 use glam::Vec3;
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 use std::sync::atomic::Ordering;

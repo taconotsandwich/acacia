@@ -1,6 +1,7 @@
 use super::*;
 #[cfg(feature = "ffi")]
 use crate::input::inspection::AudioInputInternal as _;
+use acacia_audio_core::AudioInputPermission;
 
 #[test]
 fn manual_mode_suspends_live_delivery_without_closing_or_discarding_queued_capture() {

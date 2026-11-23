@@ -1,7 +1,8 @@
 use super::*;
-use crate::processor::AudioProcessorRegistry;
-use crate::{AudioConfig, AudioState};
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::processor::AudioProcessorRegistry;
+use acacia_audio_mixer::config::AudioConfig;
 
 #[test]
 fn processor_registry_storage_is_charged_and_exported_factory_keeps_its_own_lease() {

@@ -1,3 +1,15 @@
+#[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
+use acacia_audio_core::AudioCodec;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::{
+    voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
+};
+
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+
 use super::layer_seek::{begin, layered, level};
 use super::*;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -33,7 +45,7 @@ pub(super) fn delay_replacement(
         acacia_audio_mixer::mixer::state::VoiceSampleSource::Stream(stream.claim());
     group.start = Arc::clone(&gate);
     group.progress = Arc::new(
-        crate::event::transition_status::TransitionProgress::new(
+        acacia_audio_mixer::event::transition_status::TransitionProgress::new(
             Arc::clone(&gate),
             group.at,
             &acacia_audio_core::AudioMemory::default(),

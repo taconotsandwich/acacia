@@ -2,6 +2,7 @@
 //! as one undo step or Cancel puts back what played. The window's update reads
 //! the meters, and only while the page is on show.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -14,7 +15,6 @@ use crate::document::{AudioPanel, PanelHost, action_text, audio_panel};
 
 use super::console::{BusSwitch, Console, LiveMix, MixSource, Strip};
 use super::panel::MIXER_DATA_TYPE;
-use super::plans::MASTER_BUS;
 
 const METERS: &str = "mixer-console-meters";
 const STATUS: &str = "mixer-console-status";

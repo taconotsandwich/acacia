@@ -1,5 +1,3 @@
-pub use acacia_audio_device::AudioNotice;
-
 #[cfg(feature = "ffi")]
 impl crate::AudioEvents {
     /// Device payloads in the last nonempty-capacity ABI poll remain readable
@@ -10,7 +8,7 @@ impl crate::AudioEvents {
 
     pub(crate) fn retain_polled_device_change(
         &mut self,
-        change: crate::AudioDeviceListChange,
+        change: acacia_audio_device::AudioDeviceListChange,
     ) -> u32 {
         assert!(
             self.notices.polled_device_changes.len()
@@ -21,7 +19,10 @@ impl crate::AudioEvents {
         index
     }
 
-    pub(crate) fn polled_device_change(&self, index: u32) -> Option<&crate::AudioDeviceListChange> {
+    pub(crate) fn polled_device_change(
+        &self,
+        index: u32,
+    ) -> Option<&acacia_audio_device::AudioDeviceListChange> {
         self.notices.polled_device_changes.get(index as usize)
     }
 }

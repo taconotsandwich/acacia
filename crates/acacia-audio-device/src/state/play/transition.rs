@@ -18,7 +18,7 @@ impl AudioState {
         paused: bool,
         fade: Fade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: crate::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<
@@ -93,7 +93,7 @@ impl AudioState {
                     .borrow()
                     .start_at
                     .as_ref()
-                    .map(crate::ScheduledTime::dsp_sample)
+                    .map(acacia_audio_mixer::clock::ScheduledTime::dsp_sample)
             })
             .max()
             .unwrap_or(self.clock.current_samples());
@@ -174,7 +174,7 @@ pub trait AudioStateInternal: Sized {
         paused: bool,
         fade: Fade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: crate::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<
@@ -195,9 +195,9 @@ impl AudioStateInternal for AudioState {
     ) -> Result<bool, AudioError> {
         if !matches!(
             progress.read().0,
-            crate::TransitionPhase::Preparing
-                | crate::TransitionPhase::WaitingForData
-                | crate::TransitionPhase::Scheduled
+            acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing
+                | acacia_audio_mixer::event::transition_status::TransitionPhase::WaitingForData
+                | acacia_audio_mixer::event::transition_status::TransitionPhase::Scheduled
         ) {
             return Ok(false);
         }
@@ -279,7 +279,7 @@ impl AudioStateInternal for AudioState {
         paused: bool,
         fade: Fade,
         ducking: acacia_audio_mixer::command::DuckingRamp,
-        late_policy: crate::TransitionLatePolicy,
+        late_policy: acacia_audio_mixer::event::TransitionLatePolicy,
         overlap: bool,
         bridge_frames: Option<u64>,
     ) -> Result<

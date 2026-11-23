@@ -1,11 +1,11 @@
 #[path = "fixtures/audio.rs"]
 mod script_fixture;
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
-use acacia_audio::testing::MixerEngine;
 use acacia_audio::{
     AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioNotice,
     AudioState, BeatClock, BusId, DspClock,
 };
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_scripting_core::PendingScriptFields;
 use std::sync::Arc;
 

@@ -1,7 +1,8 @@
 use super::{
-    AudioConfig, AudioDiagnostics, AudioOutputMode, AudioOutputStream, AudioRuntimeControl,
-    OutputModeChange, OutputResources,
+    AudioConfig, AudioDiagnostics, AudioOutputStream, AudioRuntimeControl, OutputModeChange,
+    OutputResources,
 };
+use acacia_audio_mixer::AudioOutputMode;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -53,7 +54,7 @@ impl OutputLifetime {
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
-        clock: Option<Arc<crate::clock::DspClock>>,
+        clock: Option<Arc<acacia_audio_mixer::clock::DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let window = web_sys::window();
         if config.output_mode == AudioOutputMode::Realtime && window.is_none() {

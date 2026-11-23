@@ -1,7 +1,11 @@
 use super::support::{audio_world, kept, make_audio_handle, written};
-use acacia_audio::event::{ParameterDefinition, ParameterFlags, ParameterKind, Timeline};
 use acacia_audio::ffi::*;
 use acacia_audio::*;
+use acacia_audio_device::Timeline;
+use acacia_audio_mixer::{
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::parameter::ParameterKind,
+};
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{Handle, UntypedHandle};

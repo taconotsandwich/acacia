@@ -1,11 +1,13 @@
 use super::*;
+use acacia_audio_dsp::spatial::listeners::AudioListener;
+use acacia_audio_dsp::spatial::listeners::ListenerSelection;
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// `acacia_audio_get_listeners` into `values` with `count` slots claimed.
 fn snapshot(
-    values: &mut [FfiAudioListener; crate::MAX_LISTENERS],
+    values: &mut [FfiAudioListener; acacia_audio_dsp::spatial::listeners::MAX_LISTENERS],
     count: u32,
     present: &mut u8,
 ) -> StatusCode {
@@ -18,9 +20,12 @@ fn snapshot(
 fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut world = World::new();
-    world.insert_resource(AudioState::new(tx, &crate::AudioConfig::default()));
+    world.insert_resource(AudioState::new(
+        tx,
+        &acacia_audio_mixer::config::AudioConfig::default(),
+    ));
     let input = FfiAudioListener::from(AudioListener {
-        state: crate::ListenerState {
+        state: acacia_audio_dsp::spatial::ListenerState {
             position: glam::Vec3::X * 7.0,
             ..Default::default()
         },
@@ -80,7 +85,7 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "present: null pointer");
-        let mut values = [EMPTY; crate::MAX_LISTENERS];
+        let mut values = [EMPTY; acacia_audio_dsp::spatial::listeners::MAX_LISTENERS];
         assert_eq!(
             snapshot(&mut values, 7, &mut present),
             StatusCode::InvalidArgument
@@ -123,7 +128,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         )
     };
     let (tx, rx) = crossbeam_channel::bounded(1);
-    let mut state = AudioState::new(tx, &crate::AudioConfig::default());
+    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
     let mut options = FfiAudioPlayOptions {
         listener_mask: 0x80,
         listener_blend: 1,
@@ -182,7 +187,7 @@ fn voice_selection_ffi_observes_play_options_queue_failures_and_stopped_handles(
         scope.with_mut(|world| {
             world
                 .resource_mut::<AudioState>()
-                .stop(voice, crate::Fade::NONE)
+                .stop(voice, acacia_audio_mixer::voice::fade::Fade::NONE)
                 .unwrap();
         });
         assert_ne!(

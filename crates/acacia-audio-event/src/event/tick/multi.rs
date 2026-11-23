@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
 use super::EventTick;
-use crate::event::{AudioEventId, AudioEvents, EventInstance, SelectionMode};
+use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::SelectionMode;
+use acacia_audio_mixer::event::AudioEventId;
 
 impl AudioEvents {
     /// Clips come before events in selection order. A selected event plays as

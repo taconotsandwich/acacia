@@ -24,8 +24,6 @@ use acacia_audio_dsp::stream::source::StreamSource;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 
 #[cfg(test)]
-use crate::{DspClock, RenderLimits};
-#[cfg(test)]
 use acacia_audio_core::AudioError;
 #[cfg(test)]
 #[cfg(feature = "wav")]

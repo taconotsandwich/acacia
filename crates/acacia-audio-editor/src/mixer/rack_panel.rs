@@ -1,6 +1,7 @@
 //! The rack page: a bus's chain as the file holds it, and any chain as the game
 //! plays it. The window's update reads the game, and only while the page shows.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -16,7 +17,7 @@ use super::console::{LiveMix, MixSource};
 use super::console_panel::injected_source;
 use super::live_rack::{LiveRack, LiveTarget, live_chain_text, processors_text};
 use super::panel::MIXER_DATA_TYPE;
-use super::plans::MASTER_BUS;
+
 use super::rack::{
     bus_chain, descriptors_text, effect_kind, kinds_text, plan_add_effect, plan_move_effect,
     plan_remove_effect, plan_set_parameter,

@@ -1,3 +1,4 @@
+use acacia_audio_device::AudioState;
 use acacia_core::AssetId;
 use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
@@ -5,9 +6,10 @@ use acacia_node::NodeComponentRegistry;
 use glam::Quat;
 
 use super::*;
-use crate::state::{AudioSourceDomain, AudioSourceKey};
-use crate::{
-    AttenuationModel, AudioSource3D, AudioSourceSettings, MultiPositionEmitter, MultiPositionMode,
+use acacia_audio_device::{AudioSource3D, AudioSourceSettings};
+use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
+use acacia_audio_dsp::{
+    schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::attenuation::AttenuationModel,
 };
 
 const LEFT: Vec3 = Vec3::new(-3.0, 0.0, 0.0);
@@ -103,7 +105,7 @@ fn a_component_moves_the_voice_with_its_entity() {
 fn a_two_dimensional_source_turns_its_positions_in_the_plane() {
     use acacia_ecs::GlobalTransform2D;
 
-    use crate::AudioSource2D;
+    use acacia_audio_device::AudioSource2D;
 
     let mut app = offline_app();
     app.world

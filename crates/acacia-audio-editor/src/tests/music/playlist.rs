@@ -5,8 +5,11 @@ mod engine;
 
 use std::collections::BTreeMap;
 
-use acacia_audio::event::{ChildOptions, MusicPlaylist, PlaylistItem, StingerTable};
 use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
+use acacia_audio_device::{
+    event::child_options::ChildOptions, event::playlist::MusicPlaylist,
+    event::playlist::PlaylistItem, event::stinger::StingerTable,
+};
 
 use super::super::fields::refusal;
 use super::super::playlist::{

@@ -20,7 +20,10 @@ impl Field {
     /// Why `value` cannot be stored in this field, if it cannot.
     fn rejection(self, value: f32) -> Option<&'static str> {
         match self {
-            Field::Index if !(0.0..crate::MAX_LISTENERS as f32).contains(&value) => {
+            Field::Index
+                if !(0.0..acacia_audio_dsp::spatial::listeners::MAX_LISTENERS as f32)
+                    .contains(&value) =>
+            {
                 Some("listener index must be in 0..8")
             }
             Field::Volume if !value.is_finite() || value < 0.0 => {

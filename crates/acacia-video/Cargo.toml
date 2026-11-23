@@ -67,6 +67,7 @@ ropus.workspace = true
 symphonia = { workspace = true, features = ["mkv", "isomp4"] }
 
 [dev-dependencies]
+acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-project = { path = "../acacia-project" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.

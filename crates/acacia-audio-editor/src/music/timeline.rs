@@ -2,8 +2,8 @@
 //! its voices play at. The DSP clock schedules what this authors; the panel only
 //! writes what the runtime reads.
 
-use acacia_audio::event::CurveShape;
 use acacia_audio::{AudioEventDefinition, Instrument, TimeStretchQuality};
+use acacia_audio_dsp::CurveShape;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, UiAction};
 

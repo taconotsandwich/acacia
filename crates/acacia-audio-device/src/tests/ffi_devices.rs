@@ -22,7 +22,7 @@ fn entry(
     sample_rate: Option<u32>,
 ) -> AudioDeviceInfo {
     AudioDeviceInfo {
-        backend: crate::AudioBackend::CoreAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         id: id.to_owned(),
         name: name.to_owned(),
         kind,
@@ -112,7 +112,7 @@ fn device_backend_crosses_the_abi_independently_of_its_direction() {
         Some(1),
         Some(48_000),
     );
-    device.backend = crate::AudioBackend::WebAudio;
+    device.backend = acacia_audio_mixer::backend::AudioBackend::WebAudio;
     devices.cache().store(vec![device]);
     world.insert_resource(devices);
     enter_world(&mut world, |_| {
@@ -127,7 +127,10 @@ fn device_backend_crosses_the_abi_independently_of_its_direction() {
             acacia_audio_devices_get(0, Out::from(&mut value)),
             StatusCode::Ok
         );
-        assert_eq!(value.backend, crate::AudioBackend::WebAudio as u8);
+        assert_eq!(
+            value.backend,
+            acacia_audio_mixer::backend::AudioBackend::WebAudio as u8
+        );
         assert_eq!(
             (value.kind, value.channels, value.sample_rate),
             (0, 1, 48_000)

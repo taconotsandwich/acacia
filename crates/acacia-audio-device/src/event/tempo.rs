@@ -1,8 +1,8 @@
 use acacia_audio_mixer::clock::scheduling::QuantizationInternal;
 use serde::{Deserialize, Serialize};
 
-use crate::Quantization;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::clock::Quantization;
 
 /// A musical grid local to one event, separate from the shared `TempoMap`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

@@ -1,7 +1,6 @@
 use super::*;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::{AudioSource3D, AudioSourceSettings, AudioState};
-use acacia_audio_dsp::spatial;
 use acacia_audio_mixer::{command::AudioCommand, voice::fade::Fade};
 
 #[test]
@@ -164,5 +163,3 @@ fn component_cleanup_frees_voices() {
     );
     assert_eq!(state.voice_pool.virtual_voices.len(), 0);
 }
-
-use crate::*;

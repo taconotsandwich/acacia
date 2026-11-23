@@ -176,10 +176,8 @@ fn generated_bus_ids_match_the_runtime_mixer() {
 
         let table = toml::from_str::<acacia_binary::Table>(document).unwrap();
         let config =
-            <acacia_audio::config::AudioConfig as acacia_app::SettingsProvider>::from_value_table(
-                &table,
-            )
-            .unwrap();
+            <acacia_audio::AudioConfig as acacia_app::SettingsProvider>::from_value_table(&table)
+                .unwrap();
         let mut app = acacia_app::App::new();
         app.world.insert_resource(config);
         app.add_plugin(acacia_loader::AssetLoaderPlugin);

@@ -1,4 +1,8 @@
 use super::*;
+use acacia_audio_mixer::input::processing::AudioInputProcessingMode as Mode;
+use acacia_audio_mixer::input::processing::AudioInputProcessingOptions as Options;
+use acacia_audio_mixer::input::processing::AudioInputProcessingState as State;
+use acacia_audio_mixer::input::processing::AudioInputProcessingStatus as Status;
 
 #[test]
 fn session_reservation_rejects_conflicts_before_changing_echo_preference() {

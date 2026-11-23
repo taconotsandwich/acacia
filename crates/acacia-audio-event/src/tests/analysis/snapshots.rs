@@ -1,8 +1,18 @@
-use crate::{DspSnapshotError, analysis::*};
 use acacia_audio_core::SpeakerLayout;
+use acacia_audio_dsp::dsp::DspSnapshotError;
 #[cfg(feature = "analysis")]
 use acacia_audio_mixer::analysis::onset::OnsetAnalyzer;
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+#[cfg(feature = "analysis")]
+use acacia_audio_mixer::{
+    analysis::ConstantQOptions, analysis::ConstantQSnapshot, analysis::OnsetOptions,
+    analysis::SpectrumOptions, analysis::SpectrumSnapshot, analysis::SpectrumWindow,
+    analysis::constant_q::ConstantQAnalyzer, analysis::spectrum::SpectrumAnalyzer,
+};
+use acacia_audio_mixer::{
+    analysis::EnvelopeMode, analysis::EnvelopeOptions, analysis::LoudnessHistogram,
+    analysis::envelope::EnvelopeAnalyzer, analysis::loudness::LoudnessAnalyzer,
+};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 pub(crate) fn save(analyzer: &dyn AudioAnalyzer) -> Vec<u8> {
@@ -313,7 +323,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
         channels: 2,
         sample_rate: 48000,
     };
-    let clock = std::sync::Arc::new(crate::DspClock::new(48000));
+    let clock = std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48000));
     let options = acacia_audio_mixer::pcm::AudioPcmOptions {
         capacity_frames: 13,
     };
@@ -341,7 +351,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
     reject_corrupt(&mut restored);
     let (mut wrong, _recording) = acacia_audio_mixer::pcm::recording::start(
         format,
-        crate::AudioRecordingOptions { max_frames: 13 },
+        acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 13 },
         None,
         None,
     )
@@ -360,7 +370,7 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
         channels: 2,
         sample_rate: 48000,
     };
-    let options = crate::AudioRecordingOptions { max_frames: 97 };
+    let options = acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 97 };
     let (mut original, reader) =
         acacia_audio_mixer::pcm::recording::start(format, options, None, None).unwrap();
     original.analyze(&signal(37, 2, 101), 2, 48000, 101);
@@ -372,7 +382,7 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
     assert_eq!(save(&restored), bytes);
     assert_eq!(
         actual.status(),
-        crate::AudioRecordingStatus {
+        acacia_audio_mixer::pcm::recording::AudioRecordingStatus {
             frames: 0,
             ..reader.status()
         }
@@ -383,7 +393,7 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
     restored.analyze(&signal(17, 2, 151), 2, 48000, 151);
     assert_eq!(
         actual.status(),
-        crate::AudioRecordingStatus {
+        acacia_audio_mixer::pcm::recording::AudioRecordingStatus {
             frames: 17,
             ..reader.status()
         }

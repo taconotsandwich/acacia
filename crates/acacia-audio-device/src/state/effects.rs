@@ -1,18 +1,18 @@
 use super::{AudioState, TrackedVoice};
-use crate::AudioCommand;
-use crate::DspEffectConfig;
-use crate::DspEffectKind;
-use crate::EffectHandle;
-use crate::EffectTarget;
-use crate::mixer::RenderLimits;
 use crate::mixer::control::EffectControl;
 use crate::mixer::control::effect_control::EffectControlInternal as _;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_dsp::cost::CpuCost;
 use acacia_audio_dsp::dsp::DspEffect;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_mixer::EffectHandle;
+use acacia_audio_mixer::EffectTarget;
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 
@@ -103,7 +103,7 @@ impl AudioState {
         self.effect(handle)?
             .values
             .get(index)
-            .map(crate::PreparedDspValue::borrowed)
+            .map(acacia_audio_dsp::dsp::PreparedDspValue::borrowed)
     }
 
     pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
@@ -225,7 +225,7 @@ impl AudioState {
     pub fn add_native_effect(
         &mut self,
         voice: VoiceId,
-        factory: &crate::processor::NativeDspFactory,
+        factory: &acacia_audio_dsp::processor::NativeDspFactory,
     ) -> Result<EffectHandle, AudioError> {
         let memory = self.memory();
         self.build_custom_effect(voice, |frames, channels, rate| {

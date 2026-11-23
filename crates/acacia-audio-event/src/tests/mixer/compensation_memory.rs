@@ -1,8 +1,12 @@
 use super::*;
-use crate::{AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::memory::arc_storage_bytes;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::compensation::CompensationMeter;
+use acacia_audio_mixer::{
+    mixer::compensation::CompensationPreparation, mixer::compensation::LatencyCompensation,
+};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn preparation() -> CompensationPreparation {

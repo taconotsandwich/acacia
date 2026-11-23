@@ -1,11 +1,8 @@
-use super::{
-    invalid,
-    native::{Instance, Registration},
-    sdk, validate_name,
-};
+use super::{invalid, native::Instance, native::Registration, validate_name};
 use crate::spatial::hrtf::HrtfSpatializer;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_plugin_api as sdk;
 use std::sync::{Arc, atomic::Ordering};
 
 struct Definition {

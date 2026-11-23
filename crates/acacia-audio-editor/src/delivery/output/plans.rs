@@ -2,8 +2,8 @@
 //! edit reaches the file, because the settings journal does not check it. Taking
 //! a row out is not checked, so a refused one can always go.
 
-use acacia_audio::config::{HapticBusRow, SecondaryOutputRow};
 use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig};
+use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 
 use crate::document::FieldEdit;
 

@@ -15,15 +15,13 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
-use crate::Fade;
-use crate::clock::{BeatClock, DspClock};
-use crate::config::AudioConfig;
-use crate::event::{AudioEventLoader, AudioSnapshotLoader};
-use crate::mixer::AudioMixer;
-use crate::state::{AudioClock, AudioState};
 use acacia_audio_core::VoiceId;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::clock::beat_clock::BeatClock;
+use acacia_audio_device::event::definition::AudioEventLoader;
 use acacia_audio_device::output::OutputLifetime;
 use acacia_audio_device::state::AudioRuntimeControl;
+use acacia_audio_device::{AudioClock, AudioState};
 #[cfg(feature = "dimension-2d")]
 use acacia_audio_device::{AudioListener2D, AudioSource2D};
 #[cfg(feature = "dimension-3d")]
@@ -46,11 +44,13 @@ use acacia_audio_dsp::stream::symphonia::SymphoniaLoader;
 use acacia_audio_dsp::stream::vorbis::VorbisLoader;
 #[cfg(feature = "wav")]
 use acacia_audio_dsp::stream::wav::WavLoader;
-#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 use acacia_audio_mixer::transport::{RuntimeSender, runtime_channel};
+use acacia_audio_mixer::voice::fade::Fade;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
 mod geometry;
@@ -136,7 +136,7 @@ struct AudioRuntimeHandles {
     runtime_control: AudioRuntimeControl,
     generation: u64,
     effective_config: AudioConfig,
-    output: Option<crate::output::AudioOutputFormat>,
+    output: Option<acacia_audio_device::AudioOutputFormat>,
     output_error: Option<String>,
 }
 
@@ -191,14 +191,14 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         // shape: AudioPlugin needs the asset server whether or not this build
         // can decode anything, since a clip may arrive already decoded.
         server.register_loader(AudioEventLoader);
-        server.register_loader(crate::source_graph::SourceGraphLoader);
+        server.register_loader(acacia_audio_device::source_graph::SourceGraphLoader);
         server.register_loader(AudioSnapshotLoader);
-        server.register_loader(crate::schema::AudioStateGroupLoader);
-        server.register_loader(crate::schema::AudioSurfaceMaterialLoader);
-        server.register_loader(crate::schema::AudioConversionProfileLoader);
-        server.register_loader(crate::schema::AudioLanguageVariantsLoader);
-        server.register_loader(crate::schema::AudioReflectSettingsLoader);
-        server.register_loader(crate::schema::MidiSamplerDocumentLoader);
+        server.register_loader(acacia_audio_device::schema::AudioStateGroupLoader);
+        server.register_loader(acacia_audio_device::schema::AudioSurfaceMaterialLoader);
+        server.register_loader(acacia_audio_device::schema::AudioConversionProfileLoader);
+        server.register_loader(acacia_audio_device::schema::AudioLanguageVariantsLoader);
+        server.register_loader(acacia_audio_device::schema::AudioReflectSettingsLoader);
+        server.register_loader(acacia_audio_device::schema::MidiSamplerDocumentLoader);
         #[cfg(feature = "wav")]
         server.register_loader(WavLoader);
         #[cfg(feature = "vorbis")]
@@ -216,7 +216,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
 
     let config = app.world.resource::<AudioConfig>().clone();
     // What a loaded file opened stands on the mix this build replaces.
-    mixer_settings::release_output_rows(&mut app.world);
+    acacia_audio_device::plugin::mixer_settings::release_output_rows(&mut app.world);
     let mut effective_config = match app.world.get_resource::<AudioState>() {
         Some(state) if state.runtime_config_is_frozen() => state.runtime_config().clone(),
         _ => config.clone(),
@@ -282,7 +282,7 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
             spatial_systems::clear_source_instances(&mut app.world);
             if let Some(cache) = app
                 .world
-                .get_resource_mut::<crate::state::AudioSourceVelocityCache>()
+                .get_resource_mut::<acacia_audio_device::state::AudioSourceVelocityCache>()
             {
                 cache.voice_updates_internal().clear();
             }
@@ -324,24 +324,32 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         app.add_resource(events);
     }
     mixer_settings::install_bus_bindings(&mut app.world);
-    mixer_settings::install_concurrency(&mut app.world);
-    mixer_settings::install_output_rows(&mut app.world);
+    acacia_audio_device::plugin::mixer_settings::install_concurrency(&mut app.world);
+    acacia_audio_device::plugin::mixer_settings::install_output_rows(&mut app.world);
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
-        app.add_event::<crate::AudioNotice>();
+        app.add_event::<acacia_audio_device::AudioNotice>();
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
             crate::session::audio_session_watch,
         );
-        if app.world.get_resource::<crate::AudioDevices>().is_none() {
-            app.add_resource(crate::AudioDevices::new());
+        if app
+            .world
+            .get_resource::<acacia_audio_device::AudioDevices>()
+            .is_none()
+        {
+            app.add_resource(acacia_audio_device::AudioDevices::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
             acacia_audio_device::devices::audio_device_watch,
         );
         app.add_system(acacia_ecs::Phase::EarlyUpdate, output::audio_output_switch);
-        if app.world.get_resource::<crate::AudioInput>().is_none() {
-            app.add_resource(crate::AudioInput::new());
+        if app
+            .world
+            .get_resource::<acacia_audio_device::AudioInput>()
+            .is_none()
+        {
+            app.add_resource(acacia_audio_device::AudioInput::new());
         }
         app.add_system(
             acacia_ecs::Phase::EarlyUpdate,
@@ -378,10 +386,10 @@ fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
         #[cfg(feature = "ffi")]
         if app
             .world
-            .get_resource::<crate::pcm::ManagedSubscriptions>()
+            .get_resource::<acacia_audio_device::pcm::ManagedSubscriptions>()
             .is_none()
         {
-            app.add_resource(crate::pcm::ManagedSubscriptions::default());
+            app.add_resource(acacia_audio_device::pcm::ManagedSubscriptions::default());
         }
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         spatial_systems::install_systems(app);
@@ -439,7 +447,9 @@ fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: 
         let Some(state) = world.get_resource::<AudioState>() else {
             return;
         };
-        if let Some(processors) = world.get_resource::<crate::processor::AudioProcessors>() {
+        if let Some(processors) =
+            world.get_resource::<acacia_audio_device::processor::AudioProcessors>()
+        {
             state
                 .bind_processors(&processors)
                 .expect("shared audio processor registry");
@@ -489,7 +499,7 @@ fn audio_runtime(
         ),
         RuntimeOwnership::Application => {
             let mut config = config.clone();
-            config.output_mode = crate::AudioOutputMode::Manual;
+            config.output_mode = acacia_audio_mixer::AudioOutputMode::Manual;
             let runtime_control = AudioRuntimeControl::new(Default::default());
             #[cfg(not(target_arch = "wasm32"))]
             runtime_control

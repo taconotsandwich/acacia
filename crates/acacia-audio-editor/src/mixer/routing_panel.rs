@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use acacia_audio::config::SidechainConfig;
 use acacia_audio::{AudioEventDefinition, SnapshotData};
+use acacia_audio_mixer::config::SidechainConfig;
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

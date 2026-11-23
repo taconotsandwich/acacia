@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(test)]
+use acacia_audio_mixer::voice::fade::Fade;
 
 /// Resolves options that set no spatializer name.
 fn resolve(
@@ -23,9 +25,9 @@ fn resolve(
 #[test]
 fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
     let defaults = AudioSourceSettings {
-        listeners: crate::ListenerSelection {
+        listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection {
             mask: 128,
-            blend: crate::ListenerBlend::Weighted,
+            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
         },
         ..Default::default()
     };
@@ -56,9 +58,9 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
     options.flags = PLAY_OPT_LISTENERS;
     assert_eq!(
         resolve_over_defaults(Some(&options)).unwrap().listeners,
-        crate::ListenerSelection {
+        acacia_audio_dsp::spatial::listeners::ListenerSelection {
             mask: 0,
-            blend: crate::ListenerBlend::Nearest
+            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Nearest
         }
     );
     options.listener_blend = 2;

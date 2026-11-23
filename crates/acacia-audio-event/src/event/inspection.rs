@@ -1,8 +1,9 @@
+use crate::AudioEvents;
 use crate::inspection::{
     AudioBuiltinParameterInspection, AudioEventInspection, AudioEventParameterInspection,
     AudioEventsInspection,
 };
-use crate::{AudioEvents, BuiltinParameter, ParameterFlags};
+use acacia_audio_mixer::{event::parameter::BuiltinParameter, event::parameter::ParameterFlags};
 
 impl AudioEvents {
     pub(crate) fn inspect_events(&self) -> AudioEventsInspection {

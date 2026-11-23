@@ -1,9 +1,11 @@
 //! The switch container's panel: which event each label of a parameter plays.
 
-use acacia_audio::event::{
-    ChildOptions, MusicRuleMatch, MusicSwitchContainer, SwitchCase, SwitchContainer,
-};
 use acacia_audio::{AudioEventDefinition, Fade, Instrument, ParameterKind};
+use acacia_audio_device::{
+    event::child_options::ChildOptions, event::music_switch::MusicRuleMatch,
+    event::music_switch::MusicSwitchContainer, event::switch::SwitchCase,
+    event::switch::SwitchContainer,
+};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

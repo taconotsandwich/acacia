@@ -1,5 +1,18 @@
 use super::*;
-use crate::{AudioConfig, AudioState, PlayOptions, SourceGraphOptions};
+use acacia_audio_device::AudioState;
+#[cfg(test)]
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+#[cfg(test)]
+use acacia_audio_device::source_graph::SourceGraphNodeKind as Kind;
+#[cfg(test)]
+use acacia_audio_mixer::source_graph::GraphPin;
+#[cfg(test)]
+use acacia_audio_mixer::source_graph::GraphSignal;
+#[cfg(test)]
+use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_mixer::{
+    config::AudioConfig, source_graph::SourceGraphOptions, state::options::PlayOptions,
+};
 
 fn processor() -> SourceGraphDefinition {
     let mut graph = SourceGraphDefinition::default();
@@ -108,7 +121,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
     };
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = crate::mixer::MixerEngine::new_from_config(&config);
+    let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
     audio
         .set_graph_value(voice, "first.gain", GraphValue::Float(0.0), 4)

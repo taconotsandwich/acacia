@@ -1,4 +1,4 @@
-use acacia_audio::testing::MixerEngine;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

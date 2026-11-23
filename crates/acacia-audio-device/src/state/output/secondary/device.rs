@@ -7,9 +7,9 @@ use std::sync::Arc;
 use cpal::traits::{DeviceTrait, StreamTrait};
 
 use super::renderer::{SecondaryRenderer, SecondaryShared};
-use crate::SecondaryOutputConfig;
 pub(crate) use crate::output::{AudioOutputFormat, ThreadOwner};
 use acacia_audio_core::{AudioMemory, SpeakerLayout};
+use acacia_audio_mixer::schema::output::SecondaryOutputConfig;
 
 pub(super) fn open(
     config: &SecondaryOutputConfig,
@@ -69,7 +69,7 @@ pub(super) fn open(
                 .map_err(|error| format!("failed to play output stream: {error}"))?;
             let format = AudioOutputFormat {
                 buffering: Default::default(),
-                backend: crate::AudioBackend::from_host(host.id())
+                backend: acacia_audio_mixer::backend::AudioBackend::from_host(host.id())
                     .map_err(|error| error.to_string())?,
                 device_id: device.id().map(|id| id.to_string()).unwrap_or_default(),
                 device_name: device.description().map_or_else(

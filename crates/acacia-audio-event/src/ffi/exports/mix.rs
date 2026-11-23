@@ -1,8 +1,8 @@
 use acacia_scripting_core::StatusCode;
 
-use crate::{HdrConfig, HdrReleaseMode};
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_device::ffi::voice::with_audio_state_mut;
+use acacia_audio_mixer::{schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode};
 
 /// `enabled` zero clears the window and the other values are not read.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

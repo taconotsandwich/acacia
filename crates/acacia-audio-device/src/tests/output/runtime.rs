@@ -1,4 +1,9 @@
 use super::*;
+use acacia_audio_mixer::AudioOutputMode;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::command::VoiceStart;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
+use acacia_audio_mixer::voice::source::VoiceSource;
 
 fn config(frames: u32, channels: u16) -> AudioConfig {
     AudioConfig {
@@ -31,7 +36,11 @@ fn refused_output_replacement_preserves_published_resources_and_playback() {
     drop(probe);
     assert_eq!(probe_memory.usage(None).reserved_bytes, 0);
     // A replacement reuses the live runtime's already admitted coefficient table.
-    let required = required - acacia_audio_core::testing::resample_bank_storage_bytes();
+    let required = required - {
+        let memory = acacia_audio_core::AudioMemory::default();
+        let _scratch = acacia_audio_core::resample::ResampleScratch::new(&memory).unwrap();
+        memory.usage(None).reserved_bytes
+    };
 
     let control = AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();

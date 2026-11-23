@@ -2,8 +2,8 @@
 //! so what the panel lets through is what the engine takes.
 
 use acacia_app::App;
-use acacia_audio::config::BusConfig;
 use acacia_audio::{AudioConfig, AudioMixer, AudioPlugin, AudioState};
+use acacia_audio_mixer::config::BusConfig;
 use acacia_loader::AssetLoaderPlugin;
 
 /// An engine with the file's buses. What a bus does to the sound stays out, as

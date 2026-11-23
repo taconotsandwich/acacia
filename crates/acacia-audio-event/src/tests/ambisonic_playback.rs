@@ -1,4 +1,29 @@
+use acacia_audio_core::VoiceId;
+use acacia_audio_core::channels::AmbisonicFormat;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::clip::AudioClipData;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::spatial::ListenerState;
+use acacia_audio_dsp::{spatial::listeners::AudioListener, spatial::listeners::ListenerSelection};
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+use acacia_audio_mixer::source_graph::GraphPin;
+use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::{
+    channels::soundfield::AmbisonicOptions, channels::soundfield::PreparedAmbisonic,
+    command::VoiceStart, voice::source::VoiceSource,
+};
+
 use super::*;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use glam::{Quat, Vec3};
 
 fn options() -> PlayOptions {

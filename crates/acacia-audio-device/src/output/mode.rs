@@ -1,9 +1,8 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_mixer::AudioOutputMode;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 use std::sync::{Mutex, MutexGuard, TryLockError};
-
-pub use acacia_audio_mixer::AudioOutputMode;
 
 /// The output owner, producer worker and manual caller share one mixer.
 /// The callback only accesses the consumer; it never acquires this mutex.
@@ -22,9 +21,9 @@ impl OutputAccess {
 
     pub(crate) fn mode(&self) -> AudioOutputMode {
         if self.clock.manual_output() {
-            AudioOutputMode::Manual
+            acacia_audio_mixer::AudioOutputMode::Manual
         } else {
-            AudioOutputMode::Realtime
+            acacia_audio_mixer::AudioOutputMode::Realtime
         }
     }
     test_access! {
@@ -53,9 +52,9 @@ impl OutputAccess {
     pub(super) fn publish(self: &Arc<Self>, mode: AudioOutputMode) {
         let mut producer = self.producer.lock().expect("new output renderer");
         self.clock
-            .set_manual_output(mode == AudioOutputMode::Manual);
+            .set_manual_output(mode == acacia_audio_mixer::AudioOutputMode::Manual);
         producer.publish_output(self);
-        if mode == AudioOutputMode::Realtime {
+        if mode == acacia_audio_mixer::AudioOutputMode::Realtime {
             self.leave_manual();
         } else {
             self.clock.set_output_latency_frames(0);
@@ -119,7 +118,7 @@ impl OutputAccess {
 
     /// An unfinished handoff has not paused or dropped the physical stream.
     pub fn cancel_manual_request(&self) {
-        if self.mode() == AudioOutputMode::Realtime {
+        if self.mode() == acacia_audio_mixer::AudioOutputMode::Realtime {
             self.leave_manual();
         }
     }

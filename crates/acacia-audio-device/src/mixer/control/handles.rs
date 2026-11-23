@@ -1,9 +1,10 @@
 use super::*;
+use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::mixer::meter::BusMeterInternal;
-pub use acacia_audio_mixer::{EffectHandle, EffectTarget};
+
 impl AudioMixer {
     pub fn effect(&self, handle: EffectHandle) -> Option<&EffectControl> {
-        let EffectTarget::Bus(bus) = handle.target else {
+        let acacia_audio_mixer::EffectTarget::Bus(bus) = handle.target else {
             return None;
         };
         let effect = self.bus(bus)?.effects.get(handle.slot)?.as_ref()?;
@@ -13,7 +14,7 @@ impl AudioMixer {
     pub fn effect_handle(&self, bus: BusId, slot: usize) -> Option<EffectHandle> {
         let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
         Some(EffectHandle {
-            target: EffectTarget::Bus(bus),
+            target: acacia_audio_mixer::EffectTarget::Bus(bus),
             slot,
             generation: effect.generation,
         })
@@ -30,8 +31,8 @@ impl AudioMixer {
             ));
         }
         match handle.target {
-            EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
-            EffectTarget::Voice(_) => unreachable!("validated bus effect"),
+            acacia_audio_mixer::EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
+            acacia_audio_mixer::EffectTarget::Voice(_) => unreachable!("validated bus effect"),
         }
     }
 
@@ -74,7 +75,7 @@ impl AudioMixer {
         self.effect(handle)?
             .values
             .get(index)
-            .map(crate::PreparedDspValue::borrowed)
+            .map(acacia_audio_dsp::dsp::PreparedDspValue::borrowed)
     }
 
     /// Start new cost windows for every bus and its effects. Signal meters and
@@ -141,7 +142,7 @@ impl AudioMixer {
     pub fn add_effect(
         &mut self,
         bus: BusId,
-        config: &crate::DspEffectConfig,
+        config: &acacia_audio_dsp::dsp::DspEffectConfig,
     ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_slot(bus)?;
         self.set_effect(bus, slot, Some(config))?;
@@ -168,7 +169,7 @@ impl AudioMixer {
     pub fn add_native_effect(
         &mut self,
         bus: BusId,
-        factory: &crate::processor::NativeDspFactory,
+        factory: &acacia_audio_dsp::processor::NativeDspFactory,
     ) -> Result<EffectHandle, AudioError> {
         let memory = self.memory.clone();
         self.build_custom_effect(bus, |frames, channels, rate| {

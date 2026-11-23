@@ -134,8 +134,8 @@ impl MusicPlaylist {
 
         pub(super) fn validate(&self) -> Result<(), AudioError> {
             self.root.validate(1, &mut 0)?;
-            super::nested_field("stingers", self.stingers.validate())?;
-            super::nested_field("child", self.child.validate())
+            acacia_audio_core::validation::nested_field("stingers", self.stingers.validate())?;
+            acacia_audio_core::validation::nested_field("child", self.child.validate())
         }
     }
 }

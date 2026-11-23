@@ -1,6 +1,6 @@
-use acacia_audio::dsp::MultibandDynamics;
 use acacia_audio::ffi::*;
 use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
+use acacia_audio_dsp::dsp::MultibandDynamics;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};

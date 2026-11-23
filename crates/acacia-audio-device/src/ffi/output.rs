@@ -10,8 +10,9 @@ use acacia_scripting_core::{
     FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout, StatusCode,
 };
 
-use super::{status, status_from_audio_error, value};
+use super::{status, status_from_audio_error};
 use crate::AudioState;
+use acacia_audio_core::ffi::value;
 
 /// Backend code, 255 for no fallback, or -1 without readable state.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -30,7 +31,7 @@ pub extern "C" fn acacia_audio_get_output_fallback_backend() -> i32 {
 pub extern "C" fn acacia_audio_set_output_fallback_backend(backend: u8) -> StatusCode {
     let backend = match backend {
         255 => None,
-        value => match crate::AudioBackend::try_from(value) {
+        value => match acacia_audio_mixer::backend::AudioBackend::try_from(value) {
             Ok(value) => Some(value),
             Err(error) => return status_from_audio_error(error),
         },
@@ -93,7 +94,7 @@ pub extern "C" fn acacia_audio_get_output_mode() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_output_mode(mode: u8) -> StatusCode {
-    let mode = match crate::AudioOutputMode::try_from(mode) {
+    let mode = match acacia_audio_mixer::AudioOutputMode::try_from(mode) {
         Ok(mode) => mode,
         Err(error) => return status_from_audio_error(error),
     };
@@ -248,7 +249,7 @@ pub unsafe extern "C" fn acacia_audio_switch_output_device(
 ) -> StatusCode {
     let backend = match backend {
         255 => None,
-        value => match crate::AudioBackend::try_from(value) {
+        value => match acacia_audio_mixer::backend::AudioBackend::try_from(value) {
             Ok(value) => Some(value),
             Err(error) => return status_from_audio_error(error),
         },

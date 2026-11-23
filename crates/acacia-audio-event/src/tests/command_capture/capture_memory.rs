@@ -1,5 +1,11 @@
 use super::*;
 use acacia_audio_core::AudioMemoryCategory::Recording;
+use acacia_audio_device::command_capture::RecordedSource;
+#[cfg(test)]
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::GraphInputDisposition;
+use acacia_audio_mixer::command_capture::RecordedGraphInput;
 
 fn options() -> AudioCommandCaptureOptions {
     AudioCommandCaptureOptions {

@@ -4,7 +4,7 @@ use acacia_loader::{AssetLoader, LoadContext};
 
 #[test]
 fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
-    use crate::{Speaker, SpeakerLayout};
+    use acacia_audio_core::{Speaker, SpeakerLayout};
     for (channels, mask) in [
         (6, 0),
         (6, 0x3f),
@@ -73,7 +73,7 @@ fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {
                 .unwrap();
             assert_eq!(clip.speaker_layout().unwrap(), expected);
             assert_eq!(clip.load_type, load_type);
-            if let crate::AudioClipData::Buffer(samples) = &clip.data {
+            if let acacia_audio_core::AudioClipData::Buffer(samples) = &clip.data {
                 let last = 16 * usize::from(channels) - 1;
                 assert_eq!(samples[last], last as f32 / 128.0);
             }

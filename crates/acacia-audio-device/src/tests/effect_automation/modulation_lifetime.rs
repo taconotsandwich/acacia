@@ -1,5 +1,8 @@
 use super::*;
 use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_mixer::{
+    voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle,
+};
 
 fn constant(value: f32) -> ModulatorSource {
     ModulatorSource::Random {

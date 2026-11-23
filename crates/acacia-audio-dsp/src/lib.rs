@@ -14,12 +14,6 @@ pub mod time_pitch;
 mod curve;
 mod spatial_params;
 
-pub use acacia_audio_core::{
-    AmbisonicFormat, AudioClip, AudioClipData, AudioClipLoadType, AudioClipMetadata, AudioCodec,
-    AudioCue, AudioError, AudioMemory, AudioMemoryCategory, AudioMemoryUsage, AudioSampleLoop,
-    AudioSampleMemory, BusId, ChannelMixMatrix, GraphError, MAX_AUDIO_CHANNELS, PreparedMixMatrix,
-    PreparedResampleHistory, Speaker, SpeakerLayout, VcaId, VoiceId, Waveform,
-};
 pub use cost::CpuCost;
 pub use curve::CurveShape;
 pub use dsp::{
@@ -78,11 +72,6 @@ pub use spatial::paths::{VoicePathInternal, VoicePathsInternal};
 pub use spatial::renderers::PreparedSpatializersInternal;
 pub use stream::buffers::StreamBufferOptionsInternal;
 pub use stream::source::StreamSourceInternal;
-
-#[cfg(feature = "test-support")]
-pub mod testing {
-    pub const TIME_PITCH_WINDOW: usize = crate::time_pitch::WINDOW;
-}
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use spatial::rooms::emitters::RoomGraphInternal;

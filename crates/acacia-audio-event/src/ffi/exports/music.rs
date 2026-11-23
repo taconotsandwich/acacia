@@ -1,7 +1,7 @@
-use crate::AudioEventId;
 use crate::event::TriggerStatus;
 use crate::ffi::event::{mutate, read};
-use crate::ffi::value;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::event::AudioEventId;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::{FfiAudioMusicTriggerStatus, StatusCode};
 

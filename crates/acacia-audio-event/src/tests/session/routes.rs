@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_device::AudioClock;
 
 #[cfg(feature = "ffi")]
 #[test]

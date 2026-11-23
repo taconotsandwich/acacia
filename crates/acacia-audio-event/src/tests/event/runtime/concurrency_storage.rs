@@ -1,4 +1,8 @@
 use super::*;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
 
 #[test]
 fn group_configuration_admits_names_and_slots_before_allocating() {

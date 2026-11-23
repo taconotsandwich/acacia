@@ -1,6 +1,10 @@
-use super::{status_from_audio_error, value};
-use crate::{
-    AudioState, LfoWaveform, ModulationCombination, ModulationTarget, Modulator, ModulatorSource,
+use super::status_from_audio_error;
+use crate::AudioState;
+use acacia_audio_core::ffi::value;
+use acacia_audio_mixer::{
+    voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,
+    voice::modulation::ModulationTarget, voice::modulation::Modulator,
+    voice::modulation::ModulatorSource,
 };
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::{FfiAudioModulator, StatusCode};
@@ -30,7 +34,7 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
         },
         3 => ModulationTarget::EffectParameter {
             slot: usize::from(value.target_slot),
-            kind: crate::DspEffectKind::try_from(value.target_effect)
+            kind: acacia_audio_dsp::dsp::DspEffectKind::try_from(value.target_effect)
                 .map_err(status_from_audio_error)?,
             index: usize::from(value.target_parameter),
             amount: value.amount,
@@ -98,9 +102,11 @@ pub fn encode(value: Option<Modulator>) -> FfiAudioModulator {
         ModulationTarget::Pan => (4, 0, 0),
         ModulationTarget::Transposition { .. } => (5, 0, 0),
         ModulationTarget::EffectParameter { .. } => (3, 0, 0),
-        ModulationTarget::SendLevel { bus, tap } => {
-            (2, bus.0, u8::from(tap == crate::SendTap::PreFader))
-        }
+        ModulationTarget::SendLevel { bus, tap } => (
+            2,
+            bus.0,
+            u8::from(tap == acacia_audio_mixer::config::SendTap::PreFader),
+        ),
     };
     let encoded = match value.source {
         ModulatorSource::Sidechain {

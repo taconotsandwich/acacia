@@ -1,5 +1,7 @@
 use super::*;
-use crate::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
 
 #[test]
 fn handles_do_not_survive_runtime_recreation_or_effect_replacement() {

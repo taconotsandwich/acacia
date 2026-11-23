@@ -1,4 +1,20 @@
 use super::*;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::EventTransition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::Marker;
+use acacia_audio_device::Region;
+use acacia_audio_device::TransitionCondition;
+use acacia_audio_device::TransitionDestination;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
 #[path = "transitions/bridge.rs"]
 mod bridge;
 #[path = "transitions/cancel.rs"]

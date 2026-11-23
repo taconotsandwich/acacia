@@ -5,8 +5,9 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use crate::{AudioInspection, DspClock};
+use crate::AudioInspection;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::clock::DspClock;
 
 mod edit;
 pub use edit::{AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult};

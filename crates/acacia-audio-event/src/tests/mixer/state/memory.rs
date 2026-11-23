@@ -1,7 +1,10 @@
 use super::*;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+#[cfg(test)]
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
@@ -109,8 +112,11 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     let replacement_memory = AudioMemory::default();
     let replacement = RenderScratch::new(RenderLimits::new(128, 4), &replacement_memory).unwrap();
     // Replacement scratch shares the current owner's coefficient residency.
-    let replacement_bytes = replacement_memory.usage(None).reserved_bytes
-        - acacia_audio_core::testing::resample_bank_storage_bytes();
+    let replacement_bytes = replacement_memory.usage(None).reserved_bytes - {
+        let memory = acacia_audio_core::AudioMemory::default();
+        let _scratch = acacia_audio_core::resample::ResampleScratch::new(&memory).unwrap();
+        memory.usage(None).reserved_bytes
+    };
     drop(replacement);
     mixer
         .prepare_render(RenderLimits::new(128, 4), 24_000)
@@ -219,7 +225,10 @@ fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_fa
 
 #[test]
 fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
-    use crate::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+    use acacia_audio_device::{
+        source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
+    };
+    use acacia_audio_mixer::source_graph::GraphPin;
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(

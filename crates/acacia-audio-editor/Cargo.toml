@@ -24,6 +24,9 @@ graph = ["dep:acacia-graph", "acacia-audio/graph-authoring", "acacia-editor-rs/g
 timeline = ["dep:acacia-editor", "acacia-editor/editor-package-acacia-timeline"]
 
 [dependencies]
+acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio = { path = "../acacia-audio", features = [
     "analysis",

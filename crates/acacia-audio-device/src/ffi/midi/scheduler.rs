@@ -1,5 +1,6 @@
 use super::*;
-use crate::{AudioState, MidiQueueOptions, MidiScheduleId};
+use crate::{AudioState, MidiScheduleId};
+use acacia_audio_mixer::MidiQueueOptions;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiMidiDispatchInfo, FfiMidiQueueStatus};
 

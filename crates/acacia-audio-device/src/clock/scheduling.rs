@@ -1,5 +1,5 @@
-use super::BeatClock;
-pub use acacia_audio_mixer::clock::scheduling::{BeatNotice, Quantization};
+use crate::clock::beat_clock::BeatClock;
+use acacia_audio_mixer::clock::scheduling::BeatNotice;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BeatTracker {

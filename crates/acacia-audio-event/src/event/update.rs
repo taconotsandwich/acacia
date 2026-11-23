@@ -1,12 +1,14 @@
-use super::instance::{AudioEventId, EventInstance, EventState};
-use super::notices::AudioNotice;
 use super::runtime::AudioEvents;
-use crate::clock::BeatNotice;
-use crate::{AudioMixer, AudioState, BeatClock, Fade};
+use super::{instance::EventInstance, instance::EventState};
 use acacia_audio_core::{AudioClip, AudioError};
+use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyPlayback;
 use acacia_audio_device::state::concurrency::AudioStateConcurrencyInternal;
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_mixer::clock::BeatNotice;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::voice::fade::Fade;
 use acacia_loader::Handle;
 
 impl AudioEvents {
@@ -16,8 +18,18 @@ impl AudioEvents {
         mixer: &mut AudioMixer,
         beat: &mut BeatClock,
         mut resolve_clip: impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
-        mut resolve_event: impl FnMut(&str) -> Result<Handle<super::AudioEventDefinition>, AudioError>,
-        mut resolve_snapshot: impl FnMut(&str) -> Result<Handle<super::SnapshotData>, AudioError>,
+        mut resolve_event: impl FnMut(
+            &str,
+        ) -> Result<
+            Handle<acacia_audio_device::AudioEventDefinition>,
+            AudioError,
+        >,
+        mut resolve_snapshot: impl FnMut(
+            &str,
+        ) -> Result<
+            Handle<acacia_audio_mixer::event::snapshot::SnapshotData>,
+            AudioError,
+        >,
     ) {
         let banks = audio.banks().clone();
         let mut resolve_clip =
@@ -124,7 +136,8 @@ impl AudioEvents {
                     .as_mut()
                     .filter(|observation| observation.progress.is_none())
                 {
-                    observation.status.phase = crate::TransitionPhase::Rejected;
+                    observation.status.phase =
+                        acacia_audio_mixer::event::transition_status::TransitionPhase::Rejected;
                 }
                 instance.error = Some(error.to_string());
                 instance.state = EventState::Stopping;
@@ -176,9 +189,12 @@ impl AudioEvents {
                 .transition
                 .as_ref()
                 .and_then(|request| request.at.as_ref())
-                .map(crate::ScheduledTime::dsp_sample);
-            if observation.status.phase == crate::TransitionPhase::Preparing {
-                observation.status.phase = crate::TransitionPhase::Cancelled;
+                .map(acacia_audio_mixer::clock::ScheduledTime::dsp_sample);
+            if observation.status.phase
+                == acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing
+            {
+                observation.status.phase =
+                    acacia_audio_mixer::event::transition_status::TransitionPhase::Cancelled;
             }
         }
         instance.transition = None;
@@ -244,29 +260,36 @@ impl AudioEvents {
 }
 
 pub(super) fn offset_placement(
-    placement: Option<crate::Placement>,
+    placement: Option<acacia_audio_mixer::state::options::Placement>,
     position: Option<glam::Vec3>,
     offset: glam::Vec3,
-) -> Option<crate::Placement> {
+) -> Option<acacia_audio_mixer::state::options::Placement> {
     #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
     let _ = (offset, position);
     placement.map(|placement| match placement {
         #[cfg(feature = "dimension-3d")]
-        crate::Placement::At3D(position) => crate::Placement::At3D(position + offset),
+        acacia_audio_mixer::state::options::Placement::At3D(position) => {
+            acacia_audio_mixer::state::options::Placement::At3D(position + offset)
+        }
         #[cfg(feature = "dimension-2d")]
-        crate::Placement::At2D(position) => {
-            crate::Placement::At2D(position + glam::Vec2::new(offset.x, offset.z))
+        acacia_audio_mixer::state::options::Placement::At2D(position) => {
+            acacia_audio_mixer::state::options::Placement::At2D(
+                position + glam::Vec2::new(offset.x, offset.z),
+            )
         }
         #[cfg(feature = "dimension-3d")]
-        crate::Placement::Attached3D(entity) => position
-            .map_or(crate::Placement::Attached3D(entity), |position| {
-                crate::Placement::At3D(position + offset)
-            }),
+        acacia_audio_mixer::state::options::Placement::Attached3D(entity) => position.map_or(
+            acacia_audio_mixer::state::options::Placement::Attached3D(entity),
+            |position| acacia_audio_mixer::state::options::Placement::At3D(position + offset),
+        ),
         #[cfg(feature = "dimension-2d")]
-        crate::Placement::Attached2D(entity) => {
-            position.map_or(crate::Placement::Attached2D(entity), |position| {
-                crate::Placement::At2D(position.truncate() + glam::Vec2::new(offset.x, offset.z))
-            })
-        }
+        acacia_audio_mixer::state::options::Placement::Attached2D(entity) => position.map_or(
+            acacia_audio_mixer::state::options::Placement::Attached2D(entity),
+            |position| {
+                acacia_audio_mixer::state::options::Placement::At2D(
+                    position.truncate() + glam::Vec2::new(offset.x, offset.z),
+                )
+            },
+        ),
     })
 }

@@ -12,8 +12,8 @@ use acacia_ecs::Phase;
 use acacia_ecs::system::param::{EventReader, Res, ResMut};
 use acacia_loader::{AssetEvent, AssetServer, Handle, HandleState};
 
-use crate::AudioReflectSettings;
-use crate::state::AudioState;
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::schema::AudioReflectSettings;
 
 struct ReflectDocument {
     key: String,

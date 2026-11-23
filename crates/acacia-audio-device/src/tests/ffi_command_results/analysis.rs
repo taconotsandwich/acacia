@@ -84,7 +84,11 @@ fn command_replay_analysis_matches_live_taps_and_checks_buffers_before_consuming
     for block in 0..36 {
         if block == 2 || block == 4 {
             run.audio
-                .set_volume(voice, if block == 2 { 0.0 } else { 1.0 }, crate::Fade::NONE)
+                .set_volume(
+                    voice,
+                    if block == 2 { 0.0 } else { 1.0 },
+                    acacia_audio_mixer::voice::fade::Fade::NONE,
+                )
                 .unwrap();
         }
         run.render(4096);

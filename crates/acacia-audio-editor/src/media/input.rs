@@ -4,6 +4,7 @@
 //! Opening the window opens nothing. The microphone opens when Start is pressed,
 //! and closes with Stop, a lost device, the game starting, or the window closing.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -22,7 +23,7 @@ use super::controls::{Bindings, next, number, on_click, on_field, optional};
 use super::recording::take::{Inbox, format_name, next_format, scratch_file, take_name};
 use super::worker::Worker;
 use crate::document::MIXER_SETTINGS_PATH;
-use crate::mixer::MASTER_BUS;
+
 use crate::preview::{follow_play, preview_output};
 
 pub mod backend;

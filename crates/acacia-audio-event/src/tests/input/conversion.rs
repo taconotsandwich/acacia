@@ -1,3 +1,7 @@
+#[cfg(test)]
+use acacia_audio_mixer::input::ring::construction::capture_ring;
+use acacia_audio_mixer::input::timestamp::AudioPcmRead;
+
 use super::*;
 
 const LOOKAHEAD: usize = acacia_audio_core::resample::MAX_FILTER_LOOKAHEAD;

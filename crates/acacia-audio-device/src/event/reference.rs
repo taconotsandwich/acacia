@@ -1,6 +1,7 @@
 use super::parameter_value::{ParameterValue, invalid};
-use super::{AudioEventDefinition, EventCommand, Instrument, ParameterFlags};
+use super::{AudioEventDefinition, EventCommand, Instrument};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
 use std::collections::{BTreeMap, HashMap};
 /// How many levels of events the runtime nests, the outermost included.
 pub const MAX_EVENT_NESTING: usize = 16;

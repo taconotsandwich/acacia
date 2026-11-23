@@ -1,11 +1,5 @@
-use std::{hint::black_box, sync::Arc};
+use std::hint::black_box;
 
-use acacia_audio_event::{
-    AudioClip, AudioCommand, AudioConfig, AudioState, ChannelMixMatrix, DspEffectConfig, GraphPin,
-    GraphSignal, PlayOptions, SourceGraph, SourceGraphDefinition, SourceGraphNodeKind,
-    SourceGraphOptions, SpeakerLayout,
-};
-use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_benchmark_support::{Instructions, criterion_case};
 use criterion::{Bencher, Criterion, criterion_main};
 

@@ -14,7 +14,7 @@ fn mix(memory: &AudioMemory) -> Result<SnapshotMix, AudioError> {
                     to_weight: 1.0,
                     start_at: 0.into(),
                     duration_samples: 100,
-                    shape: crate::FadeShape::Linear,
+                    shape: acacia_audio_mixer::voice::fade::FadeShape::Linear,
                 })]
                 .into_iter(),
                 memory,
@@ -62,14 +62,14 @@ fn snapshot_layers_admit_exact_storage_and_clones_keep_one_owner() {
 
 #[test]
 fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
-    let audio = crate::AudioState::new(sender, &config);
-    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let audio = acacia_audio_device::AudioState::new(sender, &config);
+    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let mut engine = crate::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     mixer
-        .register_snapshot(&crate::SnapshotData {
+        .register_snapshot(&acacia_audio_mixer::event::snapshot::SnapshotData {
             name: "Room".into(),
             priority: 1,
             bus_volumes: vec![("Master".into(), -12.0)],
@@ -79,7 +79,9 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
         })
         .unwrap();
     let baseline = memory.usage(None).reserved_bytes;
-    mixer.activate_snapshot("Room", crate::Fade::NONE).unwrap();
+    mixer
+        .activate_snapshot("Room", acacia_audio_mixer::voice::fade::Fade::NONE)
+        .unwrap();
     let activation_bytes = memory.usage(None).reserved_bytes - baseline;
     mixer.update_snapshots().unwrap();
     let command = receiver.try_recv().unwrap();
@@ -89,7 +91,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     let retained = memory.usage(None).reserved_bytes;
     assert!(retained > baseline);
     let expected = engine.graph.buses[0].snapshot.gain_at(0);
-    assert!((expected - crate::config::db_to_linear(-12.0)).abs() < 1e-6);
+    assert!((expected - acacia_audio_mixer::config::db_to_linear(-12.0)).abs() < 1e-6);
     memory.set_limit(None, retained).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
@@ -102,7 +104,7 @@ fn snapshot_budget_failure_preserves_live_mix_and_retirement_reclaims_off_thread
     assert_eq!(engine.graph.buses[0].snapshot.gain_at(0), expected);
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     mixer
-        .deactivate_snapshot("Room", crate::Fade::NONE)
+        .deactivate_snapshot("Room", acacia_audio_mixer::voice::fade::Fade::NONE)
         .unwrap();
     mixer.update_snapshots().unwrap();
     let command = receiver.try_recv().unwrap();
@@ -125,7 +127,7 @@ fn shared_snapshot_serialization_preserves_layers_and_disabled_state_without_all
     let mut bytes = Vec::with_capacity(2048);
     let operations = measure_memory_operations(|| serde_json::to_writer(&mut bytes, &mix).unwrap());
     assert_eq!(operations, MemoryOperations::default());
-    let recorded: crate::command_capture::RecordedSnapshotMix =
+    let recorded: acacia_audio_mixer::command_capture::RecordedSnapshotMix =
         serde_json::from_slice(&bytes).unwrap();
     assert!(!recorded.enabled);
     assert_eq!(recorded.layers.len(), 1);
@@ -135,19 +137,19 @@ fn shared_snapshot_serialization_preserves_layers_and_disabled_state_without_all
 
 #[test]
 fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(16);
-    let audio = crate::AudioState::new(sender, &config);
-    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let audio = acacia_audio_device::AudioState::new(sender, &config);
+    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let handle = mixer
         .add_effect(
             acacia_audio_core::BusId(0),
-            &crate::DspEffectConfig::Gain { gain_db: 0.0 },
+            &acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: 0.0 },
         )
         .unwrap();
     for (name, priority, values) in [("Low", 1, &[-6.0, -9.0][..]), ("High", 2, &[-12.0][..])] {
         mixer
-            .register_snapshot(&crate::SnapshotData {
+            .register_snapshot(&acacia_audio_mixer::event::snapshot::SnapshotData {
                 name: name.into(),
                 priority,
                 bus_volumes: vec![],
@@ -159,7 +161,9 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
                 fade_out_seconds: 0.0,
             })
             .unwrap();
-        mixer.activate_snapshot(name, crate::Fade::NONE).unwrap();
+        mixer
+            .activate_snapshot(name, acacia_audio_mixer::voice::fade::Fade::NONE)
+            .unwrap();
     }
     mixer.update_snapshots().unwrap();
     while let Ok(command) = receiver.try_recv() {
@@ -174,12 +178,15 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
         (Some("Low"), -1.0, -1.0),
     ] {
         if let Some(name) = release {
-            mixer.deactivate_snapshot(name, crate::Fade::NONE).unwrap();
+            mixer
+                .deactivate_snapshot(name, acacia_audio_mixer::voice::fade::Fade::NONE)
+                .unwrap();
         }
         let operations =
             measure_memory_operations(|| mixer.set_effect_param(handle, 0, base).unwrap());
         assert_eq!(operations, MemoryOperations::default());
-        let crate::AudioCommand::SetBusEffectParam { value, .. } = receiver.try_recv().unwrap()
+        let acacia_audio_mixer::command::AudioCommand::SetBusEffectParam { value, .. } =
+            receiver.try_recv().unwrap()
         else {
             panic!("effect parameter update")
         };
@@ -191,19 +198,19 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
 
 #[test]
 fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(1);
-    let audio = crate::AudioState::new(sender, &config);
-    let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let audio = acacia_audio_device::AudioState::new(sender, &config);
+    let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let mut engine = crate::MixerEngine::new_from_config(&config);
     let handle = mixer
         .add_effect(
             acacia_audio_core::BusId(0),
-            &crate::DspEffectConfig::Gain { gain_db: 0.0 },
+            &acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: 0.0 },
         )
         .unwrap();
     mixer
-        .register_snapshot(&crate::SnapshotData {
+        .register_snapshot(&acacia_audio_mixer::event::snapshot::SnapshotData {
             name: "Room".into(),
             priority: 1,
             bus_volumes: vec![],
@@ -212,7 +219,9 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
             fade_out_seconds: 0.0,
         })
         .unwrap();
-    mixer.activate_snapshot("Room", crate::Fade::NONE).unwrap();
+    mixer
+        .activate_snapshot("Room", acacia_audio_mixer::voice::fade::Fade::NONE)
+        .unwrap();
     assert!(matches!(
         mixer.update_snapshots(),
         Err(AudioError::CommandQueueFull)
@@ -233,7 +242,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
         .and_then(|value| value.float());
     assert_eq!(value, Some(-12.0));
     mixer
-        .deactivate_snapshot("Room", crate::Fade::NONE)
+        .deactivate_snapshot("Room", acacia_audio_mixer::voice::fade::Fade::NONE)
         .unwrap();
     mixer.update_snapshots().unwrap();
     engine.apply_command(receiver.try_recv().unwrap()).unwrap();

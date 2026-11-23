@@ -6,10 +6,11 @@ use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource;
 
+use super::FFI_ERROR_BOOL;
 use super::voice::with_audio_state_mut;
-use super::{FFI_ERROR_BOOL, value};
 use crate::AudioState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_core::ffi::value;
 
 fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, StatusCode> {
     read_resource::<AudioState, _>(operation).inspect_err(|_| {
@@ -100,7 +101,7 @@ pub extern "C" fn acacia_audio_voice_stop_at(
         state.stop_at(
             VoiceId(voice_id),
             super::schedule::resolve(time_kind, time_value)?,
-            super::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
         )
     })
 }

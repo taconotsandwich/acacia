@@ -4,8 +4,9 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioBankInfo, FfiAudioSampleMemory, StatusCode};
 
-use super::{status_from_audio_error, value};
+use super::status_from_audio_error;
 use crate::{AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioBanks, AudioState};
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec, AudioError};
 
 pub mod residency;

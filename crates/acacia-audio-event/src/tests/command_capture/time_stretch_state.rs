@@ -1,5 +1,11 @@
 use super::*;
-use crate::voice::time_stretch::PreparedTimeStretch;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_mixer::voice::time_stretch::{mapping::SourceFrame, processor::InputFrame};
 

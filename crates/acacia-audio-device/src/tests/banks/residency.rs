@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::clip::AudioClipData;
 
 #[test]
 fn leases_protect_entries_and_defer_unload_until_the_last_release() {

@@ -139,7 +139,7 @@ impl Duplex {
     }
     test_access! {
 
-        pub(super) fn status(&self) -> crate::input::AudioInputProcessingStatus {
+        pub(super) fn status(&self) -> acacia_audio_mixer::input::processing::AudioInputProcessingStatus {
             if self.processor == Processor::Remote {
                 return crate::input::ios::processing::status();
             }

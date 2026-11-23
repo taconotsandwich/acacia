@@ -1,4 +1,8 @@
 use super::*;
+use acacia_audio_device::{schema::SegmentCues, schema::TimelineTempo};
+use acacia_audio_mixer::{
+    event::virtual_behavior::VirtualBehavior, event::virtual_behavior::VirtualSettings,
+};
 
 fn tempo() -> TimelineTempo {
     TimelineTempo {

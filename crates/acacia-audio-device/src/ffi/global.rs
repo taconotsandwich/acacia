@@ -3,9 +3,11 @@ use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 
-use crate::{AudioClock, AudioConfig, AudioState};
+use crate::{AudioClock, AudioState};
+use acacia_audio_mixer::config::AudioConfig;
 
-use super::{FFI_ERROR_BOOL, status_from_audio_error, value};
+use super::{FFI_ERROR_BOOL, status_from_audio_error};
+use acacia_audio_core::ffi::value;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

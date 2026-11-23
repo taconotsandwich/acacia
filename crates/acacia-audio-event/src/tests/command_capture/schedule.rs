@@ -1,12 +1,19 @@
 use super::*;
+use acacia_audio_device::clock::beat_clock::BeatClock;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_mixer::command_capture::RecordedScheduledTime;
+use acacia_audio_mixer::command_capture::RecordedTimedCommand;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 #[test]
 fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let run = Run::new();
     let mut beats = BeatClock::new(run.audio.clock_handle());
     let at = beats.schedule_beat(&run.audio, 1.0).unwrap();
-    let mut schedule = crate::clock::deadline::ReplaySchedule::new(
+    let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
         run.audio.clock_handle(),
         &acacia_audio_core::AudioMemory::default(),
     );
@@ -15,7 +22,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
         let command = AudioCommand::SendMidi {
             voice_id: VoiceId(3),
             packet: acacia_audio_mixer::midi::sampler::queue::Packet::new(
-                crate::MidiMessage::new(bytes).unwrap(),
+                acacia_audio_mixer::midi::message::MidiMessage::new(bytes).unwrap(),
                 at.clone(),
                 &run.audio.memory(),
             )
@@ -58,7 +65,10 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
     for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {
-        assert!(serde_json::from_str::<crate::MidiMessage>(invalid).is_err());
+        assert!(
+            serde_json::from_str::<acacia_audio_mixer::midi::message::MidiMessage>(invalid)
+                .is_err()
+        );
     }
 }
 

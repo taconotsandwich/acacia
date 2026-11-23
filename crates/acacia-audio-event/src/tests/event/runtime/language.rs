@@ -1,9 +1,17 @@
 //! Events through language documents: what plays, and what a switch changes.
 
 use super::*;
-use crate::bank::AudioBankLoadOptions;
-use crate::{AudioLanguageVariant, AudioLanguageVariants};
+use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec};
+use acacia_audio_device::AudioBankAsset;
+use acacia_audio_device::AudioBankAssetKind;
+use acacia_audio_device::AudioBankId;
+use acacia_audio_device::AudioBankLoadOptions;
+use acacia_audio_device::AudioBanks;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
 
 const FRAMES: usize = 4_800;
 const ENGLISH: f32 = 0.5;

@@ -1,7 +1,25 @@
 use super::*;
-use crate::event::{CurveShape, LayerCrossfade};
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::EventTransition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::Marker;
+use acacia_audio_device::SelectionMode;
+use acacia_audio_device::TransitionDestination;
+use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
 use acacia_audio_device::layer_crossfade::LayerCrossfadeInternal as _;
+use acacia_audio_device::schema::SequenceMode;
+use acacia_audio_device::schema::SequenceSettings;
+use acacia_audio_dsp::CurveShape;
+use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::TransitionLatePolicy;
+use acacia_audio_mixer::event::automation::Automation;
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 const A: f32 = 0.5;
 const B: f32 = 0.25;

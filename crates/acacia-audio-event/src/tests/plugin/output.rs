@@ -6,16 +6,16 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_loader::AssetLoaderPlugin;
 
-use crate::clock::DspClock;
-use crate::output::AudioOutputFormat;
-use crate::{
-    AudioCommand, AudioConfig, AudioNotice, AudioPlugin, AudioState, switch_audio_output_device,
-};
+use crate::{AudioPlugin, switch_audio_output_device};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioOutputFormat;
 use acacia_audio_device::state::AudioRuntimeControl;
+use acacia_audio_device::{AudioNotice, AudioState};
+use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::transport::{RuntimeReceiver, runtime_channel};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 
 use super::audio_output_switch;
 
@@ -40,7 +40,7 @@ pub(crate) fn offline_app() -> App {
 
 #[test]
 fn an_uncompiled_startup_backend_reports_the_failure_without_opening_a_default() {
-    let backend = crate::AudioBackend::ALL
+    let backend = acacia_audio_mixer::backend::AudioBackend::ALL
         .into_iter()
         .find(|backend| backend.host_id().is_none())
         .unwrap();
@@ -101,7 +101,10 @@ fn switching_needs_an_installed_output() {
     ));
     let state = offline.world.resource::<AudioState>();
     assert!(state.output_error().unwrap().contains("any"));
-    assert_eq!(state.output_mode(), Some(crate::AudioOutputMode::Manual));
+    assert_eq!(
+        state.output_mode(),
+        Some(acacia_audio_mixer::AudioOutputMode::Manual)
+    );
     assert!(state.output_format().is_none());
     drop(state);
 
@@ -157,7 +160,7 @@ fn asking_for_the_open_device_changes_nothing() {
     let (mut app, control, generation, _rx) = app_with_dead_runtime();
     let format = AudioOutputFormat {
         buffering: Default::default(),
-        backend: crate::AudioBackend::CoreAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         device_id: "acacia-test:open".into(),
         device_name: "Open".into(),
         sample_rate: 48_000,
@@ -184,11 +187,11 @@ fn selecting_a_server_moved_device_must_apply_the_new_request() {
         let state = app.world.resource_mut::<AudioState>();
         state.set_output_device(
             Some("acacia-test:original".into()),
-            crate::AudioBackend::CoreAudio,
+            acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         );
         state.set_output_format(Some(AudioOutputFormat {
             buffering: Default::default(),
-            backend: crate::AudioBackend::CoreAudio,
+            backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
             device_id: "acacia-test:moved".into(),
             device_name: "Moved".into(),
             sample_rate: 48_000,

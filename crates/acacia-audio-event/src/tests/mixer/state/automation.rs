@@ -1,7 +1,12 @@
 use super::*;
-use crate::{AutomationCurve, AutomationPoint, ClockAutomationTarget, FadeShape};
+#[cfg(test)]
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_audio_mixer::{
+    clock::AutomationCurve, clock::AutomationPoint, clock::ClockAutomationTarget,
+    voice::fade::FadeShape,
+};
 use realfft::num_traits::Signed;
 
 #[path = "pan_modulation.rs"]
@@ -324,7 +329,7 @@ fn clock_pause_keeps_scheduled_starts_and_stops_pending_across_large_callbacks()
     mixer
         .apply_command(AudioCommand::StopVoiceAt {
             voice_id: VoiceId(1),
-            at: crate::ScheduledTime::DspSample(16),
+            at: acacia_audio_mixer::clock::ScheduledTime::DspSample(16),
             fade: Fade::NONE,
         })
         .unwrap();

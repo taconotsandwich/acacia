@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_device::Marker;
 
 fn walks_agree(mut definition: AudioEventDefinition, expected: &[&str]) {
     assert_eq!(

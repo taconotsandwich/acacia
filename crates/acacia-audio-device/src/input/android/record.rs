@@ -5,8 +5,10 @@ use jni::objects::{JObject, JValue};
 use super::device;
 use super::effects::Effects;
 use super::java::{Resource, call};
-use crate::input::{
-    AudioInputOptions, AudioInputProcessingMode as Mode, AudioInputProcessingStatus, DeviceFormat,
+use crate::input::DeviceFormat;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingMode as Mode,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
 };
 
 const PCM_FLOAT: i32 = 4;

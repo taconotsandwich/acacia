@@ -1,4 +1,8 @@
 use super::*;
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 
 fn clip() -> AudioClip {
@@ -76,7 +80,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
 
 #[test]
 fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
-    use crate::voice::monitor::RenderProgress;
+    use acacia_audio_mixer::voice::monitor::timeline::RenderProgress;
     let frame = (1u64 << 24) + 1;
     let cues = [acacia_audio_core::AudioCue {
         frame,
@@ -108,7 +112,7 @@ fn long_clip_cues_keep_single_frame_precision_with_stream_offsets() {
         );
         assert_eq!(
             monitor.poll_marker(),
-            Some(crate::VoiceMarker {
+            Some(acacia_audio_mixer::voice::monitor::VoiceMarker {
                 index: 0,
                 dsp_sample: 102
             })

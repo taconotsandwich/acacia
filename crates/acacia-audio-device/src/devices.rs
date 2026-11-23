@@ -106,7 +106,7 @@ pub struct AudioDeviceInfo {
     /// options take to pick a device, and stays the same across reconnects
     /// where the platform allows.
     pub id: String,
-    pub backend: crate::AudioBackend,
+    pub backend: acacia_audio_mixer::backend::AudioBackend,
     /// Human readable name. Browsers hide it until the page holds a
     /// microphone permission and a numbered placeholder stands in.
     pub name: String,

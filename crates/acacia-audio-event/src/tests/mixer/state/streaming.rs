@@ -1,5 +1,5 @@
 use acacia_audio_mixer::voice::stream::StreamingReadStatus;
-use crate::{streaming_voice, StreamingVoiceProducer};
+use acacia_audio_mixer::{voice::stream::streaming_voice, voice::stream::StreamingVoiceProducer};
 use realfft::num_traits::Signed;
 
 fn apply_streaming_test_voice(
@@ -262,7 +262,7 @@ fn sample_rate_conversion_on_a_streaming_voice_matches_the_same_samples_played_f
     let mut buffer_mixer = MixerEngine::new_from_config(&AudioConfig::default());
     buffer_mixer.apply_command(AudioCommand::PlayVoice {
         voice_id: VoiceId(54),
-        source: crate::VoiceSource::Buffer,
+        source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
         clip_data: Arc::from(samples),
         clip_sample_rate: SOURCE_RATE,
         clip_channels: 1,

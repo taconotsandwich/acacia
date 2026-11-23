@@ -1,6 +1,9 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, table::Table, vector::DspVec};
+use acacia_audio_mixer::{
+    event::concurrency::ConcurrencyOptions, event::concurrency::ConcurrencySettings,
+};
 test_access! {
 
 pub(in crate::event) struct GroupSettings {

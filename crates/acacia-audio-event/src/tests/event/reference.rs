@@ -2,15 +2,19 @@
 //! deeper than the runtime plays, and whether what a stinger or dialogue line
 //! names is an event, held to the documents it names.
 
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::event::reference::MAX_EVENT_NESTING;
 use std::collections::HashMap;
 
 use super::*;
-use crate::Fade;
-use crate::event::{
-    ChildOptions, DialogueEntry, DialogueEvent, EventLayer, MusicPlaylist, MusicSync, PlaylistItem,
-    SelectionMode, StealingMode, Stinger, StingerTable, SwitchCase, SwitchContainer, Timeline,
-    TimelineAction,
+use acacia_audio_device::{
+    EventLayer, SelectionMode, StealingMode, Timeline, TimelineAction,
+    event::child_options::ChildOptions, event::dialogue::DialogueEntry,
+    event::dialogue::DialogueEvent, event::playlist::MusicPlaylist, event::playlist::PlaylistItem,
+    event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
+    event::switch::SwitchCase, event::switch::SwitchContainer,
 };
+use acacia_audio_mixer::voice::fade::Fade;
 
 fn definition(instrument: Instrument) -> AudioEventDefinition {
     AudioEventDefinition {
@@ -329,4 +333,4 @@ fn events_and_what_the_lookup_cannot_tell_pass() {
     assert_eq!(targets(&nested("clip.wav")), Ok(()));
 }
 
-use crate::{EventCommand, Instrument};
+use acacia_audio_device::{EventCommand, Instrument};

@@ -1,10 +1,14 @@
-use super::{AudioEventDefinition, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{
     MemoryReservation, buffer::DspBuffer, table::Table, vector::Growth,
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::{ParameterValue, invalid};
+use acacia_audio_mixer::{
+    event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
+    event::parameter::ParameterKind,
+};
 
 pub(super) struct GlobalParameter {
     pub definition: ParameterDefinition,

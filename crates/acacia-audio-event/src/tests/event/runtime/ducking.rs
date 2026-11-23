@@ -1,4 +1,13 @@
 use super::*;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
+use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_mixer::event::ducking::ConcurrencyDucking;
+use acacia_audio_mixer::event::ducking::DuckingMode;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
 
 fn configure(h: &mut Harness, group: &str, mode: DuckingMode, recover: bool) {
     h.audio

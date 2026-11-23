@@ -1,8 +1,7 @@
 use super::{AudioEvents, EventInstance};
 use acacia_audio_device::ConcurrencyPlayback;
+use acacia_audio_mixer::event::ducking::DuckEnvelope;
 
-pub(crate) use acacia_audio_mixer::event::ducking::DuckEnvelope;
-pub use acacia_audio_mixer::event::ducking::{ConcurrencyDucking, DuckingMode};
 impl EventInstance {
     pub(super) fn ducking_envelope(&self, sample: u64) -> DuckEnvelope {
         self.ducking
@@ -27,5 +26,3 @@ impl AudioEvents {
         }
     }
 }
-
-pub(crate) use acacia_audio_mixer::event::ducking::DuckingState;

@@ -1,3 +1,23 @@
+use acacia_audio_core::channels::Speaker;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::clip::AudioClipData;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
+use acacia_audio_mixer::command_capture::RecordedAnalyzerEvent;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::input::timestamp::AudioPcmRead;
+use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_mixer::pcm::recording::AudioRecording;
+use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
+use acacia_audio_mixer::pcm::recording::AudioRecordingStatus;
+use acacia_audio_mixer::state::options::PlayOptions;
+
 use super::*;
 
 fn samples(clip: &AudioClip) -> &[f32] {

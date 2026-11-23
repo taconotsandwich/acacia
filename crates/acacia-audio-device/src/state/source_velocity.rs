@@ -4,7 +4,7 @@ use super::*;
 #[derive(Debug, Clone, PartialEq)]
 pub struct CachedVoiceUpdate {
     pub source_rotation: glam::Quat,
-    pub listeners: crate::ListenerSelection,
+    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
     pub volume: f32,
     pub playback_rate: f32,
     pub pan: f32,

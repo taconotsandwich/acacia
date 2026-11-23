@@ -6,9 +6,10 @@
 use acacia_audio_mixer::input::AudioInputOptionsInternal;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::clock::DspClock;
-use crate::{AudioInputOptions, AudioInputPermission};
+use acacia_audio_core::AudioInputPermission;
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_mixer::input::types::AudioInputOptions;
 
 use super::DeviceFormat;
 use super::permission::fake::Permission;

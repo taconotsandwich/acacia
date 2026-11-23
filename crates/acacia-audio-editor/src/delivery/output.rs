@@ -6,10 +6,10 @@
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-use acacia_audio::config::{HapticBusRow, SecondaryOutputRow};
 use acacia_audio::{
     AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer,
 };
+use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 

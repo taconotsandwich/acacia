@@ -1,5 +1,21 @@
 use super::*;
+use acacia_audio_core::VoiceId;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::Marker;
+use acacia_audio_device::Region;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
+use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
 
 fn layered() -> AudioEventDefinition {
     definition(Instrument::Layered {
@@ -382,7 +398,7 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
             slot: 0,
             bypass: false,
             effect: Some(
-                crate::dsp::chain::PreparedEffect::new(
+                acacia_audio_mixer::dsp::chain::PreparedEffect::new(
                     DspEffectConfig::Gain { gain_db: 0.0 }
                         .build(64, 2, 48_000, &acacia_audio_core::AudioMemory::default())
                         .unwrap(),

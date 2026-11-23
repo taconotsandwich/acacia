@@ -1,14 +1,16 @@
 //! What a document can say and how its fields read, with nothing playing.
 
 use acacia_audio::MidiSampleLoop;
+use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
 
 use super::super::Keyboard;
-use super::super::document::{
-    MidiSamplerDocument, channels_text, definition_diagnostics, loop_text, new_instrument,
-    new_region, parse_channels, parse_loop, parse_range, parse_samples, range_text,
-    sampler_template,
-};
 use super::super::panel::parse_edit;
+use super::{
+    super::document::channels_text, super::document::definition_diagnostics,
+    super::document::loop_text, super::document::new_instrument, super::document::new_region,
+    super::document::parse_channels, super::document::parse_loop, super::document::parse_range,
+    super::document::parse_samples, super::document::range_text, super::document::sampler_template,
+};
 use super::{CONTROL, NOTE_OFF, NOTE_ON, PEDAL, PROGRAM};
 use crate::document::parse_document;
 

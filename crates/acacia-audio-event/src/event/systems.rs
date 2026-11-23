@@ -1,5 +1,6 @@
-use crate::{AudioEvents, AudioMixer, AudioNotice, AudioState, BeatClock};
+use crate::AudioEvents;
 use acacia_audio_core::AudioError;
+use acacia_audio_device::{AudioMixer, AudioNotice, AudioState, clock::beat_clock::BeatClock};
 pub(crate) fn audio_snapshot_update(mut mixer: ResMut<'_, AudioMixer>) {
     let _ = mixer.update_snapshots();
 }
@@ -45,16 +46,18 @@ pub(crate) fn audio_event_update(
         time.map_or(0.0, |time| time.delta_secs()),
         |placement| match placement {
             #[cfg(feature = "dimension-3d")]
-            crate::Placement::At3D(position) => Some(position),
+            acacia_audio_mixer::state::options::Placement::At3D(position) => Some(position),
             #[cfg(feature = "dimension-2d")]
-            crate::Placement::At2D(position) => Some(position.extend(0.0)),
+            acacia_audio_mixer::state::options::Placement::At2D(position) => {
+                Some(position.extend(0.0))
+            }
             #[cfg(feature = "dimension-3d")]
-            crate::Placement::Attached3D(entity) => positions_3d
+            acacia_audio_mixer::state::options::Placement::Attached3D(entity) => positions_3d
                 .iter()
                 .find(|(id, _)| *id == entity)
                 .map(|(_, transform)| transform.position),
             #[cfg(feature = "dimension-2d")]
-            crate::Placement::Attached2D(entity) => positions_2d
+            acacia_audio_mixer::state::options::Placement::Attached2D(entity) => positions_2d
                 .iter()
                 .find(|(id, _)| *id == entity)
                 .map(|(_, transform)| transform.position.extend(0.0)),

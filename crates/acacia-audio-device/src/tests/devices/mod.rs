@@ -33,7 +33,7 @@ fn probe(id: &str, input: Option<Direction>, output: Option<Direction>) -> Devic
 
 fn entry(id: &str, kind: AudioDeviceKind, is_default: bool) -> AudioDeviceInfo {
     AudioDeviceInfo {
-        backend: crate::AudioBackend::CoreAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         id: id.to_owned(),
         name: id.to_uppercase(),
         kind,
@@ -67,7 +67,7 @@ fn stale_enumeration_cannot_restore_a_removed_device_or_emit_a_change() {
 #[test]
 fn native_entries_split_duplex_devices_and_flag_defaults_by_id() {
     let list = native::entries(HostProbe {
-        backend: crate::AudioBackend::CoreAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::CoreAudio,
         devices: vec![
             probe("coreaudio:mic", Some(direction(1, 44_100)), None),
             probe(
@@ -103,7 +103,7 @@ fn native_entries_keep_unknown_formats_and_a_missing_default() {
         sample_rate: None,
     };
     let list = native::entries(HostProbe {
-        backend: crate::AudioBackend::Alsa,
+        backend: acacia_audio_mixer::backend::AudioBackend::Alsa,
         devices: vec![probe("alsa:hw:0", Some(unknown), None)],
         default_input: None,
         default_output: Some("alsa:default".into()),
@@ -112,7 +112,7 @@ fn native_entries_keep_unknown_formats_and_a_missing_default() {
     assert_eq!(
         list,
         [AudioDeviceInfo {
-            backend: crate::AudioBackend::Alsa,
+            backend: acacia_audio_mixer::backend::AudioBackend::Alsa,
             id: "alsa:hw:0".into(),
             name: "ALSA:HW:0".into(),
             kind: AudioDeviceKind::Input,
@@ -138,7 +138,7 @@ fn browser_entries_name_unlabeled_devices_and_pick_defaults() {
     ]);
 
     let expected = |id: &str, name: &str, kind, is_default| AudioDeviceInfo {
-        backend: crate::AudioBackend::WebAudio,
+        backend: acacia_audio_mixer::backend::AudioBackend::WebAudio,
         id: format!("webaudio:{id}"),
         name: name.into(),
         kind,

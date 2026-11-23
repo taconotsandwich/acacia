@@ -1,3 +1,9 @@
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::command::VoiceStart;
+use acacia_audio_mixer::state::RuntimeAudioCommand;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_mixer::voice::monitor::VoiceMonitor;
+use acacia_audio_mixer::voice::source::VoiceSource;
 use std::ptr::NonNull;
 
 use objc2_core_audio_types::{AudioBuffer, AudioBufferList};
@@ -141,7 +147,7 @@ fn retired_busy_and_malformed_planar_callbacks_do_not_advance_the_clock() {
 #[test]
 fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
     let config = AudioConfig {
-        output_backend: Some(crate::AudioBackend::Phase),
+        output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
         output_device: Some("phase:not-a-hal-device".into()),
         mix_layout: Some(acacia_audio_core::SpeakerLayout::surround_5_1()),
         ..Default::default()
@@ -160,7 +166,10 @@ fn phase_selection_reports_system_routing_and_preserves_the_mixer_format() {
         sample_rate: 44_100,
     };
     let spec = DeviceSpec::select(&config, Some(mixer)).unwrap();
-    assert_eq!(spec.format.backend, crate::AudioBackend::Phase);
+    assert_eq!(
+        spec.format.backend,
+        acacia_audio_mixer::backend::AudioBackend::Phase
+    );
     assert_eq!(spec.format.device_id, "phase:default");
     assert_eq!((spec.format.sample_rate, spec.format.channels), (44_100, 6));
     assert_eq!(spec.current_format().unwrap(), spec.selected);
@@ -184,7 +193,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         .unwrap()
         .sample_rate();
     let config = AudioConfig {
-        output_backend: Some(crate::AudioBackend::Phase),
+        output_backend: Some(acacia_audio_mixer::backend::AudioBackend::Phase),
         sample_rate,
         buffer_size: 256,
         ..Default::default()
@@ -196,7 +205,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         AudioOutputStream::open(&config, diagnostics.clone(), control.clone(), None).unwrap();
     assert_eq!(
         resources.format.as_ref().unwrap().backend,
-        crate::AudioBackend::Phase
+        acacia_audio_mixer::backend::AudioBackend::Phase
     );
     let monitor = VoiceMonitor::default();
     resources
@@ -224,9 +233,9 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
     };
     wait(&mut || monitor.played_seconds() > 0.05);
     for backend in [
-        crate::AudioBackend::Phase,
-        crate::AudioBackend::CoreAudio,
-        crate::AudioBackend::Phase,
+        acacia_audio_mixer::backend::AudioBackend::Phase,
+        acacia_audio_mixer::backend::AudioBackend::CoreAudio,
+        acacia_audio_mixer::backend::AudioBackend::Phase,
     ] {
         wait(&mut || stream.enter_manual().unwrap());
         let before = resources.clock.current_samples();

@@ -1,9 +1,20 @@
 use super::*;
 use crate::event::music::music_boundary;
-use crate::event::{
-    MusicRuleMatch, MusicSwitchContainer, MusicSync, MusicTransitionRule, SegmentCues,
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::Marker;
+use acacia_audio_device::schema::SwitchCase;
+use acacia_audio_device::{
+    event::music_switch::MusicRuleMatch, event::music_switch::MusicSwitchContainer,
+    event::music_switch::MusicTransitionRule, event::stinger::MusicSync, event::tempo::SegmentCues,
 };
+use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 #[path = "switch_control.rs"]
 mod control;

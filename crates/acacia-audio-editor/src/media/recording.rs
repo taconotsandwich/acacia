@@ -4,6 +4,7 @@
 //!
 //! Closing the window throws away a take still running.
 
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -19,7 +20,7 @@ use super::controls::{Bindings, next, on_click, on_field, optional};
 use super::input::project_mixer;
 use super::worker::Worker;
 use crate::document::host;
-use crate::mixer::MASTER_BUS;
+
 use crate::preview::{codec_of, follow_play, preview_output};
 
 mod rig;

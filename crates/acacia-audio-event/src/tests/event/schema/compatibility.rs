@@ -1,9 +1,11 @@
+use acacia_audio_mixer::voice::fade::Fade;
 use std::sync::Arc;
 
 use serde_json::json;
 
 use super::*;
-use crate::{AudioConfig, AudioState};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::config::AudioConfig;
 
 /// A document written before the schema gained any of the new fields.
 fn existing_document() -> serde_json::Value {

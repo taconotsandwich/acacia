@@ -6,12 +6,14 @@ use std::sync::{Arc, Mutex, Weak};
 
 use crate::input::processing::apple::{Processor, candidates};
 use crate::input::shared::Input;
-use crate::input::{AudioInputProcessingOptions, AudioInputProcessingStatus};
 pub(crate) use crate::output::ThreadOwner;
 use crate::session::Session;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingOptions, input::processing::AudioInputProcessingStatus,
+};
 test_access! {
 
 type Output = Arc<Mutex<Box<dyn FnMut(&mut [f32]) + Send>>>;

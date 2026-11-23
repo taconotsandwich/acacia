@@ -1,4 +1,5 @@
-use crate::{AudioClock, BeatClock, DspClock, Quantization};
+use crate::{AudioClock, BeatClock};
+use acacia_audio_mixer::{clock::DspClock, clock::Quantization};
 pub use acacia_scripting_core::FfiAudioQuantization;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};
@@ -32,7 +33,7 @@ pub fn quantization(kind: u8, multiple: u8) -> Result<Quantization, StatusCode> 
         22 => Ok(Quantization::NextThirtySecondNoteTriplet),
         23 => Ok(Quantization::NextTick),
         24 if multiple > 0 => Ok(Quantization::NextNoteDivision(multiple)),
-        _ => Err(super::value::invalid(
+        _ => Err(acacia_audio_core::ffi::value::invalid(
             "invalid quantization or zero beat multiple",
         )),
     }
@@ -66,7 +67,7 @@ pub extern "C" fn acacia_audio_clock_get_ticks_per_quarter_note() -> u16 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_ticks_per_quarter_note(ticks: u16) -> StatusCode {
     if ticks == 0 {
-        return super::value::invalid("tick resolution must be nonzero");
+        return acacia_audio_core::ffi::value::invalid("tick resolution must be nonzero");
     }
     change(|clock| {
         clock
@@ -79,11 +80,13 @@ pub extern "C" fn acacia_audio_clock_set_ticks_per_quarter_note(ticks: u16) -> S
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
     if !bpm.is_finite() || bpm <= 0.0 {
-        return super::value::invalid("BPM must be positive and finite");
+        return acacia_audio_core::ffi::value::invalid("BPM must be positive and finite");
     }
     match write_resource::<BeatClock, _>(|clock| {
         if bpm > f64::from(clock.sample_rate()) * 30.0 {
-            return super::value::invalid("a half-beat must span at least one output sample");
+            return acacia_audio_core::ffi::value::invalid(
+                "a half-beat must span at least one output sample",
+            );
         }
         clock
             .set_bpm(bpm)
@@ -111,7 +114,7 @@ pub extern "C" fn acacia_audio_clock_get_signature() -> u16 {
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_signature(numerator: u8, denominator: u8) -> StatusCode {
     if numerator == 0 || denominator == 0 {
-        return super::value::invalid("time signature components must be nonzero");
+        return acacia_audio_core::ffi::value::invalid("time signature components must be nonzero");
     }
     match write_resource::<BeatClock, _>(|clock| clock.set_signature(numerator, denominator)) {
         Ok(()) => StatusCode::Ok,
@@ -181,7 +184,7 @@ fn change(operation: impl FnOnce(&mut BeatClock)) -> StatusCode {
 pub extern "C" fn acacia_audio_clock_subscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
     let value = match quantization(kind, multiple) {
         Ok(Quantization::Immediate) => {
-            return super::value::invalid("subdivision requires a musical grid");
+            return acacia_audio_core::ffi::value::invalid("subdivision requires a musical grid");
         }
         Ok(value) => value,
         Err(status) => return status,
@@ -275,7 +278,7 @@ fn read_dsp<T>(operation: impl FnOnce(&DspClock) -> T) -> Result<T, StatusCode> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_output_latency_frames(out: Out<'_, u64>) -> StatusCode {
-    super::value::write(out, read_dsp(DspClock::output_latency_frames))
+    acacia_audio_core::ffi::value::write(out, read_dsp(DspClock::output_latency_frames))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

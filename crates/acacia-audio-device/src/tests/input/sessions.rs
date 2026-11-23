@@ -1,3 +1,5 @@
+use acacia_audio_mixer::input::types::AudioInputOptions;
+
 use super::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -116,7 +118,8 @@ fn releasing_a_managed_session_rejects_stale_ids_without_touching_another_captur
 
 #[test]
 fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
-    use crate::{AudioConfig, AudioState, MixerEngine};
+    use crate::{AudioState, MixerEngine};
+    use acacia_audio_mixer::config::AudioConfig;
     let mut input = AudioInput::new();
     let (mut writer, mut session) = attach(&mut input);
     let (sender, receiver) = crossbeam_channel::bounded(4);

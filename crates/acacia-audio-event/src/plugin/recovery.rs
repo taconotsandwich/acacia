@@ -78,8 +78,10 @@ pub(super) struct PollOutputRecovery;
 impl acacia_ecs::Command for PollOutputRecovery {
     fn apply(self: Box<Self>, world: &mut acacia_ecs::World) {
         let Some((control, generation, config)) = world
-            .get_resource::<crate::AudioState>()
-            .filter(|state| state.output_mode() != Some(crate::AudioOutputMode::Manual))
+            .get_resource::<acacia_audio_device::AudioState>()
+            .filter(|state| {
+                state.output_mode() != Some(acacia_audio_mixer::AudioOutputMode::Manual)
+            })
             .filter(|state| {
                 !acacia_audio_device::session::Session::for_clock(&state.clock_handle()).suspended()
             })
@@ -111,7 +113,7 @@ impl acacia_ecs::Command for PollOutputRecovery {
 }
 
 fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
-    let Some(state) = world.get_resource_mut::<crate::AudioState>() else {
+    let Some(state) = world.get_resource_mut::<acacia_audio_device::AudioState>() else {
         return;
     };
     let error = match event {
@@ -119,7 +121,7 @@ fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
             state.set_output_device(output.device, output.format.backend);
             state.set_output_format(Some(output.format));
             state.set_output_error(None);
-            world.send_event(crate::AudioNotice::OutputDeviceChanged);
+            world.send_event(acacia_audio_device::AudioNotice::OutputDeviceChanged);
             return;
         }
         RecoveryEvent::Lost => "audio output stopped; attempting device recovery".to_owned(),
@@ -128,7 +130,7 @@ fn apply_event(world: &mut acacia_ecs::World, event: RecoveryEvent) {
     state.set_output_format(None);
     if state.output_error() != Some(&error) {
         state.set_output_error(Some(error));
-        world.send_event(crate::AudioNotice::OutputDeviceFailed);
+        world.send_event(acacia_audio_device::AudioNotice::OutputDeviceFailed);
     }
 }
 

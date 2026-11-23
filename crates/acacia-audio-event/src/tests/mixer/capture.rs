@@ -1,12 +1,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::config::{AudioConfig, BusConfig};
-use crate::mixer::MixerEngine;
-use crate::mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
-use crate::{AudioCommand, AudioMixer, AudioState, VoiceSource, VoiceStart};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{command::AudioCommand, command::VoiceStart, voice::source::VoiceSource};
+use acacia_audio_mixer::{config::AudioConfig, config::BusConfig};
+use acacia_audio_mixer::{
+    mixer::capture::AudioCaptureFormat, mixer::capture::AudioCaptureOptions,
+    mixer::capture::AudioCaptureStatus,
+};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;
@@ -330,7 +334,7 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),
-        Arc::new(crate::DspClock::new(RATE)),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
         &float_options(),
         None,
     )
@@ -403,7 +407,7 @@ fn the_tap_never_allocates_on_the_callback() {
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),
-        Arc::new(crate::DspClock::new(RATE)),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
         &options,
         None,
     )
@@ -427,7 +431,7 @@ fn a_block_of_another_shape_is_dropped() {
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),
-        Arc::new(crate::DspClock::new(RATE)),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
         &float_options(),
         None,
     )

@@ -1,9 +1,12 @@
 use acacia_audio_device::state::mix::AudioStateInternal as _;
+use acacia_audio_mixer::BusHdrInspection;
 use serde::{Deserialize, Serialize};
 
-use crate::{AudioEvents, AudioMixer, AudioState, BeatClock, LoudnessSnapshot};
+use crate::AudioEvents;
 use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
 use acacia_audio_dsp::spatial::paths::VoicePath;
+use acacia_audio_mixer::analysis::LoudnessSnapshot;
 use acacia_audio_mixer::voice::monitor::VoiceContribution;
 
 /// The most bands a [`SpectrumInspection`] carries, so that a bus's reading
@@ -22,8 +25,6 @@ pub struct MixInspection {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hdr: Vec<BusHdrInspection>,
 }
-
-pub use acacia_audio_mixer::BusHdrInspection;
 
 /// What a bus's analyzers read last. A running analyzer with no reading has
 /// not finished its first measurement.
@@ -112,8 +113,8 @@ impl SpectrumInspection {
 }
 
 #[cfg(feature = "analysis")]
-impl From<&crate::SpectrumSnapshot> for SpectrumInspection {
-    fn from(snapshot: &crate::SpectrumSnapshot) -> Self {
+impl From<&acacia_audio_mixer::analysis::SpectrumSnapshot> for SpectrumInspection {
+    fn from(snapshot: &acacia_audio_mixer::analysis::SpectrumSnapshot) -> Self {
         let bins = snapshot
             .magnitudes
             .len()

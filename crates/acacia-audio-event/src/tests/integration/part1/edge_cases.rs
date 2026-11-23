@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_dsp::spatial::ListenerState;
+use acacia_audio_mixer::command::AudioCommand;
 
 #[test]
 fn stop_voice_applies_fade() {
@@ -6,7 +8,10 @@ fn stop_voice_applies_fade() {
     let fade_ms = 200u32;
     let duration_samples = (sample_rate as u64 * fade_ms as u64 / 1000) as u32;
 
-    let mut fade = FadeState::new_fade_out(duration_samples, crate::FadeShape::Linear);
+    let mut fade = FadeState::new_fade_out(
+        duration_samples,
+        acacia_audio_mixer::voice::fade::FadeShape::Linear,
+    );
 
     assert!(fade.active, "fade should be active after creation");
     assert!(

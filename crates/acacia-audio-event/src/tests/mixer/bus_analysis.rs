@@ -1,7 +1,18 @@
 //! A bus's analyzers, started by a live edit and read back from the inspection
 //! the way a client reads it: over the session, through JSON.
 
+use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
+use acacia_audio_device::{AudioMixer, AudioState};
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
+#[cfg(feature = "analysis")]
+use acacia_audio_mixer::{
+    analysis::SpectrumOptions, analysis::SpectrumSnapshot, analysis::SpectrumWindow,
+};
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+};
 use std::f32::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 

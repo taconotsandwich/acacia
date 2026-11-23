@@ -1,4 +1,5 @@
-use super::{AudioSessionReason, AudioSessionRecovery, AudioSessionState, Session};
+use super::{AudioSessionReason, AudioSessionRecovery, Session};
+use acacia_audio_mixer::session::AudioSessionState;
 
 impl Session {
     test_access! {

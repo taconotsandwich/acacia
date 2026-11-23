@@ -1,7 +1,7 @@
 //! The permission the unit tests steer.
 
-use super::AudioInputPermission;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioInputPermission;
 
 /// Starts granted, so the input tests that open a device keep reaching the
 /// host; a test that wants another answer sets it with `answer`.

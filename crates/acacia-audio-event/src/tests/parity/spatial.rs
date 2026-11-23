@@ -7,13 +7,19 @@ use acacia_core::{AssetId, Entity};
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use glam::Vec3;
 
-use crate::{
-    AudioBankAsset, AudioConfig, AudioListener, AudioPlugin, AudioPortal, AudioRoom, AudioState,
-    AudioSurfaceMaterial, ListenerState, OcclusionParams, Placement, PlayOptions, ReverbZoneBounds,
-};
+use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, VoiceId};
+use acacia_audio_device::{AudioBankAsset, AudioState};
 use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
 use acacia_audio_dsp::spatial::paths::VoicePath;
+use acacia_audio_dsp::{
+    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom,
+    schema::AudioSurfaceMaterial, spatial::ListenerState, spatial::listeners::AudioListener,
+    spatial::occlusion::OcclusionParams,
+};
+use acacia_audio_mixer::{
+    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
+};
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);

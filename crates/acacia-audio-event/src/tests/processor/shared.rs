@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::state::processors::AudioStateInternal as _;
 use acacia_audio_mixer::processor::shared::Shared;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
@@ -41,10 +42,10 @@ fn shared_registry_rejects_before_allocation_and_follows_its_last_owner() {
 
 #[test]
 fn runtime_registry_is_shared_with_buses_and_unregister_preserves_an_instance() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let mut audio = crate::AudioState::new(sender, &config);
-    let mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let mut audio = acacia_audio_device::AudioState::new(sender, &config);
+    let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let processors = audio.processors().unwrap().clone();
     let memory = audio.memory();
     let counts = Arc::new(test_fixture::Counters::default());
@@ -76,9 +77,9 @@ fn runtime_registry_is_shared_with_buses_and_unregister_preserves_an_instance() 
 
 #[test]
 fn preconfigured_registry_is_preserved_and_a_different_registry_is_rejected() {
-    let config = crate::AudioConfig::default();
+    let config = acacia_audio_mixer::config::AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let audio = crate::AudioState::new(sender, &config);
+    let audio = acacia_audio_device::AudioState::new(sender, &config);
     let memory = audio.memory();
     let processors = AudioProcessors::new(&memory).unwrap();
     let counts = Arc::new(test_fixture::Counters::default());
@@ -92,7 +93,7 @@ fn preconfigured_registry_is_preserved_and_a_different_registry_is_rejected() {
     .unwrap();
     audio.bind_processors(&processors).unwrap();
     audio.bind_processors(&processors).unwrap();
-    let mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+    let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
     let different = AudioProcessors::new(&memory).unwrap();
     assert!(audio.bind_processors(&different).is_err());
     assert_eq!(mixer.processors().lock().find("existing"), Some(id));
@@ -106,11 +107,11 @@ fn preconfigured_registry_is_preserved_and_a_different_registry_is_rejected() {
 #[cfg(feature = "ffi")]
 #[test]
 fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
-    use crate::processor::sdk;
     use acacia_audio_device::ffi::processors::{
         acacia_audio_bus_add_processor, acacia_audio_processor_unregister,
         acacia_audio_voice_add_processor,
     };
+    use acacia_audio_plugin_api as sdk;
     use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
@@ -143,10 +144,10 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
         unsafe { context.original.release_context.unwrap()(context.original.context) };
     }
     for on_voice in [false, true] {
-        let config = crate::AudioConfig::default();
+        let config = acacia_audio_mixer::config::AudioConfig::default();
         let (sender, _receiver) = crossbeam_channel::bounded(16);
-        let mut audio = crate::AudioState::new(sender, &config);
-        let mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+        let mut audio = acacia_audio_device::AudioState::new(sender, &config);
+        let mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
         let clip = acacia_audio_core::AudioClip::buffered(
             Arc::from([0.0; 8]),
             48_000,
@@ -154,7 +155,12 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
             4,
             4.0 / 48_000.0,
         );
-        let voice = audio.play(&clip, &crate::PlayOptions::default()).unwrap();
+        let voice = audio
+            .play(
+                &clip,
+                &acacia_audio_mixer::state::options::PlayOptions::default(),
+            )
+            .unwrap();
         let processors = audio.processors().unwrap().clone();
         let counts = Arc::new(test_fixture::Counters::default());
         let unlocked = Arc::new(AtomicBool::new(false));

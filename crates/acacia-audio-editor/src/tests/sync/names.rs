@@ -2,15 +2,18 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::event::{
-    ChildOptions, DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent, LayerCrossfade, MusicPlaylist,
-    MusicRuleMatch, MusicSwitchContainer, MusicTransitionRule, PlaylistItem, Stinger, StingerTable,
-    SwitchCase, SwitchContainer,
-};
 use acacia_audio::{
     AudioBusBindings, AudioEventDefinition, AudioStateGroup, Automation, AutomationTarget,
     CurveShape, EventCommand, EventLayer, EventTransition, Instrument, ParameterDefinition,
     ParameterFlags, ParameterKind, TimelineAction,
+};
+use acacia_audio_device::{
+    event::child_options::ChildOptions, event::dialogue::DIALOGUE_WILDCARD,
+    event::dialogue::DialogueEntry, event::dialogue::DialogueEvent,
+    event::layer_crossfade::LayerCrossfade, event::music_switch::MusicRuleMatch,
+    event::music_switch::MusicSwitchContainer, event::music_switch::MusicTransitionRule,
+    event::playlist::MusicPlaylist, event::playlist::PlaylistItem, event::stinger::Stinger,
+    event::stinger::StingerTable, event::switch::SwitchCase, event::switch::SwitchContainer,
 };
 
 use super::catalog::uses_of;

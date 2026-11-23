@@ -1,4 +1,9 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::command_capture::AudioCommandCaptureLog;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_mixer::state::options::PlayOptions;
 
 fn captured_queue(commands: usize) -> AudioCommandCaptureLog {
     let mut run = Run::new();
@@ -62,8 +67,8 @@ fn replay_charges_spare_render_block_capacity_and_releases_it_with_the_owner() {
     drop(replay);
     log.render_blocks.reserve(4096);
     let capacity = log.render_blocks.capacity();
-    let spare_bytes =
-        (capacity - log.render_blocks.len()) * size_of::<crate::AudioRecordedRenderBlock>();
+    let spare_bytes = (capacity - log.render_blocks.len())
+        * size_of::<acacia_audio_mixer::command_capture::AudioRecordedRenderBlock>();
     let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
     let expected = baseline + spare_bytes as u64;
     assert_eq!(

@@ -1,7 +1,9 @@
 //! The domain's descriptors against the runtime they describe.
 
 use super::*;
-use crate::source_graph::GraphNodePin;
+use acacia_audio_mixer::source_graph::GraphNodePin;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::authoring::AudioGraphSchema;
 use acacia_audio_mixer::source_graph::authoring::lower::lower_node;
 use acacia_graph::{GraphDocument as Doc, PortFlags};
 

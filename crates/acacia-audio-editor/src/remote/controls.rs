@@ -2,11 +2,11 @@
 //! is a word for the moment: it is matched against the newest report and any
 //! handle in it is taken from there, so none is ever kept.
 
-use acacia_audio::config::db_to_linear;
 use acacia_audio::{
     AudioEventId, AudioInspection, AudioLiveEdit, BusId, DspParamKind, DspValue, EffectHandle,
     Fade, HdrConfig, SendTap, VcaId, VoiceId,
 };
+use acacia_audio_mixer::config::db_to_linear;
 
 use crate::live::views::mix_edit;
 use crate::mixer::parse_release_mode;

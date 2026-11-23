@@ -1,4 +1,6 @@
-use super::{DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue};
+use acacia_audio_dsp::{
+    dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspSidechain, dsp::DspValue,
+};
 
 pub struct TypedEffect {
     pub parameters: Vec<DspParam>,

@@ -7,12 +7,13 @@ use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
-use super::play::{validate_non_negative, validate_render_format};
+use super::play::validate_non_negative;
 use super::{AudioState, TrackedVoice};
-use crate::VoiceMonitor;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
+use acacia_audio_mixer::state::validate_render_format;
 use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::scoring::VirtualVoice;
 use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumer;
@@ -21,17 +22,17 @@ test_access! {
 /// How a live stream starts.
 pub(crate) struct StreamPlay {
 #[cfg(feature="test-support")]
-    pub ambisonic: Option<crate::AmbisonicOptions>,
+    pub ambisonic: Option<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>,
 #[cfg(not(feature="test-support"))]
-    pub(crate) ambisonic: Option<crate::AmbisonicOptions>,
+    pub(crate) ambisonic: Option<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>,
 #[cfg(feature="test-support")]
     pub retiring: Option<VoiceId>,
 #[cfg(not(feature="test-support"))]
     pub(crate) retiring: Option<VoiceId>,
 #[cfg(feature="test-support")]
-    pub concurrency: crate::ConcurrencyOptions,
+    pub concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
 #[cfg(not(feature="test-support"))]
-    pub(crate) concurrency: crate::ConcurrencyOptions,
+    pub(crate) concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
 #[cfg(feature="test-support")]
     pub bus: BusId,
 #[cfg(not(feature="test-support"))]
@@ -52,8 +53,8 @@ pub(crate) struct StreamPlay {
 }
 
 impl AudioState {
-    pub fn stream_buffers(&self) -> crate::StreamBufferOptions {
-        crate::StreamBufferOptions {
+    pub fn stream_buffers(&self) -> acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+        acacia_audio_dsp::stream::buffers::StreamBufferOptions {
             ring_ms: self.runtime_config.stream_ring_ms,
             decode_frames: self.runtime_config.stream_decode_frames,
             read_chunk_bytes: self.runtime_config.stream_read_chunk_bytes,
@@ -67,7 +68,7 @@ impl AudioState {
     /// pending until unread frames drain; external PCM writers are independent.
     pub fn set_stream_buffers(
         &mut self,
-        options: crate::StreamBufferOptions,
+        options: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
         if let Some(driver) = &self.streams {
@@ -81,7 +82,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn stream_buffer_status(&self) -> crate::StreamBufferStatus {
+    pub fn stream_buffer_status(&self) -> acacia_audio_dsp::stream::buffers::StreamBufferStatus {
         self.diagnostics.stream_buffers()
     }
 
@@ -169,8 +170,8 @@ impl AudioState {
                 protected: play.concurrency.protected,
                 min_distance: 1.0,
                 max_distance: 100.0,
-                attenuation_model: crate::PreparedAttenuation::copy(
-                    &crate::AttenuationModel::Linear,
+                attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::copy(
+                    &acacia_audio_dsp::spatial::attenuation::AttenuationModel::Linear,
                     &self.memory(),
                 )?,
                 state: VoiceState::Playing,
@@ -200,7 +201,7 @@ impl AudioState {
                 key_off: false,
                 preset_pending: false,
                 virtualization: Default::default(),
-                modulators: [None; crate::MAX_MODULATORS],
+                modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
                 effects: Default::default(),
                 sends: [None; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
                 spatializer: None,
@@ -248,7 +249,7 @@ impl AudioState {
                     mix_channels: time_stretch_format.1,
                     mix_matrix: None,
                     listeners: std::sync::atomic::AtomicU16::new(
-                        crate::ListenerSelection::default().bits(),
+                        acacia_audio_dsp::spatial::listeners::ListenerSelection::default().bits(),
                     ),
                     ducking_sent: ducking.envelope.target,
                     ducking,
@@ -257,7 +258,7 @@ impl AudioState {
                     time_stretch_format: Some(time_stretch_format),
                     time_stretch_prepared: false,
                     transpose_automation: Default::default(),
-                    modulators: [None; crate::MAX_MODULATORS],
+                    modulators: [None; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
                     oscillator: None,
                     graph: None,
                     granular: None,

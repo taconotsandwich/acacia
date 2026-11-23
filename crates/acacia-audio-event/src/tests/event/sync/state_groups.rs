@@ -1,3 +1,13 @@
+use acacia_audio_core::AudioMemory;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::schema::AudioStateEntry;
+use acacia_audio_device::schema::AudioStateGroup;
+use acacia_audio_device::schema::AudioStateTransition;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::state::options::PlayOptions;
+
 use super::snapshot_blend::{largest_step, sampled_db};
 use super::*;
 use crate::live_update::AudioLiveEdit;
@@ -144,7 +154,7 @@ fn rendered_pcm_follows_the_transition() {
         )
         .unwrap();
     h.render(8);
-    let dry = h.render(8)[14] * crate::config::db_to_linear(24.0);
+    let dry = h.render(8)[14] * acacia_audio_mixer::config::db_to_linear(24.0);
     h.events.set_audio_state("music", "fight").unwrap();
     h.tick();
     let blocks = 8;
@@ -152,7 +162,7 @@ fn rendered_pcm_follows_the_transition() {
     for block in 1..=blocks {
         let last = *h.render(frames).last().unwrap();
         let progress = block as f32 / blocks as f32;
-        let expected = crate::config::db_to_linear(-24.0 + 18.0 * progress);
+        let expected = acacia_audio_mixer::config::db_to_linear(-24.0 + 18.0 * progress);
         assert!(
             (last / dry - expected).abs() < 2e-3,
             "block {block}: {} != {expected}",

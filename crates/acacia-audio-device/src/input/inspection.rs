@@ -1,4 +1,10 @@
 use super::*;
+use acacia_audio_core::AudioInputPermission;
+use acacia_audio_mixer::{
+    input::drift::AudioInputDriftStatus, input::processing::AudioInputProcessingStatus,
+    input::types::AudioInputDiagnostics, input::types::AudioInputFormat,
+    input::types::AudioInputPosition,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

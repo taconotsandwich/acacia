@@ -13,7 +13,7 @@ pub unsafe extern "C" fn acacia_audio_backends_list(
     out: *mut FfiAudioBackendInfo,
     capacity: u32,
 ) -> i32 {
-    let count = crate::AudioBackend::ALL.len();
+    let count = acacia_audio_mixer::backend::AudioBackend::ALL.len();
     // SAFETY: the caller passes `out` as null or writable for `capacity`
     // entries, as this export's contract states.
     let out = match unsafe { abi::out_slice(out, capacity) } {
@@ -26,7 +26,10 @@ pub unsafe extern "C" fn acacia_audio_backends_list(
     if out.len() < count {
         return count as i32;
     }
-    for (slot, info) in out.iter_mut().zip(crate::AudioBackend::enumerate()) {
+    for (slot, info) in out
+        .iter_mut()
+        .zip(acacia_audio_mixer::backend::AudioBackend::enumerate())
+    {
         slot.write(FfiAudioBackendInfo {
             backend: info.backend as u8,
             compiled: u8::from(info.compiled),

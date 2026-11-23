@@ -1,3 +1,23 @@
+use acacia_audio_core::AudioMemory;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_mixer::clock::AutomationPoint;
+use acacia_audio_mixer::clock::ClockAutomationTarget;
+use acacia_audio_mixer::command_capture::RecordedPreparedCommand;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::mixer::RenderLimits;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
+use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+use acacia_audio_mixer::{
+    voice::preset::AudioPreset, voice::preset::EffectPreset, voice::routing::VoiceSend,
+};
+
 use super::*;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
@@ -10,7 +30,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
         virtual_voices: 4,
         buses: ["dry", "wet"]
             .into_iter()
-            .map(|name| crate::config::BusConfig {
+            .map(|name| acacia_audio_mixer::config::BusConfig {
                 name: name.into(),
                 ..Default::default()
             })
@@ -79,7 +99,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
 
 #[test]
 fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
-    use crate::dsp::chain::PreparedEffect;
+    use acacia_audio_mixer::dsp::chain::PreparedEffect;
     let source_memory = acacia_audio_core::AudioMemory::default();
     let original = PreparedEffect::from_config(
         &DspEffectConfig::Gain { gain_db: -3.0 },
@@ -90,7 +110,7 @@ fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
     .unwrap();
     let borrowed =
         acacia_audio_mixer::command_capture::effects::BorrowedEffect::capture(&original).unwrap();
-    let record: crate::RecordedEffect =
+    let record: acacia_audio_mixer::command_capture::RecordedEffect =
         serde_json::from_value(serde_json::to_value(borrowed).unwrap()).unwrap();
     let source_bytes = source_memory.usage(None).reserved_bytes;
     let memory = acacia_audio_core::AudioMemory::default();
@@ -204,7 +224,7 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
 
 #[test]
 fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() {
-    use crate::dsp::chain::EffectChain;
+    use acacia_audio_mixer::dsp::chain::EffectChain;
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let configs = [

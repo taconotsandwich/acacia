@@ -6,12 +6,12 @@ use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportRole, ImportTarget};
-use acacia_audio::channels::{ChannelMixMatrix, SpeakerLayout};
 use acacia_audio::stream::decoder::open_bytes;
 use acacia_audio::stream::wav::WavLoader;
 use acacia_audio::{
     AudioClipData, AudioConversionProfile, AudioConversionSettings, AudioConversionTarget,
 };
+use acacia_audio_core::{channels::ChannelMixMatrix, channels::SpeakerLayout};
 use acacia_core::Asset;
 use acacia_loader::{AssetLoader, LoadContext};
 

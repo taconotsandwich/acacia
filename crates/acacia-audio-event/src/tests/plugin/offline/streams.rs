@@ -1,7 +1,9 @@
 use super::*;
-use crate::PlayOptions;
 use acacia_audio_core::{AudioClip, AudioCodec};
+use acacia_audio_device::AudioState;
 use acacia_audio_device::state::play::group::AudioStateInternal as _;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::state::options::PlayOptions;
 use std::sync::Arc;
 
 fn clips(rate: u32, frames: usize) -> [AudioClip; 2] {
@@ -196,7 +198,7 @@ fn manual_encoded_reads_replay_with_a_small_ring_and_larger_decoded_buffer() {
     let output = render(&app, 5000);
     capture.stop();
     let bytes = serde_json::to_vec(&capture.snapshot()).unwrap();
-    let mut replay = crate::AudioCommandReplay::new(
+    let mut replay = acacia_audio_device::command_capture::AudioCommandReplay::new(
         serde_json::from_slice(&bytes).unwrap(),
         &acacia_audio_core::AudioMemory::default(),
     )

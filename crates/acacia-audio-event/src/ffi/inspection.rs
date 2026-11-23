@@ -5,8 +5,9 @@ use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{StatusCode, ffi::access::read_world, handle_ids::alloc_handle};
 
-use super::value;
-use crate::{AudioEvents, AudioInspection, AudioMixer, AudioState, BeatClock};
+use crate::{AudioEvents, AudioInspection};
+use acacia_audio_core::ffi::value;
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
 
 const MAX_RETAINED_BYTES: usize = 64 * 1024 * 1024;
 static SNAPSHOTS: OnceLock<Mutex<BTreeMap<u64, Vec<u8>>>> = OnceLock::new();
@@ -30,8 +31,9 @@ pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCo
             let mixer = world.get_resource::<AudioMixer>();
             let events = world.get_resource::<AudioEvents>();
             let beat = world.get_resource::<BeatClock>();
-            let input = world.get_resource::<crate::AudioInput>();
-            let processors = world.get_resource::<crate::processor::AudioProcessors>();
+            let input = world.get_resource::<acacia_audio_device::AudioInput>();
+            let processors =
+                world.get_resource::<acacia_audio_device::processor::AudioProcessors>();
             match (audio, mixer) {
                 (Some(audio), Some(mixer)) => {
                     AudioInspection::capture(&audio, &mixer, events.as_deref(), beat.as_deref())

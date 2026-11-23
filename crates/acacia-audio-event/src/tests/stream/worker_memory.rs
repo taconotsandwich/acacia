@@ -1,4 +1,8 @@
 use super::*;
+#[cfg(test)]
+use acacia_audio_mixer::clock::DspClock;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::stream::worker::StreamDriver;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

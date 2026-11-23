@@ -13,11 +13,12 @@ use objc2_avf_audio::{
 use objc2_foundation::{NSNotification, NSNotificationCenter};
 
 use crate::input::processing::{apple, shared_echo_preference};
-use crate::input::{
-    AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingOptions,
-    AudioInputProcessingState, AudioInputProcessingStatus,
-};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingCapabilities,
+    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
+    input::processing::AudioInputProcessingState, input::processing::AudioInputProcessingStatus,
+};
 
 struct Requests {
     next: u64,

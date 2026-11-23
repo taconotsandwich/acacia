@@ -1,6 +1,7 @@
-use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState};
+use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::analysis::OnsetOptions;
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 
 #[test]
 fn onset_replacement_preserves_the_live_tap_on_budget_or_queue_failure() {

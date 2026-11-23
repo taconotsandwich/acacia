@@ -12,9 +12,9 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::input::timestamp::AudioPcmReadInternal;
 use acacia_audio_mixer::pcm::AudioPcmFormat;
 
-use super::{AudioInputFormat, AudioPcmRead};
 use acacia_audio_mixer::input::ring::CaptureReader;
 use acacia_audio_mixer::input::timestamp::CaptureBlock;
+use acacia_audio_mixer::{input::timestamp::AudioPcmRead, input::types::AudioInputFormat};
 use std::collections::VecDeque;
 
 const CHUNK_FRAMES: usize = 256;

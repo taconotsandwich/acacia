@@ -179,8 +179,8 @@ fn apply_listener_state() {
     mixer
         .apply_command(AudioCommand::SetListener {
             index: 0,
-            listener: Some(crate::AudioListener {
-                state: crate::ListenerState {
+            listener: Some(acacia_audio_dsp::spatial::listeners::AudioListener {
+                state: acacia_audio_dsp::spatial::ListenerState {
                     position: Vec3::new(1.0, 2.0, 3.0),
                     forward: Vec3::NEG_Z,
                     up: Vec3::Y,
@@ -322,7 +322,7 @@ fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
         velocity,
         min_distance: 0.1,
         max_distance: 1000.0,
-        attenuation_model: crate::PreparedAttenuation::copy(
+        attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::copy(
             &AttenuationModel::Linear,
             &acacia_audio_core::AudioMemory::default(),
         )

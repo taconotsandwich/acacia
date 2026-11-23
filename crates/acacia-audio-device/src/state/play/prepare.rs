@@ -20,7 +20,9 @@ pub(super) struct PreparedVoice {
 }
 
 impl PreparedVoice {
-    pub(super) fn preset_monitor(&self) -> Option<crate::VoiceMonitor> {
+    pub(super) fn preset_monitor(
+        &self,
+    ) -> Option<acacia_audio_mixer::voice::monitor::VoiceMonitor> {
         (!self.tracked.monitor.preset_ready()).then(|| self.tracked.monitor.clone())
     }
 
@@ -77,10 +79,12 @@ impl AudioState {
                 source
                     .clip()
                     .and_then(|clip| clip.ambisonic_format())
-                    .map(|format| crate::AmbisonicOptions {
-                        format,
-                        ..Default::default()
-                    })
+                    .map(
+                        |format| acacia_audio_mixer::channels::soundfield::AmbisonicOptions {
+                            format,
+                            ..Default::default()
+                        },
+                    )
             }),
             source.mix_channels(),
         )?;
@@ -144,7 +148,7 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
-        let default_attenuation = crate::Attenuation::default();
+        let default_attenuation = acacia_audio_dsp::spatial::attenuation::Attenuation::default();
         let attenuation =
             position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
         let (min_distance, max_distance, model) = attenuation
@@ -155,8 +159,13 @@ impl AudioState {
                     &attenuation.model,
                 )
             })
-            .unwrap_or((1.0, 100.0, &crate::AttenuationModel::Linear));
-        let attenuation_model = crate::PreparedAttenuation::copy(model, &self.memory())?;
+            .unwrap_or((
+                1.0,
+                100.0,
+                &acacia_audio_dsp::spatial::attenuation::AttenuationModel::Linear,
+            ));
+        let attenuation_model =
+            acacia_audio_dsp::spatial::PreparedAttenuation::copy(model, &self.memory())?;
         let spatial = position.map(|position| SpatialParams {
             position,
             velocity: Vec3::ZERO,
@@ -230,7 +239,7 @@ impl AudioState {
             options
                 .preset
                 .as_ref()
-                .unwrap_or(&crate::AudioPreset::default()),
+                .unwrap_or(&acacia_audio_mixer::voice::preset::AudioPreset::default()),
             parameters,
         )?;
         #[cfg(feature = "convolution")]
@@ -259,14 +268,14 @@ impl AudioState {
             0.0
         };
         let monitor = match cue_markers {
-            Some(cues) => crate::VoiceMonitor::from_cues(
+            Some(cues) => acacia_audio_mixer::voice::monitor::VoiceMonitor::from_cues(
                 cues,
                 sample_rate,
                 start_seconds,
                 offset,
                 &self.memory(),
             ),
-            None => crate::VoiceMonitor::new(
+            None => acacia_audio_mixer::voice::monitor::VoiceMonitor::new(
                 &options.marker_positions,
                 sample_rate,
                 start_seconds,

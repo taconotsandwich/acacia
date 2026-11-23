@@ -1,8 +1,8 @@
 use acacia_audio_mixer::VirtualSettingsInternal;
 use serde::{Deserialize, Serialize};
 
-use crate::event::nested_field;
 use acacia_audio_core::error::AudioError;
+use acacia_audio_core::validation::nested_field;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Marker {
@@ -63,8 +63,10 @@ pub struct Timeline {
     pub cues: Option<super::SegmentCues>,
     #[serde(skip_serializing_if = "super::StingerTable::is_empty")]
     pub stingers: super::StingerTable,
-    #[serde(skip_serializing_if = "super::VirtualSettings::is_default")]
-    pub virtualization: super::VirtualSettings,
+    #[serde(
+        skip_serializing_if = "acacia_audio_mixer::event::virtual_behavior::VirtualSettings::is_default"
+    )]
+    pub virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
 }
 
 impl Timeline {

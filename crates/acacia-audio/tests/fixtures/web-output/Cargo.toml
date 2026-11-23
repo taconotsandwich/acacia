@@ -13,6 +13,8 @@ crate-type = ["cdylib"]
 worklet = ["acacia-audio/web-worklet"]
 
 [dependencies]
+acacia-audio-dsp = { path = "../../../../acacia-audio-dsp" }
+acacia-audio-mixer = { path = "../../../../acacia-audio-mixer" }
 acacia-app = { path = "../../../../acacia-app" }
 acacia-audio = { path = "../../.." }
 acacia-loader = { path = "../../../../acacia-loader", default-features = false, features = ["std"] }

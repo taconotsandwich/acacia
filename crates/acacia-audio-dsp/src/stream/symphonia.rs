@@ -14,11 +14,12 @@ use ::symphonia::default::formats;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use crate::stream::decoder::AudioDecoder;
+use crate::stream::load_clip;
 use crate::stream::source::{DecoderSource, ReadLimit, StreamSource};
-use crate::stream::{decode_error, load_clip};
 use acacia_audio_core::AudioCodec;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::error::AudioError;
+use acacia_audio_core::error::decode_error;
 
 pub struct SymphoniaDecoder {
     reader: Box<dyn FormatReader + 'static>,

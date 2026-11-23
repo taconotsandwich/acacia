@@ -76,7 +76,7 @@ fn source_lists_admit_growth_atomically_and_release_empty_storage() {
 #[test]
 fn placement_refusal_preserves_attachment_and_submits_no_command() {
     let (tx, rx) = crossbeam_channel::bounded(16);
-    let mut state = AudioState::new(tx, &crate::AudioConfig::default());
+    let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
     let clip = acacia_audio_core::AudioClip::buffered(
         std::sync::Arc::from([0.25; 480]),
         48_000,
@@ -84,12 +84,17 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
         480,
         0.01,
     );
-    let voice = state.play(&clip, &crate::PlayOptions::default()).unwrap();
+    let voice = state
+        .play(
+            &clip,
+            &acacia_audio_mixer::state::options::PlayOptions::default(),
+        )
+        .unwrap();
     rx.recv().unwrap();
     let memory = state.memory();
     let before = memory.usage(None).reserved_bytes;
     memory.set_limit(None, before).unwrap();
-    let placement = crate::Placement::Attached3D(key(1).entity);
+    let placement = acacia_audio_mixer::state::options::Placement::Attached3D(key(1).entity);
     assert!(matches!(
         state.set_placement(voice, placement),
         Err(AudioError::MemoryBudget { .. })
@@ -107,7 +112,10 @@ fn placement_refusal_preserves_attachment_and_submits_no_command() {
     rx.recv().unwrap();
     assert_eq!(state.tracked_audio_sources.get(&key(1)), Some(&[voice][..]));
     assert!(matches!(
-        state.set_placement(voice, crate::Placement::Attached3D(key(2).entity)),
+        state.set_placement(
+            voice,
+            acacia_audio_mixer::state::options::Placement::Attached3D(key(2).entity)
+        ),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert!(rx.is_empty());
@@ -124,7 +132,7 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
             _ => 17,
         };
         let (tx, rx) = crossbeam_channel::bounded(1);
-        let mut state = AudioState::new(tx, &crate::AudioConfig::default());
+        let mut state = AudioState::new(tx, &acacia_audio_mixer::config::AudioConfig::default());
         let clip = acacia_audio_core::AudioClip::buffered(
             std::sync::Arc::from([0.25; 480]),
             48_000,
@@ -137,8 +145,8 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
             .map(|index| {
                 (
                     &clip,
-                    crate::PlayOptions {
-                        placement: Some(crate::Placement::Attached3D(
+                    acacia_audio_mixer::state::options::PlayOptions {
+                        placement: Some(acacia_audio_mixer::state::options::Placement::Attached3D(
                             key(1 + (index % 2) as u32).entity,
                         )),
                         ..Default::default()
@@ -158,9 +166,9 @@ fn source_admission_covers_single_grouped_and_transition_starts() {
                         &layers,
                         false,
                         false,
-                        crate::Fade::NONE,
+                        acacia_audio_mixer::voice::fade::Fade::NONE,
                         Default::default(),
-                        crate::TransitionLatePolicy::WaitForReady,
+                        acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady,
                         false,
                         Some(64),
                     )

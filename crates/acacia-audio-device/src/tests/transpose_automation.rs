@@ -1,6 +1,15 @@
 use crate::*;
+
+use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+use acacia_audio_mixer::{
+    clock::AutomationHandle, clock::AutomationPoint, clock::ClockAutomationTarget,
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
+    voice::fade::FadeShape, voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
+    voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
+    voice::time_stretch::TimeStretchQuality,
+};
 use std::sync::Arc;
 
 const RATE: u32 = 48_000;
@@ -41,7 +50,7 @@ impl Fixture {
         let mut audio = AudioState::new(sender, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(crate::mixer::RenderLimits::new(64, 1), RATE)
+            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(64, 1), RATE)
             .unwrap();
         let runtime = crate::state::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());

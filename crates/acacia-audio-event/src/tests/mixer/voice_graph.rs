@@ -2,11 +2,26 @@
 //! its routes through the rooms. The mixer reads the meters the engine writes,
 //! as it does in a running game.
 
+use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::state::AudioStateInternal as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_device::state::spatial::rooms::AudioStateInternal as _;
+use acacia_audio_device::{AudioMixer, AudioState};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_dsp::{
+    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom, spatial::ListenerState,
+    spatial::listeners::AudioListener,
+};
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::{
+    config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
+    state::options::PlayOptions, voice::fade::Fade,
+};
 use std::sync::Arc;
 
 use crate::*;

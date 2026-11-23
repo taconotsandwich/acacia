@@ -2,8 +2,8 @@ use acacia_binary::Value;
 use acacia_core::{Asset, Resource};
 use serde::{Deserialize, Serialize};
 
-use super::{invalid, non_empty};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::{validation::invalid, validation::non_empty};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioLanguageVariant {

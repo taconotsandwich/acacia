@@ -34,7 +34,7 @@ pub(super) fn entries(devices: Vec<BrowserDevice>) -> Vec<AudioDeviceInfo> {
             };
             list.push(AudioDeviceInfo {
                 id: format!("webaudio:{}", device.id),
-                backend: crate::AudioBackend::WebAudio,
+                backend: acacia_audio_mixer::backend::AudioBackend::WebAudio,
                 name,
                 kind,
                 is_default: if named_default {

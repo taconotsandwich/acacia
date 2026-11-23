@@ -4,6 +4,7 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::pcm::recording::start;
 use acacia_audio_mixer::pcm::recording::start_with_capacity;
+use acacia_audio_mixer::{pcm::recording::AudioRecording, pcm::recording::AudioRecordingOptions};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
@@ -205,13 +206,13 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             Some(AudioMemoryCategory::Samples),
             Some(AudioMemoryCategory::Dsp),
         ] {
-            let config = crate::AudioConfig {
+            let config = acacia_audio_mixer::config::AudioConfig {
                 buffer_size: 8,
                 ..Default::default()
             };
             let (sender, receiver) = crossbeam_channel::bounded(1);
-            let mut audio = crate::AudioState::new(sender.clone(), &config);
-            let mut mixer = crate::AudioMixer::new(&audio, &config).unwrap();
+            let mut audio = acacia_audio_device::AudioState::new(sender.clone(), &config);
+            let mut mixer = acacia_audio_device::AudioMixer::new(&audio, &config).unwrap();
             let clip = AudioClip::buffered(Arc::from([0.25; 8]), 48_000, 1, 8, 8.0 / 48_000.0);
             let voice = voice_tap.then(|| audio.play(&clip, &Default::default()).unwrap());
             let _voice_command = receiver.try_recv().ok();
@@ -238,7 +239,7 @@ fn live_recording_admission_and_queue_failure_preserve_the_existing_take() {
             let live = memory.usage(None).reserved_bytes;
             assert!(live > before);
             sender
-                .send(crate::AudioCommand::SetBusAnalyzer {
+                .send(acacia_audio_mixer::command::AudioCommand::SetBusAnalyzer {
                     bus: acacia_audio_core::BusId(0),
                     slot: 0,
                     analyzer: None,

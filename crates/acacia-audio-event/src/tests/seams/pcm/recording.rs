@@ -1,8 +1,3 @@
-pub use acacia_audio_mixer::pcm::recording::AudioRecordedClip;
-pub use acacia_audio_mixer::pcm::recording::AudioRecording;
-pub use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
-pub use acacia_audio_mixer::pcm::recording::AudioRecordingStatus;
-
 #[cfg(test)]
 #[path = "../../recording_memory.rs"]
 pub(crate) mod memory_tests;

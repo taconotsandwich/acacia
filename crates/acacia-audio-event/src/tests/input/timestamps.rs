@@ -1,4 +1,11 @@
 use super::*;
+#[cfg(feature = "ffi")]
+use acacia_audio_device::AudioInput;
+#[cfg(feature = "ffi")]
+use acacia_audio_device::AudioInputSession;
+#[cfg(test)]
+use acacia_audio_mixer::input::ring::construction::capture_ring;
+use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 
 fn host(nanos: u64, delay: u64) -> CaptureTimestamp {

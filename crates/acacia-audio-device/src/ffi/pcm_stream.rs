@@ -6,9 +6,10 @@ use acacia_scripting_core::{
     FfiAudioPcmStreamStatus, StatusCode,
 };
 
-use super::{status_from_audio_error, value};
+use super::status_from_audio_error;
 use crate::AudioState;
 use crate::pcm::ManagedSubscriptions;
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::pcm::push::AudioPcmStream;
 use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
@@ -65,7 +66,10 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     if voice.is_null() {
         return report("voice", ArgError::Null { len: None });
     }
-    let fade_in = match super::options::resolve_fade(options.fade_in_seconds, options.fade_shape) {
+    let fade_in = match acacia_audio_mixer::ffi::options::resolve_fade(
+        options.fade_in_seconds,
+        options.fade_shape,
+    ) {
         Ok(fade) => fade,
         Err(error) => return status_from_audio_error(error),
     };

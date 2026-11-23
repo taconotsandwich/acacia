@@ -1,11 +1,11 @@
 use super::EventTick;
-use crate::Fade;
 use crate::event::nested::ChildRequest;
-use crate::event::{
-    AudioEventId, AudioEvents, DialogueEvent, EventInstance, EventState, ParameterKind,
-};
+use crate::{event::AudioEvents, event::EventInstance, event::EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::dialogue::DialogueEventInternal as _;
+use acacia_audio_device::event::dialogue::DialogueEvent;
+use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterKind};
 
 impl AudioEvents {
     /// Dialogue picks one line at each start and plays it through. A label set

@@ -1,8 +1,8 @@
-use super::EventLayer;
 use super::transition_runtime::PendingTransition;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_device::EventLayer;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 

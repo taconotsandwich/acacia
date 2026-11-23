@@ -1,8 +1,11 @@
 use super::super::*;
-use crate::{
-    ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, Fade, FadeShape,
-};
 use acacia_audio_mixer::config::AudioConfigInternal;
+use acacia_audio_mixer::{config::AudioConfig, config::ConcurrencyGroupConfig};
+use acacia_audio_mixer::{
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
+    event::ducking::ConcurrencyDucking, event::ducking::DuckingMode, voice::fade::Fade,
+    voice::fade::FadeShape,
+};
 
 fn group(name: &str) -> ConcurrencyGroupConfig {
     ConcurrencyGroupConfig {

@@ -1,8 +1,17 @@
 use super::*;
-use crate::{AudioConfig, AudioState, mixer::MixerEngine};
 use acacia_audio_core::VoiceId;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::{
+    command_capture::AudioCommandCaptureLog, command_capture::RecordedAudioCommand,
+};
+#[cfg(test)]
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command_capture::host::Rehost;
 use acacia_audio_mixer::ports::RuntimeHost;
+use acacia_audio_mixer::{
+    command_capture::AudioCommandCaptureOptions, command_capture::AudioCommandDisposition,
+};
+use acacia_audio_mixer::{config::AudioConfig, mixer::state::MixerEngine};
 
 fn setup(
     capacity: usize,
@@ -142,7 +151,7 @@ fn command_capture_bounds_storage_without_changing_playback_or_hiding_missing_re
         voice_id: VoiceId(0),
         slot: 0,
         index: 0,
-        value: crate::DspValue::from(&[7; 1024][..])
+        value: acacia_audio_dsp::dsp::DspValue::from(&[7; 1024][..])
             .prepare(&audio.memory())
             .unwrap(),
     };

@@ -1,5 +1,13 @@
 use super::*;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::event::stinger::MusicSync;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::automation::Automation;
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
 
 fn continuous(name: &str, default: f32) -> ParameterDefinition {
     ParameterDefinition {

@@ -4,17 +4,18 @@
 //! its voices render at, which includes it.
 
 use acacia_app::App;
-use acacia_audio::config::BusConfig;
 use acacia_audio::{
     AudioClip, AudioConfig, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
     Fade, HdrConfig, HdrReleaseMode, PlayOptions, SpeakerLayout,
 };
+use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::document::FieldEdit;
 
 use super::console::MixSource;
-use super::plans::{MASTER_BUS, bus_index, checked, declared_mixer, load_mixer};
+use super::{plans::bus_index, plans::checked, plans::declared_mixer, plans::load_mixer};
 
 pub(super) const NO_GAME: &str = "No game is playing.";
 

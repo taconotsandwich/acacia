@@ -1,4 +1,13 @@
 use super::*;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::Region;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::event::transition_status::TransitionPhase;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::monitor::PlaybackState;
+use acacia_audio_mixer::voice::source::VoiceState;
 
 fn phase(h: &Harness, id: AudioEventId) -> TransitionPhase {
     h.events.transition_status(id).unwrap().unwrap().phase

@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-use super::parameter::ParameterDefinition;
 use super::switch::{validate_case_labels, validate_cases};
 use super::{ChildOptions, MusicSync, StingerTable, SwitchCase};
-use crate::Fade;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::voice::fade::Fade;
 
 /// One side of a transition rule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,7 +85,7 @@ impl MusicSwitchContainer {
         pub(super) fn validate(&self) -> Result<(), AudioError> {
             validate_cases(&self.parameter, &self.cases, self.default_event.as_deref())?;
             for (index, rule) in self.rules.iter().enumerate() {
-                super::nested_field(&format!("rules[{index}]"), self.validate_rule(rule))?;
+                acacia_audio_core::validation::nested_field(&format!("rules[{index}]"), self.validate_rule(rule))?;
                 if self.rules[..index]
                     .iter()
                     .any(|other| other.from == rule.from && other.to == rule.to)
@@ -95,8 +95,8 @@ impl MusicSwitchContainer {
                     )));
                 }
             }
-            super::nested_field("stingers", self.stingers.validate())?;
-            super::nested_field("child", self.child.validate())
+            acacia_audio_core::validation::nested_field("stingers", self.stingers.validate())?;
+            acacia_audio_core::validation::nested_field("child", self.child.validate())
         }
     }
 
@@ -110,9 +110,9 @@ impl MusicSwitchContainer {
                 )));
             }
         }
-        super::nested_field("sync", rule.sync.validate())?;
-        super::nested_field("fade_out", rule.fade_out.validate())?;
-        super::nested_field("fade_in", rule.fade_in.validate())?;
+        acacia_audio_core::validation::nested_field("sync", rule.sync.validate())?;
+        acacia_audio_core::validation::nested_field("fade_out", rule.fade_out.validate())?;
+        acacia_audio_core::validation::nested_field("fade_in", rule.fade_in.validate())?;
         if rule.bridge.as_ref().is_some_and(String::is_empty) {
             return Err(AudioError::InvalidEvent("bridge: must not be empty".into()));
         }

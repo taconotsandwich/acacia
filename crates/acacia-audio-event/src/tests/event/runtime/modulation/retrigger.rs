@@ -1,6 +1,15 @@
 use super::*;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::AudioEventId;
 
-fn playing(capacity: usize) -> (Harness, AudioEventId, crate::ModulatorHandle) {
+fn playing(
+    capacity: usize,
+) -> (
+    Harness,
+    AudioEventId,
+    acacia_audio_mixer::voice::modulation::ModulatorHandle,
+) {
     let mut h = Harness::new(capacity);
     h.clip("tone", 48_000);
     let id = h

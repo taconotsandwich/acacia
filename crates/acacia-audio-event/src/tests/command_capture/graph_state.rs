@@ -1,5 +1,27 @@
+#[cfg(feature = "wav")]
+use acacia_audio_core::AudioCodec;
+use acacia_audio_core::clip::AudioClip;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::voice::stream::streaming_voice_with_latency;
+
+use acacia_audio_core::clip::Waveform;
+use acacia_audio_device::command_capture::RecordedAudioCommand;
+use acacia_audio_device::command_capture::RecordedSource;
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_dsp::dsp::DspSnapshotError;
+use acacia_audio_mixer::source_graph::GraphPin;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_mixer::source_graph::SourceGraph;
+use acacia_audio_mixer::source_graph::SourceGraphOptions;
+use acacia_audio_mixer::voice::granular::GranularOptions;
+use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+
 use super::*;
-use crate::source_graph::runtime::GraphRenderer;
+use acacia_audio_mixer::source_graph::runtime::GraphRenderer;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoiceInternal;
 use std::sync::Arc;
@@ -357,7 +379,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
         .instantiate_clips(
             &acacia_audio_core::AudioMemory::default(),
             &mut |_, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::with_source(
+                acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
                     clip,
                     48000,
                     looping,

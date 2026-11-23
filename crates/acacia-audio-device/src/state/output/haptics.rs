@@ -3,8 +3,9 @@
 //! calls the motors. The bus tap is post-fader, so what the mix does to the bus
 //! it also does to the motion.
 
-use crate::{AudioMixer, AudioState, EnvelopeOptions};
+use crate::{AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_mixer::analysis::EnvelopeOptions;
 test_access! {
 
 /// How long one update keeps a device moving. It outlives a normal frame, so

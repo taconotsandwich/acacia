@@ -154,7 +154,7 @@ fn update_voice_defers_replaced_spatial_storage() {
         unreachable!();
     };
     start.spatial = Some(SpatialParams {
-        attenuation_model: crate::PreparedAttenuation::new(
+        attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::new(
             AttenuationModel::Custom {
                 curve: vec![(0.0, 1.0), (10.0, 0.0)],
             },
@@ -382,8 +382,8 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
     use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-    let (_producer, consumer) = crate::streaming_voice(48_000, 1).expect("valid stream");
-    let (_release_producer, release) = crate::streaming_voice(48_000, 1).expect("valid stream");
+    let (_producer, consumer) = acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
+    let (_release_producer, release) = acacia_audio_mixer::voice::stream::streaming_voice(48_000, 1).expect("valid stream");
     let curve_memory = acacia_audio_core::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(2));
     // An outro stream without a loop region to leave is rejected.
@@ -393,7 +393,7 @@ fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
         release: Some(release),
         start: VoiceStart {
             spatial: Some(SpatialParams {
-                attenuation_model: crate::PreparedAttenuation::new(
+                attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::new(
                     AttenuationModel::Custom {
                         curve: vec![(0.0, 1.0), (1.0, 0.0)],
                     },

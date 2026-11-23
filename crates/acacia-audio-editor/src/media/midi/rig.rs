@@ -4,6 +4,7 @@
 //! Only `MidiCommand::Load` takes the output, and whatever ends the audition
 //! lets go of its notes first, so nothing hangs on after the window has gone.
 
+use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
 use std::fs;
 use std::hash::{DefaultHasher, Hasher};
 use std::path::PathBuf;
@@ -21,7 +22,6 @@ use acacia_audio::{
     MidiSamplerStatus, PlayOptions, VoiceId, VoiceState,
 };
 
-use super::document::MidiSamplerDocument;
 use crate::media::worker::{Rig, Worker};
 use crate::mixer::load_mixer;
 use crate::preview::{PreviewOutput, codec_of};

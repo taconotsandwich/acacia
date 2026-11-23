@@ -10,7 +10,9 @@ pub fn sample_capacity(frames: u64, channels: u16) -> Result<usize, AudioError> 
         .checked_mul(u64::from(channels))
         .and_then(|samples| usize::try_from(samples).ok())
         .filter(|samples| *samples <= isize::MAX as usize / size_of::<f32>())
-        .ok_or_else(|| super::decode_error("decoded audio sample capacity overflows"))?;
+        .ok_or_else(|| {
+            acacia_audio_core::error::decode_error("decoded audio sample capacity overflows")
+        })?;
     Ok(samples)
 }
 
@@ -21,7 +23,9 @@ pub fn working_bytes(frames: u64, channels: u16) -> Result<u64, AudioError> {
     (sample_capacity(frames, channels)? as u64)
         .checked_mul(8)
         .and_then(|bytes| bytes.checked_add(DECODE_CHUNK_FRAMES as u64 * u64::from(channels) * 4))
-        .ok_or_else(|| super::decode_error("decoded audio reservation overflows"))
+        .ok_or_else(|| {
+            acacia_audio_core::error::decode_error("decoded audio reservation overflows")
+        })
 }
 
 pub fn decode_buffered(
@@ -42,9 +46,9 @@ pub fn decode_buffered(
         .transpose()?;
     let mut samples = Vec::new();
     if let Some(capacity) = capacity {
-        samples
-            .try_reserve_exact(capacity)
-            .map_err(|_| super::decode_error("decoded audio allocation failed"))?;
+        samples.try_reserve_exact(capacity).map_err(|_| {
+            acacia_audio_core::error::decode_error("decoded audio allocation failed")
+        })?;
     }
     let total_frames = decode_chunks(decoder, frame_limit, |chunk| {
         samples.extend_from_slice(chunk)
@@ -84,13 +88,15 @@ fn decode_chunks(
             break;
         }
         if frames > DECODE_CHUNK_FRAMES {
-            return Err(super::decode_error("decoder returned too many frames"));
+            return Err(acacia_audio_core::error::decode_error(
+                "decoder returned too many frames",
+            ));
         }
-        let next = total
-            .checked_add(frames as u64)
-            .ok_or_else(|| super::decode_error("decoded audio length overflow"))?;
+        let next = total.checked_add(frames as u64).ok_or_else(|| {
+            acacia_audio_core::error::decode_error("decoded audio length overflow")
+        })?;
         if frame_limit.is_some_and(|limit| next > limit) {
-            return Err(super::decode_error(
+            return Err(acacia_audio_core::error::decode_error(
                 "decoded audio exceeds its frame reservation",
             ));
         }

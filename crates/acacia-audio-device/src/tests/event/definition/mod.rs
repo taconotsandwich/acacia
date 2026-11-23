@@ -2,10 +2,10 @@ use super::*;
 use acacia_binary::to_value;
 use acacia_core::AssetId;
 
-use crate::event::automation::AutomationTarget;
 use crate::event::instrument::SelectionMode;
-use crate::event::parameter::{ParameterFlags, ParameterKind};
 use crate::event::timeline::{Marker, Region};
+use acacia_audio_mixer::event::automation::AutomationTarget;
+use acacia_audio_mixer::{event::parameter::ParameterFlags, event::parameter::ParameterKind};
 
 /// The "Footstep" example from the event asset format section of 6a, with
 /// the per-surface clip lists flattened into one multi instrument.
@@ -86,10 +86,10 @@ fn footstep_event() -> AudioEventDefinition {
             loop_region: None,
             ..Default::default()
         },
-        fade_in: crate::Fade::default(),
-        fade_out: crate::Fade {
+        fade_in: acacia_audio_mixer::voice::fade::Fade::default(),
+        fade_out: acacia_audio_mixer::voice::fade::Fade {
             seconds: 0.1,
-            shape: crate::FadeShape::EaseOut,
+            shape: acacia_audio_mixer::voice::fade::FadeShape::EaseOut,
         },
     }
 }
@@ -102,18 +102,20 @@ fn invalid_event_text(error: AudioError) -> String {
 #[test]
 fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
     let mut event = footstep_event();
-    event.modulators.push(crate::Modulator::effect_parameter(
-        0,
-        crate::DspEffectKind::Custom,
-        0,
-        1.0,
-        crate::ModulatorSource::Random {
-            min: 1.0,
-            max: 1.0,
-            rate_hz: 0.0,
-            seed: 0,
-        },
-    ));
+    event.modulators.push(
+        acacia_audio_mixer::voice::modulation::Modulator::effect_parameter(
+            0,
+            acacia_audio_dsp::dsp::DspEffectKind::Custom,
+            0,
+            1.0,
+            acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
+                min: 1.0,
+                max: 1.0,
+                rate_hz: 0.0,
+                seed: 0,
+            },
+        ),
+    );
     let error = invalid_event_text(event.validate().unwrap_err());
     assert!(error.contains("modulators[0]"));
     assert!(error.contains("registered effect in its target slot"));
@@ -145,8 +147,14 @@ fn optional_sections_default_when_absent() {
     assert!(definition.parameters.is_empty());
     assert!(definition.automation.is_empty());
     assert_eq!(definition.timeline, Timeline::default());
-    assert_eq!(definition.fade_in, crate::Fade::default());
-    assert_eq!(definition.fade_out, crate::Fade::default());
+    assert_eq!(
+        definition.fade_in,
+        acacia_audio_mixer::voice::fade::Fade::default()
+    );
+    assert_eq!(
+        definition.fade_out,
+        acacia_audio_mixer::voice::fade::Fade::default()
+    );
 }
 
 #[test]
@@ -250,10 +258,9 @@ fn zero_max_instances_is_rejected() {
 #[test]
 fn asset_reference_walks_agree_on_every_instrument() {
     use crate::event::timeline::TimelineAction;
-    use crate::event::{
-        EventCommand, EventTransition, TransitionDestination, TransitionLatePolicy,
-    };
-    use crate::{Fade, Quantization};
+    use crate::{event::EventCommand, event::EventTransition, event::TransitionDestination};
+    use acacia_audio_mixer::event::TransitionLatePolicy;
+    use acacia_audio_mixer::{clock::Quantization, voice::fade::Fade};
 
     let clips = || vec!["first".to_string(), "second".to_string()];
     let layer = |clip: &str| EventLayer {
@@ -363,7 +370,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         #[cfg(feature = "convolution")]
         {
             definition.effects.push(
-                crate::DspEffectConfig::ConvolutionReverb {
+                acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb {
                     ir: "room".into(),
                     mix: 0.5,
                     gain_db: 0.0,
@@ -394,7 +401,7 @@ fn only_the_read_walk_reports_an_unset_impulse_response() {
         name: "speech".into(),
     };
     definition.effects.push(
-        crate::DspEffectConfig::ConvolutionReverb {
+        acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb {
             ir: String::new(),
             mix: 0.5,
             gain_db: 0.0,

@@ -1,4 +1,5 @@
-use crate::{AudioConfig, AudioMixer, AudioState};
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_benchmark_support::AudioPluginFixture;
 
 #[test]

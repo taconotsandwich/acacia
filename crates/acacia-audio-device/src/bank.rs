@@ -1,3 +1,4 @@
+use acacia_audio_core::AudioSampleMemory;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
     Arc, Mutex, MutexGuard,
@@ -40,7 +41,7 @@ pub mod residency;
 
 #[cfg(not(feature = "test-support"))]
 mod residency;
-pub use acacia_audio_core::AudioSampleMemory;
+
 use acacia_audio_core::memory::table::Table;
 pub use loading::AudioBankLoadOptions;
 pub use residency::AudioBankLease;

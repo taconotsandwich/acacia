@@ -1,9 +1,7 @@
 use acacia_benchmark_support::audio_processor_fixture::*;
 mod spatializer;
-use crate::{
-    DspValue,
-    processor::{NativeDspFactory, sdk},
-};
+use crate::{DspValue, processor::NativeDspFactory};
+use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
 

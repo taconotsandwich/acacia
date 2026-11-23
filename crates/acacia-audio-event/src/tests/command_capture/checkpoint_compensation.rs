@@ -1,7 +1,21 @@
 use super::checkpoint::finish;
 use super::*;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::command_capture::AudioCommandReplay;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_mixer::config::SendTap;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
+use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
+use acacia_audio_mixer::voice::preset::AudioPreset;
 
 fn config() -> AudioConfig {
     AudioConfig {
@@ -148,7 +162,7 @@ fn command_capture_checkpoint_preserves_inactive_compensation_states_and_recover
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();
-        let compensation = crate::mixer::compensation::LatencyCompensation::new(
+        let compensation = acacia_audio_mixer::mixer::compensation::LatencyCompensation::new(
             frames,
             &format,
             64,

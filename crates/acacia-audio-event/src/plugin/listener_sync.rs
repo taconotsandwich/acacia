@@ -8,10 +8,13 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::{Active, Phase, Query, Res, ResMut};
 
 #[cfg(feature = "dimension-2d")]
-use crate::AudioListener2D;
+use acacia_audio_device::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
-use crate::AudioListener3D;
-use crate::{AudioListener, AudioState, ListenerState, MAX_LISTENERS};
+use acacia_audio_device::AudioListener3D;
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::{
+    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::MAX_LISTENERS,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Owner {
@@ -160,7 +163,7 @@ impl ListenerSync {
                     .filter(|(owner, _)| *owner == candidate.owner)
                     .map(|(_, position)| position);
                 let position = candidate.listener.state.position;
-                candidate.listener.state.velocity = crate::state::velocity_from_delta(
+                candidate.listener.state.velocity = acacia_audio_device::state::velocity_from_delta(
                     previous,
                     position,
                     if dt.is_finite() { dt } else { 0.0 },

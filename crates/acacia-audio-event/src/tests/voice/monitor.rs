@@ -8,11 +8,14 @@ mod timing;
 #[path = "monitor/cues.rs"]
 mod cues;
 
-use crate::{
-    AudioCommand, AudioConfig, AudioState, Fade, MixerEngine, PlayOptions, PlaybackState,
-    VoiceMonitor, VoiceStart, VoiceState,
-};
+use crate::MixerEngine;
 use acacia_audio_core::{AudioClip, VoiceId};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::{
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::options::PlayOptions,
+    voice::fade::Fade, voice::monitor::PlaybackState, voice::monitor::VoiceMonitor,
+    voice::source::VoiceState,
+};
 
 fn play(engine: &mut MixerEngine, id: u32, frames: usize, start: VoiceStart) -> VoiceMonitor {
     let monitor = VoiceMonitor::default();
@@ -48,7 +51,7 @@ fn scheduled_completion_reports_actual_samples_within_a_callback() {
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
     assert_eq!(
         monitor.read(),
-        crate::VoiceStatus {
+        acacia_audio_mixer::voice::monitor::VoiceStatus {
             state: PlaybackState::Finished,
             dsp_sample: 8
         }
@@ -137,7 +140,7 @@ fn stop_pause_eviction_and_rejection_have_distinct_states() {
     engine.render(&mut [0.0; 32], 16, 2, 48_000);
     assert_eq!(
         second.read(),
-        crate::VoiceStatus {
+        acacia_audio_mixer::voice::monitor::VoiceStatus {
             state: PlaybackState::Stopped,
             dsp_sample: 4
         }
@@ -191,7 +194,7 @@ fn generation_reset_retires_active_and_scheduled_voices() {
     for monitor in [active, scheduled] {
         assert_eq!(
             monitor.read(),
-            crate::VoiceStatus {
+            acacia_audio_mixer::voice::monitor::VoiceStatus {
                 state: PlaybackState::Stopped,
                 dsp_sample: 7
             }
@@ -220,7 +223,7 @@ fn terminal_state_cannot_be_overwritten_by_late_callback_work() {
     monitor.update(PlaybackState::Finished, 44);
     assert_eq!(
         monitor.read(),
-        crate::VoiceStatus {
+        acacia_audio_mixer::voice::monitor::VoiceStatus {
             state: PlaybackState::Stopped,
             dsp_sample: 42
         }
@@ -256,7 +259,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
     assert_eq!(operations.deallocations, 0);
     assert_eq!(
         monitor.read(),
-        crate::VoiceStatus {
+        acacia_audio_mixer::voice::monitor::VoiceStatus {
             state: PlaybackState::Stopped,
             dsp_sample: 4
         }

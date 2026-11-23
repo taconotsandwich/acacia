@@ -1,4 +1,10 @@
 use super::*;
+use acacia_audio_core::AudioMemoryCategory;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_mixer::voice::granular::GranularOptions;
 
 fn source() -> (AudioClip, std::sync::Weak<[f32]>) {
     let data: std::sync::Arc<[f32]> = (0..48000 * 2)

@@ -1,11 +1,27 @@
+use acacia_audio_core::PreparedResampleHistory;
+use acacia_audio_core::channels::SpeakerLayout;
+use acacia_audio_device::command_capture::RecordedPreparedVoice;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::mixer::RenderLimits;
+use acacia_audio_mixer::voice::modulation::LfoWaveform;
+use acacia_audio_mixer::voice::modulation::MAX_MODULATORS;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchQuality;
+
 use super::*;
-use crate::command_capture::{analyzers::AnalyzerReplayRegistry, stream::StreamReplayRegistry};
-use crate::dsp::chain::EffectChain;
 use acacia_audio_mixer::command_capture::{
     graph_replay::{GraphReplayRegistry, ReplayContext},
     transition_voice::BorrowedPreparedVoice,
 };
+use acacia_audio_mixer::dsp::chain::EffectChain;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_mixer::{
+    command_capture::analyzers::replay::AnalyzerReplayRegistry,
+    command_capture::stream::replay::StreamReplayRegistry,
+};
 
 pub(super) fn context(run: &Run) -> ReplayContext {
     let capture = run
@@ -35,7 +51,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
         )
         .unwrap(),
         graphs: GraphReplayRegistry::new(&log, &acacia_audio_core::AudioMemory::default()).unwrap(),
-        schedule: crate::clock::deadline::ReplaySchedule::new(
+        schedule: acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
             run.audio.clock_handle(),
             &acacia_audio_core::AudioMemory::default(),
         ),
@@ -100,7 +116,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 )
                 .unwrap(),
                 time_stretch: stretch.then(|| {
-                    crate::voice::time_stretch::PreparedTimeStretch::new(
+                    acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch::new(
                         TimeStretchOptions {
                             tempo: 0.73,
                             transpose_semitones: 3.7,

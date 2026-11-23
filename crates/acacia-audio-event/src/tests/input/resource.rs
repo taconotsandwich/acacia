@@ -1,6 +1,13 @@
 use super::*;
+use acacia_audio_core::AudioError;
+
 use acacia_audio_device::input::audio_input_watch;
+use acacia_audio_device::{AudioClock, AudioInput, AudioInputSession, AudioNotice};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
+use acacia_audio_mixer::{
+    input::types::AudioInputDiagnostics, input::types::AudioInputOptions,
+    input::types::AudioInputPosition,
+};
 
 fn lost_notices(app: &mut App) -> usize {
     // A frame's events sit in the back buffer until the next frame swaps
@@ -255,5 +262,3 @@ fn input_latency_preserves_frame_counts_and_rejects_platform_overflow() {
         })
     ));
 }
-
-use crate::*;

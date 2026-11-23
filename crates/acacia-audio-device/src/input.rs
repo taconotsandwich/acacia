@@ -3,12 +3,17 @@
 use crate::AudioNotice;
 use crate::state::AudioClock;
 use acacia_audio_core::AudioError;
+use acacia_audio_core::AudioInputPermission;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 use acacia_audio_mixer::input::AudioInputOptionsInternal;
 use acacia_audio_mixer::input::AudioInputProcessingOptionsInternal;
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureShared};
 use acacia_audio_mixer::voice::stream::StreamingVoiceProducer;
 use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingCapabilities, input::timestamp::AudioPcmRead,
+    input::types::AudioInputFormat, input::types::AudioInputOptions,
+};
 use acacia_ecs::{EventWriter, ResMut};
 use convert::Converter;
 use monitor::Monitor;
@@ -16,11 +21,8 @@ use permission::Permission;
 use session::{RetiredMonitors, SessionState};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-pub use acacia_audio_mixer::input::types::{
-    AudioInputDiagnostics, AudioInputFormat, AudioInputOptions, AudioInputPosition,
-};
 pub use monitor::AudioInputMonitorOptions;
-pub use permission::AudioInputPermission;
+
 #[cfg(all(not(test), target_os = "android"))]
 pub use permission::set_android_activity;
 pub use session::{AudioInputSession, AudioInputSessionId};
@@ -41,8 +43,6 @@ mod convert;
 
 pub mod inspection;
 pub use inspection::{AudioInputInspection, AudioInputSessionInspection};
-
-pub use acacia_audio_mixer::input::drift::{AudioInputDriftOptions, AudioInputDriftStatus};
 
 #[cfg(any(
     target_os = "android",
@@ -95,10 +95,6 @@ pub mod processing;
 
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod processing;
-pub use processing::{
-    AudioInputProcessingCapabilities, AudioInputProcessingMode, AudioInputProcessingOptions,
-    AudioInputProcessingState, AudioInputProcessingStatus,
-};
 
 #[cfg(feature = "test-support")]
 pub mod session;
@@ -107,8 +103,6 @@ pub mod session;
 mod session;
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
-
-pub use acacia_audio_mixer::input::timestamp::{AudioPcmRead, AudioTimestampSource};
 
 #[cfg(target_arch = "wasm32")]
 #[cfg(feature = "test-support")]
@@ -213,8 +207,8 @@ impl AudioInput {
             managed: Default::default(),
             error: None,
             permission: Default::default(),
-            permission_state: AudioInputPermission::Undetermined,
-            permission_notified: AudioInputPermission::Undetermined,
+            permission_state: acacia_audio_core::AudioInputPermission::Undetermined,
+            permission_notified: acacia_audio_core::AudioInputPermission::Undetermined,
             #[cfg(any(test, feature = "test-support"))]
             microphone: None,
         };
@@ -261,7 +255,7 @@ impl AudioInput {
         match self.poll_permission() {
             Ok(state) => self.permission_state = state,
             Err(message) => {
-                self.permission_state = AudioInputPermission::Undetermined;
+                self.permission_state = acacia_audio_core::AudioInputPermission::Undetermined;
                 self.error = Some(message);
             }
         }
@@ -297,7 +291,7 @@ impl AudioInput {
             .processing
             .validate_capabilities(Self::processing_capabilities()?)?;
         self.refresh_permission();
-        if self.permission_state != AudioInputPermission::Granted {
+        if self.permission_state != acacia_audio_core::AudioInputPermission::Granted {
             return Err(AudioError::InputPermission(self.permission_state));
         }
         let sample_rate = options.sample_rate.unwrap_or_else(|| clock.0.sample_rate());

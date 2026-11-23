@@ -1,7 +1,8 @@
-use super::{MidiDecoderStatus, MidiMessage, MidiPortInfo, runtime::Runtime};
+use super::{MidiPortInfo, runtime::Runtime};
 use crate::AudioState;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_mixer::{midi::decoder::MidiDecoderStatus, midi::message::MidiMessage};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -32,7 +33,8 @@ impl Default for MidiInputOptions {
 impl MidiInputOptions {
     pub fn validate(self) -> Result<(), AudioError> {
         if !(1..=65536).contains(&self.capacity)
-            || !(3..=super::MAX_MIDI_MESSAGE_BYTES as u32).contains(&self.max_message_bytes)
+            || !(3..=acacia_audio_mixer::midi::message::MAX_MIDI_MESSAGE_BYTES as u32)
+                .contains(&self.max_message_bytes)
             || u64::from(self.capacity) * u64::from(self.max_message_bytes) > 67_108_864
         {
             return Err(super::invalid(

@@ -248,7 +248,7 @@ pub(super) struct DeviceStream {
 }
 
 impl DeviceStream {
-    pub(super) fn buffering(&self) -> crate::AudioStreamBuffering {
+    pub(super) fn buffering(&self) -> acacia_audio_mixer::buffering::AudioStreamBuffering {
         self.stream
             .as_ref()
             .map_or_else(Default::default, |stream| {
@@ -315,7 +315,7 @@ impl DeviceStream {
             // A replacement browser context must start its clock before the
             // observer can confirm activation. Prepared PCM remains paused until then.
             #[cfg(target_arch = "wasm32")]
-            let suspended = suspended && consumer.session.state() != crate::AudioSessionState::Resuming;
+            let suspended = suspended && consumer.session.state() != acacia_audio_mixer::session::AudioSessionState::Resuming;
             if self.epoch != consumer.session.device_epoch() || suspended {
                 return Err("audio session changed while opening output".into());
             }

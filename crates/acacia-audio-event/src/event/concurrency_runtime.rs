@@ -1,10 +1,12 @@
-use super::{AudioEventId, AudioEvents, EventInstance, EventState, StealingMode};
-use crate::Fade;
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::StealingMode;
 use acacia_audio_device::{
     ConcurrencyPlayback, ConcurrencyReason, ConcurrencyScope,
     event::concurrency::{DecisionCause, Member, MemberSource, PlanError, Rejection, Victims},
 };
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::voice::fade::Fade;
 use std::sync::Arc;
 
 impl AudioEvents {
@@ -104,9 +106,9 @@ impl AudioEvents {
                     name: incoming.definition.name.as_str(),
                     reason: ConcurrencyReason::EventLimit,
                     rule: Some(if incoming.definition.stealing == StealingMode::Oldest {
-                        crate::ConcurrencyRule::StopOldest
+                        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopOldest
                     } else {
-                        crate::ConcurrencyRule::StopQuietest
+                        acacia_audio_mixer::event::concurrency::ConcurrencyRule::StopQuietest
                     }),
                 }),
             )?;
@@ -171,7 +173,10 @@ impl AudioEvents {
     }
 }
 
-fn member(instance: &EventInstance, listeners: &crate::ListenerSet) -> Member {
+fn member(
+    instance: &EventInstance,
+    listeners: &acacia_audio_dsp::spatial::listeners::ListenerSet,
+) -> Member {
     let position = instance.spatial_position();
     let selection = instance.effective_listeners();
     Member {

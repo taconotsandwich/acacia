@@ -4,8 +4,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_audio::event::{MusicSync, Stinger, StingerTable};
 use acacia_audio::{AudioBankAsset, AudioEventDefinition, AudioState, Instrument};
+use acacia_audio_device::{
+    event::stinger::MusicSync, event::stinger::Stinger, event::stinger::StingerTable,
+};
 use acacia_script_rs::editor::AssetId;
 
 use super::super::fields::holds_voices;

@@ -1,9 +1,24 @@
 //! One event of every instrument, created and played through the engine.
 
 use super::*;
-use crate::event::{
-    DialogueEntry, DialogueEvent, MusicPlaylist, MusicSwitchContainer, PlaylistItem,
+use acacia_audio_device::AudioNotice;
+use acacia_audio_device::EventCommand;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::SelectionMode;
+use acacia_audio_device::schema::SwitchCase;
+use acacia_audio_device::schema::SwitchContainer;
+use acacia_audio_device::{
+    event::dialogue::DialogueEntry, event::dialogue::DialogueEvent,
+    event::music_switch::MusicSwitchContainer, event::playlist::MusicPlaylist,
+    event::playlist::PlaylistItem,
 };
+use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_mixer::event::parameter::ParameterDefinition;
+use acacia_audio_mixer::event::parameter::ParameterFlags;
+use acacia_audio_mixer::event::parameter::ParameterKind;
+use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_mixer::state::options::PlayOptions;
 use std::collections::BTreeSet;
 
 const TONE: &str = "tone";

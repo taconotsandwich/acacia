@@ -1,6 +1,12 @@
 use super::*;
-use crate::mixer::MixerEngine;
-use crate::{AudioCommand, AudioConfig, AudioState, PlaybackState};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+#[cfg(test)]
+use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, voice::monitor::PlaybackState,
+};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(
@@ -170,13 +176,13 @@ fn pcm_push_ffi_roundtrip(channels: u16) {
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus, StatusCode};
 
-    use crate::pcm::ManagedSubscriptions;
     use acacia_audio_device::ffi::pcm_stream::{
         acacia_audio_pcm_stream_finish, acacia_audio_pcm_stream_flush,
         acacia_audio_pcm_stream_get_status, acacia_audio_pcm_stream_open,
         acacia_audio_pcm_stream_release, acacia_audio_pcm_stream_try_resize_buffer,
         acacia_audio_pcm_stream_write,
     };
+    use acacia_audio_device::pcm::ManagedSubscriptions;
 
     fn write(handle: u64, samples: &[f32], written: &mut u32) -> StatusCode {
         // SAFETY: `samples` holds `samples.len()` readable floats.
@@ -359,7 +365,7 @@ fn pcm_stream_goes_by_bus_id_not_by_how_many_buses_stand() {
     let config = AudioConfig {
         sample_rate: 48_000,
         buffer_size: 32,
-        buses: vec![crate::BusConfig {
+        buses: vec![acacia_audio_mixer::config::BusConfig {
             name: "Far".into(),
             id: Some(41),
             ..Default::default()

@@ -1,20 +1,23 @@
 use super::instance::EventVoice;
 use super::music::EventJump;
 use super::transition_storage::{PreparedLayer, PreviousTransition};
-use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTransition, Instrument};
-use crate::{
-    AudioMixer, AudioState, BeatClock, Fade, Quantization, ScheduledTime, TransitionLatePolicy,
-};
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::event::transition::TransitionDestinationInternal as _;
 use acacia_audio_device::state::play::transition::AudioStateInternal as _;
+use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{EventTransition, Instrument};
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::{
+    clock::Quantization, clock::ScheduledTime, event::TransitionLatePolicy, voice::fade::Fade,
+};
 use acacia_loader::{Handle, HandleState};
 use std::sync::Arc;
 
 pub(super) struct PendingTransition {
     pub cancel_requested: bool,
-    pub progress: Option<Arc<super::transition_status::TransitionProgress>>,
+    pub progress: Option<Arc<acacia_audio_mixer::event::transition_status::TransitionProgress>>,
     pub previous: Option<Box<PreviousTransition>>,
     pub seconds: f64,
     pub quantization: Quantization,
@@ -198,16 +201,18 @@ impl AudioEvents {
                 previous.previous
             };
         }
-        instance.last_transition = Some(super::transition_status::TransitionObservation {
-            status: crate::TransitionStatus {
-                cancellation_requested: false,
-                phase: crate::TransitionPhase::Preparing,
-                late_policy: request.late_policy,
-                destination_seconds: request.seconds,
-                start_sample: None,
+        instance.last_transition = Some(
+            acacia_audio_mixer::event::transition_status::TransitionObservation {
+                status: acacia_audio_mixer::event::transition_status::TransitionStatus {
+                    cancellation_requested: false,
+                    phase: acacia_audio_mixer::event::transition_status::TransitionPhase::Preparing,
+                    late_policy: request.late_policy,
+                    destination_seconds: request.seconds,
+                    start_sample: None,
+                },
+                progress: None,
             },
-            progress: None,
-        });
+        );
         instance.transition = Some(request);
         Ok(())
     }
@@ -276,7 +281,8 @@ impl AudioEvents {
     /// The source keeps playing and the event reports why.
     pub(super) fn reject_transition(instance: &mut EventInstance, error: &AudioError) {
         if let Some(observation) = &mut instance.last_transition {
-            observation.status.phase = crate::TransitionPhase::Rejected;
+            observation.status.phase =
+                acacia_audio_mixer::event::transition_status::TransitionPhase::Rejected;
         }
         instance.error = Some(error.to_string());
         instance.transition = instance

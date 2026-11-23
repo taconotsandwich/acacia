@@ -6,15 +6,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::{self, JoinHandle};
 
-use crate::clock::DspClock;
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::clock::DspClock;
 
 use super::permission::android::with_activity;
-use super::{
-    AudioInputOptions, AudioInputProcessingCapabilities, AudioInputProcessingStatus, DeviceFormat,
-    Opened,
-};
+use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::CaptureReader;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingCapabilities,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
+};
 
 #[cfg(feature = "test-support")]
 pub mod capture;

@@ -1,7 +1,10 @@
-use super::{status_from_audio_error, value};
+use super::status_from_audio_error;
+use crate::AudioEvents;
 use crate::event::EventInstance;
-use crate::{AudioEventDefinition, AudioEventId, AudioEvents};
 use acacia_audio_core::AudioError;
+use acacia_audio_core::ffi::value;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_mixer::event::AudioEventId;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::assets::loaded_asset;
@@ -83,7 +86,7 @@ pub extern "C" fn acacia_audio_event_set_snapshot_intensity(
         events.set_snapshot_intensity(
             AudioEventId(id),
             intensity,
-            acacia_audio_device::ffi::options::resolve_fade(seconds, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(seconds, shape)?,
         )
     })
 }
@@ -165,8 +168,8 @@ pub unsafe extern "C" fn acacia_audio_event_trigger_transition(
     late_policy: u8,
 ) -> StatusCode {
     let late_policy = match late_policy {
-        0 => Some(crate::TransitionLatePolicy::WaitForReady),
-        1 => Some(crate::TransitionLatePolicy::KeepDeadline),
+        0 => Some(acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady),
+        1 => Some(acacia_audio_mixer::event::TransitionLatePolicy::KeepDeadline),
         u8::MAX => None,
         _ => return value::invalid("unknown transition late policy"),
     };
@@ -185,7 +188,7 @@ pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> S
     mutate(|events| {
         events.stop(
             AudioEventId(id),
-            acacia_audio_device::ffi::options::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
+            acacia_audio_mixer::ffi::options::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
         )
     })
 }
@@ -303,7 +306,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_error(id: u32, out: *mut u8, cap
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_programmer_clip(id: u32, asset: u64) -> StatusCode {
-    let clip = match super::resolve_audio_clip_handle(asset) {
+    let clip = match acacia_audio_device::ffi::clip::resolve_audio_clip_handle(asset) {
         Ok(clip) => clip,
         Err(status) => return status,
     };

@@ -1,9 +1,9 @@
 use super::decoder::AudioDecoder;
 use super::load_clip;
 use super::source::{DecoderSource, ReadLimit, StreamReader, StreamSource};
-use super::wav_format::{WavFormat, io_error};
 use acacia_audio_core::error::AudioError;
 use acacia_audio_core::{AudioClip, AudioCodec};
+use acacia_audio_core::{wav_format::WavFormat, wav_format::io_error};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::Arc;

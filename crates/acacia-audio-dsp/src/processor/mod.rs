@@ -10,7 +10,7 @@ mod tests;
 
 use crate::{DspEffect, DspEffectKind, DspParam, DspValue};
 use acacia_audio_core::AudioError;
-pub use acacia_audio_plugin_api as sdk;
+
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
 
@@ -35,7 +35,7 @@ impl NativeDspFactory {
     /// written by `create`, even on failure, must be safe to pass to `destroy`.
     pub unsafe fn from_descriptor(
         name: &str,
-        descriptor: &sdk::FfiAudioDspDescriptor,
+        descriptor: &acacia_audio_plugin_api::FfiAudioDspDescriptor,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         // SAFETY: the caller passes a descriptor obeying the SDK contract, as
@@ -179,7 +179,7 @@ pub trait NativeDspFactoryInternal: Sized {
     /// As for `from_descriptor`. `owner` must keep the callbacks' code loaded.
     unsafe fn with_owner(
         name: &str,
-        descriptor: &sdk::FfiAudioDspDescriptor,
+        descriptor: &acacia_audio_plugin_api::FfiAudioDspDescriptor,
         owner: Option<Arc<dyn Send + Sync>>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError>;
@@ -192,7 +192,7 @@ impl NativeDspFactoryInternal for NativeDspFactory {
     /// As for `from_descriptor`. `owner` must keep the callbacks' code loaded.
     unsafe fn with_owner(
         name: &str,
-        descriptor: &sdk::FfiAudioDspDescriptor,
+        descriptor: &acacia_audio_plugin_api::FfiAudioDspDescriptor,
         owner: Option<Arc<dyn Send + Sync>>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {

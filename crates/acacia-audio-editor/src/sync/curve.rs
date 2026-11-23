@@ -1,8 +1,8 @@
 //! An automation on the curve control: what each axis of a parameter and a
 //! target means.
 
-use acacia_audio::event::CurveShape;
 use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget};
+use acacia_audio_dsp::CurveShape;
 use acacia_editor_rs::{CurveAxis, CurveDomain, CurvePoint};
 
 use crate::document::{CURVE_SHAPES, PanelCurve, PanelCurveDomain, parameter_axis, smooth_axis};

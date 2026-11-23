@@ -1,6 +1,6 @@
-use super::*;
 #[cfg(feature = "ffi")]
 use crate::ffi::notices::acacia_audio_poll_notices;
+use acacia_audio_device::AudioClock;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_get_session_error;
 #[cfg(feature = "ffi")]
@@ -8,11 +8,14 @@ use acacia_audio_device::ffi::output::acacia_audio_get_session_state;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_resume_session;
 use acacia_audio_device::session::Session;
+use acacia_audio_mixer::session::AudioSessionState;
 
 #[cfg(feature = "ffi")]
 #[path = "session/routes.rs"]
 mod routes;
-use crate::{AudioConfig, AudioPlugin, AudioState};
+use crate::AudioPlugin;
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::config::AudioConfig;
 
 fn resume(session: &Session) {
     let revision = session.begin_resume().unwrap().unwrap();
@@ -25,13 +28,13 @@ fn background_notices_are_bounded_and_overflow_is_reported() {
     let clock = app.world.resource::<AudioClock>().0.clone();
     for _ in 0..3000 {
         acacia_audio_device::session::Session::for_clock(&clock)
-            .interrupted(crate::AudioSessionReason::Interruption);
+            .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
         let revision = acacia_audio_device::session::Session::for_clock(&clock)
             .interruption_ended(true)
             .unwrap();
         acacia_audio_device::session::Session::for_clock(&clock).complete_resume(revision, Ok(()));
     }
-    let retained = acacia_audio_device::event::notices::MAX_PENDING_NOTICES;
+    let retained = acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
     assert_eq!(
         acacia_audio_device::session::Session::for_clock(&clock)
             .inner
@@ -73,13 +76,13 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     for app in [&mut control, &mut interrupted] {
         app.world
             .resource::<AudioState>()
-            .try_send(crate::AudioCommand::PlayVoice {
+            .try_send(acacia_audio_mixer::command::AudioCommand::PlayVoice {
                 voice_id: acacia_audio_core::VoiceId(1),
-                source: crate::VoiceSource::Buffer,
+                source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
                 clip_data: (0..4800).map(|frame| (frame % 83) as f32 / 100.0).collect(),
                 clip_sample_rate: 48_000,
                 clip_channels: 1,
-                start: crate::VoiceStart::default(),
+                start: acacia_audio_mixer::command::VoiceStart::default(),
             })
             .unwrap();
     }
@@ -93,7 +96,7 @@ fn manual_render_continues_through_a_physical_output_interruption() {
     );
     let clock = interrupted.world.resource::<AudioClock>().0.clone();
     acacia_audio_device::session::Session::for_clock(&clock)
-        .interrupted(crate::AudioSessionReason::Interruption);
+        .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
     let rendered = interrupted
         .world
         .resource::<AudioState>()
@@ -133,7 +136,7 @@ fn session_queries_and_ordered_notices_cross_the_c_abi() {
         assert_eq!(acacia_audio_get_session_state(), 0);
         assert_eq!(acacia_audio_resume_session(), StatusCode::Ok);
         acacia_audio_device::session::Session::for_clock(&clock)
-            .interrupted(crate::AudioSessionReason::Interruption);
+            .interrupted(acacia_audio_device::AudioSessionReason::Interruption);
         assert_eq!(acacia_audio_get_session_state(), 1);
         assert_ne!(acacia_audio_resume_session(), StatusCode::Ok);
         scope.with_mut(|world| assert!(!world.resource::<AudioState>().paused()));

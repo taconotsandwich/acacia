@@ -1,8 +1,8 @@
 //! The automation panel: curves from a parameter to what it drives, shaped on
 //! the curve control or typed as points.
 
-use acacia_audio::event::CurveShape;
 use acacia_audio::{AudioEventDefinition, Automation, AutomationTarget, ParameterKind};
+use acacia_audio_dsp::CurveShape;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurveEditKind, UiAction};
 

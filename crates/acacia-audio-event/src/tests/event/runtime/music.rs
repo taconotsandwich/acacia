@@ -1,5 +1,9 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_mixer::event::AudioEventId;
 
 #[path = "music/jump.rs"]
 mod jump;

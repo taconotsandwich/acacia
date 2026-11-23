@@ -1,9 +1,9 @@
 //! Concurrency settings, their conflicts, and their round trip.
 
-use acacia_audio::config::ConcurrencyGroupConfig;
 use acacia_audio::{
     AudioConfig, AudioEventDefinition, ConcurrencySettings, EventCommand, Instrument, StealingMode,
 };
+use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
 use super::concurrency::{ConcurrencyForm, concurrency_problems, known_groups};
 use super::tests::{EVENT, event, merged};

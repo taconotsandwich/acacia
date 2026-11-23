@@ -21,7 +21,20 @@ use crate::ffi::event::acacia_audio_event_set_effect_param_bool;
 use crate::ffi::event::acacia_audio_event_set_effect_param_data;
 #[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_effect_param_int;
-use crate::processor::AudioProcessorId;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::Instrument;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_mixer::clock::Quantization;
+#[cfg(feature = "ffi")]
+use acacia_audio_mixer::config::AudioConfig;
+use acacia_audio_mixer::processor::registry::AudioProcessorId;
+use acacia_audio_mixer::voice::modulation::ModulationTarget;
+use acacia_audio_mixer::voice::modulation::Modulator;
+use acacia_audio_mixer::voice::modulation::ModulatorSource;
+use acacia_audio_mixer::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::{borrow::Cow, sync::atomic::Ordering};

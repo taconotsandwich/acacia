@@ -1,11 +1,11 @@
 //! The sync panels' rules that hold without an editor. The editor test
 //! `audio_sync` drives them through the real window and routes.
 
-use acacia_audio::event::CurveShape;
 use acacia_audio::{
     AudioEventDefinition, Automation, AutomationTarget, BuiltinParameter, EventCommand, Instrument,
     ParameterDefinition, ParameterFlags, ParameterKind,
 };
+use acacia_audio_dsp::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor};
 
 use super::automation::{

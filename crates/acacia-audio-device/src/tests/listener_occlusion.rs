@@ -1,5 +1,22 @@
 use crate::*;
+use acacia_audio_core::{
+    AudioError, channels::AmbisonicFormat, channels::SpeakerLayout, clip::AudioClip,
+    clip::AudioClipData,
+};
+
+use acacia_audio_dsp::{
+    spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
+    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+};
+
 use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::{
+    channels::soundfield::AmbisonicOptions, command::AudioCommand, config::AudioConfig,
+    state::options::PlayOptions, voice::fade::Fade, voice::stream::streaming_voice_with_latency,
+    voice::time_stretch::TimeStretchOptions,
+};
 use crossbeam_channel::Receiver;
 use glam::Vec3;
 

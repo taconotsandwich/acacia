@@ -2,13 +2,11 @@
 //! config already holds its windows, so only a changed file sends anything.
 //! Concurrency groups, bus bindings and output rows live outside the graph, so a
 //! game that starts sets them up here too.
-pub(crate) use acacia_audio_device::plugin::mixer_settings::{
-    install_concurrency, install_output_rows, release_output_rows,
-};
 
 use acacia_ecs::World;
 
-use crate::{AudioBusBindings, AudioConfig, AudioEvents};
+use crate::AudioEvents;
+use acacia_audio_mixer::{config::AudioConfig, event::bus_bindings::AudioBusBindings};
 
 /// Install the table a mixer declares. A mixer that declares none leaves the
 /// table a game installed itself.

@@ -5,11 +5,12 @@
 //! and stays as written. Bypass has no key in the file: it acts on the game.
 
 use acacia_audio::{DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspValue};
+use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use crate::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
 use super::bus_bindings::refuse_bound_slots;
-use super::plans::{MASTER_BUS, bus_index, checked, load_mixer};
+use super::{plans::bus_index, plans::checked, plans::load_mixer};
 
 /// Every effect a rack can add. `Custom` names a processor, which has no key.
 pub fn effect_kinds() -> impl Iterator<Item = DspEffectKind> {

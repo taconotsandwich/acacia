@@ -1,6 +1,7 @@
 use super::EventTick;
-use crate::event::{AudioEventId, AudioEvents, EventInstance};
+use crate::{event::AudioEvents, event::EventInstance};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::event::AudioEventId;
 
 impl AudioEvents {
     pub(super) fn update_single(

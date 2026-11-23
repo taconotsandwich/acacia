@@ -1,15 +1,17 @@
 //! The sampler document's panel: its routing, its sampler options, and one
 //! instrument and one of its regions at a time.
 
+use acacia_audio_device::schema::midi_sampler::MidiSamplerDocument;
 use std::str::FromStr;
 
 use acacia_audio::{MidiInstrument, MidiRegion};
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
-use super::document::{
-    MIDI_SAMPLER_DATA_TYPE, MidiSamplerDocument, channels_text, loop_text, new_instrument,
-    new_region, parse_channels, parse_loop, parse_range, parse_samples, range_text,
+use super::{
+    document::MIDI_SAMPLER_DATA_TYPE, document::channels_text, document::loop_text,
+    document::new_instrument, document::new_region, document::parse_channels, document::parse_loop,
+    document::parse_range, document::parse_samples, document::range_text,
 };
 use crate::document::{AudioPanel, Diagnostic, PanelHost, action_text, audio_panel};
 use crate::media::controls::not_a_number;

@@ -1,4 +1,5 @@
 use super::concurrency::{Concurrency, ConcurrencyPlayback};
+use acacia_audio_mixer::event::ducking::DuckGains;
 
 pub(crate) struct DuckCandidate {
     id: ConcurrencyPlayback,
@@ -7,8 +8,6 @@ pub(crate) struct DuckCandidate {
     distance: f32,
     priority: u8,
 }
-
-pub use acacia_audio_mixer::event::ducking::{ConcurrencyDucking, DuckingMode};
 
 impl Concurrency {
     pub fn ducking_gains(&mut self) -> impl Iterator<Item = (ConcurrencyPlayback, DuckGains)> + '_ {
@@ -35,9 +34,15 @@ impl Concurrency {
             }
             self.ducking_scratch.sort_unstable_by(|a, b| {
                 let rank = match settings.ducking.mode {
-                    DuckingMode::Age => std::cmp::Ordering::Equal,
-                    DuckingMode::Distance => a.distance.total_cmp(&b.distance),
-                    DuckingMode::Priority => b.priority.cmp(&a.priority),
+                    acacia_audio_mixer::event::ducking::DuckingMode::Age => {
+                        std::cmp::Ordering::Equal
+                    }
+                    acacia_audio_mixer::event::ducking::DuckingMode::Distance => {
+                        a.distance.total_cmp(&b.distance)
+                    }
+                    acacia_audio_mixer::event::ducking::DuckingMode::Priority => {
+                        b.priority.cmp(&a.priority)
+                    }
                 };
                 a.owner
                     .cmp(&b.owner)
@@ -70,5 +75,3 @@ impl Concurrency {
             .map(|(id, member)| (*id, member.ducking))
     }
 }
-
-pub(crate) use acacia_audio_mixer::event::ducking::{DuckGains, DuckingState};

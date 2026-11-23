@@ -12,15 +12,20 @@ use acacia_graph::{
     NodeKindDescriptor, PortCapacity, PortDirection, PortId, descriptor,
 };
 
-use super::{AudioGraphCompiler, AudioGraphSchema};
-use crate::source_graph::{
-    GraphMath, GraphPin, GraphSignal, GraphValue, SourceGraphDefinition,
-    SourceGraphNodeKind as Kind,
+use acacia_audio_device::{
+    source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind as Kind,
 };
 use acacia_audio_mixer::source_graph::authoring::keys::{
     AudioGraphDescriptorKeys as Keys, audio_graph_domain,
 };
 use acacia_audio_mixer::source_graph::authoring::lower::edge_kind_for;
+use acacia_audio_mixer::{
+    source_graph::GraphMath, source_graph::GraphPin, source_graph::GraphSignal,
+    source_graph::GraphValue,
+};
+use acacia_audio_mixer::{
+    source_graph::authoring::AudioGraphCompiler, source_graph::authoring::AudioGraphSchema,
+};
 
 mod playback;
 mod rejected;
@@ -401,7 +406,7 @@ fn programmatic_tour(clip: &str) -> SourceGraphDefinition {
         .node(
             6,
             Kind::Oscillator {
-                options: crate::OscillatorOptions {
+                options: acacia_audio_mixer::voice::oscillator::OscillatorOptions {
                     waveform: acacia_audio_core::Waveform::Square,
                     ..Default::default()
                 },
@@ -469,7 +474,7 @@ fn programmatic_tour(clip: &str) -> SourceGraphDefinition {
         .node(
             19,
             Kind::Effect {
-                effect: crate::DspEffectConfig::Gain { gain_db: -6.0 }.into(),
+                effect: acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: -6.0 }.into(),
                 channels: 1,
             },
         )

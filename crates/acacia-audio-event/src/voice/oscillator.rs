@@ -1,6 +1,3 @@
-pub use acacia_audio_mixer::voice::oscillator::Oscillator;
-pub use acacia_audio_mixer::voice::oscillator::OscillatorOptions;
-
 #[cfg(test)]
 #[path = "../tests/voice/oscillator.rs"]
 pub(crate) mod tests;

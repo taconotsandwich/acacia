@@ -1,4 +1,15 @@
 use super::*;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioBankAsset;
+use acacia_audio_device::AudioBankId;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::EventCommand;
+use acacia_audio_device::EventLayer;
+use acacia_audio_device::Instrument;
+use acacia_audio_device::SelectionMode;
+use acacia_audio_device::StealingMode;
+use acacia_audio_device::TimelineAction;
+use acacia_audio_mixer::clock::Quantization;
 
 #[test]
 fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() {
@@ -111,7 +122,7 @@ fn bank_clip_references_play_through_the_event_resolver_and_unload_keeps_running
         .insert(
             bank,
             "tone",
-            crate::AudioBankAsset::Clip(
+            acacia_audio_device::AudioBankAsset::Clip(
                 acacia_core::AssetId::new(),
                 std::sync::Arc::new(source.clone()),
             ),
@@ -150,7 +161,7 @@ fn bank_clip(h: &Harness, name: &str, frames: usize) -> (AudioBankId, String) {
         .insert(
             bank,
             "tone",
-            crate::AudioBankAsset::Clip(
+            acacia_audio_device::AudioBankAsset::Clip(
                 acacia_core::AssetId::new(),
                 std::sync::Arc::new(clip.clone()),
             ),

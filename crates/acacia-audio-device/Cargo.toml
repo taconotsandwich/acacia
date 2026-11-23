@@ -15,7 +15,7 @@ ignored = ["acacia-audio-plugin-api"]
 default = []
 benchmarks = []
 # Internal renderer access for cross-crate integration tests only.
-test-support = ["acacia-audio-mixer/test-support", "acacia-audio-dsp/test-support", "acacia-audio-core/test-support"]
+test-support = ["acacia-audio-mixer/test-support", "acacia-audio-dsp/test-support"]
 # The sample decoders, each opt-in. On, the matching `stream` module
 # exists, the plugin registers their `AssetLoader`s, and the FFI streaming path
 # decodes that codec. Off, the module is gone, nothing registers, and the FFI
@@ -213,7 +213,7 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 libc.workspace = true
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 acacia-audio-dsp = { path = "../acacia-audio-dsp", features = ["test-support"] }
-acacia-audio-core = { path = "../acacia-audio-core", features = ["test-support"] }
+acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-browser-test-support = { path = "../acacia-browser-test-support" }

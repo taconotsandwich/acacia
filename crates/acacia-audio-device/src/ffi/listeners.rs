@@ -3,9 +3,14 @@ use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{FfiAudioListener, StatusCode};
 
-use super::{status_from_audio_error, value::invalid, voice::with_audio_state_mut};
-use crate::{AudioListener, AudioState, ListenerBlend, ListenerSelection};
+use super::{status_from_audio_error, voice::with_audio_state_mut};
+use crate::AudioState;
+use acacia_audio_core::ffi::value::invalid;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_dsp::{
+    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
+    spatial::listeners::ListenerSelection,
+};
 
 const EMPTY: FfiAudioListener = FfiAudioListener {
     position_x: 0.0,
@@ -98,7 +103,7 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
     if present.is_null() {
         return report("present", ArgError::Null { len: None });
     }
-    if slots.len() != crate::MAX_LISTENERS {
+    if slots.len() != acacia_audio_dsp::spatial::listeners::MAX_LISTENERS {
         return invalid("listener snapshot requires eight values");
     }
     match read_resource::<AudioState, _>(AudioState::listeners) {

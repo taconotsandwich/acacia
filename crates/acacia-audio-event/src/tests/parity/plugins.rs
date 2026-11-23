@@ -2,15 +2,21 @@
 //! and a Harmonizer inserted on the bus a sound plays through, wind whose speed
 //! the game drives, and an impact the game strikes on a collision.
 
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::Instrument;
+use acacia_audio_mixer::config::AudioConfig;
 use std::f64::consts::TAU;
 
 use super::*;
-use crate::dsp::{DspEffectConfig, DynamicsBandConfig};
-use crate::{
-    DspEffectKind, GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, PlayOptions,
-    SourceGraph, SourceGraphDefinition, SourceGraphNodeKind, SourceGraphOptions, WindOptions,
-};
 use acacia_audio_core::AudioMemory;
+use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
+use acacia_audio_mixer::{
+    source_graph::GraphPin, source_graph::GraphSignal, source_graph::GraphValue,
+    source_graph::ModalMode, source_graph::ModalOptions, source_graph::SourceGraph,
+    source_graph::SourceGraphOptions, source_graph::WindOptions, state::options::PlayOptions,
+};
 
 const RATE: f64 = 48_000.0;
 /// Past the Harmonizer's latency and its analysis windows.

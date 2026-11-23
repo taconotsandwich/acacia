@@ -1,6 +1,7 @@
 use crate::state::output::soundfield::AudioStateInternal as _;
-use crate::{AudioConfig, AudioMixer, AudioState, HdrConfig};
+use crate::{AudioMixer, AudioState};
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
+use acacia_audio_mixer::{config::AudioConfig, schema::hdr::HdrConfig};
 use acacia_ecs::World;
 
 /// Set up the groups a mixer declares, beside any a game set up itself.

@@ -1,7 +1,9 @@
+use super::status_from_audio_error;
 use super::voice::with_audio_state_mut;
-use super::{status_from_audio_error, value};
-use crate::{AudioState, DirectionalCone, OcclusionParams};
+use crate::AudioState;
 use acacia_audio_core::VoiceId;
+use acacia_audio_core::ffi::value;
+use acacia_audio_dsp::{spatial::cone::DirectionalCone, spatial::occlusion::OcclusionParams};
 use acacia_scripting_core::abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;

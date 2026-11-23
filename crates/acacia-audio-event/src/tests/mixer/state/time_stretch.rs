@@ -1,12 +1,17 @@
 use super::*;
-use crate::voice::time_stretch::PreparedTimeStretch;
-use crate::{TimeStretchOptions, TimeStretchQuality, VoiceMonitor};
+#[cfg(test)]
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::stream::StreamingVoiceProducerInternal;
+use acacia_audio_mixer::voice::time_stretch::PreparedTimeStretch;
 use acacia_audio_mixer::voice::time_stretch::processor::PreparedTimeStretchInternal;
+use acacia_audio_mixer::{
+    voice::monitor::VoiceMonitor, voice::time_stretch::TimeStretchOptions,
+    voice::time_stretch::TimeStretchQuality,
+};
 
 #[path = "time_stretch_cost.rs"]
 mod cost;
@@ -70,7 +75,10 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
             });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
-        assert_eq!(monitor.read().state, crate::PlaybackState::Finished);
+        assert_eq!(
+            monitor.read().state,
+            acacia_audio_mixer::voice::monitor::PlaybackState::Finished
+        );
         assert!((monitor.position_seconds() - 0.25).abs() < 1e-8);
         assert!(output[expected + 1..].iter().all(|value| *value == 0.0));
         assert_eq!(monitor.poll_marker().unwrap().dsp_sample, 0);
@@ -148,7 +156,7 @@ fn seek_discards_processed_lookahead_and_rearms_source_markers() {
     assert_eq!(output[95], 0.0);
     assert_eq!(
         monitor.poll_marker(),
-        Some(crate::VoiceMarker {
+        Some(acacia_audio_mixer::voice::monitor::VoiceMarker {
             index: 1,
             dsp_sample: 352
         })
@@ -273,8 +281,8 @@ fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
 
 #[test]
 fn device_delivery_publishes_only_consumed_processed_audio() {
-    use crate::voice::monitor::delivery::PlaybackBatch;
     use acacia_audio_mixer::voice::monitor::delivery::DeliveryQueue;
+    use acacia_audio_mixer::voice::monitor::delivery::batch::PlaybackBatch;
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     let delivery = DeliveryQueue::default();
     engine.defer_publications(delivery.clone());
@@ -391,7 +399,10 @@ fn key_off_drains_processed_loop_audio_before_its_stream_release() {
         })
         .unwrap();
     render_mono(&mut engine, 10_000);
-    assert_eq!(monitor.read().state, crate::PlaybackState::Finished);
+    assert_eq!(
+        monitor.read().state,
+        acacia_audio_mixer::voice::monitor::PlaybackState::Finished
+    );
     assert!((monitor.position_seconds() * 48_000.0 - 3000.0).abs() < 1e-6);
     assert_eq!(public_tail.cursor().unwrap().consumed_frames, 1000);
     assert!(monitor.poll_marker().unwrap().dsp_sample >= 2000);
@@ -416,7 +427,10 @@ fn enabling_a_buffered_loop_after_prefetch_reached_eof_keeps_the_voice_alive() {
     render_mono(&mut engine, 64);
     set_loop(&mut engine, true, Some(0..500));
     render_mono(&mut engine, 2000);
-    assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
+    assert_eq!(
+        monitor.read().state,
+        acacia_audio_mixer::voice::monitor::PlaybackState::Playing
+    );
     assert!((monitor.position_seconds() * 48_000.0 - 32.0).abs() < 1e-6);
     let markers: Vec<_> = std::iter::from_fn(|| monitor.poll_marker())
         .map(|marker| (marker.index, marker.dsp_sample))

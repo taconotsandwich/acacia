@@ -1,4 +1,5 @@
-use super::*;
+use acacia_audio_device::{AudioEventDefinition, Instrument, StealingMode, Timeline};
+use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 use acacia_app::App;
 use acacia_binary::{binary_value, to_value};
@@ -28,8 +29,8 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
         parameters: Vec::new(),
         automation: Vec::new(),
         timeline: Timeline::default(),
-        fade_in: crate::Fade::default(),
-        fade_out: crate::Fade::default(),
+        fade_in: acacia_audio_mixer::voice::fade::Fade::default(),
+        fade_out: acacia_audio_mixer::voice::fade::Fade::default(),
     };
     let snapshot = SnapshotData {
         name: "Pause".to_string(),

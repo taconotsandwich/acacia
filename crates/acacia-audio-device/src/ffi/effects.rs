@@ -1,6 +1,7 @@
-use super::{mixer, value};
-use crate::{DspEffectConfig, DspEffectKind};
+use super::mixer;
+use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
+use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::ffi::effects::missing_effect;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::{FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode};
@@ -14,8 +15,8 @@ pub use voice::{
 macro_rules! with_effect {
     ($effect:expr, $mode:ident, |$owner:ident| $operation:expr) => {
         match $effect.target_kind {
-            1 => voice::$mode(|$owner| $operation),
-            _ => mixer::$mode(|$owner| $operation),
+            1 => $crate::ffi::effects::voice::$mode(|$owner| $operation),
+            _ => $crate::ffi::mixer::$mode(|$owner| $operation),
         }
     };
 }

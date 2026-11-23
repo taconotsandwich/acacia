@@ -1,6 +1,15 @@
 use super::*;
+use acacia_audio_core::AudioError;
+#[cfg(feature = "ffi")]
+use acacia_audio_device::AudioInputSession;
+use acacia_audio_device::{AudioClock, AudioInput};
 use acacia_audio_mixer::input::AudioInputProcessingOptionsInternal as _;
 use acacia_audio_mixer::input::AudioInputProcessingVerificationInternal;
+use acacia_audio_mixer::{
+    input::processing::AudioInputProcessingCapabilities,
+    input::processing::AudioInputProcessingMode, input::processing::AudioInputProcessingOptions,
+    input::processing::AudioInputProcessingStatus, input::types::AudioInputOptions,
+};
 
 #[test]
 fn shared_echo_processing_preserves_hard_requirements_across_captures() {
@@ -22,7 +31,9 @@ fn shared_echo_processing_preserves_hard_requirements_across_captures() {
 #[test]
 fn required_processing_needs_both_a_control_and_confirmation() {
     use AudioInputProcessingMode::{Disabled, Preferred, RequireDisabled, Required};
-    use AudioInputProcessingState::{Disabled as Off, Enabled, Unknown};
+    use acacia_audio_mixer::input::processing::AudioInputProcessingState::{
+        Disabled as Off, Enabled, Unknown,
+    };
     let available = AudioInputProcessingCapabilities {
         echo_cancellation: true,
         noise_suppression: true,
@@ -180,5 +191,3 @@ fn ffi_reports_unknown_native_processing_and_preserves_error_outputs() {
     })
     .expect("no world is bound");
 }
-
-use crate::*;

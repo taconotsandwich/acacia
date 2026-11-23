@@ -1,9 +1,9 @@
 use acacia_audio_device::bank::dependencies::AudioBanksInternal as _;
 use std::sync::Arc;
 
-use super::AudioEventDefinition;
-use crate::{AudioBankLease, AudioBanks};
 use acacia_audio_core::AudioError;
+use acacia_audio_device::AudioEventDefinition;
+use acacia_audio_device::{AudioBankLease, AudioBanks};
 
 /// Acquire the complete bank dependency closure before concurrency admission.
 pub(super) fn retain(

@@ -4,8 +4,10 @@ use acacia_core::AssetId;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
-use crate::{AudioBankAsset, AudioLanguageVariant, AudioLanguageVariants, AudioState};
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::{
+    AudioBankAsset, AudioState, schema::AudioLanguageVariant, schema::AudioLanguageVariants,
+};
 
 fn set(language: &[u8]) -> StatusCode {
     // SAFETY: `language` is a live slice of `len` readable bytes.
@@ -16,7 +18,10 @@ fn set(language: &[u8]) -> StatusCode {
 fn set_language_selects_a_language_and_reports_each_refusal() {
     let (sender, _receiver) = crossbeam_channel::bounded(4);
     let mut world = acacia_ecs::World::new();
-    world.insert_resource(AudioState::new(sender, &crate::AudioConfig::default()));
+    world.insert_resource(AudioState::new(
+        sender,
+        &acacia_audio_mixer::config::AudioConfig::default(),
+    ));
 
     enter_world(&mut world, |scope| {
         assert_eq!(set(b"de"), StatusCode::Ok);

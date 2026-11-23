@@ -1,12 +1,20 @@
-use super::*;
+use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
+use acacia_audio_device::{
+    AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
+};
+use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 use acacia_audio_mixer::stream::restart::GraphStream;
 use acacia_audio_mixer::stream::restart::GraphStreamContext;
 use acacia_audio_mixer::stream::restart::RestartSignal;
+use acacia_audio_mixer::{
+    config::AudioConfig, source_graph::GraphPin, source_graph::GraphReplacementState,
+    source_graph::SourceGraphOptions, state::options::PlayOptions, voice::fade::Fade,
+};
 
 #[path = "manual.rs"]
 mod manual;
-use crate::mixer::state::GraphClip;
 use acacia_audio_core::AudioCodec;
+use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
 use acacia_audio_mixer::mixer::{diagnostics::AudioDiagnostics, reclaim::reclaim_channel};
 
 #[test]
@@ -16,8 +24,8 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         1,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(crate::DspClock::new(1000)),
-        crate::RenderLimits::new(128, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(1000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(128, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -126,8 +134,8 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         4,
         diagnostics.clone(),
         reclaims,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -192,8 +200,8 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
         4,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -235,7 +243,6 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
 
 #[test]
 fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_destruction() {
-    use crate::*;
     let (clip, expected) = clip(20_000, 48_000);
     let mut definition = SourceGraphDefinition::default();
     definition
@@ -266,7 +273,7 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
     };
     let (tx, rx) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = crate::mixer::MixerEngine::new_from_config(&config);
+    let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
     assert!(matches!(
         audio.play(&graph, &PlayOptions::default()),
@@ -331,8 +338,8 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
         4,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -395,7 +402,6 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
 
 #[test]
 fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
-    use crate::*;
     let (clip, expected) = clip(20_000, 48_000);
     let mut definition = SourceGraphDefinition::default();
     definition
@@ -426,7 +432,7 @@ fn full_stream_pool_rejects_graph_replacement_without_stopping_the_original() {
     };
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
-    let mut mixer = crate::mixer::MixerEngine::new_from_config(&config);
+    let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let voice = audio.play(&graph, &PlayOptions::default()).unwrap();
     assert!(matches!(
         audio.replace_graph(voice, &graph, 0, Fade::NONE),
@@ -449,8 +455,8 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
         4,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(crate::DspClock::new(48_000)),
-        crate::RenderLimits::new(512, 2),
+        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

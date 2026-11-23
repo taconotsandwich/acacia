@@ -7,7 +7,7 @@ use acacia_scripting_core::FfiAudioFileRecordingStatus;
 #[test]
 fn input_file_recording_is_independent_and_invalid_starts_leave_no_files() {
     let (mut world, mut writer, session) = capturing_world(1);
-    world.insert_resource(crate::pcm::ManagedSubscriptions::default());
+    world.insert_resource(acacia_audio_device::pcm::ManagedSubscriptions::default());
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("input.wav");
     let text = path.to_str().unwrap();

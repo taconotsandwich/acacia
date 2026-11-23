@@ -1,11 +1,11 @@
 //! The concurrency groups a mixer declares: how many may play, who yields at the
 //! limit, and how the rest duck. Which groups an event joins is the event's own.
 
-use acacia_audio::config::ConcurrencyGroupConfig;
 use acacia_audio::{
     AudioConfig, AudioEventDefinition, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings,
     DuckingMode, FadeShape,
 };
+use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

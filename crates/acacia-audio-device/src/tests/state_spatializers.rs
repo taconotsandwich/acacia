@@ -1,4 +1,11 @@
 use crate::*;
+
+use acacia_audio_core::{AudioError, clip::AudioClip};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_dsp::{spatial::hrtf::HrtfSpatializer, spatial::listeners::MAX_LISTENERS};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_mixer::state::options::Placement;
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 use std::sync::Arc;
 #[cfg(feature = "dimension-3d")]
 use std::sync::atomic::{AtomicUsize, Ordering};

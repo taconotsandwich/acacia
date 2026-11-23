@@ -1,6 +1,9 @@
-use acacia_audio::event::{DIALOGUE_WILDCARD as WILD, DialogueEntry, DialogueEvent};
 use acacia_audio::{
     AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
+};
+use acacia_audio_device::{
+    event::dialogue::DIALOGUE_WILDCARD as WILD, event::dialogue::DialogueEntry,
+    event::dialogue::DialogueEvent,
 };
 
 use super::resolver::{Pick, rehearse};

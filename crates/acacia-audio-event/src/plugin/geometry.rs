@@ -2,10 +2,13 @@ use acacia_audio_device::state::geometry::AudioStateInternal as _;
 use std::collections::HashMap;
 
 use super::spatial::SurfaceMaterials;
-use crate::{AudioState, AudioSurface, GeometryDimension, OcclusionParams};
 use acacia_app::Time;
+use acacia_audio_device::AudioState;
 use acacia_audio_device::state::geometry::GeometryRay;
 use acacia_audio_dsp::spatial::paths::accumulate;
+use acacia_audio_dsp::{
+    geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::OcclusionParams,
+};
 use acacia_core::Entity;
 use acacia_ecs::{Active, Query, Res, ResMut};
 use acacia_loader::AssetServer;

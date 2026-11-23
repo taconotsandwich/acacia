@@ -1,13 +1,9 @@
-pub use acacia_audio_dsp::processor::{NativeDspFactory, NativeSpatializerFactory, sdk};
-
-pub use acacia_audio_mixer::processor::plugin::{AudioPlugin, AudioPluginId};
-
 #[cfg(feature = "test-support")]
 pub mod registry;
 
 #[cfg(not(feature = "test-support"))]
 mod registry;
-pub use registry::{AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessorRegistry};
+pub use registry::AudioProcessorRegistry;
 
 #[cfg(feature = "test-support")]
 pub mod shared;

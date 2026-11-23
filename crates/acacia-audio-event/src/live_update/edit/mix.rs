@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult, unavailable};
-use crate::{AudioState, HdrConfig};
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_device::AudioState;
+use acacia_audio_mixer::schema::hdr::HdrConfig;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
@@ -16,7 +17,7 @@ pub enum MixLiveEdit {
     #[cfg(feature = "analysis")]
     StartSpectrum {
         bus: BusId,
-        options: crate::SpectrumOptions,
+        options: acacia_audio_mixer::analysis::SpectrumOptions,
     },
     #[cfg(feature = "analysis")]
     StopSpectrum {

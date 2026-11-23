@@ -1,9 +1,12 @@
 use super::*;
-use crate::{AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::BusId;
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::clock::automation::AutomationCurve;
 use acacia_audio_mixer::clock::automation::AutomationPoint;
 use acacia_audio_mixer::clock::automation::ClockAutomationTarget;
+use acacia_audio_mixer::config::AudioConfig;
+#[cfg(test)]
+use acacia_audio_mixer::voice::fade::FadeShape;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn point(sample: u64, value: f32) -> AutomationPoint {
@@ -97,7 +100,7 @@ fn refused_automation_edits_keep_the_live_handle_and_cancel_reclaims_off_thread(
     let (sender, receiver) = crossbeam_channel::bounded(16);
     let audio = AudioState::new(sender, &config);
     let mut mixer = AudioMixer::new(&audio, &config).unwrap();
-    let mut engine = crate::mixer::MixerEngine::new_from_config(&config);
+    let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     let points = [point(0, 0.0), point(10, 1.0)];

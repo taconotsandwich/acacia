@@ -182,6 +182,8 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-audio",
+ "acacia-audio-dsp",
+ "acacia-audio-mixer",
  "acacia-loader",
  "wasm-bindgen",
  "web-sys",

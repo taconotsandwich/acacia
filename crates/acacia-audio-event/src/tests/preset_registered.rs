@@ -1,19 +1,31 @@
-use super::*;
-use crate::processor::AudioProcessorId;
+#[cfg(test)]
+use acacia_audio_device::processor::AudioProcessors;
+#[cfg(test)]
+use acacia_audio_dsp::dsp::DspValue;
+#[cfg(test)]
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
+use acacia_audio_mixer::processor::registry::AudioProcessorId;
+#[cfg(test)]
+use acacia_audio_mixer::voice::preset::EffectDefinition;
+#[cfg(test)]
+use acacia_audio_mixer::voice::preset::EffectPreset;
 use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::borrow::Cow;
 use std::sync::{Arc, atomic::Ordering};
 
 fn registered() -> (
-    crate::AudioState,
+    acacia_audio_device::AudioState,
     AudioProcessors,
     AudioProcessorId,
     Arc<test_fixture::Counters>,
 ) {
     let (sender, _receiver) = crossbeam_channel::bounded(8);
-    let audio = crate::AudioState::new(sender, &crate::AudioConfig::default());
+    let audio = acacia_audio_device::AudioState::new(
+        sender,
+        &acacia_audio_mixer::config::AudioConfig::default(),
+    );
     let processors = audio.processors().unwrap().clone();
     let counts = Arc::new(test_fixture::Counters::default());
     let parameters = test_fixture::parameters();
@@ -124,9 +136,9 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
 
 #[test]
 fn named_and_builtin_presets_round_trip_all_parameter_types() {
-    let authored = crate::AudioPreset {
+    let authored = acacia_audio_mixer::voice::preset::AudioPreset {
         effects: vec![
-            crate::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
+            acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
             preset(vec![
                 (0, DspValue::Float(2.0)),
                 (1, DspValue::Integer(3)),
@@ -137,7 +149,8 @@ fn named_and_builtin_presets_round_trip_all_parameter_types() {
         ..Default::default()
     };
     let encoded = serde_json::to_vec(&authored).unwrap();
-    let decoded: crate::AudioPreset = serde_json::from_slice(&encoded).unwrap();
+    let decoded: acacia_audio_mixer::voice::preset::AudioPreset =
+        serde_json::from_slice(&encoded).unwrap();
     assert_eq!(decoded, authored);
     for effect in decoded.effects {
         effect.validate().unwrap();

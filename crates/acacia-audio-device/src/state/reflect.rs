@@ -7,13 +7,13 @@ use acacia_audio_mixer::mixer::state::{ReflectionLimits, ReflectionStorage};
 use std::collections::HashMap;
 
 use super::AudioState;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::AudioCommand;
-use crate::AudioReflectSettings;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_dsp::schema::AudioReflectSettings;
 use acacia_audio_dsp::spatial::paths::VoiceTap;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_dsp::spatial::rooms::emitters::VoiceEmitter;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio_mixer::command::AudioCommand;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::command::ReflectCommand;
 

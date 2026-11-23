@@ -1,8 +1,9 @@
-use super::{AudioEventId, AudioEvents, EventInstance, EventState};
-use crate::TimeStretchOptions;
+use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_device::event::parameter_value::invalid;
 use acacia_audio_device::event::time_stretch::validate;
+use acacia_audio_mixer::event::AudioEventId;
+use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
 
 impl EventInstance {
     /// Desired local controls. Nested parent tempo multiplies this tempo and
@@ -23,7 +24,10 @@ impl AudioEvents {
                 .definition
                 .automation
                 .iter()
-                .filter(|curve| curve.target == super::AutomationTarget::Transposition)
+                .filter(|curve| {
+                    curve.target
+                        == acacia_audio_mixer::event::automation::AutomationTarget::Transposition
+                })
                 .map(|curve| f64::from(self.evaluate_automation(instance, curve)))
                 .sum::<f64>();
         TimeStretchOptions {

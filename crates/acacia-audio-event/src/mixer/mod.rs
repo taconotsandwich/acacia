@@ -2,12 +2,6 @@
 pub mod capture;
 pub mod compensation;
 pub mod control;
-pub use acacia_audio_dsp::cost::CpuCost;
-pub use acacia_audio_mixer::mixer::AudioDiagnosticsSnapshot;
-pub use acacia_audio_mixer::mixer::BusCpuCost;
-pub use acacia_audio_mixer::mixer::RenderLimits;
-
-pub use control::AudioMixer;
 
 #[cfg(test)]
 #[path = "../tests/seams/mixer/topology.rs"]
@@ -28,6 +22,3 @@ pub(crate) mod snapshot_ramp;
 #[cfg(test)]
 #[path = "../tests/seams/mixer/graph.rs"]
 pub(crate) mod graph;
-
-#[cfg(test)]
-pub(crate) use acacia_audio_mixer::mixer::state::MixerEngine;

@@ -3,9 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::event::{DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent};
 use acacia_audio::{
     AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind,
+};
+use acacia_audio_device::{
+    event::dialogue::DIALOGUE_WILDCARD, event::dialogue::DialogueEntry,
+    event::dialogue::DialogueEvent,
 };
 use acacia_editor_rs::UiAction;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};

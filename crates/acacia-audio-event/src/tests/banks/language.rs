@@ -1,12 +1,17 @@
 use acacia_app::App;
+
+use acacia_audio_device::{AudioBankAsset, AudioBanks, schema::AudioLanguageVariants};
 use acacia_binary::{binary_value, to_value};
 use acacia_core::Asset;
 use acacia_loader::{
     AssetLoader, AssetLoaderPlugin, AssetServer, Handle, HandleState, LoadContext,
 };
 
-use crate::{AudioBankAssetKind, AudioLanguageVariant, AudioLanguageVariantsLoader, AudioPlugin};
+use crate::AudioPlugin;
 use acacia_audio_core::AudioClip;
+use acacia_audio_device::{
+    AudioBankAssetKind, schema::AudioLanguageVariant, schema::AudioLanguageVariantsLoader,
+};
 
 fn variants() -> AudioLanguageVariants {
     AudioLanguageVariants {
@@ -131,7 +136,7 @@ fn a_document_resolves_as_itself_only_when_asked_for_as_a_document() {
     assert!(banks.resolve::<AudioClip>(&id.to_string()).unwrap().is_ok());
     assert!(
         banks
-            .resolve::<crate::AudioEventDefinition>(&id.to_string())
+            .resolve::<acacia_audio_device::AudioEventDefinition>(&id.to_string())
             .unwrap()
             .is_err()
     );
@@ -198,6 +203,5 @@ fn a_used_language_target_is_the_last_trimmed() {
     assert!(banks.info(documents).is_ok());
 }
 
-use crate::*;
 use acacia_core::AssetId;
 use std::sync::Arc;

@@ -107,7 +107,11 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
         + ResampleScratch::storage_bytes();
     assert_eq!(
         memory.usage(None).reserved_bytes,
-        owned_bytes as u64 + acacia_audio_core::testing::resample_bank_storage_bytes()
+        owned_bytes as u64 + {
+            let memory = acacia_audio_core::AudioMemory::default();
+            let _scratch = acacia_audio_core::resample::ResampleScratch::new(&memory).unwrap();
+            memory.usage(None).reserved_bytes
+        }
     );
     assert_eq!(
         bytes - owned_bytes as u64,
@@ -139,7 +143,11 @@ fn identity_output_conversion_releases_preparation_only_storage() {
         + ResampleScratch::storage_bytes();
     assert_eq!(
         memory.usage(None).reserved_bytes,
-        owned_bytes as u64 + acacia_audio_core::testing::resample_bank_storage_bytes()
+        owned_bytes as u64 + {
+            let memory = acacia_audio_core::AudioMemory::default();
+            let _scratch = acacia_audio_core::resample::ResampleScratch::new(&memory).unwrap();
+            memory.usage(None).reserved_bytes
+        }
     );
     drop(adapter);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

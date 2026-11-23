@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_audio::event::DialogueEvent;
 use acacia_audio::{
     AudioBankAsset, AudioClip, AudioConfig, AudioError, AudioEventDefinition, AudioEventId,
     AudioEvents, AudioPlugin, AudioState, EventInstance, EventState, Fade, Instrument,
     ParameterFlags, Quantization,
 };
+use acacia_audio_device::event::dialogue::DialogueEvent;
 use acacia_loader::AssetLoaderPlugin;
 use acacia_script_rs::editor::AssetId;
 

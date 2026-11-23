@@ -1,11 +1,12 @@
-#[cfg(feature = "dimension-2d")]
-use crate::AudioSource2D;
-#[cfg(feature = "dimension-3d")]
-use crate::AudioSource3D;
-use crate::{AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState, Fade, Placement};
 use acacia_audio_core::{AudioClip, VoiceId};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_device::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_device::AudioSource3D;
 use acacia_audio_device::state::source_pose::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingBoundary2Internal as _;
+use acacia_audio_device::{AudioSourceComponent, AudioSourceDomain, AudioSourceKey, AudioState};
+use acacia_audio_mixer::{state::options::Placement, voice::fade::Fade};
 use acacia_ecs::Active;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out};
@@ -16,9 +17,10 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiEntity};
 use glam::Vec3;
 
-use crate::ffi::{
-    FfiAudioPlayOptions, resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
-    status_from_audio_error,
+use crate::ffi::status_from_audio_error;
+use acacia_audio_device::{
+    ffi::clip::resolve_audio_clip_asset, ffi::clip::resolve_audio_clip_handle,
+    ffi::options::FfiAudioPlayOptions, ffi::options::resolve_play_options,
 };
 use acacia_scripting_core::assets::typed_asset_handle;
 
@@ -143,7 +145,7 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     spatializer: &[u8],
     preset: Option<acacia_audio_device::ffi::preset::PresetInput<'_>>,
     markers: &[f32],
-    concurrency: crate::ConcurrencyOptions,
+    concurrency: acacia_audio_mixer::event::concurrency::ConcurrencyOptions,
     mix_matrix: Option<acacia_audio_core::ChannelMixMatrix>,
     ambisonic: In<'_, FfiAudioAmbisonicOptions>,
     curve: &[FfiAudioAttenuationPoint],
@@ -343,7 +345,7 @@ pub(super) fn audio_source_has_sound<D: AudioSourceFfiDomain>(entity: FfiEntity)
 
 pub(super) fn update_all_source_voices<D: AudioSourceFfiDomain>(
     entity: FfiEntity,
-    should_update: impl Fn(crate::VoiceState) -> bool,
+    should_update: impl Fn(acacia_audio_mixer::voice::source::VoiceState) -> bool,
     update: impl Fn(&mut AudioState, VoiceId) -> Result<(), acacia_audio_core::AudioError>,
 ) -> StatusCode {
     match with_world_mut(|world| {

@@ -110,8 +110,8 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "ListenerBlend".into(),
             Value::String(
                 match value.listeners.blend {
-                    crate::ListenerBlend::Nearest => "Nearest",
-                    crate::ListenerBlend::Weighted => "Weighted",
+                    acacia_audio_dsp::spatial::listeners::ListenerBlend::Nearest => "Nearest",
+                    acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted => "Weighted",
                 }
                 .into(),
             ),
@@ -138,9 +138,15 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "TimeStretchQuality".into(),
             Value::String(
                 match value.time_stretch.quality {
-                    crate::TimeStretchQuality::LowLatency => "LowLatency",
-                    crate::TimeStretchQuality::Balanced => "Balanced",
-                    crate::TimeStretchQuality::HighQuality => "HighQuality",
+                    acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency => {
+                        "LowLatency"
+                    }
+                    acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::Balanced => {
+                        "Balanced"
+                    }
+                    acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::HighQuality => {
+                        "HighQuality"
+                    }
                 }
                 .into(),
             ),
@@ -199,7 +205,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
             attenuation_model: attenuation_model_field(component, table)?,
             cone: if bool_field(component, table, "ConeEnabled", false)? {
-                Some(crate::DirectionalCone {
+                Some(acacia_audio_dsp::spatial::cone::DirectionalCone {
                     inner_angle: f32_field(component, table, "ConeInnerAngle", 360.0)?,
                     outer_angle: f32_field(component, table, "ConeOuterAngle", 360.0)?,
                     outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
@@ -208,7 +214,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             } else {
                 None
             },
-            occlusion: crate::OcclusionParams {
+            occlusion: acacia_audio_dsp::spatial::occlusion::OcclusionParams {
                 occlusion: f32_field(component, table, "Occlusion", 0.0)?,
                 obstruction: f32_field(component, table, "Obstruction", 0.0)?,
             },
@@ -229,12 +235,12 @@ fn field(
 fn listener_selection(
     component: &str,
     table: &Table,
-) -> Result<crate::ListenerSelection, NodeError> {
+) -> Result<acacia_audio_dsp::spatial::listeners::ListenerSelection, NodeError> {
     let mask = u8::try_from(u32_field(component, table, "ListenerMask", 255)?)
         .map_err(|_| component_error(component, "ListenerMask must be in 0..=255"))?;
     let blend = match string_field(component, table, "ListenerBlend", "Nearest")? {
-        "Nearest" => crate::ListenerBlend::Nearest,
-        "Weighted" => crate::ListenerBlend::Weighted,
+        "Nearest" => acacia_audio_dsp::spatial::listeners::ListenerBlend::Nearest,
+        "Weighted" => acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
         _ => {
             return Err(component_error(
                 component,
@@ -242,17 +248,17 @@ fn listener_selection(
             ));
         }
     };
-    Ok(crate::ListenerSelection { mask, blend })
+    Ok(acacia_audio_dsp::spatial::listeners::ListenerSelection { mask, blend })
 }
 
 fn time_stretch_field(
     component: &str,
     table: &Table,
-) -> Result<crate::TimeStretchOptions, NodeError> {
+) -> Result<acacia_audio_mixer::voice::time_stretch::TimeStretchOptions, NodeError> {
     let quality = match string_field(component, table, "TimeStretchQuality", "Balanced")? {
-        "LowLatency" => crate::TimeStretchQuality::LowLatency,
-        "Balanced" => crate::TimeStretchQuality::Balanced,
-        "HighQuality" => crate::TimeStretchQuality::HighQuality,
+        "LowLatency" => acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::LowLatency,
+        "Balanced" => acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::Balanced,
+        "HighQuality" => acacia_audio_mixer::voice::time_stretch::TimeStretchQuality::HighQuality,
         other => {
             return Err(component_error(
                 component,
@@ -260,7 +266,7 @@ fn time_stretch_field(
             ));
         }
     };
-    let options = crate::TimeStretchOptions {
+    let options = acacia_audio_mixer::voice::time_stretch::TimeStretchOptions {
         tempo: f32_field(component, table, "Tempo", 1.0)?,
         transpose_semitones: f32_field(component, table, "TransposeSemitones", 0.0)?,
         quality,

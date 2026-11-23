@@ -3,7 +3,7 @@
 //! a gesture may leave a tree that does not.
 
 use acacia_audio::SelectionMode;
-use acacia_audio::event::PlaylistItem;
+use acacia_audio_device::event::playlist::PlaylistItem;
 
 use crate::document::Diagnostic;
 

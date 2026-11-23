@@ -9,15 +9,14 @@ use acacia_core::Entity;
 use acacia_ecs::{Active, Added, Phase, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 
-#[cfg(feature = "dimension-2d")]
-use crate::AudioSource2D;
-#[cfg(feature = "dimension-3d")]
-use crate::AudioSource3D;
-use crate::{
-    Attenuation, AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState, Placement,
-    PlayOptions,
-};
 use acacia_audio_core::{AudioClip, AudioError};
+#[cfg(feature = "dimension-2d")]
+use acacia_audio_device::AudioSource2D;
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_device::AudioSource3D;
+use acacia_audio_device::{AudioSourceDomain, AudioSourceKey, AudioSourceSettings, AudioState};
+use acacia_audio_dsp::spatial::attenuation::Attenuation;
+use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
 
 #[derive(Default)]
 struct SourceStarts {

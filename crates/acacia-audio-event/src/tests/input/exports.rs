@@ -2,6 +2,9 @@
 //! test ring and the fake permission. No test here reaches the host
 //! microphone: every start is refused before the device would open.
 
+use super::*;
+use acacia_audio_core::{AudioError, AudioInputPermission};
+use acacia_audio_device::{AudioClock, AudioInput, AudioInputSession, AudioInputSessionId};
 use std::ptr::{null, null_mut};
 
 use acacia_ecs::world::World;
@@ -13,7 +16,6 @@ use acacia_scripting_core::{
     StatusCode,
 };
 
-use super::*;
 use crate::ffi::FFI_ERROR_BOOL;
 use acacia_audio_device::ffi::input::{
     acacia_audio_input_available_frames, acacia_audio_input_get_device_id,
@@ -180,7 +182,7 @@ pub(super) fn monitor_with(
 
 fn idle_format() -> FfiAudioInputFormat {
     FfiAudioInputFormat {
-        buffering: crate::AudioStreamBuffering::default().into(),
+        buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
         device_sample_rate: 7,
         device_channels: 7,
         capture_sample_rate: 7,
@@ -306,7 +308,7 @@ fn a_capture_crosses_with_its_format_text_frames_and_counters() {
         assert_eq!(
             format,
             FfiAudioInputFormat {
-                buffering: crate::AudioStreamBuffering::default().into(),
+                buffering: acacia_audio_mixer::buffering::AudioStreamBuffering::default().into(),
                 device_sample_rate: RATE,
                 device_channels: 2,
                 capture_sample_rate: RATE,
@@ -587,5 +589,3 @@ mod file_recording;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "exports_format.rs"]
 mod format_changes;
-
-use crate::*;

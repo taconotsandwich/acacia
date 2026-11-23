@@ -1,4 +1,9 @@
 use super::*;
+use acacia_audio_mixer::{
+    input::drift::AudioInputDriftStatus, input::processing::AudioInputProcessingStatus,
+    input::timestamp::AudioPcmRead, input::types::AudioInputDiagnostics,
+    input::types::AudioInputFormat, input::types::AudioInputPosition,
+};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(
@@ -126,7 +131,7 @@ impl AudioInputSession {
         &self,
         create: impl FnOnce(
             acacia_audio_mixer::pcm::AudioPcmFormat,
-            Arc<crate::DspClock>,
+            Arc<acacia_audio_mixer::clock::DspClock>,
             Option<&acacia_audio_core::AudioMemory>,
         ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
@@ -160,7 +165,7 @@ impl AudioInputSession {
     pub fn stop_monitor(
         &mut self,
         audio: &mut crate::AudioState,
-        fade: crate::Fade,
+        fade: acacia_audio_mixer::voice::fade::Fade,
     ) -> Result<(), AudioError> {
         self.lock().stop_monitor(audio, fade)
     }

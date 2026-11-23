@@ -1,3 +1,11 @@
+use acacia_audio_device::source_graph::SourceGraphDefinition;
+use acacia_audio_device::source_graph::SourceGraphNodeKind;
+use acacia_audio_mixer::source_graph::GraphReplacementState;
+use acacia_audio_mixer::source_graph::GraphSignal;
+use acacia_audio_mixer::source_graph::GraphValue;
+use acacia_audio_mixer::source_graph::SourceGraph;
+use acacia_audio_mixer::state::options::PlayOptions;
+
 use super::*;
 
 #[test]

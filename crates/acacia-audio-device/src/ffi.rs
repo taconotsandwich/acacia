@@ -11,7 +11,7 @@
 /// managed side reads anything else as "the call failed, read the error
 /// buffer".
 pub const FFI_ERROR_BOOL: u8 = 255;
-use acacia_audio_core::ffi::{channels, status_from_audio_error, value};
+use acacia_audio_core::ffi::status_from_audio_error;
 pub(crate) use clip::resolve_audio_clip_handle;
 pub(crate) use options::{marker_positions, resolve_play_options};
 
@@ -225,14 +225,13 @@ pub use surface::{
     acacia_audio_input_open, acacia_audio_input_read, acacia_audio_input_release,
     acacia_audio_input_request_permission, acacia_audio_input_start_file_recording,
     acacia_audio_input_start_recording, acacia_audio_input_stop, acacia_audio_input_stop_monitor,
-    acacia_audio_input_subscribe_pcm, acacia_audio_layout_from_wave_mask,
-    acacia_audio_layout_get_wave_mask, acacia_audio_layout_validate, acacia_audio_memory_create,
-    acacia_audio_memory_from_runtime, acacia_audio_memory_release, acacia_audio_memory_usage,
-    acacia_audio_midi_access_error, acacia_audio_midi_access_snapshot,
-    acacia_audio_midi_articulation_validate, acacia_audio_midi_bank_create,
-    acacia_audio_midi_bank_find, acacia_audio_midi_bank_from_dls, acacia_audio_midi_bank_info,
-    acacia_audio_midi_bank_instrument, acacia_audio_midi_bank_instrument_name,
-    acacia_audio_midi_bank_region, acacia_audio_midi_bank_sample, acacia_audio_midi_decoder_create,
+    acacia_audio_input_subscribe_pcm, acacia_audio_memory_create, acacia_audio_memory_from_runtime,
+    acacia_audio_memory_release, acacia_audio_memory_usage, acacia_audio_midi_access_error,
+    acacia_audio_midi_access_snapshot, acacia_audio_midi_articulation_validate,
+    acacia_audio_midi_bank_create, acacia_audio_midi_bank_find, acacia_audio_midi_bank_from_dls,
+    acacia_audio_midi_bank_info, acacia_audio_midi_bank_instrument,
+    acacia_audio_midi_bank_instrument_name, acacia_audio_midi_bank_region,
+    acacia_audio_midi_bank_sample, acacia_audio_midi_decoder_create,
     acacia_audio_midi_decoder_read, acacia_audio_midi_decoder_reset,
     acacia_audio_midi_decoder_status, acacia_audio_midi_device_close,
     acacia_audio_midi_device_release, acacia_audio_midi_device_text, acacia_audio_midi_file_event,
@@ -253,8 +252,7 @@ pub use surface::{
     acacia_audio_midi_scheduler_cancel, acacia_audio_midi_scheduler_clear,
     acacia_audio_midi_scheduler_create, acacia_audio_midi_scheduler_read,
     acacia_audio_midi_scheduler_schedule, acacia_audio_midi_scheduler_status,
-    acacia_audio_mix_matrix_default, acacia_audio_mix_matrix_process, acacia_audio_mixer_find_bus,
-    acacia_audio_mixer_get_bus_at, acacia_audio_mixer_get_bus_cost,
+    acacia_audio_mixer_find_bus, acacia_audio_mixer_get_bus_at, acacia_audio_mixer_get_bus_cost,
     acacia_audio_mixer_get_bus_count, acacia_audio_mixer_get_bus_info,
     acacia_audio_mixer_get_bus_meter, acacia_audio_mixer_get_bus_muted,
     acacia_audio_mixer_get_bus_path, acacia_audio_mixer_get_bus_paused,

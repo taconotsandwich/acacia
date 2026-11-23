@@ -1,7 +1,7 @@
 use crate::event::EventInstance;
 use crate::event::instance::EventVoice;
-use crate::{PlaybackState, VoiceMonitor};
 use acacia_audio_device::event::instrument::InstrumentInternal as _;
+use acacia_audio_mixer::{voice::monitor::PlaybackState, voice::monitor::VoiceMonitor};
 
 /// A playing segment's position and the output sample it holds there, so any
 /// later clip position converts to the sample the segment reaches it on.
@@ -32,7 +32,7 @@ impl SegmentPlayhead {
         let started = instance
             .start_at
             .as_ref()
-            .map(crate::ScheduledTime::dsp_sample);
+            .map(acacia_audio_mixer::clock::ScheduledTime::dsp_sample);
         let (reached, position, speed) = if instance.definition.instrument.timeline_follows_output()
         {
             let reached = match started {

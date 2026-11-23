@@ -1,27 +1,29 @@
-use crate::processor::{
-    AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind, AudioProcessors,
-};
 use acacia_audio_device::bank::inspection::AudioBanksInternal as _;
 use acacia_audio_device::input::inspection::AudioInputInternal as _;
 use acacia_audio_device::mixer::control::inspection::AudioMixerInternal as _;
+use acacia_audio_device::processor::AudioProcessors;
 use acacia_audio_device::state::inspection::AudioStateInternal as _;
-pub use acacia_audio_device::{
-    AudioBankAssetInspection, AudioBusInspection, AudioEffectInspection,
-    AudioEffectParameterInspection, AudioVcaInspection, AudioVoiceInspection,
+use acacia_audio_device::{
+    AudioBankAssetInspection, AudioBusInspection, AudioVcaInspection, AudioVoiceInspection,
 };
+use acacia_audio_mixer::{
+    processor::plugin::AudioPluginId, processor::registry::AudioProcessor,
+    processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind,
+};
+
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    AudioBankInfo, AudioDiagnosticsSnapshot, AudioEvents, AudioListener, AudioMixer, AudioState,
-    BeatClock, DspParam, ParameterDefinition,
-};
+use crate::AudioEvents;
 use acacia_audio_core::{AudioError, AudioSampleMemory, VoiceId};
+use acacia_audio_device::{AudioBankInfo, AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_dsp::{dsp::DspParam, spatial::listeners::AudioListener};
+use acacia_audio_mixer::{event::parameter::ParameterDefinition, mixer::AudioDiagnosticsSnapshot};
 
 mod delivery;
 pub use delivery::DeliveryInspection;
 mod mix;
 pub use mix::{
-    BusAnalysisInspection, BusHdrInspection, LoudnessInspection, MAX_SPECTRUM_BANDS, MixInspection,
+    BusAnalysisInspection, LoudnessInspection, MAX_SPECTRUM_BANDS, MixInspection,
     SpectrumInspection, VoiceContributionInspection, VoicePathInspection,
 };
 mod output;
@@ -55,7 +57,7 @@ pub struct AudioInspection {
     pub vcas: Vec<AudioVcaInspection>,
     pub events: Option<AudioEventsInspection>,
     pub beat: Option<AudioBeatInspection>,
-    pub input: Option<crate::AudioInputInspection>,
+    pub input: Option<acacia_audio_device::AudioInputInspection>,
     pub processors: Option<AudioProcessorsInspection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync: Option<SyncInspection>,
@@ -107,10 +109,10 @@ pub struct AudioEventsInspection {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEventInspection {
-    pub id: crate::AudioEventId,
+    pub id: acacia_audio_mixer::event::AudioEventId,
     pub name: String,
     pub asset_reference: Option<String>,
-    pub parent: Option<crate::AudioEventId>,
+    pub parent: Option<acacia_audio_mixer::event::AudioEventId>,
     pub bus: String,
     pub state: crate::EventState,
     pub volume: f32,
@@ -144,7 +146,7 @@ pub struct AudioBeatInspection {
     pub signature: (u8, u8),
     pub ticks_per_quarter_note: u16,
     pub origin_sample: u64,
-    pub tempo_map: Vec<crate::clock::TempoSegment>,
+    pub tempo_map: Vec<acacia_audio_mixer::clock::TempoSegment>,
 }
 
 impl AudioInspection {
@@ -206,8 +208,8 @@ impl AudioInspection {
         }
     }
 
-    pub fn with_input(mut self, input: Option<&crate::AudioInput>) -> Self {
-        self.input = input.map(crate::AudioInput::inspect);
+    pub fn with_input(mut self, input: Option<&acacia_audio_device::AudioInput>) -> Self {
+        self.input = input.map(acacia_audio_device::AudioInput::inspect);
         self
     }
 

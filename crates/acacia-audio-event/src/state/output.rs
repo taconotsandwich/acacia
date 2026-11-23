@@ -1,4 +1,3 @@
-pub use acacia_audio_device::HapticMotors;
 #[cfg(test)]
 #[path = "../tests/device_seams/state/output/haptics.rs"]
 mod haptics;

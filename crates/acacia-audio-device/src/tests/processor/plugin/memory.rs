@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_mixer::config::AudioConfig;
 
 #[test]
 fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_existing_entries() {

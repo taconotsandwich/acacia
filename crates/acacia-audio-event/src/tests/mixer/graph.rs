@@ -1,13 +1,17 @@
-use crate::config::{
-    AudioConfig, BusConfig, MasterConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
-};
-use crate::dsp::DspEffectConfig;
-use crate::mixer::{MixerEngine, RenderLimits};
-use crate::{AudioCommand, AudioMixer, AudioState, Fade, VoiceSource, VoiceStart};
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;
+use acacia_audio_device::{AudioMixer, AudioState};
+use acacia_audio_dsp::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_audio_mixer::{
+    command::AudioCommand, command::VoiceStart, voice::fade::Fade, voice::source::VoiceSource,
+};
+use acacia_audio_mixer::{
+    config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig,
+    config::SendTap, config::SidechainConfig, config::VcaConfig,
+};
+use acacia_audio_mixer::{mixer::RenderLimits, mixer::state::MixerEngine};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -176,7 +180,12 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
         volume_db: 0.0,
     });
     let mut graph = graph(&config);
-    graph.vcas[0].fade = crate::FadeState::new_transition(0.0, 1.0, 4, crate::FadeShape::EaseIn);
+    graph.vcas[0].fade = crate::FadeState::new_transition(
+        0.0,
+        1.0,
+        4,
+        acacia_audio_mixer::voice::fade::FadeShape::EaseIn,
+    );
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);
@@ -330,7 +339,7 @@ fn rendering_graph_and_retiring_effects_never_allocate_or_free_on_callback() {
     }
     .build(4, 2, 1000, &acacia_audio_core::AudioMemory::default())
     .unwrap();
-    let replacement = crate::dsp::chain::PreparedEffect::new(
+    let replacement = acacia_audio_mixer::dsp::chain::PreparedEffect::new(
         replacement,
         &acacia_audio_core::AudioMemory::default(),
     )

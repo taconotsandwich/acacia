@@ -1,10 +1,8 @@
-use crate::{
-    DspClock,
-    state::{AudioRuntimeControl, RuntimeAudioCommand},
-};
+use crate::state::AudioRuntimeControl;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::mixer::state::{MixerEngine, MixerEngineInternal};
+use acacia_audio_mixer::{clock::DspClock, state::RuntimeAudioCommand};
 use acacia_audio_mixer::{
     mixer::reclaim::{ReclaimReceiver, drain_reclaims},
     transport::RuntimeReceiver,
@@ -69,7 +67,7 @@ pub(super) struct RenderProducer {
     pub(super) wake: super::worker::RenderWake,
     activated: bool,
     mixer: MixerEngine,
-    resources: crate::mixer::control::RenderResources,
+    resources: acacia_audio_mixer::mixer::control::RenderResources,
     commands: RuntimeReceiver,
     reclaims: ReclaimReceiver,
     control: AudioRuntimeControl,
@@ -113,7 +111,7 @@ impl RenderProducer {
             }
             let clock = mixer.clock_handle();
             mixer.prepare_render(
-                crate::RenderLimits::new(max_frames, channels),
+                acacia_audio_mixer::mixer::RenderLimits::new(max_frames, channels),
                 clock.sample_rate(),
             )?;
             let resources = mixer.render_resources()?;

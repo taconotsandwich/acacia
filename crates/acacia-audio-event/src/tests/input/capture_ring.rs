@@ -1,4 +1,6 @@
 use super::*;
+use acacia_audio_mixer::input::types::AudioInputDiagnostics;
+use acacia_audio_mixer::input::types::AudioInputPosition;
 
 #[test]
 fn whole_frames_go_in_and_the_rest_counts_as_overflow() {

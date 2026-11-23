@@ -1,9 +1,10 @@
 use super::*;
+use crate::AudioState;
 use crate::ffi::FfiAudioPlayOptions;
 use crate::ffi::types::FfiAudioPreset;
 use crate::ffi::voice::with_audio_state_mut;
-use crate::{AudioState, Placement};
 use acacia_audio_core::VoiceId;
+use acacia_audio_mixer::state::options::Placement;
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{
@@ -59,8 +60,9 @@ unsafe fn play_options(
         .map_err(status_from_audio_error)?;
     // SAFETY: the caller passes the matrix gains as this function's contract
     // states.
-    let mix_matrix = unsafe { crate::ffi::channels::resolve_matrix(playback.mix_matrix) }
-        .map_err(status_from_audio_error)?;
+    let mix_matrix =
+        unsafe { acacia_audio_core::ffi::channels::resolve_matrix(playback.mix_matrix) }
+            .map_err(status_from_audio_error)?;
     // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
     // or a zero length.
     let curve = unsafe { crate::ffi::attenuation::curve(playback.curve_ptr, playback.curve_len) }?;

@@ -1,4 +1,18 @@
-use crate::*;
+use acacia_audio_core::{
+    AudioError, BusId, channels::ChannelMixMatrix, clip::AudioClip, clip::AudioClipData,
+};
+
+use acacia_audio_device::{
+    AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
+};
+#[cfg(test)]
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{
+    command::AudioCommand, config::AudioConfig, pcm::push::AudioPcmStreamOptions,
+    source_graph::GraphPin, source_graph::SourceGraphOptions, state::options::PlayOptions,
+    voice::fade::Fade, voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
+    voice::source::VoiceState, voice::time_stretch::TimeStretchOptions,
+};
 use crossbeam_channel::Receiver;
 
 #[path = "channel_defaults.rs"]
@@ -461,7 +475,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     assert!(matches!(
         audio.play_stream(
             consumer,
-            crate::state::StreamPlay {
+            acacia_audio_device::state::stream::StreamPlay {
                 ambisonic: None,
                 retiring: None,
                 concurrency: Default::default(),

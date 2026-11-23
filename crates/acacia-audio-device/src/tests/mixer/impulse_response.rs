@@ -1,5 +1,10 @@
 use super::*;
+use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::MasterConfig;
+use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
+use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_core::AssetId;
 
 #[path = "impulse_layout.rs"]
@@ -298,11 +303,11 @@ fn completing_an_impulse_load_preserves_live_bypass() {
     engine
         .apply_command(AudioCommand::PlayVoice {
             voice_id: acacia_audio_core::VoiceId(1),
-            source: crate::VoiceSource::Buffer,
+            source: acacia_audio_mixer::voice::source::VoiceSource::Buffer,
             clip_data: std::sync::Arc::from([1.0; 8]),
             clip_sample_rate: 48_000,
             clip_channels: 2,
-            start: crate::VoiceStart::default(),
+            start: acacia_audio_mixer::command::VoiceStart::default(),
         })
         .unwrap();
     let mut output = [0.0; 8];
