@@ -266,3 +266,60 @@ fn child_of_a_transformless_parent_is_a_root() {
     assert_at(&world, child, Vec3::new(3.0, 4.0, 5.0));
     assert_at(&world, grandchild, Vec3::new(4.0, 4.0, 5.0));
 }
+
+/// A child moved alone under a parent that did not change composes under
+/// the parent's current world transform.
+#[test]
+fn child_moved_alone_composes_under_its_unchanged_parent() {
+    let mut world = setup_world();
+    let parent = world.spawn();
+    world.add_component(parent, at(Vec3::new(10.0, 0.0, 0.0)));
+    let child = world.spawn();
+    world.add_component(child, at(Vec3::new(1.0, 0.0, 0.0)));
+    world.add_component(child, Parent(parent));
+    world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+    world.propagate_transforms_3d();
+
+    world.add_component(child, at(Vec3::new(2.0, 0.0, 0.0)));
+    world.propagate_transforms_3d();
+
+    let child_global = world.get_component::<GlobalTransform3D>(child).unwrap();
+    assert!(approx_eq(child_global.position.x, 12.0));
+    let parent_global = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    assert!(approx_eq(parent_global.position.x, 10.0));
+}
+
+/// A grandparent and a grandchild move in the same frame while the parent
+/// between them does not, and the two moves cancel out for the grandchild.
+/// The parent's world transform is not final until the grandparent's change
+/// reaches it, so the grandchild is composed once, under the parent's new
+/// transform, and ends where it was: it must not be rewritten.
+#[test]
+fn grandchild_moved_with_its_grandparent_is_composed_once() {
+    let mut world = setup_world();
+    let grandparent = world.spawn();
+    world.add_component(grandparent, at(Vec3::new(10.0, 0.0, 0.0)));
+    let parent = world.spawn();
+    world.add_component(parent, at(Vec3::new(1.0, 0.0, 0.0)));
+    world.add_component(parent, Parent(grandparent));
+    world.add_component(grandparent, Children(SmallVec::from_slice(&[parent])));
+    let grandchild = world.spawn();
+    world.add_component(grandchild, at(Vec3::new(0.5, 0.0, 0.0)));
+    world.add_component(grandchild, Parent(parent));
+    world.add_component(parent, Children(SmallVec::from_slice(&[grandchild])));
+    world.propagate_transforms_3d();
+    let reader = ChangeReader::from_cursor(world.change_cursor());
+
+    world.add_component(grandparent, at(Vec3::new(100.0, 0.0, 0.0)));
+    world.add_component(grandchild, at(Vec3::new(-89.5, 0.0, 0.0)));
+    world.propagate_transforms_3d();
+
+    let parent_global = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    assert!(approx_eq(parent_global.position.x, 101.0));
+    let grandchild_global = world
+        .get_component::<GlobalTransform3D>(grandchild)
+        .unwrap();
+    assert!(approx_eq(grandchild_global.position.x, 11.5));
+    let read = world.change_read(&reader);
+    assert!(!global_transform_changed(&world, grandchild, read));
+}

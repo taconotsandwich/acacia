@@ -119,7 +119,7 @@ impl World {
         let mut stack = Vec::new();
         let mut seen = HashSet::new();
         seen.insert(entity);
-        enqueue_children(self, children_tid, &mut stack, entity);
+        enqueue_children(self, children_tid, &mut stack, entity, ());
         while let Some((_, child)) = stack.pop() {
             if !seen.insert(child) || self.get_component::<LocalTransform3D>(child).is_none() {
                 continue;
@@ -127,7 +127,7 @@ impl World {
             if let Some(global) = self.get_component::<GlobalTransform3D>(child) {
                 poses.push((child, *global));
             }
-            enqueue_children(self, children_tid, &mut stack, child);
+            enqueue_children(self, children_tid, &mut stack, child, ());
         }
         if self.get_resource::<TransformMotionResets>().is_none() {
             self.insert_resource(TransformMotionResets::default());

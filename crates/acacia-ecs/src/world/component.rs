@@ -318,6 +318,28 @@ impl World {
         (row < column.len()).then(|| Borrow::map(column, |values| &values[row]))
     }
 
+    /// Overwrite `component` on rows of one table, marking each row changed
+    /// as [`get_component_mut`](Self::get_component_mut) does: the batch form
+    /// for callers that already located their rows.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn write_table_rows<T: Copy + 'static>(
+        &mut self,
+        archetype: ArchetypeId,
+        component: ComponentTypeId,
+        rows: &[(usize, T)],
+    ) {
+        let table = self.archetypes.get_mut(archetype);
+        let column = table
+            .typed_slice_mut_by_id::<T>(component)
+            .expect("rows are written only in tables that store the component");
+        for &(row, value) in rows {
+            column[row] = value;
+        }
+        for &(row, _) in rows {
+            table.mark_changed(component, row, self.change_clock.next());
+        }
+    }
+
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
         self.get_component_mut_by_id(entity, ComponentTypeId::of::<T>())
