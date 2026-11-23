@@ -6,6 +6,7 @@ pub mod compiled;
 pub mod css_loader;
 pub mod dom;
 pub mod transition;
+pub mod vector;
 
 pub use acacia_ui_style::PseudoState;
 pub use animation::{ActiveAnimations, AnimationState};
@@ -19,6 +20,10 @@ pub use compiled::{
 };
 pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use dom::{DomNode, DomNodeKind, DomTree};
+pub use vector::{
+    UI_VECTOR_IMAGE_SCHEMA_VERSION, UiVectorImage, UiVectorImageError, UiVectorImageLoader,
+    UiVectorShape,
+};
 
 #[cfg(test)]
 #[path = "tests/boundary_tests/mod.rs"]

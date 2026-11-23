@@ -68,6 +68,8 @@ pub struct MountedNode {
     pub(crate) image_placement: Option<acacia_ui_paint::UiImagePlacement>,
     /// What a script drew into this `<ui-draw>` element, when it drew anything.
     pub(crate) draw_list: Option<Box<crate::presentation::DrawList>>,
+    /// The vector image this `<img>`'s `src` names, while it names one.
+    pub(crate) vector_image: Option<Box<VectorImageSource>>,
     /// Whether the runtime shows this node. The presentation surface's own
     /// gate: closing it forces `display: none` when styles resolve, so layout,
     /// paint, hit-testing and semantics all honour it without a second model of
@@ -97,6 +99,15 @@ pub(crate) struct SelectionStyle {
     pub(crate) background: Option<Color>,
     /// The colour the selected glyphs are drawn in.
     pub(crate) color: Option<Color>,
+}
+
+/// The vector image an `<img>` shows: the asset key its `src` names, the
+/// handle that key loaded, and the drawing paint last filled from it.
+#[derive(Clone, Debug)]
+pub(crate) struct VectorImageSource {
+    pub(crate) key: String,
+    pub(crate) handle: acacia_loader::Handle<acacia_ui_core::UiVectorImage>,
+    pub(crate) drawing: Option<std::sync::Arc<acacia_ui_core::UiVectorImage>>,
 }
 
 impl MountedNode {
@@ -142,6 +153,7 @@ impl MountedNode {
             image_source: None,
             image_placement: None,
             draw_list: None,
+            vector_image: None,
             visible: true,
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),

@@ -571,3 +571,55 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
     assert!(lit > 4, "the text item paints its glyph: {lit} lit pixels");
     assert_pixel(pixels, [60, 60], [0, 0, 0, 255], 1);
 }
+
+#[test]
+fn a_vector_image_fills_its_outlines_fitted_and_cut_to_its_box() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Covering the 48 by 24 box scales the 16 pixel drawing three times over
+    // and centres it, so only its middle band lands in the box, hole and all.
+    let css = "#image { display: none; } #icon { position: absolute; left: 8px; top: 8px; width: 48px; height: 24px; object-fit: cover; }";
+    let mut world = authored(css, r#"<img id="icon" src="assets/icon.svg">"#, false, SIZE);
+    let shape = |path: &str, even_odd, color| acacia_ui_core::UiVectorShape {
+        path: path.into(),
+        even_odd,
+        color,
+    };
+    let drawing = acacia_ui_core::UiVectorImage {
+        size: [16.0, 16.0],
+        shapes: vec![
+            shape("M 0 0 H 16 V 4 H 0 Z", false, [0.0, 0.0, 1.0, 1.0]),
+            shape(
+                "M 0 4 H 16 V 12 H 0 Z M 6 6 H 10 V 10 H 6 Z",
+                true,
+                [1.0, 0.0, 0.0, 1.0],
+            ),
+            shape("M 0 12 H 16 V 16 H 0 Z", false, [0.0, 1.0, 0.0, 1.0]),
+        ],
+    };
+    let id = acacia_core::AssetId::new();
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(acacia_ui_core::UiVectorImageLoader);
+    let mut catalog = acacia_loader::DevelopmentCatalog::new();
+    let type_name = <acacia_ui_core::UiVectorImage as acacia_core::Asset>::TYPE_NAME;
+    catalog.register(
+        id,
+        type_name,
+        "caches/builds/icon.bin",
+        Some("assets/icon.svg"),
+    );
+    server.add_catalog(catalog);
+    let bytes = drawing.to_bytes().unwrap();
+    let _held = server.load_from_bytes::<acacia_ui_core::UiVectorImage>(id, &bytes);
+    world.insert_resource(server);
+    settle(&mut world);
+    let pixels = draw(&gpu, &mut world);
+    for inside in [[14, 20], [50, 12], [50, 28]] {
+        assert_pixel(&pixels, inside, [255, 0, 0, 255], 2);
+    }
+    // The hole, and the bands the fit pushed above and below the box.
+    for outside in [[32, 20], [32, 4], [32, 38], [4, 20]] {
+        assert_pixel(&pixels, outside, [0, 0, 0, 255], 1);
+    }
+}

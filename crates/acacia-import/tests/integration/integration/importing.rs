@@ -257,7 +257,6 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
         ("empty.cur", b"cursor-bytes".as_slice(), BYTES),
         ("font.eot", b"eot-bytes".as_slice(), BYTES),
         ("font.otf", bold_italic.as_slice(), FONT),
-        ("font.svg", b"<svg></svg>".as_slice(), BYTES),
         ("font.ttf", regular.as_slice(), FONT),
         ("font.woff", b"woff-bytes".as_slice(), BYTES),
         ("font.woff2", b"woff2-bytes".as_slice(), BYTES),

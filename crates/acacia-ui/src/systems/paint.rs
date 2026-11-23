@@ -51,6 +51,7 @@ mod outline;
 mod path;
 mod selection;
 mod system;
+mod vector;
 
 use background::emit_background_image;
 use boxes::{PaintedBox, background_paint_box, sides_px};

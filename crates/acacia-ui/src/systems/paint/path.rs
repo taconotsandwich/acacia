@@ -136,11 +136,20 @@ pub(super) fn fill_path(
     if color[3] <= 0.0 || data.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let contours = flatten(&parse_path(data)?);
+    fill_contours(&flatten(&parse_path(data)?), rule, origin, color)
+}
+
+/// The fill of the closed polygons `contours`, as `fill_path` paints it.
+pub(super) fn fill_contours(
+    contours: &[Vec<Point>],
+    rule: FillRule,
+    origin: [f32; 2],
+    color: [f32; 4],
+) -> Result<Vec<UiPathVertex>, String> {
     // The inside and its fringe share the flattened outline, so they meet
     // along the same edges and neither leaves a crack for the other.
     let mut outline = Path::builder();
-    for contour in &contours {
+    for contour in contours {
         outline.begin(contour[0]);
         for point in &contour[1..] {
             outline.line_to(*point);
@@ -176,7 +185,7 @@ pub(super) fn fill_path(
             vertex(position, position, 1.0)
         })
         .collect();
-    fringe(&contours, rule, &mut |position, center| {
+    fringe(contours, rule, &mut |position, center| {
         vertices.push(vertex(position, center, 0.0));
     });
     Ok(vertices)
@@ -185,7 +194,7 @@ pub(super) fn fill_path(
 /// Every subpath of `path` as a closed polygon, flattened at the stroke's
 /// tolerance. A fill closes an open subpath, and one that encloses nothing
 /// is left out.
-fn flatten(path: &Path) -> Vec<Vec<Point>> {
+pub(super) fn flatten(path: &Path) -> Vec<Vec<Point>> {
     let mut contours = Vec::new();
     let mut contour = Vec::new();
     for event in path.iter().flattened(PATH_TOLERANCE) {
@@ -336,7 +345,7 @@ fn on_line(position: Point, through: Point, along: Vector) -> Point {
     through + along * ((position - through).dot(along) / along.square_length())
 }
 
-fn parse_path(data: &str) -> Result<Path, String> {
+pub(super) fn parse_path(data: &str) -> Result<Path, String> {
     let mut builder = Path::builder();
     let mut open = false;
     let coordinate = |x: f64, y: f64| -> Result<Point, String> {

@@ -45,6 +45,9 @@ pub fn ui_paint_system(world: &mut World) {
         }
         super::super::text::refresh_document_glyph_uvs(&mut store, &atlas);
     }
+    if let Some(server) = resources.borrow::<acacia_loader::AssetServer>() {
+        super::vector::resolve_vector_images(&mut store, &server);
+    }
 
     // A placed mounted canvas is drawn by its host, at its element, so it is
     // out of the store while the canvases are walked.

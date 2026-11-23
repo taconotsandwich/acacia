@@ -6,6 +6,7 @@ mod keyed;
 mod pointer_order;
 mod retained_collections;
 mod table;
+mod vector_image;
 mod vector_path;
 mod work_counters;
 mod writable_text;

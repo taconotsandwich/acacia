@@ -62,7 +62,7 @@ use acacia_ui_core::CompiledUiDocument;
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
 pub use node::MountedNode;
-pub(crate) use node::SelectionStyle;
+pub(crate) use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UiSelectionKey};
 
 /// A borrowed read view of one mounted document: the shared authored tree and

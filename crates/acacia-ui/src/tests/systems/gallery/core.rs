@@ -46,6 +46,8 @@ pub(super) fn document_images() {
     an_img_paints_the_image_its_src_names();
     object_fit_and_position_reach_paint_as_the_replaced_placement();
     an_attached_surface_is_replaced_content_and_outranks_an_authored_src();
+    vector_image::an_img_naming_a_vector_image_fills_its_drawing_over_its_box();
+    vector_image::cover_cuts_the_drawing_off_at_its_box();
     let (mut world, entity) = input_canvas(
         r#"<html><body><img src="photo.png" alt="Mountain"></body></html>"#,
         100,

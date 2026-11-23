@@ -293,6 +293,7 @@ fn register_ui_importers(
 ) {
     if package_enabled(PACKAGE_UI) {
         registry.register_builtin(crate::ui_document_importer::UIDocumentImporter);
+        registry.register_builtin(crate::vector_image_importer::VectorImageImporter);
     }
 }
 

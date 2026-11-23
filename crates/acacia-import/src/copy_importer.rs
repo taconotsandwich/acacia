@@ -11,9 +11,15 @@ pub struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
-        let extensions = vec![
-            "txt", "json", "toml", "yaml", "cur", "eot", "svg", "woff", "woff2",
-        ];
+        let extensions = vec!["txt", "json", "toml", "yaml", "cur", "eot", "woff", "woff2"];
+        // With `acacia-ui`, an SVG is a drawing the vector image importer
+        // converts; without it, it is bytes like any other file.
+        #[cfg(not(feature = "acacia-ui"))]
+        let extensions = {
+            let mut extensions = extensions;
+            extensions.push("svg");
+            extensions
+        };
         #[cfg(feature = "acacia-ui")]
         let extensions = {
             let mut extensions = extensions;

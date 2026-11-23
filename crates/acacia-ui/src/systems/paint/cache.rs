@@ -15,7 +15,8 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
     if let Some(source) = view.image_source(idx) {
         return ReplacedImage::Package(source, view.image_placement(idx));
     }
-    if view.node(idx).tag != "img" {
+    // A `src` naming a vector image is filled as paths, never sampled.
+    if view.node(idx).tag != "img" || view.nodes[idx as usize].vector_image.is_some() {
         return ReplacedImage::None;
     }
     match view.value(idx, "src") {
@@ -230,6 +231,7 @@ fn emit_cached_node_geometry(
         );
         super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
+        super::vector::append_vector_image(&mut geometry, view, idx, absolute_layout, opacity);
         if let (true, Some(shaped), Some(node)) =
             (own_text, shaped, view.nodes[idx as usize].taffy_node)
         {
