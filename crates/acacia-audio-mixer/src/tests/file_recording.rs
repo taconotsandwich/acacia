@@ -242,11 +242,17 @@ fn file_recording_source_shutdown_completes_without_join_or_stop() {
     let (mut tap, recording) = start_at(&path, 8);
     tap.analyze(&[0.25; 4], 2, 48_000, 0);
     drop(tap);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !recording.status().finished {
-        assert!(std::time::Instant::now() < deadline);
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    let status = recording.shared.status.lock().unwrap();
+    let (status, _) = recording
+        .shared
+        .finished
+        .wait_timeout_while(status, crate::wait::PATIENCE, |status| !status.finished)
+        .unwrap();
+    assert!(
+        status.finished,
+        "recording writer did not finish after source shutdown"
+    );
+    drop(status);
     assert_eq!(recording.status().frames, 2);
     assert_eq!(hound::WavReader::open(&path).unwrap().duration(), 2);
     assert!(matches!(

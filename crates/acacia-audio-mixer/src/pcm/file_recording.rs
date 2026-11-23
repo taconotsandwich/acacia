@@ -72,6 +72,8 @@ test_access! {
 struct Shared {
     stop: AtomicBool,
     status: Mutex<AudioFileRecordingStatus>,
+    #[cfg(test)]
+    finished: std::sync::Condvar,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 }
@@ -132,6 +134,8 @@ impl AudioFileRecording {
                 .unwrap_or_else(PoisonError::into_inner);
             status.finished = true;
             status.error = Some("file recording worker panicked".into());
+            #[cfg(test)]
+            self.shared.finished.notify_all();
         }
         self.status()
     }
@@ -208,6 +212,8 @@ pub fn start(
                     .unwrap_or_else(PoisonError::into_inner);
                 status.finished = true;
                 status.error = Some("file recording worker panicked".into());
+                #[cfg(test)]
+                thread_shared.finished.notify_all();
             }
         })?;
     Ok((

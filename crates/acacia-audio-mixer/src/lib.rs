@@ -173,3 +173,7 @@ pub use acacia_audio_core::validation::invalid;
 pub use acacia_audio_dsp::testing;
 pub use event::snapshot;
 pub use pcm::recording;
+
+#[cfg(all(test, feature = "wav"))]
+#[path = "tests/support/wait.rs"]
+mod wait;

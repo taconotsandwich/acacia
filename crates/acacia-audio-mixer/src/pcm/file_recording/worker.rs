@@ -189,6 +189,8 @@ impl Prepared {
             status.error.get_or_insert_with(|| error.to_string());
         }
         *shared.status.lock().unwrap_or_else(PoisonError::into_inner) = status;
+        #[cfg(test)]
+        shared.finished.notify_all();
     }
 }
 

@@ -3,7 +3,7 @@ use std::{
     io::{BufRead, BufReader, Write},
     process::{Child, Command, Stdio},
     sync::mpsc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const CHILD: &str = "pcm::file_recording::crash_tests::recording_crash_child";
@@ -136,9 +136,8 @@ fn recording_crash_child() {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        assert!(Instant::now() < deadline, "worker did not checkpoint");
+
+    crate::wait::wait_until("worker did not checkpoint", None, || {
         assert!(!recording.status().finished);
         if hound::WavReader::open(path).unwrap().duration() == 48_000 {
             let text = std::fs::read_to_string(AudioFileRecording::timing_path(path)).unwrap();
@@ -154,11 +153,12 @@ fn recording_crash_child() {
                 })
                 .next_back();
             if confirmed == Some(48_000) {
-                break;
+                return Some(());
             }
         }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+        None
+    });
     println!("{READY}");
     std::io::stdout().flush().unwrap();
     loop {
