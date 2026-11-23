@@ -13,6 +13,9 @@ pub enum CargoFeatureContext {
     EditorManifest,
     EditorRuntime,
     EditorHost,
+    /// acacia-editor-cli: its package features only forward to the editor
+    /// and its component manifest.
+    EditorCli,
     EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
@@ -53,6 +56,7 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
             CargoFeatureContext::EditorHost => spec.editor_host_features,
+            CargoFeatureContext::EditorCli => spec.editor_features,
             CargoFeatureContext::EditorApp => spec.editor_app_features,
             CargoFeatureContext::Facade => spec.facade_features,
         })
@@ -81,6 +85,7 @@ fn feature_entries_of(
         CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
         CargoFeatureContext::EditorHost => spec.editor_host_feature_entries,
+        CargoFeatureContext::EditorCli => &[],
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
     }
@@ -110,6 +115,7 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::EditorManifest
         | CargoFeatureContext::EditorRuntime
         | CargoFeatureContext::EditorHost
+        | CargoFeatureContext::EditorCli
         | CargoFeatureContext::EditorApp => Some(
             generated_cargo_features_for_context(context)
                 .into_iter()
@@ -157,6 +163,18 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             Forward {
                 krate: "acacia-editor-runtime",
                 context: CargoFeatureContext::EditorRuntime,
+                optional: false,
+            },
+        ],
+        CargoFeatureContext::EditorCli => &[
+            Forward {
+                krate: "acacia-editor",
+                context: CargoFeatureContext::Editor,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-editor-manifest",
+                context: CargoFeatureContext::EditorManifest,
                 optional: false,
             },
         ],
