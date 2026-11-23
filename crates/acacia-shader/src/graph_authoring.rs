@@ -66,6 +66,11 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_SPLIT: &'static str = "acacia.shader.node.channel.split";
     pub const NODE_COMBINE: &'static str = "acacia.shader.node.channel.combine";
     pub const NODE_SWIZZLE: &'static str = "acacia.shader.node.channel.swizzle";
+    pub const NODE_CAMERA_POSITION: &'static str = "acacia.shader.node.camera_position";
+    pub const NODE_WORLD_POSITION: &'static str = "acacia.shader.node.world_position";
+    pub const NODE_VIEW_DIRECTION: &'static str = "acacia.shader.node.view_direction";
+    pub const NODE_NORMAL_DIRECTION: &'static str = "acacia.shader.node.normal_direction";
+    pub const NODE_VERTEX_COLOR: &'static str = "acacia.shader.node.vertex_color";
     pub const NODE_VERTEX_UV: &'static str = "acacia.shader.node.vertex_uv";
     pub const NODE_SAMPLE_TEXTURE_2D: &'static str = "acacia.shader.node.sample_texture_2d";
     pub const NODE_NOISE_SIMPLEX: &'static str = "acacia.shader.node.noise.simplex";

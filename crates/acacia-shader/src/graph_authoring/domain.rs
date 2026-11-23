@@ -168,6 +168,25 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         vector_channel::split(),
         vector_channel::combine(),
         vector_channel::swizzle(),
+        geometry_input(
+            Keys::NODE_CAMERA_POSITION,
+            "Camera Position",
+            "Position",
+            Keys::TYPE_VEC3,
+        ),
+        geometry_input(Keys::NODE_WORLD_POSITION, "World Position", "Position", Keys::TYPE_VEC3),
+        geometry_input(
+            Keys::NODE_VIEW_DIRECTION,
+            "View Direction",
+            "Direction",
+            Keys::TYPE_VEC3,
+        ),
+        geometry_input(
+            Keys::NODE_NORMAL_DIRECTION,
+            "Normal Direction",
+            "Normal",
+            Keys::TYPE_VEC3,
+        ),
         kind(
             Keys::NODE_VERTEX_UV,
             "Vertex UV",
@@ -175,6 +194,7 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             vec![output(Keys::PORT_VERTEX_UV_VALUE, "UV", Keys::TYPE_VEC2)],
             Vec::new(),
         ),
+        geometry_input(Keys::NODE_VERTEX_COLOR, "Vertex Color", "Color", Keys::TYPE_COLOR),
         uv_procedural::tiling_offset(),
         uv_procedural::rotate(),
         fixed(
@@ -392,6 +412,16 @@ fn kind(
         instance_kind: None,
         ordered_children: false,
     }
+}
+
+fn geometry_input(key: &str, title: &str, name: &str, data_type: &str) -> NodeKindDescriptor {
+    kind(
+        key,
+        title,
+        "Input",
+        vec![output(Keys::PORT_OUTPUT, name, data_type)],
+        Vec::new(),
+    )
 }
 
 fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {

@@ -123,7 +123,12 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Channel", "Split"),
             ("Channel", "Combine"),
             ("Channel", "Swizzle"),
+            ("Input", "Camera Position"),
+            ("Input", "World Position"),
+            ("Input", "View Direction"),
+            ("Input", "Normal Direction"),
             ("Input", "Vertex UV"),
+            ("Input", "Vertex Color"),
             ("UV", "Tiling and Offset"),
             ("UV", "Rotate"),
             ("UV", "Polar Coordinates"),
@@ -328,4 +333,22 @@ fn cross_ports_are_exact_vec3_and_channels_accept_colors() {
         assert_eq!(decide(&color, 0, &channel, 0), ConnectionDecision::Allowed);
         assert_eq!(decide(&sample, 2, &channel, 0), ConnectionDecision::Allowed);
     }
+}
+
+#[test]
+fn geometry_outputs_connect_to_matching_pbr_and_color_inputs() {
+    let pbr = node(Keys::NODE_OUTPUT_PBR);
+    for key in [
+        Keys::NODE_CAMERA_POSITION,
+        Keys::NODE_WORLD_POSITION,
+        Keys::NODE_VIEW_DIRECTION,
+        Keys::NODE_NORMAL_DIRECTION,
+    ] {
+        let source = node(key);
+        assert_eq!(decide(&source, 0, &pbr, 1), ConnectionDecision::Allowed);
+    }
+    let color = node(Keys::NODE_VERTEX_COLOR);
+    let unlit = node(Keys::NODE_OUTPUT_UNLIT);
+    assert_eq!(decide(&color, 0, &pbr, 0), ConnectionDecision::Allowed);
+    assert_eq!(decide(&color, 0, &unlit, 0), ConnectionDecision::Allowed);
 }
