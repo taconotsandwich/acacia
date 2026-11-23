@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use glam::{Quat, Vec3};
+use glam::{BVec3, Quat, Vec3};
 use rapier3d::prelude::*;
 
 use crate::backend::{
@@ -235,5 +235,59 @@ fn sleep_thresholds_applied_to_body() {
     assert!(
         (body.activation().angular_threshold - 0.3).abs() < 1e-6,
         "angular sleep threshold should be set"
+    );
+}
+
+#[test]
+fn sync_applies_each_changed_setting_to_an_existing_body() {
+    let mut backend = RapierBackend3D::new();
+    let entity = Entity::new(1, 1);
+    let config = default_config();
+    let mut rb = make_dynamic_rb();
+    let mut transform = make_transform(Vec3::ZERO);
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+
+    // Each field changes alone, so a sync that skips unchanged bodies must
+    // still see every one of them.
+    transform.position = Vec3::new(1.0, 2.0, 3.0);
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    let position = backend.get_body(entity).unwrap().position().translation;
+    assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));
+
+    rb.gravity_scale = 0.25;
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert_eq!(backend.get_body(entity).unwrap().gravity_scale(), 0.25);
+
+    rb.linear_damping = 0.5;
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert_eq!(backend.get_body(entity).unwrap().linear_damping(), 0.5);
+
+    rb.angular_damping = 0.75;
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert_eq!(backend.get_body(entity).unwrap().angular_damping(), 0.75);
+
+    rb.freeze_position = BVec3::new(false, true, false);
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert_eq!(
+        backend.get_body(entity).unwrap().locked_axes(),
+        LockedAxes::TRANSLATION_LOCKED_Y
+    );
+
+    rb.freeze_rotation = BVec3::new(true, false, false);
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert_eq!(
+        backend.get_body(entity).unwrap().locked_axes(),
+        LockedAxes::TRANSLATION_LOCKED_Y | LockedAxes::ROTATION_LOCKED_X
+    );
+
+    rb.ccd_enabled = true;
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert!(backend.get_body(entity).unwrap().is_ccd_enabled());
+
+    rb.body_type = BodyType3D::Kinematic;
+    backend.sync_entity(entity, &rb, &transform, None, None, &config);
+    assert_eq!(
+        backend.get_body(entity).unwrap().body_type(),
+        RigidBodyType::KinematicPositionBased
     );
 }

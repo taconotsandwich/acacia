@@ -10,13 +10,28 @@ impl PhysicsBackend3D for RapierBackend3D {
         config: &PhysicsConfig3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
+            // Rapier queues a body or collider for its next step's update on
+            // every mutable borrow, changed or not, so borrow one mutably only
+            // when it differs from what this sync would set.
+            let groups = collider_interaction_groups(props);
             if let Some(handle) = self.lookup_collider(entity)
+                && self
+                    .collider_set
+                    .get(handle)
+                    .is_some_and(|collider| collider.collision_groups() != groups)
                 && let Some(collider) = self.collider_set.get_mut(handle)
             {
-                collider.set_collision_groups(collider_interaction_groups(props));
+                collider.set_collision_groups(groups);
             }
-            if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
-                let iso = isometry_to_rapier(global.position, global.rotation);
+            let iso = isometry_to_rapier(global.position, global.rotation);
+            let Some(matches) = self
+                .rigid_body_set
+                .get(body_handle)
+                .map(|body| body_matches(body, rb, &iso))
+            else {
+                return;
+            };
+            if !matches && let Some(body) = self.rigid_body_set.get_mut(body_handle) {
                 body.set_position(iso, true);
                 body.set_body_type(body_type_to_rapier(rb.body_type), true);
                 body.set_gravity_scale(rb.gravity_scale, true);
@@ -35,9 +50,8 @@ impl PhysicsBackend3D for RapierBackend3D {
                     true,
                 );
                 body.enable_ccd(rb.ccd_enabled);
-
-                apply_mass_override(rb.mass_override, body_handle, self);
             }
+            apply_mass_override(rb.mass_override, body_handle, self);
         } else {
             if self.lookup_collider(entity).is_some() {
                 self.remove_collider(entity);
