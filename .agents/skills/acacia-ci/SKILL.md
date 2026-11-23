@@ -53,6 +53,24 @@ just ci submit --root <worktree> --source worktree|commit [--revision <rev>] \
 Submit prints the run spec; the run id is its `id` field. Keep every id
 you submit; your report lists them.
 
+### Several sessions at once
+
+Every session on this machine shares one queue and one run list.
+
+- **Snapshots:** submit from your own worktree. `--source worktree`
+  snapshots whatever the tree holds at that moment. If another session
+  might be editing the same tree, commit first and submit `--source commit`.
+- **Your runs:** your runs are the ids `submit` printed for you.
+  - `covering.sh` names its runs after your branch:
+    `<branch>-<UTC time>-<random>`.
+  - When you submit a single run by hand, pass `--name` in the same form.
+  - Read anyone's `status` and `logs`, but cancel and clean up only your
+    own ids.
+- **Coordinator recipes:** the coordinator runs the CI recipes of the
+  checkout that started the cluster. While the cluster runs, nobody edits
+  `.config/just/ci/` or switches branches in that checkout. Test changes to
+  CI recipes from your own worktree with the CI's own test steps.
+
 ### Follow a run
 
 | Command | Does |
@@ -76,8 +94,9 @@ See [references/cluster.md](references/cluster.md) for the full layout.
 
 ## For the integrator only
 
-Other agents' runs depend on the cluster, so only the integrator changes
-its lifecycle, and only when no run is queued or running.
+Other sessions' runs depend on the cluster, so only the integrator changes
+its lifecycle. It does so only when no run from any session is queued or
+running; `just ci drain` waits for all of them.
 
 | Command | Does |
 |---|---|

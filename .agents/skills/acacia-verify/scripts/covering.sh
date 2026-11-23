@@ -6,7 +6,9 @@
 # filters chosen by hand.
 # Linux never builds bare metal: the script submits one run to the shared CI
 # from the current worktree's files and prints the run's spec. No tiers
-# selects the CI's default Linux tiers.
+# selects the CI's default Linux tiers. Every session on the machine shares
+# the run list, so the run is named after the branch:
+# <branch>-<UTC time>-<random>.
 # macOS and Windows build bare metal: the script runs just check here. No
 # tiers selects every platform tier; steps whose host gates don't hold on
 # this machine are left out.
@@ -26,7 +28,9 @@ tiers=("$@")
 case "$(uname -s)" in
 Linux)
     ((${#tiers[@]})) || tiers=(any host dev-only-host linux web no-std)
-    exec just --justfile "$root/justfile" ci submit --root "$root" --source worktree \
+    slug=$(git rev-parse --abbrev-ref HEAD | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//' | cut -c1-36)
+    name=${slug%-}-$(date -u +%Y%m%d-%H%M%S)-$(tr -d - </proc/sys/kernel/random/uuid | cut -c1-6)
+    exec just --justfile "$root/justfile" ci submit --root "$root" --source worktree --name "$name" \
         --command just check "${tiers[@]}" "${only[@]}" --keep-going --log-dir /output/steps-0
     ;;
 *)

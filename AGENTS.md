@@ -39,9 +39,11 @@ hold the detail; the index at the end says when to read each one.
 
 ## Sharing the CI
 
-- The local CI is shared by every agent on this machine. Submit runs scoped
-  to your change with `--only`.
-- Cancel and clean up only your own runs.
+- The local CI is shared by every session on this machine. Submit runs
+  scoped to your change with `--only`, from your own worktree.
+- Cancel and clean up only runs you submitted.
+- The cluster runs the CI recipes of the checkout that started it. While it
+  runs, never edit `.config/just/ci/` or switch branches in that checkout.
 - The cluster lifecycle (`up`, `down`, `image`, `drain`, `stage`) belongs
   to the integrator. Other agents' runs depend on it.
 
