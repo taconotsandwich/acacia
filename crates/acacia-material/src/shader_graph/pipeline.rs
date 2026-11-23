@@ -102,7 +102,6 @@ pub(crate) fn prepare_graph_pipeline(
             fragment: Some(CachedFragmentState {
                 shader,
                 entry_point: "fs_main",
-                compilation_options: Default::default(),
                 targets: &state.color_targets,
             }),
             primitive: PrimitiveState {

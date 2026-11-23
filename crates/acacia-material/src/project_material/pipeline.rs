@@ -104,7 +104,6 @@ pub(super) fn create_surface_pipeline(
         shader: shader_module,
         entry_point,
         targets: &color_targets,
-        compilation_options: Default::default(),
     });
     let label = format!("authored_material_{}", pass.name);
     pipelines.get_or_create_render(

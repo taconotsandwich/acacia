@@ -101,7 +101,6 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
                         shader,
                         entry_point: "fs_main",
                         targets: &targets,
-                        compilation_options: Default::default(),
                     }),
                     primitive: acacia_rhi::PrimitiveState::default(),
                     depth_stencil: None,

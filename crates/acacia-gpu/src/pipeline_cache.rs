@@ -34,7 +34,6 @@ pub struct CachedFragmentState<'a> {
     pub shader: GpuShaderModuleId,
     pub entry_point: &'a str,
     pub targets: &'a [Option<ColorTargetState>],
-    pub compilation_options: PipelineCompilationOptions<'a>,
 }
 
 pub struct CachedRenderPipelineDesc<'a> {
@@ -284,7 +283,7 @@ impl PipelineCache {
                 Ok::<_, GpuError>(FragmentState {
                     module: shaders.get(fragment.shader)?,
                     entry_point: Some(fragment.entry_point),
-                    compilation_options: fragment.compilation_options,
+                    compilation_options: PipelineCompilationOptions::default(),
                     targets: fragment.targets,
                 })
             })
