@@ -56,7 +56,7 @@ pub use property::{
     BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize,
     BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow,
     BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier,
-    Cursor, CursorImage, Direction, Display, FillMode, FillRule, FilterList, FilterOp,
+    Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FillRule, FilterList, FilterOp,
     FlexDirection, FlexWrap, FontStyle, GeneratedContent, Gradient, GradientGeometry, GradientStop,
     GridAutoFlow, GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
     LengthPercentageAuto, LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow,

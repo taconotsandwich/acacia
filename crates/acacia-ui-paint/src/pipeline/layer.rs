@@ -6,6 +6,7 @@ pub struct UiLayerPipelines {
     pub composite_depth_always: acacia_gpu::api::RenderPipeline,
     pub blur: acacia_gpu::api::RenderPipeline,
     pub filter: acacia_gpu::api::RenderPipeline,
+    pub shadow: acacia_gpu::api::RenderPipeline,
 }
 
 impl UiLayerPipelines {
@@ -41,6 +42,7 @@ impl UiLayerPipelines {
             )?,
             blur: pipeline("ui_layer_blur", ("vs_blur", "fs_blur"), None, None)?,
             filter: pipeline("ui_layer_filter", ("vs_filter", "fs_main"), None, None)?,
+            shadow: pipeline("ui_layer_shadow", ("vs_filter", "fs_shadow"), None, None)?,
         })
     }
 }

@@ -278,6 +278,7 @@ fn effect_ids_are_fixed() {
     assert_eq!(UiEffectId::MASK.get(), 2);
     assert_eq!(UiEffectId::BACKDROP.get(), 3);
     assert_eq!(UiEffectId::SHADER.get(), 4);
+    assert_eq!(UiEffectId::DROP_SHADOW.get(), 5);
 
     assert_eq!(UiEffect::Blur(1.0).id(), UiEffectId::BLUR);
     assert_eq!(
@@ -286,6 +287,12 @@ fn effect_ids_are_fixed() {
     );
     assert_eq!(cutout(UiMaskMode::Alpha).id(), UiEffectId::MASK);
     assert_eq!(UiEffect::Backdrop.id(), UiEffectId::BACKDROP);
+    let shadow = UiEffect::DropShadow {
+        offset: [1.0, 1.0],
+        deviation: 1.0,
+        color: [0.0, 0.0, 0.0, 1.0],
+    };
+    assert_eq!(shadow.id(), UiEffectId::DROP_SHADOW);
 }
 
 #[test]

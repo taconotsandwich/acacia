@@ -124,8 +124,17 @@ fn add_ui_filter_passes(
         let (width, height) = plan.surface;
         let pass_plans = Arc::clone(plans);
         let pass_name = to.clone();
+        let under = match plan.passes[stage] {
+            UiEffectPass::Shadow { source, .. } if source != stage => {
+                Some(ui_layer_filter_name(targets.prefix, plan, source))
+            }
+            _ => None,
+        };
         graph.add_pass(&pass_name, |b| {
             b.read(&from);
+            if let Some(under) = &under {
+                b.read(under);
+            }
             b.write_color_fixed(&to, targets.format, width, height);
             b.set_execute_with_world(move |ctx, world, res| {
                 draw_ui_layer_filter(ctx, world, res, targets, &pass_plans, index, stage);
@@ -279,11 +288,11 @@ fn draw_ui_layer_filter(
         return;
     };
     let source = ui_layer_filter_name(targets.prefix, plan, stage);
-    let Some(view) = graph_texture_view(res, &source) else {
+    let Some(mut view) = graph_texture_view(res, &source) else {
         return;
     };
     let slot = plan.uniform_base + stage + 1;
-    let (uniform, pipeline, mask) = match &plan.passes[stage] {
+    let (uniform, pipeline, aux) = match &plan.passes[stage] {
         UiEffectPass::Blur { axis, sigma } => (
             UiCompositeUniform::blur(
                 plan.content,
@@ -309,11 +318,34 @@ fn draw_ui_layer_filter(
             let mask = mask_view(&gpu_buffers, effect, &mut uniform, plan, surface);
             (uniform, &pipeline_res.layer.filter, mask)
         }
+        // The shadow's coverage is the stage just written, so it goes where a
+        // mask would; what lands on top is the stage before the blur.
+        UiEffectPass::Shadow {
+            offset,
+            color,
+            source,
+        } => {
+            let Some(under) =
+                graph_texture_view(res, &ui_layer_filter_name(targets.prefix, plan, *source))
+            else {
+                return;
+            };
+            let coverage = view;
+            view = under;
+            let offset = [
+                offset[0] * plan.raster_scale[0],
+                offset[1] * plan.raster_scale[1],
+            ];
+            (
+                UiCompositeUniform::shadow(plan.content, plan.surface, offset, *color),
+                &pipeline_res.layer.shadow,
+                Some(coverage),
+            )
+        }
     };
     let pass = ctx.pass();
     gpu_buffers.record_composite_at(pass, slot, &uniform);
-    let Some(bind_group) =
-        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, mask)
+    let Some(bind_group) = gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, aux)
     else {
         return;
     };

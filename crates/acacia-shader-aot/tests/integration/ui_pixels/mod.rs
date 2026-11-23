@@ -16,6 +16,7 @@ mod backdrop;
 mod canvas_lifecycle;
 mod canvas_scale;
 mod colors;
+mod drop_shadow;
 mod gallery;
 mod glyph_alpha;
 mod glyph_snapping;

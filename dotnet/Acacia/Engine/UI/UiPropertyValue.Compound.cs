@@ -24,7 +24,7 @@ public readonly partial struct UiPropertyValue
         List(UiPropertyValueKind.TransformList, operations, 20, static (value, bytes) => value.WriteTo(bytes));
 
     public static UiPropertyValue Filters(ReadOnlySpan<UiFilterItem> items) =>
-        List(UiPropertyValueKind.FilterList, items, 12, static (value, bytes) => value.WriteTo(bytes));
+        List(UiPropertyValueKind.FilterList, items, UiAbi.UiFilterItem.Size, static (value, bytes) => value.WriteTo(bytes));
 
     public static UiPropertyValue Shadows(ReadOnlySpan<UiShadow> shadows) =>
         List(UiPropertyValueKind.ShadowList, shadows, 52, static (value, bytes) => value.WriteTo(bytes));

@@ -154,7 +154,10 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("clip-path", "circle(40% at 25% 75%)"),
     ("mask-image", "url(\"mask.png\")"),
     ("mask-mode", "luminance"),
-    ("filter", "blur(4px) saturate(150%)"),
+    (
+        "filter",
+        "blur(4px) saturate(150%) drop-shadow(2px 2px 4px red)",
+    ),
 ];
 
 pub(super) const SHORTHANDS: &[(&str, &str)] = &[

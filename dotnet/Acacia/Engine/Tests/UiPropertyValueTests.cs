@@ -113,10 +113,33 @@ public sealed class UiPropertyValueTests
     }
 
     [Fact]
+    public void DropShadowFiltersCarryTheirColourOrDeferToTheElementColour()
+    {
+        (_, byte[] arena) = Encode(UiPropertyValue.Filters([
+            UiFilterItem.DropShadow(
+                UiLengthPercentage.Pixels(2), UiLengthPercentage.Pixels(-3), UiLengthPercentage.Pixels(4),
+                new Vector4(1, 0, 0, 0.5f)),
+            UiFilterItem.DropShadow(default, default, default),
+        ]));
+        int second = RecordSize("UiFilterItem");
+        Assert.Equal(2 * second, arena.Length);
+        Assert.Equal(6u, UInt(arena, 0));
+        Assert.Equal(2f, Float(arena, 4));
+        Assert.Equal(-3f, Float(arena, 12));
+        Assert.Equal(4f, Float(arena, 20));
+        Assert.Equal(1f, Float(arena, 28));
+        Assert.Equal(0.5f, Float(arena, 40));
+        Assert.Equal(0u, UInt(arena, 44));
+        Assert.Equal(6u, UInt(arena, second));
+        Assert.Equal(1u, UInt(arena, second + 44));
+    }
+
+    [Fact]
     public void InvalidCompoundGeometryAndNonfiniteValuesAreRejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Scale(float.PositiveInfinity, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.Blur(UiLengthPercentage.Pixels(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.DropShadow(default, default, UiLengthPercentage.Pixels(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.CubicBezier(2, 0, 0, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.Steps(1, UiStepPosition.JumpNone));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.LinearGradient(0, [new(Vector4.One)]));

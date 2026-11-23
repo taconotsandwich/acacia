@@ -6,13 +6,13 @@ use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
 use crate::option::UiOptionLengthPercentage;
 use crate::style::{
-    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiCubicBezier, UiDuration,
-    UiEdgeSizes, UiFilterItem, UiFilterItemData, UiFilterList, UiGradient, UiGradientGeometry,
-    UiGradientGeometryData, UiGradientRadial, UiGradientStop, UiLengthPercentage,
-    UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
-    UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,
-    UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTransformList,
-    UiTransformOp, UiTransformOpData, UiTransformScale,
+    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiCubicBezier, UiDropShadow,
+    UiDuration, UiEdgeSizes, UiFilterItem, UiFilterItemData, UiFilterList, UiGradient,
+    UiGradientGeometry, UiGradientGeometryData, UiGradientRadial, UiGradientStop,
+    UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
+    UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
+    UiTimingFunction, UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData,
+    UiTransformList, UiTransformOp, UiTransformOpData, UiTransformScale,
 };
 use crate::value::{UiCollectionKey, UiValue};
 
@@ -230,6 +230,13 @@ fn transforms_filters_and_timings_round_trip() {
         UiFilterItemData::Blur(UiLengthPercentage::px(2.0)),
         UiFilterItemData::Brightness(1.2),
         UiFilterItemData::Saturate(0.5),
+        UiFilterItemData::DropShadow(UiDropShadow {
+            offset_x: UiLengthPercentage::px(2.0),
+            offset_y: UiLengthPercentage::px(-3.0),
+            blur: UiLengthPercentage::px(4.0),
+            color: [1.0, 0.0, 0.0, 0.5],
+            current_color: crate::abi::UiBool::FALSE,
+        }),
     ] {
         let item = UiFilterItem::new(data);
         assert_eq!(UiFilterItem::abi_read(&encoded(&item)), Ok(item));

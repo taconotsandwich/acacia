@@ -71,6 +71,25 @@ fn transforms_and_filters_preserve_order() {
         &arena,
         "contrast(0.5) brightness(2) blur(3px)",
     );
+    let shadow = |color: [f32; 4], current_color: bool| {
+        UiFilterItem::new(UiFilterItemData::DropShadow(UiDropShadow {
+            offset_x: UiLengthPercentage::px(2.0),
+            offset_y: UiLengthPercentage::px(-3.0),
+            blur: UiLengthPercentage::px(4.0),
+            color,
+            current_color: current_color.into(),
+        }))
+    };
+    let items = list(
+        &mut arena,
+        &[shadow([1.0, 0.0, 0.0, 1.0], false), shadow([0.0; 4], true)],
+    );
+    equivalent(
+        "filter",
+        UiPropertyValueData::FilterList(UiFilterList { items }),
+        &arena,
+        "drop-shadow(2px -3px 4px red) drop-shadow(2px -3px 4px)",
+    );
     equivalent(
         "rotate",
         UiPropertyValueData::Angle(UiAngle { radians: 0.5 }),

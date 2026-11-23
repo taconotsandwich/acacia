@@ -27,6 +27,19 @@ pub(super) fn shadow(value: UiShadow) -> Option<BoxShadow> {
     })
 }
 
+pub(super) fn drop_shadow(value: UiDropShadow) -> Option<DropShadow> {
+    Some(DropShadow {
+        offset_x: pixels(value.offset_x)?,
+        offset_y: pixels(value.offset_y)?,
+        blur_radius: nonnegative(pixels(value.blur)?)?,
+        color: if value.current_color.into() {
+            ColorOrCurrent::CurrentColor
+        } else {
+            ColorOrCurrent::Color(color(value.color)?)
+        },
+    })
+}
+
 pub(super) fn gradient(value: UiGradient, arena: &[u8]) -> Option<Gradient> {
     let stops = list(arena, value.stops)?;
     if stops.len() < 2 {

@@ -4,6 +4,10 @@
 //! what the one before it wrote. A filter, a mask and a backdrop are all steps
 //! of that one list rather than layers of their own, so a box that asks for
 //! several of them is isolated once and its steps run in the order CSS states.
+//!
+//! A step is a value rather than a property it was authored with, so whatever
+//! wants a blurred, tinted copy beneath a subtree asks for [`UiEffect::DropShadow`]
+//! whether the author spelled it as a filter or otherwise.
 
 use crate::instance::{UiBlurAxis, UiImageSource};
 use crate::layer::UiMaskMode;
@@ -32,6 +36,7 @@ impl UiEffectId {
     /// Reserved for an effect that runs an authored shader. No [`UiEffect`]
     /// carries it yet.
     pub const SHADER: Self = Self(4);
+    pub const DROP_SHADOW: Self = Self(5);
 
     pub const fn get(self) -> u16 {
         self.0
@@ -109,6 +114,14 @@ pub enum UiEffect {
     /// the layer's own batches: what a backdrop filter reads. It is where the
     /// chain starts, so it means something only as the first step.
     Backdrop,
+    /// Draw the coverage so far, blurred by `deviation` layer pixels, moved by
+    /// `offset` and painted in `color`, beneath what the chain had drawn.
+    /// `color` is straight linear RGBA.
+    DropShadow {
+        offset: [f32; 2],
+        deviation: f32,
+        color: [f32; 4],
+    },
 }
 
 impl UiEffect {
@@ -118,6 +131,7 @@ impl UiEffect {
             Self::ColorMatrix(_) => UiEffectId::COLOR_MATRIX,
             Self::Mask { .. } => UiEffectId::MASK,
             Self::Backdrop => UiEffectId::BACKDROP,
+            Self::DropShadow { .. } => UiEffectId::DROP_SHADOW,
         }
     }
 
@@ -130,7 +144,7 @@ impl UiEffect {
     pub fn image_source(&self) -> Option<&UiImageSource> {
         match self {
             Self::Mask { source, .. } => Some(source),
-            Self::Blur(_) | Self::ColorMatrix(_) | Self::Backdrop => None,
+            Self::Blur(_) | Self::ColorMatrix(_) | Self::Backdrop | Self::DropShadow { .. } => None,
         }
     }
 }
@@ -167,7 +181,18 @@ impl UiLayerComposite {
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiEffectPass {
     Color(UiLayerComposite),
-    Blur { axis: UiBlurAxis, sigma: f32 },
+    Blur {
+        axis: UiBlurAxis,
+        sigma: f32,
+    },
+    /// Paint the coverage of what the pass before it wrote, moved by `offset`
+    /// layer pixels and tinted `color`, beneath stage `source`: what the chain
+    /// had drawn before the blur that softened the shadow.
+    Shadow {
+        offset: [f32; 2],
+        color: [f32; 4],
+        source: usize,
+    },
 }
 
 impl UiEffectPass {
@@ -178,19 +203,27 @@ impl UiEffectPass {
     /// rather than by a pass of its own: the composite samples the surface
     /// once whatever it does to it, so a pass that did nothing but that would
     /// be a whole surface written to be read once.
+    ///
+    /// A drop shadow is the blur's two passes and one more: the shadow pass
+    /// reads the blurred stage for coverage and the stage before the blur for
+    /// what lands on top, so the shadow needs no blur of its own.
     pub fn ordered(chain: &[UiEffect]) -> (Vec<Self>, UiLayerComposite) {
         let mut passes = Vec::new();
         for effect in chain {
             match effect {
-                UiEffect::Blur(sigma) => {
-                    if sigma.is_finite() && *sigma > 0.0 {
-                        for axis in [UiBlurAxis::Across, UiBlurAxis::Down] {
-                            passes.push(Self::Blur {
-                                axis,
-                                sigma: *sigma,
-                            });
-                        }
-                    }
+                UiEffect::Blur(sigma) => blur(&mut passes, *sigma),
+                UiEffect::DropShadow {
+                    offset,
+                    deviation,
+                    color,
+                } => {
+                    let source = passes.len();
+                    blur(&mut passes, *deviation);
+                    passes.push(Self::Shadow {
+                        offset: *offset,
+                        color: *color,
+                        source,
+                    });
                 }
                 UiEffect::ColorMatrix(matrix) => passes.push(Self::Color(UiLayerComposite {
                     color: matrix.color,
@@ -209,6 +242,16 @@ impl UiEffectPass {
             _ => UiLayerComposite::default(),
         };
         (passes, composite)
+    }
+}
+
+/// The two passes of a Gaussian of deviation `sigma`, or none for a blur of
+/// nothing.
+fn blur(passes: &mut Vec<UiEffectPass>, sigma: f32) {
+    if sigma.is_finite() && sigma > 0.0 {
+        for axis in [UiBlurAxis::Across, UiBlurAxis::Down] {
+            passes.push(UiEffectPass::Blur { axis, sigma });
+        }
     }
 }
 

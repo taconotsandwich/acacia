@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 2
-types 151
+types 152
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -318,6 +318,13 @@ union UiTransformOp size=20 align=4 discriminant=UiTransformOpKind payload_offse
 record UiTransformList size=8 align=4 lifetime=arena
   field operations: UiSliceRef element=UiTransformOp offset=0 size=8 align=4 lifetime=arena
 
+record UiDropShadow size=44 align=4 lifetime=inline
+  field offset_x: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field offset_y: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
+  field blur: UiLengthPercentage offset=16 size=8 align=4 lifetime=inline
+  field color: [f32; 4] offset=24 size=16 align=4 constraint=finite lifetime=inline
+  field current_color: u32 offset=40 size=4 align=4 constraint=boolean lifetime=inline
+
 enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Blur = 0
   variant Brightness = 1
@@ -325,14 +332,16 @@ enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Grayscale = 3
   variant Opacity = 4
   variant Saturate = 5
+  variant DropShadow = 6
 
-union UiFilterItem size=12 align=4 discriminant=UiFilterItemKind payload_offset=4 payload_size=8 lifetime=inline
+union UiFilterItem size=48 align=4 discriminant=UiFilterItemKind payload_offset=4 payload_size=44 lifetime=inline
   variant Blur = 0 payload=UiLengthPercentage
   variant Brightness = 1 payload=f32
   variant Contrast = 2 payload=f32
   variant Grayscale = 3 payload=f32
   variant Opacity = 4 payload=f32
   variant Saturate = 5 payload=f32
+  variant DropShadow = 6 payload=UiDropShadow
 
 record UiFilterList size=8 align=4 lifetime=arena
   field items: UiSliceRef element=UiFilterItem offset=0 size=8 align=4 lifetime=arena

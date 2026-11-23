@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Acacia.Engine.UI;
 
 public readonly struct UiTransformOp
@@ -40,8 +42,8 @@ public readonly struct UiFilterItem
     public static UiFilterItem Blur(UiLengthPercentage radius)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(radius.Value);
-        byte[] bytes = new byte[12];
-        radius.WriteTo(bytes.AsSpan(4));
+        byte[] bytes = new byte[UiAbi.UiFilterItem.Size];
+        radius.WriteTo(bytes.AsSpan(UiAbi.UiFilterItem.Payload));
         return new(bytes);
     }
 
@@ -51,12 +53,34 @@ public readonly struct UiFilterItem
     public static UiFilterItem Opacity(float value) => Amount(4, value);
     public static UiFilterItem Saturate(float value) => Amount(5, value);
 
+    /// <summary>
+    /// A blurred, offset copy of the filtered alpha in one colour, drawn beneath it.
+    /// <paramref name="blur"/> is a radius, as a box shadow's is; a null
+    /// <paramref name="color"/> takes the element's own <c>color</c>.
+    /// </summary>
+    public static UiFilterItem DropShadow(
+        UiLengthPercentage offsetX, UiLengthPercentage offsetY, UiLengthPercentage blur, Vector4? color = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(blur.Value);
+        byte[] bytes = new byte[UiAbi.UiFilterItem.Size];
+        UiStyleWire.UInt(bytes, UiAbi.UiFilterItem.DropShadow);
+        Span<byte> shadow = bytes.AsSpan(UiAbi.UiFilterItem.Payload);
+        offsetX.WriteTo(shadow[UiAbi.UiDropShadow.@offset_x..]);
+        offsetY.WriteTo(shadow[UiAbi.UiDropShadow.@offset_y..]);
+        blur.WriteTo(shadow[UiAbi.UiDropShadow.@blur..]);
+        if (color is { } value)
+            UiStyleWire.Color(shadow[UiAbi.UiDropShadow.@color..], value);
+        else
+            UiStyleWire.UInt(shadow[UiAbi.UiDropShadow.@current_color..], 1);
+        return new(bytes);
+    }
+
     private static UiFilterItem Amount(uint kind, float value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(value);
-        byte[] bytes = new byte[12];
+        byte[] bytes = new byte[UiAbi.UiFilterItem.Size];
         UiStyleWire.UInt(bytes, kind);
-        UiStyleWire.Float(bytes.AsSpan(4), value);
+        UiStyleWire.Float(bytes.AsSpan(UiAbi.UiFilterItem.Payload), value);
         return new(bytes);
     }
 

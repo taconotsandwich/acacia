@@ -377,7 +377,9 @@ mod tests;
 /// treats everything outside it as the nothing that is there, so a layer fades
 /// into its own padding instead of smearing along the edge of it.
 ///
-/// Each pass uses either `color` and `params` or one separable `blur` step.
+/// Each pass uses either `color` and `params` or one separable `blur` step. A
+/// shadow pass reads its tint from the first row of `color` and its offset
+/// from the first two of `blur`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiCompositeUniform {
@@ -466,6 +468,33 @@ impl UiCompositeUniform {
             color: crate::layer::COLOR_IDENTITY,
             params: [1.0, 0.0, 0.0, 0.0],
             blur: [du, dv, deviation / spacing, taps],
+        }
+    }
+
+    /// The pass that lays a blurred coverage, moved by `offset` surface pixels
+    /// and painted in straight linear `color`, beneath what was drawn before
+    /// the blur.
+    pub fn shadow(
+        content: (u32, u32),
+        surface: (u32, u32),
+        offset: [f32; 2],
+        color: [f32; 4],
+    ) -> Self {
+        let mut tint = crate::layer::COLOR_IDENTITY;
+        tint[0] = color;
+        Self {
+            view: [0.0; 16],
+            dest: [0.0; 4],
+            uv: content_uv(content, surface),
+            mask_uv: [0.0, 0.0, 1.0, 1.0],
+            color: tint,
+            params: [1.0, 0.0, 0.0, 0.0],
+            blur: [
+                offset[0] / surface.0.max(1) as f32,
+                offset[1] / surface.1.max(1) as f32,
+                0.0,
+                0.0,
+            ],
         }
     }
 }

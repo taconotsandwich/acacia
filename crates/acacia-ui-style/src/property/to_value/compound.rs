@@ -102,6 +102,7 @@ fn filter(op: FilterOp) -> UiFilterItem {
         FilterOp::Grayscale(value) => UiFilterItemData::Grayscale(value),
         FilterOp::Opacity(value) => UiFilterItemData::Opacity(value),
         FilterOp::Saturate(value) => UiFilterItemData::Saturate(value),
+        FilterOp::DropShadow(shadow) => UiFilterItemData::DropShadow(paint::drop_shadow(shadow)),
     })
 }
 

@@ -115,14 +115,14 @@ fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     );
 }
 
-/// One layer, blurred, which is the effect that costs passes of its own.
-fn blurred_layer_world() -> World {
+/// One layer put through `chain`, whose blurs are what cost passes of their own.
+fn filtered_layer_world(chain: Vec<UiEffect>) -> World {
     let mut world = World::new();
     let mut list = UiDrawList::new();
     list.batches = (0..4).map(|_| batch()).collect();
 
     let blurred = list.layers.open(UiLayerId::ROOT, 1, 9.0);
-    list.layers.set_chain(blurred, vec![UiEffect::Blur(3.0)]);
+    list.layers.set_chain(blurred, chain);
     list.layers.grow(blurred, [10.0, 10.0, 60.0, 40.0]);
     list.layers.close(blurred, 3);
 
@@ -139,7 +139,7 @@ fn blurred_layer_world() -> World {
 
 #[test]
 fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
-    let world = blurred_layer_world();
+    let world = filtered_layer_world(vec![UiEffect::Blur(3.0)]);
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
 
@@ -157,6 +157,35 @@ fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
         graph.pass_count(),
         5,
         "the scene, the layer, both halves of the blur, and the overlay"
+    );
+}
+
+fn drop_shadow() -> UiEffect {
+    UiEffect::DropShadow {
+        offset: [2.0, 3.0],
+        deviation: 2.0,
+        color: [0.0, 0.0, 0.0, 0.5],
+    }
+}
+
+/// A drop shadow is a blur and one pass more, which reads both what the blur
+/// wrote and what the layer drew before it.
+#[test]
+fn a_drop_shadow_blurs_the_layer_and_then_lays_the_shadow_beneath_it() {
+    let world = filtered_layer_world(vec![drop_shadow()]);
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+
+    assert!(graph.has_resource("ui_layer_ldr_1_filter_2"), "the blur");
+    assert!(
+        graph.has_resource("ui_layer_ldr_1_filter_3"),
+        "the shadow beneath the layer, which is what the composite reads"
+    );
+    assert!(!graph.has_resource("ui_layer_ldr_1_filter_4"));
+    assert_eq!(
+        graph.pass_count(),
+        6,
+        "the scene, the layer, the blur's two halves, the shadow, and the overlay"
     );
 }
 
@@ -205,7 +234,11 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    for world in [nested_layer_world(), blurred_layer_world()] {
+    for world in [
+        nested_layer_world(),
+        filtered_layer_world(vec![UiEffect::Blur(3.0)]),
+        filtered_layer_world(vec![UiEffect::Blur(1.0), drop_shadow()]),
+    ] {
         execute_layered_graph(&gpu, world);
     }
 }

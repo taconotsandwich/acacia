@@ -10,6 +10,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::ColorOrCurrent;
+
 /// How far outside its own content a blur reads, as a multiple of its radius.
 ///
 /// A CSS blur radius is a standard deviation, and a Gaussian is spent by three
@@ -38,16 +40,44 @@ pub enum FilterOp {
     /// Scale the distance from luminance by this multiplier; 0 is greyscale
     /// and above 1 is more colourful than the source.
     Saturate(f32),
+    /// Draw a blurred, offset copy of the subtree's alpha in one colour
+    /// beneath the subtree.
+    DropShadow(DropShadow),
+}
+
+/// What `drop-shadow()` draws beneath a subtree.
+///
+/// The lengths mean what they do in `box-shadow`, which has neither spread
+/// nor inset here: the blur is a radius twice the standard deviation of the
+/// Gaussian, not the deviation `blur()` takes.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DropShadow {
+    pub offset_x: f32,
+    pub offset_y: f32,
+    pub blur_radius: f32,
+    pub color: ColorOrCurrent,
+}
+
+impl DropShadow {
+    /// The standard deviation of the shadow's Gaussian, in pixels.
+    pub fn deviation(self) -> f32 {
+        (self.blur_radius * 0.5).max(0.0)
+    }
 }
 
 impl FilterOp {
     /// How far outside the subtree's own boxes this operation reads.
     ///
-    /// Only a blur reads anything but the pixel it is at, which is what makes
-    /// the surface a filtered subtree needs larger than the subtree.
+    /// Only a blur or a shadow reads anything but the pixel it is at, which is
+    /// what makes the surface a filtered subtree needs larger than the
+    /// subtree. A shadow lands as far away as its longer offset and spreads
+    /// as far again as its blur.
     pub fn reach(self) -> f32 {
         match self {
             Self::Blur(radius) => (radius * BLUR_REACH).max(0.0),
+            Self::DropShadow(shadow) => {
+                shadow.offset_x.abs().max(shadow.offset_y.abs()) + shadow.deviation() * BLUR_REACH
+            }
             Self::Brightness(_)
             | Self::Contrast(_)
             | Self::Grayscale(_)

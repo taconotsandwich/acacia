@@ -456,6 +456,16 @@ internal static class UiAbi
         internal const int Align = 4;
         internal const int @operations = 0;
     }
+    internal static class UiDropShadow
+    {
+        internal const int Size = 44;
+        internal const int Align = 4;
+        internal const int @offset_x = 0;
+        internal const int @offset_y = 8;
+        internal const int @blur = 16;
+        internal const int @color = 24;
+        internal const int @current_color = 40;
+    }
     internal static class UiFilterItemKind
     {
         internal const int Size = 4;
@@ -466,10 +476,11 @@ internal static class UiAbi
         internal const uint Grayscale = 3;
         internal const uint Opacity = 4;
         internal const uint Saturate = 5;
+        internal const uint DropShadow = 6;
     }
     internal static class UiFilterItem
     {
-        internal const int Size = 12;
+        internal const int Size = 48;
         internal const int Align = 4;
         internal const int Payload = 4;
         internal const uint Blur = 0;
@@ -478,6 +489,7 @@ internal static class UiAbi
         internal const uint Grayscale = 3;
         internal const uint Opacity = 4;
         internal const uint Saturate = 5;
+        internal const uint DropShadow = 6;
     }
     internal static class UiFilterList
     {

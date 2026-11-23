@@ -1,6 +1,6 @@
 //! Transform, filter, and timing payloads. Each list preserves authored order.
 
-use crate::abi::{AbiError, AbiPayload4};
+use crate::abi::{AbiError, AbiPayload4, UiBool};
 use crate::arena::UiSliceRef;
 
 use super::units::{UiLengthPercentage, UiPosition2};
@@ -42,6 +42,23 @@ crate::abi_record! {
     }
 }
 
+crate::abi_record! {
+    /// One drop shadow filter: a blurred, offset copy of the filtered alpha in
+    /// one colour, drawn beneath it.
+    pub struct UiDropShadow {
+        /// Horizontal offset.
+        pub offset_x: UiLengthPercentage,
+        /// Vertical offset.
+        pub offset_y: UiLengthPercentage,
+        /// Blur radius, as a box shadow's.
+        pub blur: UiLengthPercentage,
+        /// RGBA color; unused when `current_color` is one.
+        pub color: [f32; 4],
+        /// One when the shadow takes the element's own `color`.
+        pub current_color: UiBool,
+    }
+}
+
 crate::abi_union! {
     /// One filter function.
     pub struct UiFilterItem {
@@ -49,7 +66,7 @@ crate::abi_union! {
         kind: UiFilterItemKind,
         /// Decoded filter function.
         data: UiFilterItemData,
-        payload: AbiPayload4<8>,
+        payload: AbiPayload4<44>,
         variants {
             /// Gaussian blur with an explicit radius.
             Blur = 0 (radius: UiLengthPercentage),
@@ -63,6 +80,8 @@ crate::abi_union! {
             Opacity = 4 (amount: f32),
             /// Saturation multiplier.
             Saturate = 5 (amount: f32),
+            /// Drop shadow beneath the filtered content.
+            DropShadow = 6 (shadow: UiDropShadow),
         }
     }
 }

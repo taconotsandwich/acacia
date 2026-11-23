@@ -97,8 +97,8 @@ pub use property::{STATE_PROPERTIES, UiPropertyAccess, UiStateProperty};
 pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
 pub use style::{
     UiAngle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
-    UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDuration, UiEdgeSizes, UiFillRule, UiFilterItem,
-    UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
+    UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDropShadow, UiDuration, UiEdgeSizes, UiFillRule,
+    UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
     UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiLengthPercentage,
     UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
     UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,

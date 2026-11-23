@@ -31,6 +31,20 @@ pub(super) fn shadow(value: &BoxShadow) -> UiShadow {
     }
 }
 
+pub(super) fn drop_shadow(value: DropShadow) -> UiDropShadow {
+    let (color, current_color) = match value.color {
+        ColorOrCurrent::CurrentColor => ([0.0; 4], true),
+        ColorOrCurrent::Color(value) => (color(value), false),
+    };
+    UiDropShadow {
+        offset_x: UiLengthPercentage::px(value.offset_x),
+        offset_y: UiLengthPercentage::px(value.offset_y),
+        blur: UiLengthPercentage::px(value.blur_radius),
+        color,
+        current_color: current_color.into(),
+    }
+}
+
 pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<UiGradient> {
     let geometry = match value.geometry {
         GradientGeometry::Linear {

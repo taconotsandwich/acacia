@@ -179,3 +179,75 @@ fn a_backdrop_runs_no_pass() {
     assert!(passes.is_empty());
     assert_eq!(composite.alpha, 0.5);
 }
+
+fn shadow(deviation: f32) -> UiEffect {
+    UiEffect::DropShadow {
+        offset: [2.0, -3.0],
+        deviation,
+        color: [1.0, 0.0, 0.0, 0.5],
+    }
+}
+
+/// A drop shadow is the two halves of its blur and one pass that lays the
+/// blurred coverage beneath the stage the blur started from.
+#[test]
+fn a_drop_shadow_blurs_and_then_reads_back_past_its_blur() {
+    let (passes, composite) = UiEffectPass::ordered(&[
+        UiEffect::ColorMatrix(UiColorMatrix::brightness(2.0)),
+        shadow(4.0),
+    ]);
+    assert_eq!(composite, UiLayerComposite::default());
+    assert_eq!(passes.len(), 4);
+    assert!(matches!(passes[0], UiEffectPass::Color(_)));
+    assert_eq!(
+        passes[1],
+        UiEffectPass::Blur {
+            axis: UiBlurAxis::Across,
+            sigma: 4.0
+        }
+    );
+    assert_eq!(
+        passes[2],
+        UiEffectPass::Blur {
+            axis: UiBlurAxis::Down,
+            sigma: 4.0
+        }
+    );
+    assert_eq!(
+        passes[3],
+        UiEffectPass::Shadow {
+            offset: [2.0, -3.0],
+            color: [1.0, 0.0, 0.0, 0.5],
+            source: 1,
+        },
+        "the shadow lands beneath stage 1, what the brightness pass wrote"
+    );
+}
+
+/// A sharp shadow needs no blur, so its one pass reads a single stage twice.
+#[test]
+fn a_sharp_drop_shadow_is_one_pass() {
+    let (passes, _) = UiEffectPass::ordered(&[shadow(0.0)]);
+    assert_eq!(
+        passes,
+        [UiEffectPass::Shadow {
+            offset: [2.0, -3.0],
+            color: [1.0, 0.0, 0.0, 0.5],
+            source: 0,
+        }]
+    );
+    assert_eq!(shadow(0.0).image_source(), None);
+}
+
+/// A colour step after a shadow is applied to the shadow and what it lies
+/// beneath alike, by the composite.
+#[test]
+fn a_colour_step_after_a_drop_shadow_is_the_composite() {
+    let (passes, composite) = UiEffectPass::ordered(&[
+        shadow(1.0),
+        UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+    ]);
+    assert_eq!(passes.len(), 3);
+    assert!(matches!(passes[2], UiEffectPass::Shadow { source: 0, .. }));
+    assert_eq!(composite.alpha, 0.5);
+}

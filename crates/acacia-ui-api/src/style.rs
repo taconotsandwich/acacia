@@ -8,9 +8,9 @@ mod units;
 mod value;
 
 pub use effect::{
-    UiCubicBezier, UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiStepPosition,
-    UiSteps, UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind, UiTransformList,
-    UiTransformOp, UiTransformOpData, UiTransformOpKind, UiTransformScale,
+    UiCubicBezier, UiDropShadow, UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList,
+    UiStepPosition, UiSteps, UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind,
+    UiTransformList, UiTransformOp, UiTransformOpData, UiTransformOpKind, UiTransformScale,
 };
 pub use paint::{
     UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,

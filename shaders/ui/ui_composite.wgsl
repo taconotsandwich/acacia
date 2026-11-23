@@ -25,20 +25,23 @@ struct UiComposite {
     uv: vec4<f32>,
     mask_uv: vec4<f32>,
     // The layer's colour transform, a row per channel: weights then offset.
+    // A shadow pass reads its straight tint from the first row.
     color_r: vec4<f32>,
     color_g: vec4<f32>,
     color_b: vec4<f32>,
     // (alpha multiplier, mask mode, unused, unused).
     params: vec4<f32>,
-    // One blur step: (du, dv, deviation in steps, taps either side).
+    // One blur step: (du, dv, deviation in steps, taps either side). A shadow
+    // pass reads its offset, in surface UV, from the first two.
     blur: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> composite: UiComposite;
 @group(0) @binding(1) var layer_texture: texture_2d<f32>;
 @group(0) @binding(2) var layer_sampler: sampler;
-// The mask, when there is one. A layer with no mask binds its own surface here
-// and never reads it, so one layout serves both.
+// The mask, when there is one, or a shadow's blurred coverage. A pass that
+// reads neither binds its own surface here and never reads it, so one layout
+// serves them all.
 @group(0) @binding(3) var mask_texture: texture_2d<f32>;
 
 const MASK_ALPHA: f32 = 1.0;
@@ -127,6 +130,28 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         dot(composite.color_b.rgb, straight) + composite.color_b.a,
     );
     return vec4<f32>(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0)) * alpha, alpha);
+}
+
+// A drop shadow: the blurred coverage bound in the mask's place, read `offset`
+// back from the pixel and painted in the tint, with what the chain drew before
+// the blur laid over it.
+//
+// The shadow is outside the corner the layer drew into wherever its offset
+// reads from beyond that corner, and is read as the nothing that is there.
+@fragment
+fn fs_shadow(in: VertexOutput) -> @location(0) vec4<f32> {
+    if (any(in.uv < composite.uv.xy) || any(in.uv > composite.uv.zw)) {
+        return vec4<f32>(0.0);
+    }
+    let above = textureSampleLevel(layer_texture, layer_sampler, in.uv, 0.0);
+    let at = in.uv - composite.blur.xy;
+    var cover = 0.0;
+    if (all(at >= composite.uv.xy) && all(at <= composite.uv.zw)) {
+        cover = textureSampleLevel(mask_texture, layer_sampler, at, 0.0).a;
+    }
+    let tint = composite.color_r;
+    let shadow = vec4<f32>(tint.rgb * tint.a, tint.a) * cover;
+    return above + shadow * (1.0 - above.a);
 }
 
 // One half of a separable Gaussian.

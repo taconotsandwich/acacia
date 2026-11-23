@@ -57,6 +57,9 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
                         UiFilterItemData::Saturate(value) => {
                             FilterOp::Saturate(nonnegative(value)?)
                         }
+                        UiFilterItemData::DropShadow(shadow) => {
+                            FilterOp::DropShadow(paint::drop_shadow(shadow)?)
+                        }
                     })
                 })
                 .collect::<Option<_>>()?,

@@ -51,13 +51,23 @@ fn mask_effect(style: &ComputedStyle) -> Option<UiEffect> {
 /// blur reads is a fact about the operation and not about the walk: paint is
 /// handed the distance already, and carries the radius only to blur by it.
 fn subtree_effects(style: &ComputedStyle) -> (f32, Vec<UiEffect>) {
-    let mut chain: Vec<UiEffect> = style.filter.ops().iter().map(paint_filter_op).collect();
+    let mut chain: Vec<UiEffect> = style
+        .filter
+        .ops()
+        .iter()
+        .map(|op| paint_filter_op(op, style.color))
+        .collect();
     chain.extend(mask_effect(style));
     (style.filter.reach(), chain)
 }
 
-/// The same operation in paint's own vocabulary.
-fn paint_filter_op(op: &FilterOp) -> UiEffect {
+/// The same operation in paint's own vocabulary, with `current` the colour the
+/// element's text paints in.
+///
+/// A drop shadow's blur is a radius as a box shadow's is, so it is half the
+/// deviation paint blurs by, and its colour crosses into linear here like
+/// every other colour paint is handed.
+fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
     match *op {
         FilterOp::Blur(radius) => UiEffect::Blur(radius),
         FilterOp::Brightness(amount) => UiEffect::ColorMatrix(UiColorMatrix::brightness(amount)),
@@ -65,6 +75,11 @@ fn paint_filter_op(op: &FilterOp) -> UiEffect {
         FilterOp::Grayscale(amount) => UiEffect::ColorMatrix(UiColorMatrix::grayscale(amount)),
         FilterOp::Opacity(amount) => UiEffect::ColorMatrix(UiColorMatrix::opacity(amount)),
         FilterOp::Saturate(amount) => UiEffect::ColorMatrix(UiColorMatrix::saturate(amount)),
+        FilterOp::DropShadow(shadow) => UiEffect::DropShadow {
+            offset: [shadow.offset_x, shadow.offset_y],
+            deviation: shadow.deviation(),
+            color: super::linear_rgba(shadow.color.resolve(current), 1.0),
+        },
     }
 }
 
@@ -93,7 +108,13 @@ fn paint_backdrop(
     // The backdrop is the chain's source, and the box's own opacity is the
     // last thing done to what the filters made of it.
     let mut chain = vec![UiEffect::Backdrop];
-    chain.extend(style.backdrop_filter.ops().iter().map(paint_filter_op));
+    chain.extend(
+        style
+            .backdrop_filter
+            .ops()
+            .iter()
+            .map(|op| paint_filter_op(op, style.color)),
+    );
     if opacity < 1.0 {
         chain.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity)));
     }
