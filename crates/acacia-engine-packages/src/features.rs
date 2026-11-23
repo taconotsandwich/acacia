@@ -132,8 +132,41 @@ pub fn generated_cargo_feature_entries_for_package(
         .unwrap_or_default()
 }
 
+/// A dependency that a context's package features pass each package on to,
+/// as that crate's own features for the package.
+pub(crate) struct Forward {
+    pub(crate) krate: &'static str,
+    pub(crate) context: CargoFeatureContext,
+    pub(crate) optional: bool,
+}
+
+/// The dependencies each context's package features forward to.
+pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
+    match context {
+        CargoFeatureContext::EditorApp => &[
+            Forward {
+                krate: "acacia-editor",
+                context: CargoFeatureContext::Editor,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-editor-host",
+                context: CargoFeatureContext::EditorHost,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-editor-runtime",
+                context: CargoFeatureContext::EditorRuntime,
+                optional: false,
+            },
+        ],
+        _ => &[],
+    }
+}
+
 /// A package's generated feature entries: its required packages' features,
-/// its own entries, and in the editor app, its editor crates.
+/// its features in the crates its context forwards to, its own entries, and
+/// in the editor app, its editor crates.
 pub(crate) fn generated_cargo_feature_entries_for_spec(
     context: CargoFeatureContext,
     spec: &EnginePackageSpec,
@@ -144,6 +177,14 @@ pub(crate) fn generated_cargo_feature_entries_for_spec(
             cargo_features_for_package(context, required)
                 .iter()
                 .map(|feature| (*feature).to_string()),
+        );
+    }
+    for forward in forwards_of(context) {
+        let marker = if forward.optional { "?" } else { "" };
+        entries.extend(
+            cargo_features_for_package(forward.context, spec.id)
+                .iter()
+                .map(|feature| format!("{}{marker}/{feature}", forward.krate)),
         );
     }
     entries.extend(

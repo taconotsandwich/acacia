@@ -232,10 +232,11 @@ editor-package-acacia-collections = [
 ]
 editor-package-acacia-editor = [
     "editor-package-acacia-ui",
-    "dep:acacia-editor",
-    "dep:acacia-editor-rs",
+    "acacia-editor?/editor-package-acacia-editor",
     "acacia-editor-host/editor-package-acacia-editor",
     "acacia-editor-runtime/editor-package-acacia-editor",
+    "dep:acacia-editor",
+    "dep:acacia-editor-rs",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-rendering",
@@ -300,10 +301,10 @@ editor-package-acacia-rendering2d = [
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
     "editor-package-acacia-post",
-    "dep:acacia-mesh",
     "acacia-editor?/editor-package-acacia-rendering3d",
     "acacia-editor-host/editor-package-acacia-rendering3d",
     "acacia-editor-runtime/editor-package-acacia-rendering3d",
+    "dep:acacia-mesh",
     "acacia-editor-ui/editor-package-acacia-rendering3d",
 ]
 editor-package-acacia-lighting2d = [
