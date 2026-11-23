@@ -341,6 +341,17 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     }
 }
 
+#[cfg(feature = "acacia-physics3d")]
+use acacia_physics3d::Rigidbody3D;
+
+/// Without the physics package the physics crate is not linked, and the world
+/// still holds a native component under the rigidbody's name that scripts must
+/// not resolve.
+#[cfg(not(feature = "acacia-physics3d"))]
+#[derive(Clone, Copy, Default, acacia_ecs::Component)]
+#[component(enableable)]
+struct Rigidbody3D;
+
 #[test]
 fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let (assembly_dll, _) = build_and_get_paths();
@@ -385,10 +396,10 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let mut world = World::new();
     insert_dispatcher(&mut world, dispatcher);
     world.insert_resource(ScriptTypeMap::new());
-    world.register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
+    world.register_component::<Rigidbody3D>("Rigidbody3D");
 
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
-    world.insert(entity, acacia_physics3d::Rigidbody3D::default());
+    world.insert(entity, Rigidbody3D::default());
 
     let target_handle = create_target_fn();
     let probe_handle = create_probe_fn();

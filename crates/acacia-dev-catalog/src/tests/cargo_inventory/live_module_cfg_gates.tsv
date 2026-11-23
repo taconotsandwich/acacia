@@ -79,9 +79,9 @@ acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
 acacia-render3d	integration	shader_registry	+shader-authoring
 acacia-script-cs	integration	nativeaot_hosting	+dotnet
-acacia-script-cs	script_lifecycle	audio_processors	+acacia-audio
+acacia-script-cs	script_lifecycle	audio_processors	all(+acacia-audio,+test-support)
 acacia-script-cs	script_lifecycle	behavior_lifecycle	+acacia-behavior
-acacia-script-cs	script_lifecycle	network	+acacia-networking
+acacia-script-cs	script_lifecycle	network	all(+acacia-networking,+test-support)
 acacia-script-cs	script_lifecycle	teleport	+dimension-3d
 acacia-script-cs	script_lifecycle	terrain	+acacia-terrain3d
 acacia-script-cs	script_lifecycle	ui_presentation	+acacia-ui

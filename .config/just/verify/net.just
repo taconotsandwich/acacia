@@ -207,7 +207,7 @@ net-clr-node-clone:
 [private, group("network-integration")]
 [metadata("id=net.clr-asset-replication", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 net-clr-asset-replication:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-networking,dimension-2d,dimension-3d,acacia-collections --test script_lifecycle network::compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
+    cargo test --locked -p acacia-script-cs --features dotnet,acacia-networking,dimension-2d,dimension-3d,acacia-collections,test-support --test script_lifecycle network::compiled_clr_asset_replication_preserves_initial_state_before_awake -- --exact
 
 # authority
 [private, group("network-integration")]

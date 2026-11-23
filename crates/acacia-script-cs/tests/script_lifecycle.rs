@@ -47,7 +47,7 @@ mod behavior_lifecycle;
 #[path = "script_lifecycle/ui_presentation.rs"]
 mod ui_presentation;
 
-#[cfg(feature = "acacia-networking")]
+#[cfg(all(feature = "acacia-networking", feature = "test-support"))]
 #[path = "script_lifecycle/network.rs"]
 mod network;
 
@@ -59,6 +59,6 @@ mod terrain;
 #[path = "script_lifecycle/teleport.rs"]
 mod teleport;
 
-#[cfg(feature = "acacia-audio")]
+#[cfg(all(feature = "acacia-audio", feature = "test-support"))]
 #[path = "script_lifecycle/audio_processors.rs"]
 mod audio_processors;
