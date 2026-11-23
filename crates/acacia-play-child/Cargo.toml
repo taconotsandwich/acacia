@@ -39,6 +39,7 @@ default = [
     "editor-package-acacia-lighting2d",
     "editor-package-acacia-post",
     "editor-package-acacia-rendering3d",
+    "editor-package-acacia-import-fbx",
     "editor-package-acacia-terrain2d",
     "editor-package-acacia-terrain3d",
     "editor-package-acacia-tilemap3d",
@@ -193,6 +194,10 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-water",
+]
+editor-package-acacia-import-fbx = [
+    "editor-package-acacia-rendering3d",
+    "acacia-editor-runtime?/editor-package-acacia-import-fbx",
 ]
 
 [dependencies]

@@ -20,6 +20,7 @@ acacia-editor-runtime	render_frame	game_view	all(+editor-package-acacia-renderin
 acacia-editor-runtime	render_frame	game_view_camera_effects	all(+editor-package-acacia-post,+editor-package-acacia-rendering2d,+editor-package-acacia-rendering3d,+editor-package-acacia-ui,+editor-package-acacia-window)
 acacia-editor-runtime	render_frame	game_view_sky	all(+editor-package-acacia-environment3d,+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)
 acacia-editor-runtime	render_frame	game_view_water	all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-water,+editor-package-acacia-window)
+acacia-editor-runtime	render_frame	imported_fbx	all(+editor-package-acacia-animation3d,+editor-package-acacia-import-fbx)
 acacia-editor-runtime	render_frame	player_parity	all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)
 acacia-editor-runtime	render_frame	shared_frames	all(+editor-package-acacia-rendering2d,+editor-package-acacia-ui,+editor-package-acacia-window)
 acacia-editor-ui	integration	ik	+editor-package-acacia-animation3d

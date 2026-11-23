@@ -251,6 +251,7 @@ editor-package-acacia-import-gltf = [
 editor-package-acacia-import-fbx = [
     "editor-package-acacia-rendering3d",
     "acacia-editor-host/editor-package-acacia-import-fbx",
+    "acacia-editor-runtime/editor-package-acacia-import-fbx",
 ]
 editor-package-acacia-import-obj = [
     "editor-package-acacia-rendering3d",
