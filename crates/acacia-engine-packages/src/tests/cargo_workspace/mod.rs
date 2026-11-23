@@ -370,6 +370,60 @@ fn the_root_manifest_lists_its_members_one_by_one() {
 }
 
 #[test]
+fn crates_inside_the_root_that_members_reach_by_path_are_members_too() {
+    let root = Path::new("/fixture");
+    let files = BTreeMap::from([
+        (
+            root.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"crates/app\"]\n",
+        ),
+        (
+            root.join("crates/app/Cargo.toml"),
+            r#"
+[package]
+name = "app"
+
+[dependencies]
+ui = { path = "assets/ui" }
+
+[dev-dependencies]
+outside = { path = "../../../elsewhere" }
+"#,
+        ),
+        (
+            root.join("crates/app/assets/ui/Cargo.toml"),
+            r#"
+[package]
+name = "ui"
+
+[dependencies]
+widgets = { path = "../../widgets" }
+"#,
+        ),
+        (
+            root.join("crates/app/widgets/Cargo.toml"),
+            "[package]\nname = \"widgets\"\n",
+        ),
+    ]);
+    let workspace = CargoWorkspace::read_with(root, |path| {
+        files
+            .get(path)
+            .map(|text| (*text).to_owned())
+            .ok_or_else(|| format!("no {}", path.display()))
+    })
+    .unwrap();
+
+    assert_eq!(
+        compiled(&workspace, &["app"], &FeatureSelection::default(), true),
+        ["app", "ui", "widgets"]
+    );
+    assert_eq!(
+        compiled(&workspace, &["ui"], &FeatureSelection::default(), false),
+        ["ui", "widgets"]
+    );
+}
+
+#[test]
 fn the_live_workspace_reads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let workspace = CargoWorkspace::read(&root).unwrap();

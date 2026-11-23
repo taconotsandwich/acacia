@@ -54,24 +54,45 @@ impl CargoWorkspace {
         })
     }
 
-    /// The workspace in `root`, each manifest's text from `read`.
+    /// The workspace in `root`, each manifest's text from `read`: the members
+    /// the root manifest lists and, as Cargo adds them, every crate inside
+    /// `root` a member reaches by a `path` edge.
     pub fn read_with(
         root: &Path,
         mut read: impl FnMut(&Path) -> Result<String, String>,
     ) -> Result<Self, String> {
         let root_manifest = root.join("Cargo.toml");
-        let folders = read_cargo_workspace_members(&root_manifest, &read(&root_manifest)?)?;
+        let mut pending = read_cargo_workspace_members(&root_manifest, &read(&root_manifest)?)?
+            .into_iter()
+            .map(|folder| root.join(folder).join("Cargo.toml"))
+            .collect::<Vec<_>>();
+        let inside = normalized(root);
         let mut members = BTreeMap::new();
         let mut manifests = BTreeMap::new();
-        for folder in folders {
-            let path = root.join(folder).join("Cargo.toml");
+        while let Some(path) = pending.pop() {
+            // Cargo, too, takes `..` back without asking the file system.
+            let path = normalized(&path);
+            if manifests.contains_key(&path) {
+                continue;
+            }
             let text = read(&path)?;
             let name = read_cargo_package_name(&path, &text)?;
             let info = read_cargo_manifest_info_from_text(&path, &text)?;
+            pending.extend(
+                [
+                    &info.dependencies,
+                    &info.build_dependencies,
+                    &info.dev_dependencies,
+                ]
+                .into_iter()
+                .flatten()
+                .filter_map(|(_, dependency)| dependency.path.clone())
+                .filter(|path| normalized(path).starts_with(&inside)),
+            );
             if members.insert(name.clone(), info).is_some() {
-                return Err(format!("workspace member {name} is listed twice"));
+                return Err(format!("two workspace members are named {name}"));
             }
-            manifests.insert(normalized(&path), name);
+            manifests.insert(path, name);
         }
         Ok(Self { members, manifests })
     }
