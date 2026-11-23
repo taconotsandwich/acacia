@@ -2,10 +2,10 @@
 //! `acacia::anti_aliasing` must land after every UI pass that paints `ldr`, so
 //! the `anti_aliased_ldr` snapshot composite binds to still carries the HUD.
 //!
-//! `acacia-post` cannot depend on `acacia-material`, so the geometry passes that
-//! would produce `hdr` and `depth` are stood in for by a local stub feature. The
-//! post, UI and composite features are the real ones, and the merge that places
-//! them is the real authority.
+//! The geometry passes that would produce `hdr` and `depth` belong to
+//! `acacia-material` and are stood in for by a local stub feature, so the graph
+//! holds only the chain under test. The post, UI and composite features are the
+//! real ones, and the merge that places them is the real authority.
 
 use acacia_binary::Table;
 use acacia_ecs::World;

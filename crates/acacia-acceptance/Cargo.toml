@@ -15,6 +15,20 @@ name = "acceptance"
 harness = false
 test = false
 
+# The render compositions below span render packages no single crate's
+# package reaches, so they build here with only the packages they name.
+[[test]]
+name = "authored_merge"
+required-features = ["acacia-rendering2d", "acacia-rendering3d", "acacia-ui"]
+
+[[test]]
+name = "post_2d_chain"
+required-features = ["acacia-rendering2d", "acacia-post"]
+
+[[test]]
+name = "post_3d_chain"
+required-features = ["acacia-rendering3d", "acacia-ui"]
+
 [dependencies]
 acacia-acceptance-native-script-probe = { path = "test-support/native-script-probe" }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
@@ -30,13 +44,17 @@ acacia-import = { path = "../acacia-import", default-features = false, features 
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
 acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
+acacia-post = { path = "../acacia-post", optional = true }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
@@ -45,6 +63,7 @@ acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"] }
 acacia-ui = { path = "../acacia-ui", default-features = false }
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-validation = { path = "../acacia-validation" }
 acacia-window = { path = "../acacia-window", default-features = false }
 base64.workspace = true

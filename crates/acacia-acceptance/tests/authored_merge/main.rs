@@ -1,11 +1,11 @@
 //! Additive startup-merge tests for `apply_authored_pipeline`, driven through a
 //! constructor registry populated by the real render packages.
 //!
-//! These moved here from `acacia-scripting-ffi` when the FFI crate stopped
-//! carrying its own copy of the authored-renderer machinery: the merge authority
-//! and the per-package constructors are the real subjects, so the tests build a
-//! `World` + `RenderPipeline` + registry directly and assert through
-//! `RenderPipeline::feature_info` instead of the FFI world-ptr helpers.
+//! The registry spans the 2D, 3D and UI render packages, which no single
+//! crate's package reaches. The merge authority and the per-package
+//! constructors are the real subjects, so the tests build a `World` +
+//! `RenderPipeline` + registry directly and assert through
+//! `RenderPipeline::feature_info`.
 
 use acacia_ecs::World;
 use acacia_render::config::apply_authored_pipeline;
