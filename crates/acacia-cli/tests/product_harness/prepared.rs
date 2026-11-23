@@ -8,6 +8,7 @@ use std::{
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+#[cfg(feature = "acacia-rendering")]
 use super::{
     build::{CargoLockSnapshot, assert_dependency_slices, build_cli, build_product},
     support::{copy_dir_recursive, fixture_root},
@@ -19,6 +20,9 @@ pub(super) struct PreparedProducts {
     pub(super) server: PathBuf,
 }
 
+/// Builds the products after playing the project on the linked GPU, which
+/// needs the rendering package.
+#[cfg(feature = "acacia-rendering")]
 pub(super) fn prepare(workspace: &Path, destination: &Path) -> PreparedProducts {
     fs::create_dir_all(destination).expect("create prepared network directory");
     let destination = destination
@@ -130,6 +134,7 @@ pub(super) fn load(destination: &Path) -> PreparedProducts {
     }
 }
 
+#[cfg(feature = "acacia-rendering")]
 fn copy_product(source: &Path, destination: &Path) {
     fs::create_dir_all(destination).expect("create retained network product directory");
     for entry in fs::read_dir(source).expect("read linked network product") {

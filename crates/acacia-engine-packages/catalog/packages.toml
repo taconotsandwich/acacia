@@ -107,6 +107,8 @@ facade_features = ["acacia-rendering"]
 facade_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader"]
 editor_host_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader", "dep:acacia-shader-aot", "acacia-editor-manifest?/editor-package-acacia-rendering"]
 build_feature_entries = ["dep:acacia-render", "dep:acacia-shader"]
+test_runner_feature_entries = ["dep:acacia-gpu-test-support"]
+cli_feature_entries = ["dep:acacia-gpu-test-support"]
 
 [[packages]]
 id = "acacia-compute"
@@ -304,6 +306,7 @@ facade_features = ["acacia-rendering3d"]
 facade_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "dep:acacia-render3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/runtime-render", "acacia-tween?/camera-3d", "acacia-tween?/material"]
 editor_host_feature_entries = ["dep:acacia-light3d", "dep:acacia-lightbake", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d", "acacia-render/immediate", "acacia-environment?/runtime-render", "acacia-post/post3d", "acacia-animation3d?/runtime-render", "acacia-editor-manifest?/editor-package-acacia-rendering3d", "acacia-tween?/camera-3d", "acacia-tween?/material"]
 build_feature_entries = ["dep:acacia-render3d", "dep:acacia-light3d", "dep:acacia-material"]
+cli_feature_entries = ["dep:acacia-light3d"]
 
 [[packages]]
 id = "acacia-import-gltf"

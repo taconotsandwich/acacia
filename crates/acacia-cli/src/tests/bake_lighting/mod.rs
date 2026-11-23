@@ -2,6 +2,7 @@ use std::fs;
 
 use super::*;
 
+#[cfg(feature = "acacia-rendering3d")]
 const SCENE: &str = r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
@@ -34,6 +35,7 @@ fn message(result: Result<(), CliError>) -> String {
     }
 }
 
+#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn bake_lighting_writes_each_volume_beside_the_scene() {
     let project = tempfile::tempdir().unwrap();

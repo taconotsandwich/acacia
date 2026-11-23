@@ -148,7 +148,7 @@ fast-cli-command-output:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features lighting --lib --bin acacia -- bake_lighting
+    cargo nextest run --locked -p acacia-cli --no-default-features --features lighting,acacia-rendering3d --lib --bin acacia -- bake_lighting
 
 # ECS ordinary tests
 [private, group("fast")]

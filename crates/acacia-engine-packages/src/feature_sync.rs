@@ -109,6 +109,21 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-build/Cargo.toml",
     },
     EnginePackageFeatureContext {
+        name: "run",
+        context: CargoFeatureContext::Run,
+        manifest: "crates/acacia-run/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
+        name: "test-runner",
+        context: CargoFeatureContext::TestRunner,
+        manifest: "crates/acacia-test-runner/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
+        name: "cli",
+        context: CargoFeatureContext::Cli,
+        manifest: "crates/acacia-cli/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
         name: "editor-app",
         context: CargoFeatureContext::EditorApp,
         manifest: "crates/acacia-editor-app/Cargo.toml",
