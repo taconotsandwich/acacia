@@ -3,6 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::cargo_workspace::CargoWorkspace;
 use crate::features::{features_of, package_requires_for_context};
 use crate::{
     CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog,
@@ -12,9 +13,9 @@ use crate::{
 };
 
 use super::cargo_manifest::{
-    CargoDependencyInfo, CargoManifestInfo, read_cargo_dependencies, read_cargo_dependency_table,
-    read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
-    read_cargo_workspace_members, read_target_feature_names,
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_dependencies, read_cargo_manifest_info,
+    read_cargo_manifest_info_optional_features, read_cargo_workspace_members,
+    read_target_feature_names,
 };
 use super::{
     ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan,
@@ -237,6 +238,9 @@ fn validate_source_crate_dependencies_match_catalog(
 }
 
 mod activation;
+mod default_leaks;
+
+pub(super) use default_leaks::FeatureLeaks;
 
 #[cfg(test)]
 pub(super) use activation::{
@@ -279,13 +283,6 @@ fn package_dependency_closure_with(
     visited
 }
 
-/// The dependency tables a crate can hard-own another crate through. Cargo
-/// builds dev-dependencies into every test of the crate and cannot make them
-/// optional, so they count like normal ones; `[target.*]` variants are merged
-/// into each.
-const OWNERSHIP_DEPENDENCY_TABLES: [&str; 3] =
-    ["dependencies", "build-dependencies", "dev-dependencies"];
-
 /// Catch ownership drift the activation walk cannot see: that walk only
 /// follows crates a package's *generated feature entries* reach, so a crate
 /// that links another package's crate unconditionally is invisible to it.
@@ -310,26 +307,34 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
             ));
         }
     }
+    let workspace = CargoWorkspace::read(root)?;
+    let member = |manifest: &Path| {
+        workspace
+            .member_at(manifest)
+            .ok_or_else(|| format!("{} is not a workspace member", manifest.display()))
+    };
+    let hosts = ENGINE_PACKAGE_FEATURE_CONTEXTS
+        .iter()
+        .map(|context| member(&root.join(context.manifest)).map(|(name, _)| name))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let mut leaks = FeatureLeaks::new(&workspace, &owners);
     for manifest_path in workspace_member_manifests(root)? {
-        let text = std::fs::read_to_string(&manifest_path)
-            .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-        let manifest_value = toml::from_str::<toml::Value>(&text)
-            .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
-        let Some(crate_name) = manifest_value
-            .get("package")
-            .and_then(|package| package.get("name"))
-            .and_then(toml::Value::as_str)
-        else {
-            return Err(format!("{} has no package name", manifest_path.display()));
-        };
-        for table in OWNERSHIP_DEPENDENCY_TABLES {
-            let dependencies = read_cargo_dependency_table(&manifest_path, &manifest_value, table)?;
+        let (crate_name, manifest) = member(&manifest_path)?;
+        for (table, dependencies) in [
+            ("dependencies", &manifest.dependencies),
+            ("build-dependencies", &manifest.build_dependencies),
+            ("dev-dependencies", &manifest.dev_dependencies),
+        ] {
             mismatches.extend(crate_ownership_mismatches(
                 crate_name,
                 table,
-                &dependencies,
+                dependencies,
                 &owners,
             ));
+            mismatches.extend(leaks.edge_mismatches(crate_name, table, dependencies)?);
+        }
+        if !hosts.contains(crate_name) {
+            mismatches.extend(leaks.own_default_mismatches(crate_name)?);
         }
     }
 

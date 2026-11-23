@@ -97,6 +97,43 @@ impl CargoWorkspace {
         Ok(Self { members, manifests })
     }
 
+    /// A workspace in a root that is not on disk: `members` are folders
+    /// under `crates/`, each with the rest of its manifest after `[package]`,
+    /// and `extra` follows the root manifest's member list.
+    #[cfg(test)]
+    pub(crate) fn fixture(extra: &str, members: &[(&str, &str)]) -> Result<Self, String> {
+        let root = Path::new("/fixture");
+        let listed = members
+            .iter()
+            .map(|(name, _)| format!("\"crates/{name}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut files = BTreeMap::from([(
+            root.join("Cargo.toml"),
+            format!("[workspace]\nmembers = [{listed}]\n{extra}"),
+        )]);
+        for (name, manifest) in members {
+            files.insert(
+                root.join("crates").join(name).join("Cargo.toml"),
+                format!("[package]\nname = \"{name}\"\n{manifest}"),
+            );
+        }
+        Self::read_with(root, |path| {
+            files
+                .get(path)
+                .cloned()
+                .ok_or_else(|| format!("no {}", path.display()))
+        })
+    }
+
+    /// The member whose manifest is `manifest`, with its manifest model.
+    pub(crate) fn member_at(&self, manifest: &Path) -> Option<(&str, &CargoManifestInfo)> {
+        let name = self.manifests.get(&normalized(manifest))?;
+        self.members
+            .get_key_value(name)
+            .map(|(name, info)| (name.as_str(), info))
+    }
+
     /// The workspace crates Cargo compiles to build `selected` with
     /// `selection`, each with the features on in it. With `dev_dependencies`,
     /// as for tests, benches and examples, the selected crates' development
@@ -154,9 +191,9 @@ impl CargoWorkspace {
     }
 
     /// The member an edge reaches, if it is a path edge to one.
-    fn member_at(&self, dependency: &CargoDependencyInfo) -> Option<&str> {
-        let path = dependency.path.as_deref()?;
-        self.manifests.get(&normalized(path)).map(String::as_str)
+    pub(crate) fn edge_target(&self, dependency: &CargoDependencyInfo) -> Option<&str> {
+        self.member_at(dependency.path.as_deref()?)
+            .map(|(name, _)| name)
     }
 }
 
@@ -268,7 +305,7 @@ impl<'a> Resolution<'a> {
             return Ok(());
         }
         self.on.insert((name, key.to_owned()));
-        if let Some(target) = self.workspace.member_at(dependency) {
+        if let Some(target) = self.workspace.edge_target(dependency) {
             self.compile(target)?;
             if dependency.default_features {
                 self.feature(target, "default")?;
@@ -369,7 +406,7 @@ impl<'a> Resolution<'a> {
         for (table, dependencies) in self.tables(name) {
             if let Some(dependency) = dependencies.get(key)
                 && self.linked.contains(&(name, table, key.to_owned()))
-                && let Some(target) = self.workspace.member_at(dependency)
+                && let Some(target) = self.workspace.edge_target(dependency)
             {
                 targets.insert(target);
             }

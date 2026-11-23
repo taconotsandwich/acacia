@@ -144,7 +144,7 @@ pub(crate) fn read_cargo_dev_dependencies(
     read_cargo_dependency_table(path, manifest, "dev-dependencies")
 }
 
-pub(super) fn read_cargo_dependency_table(
+fn read_cargo_dependency_table(
     path: &Path,
     manifest: &toml::Value,
     table_name: &str,

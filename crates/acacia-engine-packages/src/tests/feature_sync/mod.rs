@@ -3,9 +3,9 @@ use std::path::Path;
 
 use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo, read_target_feature_names};
 use super::contracts::{
-    CrateActivation, activated_crate_target, activated_engine_dependencies, crate_ownership_map,
-    crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
-    package_dependency_closure_for_context,
+    CrateActivation, FeatureLeaks, activated_crate_target, activated_engine_dependencies,
+    crate_ownership_map, crate_ownership_mismatches, engine_dependency_reachable,
+    package_dependency_closure, package_dependency_closure_for_context,
 };
 use super::*;
 use crate::features::features_of;

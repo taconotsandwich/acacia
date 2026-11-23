@@ -189,3 +189,92 @@ fn crate_ownership_holds_dev_dependencies_to_the_same_reach() {
         "{mismatches:?}"
     );
 }
+
+/// A tool in no package, a neutral host whose `sound` feature (on by
+/// default) links a crate of the audio package, and that crate.
+fn sound_workspace(tool_edge: &str) -> crate::cargo_workspace::CargoWorkspace {
+    crate::cargo_workspace::CargoWorkspace::fixture(
+        "",
+        &[
+            (
+                "acacia-fake-tool",
+                &format!("[dependencies]\nacacia-fake-host = {{ path = \"../acacia-fake-host\"{tool_edge} }}\n"),
+            ),
+            (
+                "acacia-fake-host",
+                "[features]\ndefault = [\"sound\"]\nsound = [\"dep:acacia-fake-sound\"]\n\
+                 [dependencies]\nacacia-fake-sound = { path = \"../acacia-fake-sound\", optional = true }\n",
+            ),
+            ("acacia-fake-sound", ""),
+        ],
+    )
+    .unwrap()
+}
+
+fn tool_edge_leaks(tool_edge: &str) -> Vec<String> {
+    let owners = BTreeMap::from([("acacia-fake-sound", vec!["acacia-audio"])]);
+    let workspace = sound_workspace(tool_edge);
+    let (_, tool) = workspace
+        .member_at(Path::new("/fixture/crates/acacia-fake-tool/Cargo.toml"))
+        .unwrap();
+    FeatureLeaks::new(&workspace, &owners)
+        .edge_mismatches("acacia-fake-tool", "dependencies", &tool.dependencies)
+        .unwrap()
+}
+
+#[test]
+fn an_edge_that_keeps_package_defaults_on_is_held_to_the_reach() {
+    // The host itself is neutral, so the edge is legal; its defaults are
+    // not: they build the audio package into every build of the tool.
+    let mismatches = tool_edge_leaks("");
+    assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+    assert!(
+        mismatches[0].starts_with(
+            "acacia-fake-tool [dependencies] takes acacia-fake-host with its default features, \
+             which turn on packages beyond acacia-fake-tool's reach: acacia-audio (acacia-fake-sound)"
+        ),
+        "{mismatches:?}"
+    );
+
+    assert_eq!(
+        tool_edge_leaks(", default-features = false"),
+        Vec::<String>::new(),
+        "with defaults off the edge builds no package",
+    );
+
+    let named = tool_edge_leaks(", default-features = false, features = [\"sound\"]");
+    assert_eq!(named.len(), 1, "{named:?}");
+    assert!(
+        named[0].contains("takes acacia-fake-host with sound,"),
+        "naming the feature on the edge selects the package just the same: {named:?}"
+    );
+}
+
+#[test]
+fn a_crates_own_defaults_are_held_to_its_reach() {
+    let workspace = sound_workspace("");
+    let leaks = |host_owner: &'static str| {
+        let owners = BTreeMap::from([
+            ("acacia-fake-host", vec![host_owner]),
+            ("acacia-fake-sound", vec!["acacia-audio"]),
+        ]);
+        FeatureLeaks::new(&workspace, &owners)
+            .own_default_mismatches("acacia-fake-host")
+            .unwrap()
+    };
+
+    let mismatches = leaks("acacia-rendering");
+    assert_eq!(mismatches.len(), 1, "{mismatches:?}");
+    assert!(
+        mismatches[0].starts_with(
+            "acacia-fake-host's default features turn on packages beyond its reach: \
+             acacia-audio (acacia-fake-sound)"
+        ),
+        "{mismatches:?}"
+    );
+    assert_eq!(
+        leaks("acacia-audio"),
+        Vec::<String>::new(),
+        "a default within the crate's own package is fine",
+    );
+}

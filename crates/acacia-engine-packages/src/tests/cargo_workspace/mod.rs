@@ -7,28 +7,7 @@ fn workspace(members: &[(&str, &str)]) -> Result<CargoWorkspace, String> {
 }
 
 fn workspace_with_root(extra: &str, members: &[(&str, &str)]) -> Result<CargoWorkspace, String> {
-    let root = Path::new("/fixture");
-    let listed = members
-        .iter()
-        .map(|(name, _)| format!("\"crates/{name}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let mut files = BTreeMap::from([(
-        root.join("Cargo.toml"),
-        format!("[workspace]\nmembers = [{listed}]\n{extra}"),
-    )]);
-    for (name, manifest) in members {
-        files.insert(
-            root.join("crates").join(name).join("Cargo.toml"),
-            format!("[package]\nname = \"{name}\"\n{manifest}"),
-        );
-    }
-    CargoWorkspace::read_with(root, |path| {
-        files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| format!("no {}", path.display()))
-    })
+    CargoWorkspace::fixture(extra, members)
 }
 
 fn selection(default_features: bool, all_features: bool, features: &[&str]) -> FeatureSelection {
