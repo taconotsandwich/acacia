@@ -457,9 +457,10 @@ acacia-water = [
 [lints]
 workspace = true
 
+# The prepare command plays each project on the linked GPU.
 [[example]]
 name = "network_workloads"
-required-features = []
+required-features = ["acacia-rendering"]
 
 # The product harness plays each project on the linked GPU.
 [[test]]

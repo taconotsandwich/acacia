@@ -8,6 +8,7 @@ mod build;
 #[allow(dead_code)]
 #[path = "../product_harness/prepared.rs"]
 mod prepared;
+#[cfg(feature = "acacia-rendering")]
 use super::product_support as support;
 
 const A_SHA256: &str = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb";
