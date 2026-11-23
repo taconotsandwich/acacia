@@ -102,6 +102,7 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video",
+    "acacia-video/audio",
     "acacia-ui-authoring/acacia-video",
     "dep:acacia-video-ffmpeg",
 ]
@@ -293,7 +294,6 @@ libc = { version = "=0.2.191", optional = true }
 
 [dev-dependencies]
 crossbeam-channel.workspace = true
-acacia-video = { path = "../acacia-video", default-features = false, features = ["audio"] }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph-view = { path = "../acacia-graph-view" }
