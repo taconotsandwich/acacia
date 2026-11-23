@@ -114,7 +114,14 @@ fn file_timeline_overflow_releases_its_storage_and_preserves_file() {
 
 #[test]
 fn file_replay_admits_encoding_file_and_timeline_and_cleans_up_failures() {
-    let original = parse(&source(3, 16)).timeline(0, 48_000).unwrap();
+    let original = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &source(3, 16),
+        MidiFileOptions::default(),
+    )
+    .unwrap()
+    .timeline(0, 48_000)
+    .unwrap();
     let saved = serde_json::to_value(BorrowedTimeline::capture(&original)).unwrap();
     let memory = AudioMemory::default();
     let prepare = || serde_json::from_value::<RecordedTimeline>(saved.clone()).unwrap();

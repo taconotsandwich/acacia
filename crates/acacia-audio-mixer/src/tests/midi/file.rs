@@ -4,9 +4,7 @@ use proptest::prelude::*;
 #[path = "file_memory.rs"]
 mod memory;
 
-#[path = "support.rs"]
-mod support;
-use support::*;
+use acacia_benchmark_support::midi_file_fixture::{chunk, smf};
 
 #[test]
 fn running_status_preserves_channel_messages_and_end_silence() {
@@ -18,7 +16,12 @@ fn running_status_preserves_channel_messages_and_end_silence() {
             0x2f, 0,
         ]],
     );
-    let file = parse(&bytes);
+    let file = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &bytes,
+        MidiFileOptions::default(),
+    )
+    .unwrap();
     assert_eq!(file.format(), MidiFileFormat::SingleTrack);
     assert_eq!(file.division(), MidiFileDivision::TicksPerQuarter(96));
     assert_eq!(file.sequence_count(), 1);
@@ -79,7 +82,12 @@ fn conductor_tempo_keeps_fractional_samples_and_orders_simultaneous_tracks() {
             ],
         ],
     );
-    let file = parse(&bytes);
+    let file = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &bytes,
+        MidiFileOptions::default(),
+    )
+    .unwrap();
     let timeline = file.timeline(0, 10).unwrap();
     assert_eq!(timeline.duration_frames(), 4);
     let notes: Vec<_> = timeline
@@ -108,7 +116,12 @@ fn format_two_has_independent_tempos_and_sequence_lengths() {
             ],
         ],
     );
-    let file = parse(&bytes);
+    let file = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &bytes,
+        MidiFileOptions::default(),
+    )
+    .unwrap();
     assert_eq!(file.sequence_count(), 2);
     let first = file.timeline(0, 48_000).unwrap();
     let second = file.timeline(1, 48_000).unwrap();
@@ -138,7 +151,12 @@ fn smpte_uses_fixed_time_and_exact_drop_frame_ratio() {
             0x2f,
             0,
         ]);
-        let file = parse(&smf(0, division, &[&track]));
+        let file = MidiFile::parse(
+            &acacia_audio_core::AudioMemory::default(),
+            &smf(0, division, &[&track]),
+            MidiFileOptions::default(),
+        )
+        .unwrap();
         assert_eq!(
             file.timeline(0, 30_000).unwrap().duration_frames(),
             expected
@@ -156,7 +174,12 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
             0xf7, 0, 0xf7, 4, 0xf8, 0xf2, 0, 1, 0, 0xff, 0x70, 3, 0xff, 0x80, 0, 0, 0xff, 0x2f, 0,
         ]],
     );
-    let file = parse(&bytes);
+    let file = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &bytes,
+        MidiFileOptions::default(),
+    )
+    .unwrap();
     let events = file.tracks()[0].events();
     assert_eq!(
         events.iter().map(|event| event.tick).collect::<Vec<_>>(),
@@ -191,13 +214,18 @@ fn timed_sysex_packets_escape_bytes_and_unknown_metadata_are_preserved() {
 
 #[test]
 fn sample_clock_overflow_is_reported_without_losing_the_file() {
-    let file = parse(&smf(
-        0,
-        1,
-        &[&[
-            0, 0xff, 0x51, 3, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f, 0xff, 0x2f, 0,
-        ]],
-    ));
+    let file = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &smf(
+            0,
+            1,
+            &[&[
+                0, 0xff, 0x51, 3, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f, 0xff, 0x2f, 0,
+            ]],
+        ),
+        MidiFileOptions::default(),
+    )
+    .unwrap();
     assert!(file.timeline(0, u32::MAX).is_err());
     assert!(file.timeline(0, 48_000).is_ok());
     assert_eq!(file.tracks()[0].duration_ticks(), 0x0fff_ffff);
@@ -210,7 +238,18 @@ fn header_extensions_and_odd_length_unknown_chunks_are_skipped() {
     chunk(&mut bytes, b"JUNK", &[1, 2, 3]);
     chunk(&mut bytes, b"MTrk", &[0, 0xff, 0x2f, 2, 9, 8]);
     chunk(&mut bytes, b"TAIL", &[]);
-    assert_eq!(parse(&bytes).tracks()[0].events().len(), 1);
+    assert_eq!(
+        MidiFile::parse(
+            &acacia_audio_core::AudioMemory::default(),
+            &bytes,
+            MidiFileOptions::default()
+        )
+        .unwrap()
+        .tracks()[0]
+            .events()
+            .len(),
+        1
+    );
 }
 
 #[test]

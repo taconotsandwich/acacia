@@ -2,7 +2,7 @@ use super::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[cfg(feature = "wav")]
-use super::dls::fixtures;
+use acacia_benchmark_support::midi_dls_fixture as fixtures;
 
 #[test]
 fn bank_definition_storage_covers_capacity_and_follows_shared_owners() {

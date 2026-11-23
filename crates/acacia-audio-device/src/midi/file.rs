@@ -12,8 +12,4 @@ pub use playback::MidiFileDispatch;
 pub use playback::MidiFilePlayback;
 pub use playback::MidiFilePlaybackStatus;
 
-#[cfg(feature = "test-support")]
-pub mod playback;
-
-#[cfg(not(feature = "test-support"))]
 mod playback;

@@ -54,9 +54,6 @@ pub(crate) mod bank;
 #[path = "tests/device_seams/midi/decoder.rs"]
 mod decoder;
 #[cfg(test)]
-#[path = "tests/device_seams/midi/file.rs"]
-mod file;
-#[cfg(test)]
 #[path = "tests/device_seams/midi/input.rs"]
 mod input;
 #[cfg(test)]

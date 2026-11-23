@@ -4,8 +4,7 @@ use crate::{
 use acacia_audio_core::{AudioClipData, AudioError};
 use proptest::prelude::*;
 
-#[path = "dls_fixtures.rs"]
-pub(super) mod fixtures;
+use acacia_benchmark_support::midi_dls_fixture as fixtures;
 use fixtures::*;
 
 fn load(bytes: &[u8]) -> MidiSampleBank {

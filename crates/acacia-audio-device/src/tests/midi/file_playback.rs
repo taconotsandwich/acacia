@@ -1,6 +1,7 @@
 use super::*;
+use crate::state::AudioStateInternal as _;
 use crate::{AudioCommand, AudioConfig, AudioState, BeatClock, DspClock};
-use acacia_audio_device::state::AudioStateInternal as _;
+use std::sync::Arc;
 
 fn audio() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(32);
@@ -8,11 +9,16 @@ fn audio() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
 }
 
 fn timeline() -> MidiFileTimeline {
-    parse(&smf(
-        0,
-        24_000,
-        &[&[0, 0x90, 60, 100, 10, 0x80, 60, 0, 10, 0xff, 0x2f, 0]],
-    ))
+    MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &smf(
+            0,
+            24_000,
+            &[&[0, 0x90, 60, 100, 10, 0x80, 60, 0, 10, 0xff, 0x2f, 0]],
+        ),
+        MidiFileOptions::default(),
+    )
+    .unwrap()
     .timeline(0, 48_000)
     .unwrap()
 }
@@ -156,9 +162,14 @@ fn loops_deliver_end_before_restart_and_disabling_loop_finishes_the_current_iter
     assert_eq!(take(&mut player), (40, 40, 1, 20));
     assert!(player.status().unwrap().finished);
     assert_eq!(player.status().unwrap().position_frame, 20);
-    let empty = parse(&smf(0, 96, &[&[0, 0xff, 0x2f, 0]]))
-        .timeline(0, 48_000)
-        .unwrap();
+    let empty = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &smf(0, 96, &[&[0, 0xff, 0x2f, 0]]),
+        MidiFileOptions::default(),
+    )
+    .unwrap()
+    .timeline(0, 48_000)
+    .unwrap();
     let mut zero = MidiFilePlayback::new(&audio, empty, 40).unwrap();
     assert!(zero.set_looping(true).is_err());
     assert_eq!(take(&mut zero), (40, 40, 0, 0));
@@ -226,9 +237,14 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
         )
         .is_err()
     );
-    let wrong = parse(&smf(0, 96, &[&[0, 0xff, 0x2f, 0]]))
-        .timeline(0, 44_100)
-        .unwrap();
+    let wrong = MidiFile::parse(
+        &acacia_audio_core::AudioMemory::default(),
+        &smf(0, 96, &[&[0, 0xff, 0x2f, 0]]),
+        MidiFileOptions::default(),
+    )
+    .unwrap()
+    .timeline(0, 44_100)
+    .unwrap();
     assert!(MidiFilePlayback::new(&first, wrong, 0).is_err());
     assert!(MidiFilePlayback::new(&first, timeline(), u64::MAX - 19).is_err());
     let clock = first.clock_handle();
@@ -243,7 +259,7 @@ fn invalid_clock_rate_foreign_clock_and_overflow_are_rejected() {
 #[test]
 fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     let config = AudioConfig::default();
-    let control = acacia_audio_device::state::AudioRuntimeControl::new(Default::default());
+    let control = crate::state::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
     let (tx, _rx) = acacia_audio_mixer::transport::runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
@@ -281,6 +297,5 @@ fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     retired.stop();
 }
 
-#[path = "../../../../acacia-audio-mixer/src/tests/midi/support.rs"]
-mod support;
-use support::*;
+use acacia_audio_mixer::midi::file::{MidiFile, MidiFileOptions};
+use acacia_benchmark_support::midi_file_fixture::smf;

@@ -246,3 +246,6 @@ pub use audio_plugin::AudioPluginFixture;
 pub mod audio_processor_fixture;
 pub mod reflection_fixture;
 pub mod wav_fixture;
+
+pub mod midi_dls_fixture;
+pub mod midi_file_fixture;

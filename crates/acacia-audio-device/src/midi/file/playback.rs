@@ -71,14 +71,12 @@ impl MidiFilePlayback {
     pub fn timeline(&self) -> &MidiFileTimeline {
         &self.cursor.timeline
     }
-    test_access! {
 
-        fn start(&self) -> Result<u64, AudioError> {
-            self.fixed_start
-                .unwrap_or_else(|| self.at.dsp_sample())
-                .checked_add(self.shift)
-                .ok_or_else(|| invalid("paused file start exceeds the DSP sample range"))
-        }
+    fn start(&self) -> Result<u64, AudioError> {
+        self.fixed_start
+            .unwrap_or_else(|| self.at.dsp_sample())
+            .checked_add(self.shift)
+            .ok_or_else(|| invalid("paused file start exceeds the DSP sample range"))
     }
 
     fn require_open(&self) -> Result<(), AudioError> {
@@ -179,47 +177,49 @@ impl MidiFilePlayback {
     pub fn pop_due(&mut self) -> Result<Option<MidiFileDispatch<'_>>, AudioError> {
         self.pop_due_if(|_| true)
     }
-    test_access! {
 
-        pub(crate) fn pop_due_if(
-            &mut self,
-            accept: impl FnOnce(&MidiFileDispatch<'_>) -> bool,
-        ) -> Result<Option<MidiFileDispatch<'_>>, AudioError> {
-            self.runtime.require_active()?;
-            if self.stopped || self.paused_at.is_some() || self.runtime.clock.is_paused() {
-                return Ok(None);
-            }
-            let Some(due) = self.cursor.peek()? else {
-                return Ok(None);
-            };
-            let start = self.start()?;
-            let scheduled = start
-                .checked_add(due.offset)
-                .ok_or_else(|| invalid("file event exceeds the DSP sample range"))?;
-            let actual = self.runtime.clock.current_samples();
-            if actual < scheduled {
-                return Ok(None);
-            }
-            let dispatch = MidiFileDispatch {
-                scheduled_sample: scheduled,
-                actual_sample: actual,
-                iteration: due.iteration,
-                event: self.cursor.timeline.event(due.index).unwrap(),
-            };
-            if !accept(&dispatch) {
-                return Ok(None);
-            }
-            self.cursor.accept(due);
-            self.fixed_start = Some(start);
-            self.shift = 0;
-            self.dispatched = self.dispatched.saturating_add(1);
-            self.late = self.late.saturating_add(u64::from(actual > scheduled));
-            Ok(Some(MidiFileDispatch {
-                scheduled_sample: scheduled,
-                actual_sample: actual,
-                iteration: due.iteration,
-                event: self.cursor.timeline.event(due.index).unwrap(),
-            }))
+    pub(crate) fn pop_due_if(
+        &mut self,
+        accept: impl FnOnce(&MidiFileDispatch<'_>) -> bool,
+    ) -> Result<Option<MidiFileDispatch<'_>>, AudioError> {
+        self.runtime.require_active()?;
+        if self.stopped || self.paused_at.is_some() || self.runtime.clock.is_paused() {
+            return Ok(None);
         }
+        let Some(due) = self.cursor.peek()? else {
+            return Ok(None);
+        };
+        let start = self.start()?;
+        let scheduled = start
+            .checked_add(due.offset)
+            .ok_or_else(|| invalid("file event exceeds the DSP sample range"))?;
+        let actual = self.runtime.clock.current_samples();
+        if actual < scheduled {
+            return Ok(None);
+        }
+        let dispatch = MidiFileDispatch {
+            scheduled_sample: scheduled,
+            actual_sample: actual,
+            iteration: due.iteration,
+            event: self.cursor.timeline.event(due.index).unwrap(),
+        };
+        if !accept(&dispatch) {
+            return Ok(None);
+        }
+        self.cursor.accept(due);
+        self.fixed_start = Some(start);
+        self.shift = 0;
+        self.dispatched = self.dispatched.saturating_add(1);
+        self.late = self.late.saturating_add(u64::from(actual > scheduled));
+        Ok(Some(MidiFileDispatch {
+            scheduled_sample: scheduled,
+            actual_sample: actual,
+            iteration: due.iteration,
+            event: self.cursor.timeline.event(due.index).unwrap(),
+        }))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/midi/file_playback.rs"]
+mod tests;
