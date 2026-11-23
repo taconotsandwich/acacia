@@ -1798,13 +1798,7 @@ name = "acacia-gpu-test-support"
 version = "0.1.0"
 dependencies = [
  "acacia-gpu",
- "acacia-post",
- "acacia-render3d",
- "acacia-shader",
- "acacia-vfx",
- "pollster 1.0.1",
  "toml",
- "wgpu",
 ]
 
 [[package]]
@@ -3833,6 +3827,7 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+ "wgpu",
 ]
 
 [[package]]

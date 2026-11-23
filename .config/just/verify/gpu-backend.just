@@ -75,7 +75,7 @@ gpu-wgpu-timestamps:
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-downlevel-storage-buffer-contract:
-    cargo test -p acacia-gpu-test-support --test integration four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five --locked -- --exact --nocapture
+    cargo test -p acacia-vfx --features shader-authoring --test integration downlevel_storage_buffers::four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five --locked -- --exact --nocapture
 
 # GPU ordered backend recording contract
 [private, group("gpu")]

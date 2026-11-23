@@ -132,3 +132,4 @@ acacia-tween	integration	property_tests	+dimension-3d
 acacia-tween	integration	snapshot_tests	+dimension-3d
 acacia-tween	integration	system_tests	+dimension-3d
 acacia-ui-paint	integration	shader_registry	+shader-authoring
+acacia-vfx	integration	downlevel_storage_buffers	+shader-authoring
