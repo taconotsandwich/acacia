@@ -309,13 +309,11 @@ fn draw_group_range(
             let Some((pipeline, scene_kind)) = resolve_builtin_pipeline(ctx, spec) else {
                 return;
             };
-            let mut camera = ctx.media_bg;
             let scene_bg = match scene_kind {
                 SceneBindingKind::ShaderGraph => {
-                    let (Some(plain), Some(empty)) = (ctx.authored_camera, ctx.graph_empty) else {
+                    let Some(empty) = ctx.graph_empty else {
                         return;
                     };
-                    camera = plain;
                     empty
                 }
                 SceneBindingKind::Unlit => &ctx.unlit_pipeline.empty_bg,
@@ -338,7 +336,7 @@ fn draw_group_range(
                 state.pipeline = Some(pipeline);
             }
             if state.scene != Some(scene_kind) {
-                pass.set_bind_group(0, camera, &[]);
+                pass.set_bind_group(0, ctx.media_bg, &[]);
                 pass.set_bind_group(1, scene_bg, &[]);
                 state.scene = Some(scene_kind);
             }

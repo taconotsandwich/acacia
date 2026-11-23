@@ -39,7 +39,10 @@ impl EmitCtx<'_> {
             alpha.as_deref().unwrap_or("_out_color.w")
         );
         emit_alpha_cutoff(&mut f);
-        let _ = writeln!(f, "    return vec4<f32>(_out_color.xyz, _out_alpha);");
+        let _ = writeln!(
+            f,
+            "    return apply_vertex_media(in, vec4<f32>(_out_color.xyz, _out_alpha));"
+        );
         f.push_str("}\n");
         Ok(f)
     }

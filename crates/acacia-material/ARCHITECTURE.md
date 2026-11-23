@@ -90,8 +90,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `VisibilityBitset3D` on the main view (two-phase or forward HiZ), GPU-culls
    extra cameras/probes, and union-culls shadow views (1..=8 frusta) with table
    LOD (`AcaciaObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature` culls
-   (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort` and compacts indirect draws per
-   view. Only batched passes draw graphs, by pipeline and sidedness; their alpha cutoff is a bound uniform.
+   (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort` and compacts indirect draws per view. Only
+   batched passes draw graphs, by pipeline and sidedness: alpha cutoff is a bound uniform, blended ones run `vs_media`.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    light buffer and shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other

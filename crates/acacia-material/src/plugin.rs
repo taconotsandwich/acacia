@@ -403,6 +403,7 @@ impl UnlitPlugin {
             pbr: init.default_pbr_material_bg,
             stylized: init.default_stylized_material_bg,
             camera_layout: init.camera_ub.layout,
+            media_camera_layout: init.unlit_pipeline.media_camera_bg_layout,
             empty_layout: init.empty_bg_layout,
             unlit_layout: init.material_bg_layout,
             lit_layout: init.lit_material_bg_layout,

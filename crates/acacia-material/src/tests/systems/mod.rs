@@ -246,6 +246,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     let defaults = DefaultMaterialBindGroups {
         empty: acacia_gpu::GpuBindGroupId::PLACEHOLDER,
         camera_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
+        media_camera_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
         empty_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
         unlit: GpuBindGroupId::PLACEHOLDER,
         lit: GpuBindGroupId::PLACEHOLDER,
@@ -406,6 +407,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     let defaults = DefaultMaterialBindGroups {
         empty: acacia_gpu::GpuBindGroupId::PLACEHOLDER,
         camera_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
+        media_camera_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
         empty_layout: acacia_gpu::GpuBindGroupLayoutId::PLACEHOLDER,
         unlit: GpuBindGroupId::PLACEHOLDER,
         lit: GpuBindGroupId::PLACEHOLDER,

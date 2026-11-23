@@ -50,6 +50,7 @@ fn scene() -> Option<Scene> {
         pbr: GpuBindGroupId::PLACEHOLDER,
         stylized: GpuBindGroupId::PLACEHOLDER,
         camera_layout: GpuBindGroupLayoutId::PLACEHOLDER,
+        media_camera_layout: GpuBindGroupLayoutId::PLACEHOLDER,
         empty_layout: GpuBindGroupLayoutId::PLACEHOLDER,
         unlit_layout: UnlitMaterial::bind_group_layout(&gpu, &mut bind_groups),
         lit_layout: LitMaterial::bind_group_layout(&gpu, &mut bind_groups),

@@ -261,7 +261,11 @@ pub(super) fn prepare_material_draw(
                 material,
                 binding.layout,
                 GraphPipelineLayouts {
-                    camera: default_materials.camera_layout,
+                    camera: if material.uses_blend_pipeline() {
+                        default_materials.media_camera_layout
+                    } else {
+                        default_materials.camera_layout
+                    },
                     empty: default_materials.empty_layout,
                     model: default_materials.model_layout,
                 },

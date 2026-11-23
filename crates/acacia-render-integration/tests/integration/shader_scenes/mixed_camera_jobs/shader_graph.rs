@@ -115,6 +115,41 @@ fn an_unlit_graph_draws_as_the_unlit_material_of_its_color() {
     assert_eq!(graph_pixels(&gpu, 1, &graph, &[], NO_EXTRA), want);
 }
 
+#[cfg(feature = "acacia-environment3d")]
+#[test]
+fn an_unlit_graph_receives_the_same_fog_as_the_unlit_material() {
+    use acacia_environment::{EnvironmentPlugin, VolumetricFog};
+    use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
+    use glam::UVec3;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    const FOG: Extra = Extra {
+        registries: &[],
+        setup: |app| {
+            app.add_plugin(EnvironmentPlugin);
+            let entity = app.world.spawn();
+            app.world
+                .add_component(entity, VolumetricFog::default().with_density(0.02).with_anisotropy(0.3));
+            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
+            pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
+                grid_size: UVec3::new(16, 16, 32),
+                ..Default::default()
+            })));
+        },
+    };
+    let disabled = ["acacia::world_sprites"];
+    for alpha_mode in [AlphaMode::Opaque, AlphaMode::Blend] {
+        let material = unlit_blue().with_alpha_mode(alpha_mode);
+        let clear = world_space_pixels(&gpu, 1, &material, None, &disabled, NO_EXTRA);
+        let want = world_space_pixels(&gpu, 1, &material, None, &disabled, FOG);
+        assert_ne!(want[1], clear[1], "fog must reach the {alpha_mode:?} box");
+        let graph = bake_graph(&gpu, &unlit_blue_graph(1.0), alpha_mode);
+        assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, FOG), want, "{alpha_mode:?}");
+    }
+}
+
 #[test]
 fn a_blended_unlit_graph_at_full_opacity_draws_as_an_opaque_one() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

@@ -18,6 +18,7 @@ pub struct DefaultMaterialBindGroups {
     pub pbr: GpuBindGroupId,
     pub stylized: GpuBindGroupId,
     pub camera_layout: GpuBindGroupLayoutId,
+    pub media_camera_layout: GpuBindGroupLayoutId,
     pub empty_layout: GpuBindGroupLayoutId,
     pub unlit_layout: GpuBindGroupLayoutId,
     pub lit_layout: GpuBindGroupLayoutId,

@@ -96,7 +96,11 @@ pub(crate) fn prepare_graph_pipeline(
             layout: &pipeline_layouts,
             vertex: CachedVertexState {
                 shader,
-                entry_point: "vs_main",
+                entry_point: if material.uses_blend_pipeline() {
+                    "vs_media"
+                } else {
+                    "vs_main"
+                },
                 buffers: std::slice::from_ref(&vertex_layout),
             },
             fragment: Some(CachedFragmentState {

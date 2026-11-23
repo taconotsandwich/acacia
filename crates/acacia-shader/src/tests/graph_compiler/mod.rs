@@ -7,6 +7,7 @@ use super::*;
 
 /// Stand-ins for the shared modules generated graphs import. They hold only
 /// what the graphs below reach, so these tests judge the emitter's WGSL.
+/// Vertex media hands its color back unchanged, as it does without fog.
 const IMPORT_STAND_INS: [(&str, &str); 4] = [
     (
         "shaders/common/uniforms.wgsl",
@@ -26,6 +27,9 @@ const IMPORT_STAND_INS: [(&str, &str); 4] = [
             "    @location(9) lightmap_uv: vec2<f32>,\n",
             "    @location(10) @interpolate(flat) gi_index: u32,\n",
             "};\n",
+            "fn apply_vertex_media(in: VertexOutput, color: vec4<f32>) -> vec4<f32> {\n",
+            "    return color;\n",
+            "}\n",
         ),
     ),
     (
@@ -254,7 +258,7 @@ fn alpha_cutoff_bounds(module: &Module) -> Vec<f32> {
             } if reads_alpha_cutoff(module, function, right) => Some(left),
             _ => None,
         })
-        .flat_map(|bound| evaluate(function, bound))
+        .flat_map(|bound| evaluate(module, function, bound))
         .collect()
 }
 
@@ -306,34 +310,57 @@ fn emitted_module(graph: &GraphIR) -> Module {
 /// Evaluates the value `fs_main` returns from the module's own expressions.
 /// The graphs that use it feed the master from constants only.
 fn fragment_output(module: &Module) -> Vec<f32> {
-    let entry = fragment_entry(module);
-    let value = entry
-        .function
+    let function = &fragment_entry(module).function;
+    evaluate(module, function, returned_value(function))
+}
+
+/// The expression `function` returns.
+fn returned_value(function: &Function) -> Handle<Expression> {
+    function
         .body
         .iter()
         .find_map(|statement| match statement {
             Statement::Return { value } => *value,
             _ => None,
         })
-        .expect("fs_main returns a value");
-    evaluate(&entry.function, value)
+        .expect("the function returns a value")
 }
 
-fn evaluate(function: &Function, expression: Handle<Expression>) -> Vec<f32> {
+fn evaluate(module: &Module, function: &Function, expression: Handle<Expression>) -> Vec<f32> {
     match &function.expressions[expression] {
         Expression::Literal(Literal::F32(value)) => vec![*value],
         Expression::Compose { components, .. } => components
             .iter()
-            .flat_map(|component| evaluate(function, *component))
+            .flat_map(|component| evaluate(module, function, *component))
             .collect(),
         Expression::Swizzle { size, vector, pattern } => {
-            let source = evaluate(function, *vector);
+            let source = evaluate(module, function, *vector);
             pattern[..*size as usize]
                 .iter()
                 .map(|component| source[*component as usize])
                 .collect()
         }
-        Expression::AccessIndex { base, index } => vec![evaluate(function, *base)[*index as usize]],
+        Expression::AccessIndex { base, index } => vec![evaluate(module, function, *base)[*index as usize]],
+        Expression::CallResult(callee) => {
+            let arguments = function
+                .body
+                .iter()
+                .find_map(|statement| match statement {
+                    Statement::Call {
+                        arguments,
+                        result: Some(result),
+                        ..
+                    } if *result == expression => Some(arguments),
+                    _ => None,
+                })
+                .expect("the call that yields the value is in the body");
+            let callee = &module.functions[*callee];
+            let returned = &callee.expressions[returned_value(callee)];
+            let Expression::FunctionArgument(index) = returned else {
+                panic!("the called function returns {returned:?}, not one of its arguments");
+            };
+            evaluate(module, function, arguments[*index as usize])
+        }
         other => panic!("fs_main's value depends on {other:?}, not only on constants"),
     }
 }
