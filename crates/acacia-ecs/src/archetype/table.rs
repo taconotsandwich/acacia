@@ -7,8 +7,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
-    CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers,
-    RowChange,
+    CHANGE_CHUNK_ROWS, ChangeCursor, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
@@ -472,38 +471,6 @@ impl ArchetypeTable {
         self.changes
             .get(&component)
             .map(|trackers| trackers.get(row))
-    }
-
-    #[inline]
-    pub(crate) fn row_changed_since(
-        &self,
-        component: ComponentTypeId,
-        row: usize,
-        read: ChangeRead,
-    ) -> bool {
-        self.row_change(component, row)
-            .is_some_and(|change| read.contains(change.changed))
-    }
-
-    #[inline]
-    pub(crate) fn row_added_since(
-        &self,
-        component: ComponentTypeId,
-        row: usize,
-        read: ChangeRead,
-    ) -> bool {
-        self.row_change(component, row)
-            .is_some_and(|change| read.contains(change.added))
-    }
-
-    pub(crate) fn component_change_candidate_chunks(
-        &self,
-        component: ComponentTypeId,
-        read: ChangeRead,
-    ) -> Option<ComponentChangeChunkIter<'_>> {
-        self.changes
-            .get(&component)
-            .map(|trackers| trackers.candidate_chunks(read))
     }
 
     #[inline]
