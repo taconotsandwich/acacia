@@ -150,7 +150,10 @@ try {
   assert.equal(await granted.evaluate("globalThis.captureContexts.at(-1).state"), "suspended");
   assert.equal(suspended.capturing, true);
   await granted.evaluate("globalThis.captureContexts.at(-1).resume()");
-  await granted.waitFor(`globalThis.audioAcceptance.read().captured > ${number(suspended.captured)}`);
+  await granted.waitFor(`(() => {
+    const state = globalThis.audioAcceptance.read();
+    return state.captured > ${number(suspended.captured)} && state.discontinuities > ${gaps};
+  })()`);
   const resumed = await granted.read();
   assert(number(resumed.discontinuities) > gaps);
   assert.equal(resumed.lostNotices, 0);
@@ -168,7 +171,11 @@ try {
     delete globalThis.captureTrack.muted;
     globalThis.captureTrack.dispatchEvent(new Event('unmute'));
   })()`);
-  await granted.waitFor(`globalThis.audioAcceptance.read().captured > ${number(muted.captured)}`);
+  await granted.waitFor(`(() => {
+    const state = globalThis.audioAcceptance.read();
+    return state.captured > ${number(muted.captured)} &&
+      state.discontinuities > ${number(resumed.discontinuities)};
+  })()`);
   const unmuted = await granted.read();
   assert(number(unmuted.discontinuities) > number(resumed.discontinuities));
 

@@ -1,3 +1,5 @@
+
+import { waitFor } from "./wait.js";
 const NativeContext = globalThis.AudioContext;
 if (new URLSearchParams(location.search).has('observeOutput')) await import('./output-observer.js');
 if (new URLSearchParams(location.search).has('mainThread')) delete globalThis.AudioWorkletNode;
@@ -51,10 +53,10 @@ document.querySelector('#start').addEventListener('click', async () => {
   startError = null;
   try {
     request_permission();
-    while (read().permission < 2) {
+    await waitFor("microphone permission did not complete", () => {
       if (read().permissionError !== null) throw new Error(read().permissionError);
-      await new Promise(resolve => setTimeout(resolve, 20));
-    }
+      return read().permission >= 2;
+    });
     if (read().permission !== 2) throw new Error('microphone permission denied');
     start_capture(channels, sampleRate, latencyMs, bufferSize, echo, noise, gain,
       params.has('sourceChannel') ? Number(params.get('sourceChannel')) : undefined);

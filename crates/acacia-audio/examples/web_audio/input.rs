@@ -112,6 +112,7 @@ pub(crate) fn execute(root: &Path, destination: &Path, timed: bool) {
         for file in [
             "index.html",
             "fixture.js",
+            "wait.js",
             "browser.ts",
             "processor.js",
             "pkg/acacia_audio_web_input.js",

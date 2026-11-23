@@ -36,6 +36,8 @@ try {
   await browser.evaluate(`${api}.startOutputTone()`);
   await browser.waitFor(`${read}.clockSamples > 4800`);
   await browser.waitFor(`${observer}.levels(${context})[0] > 0.2`);
+  const fullWindow = number(await browser.evaluate(`${observer}.nextWindowFrame(${context})`));
+  await browser.waitFor(`${context}.currentTime * ${context}.sampleRate >= ${fullWindow}`);
   const levels = await browser.evaluate(`${observer}.levels(${context})`);
   assert(Array.isArray(levels));
   // The default centre pan applies another 1/sqrt(2) gain to each channel.

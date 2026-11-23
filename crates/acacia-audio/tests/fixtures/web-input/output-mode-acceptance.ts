@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { Browser, number } from "./browser.ts";
+import { nextTask, PATIENCE_MS } from "./wait.js";
 
 const browser = new Browser(`acacia-output-mode-${process.pid}`, [
   "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
@@ -63,7 +64,7 @@ try {
   await browser.evaluate(`(async () => {
     globalThis.rejectRetiredSink(new DOMException('retired request', 'NotAllowedError'));
     // The next task follows the retired promise's rejection handlers.
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await (${nextTask.toString()})(${PATIENCE_MS});
     ${api}.tick();
   })()`);
   if (timed) await browser.run(["wait", "150"]);

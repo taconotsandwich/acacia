@@ -16,7 +16,11 @@ const observer = "globalThis.outputAcceptance";
 async function lose(): Promise<Record<string, unknown>> {
   const before = await browser.read();
   await browser.evaluate(`globalThis.retiredContext = ${context}; ${context}.close()`);
-  await browser.waitFor(`${read}.sessionState === 2 && ${read}.outputId === null`);
+  await browser.waitFor(`(() => {
+    const state = ${read};
+    return state.sessionState === 2 && state.outputId === null &&
+      state.outputFailed === ${number(before.outputFailed) + 1} && state.outputHasError;
+  })()`);
   const lost = await browser.read();
   assert.equal(lost.outputFailed, number(before.outputFailed) + 1);
   assert.equal(lost.outputHasError, true);
@@ -27,8 +31,14 @@ async function lose(): Promise<Record<string, unknown>> {
 }
 
 async function recover(): Promise<void> {
+  const before = await browser.read();
   await browser.evaluate(`${api}.resumeOutput()`);
-  await browser.waitFor(`${read}.sessionState === 0 && ${read}.outputId !== null`);
+  await browser.waitFor(`(() => {
+    const state = ${read};
+    return state.sessionState === 0 && state.outputId !== null &&
+      state.outputChanged === ${number(before.outputChanged) + 1} &&
+      !state.outputHasError && state.outputError === null;
+  })()`);
   assert.equal(await browser.evaluate(`${context} !== globalThis.retiredContext`), true);
   assert.equal(await browser.evaluate("globalThis.retiredContext.state"), "closed");
   assert.equal((await browser.read()).outputHasError, false);
@@ -36,6 +46,8 @@ async function recover(): Promise<void> {
 
 async function tone(): Promise<void> {
   await browser.waitFor(`${observer}.levels(${context})[0] > 0.1`);
+  const fullWindow = number(await browser.evaluate(`${observer}.nextWindowFrame(${context})`));
+  await browser.waitFor(`${context}.currentTime * ${context}.sampleRate >= ${fullWindow}`);
   const levels = await browser.evaluate(`${observer}.levels(${context})`);
   assert(Array.isArray(levels));
   assert(Math.abs(number(levels[0]) - 0.125) < 0.02, `preserved master gain: ${levels}`);
@@ -159,7 +171,12 @@ try {
   await browser.evaluate(`${api}.resumeOutput()`);
   await browser.waitFor("typeof globalThis.rejectSelection === 'function'");
   await browser.evaluate("globalThis.rejectSelection()");
-  await browser.waitFor(`${read}.sessionState === 0 && ${read}.outputId === ''`);
+  await browser.waitFor(`(() => {
+    const state = ${read};
+    return state.sessionState === 0 && state.outputId === '' &&
+      state.outputFailed === ${number(missing.outputFailed) + 1} &&
+      state.outputError?.includes('injected recovery sink failure');
+  })()`);
   assert.equal((await browser.read()).outputFailed, number(missing.outputFailed) + 1);
   assert.match(String((await browser.read()).outputError), /injected recovery sink failure/);
   await tone();
@@ -178,7 +195,7 @@ try {
   if (worklet) {
     // Async startup failure is recoverable without replacing the voice/renderer.
     for (const failure of ["module", "processor"]) {
-      await lose();
+      const lost = await lose();
       await browser.evaluate(`(() => {
         const add = AudioWorklet.prototype.addModule;
         AudioWorklet.prototype.addModule = async function(url, options) {
@@ -193,7 +210,11 @@ try {
         };
         ${api}.resumeOutput();
       })()`);
-      await browser.waitFor(`${read}.sessionState === 2 && ${context}.state === 'closed'`);
+      await browser.waitFor(`(() => {
+        const state = ${read};
+        return state.sessionState === 2 && ${context}.state === 'closed' &&
+          state.outputFailed === ${number(lost.outputFailed) + 1} && state.outputHasError;
+      })()`);
       await recover();
       await tone();
     }

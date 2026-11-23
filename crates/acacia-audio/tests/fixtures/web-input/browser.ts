@@ -2,13 +2,15 @@
 // input acceptance cases: node's own WebSocket and fetch, and the browser the
 // Rust harness names in ACACIA_CHROME_FOR_TESTING_PATH.
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, execFile, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { watch } from "node:fs/promises";
+import { waitFor } from "./wait.js";
 
-const LAUNCH_TIMEOUT_MS = 30_000;
+const BROWSER_PATIENCE_MS = 30_000;
 
 export function record(value: unknown): Record<string, unknown> {
   assert(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -90,20 +92,15 @@ export class Browser {
   }
 
   /** Poll `expression` until it is true. A poll that throws counts as not yet. */
-  async waitFor(expression: string, timeoutMs = 20_000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      let last: unknown;
-      try {
-        last = await this.evaluate(expression);
-        if (last) return;
-      } catch (error) {
-        last = error;
-      }
-      if (Date.now() >= deadline) {
-        assert.fail(`timed out waiting for ${expression}: ${String(last)}; state: ${JSON.stringify(await this.read().catch(error => String(error)))}`);
-      }
-      await sleep(150);
+  async waitFor(expression: string, timeoutMs = BROWSER_PATIENCE_MS): Promise<void> {
+    let last: unknown;
+    try {
+      await waitFor("browser condition did not complete", async () => {
+        try { last = await this.evaluate(expression); return Boolean(last); }
+        catch (error) { last = error; return false; }
+      }, timeoutMs);
+    } catch {
+      assert.fail(`timed out waiting for ${expression}: ${String(last)}; state: ${JSON.stringify(await this.read().catch(error => String(error)))}`);
     }
   }
 
@@ -117,16 +114,41 @@ export class Browser {
   async close(): Promise<void> {
     this.socket?.close();
     const chrome = this.chrome;
-    if (chrome?.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null) {
-      const exited = new Promise(resolve => chrome.once("exit", resolve));
-      // The browser leads a process group of its own, so its helpers go too.
-      process.kill(-chrome.pid, "SIGKILL");
+    if (chrome?.pid !== undefined) {
+      const deadline = Date.now() + BROWSER_PATIENCE_MS;
+      const exited = chrome.exitCode !== null || chrome.signalCode !== null
+        ? Promise.resolve()
+        : new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("Chrome did not exit")), BROWSER_PATIENCE_MS);
+          chrome.once("exit", () => { clearTimeout(timer); resolve(); });
+        });
+      try {
+        process.kill(-chrome.pid, "SIGKILL");
+      } catch (error) {
+        if ((error as { code?: string }).code !== "ESRCH") throw error;
+      }
       await exited;
+      await this.waitForProcessGroup(chrome.pid, deadline);
     }
-    // A helper can still be closing a file in the profile as it exits.
     if (this.profile !== undefined) {
-      rmSync(this.profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+      rmSync(this.profile, { recursive: true, force: true });
     }
+  }
+
+  private async waitForProcessGroup(group: number, deadline: number): Promise<void> {
+    await waitFor("Chrome process group did not exit", async () => {
+      const output = await new Promise<string>((resolve, reject) => {
+        execFile("ps", ["-A", "-o", "pgid=,stat="],
+          { timeout: Math.max(1, deadline - Date.now()) }, (error, stdout) => {
+          if (error) reject(error); else resolve(stdout);
+        });
+      });
+      return !output.trim().split("\n").some(line => {
+        const [id, state] = line.trim().split(/\s+/);
+        // Zombies have exited and cannot keep writing to the profile.
+        return Number(id) === group && state !== undefined && !/^[ZX]/.test(state);
+      });
+    }, Math.max(0, deadline - Date.now()));
   }
 
   /** Loads `url` and returns once its document has fired the load event. */
@@ -193,14 +215,32 @@ export class Browser {
   /** The port Chrome wrote to DevToolsActivePort in its profile once it listened. */
   private async debuggingPort(): Promise<number> {
     const file = join(this.profile ?? "", "DevToolsActivePort");
-    const deadline = Date.now() + LAUNCH_TIMEOUT_MS;
-    while (!existsSync(file) || readFileSync(file, "utf8").split("\n").length < 2) {
-      const exitCode = this.chrome?.exitCode ?? null;
-      if (exitCode !== null) throw new Error(`Chrome exited with ${exitCode}`);
-      if (Date.now() >= deadline) throw new Error("Chrome did not open its debugging port");
-      await sleep(50);
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), BROWSER_PATIENCE_MS);
+    const changes = watch(this.profile ?? "", { signal: abort.signal });
+    const exited = new Promise<never>((_, reject) => {
+      this.chrome?.once("exit", code => reject(new Error(`Chrome exited with ${code}`)));
+      this.chrome?.once("error", reject);
+    });
+    // The process may exit after the port is ready and this wait has returned.
+    void exited.catch(() => undefined);
+    let change: ReturnType<typeof changes.next> | undefined;
+    try {
+      for (;;) {
+        change = changes.next();
+        if (existsSync(file) && readFileSync(file, "utf8").split("\n").length >= 2)
+          return Number(readFileSync(file, "utf8").split("\n")[0]);
+        await Promise.race([change, exited]);
+      }
+    } catch (error) {
+      if (abort.signal.aborted) throw new Error("Chrome did not open its debugging port");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      abort.abort();
+      await change?.catch(() => undefined);
+      await changes.return(undefined);
     }
-    return Number(readFileSync(file, "utf8").split("\n")[0]);
   }
 
   private receive(reply: Reply): void {

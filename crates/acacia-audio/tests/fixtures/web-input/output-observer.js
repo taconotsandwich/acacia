@@ -39,6 +39,12 @@ AudioNode.prototype.connect = function(destination, ...ports) {
 
 globalThis.outputAcceptance = {
   worklets,
+  nextWindowFrame(context) {
+    const probe = probes.get(context);
+    if (!probe) throw new Error("output analyser is not connected");
+    return Math.ceil(context.currentTime * context.sampleRate) +
+      Math.max(...probe.analysers.map(analyser => analyser.fftSize));
+  },
   levels(context) {
     return probes.get(context)?.analysers.map(analyser => {
       const samples = new Float32Array(analyser.fftSize);
