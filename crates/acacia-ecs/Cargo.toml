@@ -60,6 +60,7 @@ serde_json.workspace = true
 
 [[bench]]
 name = "ecs_bench"
+required-features = ["parallel"]
 harness = false
 
 [[bench]]
