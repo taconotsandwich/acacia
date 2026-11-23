@@ -162,3 +162,18 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
         "an edge that keeps its target's defaults brings those in too",
     );
 }
+
+#[test]
+fn only_a_strong_forward_to_an_optional_dependency_turns_it_on() {
+    let always = unconditional(None, true, &[]);
+    let optional = CargoDependencyInfo {
+        optional: true,
+        ..unconditional(None, true, &[])
+    };
+    assert!(forward_activates(false, &optional));
+    assert!(!forward_activates(true, &optional), "a weak forward waits");
+    assert!(
+        !forward_activates(false, &always),
+        "a dependency the crate always has is on already"
+    );
+}

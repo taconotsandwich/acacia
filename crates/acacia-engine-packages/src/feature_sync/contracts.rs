@@ -49,6 +49,13 @@ pub(super) fn cargo_dependency_entry_contract_report(
     })
 }
 
+/// Whether a forward turns its dependency on by itself. Only a strong forward
+/// to an optional dependency does: a weak forward waits for the dependency,
+/// and a dependency the crate always has is on already.
+pub(super) fn forward_activates(weak: bool, dependency: &CargoDependencyInfo) -> bool {
+    !weak && dependency.optional
+}
+
 fn validate_generated_feature_entry(
     source_manifest: &Path,
     manifest: &CargoManifestInfo,
@@ -88,7 +95,10 @@ fn validate_generated_feature_entry(
                         source_manifest.display()
                     ));
                 }
-                if dep == "acacia-editor" && !weak && feature != "editor-package-acacia-editor" {
+                if dep == "acacia-editor"
+                    && forward_activates(weak, info)
+                    && feature != "editor-package-acacia-editor"
+                {
                     mismatches.push(format!(
                         "{} feature {feature} strongly enables acacia-editor through {entry}; use acacia-editor?/feature so the editor package remains optional",
                         source_manifest.display()

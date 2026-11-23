@@ -77,6 +77,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
                     let Some(dependency_info) = consumer.dependencies.get(crate_name) else {
                         continue;
                     };
+                    let weak = !forward_activates(weak, dependency_info);
                     let Some(target_manifest) = dependency_info.path.as_ref() else {
                         continue;
                     };
