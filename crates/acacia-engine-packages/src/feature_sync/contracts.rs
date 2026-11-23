@@ -14,7 +14,7 @@ use crate::{
 use super::cargo_manifest::{
     CargoDependencyInfo, CargoManifestInfo, read_cargo_dependencies, read_cargo_dependency_table,
     read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
-    read_target_feature_names,
+    read_cargo_workspace_members, read_target_feature_names,
 };
 use super::{
     ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan,
@@ -345,21 +345,10 @@ fn workspace_member_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
     let path = root.join("Cargo.toml");
     let text =
         std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
-    let manifest = toml::from_str::<toml::Value>(&text)
-        .map_err(|err| format!("parse {}: {err}", path.display()))?;
-    manifest
-        .get("workspace")
-        .and_then(|workspace| workspace.get("members"))
-        .and_then(toml::Value::as_array)
-        .ok_or_else(|| format!("{} has no [workspace] members", path.display()))?
-        .iter()
-        .map(|member| {
-            member
-                .as_str()
-                .map(|member| root.join(member).join("Cargo.toml"))
-                .ok_or_else(|| format!("{} has a non-string workspace member", path.display()))
-        })
-        .collect()
+    Ok(read_cargo_workspace_members(&path, &text)?
+        .into_iter()
+        .map(|member| root.join(member).join("Cargo.toml"))
+        .collect())
 }
 
 /// Maps every catalog-owned crate to the package id(s) that list it in
