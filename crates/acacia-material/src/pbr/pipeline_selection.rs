@@ -4,7 +4,7 @@ pub(crate) fn depth_normal_variant_index(crossfade: bool, double_sided: bool) ->
     usize::from(crossfade) + 2 * usize::from(double_sided)
 }
 
-impl PbrPipelineRes {
+impl PbrProgramPipelines {
     pub fn lighting_for(&self, pass: PbrPass, cookies_active: bool) -> LightingVariant {
         match (pass, cookies_active) {
             (PbrPass::Transparent, false) => self.forward_lighting,
@@ -16,7 +16,6 @@ impl PbrPipelineRes {
             (PbrPass::GBuffer | PbrPass::DepthNormal, _) => LightingVariant::Lights,
         }
     }
-
     pub fn lookup(&self, key: PbrVariantKey) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
         self.lookup_for(key, false)
     }

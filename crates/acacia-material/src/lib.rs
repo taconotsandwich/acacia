@@ -52,6 +52,7 @@ pub mod sky_feature;
 pub mod skybox_load;
 pub mod sort_key;
 pub mod stylized;
+mod surface_programs;
 pub mod systems;
 pub mod unlit;
 mod vertex_media;

@@ -361,7 +361,7 @@ mod subsurface;
 
 #[test]
 fn depth_normal_variant_index_indexes_crossfade_and_double_sided() {
-    use super::pipeline::selection::depth_normal_variant_index;
+    use super::pipeline::family::selection::depth_normal_variant_index;
 
     assert_eq!(depth_normal_variant_index(false, false), 0);
     assert_eq!(depth_normal_variant_index(true, false), 1);

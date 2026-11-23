@@ -22,7 +22,7 @@ use acacia_core::AlphaMode;
 
 mod pipeline;
 
-pub use pipeline::UnlitPipelineRes;
+pub use pipeline::{UnlitPipelineRes, UnlitProgramPipelines};
 
 /// Flat-color or textured material with no lighting response.
 #[derive(Debug, Clone)]
