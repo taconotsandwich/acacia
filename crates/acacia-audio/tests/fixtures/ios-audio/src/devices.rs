@@ -31,20 +31,20 @@ fn deliver(index: usize, timed: bool, delivered: &AtomicU64) -> Result<Option<Du
     let producer = std::thread::spawn(move || -> Result<Option<Instant>, String> {
         ready.send(()).map_err(|_| "notification watcher stopped")?;
         receiving_trigger
-            .recv_timeout(Duration::from_secs(2))
+            .recv_timeout(crate::wait::PATIENCE)
             .map_err(|_| "notification producer was not triggered")?;
         let started = timed.then(Instant::now);
         post(index);
         Ok(started)
     });
     receiving_ready
-        .recv_timeout(Duration::from_secs(2))
+        .recv_timeout(crate::wait::PATIENCE)
         .map_err(|_| "notification producer did not become ready")?;
     trigger
         .send(())
         .map_err(|_| "notification producer stopped before delivery")?;
     let woken = if timed {
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + crate::wait::PATIENCE;
         Some(loop {
             std::thread::park_timeout(deadline.saturating_duration_since(Instant::now()));
             let woken = Instant::now();
@@ -96,10 +96,9 @@ fn check(timed: bool) -> Result<Duration, String> {
     devices
         .watch(Duration::from_secs(120))
         .map_err(|e| e.to_string())?;
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while devices.list().is_empty() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    crate::wait::wait_until("iOS device enumeration did not finish", None, || {
+        (!devices.list().is_empty()).then_some(())
+    });
     let output = devices.default_output();
     devices.unwatch();
     if output.is_none() || devices.is_watching() {

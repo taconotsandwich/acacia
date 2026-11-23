@@ -5,6 +5,8 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
+mod wait;
+
 mod devices;
 
 pub struct Probe {

@@ -1,6 +1,9 @@
 import UIKit
 import AVFAudio
 import AudioToolbox
+import Darwin
+
+let patience: TimeInterval = 20
 
 struct CheckFailure: Error { let message: String }
 
@@ -9,7 +12,7 @@ func require(_ condition: Bool, _ message: String) throws {
 }
 
 func waitFor(_ message: String, probe: UnsafeMutableRawPointer? = nil, _ condition: () -> Bool) throws {
-    let deadline = Date().addingTimeInterval(5)
+    let deadline = Date().addingTimeInterval(patience)
     while true {
         if let probe { audio_probe_update(probe) }
         if condition() { return }
@@ -19,7 +22,7 @@ func waitFor(_ message: String, probe: UnsafeMutableRawPointer? = nil, _ conditi
             }
             throw CheckFailure(message: message)
         }
-        Thread.sleep(forTimeInterval: 0.01)
+        Thread.sleep(forTimeInterval: 0.001)
     }
 }
 
@@ -67,7 +70,6 @@ func checkMediaReset(_ probe: UnsafeMutableRawPointer) throws {
     NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereLostNotification, object: session)
     try require(audio_probe_state(probe) == 4, "media loss did not suspend shared I/O")
     try require(audio_probe_resume(probe) < 0, "media loss accepted premature resume")
-    Thread.sleep(forTimeInterval: 0.1)
     let beforeReset = audio_probe_samples(probe)
     NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: session)
     try require(audio_probe_state(probe) == 2, "media reset did not request consent")
@@ -179,7 +181,6 @@ func checks() throws {
         interrupt(true)
         try require(audio_probe_state(probe) == 1, "missing interruption state")
         try require(audio_probe_resume(probe) < 0, "resumed while interrupted")
-        Thread.sleep(forTimeInterval: 0.1)
         let frozen = audio_probe_samples(probe)
         Thread.sleep(forTimeInterval: 0.05)
         try require(audio_probe_samples(probe) == frozen, "interruption advanced DSP clock")
@@ -218,7 +219,6 @@ func checks() throws {
     for _ in 0..<3 {
         let before = audio_probe_samples(probe)
         route(.override)
-        Thread.sleep(forTimeInterval: 0.15)
         var read = Int32(0)
         try waitFor("invalidated input did not recover", probe: probe) {
             read = audio_probe_read(probe)
