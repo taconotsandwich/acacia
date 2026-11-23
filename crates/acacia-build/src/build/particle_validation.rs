@@ -13,10 +13,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::AssetId;
 use acacia_node::{NodeComponentRegistry, NodeFile};
-use acacia_vfx::{ParticleBackend, ParticleDimension, ParticleEffect, ValidationTarget};
-use serde::de::DeserializeOwned;
+use acacia_vfx::{ParticleDimension, ParticleEffect, ValidationTarget};
 
 use super::CliError;
 
@@ -64,9 +63,10 @@ pub(super) struct ParticleEmitterUse {
 
 /// The effect a particle system component's authored table plays, or `None`
 /// when it does not decode as a `C`.
-fn effect_of<C: DeserializeOwned>(
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+fn effect_of<C: serde::de::DeserializeOwned>(
     value: &acacia_binary::Value,
-    effect: fn(&C) -> AssetRef<ParticleEffect>,
+    effect: fn(&C) -> acacia_core::AssetRef<ParticleEffect>,
 ) -> Option<AssetId> {
     acacia_binary::from_value::<C>(value.clone())
         .ok()
@@ -91,30 +91,34 @@ pub(super) fn particle_emitters(
                         .and_then(|key| registry.get_by_descriptor_key(&key))
                 })
                 .map(|descriptor| descriptor.name);
-            let decoded = match name {
-                Some("CpuParticleSystem3D") => {
+            let decoded = match (name, value) {
+                #[cfg(feature = "acacia-particles3d")]
+                (Some("CpuParticleSystem3D"), value) => {
                     effect_of(value, |system: &acacia_vfx::CpuParticleSystem3D| {
                         system.effect
                     })
-                    .map(|id| (id, ParticleBackend::Cpu, ParticleDimension::D3))
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D3))
                 }
-                Some("GpuParticleSystem3D") => {
+                #[cfg(feature = "acacia-particles3d")]
+                (Some("GpuParticleSystem3D"), value) => {
                     effect_of(value, |system: &acacia_vfx::GpuParticleSystem3D| {
                         system.effect
                     })
-                    .map(|id| (id, ParticleBackend::Gpu, ParticleDimension::D3))
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D3))
                 }
-                Some("CpuParticleSystem2D") => {
+                #[cfg(feature = "acacia-particles2d")]
+                (Some("CpuParticleSystem2D"), value) => {
                     effect_of(value, |system: &acacia_vfx::CpuParticleSystem2D| {
                         system.effect
                     })
-                    .map(|id| (id, ParticleBackend::Cpu, ParticleDimension::D2))
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Cpu, ParticleDimension::D2))
                 }
-                Some("GpuParticleSystem2D") => {
+                #[cfg(feature = "acacia-particles2d")]
+                (Some("GpuParticleSystem2D"), value) => {
                     effect_of(value, |system: &acacia_vfx::GpuParticleSystem2D| {
                         system.effect
                     })
-                    .map(|id| (id, ParticleBackend::Gpu, ParticleDimension::D2))
+                    .map(|id| (id, acacia_vfx::ParticleBackend::Gpu, ParticleDimension::D2))
                 }
                 _ => None,
             };

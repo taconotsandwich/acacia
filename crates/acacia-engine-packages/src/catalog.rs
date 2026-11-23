@@ -85,6 +85,9 @@ pub struct EnginePackageSpec {
     pub editor_manifest_feature_entries: &'static [&'static str],
     pub editor_runtime_feature_entries: &'static [&'static str],
     pub editor_host_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-build besides forwarding
+    /// the package to the importer: the package's build-side crates.
+    pub build_feature_entries: &'static [&'static str],
     pub editor_app_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
 }
@@ -156,6 +159,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     editor_host_feature_entries: Vec<String>,
     #[serde(default)]
+    build_feature_entries: Vec<String>,
+    #[serde(default)]
     editor_app_feature_entries: Vec<String>,
     #[serde(default)]
     facade_feature_entries: Vec<String>,
@@ -226,6 +231,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                         raw.editor_runtime_feature_entries,
                     ),
                     editor_host_feature_entries: leak_string_slice(raw.editor_host_feature_entries),
+                    build_feature_entries: leak_string_slice(raw.build_feature_entries),
                     editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                 }
@@ -503,6 +509,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.editor_host_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.build_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");

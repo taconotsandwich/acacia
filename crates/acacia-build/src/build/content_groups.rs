@@ -15,6 +15,7 @@ use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
 
+#[cfg(feature = "acacia-input")]
 #[path = "content_groups/input_validation.rs"]
 mod input_validation;
 
@@ -87,6 +88,7 @@ pub(super) fn step_pack_content_groups(
     // runtime content. Exclude them from every group, including any project
     // label that explicitly names them.
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
+    #[cfg(feature = "acacia-input")]
     input_validation::validate_input_assets(ctx, &output_index, &editor_only)?;
 
     let default_compression = default_compression_for(ctx.profile, &ctx.manifest.build.release);

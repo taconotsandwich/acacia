@@ -21,6 +21,9 @@ pub enum CargoFeatureContext {
     PlayChild,
     /// acacia-import-cli: its package features forward to the importer.
     ImportCli,
+    /// acacia-build: its package features turn on the package's build-side
+    /// crates and forward the package to the importer.
+    Build,
     EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
@@ -63,7 +66,7 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::EditorHost => spec.editor_host_features,
             CargoFeatureContext::EditorCli => spec.editor_features,
             CargoFeatureContext::PlayChild => spec.editor_runtime_features,
-            CargoFeatureContext::ImportCli => spec.import_features,
+            CargoFeatureContext::ImportCli | CargoFeatureContext::Build => spec.import_features,
             CargoFeatureContext::EditorApp => spec.editor_app_features,
             CargoFeatureContext::Facade => spec.facade_features,
         })
@@ -95,6 +98,7 @@ fn feature_entries_of(
         CargoFeatureContext::EditorCli
         | CargoFeatureContext::PlayChild
         | CargoFeatureContext::ImportCli => &[],
+        CargoFeatureContext::Build => spec.build_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
     }
@@ -127,6 +131,7 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::EditorCli
         | CargoFeatureContext::PlayChild
         | CargoFeatureContext::ImportCli
+        | CargoFeatureContext::Build
         | CargoFeatureContext::EditorApp => Some(
             default_members_of(context)
                 .iter()
@@ -207,7 +212,7 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             context: CargoFeatureContext::EditorRuntime,
             optional: true,
         }],
-        CargoFeatureContext::ImportCli => &[Forward {
+        CargoFeatureContext::ImportCli | CargoFeatureContext::Build => &[Forward {
             krate: "acacia-import",
             context: CargoFeatureContext::Import,
             optional: false,

@@ -55,6 +55,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         editor_manifest_feature_entries: &[],
         editor_runtime_feature_entries: &[],
         editor_host_feature_entries: &[],
+        build_feature_entries: &[],
         editor_app_feature_entries: &[],
         facade_feature_entries: &[],
     }

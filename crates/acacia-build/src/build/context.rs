@@ -188,6 +188,17 @@ impl BuildContext {
         } else {
             engine_packages
         };
+        if let Some(missing) = acacia_engine_packages::first_uncompiled_package(
+            acacia_engine_packages::CargoFeatureContext::Build,
+            env!("ACACIA_COMPILED_ENGINE_PACKAGES"),
+            engine_packages.enabled().iter().map(String::as_str),
+        ) {
+            return Err(CliError::Other(format!(
+                "engine package `{}` requires build tool features `{}`, which are not compiled into this build tool",
+                missing.package,
+                missing.features.join(", ")
+            )));
+        }
         let mut build_dir = if target == TargetPlatform::Bare {
             let (profile_name, _) = host_selection
                 .profile()

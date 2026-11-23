@@ -156,6 +156,7 @@ id = 1
 /// `ProjectAudioBuses` constants are compiled from what `audio_bus_gen` reads, so
 /// each must name the bus the runtime mixer builds from the same document, for
 /// auto ids, retired ids, the defaults, and what a new project is scaffolded with.
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn generated_bus_ids_match_the_runtime_mixer() {
     fn assert_agreement(document: &str, expected: &[(&str, u32)]) {

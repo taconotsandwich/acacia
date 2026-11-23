@@ -394,3 +394,32 @@ enabled = []
     assert!(ctx.cache_dir.is_absolute());
     assert!(ctx.asset_dir.is_absolute());
 }
+
+/// The provider-owned settings keys are literals, since acacia-build links each
+/// provider only with its package; every linked provider must still own its key.
+#[test]
+fn linked_settings_providers_own_their_literal_keys() {
+    use acacia_app::SettingsProvider;
+
+    let keys: &[&str] = &[
+        <acacia_render::settings::RenderPipelineSettings as SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-input")]
+        <acacia_input::InputSettings as SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-audio")]
+        <acacia_audio::AudioConfig as SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-physics3d")]
+        <acacia_physics3d::PhysicsConfig3D as SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-physics2d")]
+        <acacia_physics2d::PhysicsConfig2D as SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-navigation3d")]
+        <acacia_navigation3d::NavigationConfig as SettingsProvider>::KEY,
+    ];
+    for key in keys {
+        assert!(
+            super::runtime_manifest::PROVIDER_OWNED_SETTINGS
+                .iter()
+                .any(|row| row.key == *key),
+            "settings key `{key}` has no provider-owned row"
+        );
+    }
+}

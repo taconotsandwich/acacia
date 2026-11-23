@@ -8,9 +8,12 @@
 //! in TOML worlds; packing fails loudly rather than shipping a key no player
 //! can decode.
 //!
-//! The registry is a superset of every engine package, so a hand-authored
-//! component from a package the game disables canonicalizes cleanly and would
-//! only fail at player boot as an unknown descriptor id. To fail the build
+//! Each engine package registers its descriptors when this build tool is
+//! compiled with its feature, and a project that enables a package the build
+//! tool lacks is refused before packing (see `BuildContext`). The registry is
+//! a superset of the project's packages, so a hand-authored component from a
+//! package the game disables canonicalizes cleanly and would only fail at
+//! player boot as an unknown descriptor id. To fail the build
 //! instead, each registered descriptor is attributed to its owning engine
 //! package(s) while the registry is assembled; [`AuthoringComponents`] then
 //! validates canonical keys against the project's enabled packages.
@@ -38,6 +41,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_node::register_tags_descriptor(registry);
     });
 
+    #[cfg(feature = "acacia-rendering3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -56,6 +60,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-rendering2d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -69,6 +74,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-animation2d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -78,6 +84,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-tilemap")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -88,6 +95,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-tilemap3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -97,14 +105,17 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-ui")]
     register_owned(&mut registry, &mut owners, &["acacia-ui"], |registry| {
         acacia_ui::register_ui_canvas_descriptor(registry);
     });
 
+    #[cfg(feature = "acacia-graph")]
     register_owned(&mut registry, &mut owners, &["acacia-graph"], |registry| {
         acacia_graph_view_ui::register_graph_view_descriptor(registry);
     });
 
+    #[cfg(feature = "acacia-audio")]
     register_owned(&mut registry, &mut owners, &["acacia-audio"], |registry| {
         acacia_audio::register_audio_source3d_descriptor(registry);
         acacia_audio::register_audio_source2d_descriptor(registry);
@@ -118,6 +129,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         );
     });
 
+    #[cfg(feature = "acacia-animation3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -127,6 +139,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-navigation2d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -136,6 +149,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-navigation3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -145,6 +159,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-terrain3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -154,6 +169,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-physics3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -166,6 +182,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-physics2d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -178,10 +195,12 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-cloth")]
     register_owned(&mut registry, &mut owners, &["acacia-cloth"], |registry| {
         acacia_cloth::register_cloth_descriptor(registry);
     });
 
+    #[cfg(feature = "acacia-environment3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -194,6 +213,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     );
 
     // The 2D lights ship in their own package, not acacia-rendering2d.
+    #[cfg(feature = "acacia-lighting2d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -209,6 +229,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     // The vfx crate exposes a combined `register_emitter_descriptors`, but the
     // two dimensions live in distinct packages, so they register separately
     // here (each registers its CPU and GPU particle system).
+    #[cfg(feature = "acacia-particles3d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -218,6 +239,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-particles2d")]
     register_owned(
         &mut registry,
         &mut owners,
@@ -227,6 +249,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
+    #[cfg(feature = "acacia-water")]
     register_owned(&mut registry, &mut owners, &["acacia-water"], |registry| {
         acacia_water::register_water_surface_descriptor(registry);
         acacia_water::register_buoyancy_descriptor(registry);

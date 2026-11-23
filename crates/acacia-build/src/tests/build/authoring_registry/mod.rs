@@ -2,8 +2,13 @@ use super::*;
 
 #[test]
 fn every_registered_authoring_component_declares_an_editor_icon() {
-    let mut authoring = authoring_components();
-    acacia_ui::register_text_renderer_descriptor(&mut authoring.registry);
+    let authoring = authoring_components();
+    #[cfg(feature = "acacia-ui")]
+    let authoring = {
+        let mut authoring = authoring;
+        acacia_ui::register_text_renderer_descriptor(&mut authoring.registry);
+        authoring
+    };
     let mut missing = Vec::new();
     for registration in authoring.registry.descriptors() {
         let descriptor = &registration.component_descriptor;
@@ -34,32 +39,59 @@ fn authoring_registry_resolves_authorable_component_names() {
     for name in [
         "RenderLayers",
         "Tags",
+        #[cfg(feature = "acacia-rendering3d")]
         "Camera3D",
+        #[cfg(feature = "acacia-rendering3d")]
         "MeshRenderer3D",
+        #[cfg(feature = "acacia-rendering3d")]
         "ProbeVolume",
+        #[cfg(feature = "acacia-rendering2d")]
         "Camera2D",
+        #[cfg(feature = "acacia-rendering2d")]
         "SpriteRenderer",
+        #[cfg(feature = "acacia-animation2d")]
         "Animator2D",
+        #[cfg(feature = "acacia-tilemap")]
         "Tilemap2D",
+        #[cfg(feature = "acacia-tilemap")]
         "TilemapAnimator",
+        #[cfg(feature = "acacia-tilemap3d")]
         "Tilemap3D",
+        #[cfg(feature = "acacia-ui")]
         "UICanvas",
+        #[cfg(feature = "acacia-audio")]
         "AudioSource2D",
+        #[cfg(feature = "acacia-audio")]
         "AudioSource3D",
+        #[cfg(feature = "acacia-navigation3d")]
         "NavMeshAgent3D",
+        #[cfg(feature = "acacia-terrain3d")]
         "Terrain3D",
+        #[cfg(feature = "acacia-physics3d")]
         "Rigidbody3D",
+        #[cfg(feature = "acacia-physics2d")]
         "Rigidbody2D",
+        #[cfg(feature = "acacia-cloth")]
         "Cloth",
+        #[cfg(feature = "acacia-environment3d")]
         "Atmosphere",
+        #[cfg(feature = "acacia-environment3d")]
         "SkyCubemap",
+        #[cfg(feature = "acacia-environment3d")]
         "VolumetricClouds",
+        #[cfg(feature = "acacia-lighting2d")]
         "PointLight2D",
+        #[cfg(feature = "acacia-particles3d")]
         "CpuParticleSystem3D",
+        #[cfg(feature = "acacia-particles3d")]
         "GpuParticleSystem3D",
+        #[cfg(feature = "acacia-particles2d")]
         "CpuParticleSystem2D",
+        #[cfg(feature = "acacia-particles2d")]
         "GpuParticleSystem2D",
+        #[cfg(feature = "acacia-water")]
         "WaterSurface",
+        #[cfg(feature = "acacia-water")]
         "Buoyancy",
         "Zone2D",
         "Zone3D",
@@ -114,6 +146,7 @@ fn default_authored_tables_only_use_declared_fields() {
         }
     }
 
+    #[cfg(feature = "acacia-animation3d")]
     assert!(
         checked.contains(&"MorphWeights"),
         "the registry guard must cover MorphWeights"
@@ -157,18 +190,30 @@ fn spot_check_descriptor_attributions() {
             .unwrap_or_else(|| panic!("'{name}' must be attributed to a package"))
     };
     // 2D lights are their own package, not render2d.
+    #[cfg(feature = "acacia-lighting2d")]
     assert_eq!(owner_of("PointLight2D"), &["acacia-lighting2d"][..]);
+    #[cfg(feature = "acacia-rendering3d")]
     assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
     // The 3D particle systems are particles3d only.
+    #[cfg(feature = "acacia-particles3d")]
     assert_eq!(owner_of("CpuParticleSystem3D"), &["acacia-particles3d"][..]);
+    #[cfg(feature = "acacia-particles3d")]
     assert_eq!(owner_of("GpuParticleSystem3D"), &["acacia-particles3d"][..]);
+    #[cfg(feature = "acacia-particles2d")]
     assert_eq!(owner_of("GpuParticleSystem2D"), &["acacia-particles2d"][..]);
+    #[cfg(feature = "acacia-water")]
     assert_eq!(owner_of("WaterSurface"), &["acacia-water"][..]);
+    #[cfg(feature = "acacia-water")]
     assert_eq!(owner_of("Buoyancy"), &["acacia-water"][..]);
+    #[cfg(feature = "acacia-navigation2d")]
     assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
+    #[cfg(feature = "acacia-navigation3d")]
     assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
+    #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("Atmosphere"), &["acacia-environment3d"][..]);
+    #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("SkyCubemap"), &["acacia-environment3d"][..]);
+    #[cfg(feature = "acacia-environment3d")]
     assert_eq!(owner_of("VolumetricClouds"), &["acacia-environment3d"][..]);
     assert_eq!(owner_of("RenderLayers"), &["acacia-core"][..]);
 }
@@ -208,6 +253,7 @@ fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
     }
 }
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn validate_enabled_packages_gates_on_owner_availability() {
     let authoring = authoring_components();

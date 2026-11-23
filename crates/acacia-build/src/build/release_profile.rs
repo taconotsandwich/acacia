@@ -108,6 +108,7 @@ pub(super) fn apply_target_rustflags(
         if let Some(flags) = inherited_global.filter(|flags| !flags.is_empty()) {
             appended_flags.push(flags);
         }
+        #[cfg(feature = "acacia-audio")]
         appended_flags.push(acacia_audio::WEB_WORKLET_RUSTFLAG.to_string());
     }
     if !appended_flags.is_empty() {

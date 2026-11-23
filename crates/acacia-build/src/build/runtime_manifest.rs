@@ -1,13 +1,8 @@
 use std::path::{Component, Path, PathBuf};
 
 use acacia_app::{SettingsProvider, SettingsScope};
-use acacia_audio::AudioConfig;
 use acacia_engine_packages::{EnginePackageDomain, package_spec};
-use acacia_input::InputSettings;
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
-use acacia_navigation_core::NavigationConfig;
-use acacia_physics2d::PhysicsConfig2D;
-use acacia_physics3d::PhysicsConfig3D;
 use acacia_project::manifest::load_persistence_settings;
 use acacia_render::config::compile_project_renderers;
 use acacia_render::settings::RenderPipelineSettings;
@@ -112,9 +107,9 @@ fn is_authoring_consumed_settings(scope: SettingsScope, file_name: &str) -> bool
 
 /// A runtime settings key whose `SettingsProvider` is registered only by
 /// specific engine packages, listed per build role.
-struct ProviderOwnedSettings {
+pub(super) struct ProviderOwnedSettings {
     /// The settings file stem, equal to the provider's `SettingsProvider::KEY`.
-    key: &'static str,
+    pub(super) key: &'static str,
     /// Packages that register the provider for a client build.
     client_packages: &'static [&'static str],
     /// Packages that register the provider for a dedicated-server build.
@@ -139,22 +134,26 @@ struct ProviderOwnedSettings {
 /// `project_settings` list, because web boot fetches exactly the files the
 /// manifest names (crates/acacia-runtime/src/web/boot_data.rs), so a file staged
 /// but unlisted -- or listed but unstaged -- breaks the web player.
-const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
+pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     // InputPlugin registers InputSettings and is `not(feature = "server")`
     // gated, so only client builds carry the provider
     // (crates/acacia-runtime/src/plugins/base/domain.rs). A player built
     // without action maps (`input_maps = false`) still decodes the file and
     // parses its `[input]` table with the same strict struct as the build's
-    // input validation.
+    // input validation. acacia-build links acacia-input only with the input
+    // package, so the key is a literal, pinned to
+    // `acacia_input::InputSettings::KEY` by a test.
     ProviderOwnedSettings {
-        key: <InputSettings as SettingsProvider>::KEY,
+        key: "input",
         client_packages: &["acacia-input"],
         server_packages: &[],
     },
     // AudioPlugin registers AudioConfig and is `not(server)` gated
-    // (crates/acacia-runtime/src/plugins/base/media.rs).
+    // (crates/acacia-runtime/src/plugins/base/media.rs). The key is a literal
+    // pinned to `acacia_audio::AudioConfig::KEY`, as acacia-build links the
+    // audio crate only with its package.
     ProviderOwnedSettings {
-        key: <AudioConfig as SettingsProvider>::KEY,
+        key: "audio_mixer",
         client_packages: &["acacia-audio"],
         server_packages: &[],
     },
@@ -177,25 +176,28 @@ const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     },
     // PhysicsPlugin3D registers PhysicsConfig3D with no server gate, and the
     // package carries its feature in server_runtime_features
-    // (crates/acacia-runtime/src/plugins/base/domain.rs).
+    // (crates/acacia-runtime/src/plugins/base/domain.rs). The key is a literal
+    // pinned to `acacia_physics3d::PhysicsConfig3D::KEY`.
     ProviderOwnedSettings {
-        key: <PhysicsConfig3D as SettingsProvider>::KEY,
+        key: "physics",
         client_packages: &["acacia-physics3d"],
         server_packages: &["acacia-physics3d"],
     },
     // PhysicsPlugin2D registers PhysicsConfig2D with no server gate, and the
     // package carries its feature in server_runtime_features
-    // (crates/acacia-runtime/src/plugins/packages/data.rs).
+    // (crates/acacia-runtime/src/plugins/packages/data.rs). The key is a
+    // literal pinned to `acacia_physics2d::PhysicsConfig2D::KEY`.
     ProviderOwnedSettings {
-        key: <PhysicsConfig2D as SettingsProvider>::KEY,
+        key: "physics2d",
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },
     // The dimension navigation plugins register NavigationConfig only in editor
     // apps (crates/acacia-editor-manifest/src/lib.rs); no player registers it,
     // so a built player of either role could never decode a navigation settings file.
+    // The key is a literal pinned to `acacia_navigation3d::NavigationConfig::KEY`.
     ProviderOwnedSettings {
-        key: <NavigationConfig as SettingsProvider>::KEY,
+        key: "navigation",
         client_packages: &[],
         server_packages: &[],
     },
