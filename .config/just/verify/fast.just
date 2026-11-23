@@ -371,10 +371,10 @@ fast-dotnet-browser-network-tests: fast-managed-native-ffi
 
 # managed package composition contract
 [private, group("fast")]
-[metadata("id=fast.managed-package-contract", "timeout=900", "host=dev-only-host", "resource=dotnet-output", "needs=dotnet")]
+[metadata("id=fast.managed-package-contract", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-dev-packages-bin", "needs=dotnet")]
 fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
-    cargo run -p acacia-dev-check --locked -- packages managed
+    cargo run -p acacia-dev-packages --locked -- managed
 
 # C# Editor tests
 [private, group("fast")]
@@ -414,9 +414,9 @@ fast-bindgen-consistency:
 
 # engine package catalog consistency
 [private, group("fast")]
-[metadata("id=fast.engine-package-sync", "timeout=1200", "host=dev-only-host")]
+[metadata("id=fast.engine-package-sync", "timeout=1200", "host=dev-only-host", "resource=acacia-dev-packages-bin")]
 fast-engine-package-sync:
-    cargo run -p acacia-dev-check --locked -- packages sync --check
+    cargo run -p acacia-dev-packages --locked -- sync --check
 
 # coroutine behavior runtime tests
 [private, group("fast")]

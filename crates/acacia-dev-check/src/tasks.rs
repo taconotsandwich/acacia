@@ -34,22 +34,3 @@ fn gate_description(command: &str) -> Option<&'static str> {
         _ => None,
     }
 }
-
-pub(crate) fn packages(mut args: Vec<String>) -> Result<(), String> {
-    trim_separator(&mut args);
-    match args.first().map(String::as_str) {
-        Some("managed") => {
-            args.remove(0);
-            crate::managed_contract::run(args)
-        }
-        Some("sync") => {
-            args.remove(0);
-            crate::engine_package_sync(args)
-        }
-        Some("plan") => {
-            args.remove(0);
-            crate::editor_build_plan(args)
-        }
-        _ => crate::engine_package_report(args),
-    }
-}

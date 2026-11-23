@@ -943,12 +943,10 @@ dependencies = [
  "acacia-dev-catalog",
  "acacia-dev-support",
  "acacia-engine-identity",
- "acacia-engine-packages",
  "acacia-file-lock",
  "cargo_metadata",
  "clap",
  "dunce",
- "roxmltree 0.21.2",
  "serde",
  "serde_json",
  "sha2",
@@ -1023,6 +1021,21 @@ dependencies = [
  "tempfile",
  "toml_edit",
  "wait-timeout",
+]
+
+[[package]]
+name = "acacia-dev-packages"
+version = "0.1.0"
+dependencies = [
+ "acacia-dev-catalog",
+ "acacia-dev-support",
+ "acacia-engine-identity",
+ "acacia-engine-packages",
+ "clap",
+ "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

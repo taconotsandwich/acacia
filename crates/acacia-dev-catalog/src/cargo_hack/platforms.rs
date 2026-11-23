@@ -23,6 +23,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-dev-fixtures"
         | "acacia-dev-formal"
         | "acacia-dev-inspect"
+        | "acacia-dev-packages"
         | "acacia-dev-policy"
         | "acacia-dev-probe"
         | "acacia-dev-support"

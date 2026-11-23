@@ -130,4 +130,4 @@ packages *args:
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} packages "$0" "$@"; done
-    exec cargo run --quiet -p acacia-dev-check --locked -- packages "$@"
+    exec cargo run --quiet -p acacia-dev-packages --locked -- "$@"

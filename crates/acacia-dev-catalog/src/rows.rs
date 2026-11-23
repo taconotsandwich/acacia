@@ -36,6 +36,7 @@ pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-bench", "acacia-dev-test-bin"),
     ("acacia-dev-bundle", "acacia-play-child-bin"),
     ("acacia-dev-inspect", "acacia-dev-test-bin"),
+    ("acacia-dev-packages", "acacia-dev-packages-bin"),
     ("acacia-import", "acacia-cli-bin"),
     ("acacia-play-child", "acacia-play-child-bin"),
     ("acacia-video-fixtures", "acacia-video-fixtures-bin"),

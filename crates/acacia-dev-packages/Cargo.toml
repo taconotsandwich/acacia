@@ -1,0 +1,21 @@
+[package]
+name = "acacia-dev-packages"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+acacia-dev-catalog = { path = "../acacia-dev-catalog" }
+roxmltree = "=0.21.2"
+
+[lints]
+workspace = true

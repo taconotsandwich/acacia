@@ -7,10 +7,7 @@ fn default_check_requires_the_general_managed_contract() {
         .iter()
         .find(|step| {
             step.tiers.iter().any(|tier| tier == "fast")
-                && step
-                    .command
-                    .windows(2)
-                    .any(|words| words == ["packages", "managed"])
+                && step.command.iter().any(|word| word == "managed")
         })
         .expect("default check must enforce the general managed package contract");
     assert_eq!(
@@ -19,10 +16,9 @@ fn default_check_requires_the_general_managed_contract() {
             "cargo",
             "run",
             "-p",
-            "acacia-dev-check",
+            "acacia-dev-packages",
             "--locked",
             "--",
-            "packages",
             "managed"
         ]
     );

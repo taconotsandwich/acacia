@@ -5,7 +5,10 @@ use std::{
     process::{Command, Output},
 };
 
-use acacia_engine_identity::{ENGINE_IDENTITY_ENV, ENGINE_IDENTITY_FILE, capture};
+#[cfg(test)]
+use acacia_engine_identity::capture;
+const ENGINE_IDENTITY_ENV: &str = "ACACIA_ENGINE_IDENTITY";
+const ENGINE_IDENTITY_FILE: &str = "engine-build.json";
 use acacia_file_lock::{FileLock, TryLockError};
 use cargo_metadata::Metadata;
 use sha2::{Digest, Sha256};
@@ -82,12 +85,7 @@ impl SourceSnapshot {
             .join("crates/acacia-engine-identity/Cargo.toml")
             .is_file()
         {
-            let identity = capture::from_source_with(root, &mut run)?;
-            capture::write(&snapshot.source.join(ENGINE_IDENTITY_FILE), &identity)?;
-            snapshot.identity = Some(
-                serde_json::to_string(&identity)
-                    .map_err(|error| format!("encode engine identity: {error}"))?,
-            );
+            snapshot.capture_identity(root, &mut run)?;
         }
         let mut metadata = Command::new("cargo");
         metadata.args(["metadata", "--no-deps", "--format-version", "1"]);
@@ -105,6 +103,45 @@ impl SourceSnapshot {
             .map_err(|error| format!("parse disposable workspace metadata: {error}"))?;
         snapshot.validate_paths(&metadata)?;
         Ok(snapshot)
+    }
+
+    fn capture_identity(
+        &mut self,
+        root: &Path,
+        run: &mut impl FnMut(&mut Command) -> io::Result<Output>,
+    ) -> Result<(), String> {
+        let mut command = Command::new("cargo");
+        command
+            .current_dir(root)
+            .env_remove("CARGO_BUILD_TARGET")
+            .env_remove("CARGO_BUILD_BUILD_DIR")
+            .args([
+                "run",
+                "--quiet",
+                "--locked",
+                "-p",
+                "acacia-dev-packages",
+                "--target-dir",
+            ])
+            .arg(self.target.join("source-identity"))
+            .args(["--", "capture-identity"])
+            .arg(root)
+            .arg(self.source.join(ENGINE_IDENTITY_FILE));
+        let output =
+            run(&mut command).map_err(|error| format!("capture engine identity: {error}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "capture engine identity: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+        self.identity = Some(
+            String::from_utf8(output.stdout)
+                .map_err(|error| error.to_string())?
+                .trim()
+                .to_owned(),
+        );
+        Ok(())
     }
 
     fn prepare_native_sources(

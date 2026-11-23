@@ -113,6 +113,7 @@ members = [
     "crates/acacia-dev-policy",
     "crates/acacia-dev-inspect",
     "crates/acacia-dev-check",
+    "crates/acacia-dev-packages",
     "crates/acacia-dev-formal",
     "crates/acacia-dev-catalog",
     "crates/acacia-dev-fixtures",

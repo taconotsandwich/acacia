@@ -7,10 +7,6 @@ fn command_help_works_without_a_workspace_or_external_tools() {
         [
             vec!["check", "complexity"],
             vec!["check", "toolchain"],
-            vec!["packages", "plan"],
-            vec!["packages", "plan", "--engine-profile", "2d"],
-            vec!["packages"],
-            vec!["packages", "sync"],
             vec!["mutants"],
             vec!["mutants", "diff"],
             vec!["mutants", "render"],
