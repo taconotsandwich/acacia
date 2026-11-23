@@ -346,11 +346,12 @@ use acacia_physics3d::Rigidbody3D;
 
 /// Without the physics package the physics crate is not linked, and the world
 /// still holds a native component under the rigidbody's name that scripts must
-/// not resolve.
+/// not resolve. It has braces so the test builds it with `default()` like the
+/// real component.
 #[cfg(not(feature = "acacia-physics3d"))]
 #[derive(Clone, Copy, Default, acacia_ecs::Component)]
 #[component(enableable)]
-struct Rigidbody3D;
+struct Rigidbody3D {}
 
 #[test]
 fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
