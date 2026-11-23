@@ -568,10 +568,6 @@ mod tests;
 pub trait ReflectionLimitsInternal: Sized {
     fn covers(&self, other: &Self) -> bool;
 
-    #[cfg_attr(
-        not(any(feature = "dimension-2d", feature = "dimension-3d")),
-        allow(dead_code)
-    )]
     fn union(&self, other: &Self) -> Self;
 }
 
@@ -584,10 +580,6 @@ impl ReflectionLimitsInternal for ReflectionLimits {
             && self.max_frames >= other.max_frames
     }
 
-    #[cfg_attr(
-        not(any(feature = "dimension-2d", feature = "dimension-3d")),
-        allow(dead_code)
-    )]
     fn union(&self, other: &Self) -> Self {
         Self {
             slots: self.slots.max(other.slots),
