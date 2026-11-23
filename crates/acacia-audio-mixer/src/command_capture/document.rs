@@ -1,5 +1,6 @@
 use super::*;
 use acacia_audio_core::SpeakerLayout;
+use acacia_audio_dsp::reverb_zone::RecordedReverbZones;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioCommandRecord<GraphDefinition = crate::SourceGraphDefinition> {

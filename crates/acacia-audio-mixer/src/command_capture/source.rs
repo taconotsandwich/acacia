@@ -29,7 +29,7 @@ pub struct RecordedVoiceStart<
     T = RecordedTimeStretch,
     S = super::RecordedSpatializers,
     M = acacia_audio_core::ChannelMixMatrix,
-    P = crate::SpatialParams,
+    P = acacia_audio_dsp::SpatialParams,
 > {
     pub effects: E,
     pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
@@ -41,7 +41,7 @@ pub struct RecordedVoiceStart<
     pub preset_pending: bool,
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub listeners: crate::ListenerSelection,
+    pub listeners: acacia_audio_dsp::ListenerSelection,
     pub bus: acacia_audio_core::BusId,
     pub priority: u8,
     pub protected: bool,
@@ -69,7 +69,7 @@ impl<'a>
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
         &'a acacia_audio_core::ChannelMixMatrix,
-        &'a crate::PreparedSpatialParams,
+        &'a acacia_audio_dsp::PreparedSpatialParams,
     >
 {
     test_access! {
@@ -193,7 +193,7 @@ impl<'a> BorrowedTimeStretch<'a> {
     test_access! {
         pub(super) fn capture(
             prepared: &'a crate::voice::time_stretch::PreparedTimeStretch,
-        ) -> Result<Self, crate::DspSnapshotError> {
+        ) -> Result<Self, acacia_audio_dsp::DspSnapshotError> {
             Ok(Self {
                 options: prepared.options,
                 channels: prepared.channels as u16,
@@ -295,7 +295,7 @@ pub(crate) struct BorrowedPlayback<'a> {
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
         &'a acacia_audio_core::ChannelMixMatrix,
-        &'a crate::PreparedSpatialParams,
+        &'a acacia_audio_dsp::PreparedSpatialParams,
     >,
 }
 }

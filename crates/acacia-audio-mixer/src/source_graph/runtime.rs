@@ -1,6 +1,11 @@
-use super::{GraphError, GraphSignal, GraphValue, SourceGraphDefinition, SourceGraphNodeKind};
+use super::GraphSignal;
+use super::GraphValue;
+use super::SourceGraphDefinition;
+use super::SourceGraphNodeKind;
+use acacia_audio_core::GraphError;
 
-use crate::{DspEffect, GraphMath};
+use crate::GraphMath;
+use acacia_audio_dsp::DspEffect;
 
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};

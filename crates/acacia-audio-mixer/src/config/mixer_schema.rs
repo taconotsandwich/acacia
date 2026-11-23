@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSection};
 
-use crate::DspEffectKind;
+use acacia_audio_dsp::DspEffectKind;
 
 fn field(key: &str, label: &str, field_type: SettingsFieldType) -> SettingsFieldDef {
     SettingsFieldDef {

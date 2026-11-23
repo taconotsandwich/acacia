@@ -12,7 +12,7 @@ use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 pub(super) struct CapturePort {
     writer: Mutex<(CaptureWriter, u64)>,
     pub(super) shared: Arc<CaptureShared>,
-    pub(super) format: crate::AudioPcmFormat,
+    pub(super) format: acacia_audio_mixer::pcm::AudioPcmFormat,
     pub(super) source_channel: Option<u16>,
     pub(super) session: Arc<crate::session::Session>,
     active: AtomicU64,

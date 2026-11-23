@@ -143,12 +143,12 @@ impl PreparedEffect {
         }
     }
 
-    pub fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    pub fn set_param(&mut self, index: usize, value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
         let Some(parameter) = self.parameters.get_mut(index) else {
             return false;
         };
         if let Some(base) =
-            crate::dsp::clamp_param(self.processor.params(), index, value.borrowed())
+            acacia_audio_dsp::dsp::clamp_param(self.processor.params(), index, value.borrowed())
         {
             parameter.base = Some(base);
             if parameter.modulated || parameter.curve.bounds().is_some() {
@@ -164,7 +164,7 @@ impl PreparedEffect {
             buffer: &mut [f32],
             block: ProcessBlock,
             modulation: Option<(usize, &ModulationBlock)>,
-            sidechain: Option<super::super::DspSidechain<'_>>,
+            sidechain: Option<acacia_audio_dsp::DspSidechain<'_>>,
         ) {
             self.processed = true;
             let ProcessBlock {
@@ -221,11 +221,11 @@ impl PreparedEffect {
     }
 
     pub(crate) fn tail_samples(&self, slot: usize, modulators: &Modulators) -> usize {
-        let mut ranges = [crate::dsp::DspParamRange {
+        let mut ranges = [acacia_audio_dsp::dsp::DspParamRange {
             index: 0,
             min: 0.0,
             max: 0.0,
-        }; crate::dsp::MAX_DSP_PARAMETERS];
+        }; acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS];
         let mut count = 0;
         for (index, parameter) in self
             .parameters
@@ -244,7 +244,7 @@ impl PreparedEffect {
                 index,
                 parameter.curve.bounds().unwrap_or((base, base)),
             );
-            ranges[count] = crate::dsp::DspParamRange {
+            ranges[count] = acacia_audio_dsp::dsp::DspParamRange {
                 index,
                 min: low.clamp(f64::from(min), f64::from(max)) as f32,
                 max: high.clamp(f64::from(min), f64::from(max)) as f32,

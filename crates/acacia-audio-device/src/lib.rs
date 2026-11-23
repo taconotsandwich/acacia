@@ -62,10 +62,19 @@ pub use inspection::{
     AudioEffectParameterInspection, AudioVcaInspection, AudioVoiceInspection, effect_snapshot,
 };
 pub mod command_capture;
-pub use command_capture::{
-    AudioCheckpointStatus, RecordedMixerState, RecordedMixerVoice, RecordedOcclusionFilter,
-    RecordedSpatialListener, RecordedSpatialVoice,
-};
+pub use acacia_audio_dsp::reverb_zone::RecordedReverbZones;
+pub use acacia_audio_dsp::spatial::occlusion::RecordedOcclusionFilter;
+pub use command_capture::AudioCheckpointStatus;
+pub use command_capture::RecordedBus;
+pub use command_capture::RecordedBusGraph;
+pub use command_capture::RecordedMixerCommand;
+pub use command_capture::RecordedMixerState;
+pub use command_capture::RecordedMixerVoice;
+pub use command_capture::RecordedModulator;
+pub use command_capture::RecordedSidechainHistory;
+pub use command_capture::RecordedSpatialListener;
+pub use command_capture::RecordedSpatialVoice;
+pub use command_capture::RecordedVca;
 pub use command_capture::{
     AudioCommandApplication, AudioCommandCapture, AudioCommandCaptureLog,
     AudioCommandCaptureOptions, AudioCommandCaptureStatus, AudioCommandDisposition,
@@ -83,10 +92,6 @@ pub use command_capture::{
 pub use command_capture::{
     RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
     RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite, RecordedFileWrite,
-};
-pub use command_capture::{
-    RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedModulator, RecordedReverbZones,
-    RecordedSidechainHistory, RecordedVca,
 };
 pub use command_capture::{
     RecordedDecision, RecordedFade, RecordedPendingSeek, RecordedPendingStop,
@@ -138,7 +143,11 @@ pub(crate) mod test_effect;
 pub use acacia_audio_core::{BusId, VcaId, VoiceId};
 
 pub use acacia_audio_core::AudioError;
+pub use acacia_audio_core::GraphError;
 pub use acacia_audio_core::PreparedResampleHistory;
+pub use acacia_audio_dsp::PreparedSpatialParams;
+pub use acacia_audio_dsp::SpatialParams;
+pub use acacia_audio_dsp::cost::CpuCost;
 pub use acacia_audio_dsp::dsp::{
     DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspSidechain,
     DspSnapshotError, DspValue, PreparedDspValue,
@@ -170,9 +179,8 @@ pub use acacia_audio_mixer::analysis::{OnsetEvent, OnsetOptions, OnsetSnapshot};
 pub use acacia_audio_mixer::channels::soundfield::{
     AmbisonicOptions, AmbisonicSpace, PreparedAmbisonic,
 };
-pub use acacia_audio_mixer::command::{
-    AudioCommand, PreparedSpatialParams, SpatialParams, VoiceStart,
-};
+pub use acacia_audio_mixer::command::AudioCommand;
+pub use acacia_audio_mixer::command::VoiceStart;
 pub use acacia_audio_mixer::config::SendTap;
 pub use acacia_audio_mixer::config::{AudioConfig, BusConfig};
 #[cfg(feature = "wav")]
@@ -185,6 +193,25 @@ pub use acacia_audio_mixer::mixer::compensation::{
 pub use acacia_audio_mixer::mixer::meter::BusMeterSnapshot;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
+pub use acacia_audio_mixer::pcm::AudioPcmFormat;
+pub use acacia_audio_mixer::pcm::AudioPcmOptions;
+pub use acacia_audio_mixer::pcm::AudioPcmStatus;
+pub use acacia_audio_mixer::pcm::AudioPcmSubscription;
+#[cfg(feature = "wav")]
+pub use acacia_audio_mixer::pcm::file_recording::AudioFileRecording;
+#[cfg(feature = "wav")]
+pub use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingEvent;
+#[cfg(feature = "wav")]
+pub use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingOptions;
+#[cfg(feature = "wav")]
+pub use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingStatus;
+pub use acacia_audio_mixer::pcm::push::AudioPcmStream;
+pub use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
+pub use acacia_audio_mixer::pcm::push::AudioPcmStreamStatus;
+pub use acacia_audio_mixer::pcm::recording::AudioRecordedClip;
+pub use acacia_audio_mixer::pcm::recording::AudioRecording;
+pub use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
+pub use acacia_audio_mixer::pcm::recording::AudioRecordingStatus;
 pub use acacia_audio_mixer::voice::{
     fade::{Fade, FadeShape},
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
@@ -232,9 +259,12 @@ pub use input::{
     AudioInputProcessingStatus, AudioInputSession, AudioInputSessionId,
     AudioInputSessionInspection, AudioPcmRead, AudioTimestampSource,
 };
+pub use mixer::AudioDiagnosticsSnapshot;
+pub use mixer::AudioMixer;
+pub use mixer::BusCpuCost;
+pub use mixer::RenderLimits;
 pub use mixer::control::Sidechain;
 pub use mixer::control::{BusInfo, EffectHandle, EffectTarget, VcaInfo};
-pub use mixer::{AudioDiagnosticsSnapshot, AudioMixer, BusCpuCost, CpuCost, RenderLimits};
 #[cfg(feature = "dimension-2d")]
 pub use node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_source2d_descriptor,
@@ -247,25 +277,32 @@ pub use output::{
     AUDIO_OUTPUT_PROBE_SAMPLE_RATE, AudioOutputFormat, AudioOutputMode, AudioOutputStream,
     audio_has_error, probe_default_audio_output_device,
 };
-#[cfg(feature = "wav")]
-pub use pcm::file_recording::{
-    AudioFileRecording, AudioFileRecordingEvent, AudioFileRecordingOptions,
-    AudioFileRecordingStatus,
-};
-pub use pcm::push::{AudioPcmStream, AudioPcmStreamOptions, AudioPcmStreamStatus};
-pub use pcm::recording::{
-    AudioRecordedClip, AudioRecording, AudioRecordingOptions, AudioRecordingStatus,
-};
-pub use pcm::{AudioPcmFormat, AudioPcmOptions, AudioPcmStatus, AudioPcmSubscription};
 pub use session::{
     AudioSessionChange, AudioSessionReason, AudioSessionRecovery, AudioSessionState,
 };
-pub use source_graph::{
-    AudioPlayable, GraphComposition, GraphConnection, GraphError, GraphInterfacePin, GraphLayout,
-    GraphMath, GraphNodeLayout, GraphOutput, GraphPin, GraphPreset, GraphReplacementState,
-    GraphSignal, GraphValue, MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions, SourceGraph,
-    SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind, SourceGraphOptions, WindOptions,
-};
+pub use source_graph::AudioPlayable;
+pub use source_graph::GraphComposition;
+pub use source_graph::GraphConnection;
+pub use source_graph::GraphInterfacePin;
+pub use source_graph::GraphLayout;
+pub use source_graph::GraphMath;
+pub use source_graph::GraphNodeLayout;
+pub use source_graph::GraphOutput;
+pub use source_graph::GraphPin;
+pub use source_graph::GraphPreset;
+pub use source_graph::GraphReplacementState;
+pub use source_graph::GraphSignal;
+pub use source_graph::GraphValue;
+pub use source_graph::MAX_MODAL_MODES;
+pub use source_graph::ModalMaterial;
+pub use source_graph::ModalMode;
+pub use source_graph::ModalOptions;
+pub use source_graph::SourceGraph;
+pub use source_graph::SourceGraphDefinition;
+pub use source_graph::SourceGraphNode;
+pub use source_graph::SourceGraphNodeKind;
+pub use source_graph::SourceGraphOptions;
+pub use source_graph::WindOptions;
 pub use state::output::HapticMotors;
 pub use state::{
     AudioClock, AudioSourceDomain, AudioSourceKey, AudioSourceTracking, AudioState, Placement,

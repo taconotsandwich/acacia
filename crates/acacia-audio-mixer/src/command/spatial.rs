@@ -1,6 +1,5 @@
-use crate::spatial::paths::VoicePaths;
 use acacia_audio_core::VoiceId;
-pub use acacia_audio_dsp::{PreparedSpatialParams, SpatialParams};
+use acacia_audio_dsp::spatial::paths::VoicePaths;
 
 #[derive(Debug)]
 pub enum SpatialCommand {

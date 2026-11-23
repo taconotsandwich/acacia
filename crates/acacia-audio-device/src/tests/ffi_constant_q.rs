@@ -66,7 +66,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
                 ..
             } => {
                 assert!(slot < acacia_audio_mixer::mixer::analysis::MAX_BUS_ANALYZERS);
-                assert!(slot >= 3 + crate::pcm::MAX_SUBSCRIPTIONS);
+                assert!(slot >= 3 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS);
                 analyzer
             }
             other => panic!("unexpected command {other:?}"),

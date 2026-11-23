@@ -4,9 +4,12 @@ use acacia_scripting_core::ffi::access::{write_resource_optional, write_world};
 use acacia_scripting_core::{FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, StatusCode};
 
 use super::{status_from_audio_error, value};
+use crate::AudioMixer;
+use crate::AudioPcmRead;
 use crate::pcm::ManagedSubscriptions;
-use crate::{AudioMixer, AudioPcmOptions, AudioPcmRead, AudioPcmSubscription};
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_mixer::pcm::AudioPcmOptions;
+use acacia_audio_mixer::pcm::AudioPcmSubscription;
 
 fn missing() -> StatusCode {
     set_last_error("audio PCM subscriptions or world not found");

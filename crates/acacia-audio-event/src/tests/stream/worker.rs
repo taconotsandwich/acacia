@@ -8,7 +8,7 @@ use acacia_audio_mixer::stream::worker::StreamDriver;
 use acacia_audio_mixer::stream::worker::StreamOpen;
 
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::StreamBufferOptionsInternal;
+use acacia_audio_dsp::StreamBufferOptionsInternal;
 use std::time::Duration;
 
 #[derive(Debug)]

@@ -2,8 +2,9 @@ use super::*;
 
 use crate::mixer::state::VoiceSampleSource;
 
+use crate::RecordedSource;
 use crate::source_graph::runtime::GraphRenderer;
-use crate::{DspSnapshotError, RecordedSource};
+use acacia_audio_dsp::DspSnapshotError;
 
 pub(super) fn prepare(mixer: &mut MixerEngine) {
     for voice in mixer.checkpoint_voices_mut() {

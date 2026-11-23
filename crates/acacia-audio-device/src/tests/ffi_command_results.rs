@@ -157,14 +157,17 @@ fn command_replay_pcm_and_recordings_preserve_drops_and_owned_clip_lifetimes() {
         .control
         .subscribe_pcm(
             BusId(0),
-            crate::AudioPcmOptions {
+            acacia_audio_mixer::pcm::AudioPcmOptions {
                 capacity_frames: 19,
             },
         )
         .unwrap();
     let recording = run
         .control
-        .start_recording(BusId(0), crate::AudioRecordingOptions { max_frames: 31 })
+        .start_recording(
+            BusId(0),
+            acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 31 },
+        )
         .unwrap();
     run.play();
     run.render(97);

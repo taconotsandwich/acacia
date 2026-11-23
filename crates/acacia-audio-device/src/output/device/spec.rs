@@ -40,7 +40,7 @@ impl DeviceSpec {
 
     pub(in crate::output) fn select(
         config: &AudioConfig,
-        required: Option<crate::AudioPcmFormat>,
+        required: Option<acacia_audio_mixer::pcm::AudioPcmFormat>,
     ) -> Result<Self, String> {
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         if config.output_backend.or_else(|| {
@@ -51,7 +51,7 @@ impl DeviceSpec {
         }) == Some(crate::AudioBackend::Phase)
         {
             super::super::phase::validate_device(config.output_device.as_deref())?;
-            let format = required.unwrap_or(crate::AudioPcmFormat {
+            let format = required.unwrap_or(acacia_audio_mixer::pcm::AudioPcmFormat {
                 sample_rate: config.sample_rate,
                 channels: config.resolved_mix_layout(2).channels() as u16,
             });

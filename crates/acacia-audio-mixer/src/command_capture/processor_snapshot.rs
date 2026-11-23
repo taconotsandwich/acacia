@@ -4,7 +4,8 @@ use serde::{Serialize, Serializer, ser::SerializeSeq};
 
 use crate::voice::time_stretch::PreparedTimeStretch;
 
-use crate::{DspEffect, DspSnapshotError};
+use acacia_audio_dsp::DspEffect;
+use acacia_audio_dsp::DspSnapshotError;
 test_access! {
 
 
@@ -34,7 +35,7 @@ enum Source<'a> {
     Effect(&'a dyn DspEffect),
     Analyzer(&'a dyn crate::mixer::analysis::AudioAnalyzer),
     TimeStretch(&'a PreparedTimeStretch),
-    Spatializer(&'a dyn crate::HrtfSpatializer),
+    Spatializer(&'a dyn acacia_audio_dsp::HrtfSpatializer),
     Oscillator(&'a crate::voice::oscillator::Oscillator),
     Granular(&'a crate::voice::granular::Granulator),
     Stream(crate::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
@@ -130,7 +131,7 @@ impl<'a> BorrowedSnapshot<'a> {
     }
 
     pub(crate) fn spatializer(
-        processor: &'a dyn crate::HrtfSpatializer,
+        processor: &'a dyn acacia_audio_dsp::HrtfSpatializer,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Spatializer(processor),

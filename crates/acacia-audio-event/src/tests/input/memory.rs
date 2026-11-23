@@ -1,8 +1,9 @@
 use super::*;
-use crate::{AudioPcmOptions, AudioRecordingOptions};
+use crate::AudioRecordingOptions;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::input::ring::CaptureShared;
 use acacia_audio_mixer::input::timestamp::CaptureBlock;
+use acacia_audio_mixer::pcm::AudioPcmOptions;
 
 fn capture(memory: &AudioMemory) -> (CaptureWriter, CaptureReader) {
     capture_ring(16, 1, 48_000, clock(48_000), memory).unwrap()

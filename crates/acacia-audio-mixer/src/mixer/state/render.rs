@@ -2,8 +2,8 @@ use super::*;
 
 use acacia_audio_dsp::cost::Stopwatch;
 
-use crate::spatial::doppler::doppler_pitch;
-use crate::spatial::panning::constant_power_pan;
+use acacia_audio_dsp::spatial::doppler::doppler_pitch;
+use acacia_audio_dsp::spatial::panning::constant_power_pan;
 #[cfg(feature = "test-support")]
 pub mod bus_pass;
 #[cfg(not(feature = "test-support"))]

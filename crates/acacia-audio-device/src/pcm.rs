@@ -1,11 +1,10 @@
-pub use acacia_audio_mixer::pcm::AudioPcmFormat;
-pub use acacia_audio_mixer::pcm::AudioPcmOptions;
-pub use acacia_audio_mixer::pcm::AudioPcmStatus;
-pub use acacia_audio_mixer::pcm::AudioPcmSubscription;
+#[cfg(all(feature = "ffi", feature = "wav"))]
+use acacia_audio_mixer::pcm::file_recording;
+#[cfg(feature = "ffi")]
+use acacia_audio_mixer::pcm::{AudioPcmSubscription, push, recording};
+
 #[cfg(feature = "ffi")]
 use std::sync::atomic::Ordering;
-
-pub use acacia_audio_mixer::pcm::*;
 
 #[cfg(test)]
 #[path = "tests/pcm.rs"]
@@ -66,8 +65,3 @@ impl ManagedSubscriptions {
             .expect("PCM subscription id space exhausted")
     }
 }
-
-#[cfg(test)]
-use crate::{AudioError, AudioTimestampSource, DspClock};
-#[cfg(test)]
-use std::sync::Arc;

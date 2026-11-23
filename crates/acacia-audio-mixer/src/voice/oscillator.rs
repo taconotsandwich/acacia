@@ -94,9 +94,9 @@ impl Oscillator {
 
     test_access! {
 
-        pub(crate) fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+        pub(crate) fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
             postcard::experimental::serialized_size(&(*b"OSCL", self.snapshot()))
-                .map_err(|_| crate::DspSnapshotError::InvalidState)
+                .map_err(|_| acacia_audio_dsp::DspSnapshotError::InvalidState)
         }
     }
 
@@ -105,23 +105,23 @@ impl Oscillator {
         pub(crate) fn write_snapshot(
             &self,
             output: &mut dyn std::io::Write,
-        ) -> Result<usize, crate::DspSnapshotError> {
-            crate::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
+        ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+            acacia_audio_dsp::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
         }
     }
 
     test_access! {
 
-        pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), crate::DspSnapshotError> {
+        pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
             let ((magic, saved), remaining): (([u8; 4], Snapshot), _) =
-                postcard::take_from_bytes(bytes).map_err(|_| crate::DspSnapshotError::InvalidState)?;
+                postcard::take_from_bytes(bytes).map_err(|_| acacia_audio_dsp::DspSnapshotError::InvalidState)?;
             if magic != *b"OSCL"
                 || !remaining.is_empty()
                 || saved.options != self.options
                 || Self::validate_phase(saved.phase).is_err()
                 || saved.noise == 0
             {
-                return Err(crate::DspSnapshotError::InvalidState);
+                return Err(acacia_audio_dsp::DspSnapshotError::InvalidState);
             }
             self.phase = saved.phase;
             self.noise = saved.noise;

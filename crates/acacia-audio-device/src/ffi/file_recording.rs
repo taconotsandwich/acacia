@@ -12,14 +12,19 @@ use super::value;
 #[cfg(feature = "wav")]
 use super::{pcm, recording::change_recordings};
 #[cfg(feature = "wav")]
+use crate::AudioCaptureFormat;
+#[cfg(feature = "wav")]
+use crate::AudioInputSessionId;
+#[cfg(feature = "wav")]
 use crate::pcm::ManagedSubscriptions;
 #[cfg(feature = "wav")]
-use crate::{
-    AudioCaptureFormat, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
-    AudioInputSessionId,
-};
-#[cfg(feature = "wav")]
 use acacia_audio_core::AudioError;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::pcm::file_recording::AudioFileRecording;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingOptions;
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::pcm::file_recording::AudioFileRecordingStatus;
 
 #[cfg(not(feature = "wav"))]
 fn disabled() -> StatusCode {

@@ -1,10 +1,10 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{Arc, Mutex};
 
-use crate::AudioPcmFormat;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_mixer::pcm::AudioPcmFormat;
 
 use super::convert::CaptureAdapter;
 

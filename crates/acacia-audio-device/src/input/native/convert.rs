@@ -1,4 +1,3 @@
-use crate::AudioPcmFormat;
 use crate::input::AudioTimestampSource;
 use acacia_audio_core::PreparedResampleHistoryInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -8,6 +7,7 @@ use acacia_audio_core::resample::{
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_mixer::pcm::AudioPcmFormat;
 
 const CHUNK: usize = 256;
 test_access! {

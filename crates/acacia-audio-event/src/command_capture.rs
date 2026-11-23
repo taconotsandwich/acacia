@@ -44,14 +44,12 @@ pub use acacia_audio_device::command_capture::RecordedMixerCommand;
 pub use acacia_audio_device::command_capture::RecordedMixerState;
 pub use acacia_audio_device::command_capture::RecordedMixerVoice;
 pub use acacia_audio_device::command_capture::RecordedModulator;
-pub use acacia_audio_device::command_capture::RecordedOcclusionFilter;
 pub use acacia_audio_device::command_capture::RecordedPendingSeek;
 pub use acacia_audio_device::command_capture::RecordedPendingStop;
 pub use acacia_audio_device::command_capture::RecordedPlayback;
 pub use acacia_audio_device::command_capture::RecordedPreparedCommand;
 pub use acacia_audio_device::command_capture::RecordedPreparedVoice;
 pub use acacia_audio_device::command_capture::RecordedReverbSends;
-pub use acacia_audio_device::command_capture::RecordedReverbZones;
 pub use acacia_audio_device::command_capture::RecordedScheduledTime;
 pub use acacia_audio_device::command_capture::RecordedSidechainHistory;
 pub use acacia_audio_device::command_capture::RecordedSnapshotLayer;
@@ -78,6 +76,8 @@ pub use acacia_audio_device::command_capture::RecordedVca;
 pub use acacia_audio_device::command_capture::RecordedVoiceGroup;
 pub use acacia_audio_device::command_capture::RecordedVoiceStart;
 pub use acacia_audio_device::command_capture::RecordedVoiceTransport;
+pub use acacia_audio_dsp::reverb_zone::RecordedReverbZones;
+pub use acacia_audio_dsp::spatial::occlusion::RecordedOcclusionFilter;
 
 #[cfg(test)]
 #[path = "tests/command_capture.rs"]

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::SecondaryOutputRow;
 
-use crate::dsp::DspEffectConfig;
+use acacia_audio_dsp::dsp::DspEffectConfig;
 
 use crate::{AudioBackend, HdrConfig, SecondaryOutputConfig};
 

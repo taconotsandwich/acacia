@@ -1,5 +1,5 @@
 use super::*;
-use crate::DspSnapshotError;
+use acacia_audio_dsp::DspSnapshotError;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 #[cfg(feature = "test-support")]
@@ -69,7 +69,7 @@ impl GraphRenderer {
             &self,
             output: &mut dyn std::io::Write,
         ) -> Result<usize, DspSnapshotError> {
-            let mut size = crate::dsp::snapshot::write_value((*b"SGRF", self.snapshot()?), output)?;
+            let mut size = acacia_audio_dsp::dsp::snapshot::write_value((*b"SGRF", self.snapshot()?), output)?;
             for node in &self.nodes {
                 if let Some(history) = nodes::history(&node.state)? {
                     let written = history.write(output)?;

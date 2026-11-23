@@ -11,8 +11,8 @@ pub mod playable;
 
 #[cfg(not(feature = "test-support"))]
 mod playable;
+pub use acacia_audio_core::GraphError;
 pub use acacia_audio_mixer::source_graph::GraphConnection;
-pub use acacia_audio_mixer::source_graph::GraphError;
 pub use acacia_audio_mixer::source_graph::GraphInterfacePin;
 pub use acacia_audio_mixer::source_graph::GraphLayout;
 pub use acacia_audio_mixer::source_graph::GraphMath;

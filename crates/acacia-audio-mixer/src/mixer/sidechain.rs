@@ -150,8 +150,8 @@ impl SidechainHistory {
         }
     }
 
-    pub(crate) fn input(&self, start: u64) -> crate::dsp::DspSidechain<'_> {
-        crate::dsp::DspSidechain::history(
+    pub(crate) fn input(&self, start: u64) -> acacia_audio_dsp::dsp::DspSidechain<'_> {
+        acacia_audio_dsp::dsp::DspSidechain::history(
             &self.pcm,
             self.channels,
             self.range.clone(),

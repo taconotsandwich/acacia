@@ -1,7 +1,7 @@
 use super::*;
-use crate::DspSnapshotError;
+use acacia_audio_dsp::DspSnapshotError;
 
-use crate::dsp::snapshot::Sequence;
+use acacia_audio_dsp::dsp::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 test_access! {
@@ -46,7 +46,7 @@ impl SourceMap {
 
     pub(in crate::voice::time_stretch) fn read_snapshot<'a>(
         &self,
-        reader: &mut crate::dsp::snapshot::Reader<'a>,
+        reader: &mut acacia_audio_dsp::dsp::snapshot::Reader<'a>,
         input_frames: u64,
     ) -> Result<SourceMapState<Sequence<'a, SourceFrame>>, DspSnapshotError> {
         let count = input_frames.min(self.frames.len() as u64);

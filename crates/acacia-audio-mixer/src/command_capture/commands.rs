@@ -47,12 +47,12 @@ macro_rules! value_commands {
         #[derive(Debug, Clone, Serialize, Deserialize)]
         #[serde(tag = "operation", rename_all = "snake_case")]
         pub enum RecordedAudioCommand<GraphDefinition = crate::SourceGraphDefinition> {
-            SetVoiceSpatial { voice_id: VoiceId, spatial: crate::SpatialParams },
-            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: crate::ListenerSelection,
-                volume: f32, playback_rate: f32, pan: f32, spatial: Option<crate::SpatialParams> },
+            SetVoiceSpatial { voice_id: VoiceId, spatial: acacia_audio_dsp::SpatialParams },
+            UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: acacia_audio_dsp::ListenerSelection,
+                volume: f32, playback_rate: f32, pan: f32, spatial: Option<acacia_audio_dsp::SpatialParams> },
             SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<acacia_audio_core::ChannelMixMatrix> },
-            SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: crate::DspValue<'static> },
-            SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: crate::DspValue<'static> },
+            SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: acacia_audio_dsp::DspValue<'static> },
+            SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: acacia_audio_dsp::DspValue<'static> },
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback<GraphDefinition>> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
@@ -72,12 +72,12 @@ macro_rules! value_commands {
         #[serde(tag = "operation", rename_all = "snake_case")]
         #[allow(clippy::large_enum_variant, reason = "inline borrowed recipes keep capture encoding allocation-free")]
         enum BorrowedCommand<'a> {
-            SetVoiceSpatial { voice_id: &'a VoiceId, spatial: &'a crate::PreparedSpatialParams },
-            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a crate::ListenerSelection,
-                volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<crate::PreparedSpatialParams> },
+            SetVoiceSpatial { voice_id: &'a VoiceId, spatial: &'a acacia_audio_dsp::PreparedSpatialParams },
+            UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a acacia_audio_dsp::ListenerSelection,
+                volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<acacia_audio_dsp::PreparedSpatialParams> },
             SetVoiceMixMatrix { voice_id: &'a VoiceId, matrix: Option<&'a acacia_audio_core::ChannelMixMatrix> },
-            SetVoiceEffectParam { voice_id: &'a VoiceId, slot: &'a usize, index: &'a usize, value: crate::DspValue<'a> },
-            SetBusEffectParam { bus: &'a BusId, slot: &'a usize, index: &'a usize, value: crate::DspValue<'a> },
+            SetVoiceEffectParam { voice_id: &'a VoiceId, slot: &'a usize, index: &'a usize, value: acacia_audio_dsp::DspValue<'a> },
+            SetBusEffectParam { bus: &'a BusId, slot: &'a usize, index: &'a usize, value: acacia_audio_dsp::DspValue<'a> },
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: super::source::BorrowedPlayback<'a> },
             Prepared { command: super::prepared::BorrowedPrepared<'a> },
@@ -197,10 +197,10 @@ value_commands! {
     SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
     SetVoicePan { voice_id: VoiceId, pan: f32 },
     SetVoicePosition { source_rotation: Option<glam::Quat>, voice_id: VoiceId, position: glam::Vec3 },
-    SetVoiceCone { voice_id: VoiceId, cone: Option<crate::DirectionalCone> },
-    SetVoiceOcclusion { voice_id: VoiceId, occlusion: crate::OcclusionParams },
-    SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<crate::OcclusionParams> },
-    SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS] },
+    SetVoiceCone { voice_id: VoiceId, cone: Option<acacia_audio_dsp::DirectionalCone> },
+    SetVoiceOcclusion { voice_id: VoiceId, occlusion: acacia_audio_dsp::OcclusionParams },
+    SetVoiceListenerOcclusion { voice_id: VoiceId, listener: usize, occlusion: Option<acacia_audio_dsp::OcclusionParams> },
+    SetVoiceListenerOcclusions { voice_id: VoiceId, occlusion: [Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS] },
     SetBusVolume { bus: BusId, volume: f32, fade: Fade },
     SetVoiceSend { voice_id: VoiceId, send: crate::VoiceSend },
     SetVoiceReverbLevel { voice_id: VoiceId, level: f32 },
@@ -213,8 +213,8 @@ value_commands! {
     SetBusMute { bus_id: BusId, muted: bool },
     SetBusSolo { bus_id: BusId, soloed: bool },
     SetBusPause { bus_id: BusId, paused: bool },
-    SetListener { index: usize, listener: Option<crate::AudioListener> },
-    SetVoiceListeners { voice_id: VoiceId, selection: crate::ListenerSelection },
+    SetListener { index: usize, listener: Option<acacia_audio_dsp::AudioListener> },
+    SetVoiceListeners { voice_id: VoiceId, selection: acacia_audio_dsp::ListenerSelection },
     SetMasterVolume { volume: f32 },
     SetSpeedOfSound { speed: f32 },
     SetDspClockPause { paused: bool },

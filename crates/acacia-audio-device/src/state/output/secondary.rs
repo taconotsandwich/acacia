@@ -6,9 +6,13 @@ use crate::state::output::AudioStateInternal as _;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use std::sync::{Arc, Mutex};
 
+use crate::AudioMixer;
+use crate::AudioOutputMode;
+use crate::SecondaryOutputConfig;
 use crate::output::AudioOutputFormat;
-use crate::{AudioMixer, AudioOutputMode, AudioPcmOptions, AudioPcmStatus, SecondaryOutputConfig};
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_mixer::pcm::AudioPcmOptions;
+use acacia_audio_mixer::pcm::AudioPcmStatus;
 
 use super::super::AudioState;
 

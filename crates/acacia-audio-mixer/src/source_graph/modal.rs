@@ -5,9 +5,9 @@ use std::f64::consts::TAU;
 
 use serde::{Deserialize, Serialize};
 
-use crate::DspSnapshotError;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_audio_dsp::DspSnapshotError;
 
 pub const MAX_MODAL_MODES: usize = 64;
 

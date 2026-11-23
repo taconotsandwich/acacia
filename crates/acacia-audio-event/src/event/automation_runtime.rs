@@ -117,7 +117,7 @@ pub(super) fn spatial_builtins(
     speed: f32,
 ) -> [f32; 4] {
     let mix = listeners.select(selection, location);
-    let spatial: crate::SpatialParams = crate::SpatialParams {
+    let spatial: acacia_audio_dsp::SpatialParams = acacia_audio_dsp::SpatialParams {
         position: location,
         ..Default::default()
     };

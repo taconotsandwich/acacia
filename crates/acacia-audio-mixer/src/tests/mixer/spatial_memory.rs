@@ -1,6 +1,6 @@
 use super::*;
-use crate::Spatializer;
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_dsp::Spatializer;
 
 #[test]
 fn spatial_rate_change_budget_refusal_preserves_live_renderer_and_format() {

@@ -420,16 +420,16 @@ impl LoudnessAnalyzer {
 }
 
 impl AudioAnalyzer for LoudnessAnalyzer {
-    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
         self.saved_size()
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, crate::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
         self.restore_saved(input)
     }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {

@@ -14,9 +14,10 @@ use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioCodec, AudioError, AudioMemory, AudioMemoryCategory};
 
-use super::io::{IoCost, IoMeasure};
 use super::refill::{DecodedStream, PreparedStreamPolicy};
-use super::source::StreamSource;
+use acacia_audio_dsp::stream::io::IoCost;
+use acacia_audio_dsp::stream::io::IoMeasure;
+use acacia_audio_dsp::stream::source::StreamSource;
 
 use super::storage::PreparedStreamRequest;
 
@@ -86,9 +87,9 @@ pub(crate) struct StreamRequest {
 #[cfg(not(feature="test-support"))]
     pub(crate) restart: Option<Arc<super::restart::RestartSignal>>,
 #[cfg(feature="test-support")]
-    pub buffers: crate::StreamBufferOptions,
+    pub buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
 #[cfg(not(feature="test-support"))]
-    pub(crate) buffers: crate::StreamBufferOptions,
+    pub(crate) buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
 #[cfg(feature="test-support")]
     pub source: StreamSource,
 #[cfg(not(feature="test-support"))]
@@ -306,7 +307,7 @@ impl StreamSet {
 
     pub(crate) fn configure_buffers(
         &mut self,
-        buffers: crate::StreamBufferOptions,
+        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
     ) -> Result<(), AudioError> {
         buffers.validate()?;
         // Prepare every allocation first. A failure leaves the entire running
@@ -347,7 +348,7 @@ impl StreamSet {
     }
 
     fn publish_buffer_status(&self) {
-        let mut status = crate::StreamBufferStatus {
+        let mut status = acacia_audio_dsp::stream::buffers::StreamBufferStatus {
             refill_count: self.refill_count,
             decoded_frames: self.decoded_frames,
             ..Default::default()

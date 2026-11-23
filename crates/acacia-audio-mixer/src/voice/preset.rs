@@ -1,4 +1,7 @@
-use crate::{DspEffectConfig, DspEffectKind, DspValue, VoiceSend};
+use crate::VoiceSend;
+use acacia_audio_dsp::DspEffectConfig;
+use acacia_audio_dsp::DspEffectKind;
+use acacia_audio_dsp::DspValue;
 
 use serde::{Deserialize, Serialize};
 

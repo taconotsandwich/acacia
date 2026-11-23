@@ -40,7 +40,7 @@ fn playback_timestamps_add_backend_delay_in_mixer_frames() {
         let (mut producer, consumer, _sender, _control, clock) = bridge();
         let mut adapter = convert::FormatAdapter::new(
             consumer.format,
-            crate::AudioPcmFormat {
+            acacia_audio_mixer::pcm::AudioPcmFormat {
                 sample_rate: rate,
                 channels: 1,
             },

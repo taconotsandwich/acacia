@@ -11,7 +11,9 @@ pub(super) struct ChainTiming {
 }
 }
 
-fn processors(chain: &EffectChain) -> impl Iterator<Item = (usize, &dyn crate::DspEffect)> {
+fn processors(
+    chain: &EffectChain,
+) -> impl Iterator<Item = (usize, &dyn acacia_audio_dsp::DspEffect)> {
     chain.order.slots().iter().filter_map(|&slot| {
         chain.slots[slot]
             .as_ref()

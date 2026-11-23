@@ -86,20 +86,20 @@ impl AudioInputSession {
     /// conversion. Reads and overflow are independent of other readers.
     pub fn subscribe_pcm(
         &self,
-        options: crate::AudioPcmOptions,
-    ) -> Result<crate::AudioPcmSubscription, AudioError> {
+        options: acacia_audio_mixer::pcm::AudioPcmOptions,
+    ) -> Result<acacia_audio_mixer::pcm::AudioPcmSubscription, AudioError> {
         self.attach_pcm(|format, clock, memory| {
-            crate::pcm::subscribe(format, clock, options, memory)
+            acacia_audio_mixer::pcm::subscribe(format, clock, options, memory)
         })
     }
 
     /// Record PCM at the stable capture format independently of reads and monitoring.
     pub fn start_recording(
         &self,
-        options: crate::AudioRecordingOptions,
-    ) -> Result<crate::AudioRecording, AudioError> {
+        options: acacia_audio_mixer::pcm::recording::AudioRecordingOptions,
+    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecording, AudioError> {
         self.attach_pcm(|format, _clock, memory| {
-            crate::pcm::recording::start(format, options, None, memory)
+            acacia_audio_mixer::pcm::recording::start(format, options, None, memory)
         })
     }
 
@@ -109,20 +109,26 @@ impl AudioInputSession {
     pub fn start_file_recording(
         &self,
         path: impl AsRef<std::path::Path>,
-        options: crate::AudioFileRecordingOptions,
-    ) -> Result<crate::AudioFileRecording, AudioError> {
+        options: acacia_audio_mixer::pcm::file_recording::AudioFileRecordingOptions,
+    ) -> Result<acacia_audio_mixer::pcm::file_recording::AudioFileRecording, AudioError> {
         self.attach_pcm(|format, clock, memory| {
-            crate::pcm::file_recording::start(path.as_ref(), format, clock, options, memory)
+            acacia_audio_mixer::pcm::file_recording::start(
+                path.as_ref(),
+                format,
+                clock,
+                options,
+                memory,
+            )
         })
     }
 
     fn attach_pcm<T>(
         &self,
         create: impl FnOnce(
-            crate::AudioPcmFormat,
+            acacia_audio_mixer::pcm::AudioPcmFormat,
             Arc<crate::DspClock>,
             Option<&acacia_audio_core::AudioMemory>,
-        ) -> Result<(crate::pcm::Tap, T), AudioError>,
+        ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let state = self.lock();
         let capture = state

@@ -1,4 +1,7 @@
 use crate::*;
+use acacia_audio_core::AudioError;
+use acacia_audio_core::BusId;
+use acacia_audio_core::VoiceId;
 use acacia_scripting_core::*;
 
 impl From<EffectHandle> for FfiAudioEffectHandle {

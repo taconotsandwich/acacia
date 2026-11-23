@@ -1,6 +1,7 @@
 use super::*;
 
-use crate::{DspSnapshotError, analysis::snapshot};
+use crate::analysis::snapshot;
+use acacia_audio_dsp::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
 test_access! {

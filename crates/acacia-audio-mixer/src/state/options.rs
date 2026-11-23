@@ -1,5 +1,6 @@
-use crate::{Attenuation, Fade};
+use crate::Fade;
 use acacia_audio_core::BusId;
+use acacia_audio_dsp::Attenuation;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
@@ -27,7 +28,7 @@ pub struct PlayOptions {
     pub time_stretch: crate::TimeStretchOptions,
     pub preset: Option<crate::AudioPreset>,
     pub spatializer: Option<String>,
-    pub listeners: crate::ListenerSelection,
+    pub listeners: acacia_audio_dsp::ListenerSelection,
     pub bus: BusId,
     pub volume: f32,
     /// Coupled source speed and pitch multiplier, clamped to 1/16..=4.
@@ -43,8 +44,8 @@ pub struct PlayOptions {
     pub priority: u8,
     pub fade_in: Fade,
     pub attenuation: Option<Attenuation>,
-    pub cone: Option<crate::DirectionalCone>,
-    pub occlusion: crate::OcclusionParams,
+    pub cone: Option<acacia_audio_dsp::DirectionalCone>,
+    pub occlusion: acacia_audio_dsp::OcclusionParams,
     pub placement: Option<Placement>,
     pub start_at: Option<crate::ScheduledTime>,
 }

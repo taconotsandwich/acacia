@@ -8,14 +8,14 @@ use std::fmt;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::SystemTime;
 
-use super::buffers::threshold_frames;
+use acacia_audio_dsp::stream::buffers::threshold_frames;
 
 use super::restart::decode_prefix;
-use super::source::StreamSource;
 use super::worker::StreamOpen;
-use crate::StreamBufferOptions;
 use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioCodec, AudioError, AudioMemory};
+use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
+use acacia_audio_dsp::stream::source::StreamSource;
 
 /// The blocks handles keep alive. A clip's source is all that reaches the stream
 /// driver when a voice plays it, so a block is found by that source. Control

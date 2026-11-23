@@ -1,4 +1,8 @@
-use crate::{AudioEventId, BusId, ModulatorHandle, ModulatorOwner, VoiceId};
+use crate::AudioEventId;
+use crate::ModulatorHandle;
+use crate::ModulatorOwner;
+use acacia_audio_core::BusId;
+use acacia_audio_core::VoiceId;
 use acacia_scripting_core::{
     FfiAudioModulatorHandle, StatusCode,
     abi::{self, In},

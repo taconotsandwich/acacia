@@ -43,6 +43,7 @@ dependencies = [
  "acacia-audio-device",
  "acacia-audio-dsp",
  "acacia-audio-event",
+ "acacia-audio-mixer",
  "acacia-ffi-abi",
  "acacia-scripting-core",
 ]
@@ -167,6 +168,7 @@ dependencies = [
  "acacia-app",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",

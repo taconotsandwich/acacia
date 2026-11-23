@@ -9,12 +9,14 @@ fn manual_mode_suspends_live_delivery_without_closing_or_discarding_queued_captu
     let mut session =
         AudioInputSession::with_capture(reader, format(48_000, 1, 48_000, 1)).unwrap();
     let mut subscription = session
-        .subscribe_pcm(crate::AudioPcmOptions {
+        .subscribe_pcm(acacia_audio_mixer::pcm::AudioPcmOptions {
             capacity_frames: 32,
         })
         .unwrap();
     let recording = session
-        .start_recording(crate::AudioRecordingOptions { max_frames: 32 })
+        .start_recording(acacia_audio_mixer::pcm::recording::AudioRecordingOptions {
+            max_frames: 32,
+        })
         .unwrap();
     writer.write(&[0.25, 0.5]);
     clock.set_manual_output(true);

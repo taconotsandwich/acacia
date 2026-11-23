@@ -148,7 +148,7 @@ impl Program {
             }
             if let SourceGraphNodeKind::Clip { clip, .. } = &node.kind
                 && let acacia_audio_core::AudioClipData::Streaming { codec, .. } = clips[clip].data
-                && !crate::stream::decoder::codec_enabled(codec)
+                && !acacia_audio_dsp::stream::decoder::codec_enabled(codec)
             {
                 return Err(GraphError::new(
                     Some(node.id),
@@ -367,7 +367,7 @@ fn node_state(
             }
             #[cfg(feature = "convolution")]
             if let crate::EffectDefinition::BuiltIn(
-                config @ crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                config @ acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
             ) = &effect.effect
             {
                 processor = crate::dsp::chain::impulse_response::prepare_impulse_clip(

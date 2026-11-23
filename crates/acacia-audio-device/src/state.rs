@@ -12,9 +12,9 @@ use glam::Vec3;
 
 use crate::clock::DspClock;
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::command::AudioCommand;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_mixer::command::PreparedSpatialParams;
+use acacia_audio_dsp::PreparedSpatialParams;
+use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
@@ -76,7 +76,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) tape_speed: f32,
     pub(crate) automation:
         [acacia_audio_mixer::clock::automation::AutomationTrack; 2 + acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
-    pub(crate) pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
+    pub(crate) pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: crate::VoiceMonitor,
     pub(crate) sends: [Option<crate::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
     pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,

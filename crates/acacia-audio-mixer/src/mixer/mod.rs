@@ -41,7 +41,6 @@ pub mod state;
 pub mod topology;
 pub mod voice_table;
 
-pub use acacia_audio_dsp::cost::CpuCost;
 pub use diagnostics::AudioDiagnosticsSnapshot;
 pub use limits::RenderLimits;
 pub use state::MixerEngine;

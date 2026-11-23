@@ -1,7 +1,7 @@
-use crate::PreparedAttenuation;
 use crate::voice::source::VoiceState;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
+use acacia_audio_dsp::PreparedAttenuation;
 use glam::Vec3;
 
 #[derive(Debug, Clone)]

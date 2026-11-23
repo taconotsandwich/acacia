@@ -98,12 +98,14 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     )
     .unwrap();
     let mut subscriber = session
-        .subscribe_pcm(crate::AudioPcmOptions {
+        .subscribe_pcm(acacia_audio_mixer::pcm::AudioPcmOptions {
             capacity_frames: 4096,
         })
         .unwrap();
     let recording = session
-        .start_recording(crate::AudioRecordingOptions { max_frames: 4096 })
+        .start_recording(acacia_audio_mixer::pcm::recording::AudioRecordingOptions {
+            max_frames: 4096,
+        })
         .unwrap();
     let (producer, monitor) =
         acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 100).unwrap();
@@ -115,7 +117,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     port.shared.report_discontinuity(false);
     let next = port.next_id();
     port.activate(next, port.session.device_epoch());
-    let hardware = crate::AudioPcmFormat {
+    let hardware = acacia_audio_mixer::pcm::AudioPcmFormat {
         sample_rate: 24_000,
         channels: 2,
     };
@@ -311,10 +313,10 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let mut subscriber = port
         .shared
         .attach_pcm(|format, clock| {
-            crate::pcm::subscribe(
+            acacia_audio_mixer::pcm::subscribe(
                 format,
                 clock,
-                crate::AudioPcmOptions {
+                acacia_audio_mixer::pcm::AudioPcmOptions {
                     capacity_frames: 16,
                 },
                 None,
@@ -324,9 +326,9 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
     let recording = port
         .shared
         .attach_pcm(|format, _| {
-            crate::pcm::recording::start(
+            acacia_audio_mixer::pcm::recording::start(
                 format,
-                crate::AudioRecordingOptions { max_frames: 8 },
+                acacia_audio_mixer::pcm::recording::AudioRecordingOptions { max_frames: 8 },
                 None,
                 None,
             )

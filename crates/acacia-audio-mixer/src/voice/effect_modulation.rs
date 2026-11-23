@@ -1,6 +1,6 @@
 use super::modulation::ModulatorState;
-use crate::dsp::DspEffectKind;
 use crate::{MAX_MODULATORS, ModulationTarget};
+use acacia_audio_dsp::dsp::DspEffectKind;
 test_access! {
 
 pub(crate) type Modulators = [Option<ModulatorState>; MAX_MODULATORS];

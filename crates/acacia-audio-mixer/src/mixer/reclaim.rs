@@ -58,7 +58,8 @@ use super::state::ActiveVoice;
 
 use super::voice_table::MAX_VIRTUAL_VOICES;
 
-use crate::command::{AudioCommand, PreparedSpatialParams};
+use crate::command::AudioCommand;
+use acacia_audio_dsp::PreparedSpatialParams;
 
 const RECLAIM_QUEUE_SPARE: usize = 64;
 test_access! {
@@ -71,7 +72,7 @@ test_access! {
 pub(crate) enum Reclaim {
     Midi(Box<crate::midi::sampler::Sampler>),
     CommandTimeline(Arc<crate::command_capture::timeline::Timeline>),
-    ReverbZones(Box<crate::PreparedReverbZones>),
+    ReverbZones(Box<acacia_audio_dsp::PreparedReverbZones>),
     MixMatrix(acacia_audio_core::PreparedMixMatrix),
     TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),
     TimeStretchRoutes([Option<crate::voice::stream::StreamPlaybackRoute>; 2]),

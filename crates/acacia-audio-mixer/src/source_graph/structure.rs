@@ -1,6 +1,9 @@
+use super::GraphLayout;
+use super::GraphNodePin;
+use super::GraphSignal;
 use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
-use super::{GraphError, GraphLayout, GraphNodePin, GraphSignal};
 use crate::ports::ControlHost;
+use acacia_audio_core::GraphError;
 use acacia_audio_core::GraphErrorInternal;
 
 impl<H: ControlHost> SourceGraphDefinition<H> {
@@ -34,7 +37,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                         .pin
                         .strip_prefix("param_")
                         .and_then(|value| value.parse::<usize>().ok())
-                        .filter(|index| *index < crate::dsp::MAX_DSP_PARAMETERS);
+                        .filter(|index| *index < acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS);
                     if index.is_none_or(|index| edge.to.pin != format!("param_{index}")) {
                         return Err(GraphError::new(
                             Some(node.id),

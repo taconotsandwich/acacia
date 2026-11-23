@@ -10,7 +10,7 @@ fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
     let audio = crate::AudioState::new(sender, &crate::AudioConfig::default());
     let memory = audio.memory();
     let before = memory.usage(None).reserved_bytes;
-    let spatial = crate::SpatialParams {
+    let spatial = acacia_audio_dsp::SpatialParams {
         attenuation_model: model(),
         ..Default::default()
     }

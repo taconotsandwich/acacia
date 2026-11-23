@@ -87,7 +87,7 @@ pub(super) fn prepare(
     .map_err(|error| error.to_string())?;
     let consumer = device::DeviceConsumer::new(
         consumer,
-        crate::AudioPcmFormat {
+        acacia_audio_mixer::pcm::AudioPcmFormat {
             sample_rate: config.sample_rate,
             channels: channels as u16,
         },

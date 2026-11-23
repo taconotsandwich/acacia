@@ -3,7 +3,8 @@ use crate::RecordedSpatializers;
 use crate::command_capture::{
     processor_snapshot::BorrowedSnapshot, spatializers::BorrowedSpatializers,
 };
-pub use crate::spatial::occlusion::RecordedOcclusionFilter;
+use acacia_audio_dsp::spatial::occlusion::RecordedOcclusionFilter;
+
 use acacia_audio_core::AudioError;
 use acacia_audio_dsp::PreparedSpatializersInternal;
 use acacia_audio_dsp::RecordedOcclusionFilterInternal;

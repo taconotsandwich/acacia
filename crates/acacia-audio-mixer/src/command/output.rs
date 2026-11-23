@@ -1,4 +1,4 @@
-use crate::PreparedSpatializers;
+use acacia_audio_dsp::PreparedSpatializers;
 
 #[derive(Debug)]
 pub enum OutputCommand {

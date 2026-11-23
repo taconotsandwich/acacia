@@ -1,5 +1,6 @@
 use super::options::resolve_fade;
 use crate::*;
+use acacia_audio_core::AudioError;
 use acacia_scripting_core::*;
 
 impl TryFrom<FfiAudioConcurrencySettings> for ConcurrencySettings {

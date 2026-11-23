@@ -49,7 +49,7 @@ impl MixerEngine {
             ..
         } = command
         {
-            return *listener >= crate::MAX_LISTENERS
+            return *listener >= acacia_audio_dsp::MAX_LISTENERS
                 || occlusion.is_some_and(|value| value.validate().is_err());
         }
         if let AudioCommand::UpdateVoice {

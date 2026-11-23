@@ -87,8 +87,8 @@ impl AudioState {
 
     pub fn play_pcm_stream(
         &mut self,
-        options: crate::AudioPcmStreamOptions,
-    ) -> Result<crate::AudioPcmStream, AudioError> {
+        options: acacia_audio_mixer::pcm::push::AudioPcmStreamOptions,
+    ) -> Result<acacia_audio_mixer::pcm::push::AudioPcmStream, AudioError> {
         options.validate()?;
         validate_render_format(
             options.sample_rate,
@@ -123,7 +123,7 @@ impl AudioState {
                 fade_in: options.fade_in,
             },
         )?;
-        Ok(crate::AudioPcmStream::from_parts(
+        Ok(acacia_audio_mixer::pcm::push::AudioPcmStream::from_parts(
             producer, voice, monitor, false,
         ))
     }

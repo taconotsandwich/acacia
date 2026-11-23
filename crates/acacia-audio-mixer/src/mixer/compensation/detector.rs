@@ -1,7 +1,7 @@
 use super::*;
-use crate::dsp::DspSidechain;
 use crate::dsp::chain::MAX_EFFECTS;
 use acacia_audio_dsp::DspSidechainInternal;
+use acacia_audio_dsp::dsp::DspSidechain;
 test_access! {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]

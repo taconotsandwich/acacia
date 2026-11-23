@@ -10,7 +10,8 @@ use super::keys::{
     audio_graph_domain,
 };
 use super::lower::{SourceNodes, lower};
-use crate::source_graph::{GraphError, SourceGraphDefinition};
+use crate::source_graph::SourceGraphDefinition;
+use acacia_audio_core::GraphError;
 
 /// Compiles a shared-graph document of the Audio Graph domain into the runtime
 /// `SourceGraphDefinition`. Everything about signals, channels, feedback and

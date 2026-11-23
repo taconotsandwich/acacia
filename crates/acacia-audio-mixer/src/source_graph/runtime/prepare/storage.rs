@@ -58,14 +58,14 @@ fn kind_bytes<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> u64 {
             clip.len() as u64
         }
         SourceGraphNodeKind::Effect { effect, .. } => {
-            array::<(usize, crate::DspValue<'static>)>(effect.parameters.len() as u64)
+            array::<(usize, acacia_audio_dsp::DspValue<'static>)>(effect.parameters.len() as u64)
                 .saturating_add(effect.effect.owned_bytes() as u64)
                 .saturating_add(
                     effect
                         .parameters
                         .iter()
                         .map(|(_, value)| match value {
-                            crate::DspValue::Data(data) => data.len() as u64,
+                            acacia_audio_dsp::DspValue::Data(data) => data.len() as u64,
                             _ => 0,
                         })
                         .fold(0u64, u64::saturating_add),
@@ -96,7 +96,9 @@ fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
         K::Effect { effect, .. } => {
             1 + match &effect.effect {
                 crate::EffectDefinition::BuiltIn(config) => config.kind().params().len() as u64,
-                crate::EffectDefinition::Registered { .. } => crate::dsp::MAX_DSP_PARAMETERS as u64,
+                crate::EffectDefinition::Registered { .. } => {
+                    acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS as u64
+                }
             }
         }
         K::Mix { inputs, .. } | K::TriggerMerge { inputs } => u64::from(*inputs),
@@ -154,7 +156,7 @@ impl Storage {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let crate::EffectDefinition::BuiltIn(
-                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &effect.effect
                     {
                         clips += 1;

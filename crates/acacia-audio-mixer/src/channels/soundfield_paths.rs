@@ -1,6 +1,7 @@
-use crate::spatial::occlusion::OcclusionFilter;
-use crate::{MAX_LISTENERS, OcclusionParams};
 use acacia_audio_core::{AudioError, ChannelMixMatrix};
+use acacia_audio_dsp::MAX_LISTENERS;
+use acacia_audio_dsp::OcclusionParams;
+use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
 
 /// Preserve independent acoustic paths until their decoded contributions are
 /// summed. All storage is prepared on the control thread.

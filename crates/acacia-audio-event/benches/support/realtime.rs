@@ -1,13 +1,12 @@
 use super::runtime_api;
+use acacia_audio_dsp::stream::source::StreamSource;
 use acacia_audio_mixer::mixer::{
     diagnostics::AudioDiagnostics,
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
 };
-use acacia_audio_mixer::stream::{
-    source::StreamSource,
-    worker::{StreamDriver, StreamOpen},
-};
+use acacia_audio_mixer::stream::worker::StreamDriver;
+use acacia_audio_mixer::stream::worker::StreamOpen;
 use runtime_api::config::{BusConfig, MasterConfig};
 use runtime_api::dsp::DspEffectConfig;
 use runtime_api::{

@@ -68,22 +68,26 @@ impl AudioCommandReplay {
         self.inner.export_capture(analyzer, path)
     }
 
-    pub fn recording_status(&self, analyzer: u64) -> Option<crate::AudioRecordingStatus> {
+    pub fn recording_status(
+        &self,
+        analyzer: u64,
+    ) -> Option<acacia_audio_mixer::pcm::recording::AudioRecordingStatus> {
         self.inner.recording_status(analyzer)
     }
 
     pub fn take_recording(
         &mut self,
         analyzer: u64,
-    ) -> Result<crate::AudioRecordedClip, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecordedClip, acacia_audio_core::AudioError>
+    {
         self.inner.take_recording(analyzer)
     }
 
-    pub fn pcm_format(&self, analyzer: u64) -> Option<crate::AudioPcmFormat> {
+    pub fn pcm_format(&self, analyzer: u64) -> Option<acacia_audio_mixer::pcm::AudioPcmFormat> {
         self.inner.pcm_format(analyzer)
     }
 
-    pub fn pcm_status(&self, analyzer: u64) -> Option<crate::AudioPcmStatus> {
+    pub fn pcm_status(&self, analyzer: u64) -> Option<acacia_audio_mixer::pcm::AudioPcmStatus> {
         self.inner.pcm_status(analyzer)
     }
 

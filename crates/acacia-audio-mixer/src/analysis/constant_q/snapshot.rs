@@ -1,10 +1,9 @@
 use super::*;
 
-use crate::{
-    DspSnapshotError,
-    analysis::snapshot::{self, WindowState},
-    command_capture::RecordedAnalyzerDefinition,
-};
+use crate::analysis::snapshot;
+use crate::analysis::snapshot::WindowState;
+use crate::command_capture::RecordedAnalyzerDefinition;
+use acacia_audio_dsp::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
 test_access! {

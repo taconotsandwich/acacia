@@ -1,9 +1,20 @@
-use crate::{
-    AttenuationModel, AudioCommand, AudioConfig, DspClock, Fade, FadeState, ListenerState,
-    MixerEngine, PlaybackState, SpatialParams, VoiceMonitor, VoiceSource, VoiceStart,
-    compute_pan_angle, constant_power_pan, doppler_pitch,
-};
+use crate::AttenuationModel;
+use crate::AudioCommand;
+use crate::AudioConfig;
+use crate::DspClock;
+use crate::Fade;
+use crate::FadeState;
+use crate::ListenerState;
+use crate::MixerEngine;
+use crate::PlaybackState;
+use crate::VoiceMonitor;
+use crate::VoiceSource;
+use crate::VoiceStart;
+use crate::compute_pan_angle;
+use crate::constant_power_pan;
+use crate::doppler_pitch;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
+use acacia_audio_dsp::SpatialParams;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use glam::Vec3;
 use std::sync::Arc;
@@ -319,7 +330,7 @@ fn command_queue_bounded_drain() {
 // verify the command encodes the new position correctly.
 #[test]
 fn spatial_commands_emitted_on_transform_change() {
-    use acacia_audio_mixer::command::SpatialParams;
+    use acacia_audio_dsp::SpatialParams;
 
     let voice_id = VoiceId(42);
     let new_position = Vec3::new(3.0, 0.0, -5.0);

@@ -7,9 +7,11 @@ use acacia_scripting_core::{
 };
 
 use super::{status_from_audio_error, value};
+use crate::AudioState;
 use crate::pcm::ManagedSubscriptions;
-use crate::{AudioPcmStream, AudioPcmStreamOptions, AudioState};
 use acacia_audio_core::{AudioError, BusId};
+use acacia_audio_mixer::pcm::push::AudioPcmStream;
+use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
 
 fn missing() -> StatusCode {
     set_last_error("audio PCM registry or world not found");

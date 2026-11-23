@@ -161,10 +161,10 @@ impl ReplayGraphInputs {
         &mut self,
         tick: u64,
         order: u64,
-    ) -> Result<(), crate::DspSnapshotError> {
+    ) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
         for event in &self.inputs {
             if (event.application.sample_index < tick) != (event.application.order < order) {
-                return Err(crate::DspSnapshotError::InvalidState);
+                return Err(acacia_audio_dsp::DspSnapshotError::InvalidState);
             }
         }
         self.cursor = self
@@ -180,7 +180,7 @@ impl ReplayGraphInputs {
         input: usize,
         value: Option<GraphValue>,
         tick: u64,
-    ) -> Result<bool, crate::DspSnapshotError> {
+    ) -> Result<bool, acacia_audio_dsp::DspSnapshotError> {
         let Ok(index) = self.recorded.binary_search_by_key(&id, |record| record.id) else {
             return Ok(false);
         };
@@ -196,7 +196,7 @@ impl ReplayGraphInputs {
                 .application
                 .is_some_and(|application| application.sample_index < tick)
         {
-            return Err(crate::DspSnapshotError::InvalidState);
+            return Err(acacia_audio_dsp::DspSnapshotError::InvalidState);
         }
         Ok(true)
     }

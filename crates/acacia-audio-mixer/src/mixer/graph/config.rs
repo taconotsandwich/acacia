@@ -1,7 +1,8 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::ops::Deref;
 
-use crate::{AudioConfig, DspEffectConfig};
+use crate::AudioConfig;
+use acacia_audio_dsp::DspEffectConfig;
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};

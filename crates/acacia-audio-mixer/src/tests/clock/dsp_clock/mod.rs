@@ -7,7 +7,7 @@ fn starts_at_zero() {
     assert_eq!(clock.current_samples(), 0);
     #[cfg(target_arch = "wasm32")]
     assert!(
-        matches!(clock.resume_session(), Err(crate::AudioError::Device(reason))
+        matches!(clock.resume_session(), Err(acacia_audio_core::AudioError::Device(reason))
         if reason == "no browser output owns this audio session")
     );
 }

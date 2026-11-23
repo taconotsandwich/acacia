@@ -3,7 +3,9 @@ use crate::midi::sampler::SamplerInternal;
 
 use crate::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 
-use crate::{MAX_REVERB_BUSES, SendTap, VoiceSend};
+use crate::SendTap;
+use crate::VoiceSend;
+use acacia_audio_dsp::MAX_REVERB_BUSES;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPendingStop {

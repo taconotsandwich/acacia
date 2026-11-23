@@ -4,6 +4,7 @@ use acacia_audio_mixer::mixer::state::MixerEngine;
 
 use crate::mixer::control::AudioMixerInternal as _;
 use crate::*;
+use acacia_audio_dsp::cost::CpuCost;
 
 /// Multiplies the signal by its one parameter.
 #[cfg(test)]

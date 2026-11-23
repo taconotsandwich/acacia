@@ -1,5 +1,6 @@
 use crate::*;
 use acacia_audio_core::channels::SpeakerInternal;
+use acacia_audio_dsp::SpatialParams;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
 

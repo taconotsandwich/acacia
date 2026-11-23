@@ -242,11 +242,11 @@ fn selected_input_channel_is_shared_by_reads_subscribers_recordings_and_monitori
         .is_err()
     );
     let mut adapter = acacia_audio_device::input::native::convert::CaptureAdapter::new(
-        crate::AudioPcmFormat {
+        acacia_audio_mixer::pcm::AudioPcmFormat {
             sample_rate: RATE,
             channels: 2,
         },
-        crate::AudioPcmFormat {
+        acacia_audio_mixer::pcm::AudioPcmFormat {
             sample_rate: RATE,
             channels: 1,
         },

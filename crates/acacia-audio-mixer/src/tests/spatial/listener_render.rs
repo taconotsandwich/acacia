@@ -1,5 +1,14 @@
 use crate::voice::monitor::VoiceMonitorInternal;
 use crate::*;
+use acacia_audio_core::VoiceId;
+use acacia_audio_dsp::AudioListener;
+use acacia_audio_dsp::HrtfSpatializer;
+use acacia_audio_dsp::ListenerBlend;
+use acacia_audio_dsp::ListenerSelection;
+use acacia_audio_dsp::ListenerState;
+use acacia_audio_dsp::PanningSpatializer;
+use acacia_audio_dsp::PreparedSpatializers;
+use acacia_audio_dsp::SpatialParams;
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -381,7 +390,7 @@ fn weighted_hrtf_matches_independently_rendered_listener_impulses() {
         buffer_size: 8,
         physical_voices: 1,
         virtual_voices: 1,
-        spatializer: Spatializer::Hrtf,
+        spatializer: acacia_audio_dsp::spatial::hrtf::Spatializer::Hrtf,
         ..Default::default()
     };
     let mut blended = MixerEngine::new_from_config(&config);

@@ -1,6 +1,6 @@
 use super::*;
-use crate::AudioPcmOptions;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_audio_mixer::pcm::AudioPcmOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
@@ -90,7 +90,7 @@ fn subscriber_format_is_native_even_when_the_main_reader_converts() {
     let mut subscriber = session.subscribe_pcm(AudioPcmOptions::default()).unwrap();
     assert_eq!(
         subscriber.format(),
-        crate::AudioPcmFormat {
+        acacia_audio_mixer::pcm::AudioPcmFormat {
             sample_rate: 24_000,
             channels: 2
         }

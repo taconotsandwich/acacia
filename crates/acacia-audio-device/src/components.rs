@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioClip, BusId, VoiceId};
+use acacia_audio_dsp::SpatialParams;
 use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
-use acacia_audio_mixer::command::SpatialParams;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use glam::Vec3;
@@ -56,7 +56,7 @@ impl AudioSourceSettings {
         &self,
         position: Vec3,
         memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<crate::PreparedSpatialParams, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_dsp::PreparedSpatialParams, acacia_audio_core::AudioError> {
         self.spatial_params_at_with_velocity(position, Vec3::ZERO, memory)
     }
 
@@ -65,7 +65,7 @@ impl AudioSourceSettings {
         position: Vec3,
         velocity: Vec3,
         memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<crate::PreparedSpatialParams, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_dsp::PreparedSpatialParams, acacia_audio_core::AudioError> {
         Ok(SpatialParams {
             position,
             velocity,

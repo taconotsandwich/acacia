@@ -1,10 +1,10 @@
 use super::*;
 use crate::command_capture::{analyzers::AnalyzerTrace, observations::InputCaptureBuffer};
 
-use crate::{
-    DspSnapshotError,
-    mixer::{analysis::MAX_BUS_ANALYZERS, topology::MAX_BUSES, voice_table::MAX_VIRTUAL_VOICES},
-};
+use crate::mixer::analysis::MAX_BUS_ANALYZERS;
+use crate::mixer::topology::MAX_BUSES;
+use crate::mixer::voice_table::MAX_VIRTUAL_VOICES;
+use acacia_audio_dsp::DspSnapshotError;
 
 #[derive(Debug)]
 pub(super) struct Analyzers {

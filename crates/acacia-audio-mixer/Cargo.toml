@@ -31,6 +31,7 @@ web-worklet = []
 server = []
 
 [dependencies]
+acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-graph = { path = "../acacia-graph", optional = true }

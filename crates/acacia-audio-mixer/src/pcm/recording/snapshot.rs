@@ -28,13 +28,13 @@ impl Writer {
         &mut self,
         state: Checkpoint,
         finished: bool,
-    ) -> Result<(), crate::DspSnapshotError> {
+    ) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
         if (state.limit_reached && !finished)
             || state.written_frames > u64::from(self.max_frames)
             || state.limit_reached != (state.written_frames == u64::from(self.max_frames))
             || self.producer.slots() != self.producer.buffer().capacity()
         {
-            return Err(crate::DspSnapshotError::InvalidState);
+            return Err(acacia_audio_dsp::DspSnapshotError::InvalidState);
         }
         self.next_frame = state.next_frame;
         self.written_frames = state.written_frames;

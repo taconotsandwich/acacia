@@ -72,9 +72,6 @@ impl Shared {
 /// it never changes playback or another subscriber's read position.
 pub struct AudioPcmSubscription {
     format: AudioPcmFormat,
-    #[cfg(feature = "test-support")]
-    pub reader: CaptureReader,
-    #[cfg(not(feature = "test-support"))]
     reader: CaptureReader,
     shared: Arc<Shared>,
 }
@@ -115,12 +112,9 @@ impl Drop for AudioPcmSubscription {
         self.stop();
     }
 }
-test_access! {
-
 enum Sink {
     Reader(CaptureWriter),
     Recording(recording::Writer),
-}
 }
 
 pub struct Tap {
@@ -223,33 +217,31 @@ impl AudioAnalyzer for Tap {
     fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
         Some(&mut self.recording)
     }
-    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
         self.saved_size()
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, crate::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
         self.restore_saved(input)
     }
 }
 
 impl AudioPcmOptions {
-    test_access! {
-        pub(crate) fn validate(self, format: AudioPcmFormat) -> Result<(), AudioError> {
-            let options = self;
-            if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
-                return Err(AudioError::InvalidParameter {
-                    name: "capacity_frames",
-                    reason: "must be in 1..=1048576",
-                });
-            }
-            validate_format(format)?;
-            Ok(())
+    pub(crate) fn validate(self, format: AudioPcmFormat) -> Result<(), AudioError> {
+        let options = self;
+        if options.capacity_frames == 0 || options.capacity_frames > 1_048_576 {
+            return Err(AudioError::InvalidParameter {
+                name: "capacity_frames",
+                reason: "must be in 1..=1048576",
+            });
         }
+        validate_format(format)?;
+        Ok(())
     }
 }
 
@@ -342,3 +334,11 @@ pub fn validate_format(format: AudioPcmFormat) -> Result<(), AudioError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "tests/pcm.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "tests/pcm_memory.rs"]
+mod memory_tests;

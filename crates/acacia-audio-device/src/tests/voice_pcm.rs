@@ -1,4 +1,6 @@
 use crate::*;
+use acacia_audio_mixer::pcm::AudioPcmOptions;
+use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 

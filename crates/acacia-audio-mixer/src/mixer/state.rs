@@ -2,9 +2,9 @@ use crate::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_dsp::PreparedReverbZonesInternal;
 use std::sync::Arc;
 
-use crate::ListenerSet;
 use crate::clock::DspClock;
-use crate::command::PreparedSpatialParams;
+use acacia_audio_dsp::ListenerSet;
+use acacia_audio_dsp::PreparedSpatialParams;
 
 use crate::config::AudioConfig;
 
@@ -59,10 +59,12 @@ pub struct ActiveVoice {
     #[cfg(not(feature = "test-support"))]
     pub(crate) reverb: reverb_zones::ReverbSends,
     #[cfg(feature = "test-support")]
-    pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
+    pub listener_occlusion:
+        [Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS],
     #[cfg(not(feature = "test-support"))]
-    pub(crate) listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
-    pub(crate) paths: crate::spatial::paths::VoicePaths,
+    pub(crate) listener_occlusion:
+        [Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS],
+    pub(crate) paths: acacia_audio_dsp::spatial::paths::VoicePaths,
     pub ambisonic: Option<Box<crate::PreparedAmbisonic>>,
     pub mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     pub default_mix_matrix: Option<acacia_audio_core::PreparedMixMatrix>,
@@ -105,8 +107,8 @@ pub struct ActiveVoice {
     pub(crate) tail_remaining: Option<usize>,
     pub(crate) routing_epoch: u64,
     pub(crate) compensation_tail: usize,
-    pub spatializer: Option<Box<crate::PreparedSpatializers>>,
-    pub listeners: crate::ListenerSelection,
+    pub spatializer: Option<Box<acacia_audio_dsp::PreparedSpatializers>>,
+    pub listeners: acacia_audio_dsp::ListenerSelection,
     pub monitor: Option<crate::VoiceMonitor>,
     pub(crate) marker_writer: Option<crate::voice::monitor::MarkerWriter>,
     pub id: VoiceId,
@@ -224,7 +226,7 @@ pub enum VoiceSampleSource {
 #[derive(Debug)]
 pub struct MixerEngine {
     command_position: crate::command_capture::receipt::RenderPosition,
-    reverb_zones: Box<crate::PreparedReverbZones>,
+    reverb_zones: Box<acacia_audio_dsp::PreparedReverbZones>,
     transitions: Box<[Option<Box<crate::command::VoiceTransition>>]>,
     pub graph: Box<BusGraph>,
     compensation: Option<Box<super::compensation::LatencyCompensation>>,
@@ -259,7 +261,7 @@ pub struct MixerEngine {
         acacia_audio_core::memory::buffer::DspBuffer<crate::spatial::voice::SpatialVoiceState>,
     reflections: Option<Box<ReflectionStorage>>,
     voice_ranking: Vec<(usize, f32)>,
-    spatializer: crate::spatial::hrtf::Spatializer,
+    spatializer: acacia_audio_dsp::spatial::hrtf::Spatializer,
     diagnostics: AudioDiagnostics,
     reclaimer: Reclaimer,
     local_reclaim_rx: Option<ReclaimReceiver>,
@@ -380,10 +382,12 @@ impl MixerEngine {
             Arc::clone(&self.mix_layout)
         };
         let speaker_output = if change_layout || self.render_scratch.speaker_output.is_none() {
-            Some(crate::spatial::speaker_output::SpeakerOutput::new(
-                &mix_layout,
-                self.render_scratch.memory(),
-            )?)
+            Some(
+                acacia_audio_dsp::spatial::speaker_output::SpeakerOutput::new(
+                    &mix_layout,
+                    self.render_scratch.memory(),
+                )?,
+            )
         } else {
             None
         };

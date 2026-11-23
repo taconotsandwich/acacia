@@ -20,7 +20,7 @@ fn paired_voice(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: crate::StreamBufferOptions {
+            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
                 decode_frames: 1024,
                 // The synchronous fixture refills before one 64-frame callback; its
                 // 100-frame ring must target enough PCM to cover the whole callback.

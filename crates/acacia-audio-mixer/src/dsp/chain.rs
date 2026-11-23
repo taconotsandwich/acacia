@@ -1,6 +1,7 @@
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 
-use super::{DspEffect, DspEffectConfig};
+use acacia_audio_dsp::dsp::DspEffect;
+use acacia_audio_dsp::dsp::DspEffectConfig;
 
 use crate::mixer::RenderLimits;
 
@@ -96,7 +97,7 @@ impl EffectChain {
         block: ProcessBlock,
         meters: Option<&[EffectMeter; MAX_EFFECTS]>,
         modulation: Option<&crate::voice::modulation::block::ModulationBlock>,
-        sidechains: impl Fn(acacia_audio_core::BusId) -> Option<super::DspSidechain<'a>>,
+        sidechains: impl Fn(acacia_audio_core::BusId) -> Option<acacia_audio_dsp::DspSidechain<'a>>,
         mut compensation: Option<crate::mixer::compensation::ChainCompensation<'_>>,
     ) {
         for &index in self.order.slots() {
@@ -133,7 +134,7 @@ impl EffectChain {
                 }
             }
         }
-        super::flush_non_finite(buffer);
+        acacia_audio_dsp::dsp::flush_non_finite(buffer);
     }
 
     pub(crate) fn latency_frames(&self) -> usize {
@@ -210,7 +211,12 @@ impl EffectChain {
         }
     }
 
-    pub(crate) fn set_param(&mut self, slot: usize, index: usize, value: crate::dsp::DspValue<'_>) {
+    pub(crate) fn set_param(
+        &mut self,
+        slot: usize,
+        index: usize,
+        value: acacia_audio_dsp::dsp::DspValue<'_>,
+    ) {
         if let Some(effect) = self.slots.get_mut(slot).and_then(Option::as_mut) {
             effect.set_param(index, value);
         }

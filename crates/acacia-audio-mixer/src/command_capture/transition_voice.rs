@@ -35,8 +35,9 @@ pub struct RecordedPreparedVoice<
     pub virtual_away: bool,
     pub transport: RecordedVoiceTransport<S, M>,
     pub reverb: RecordedReverbSends,
-    pub listener_occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
-    pub paths: crate::spatial::paths::VoicePaths,
+    pub listener_occlusion:
+        [Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS],
+    pub paths: acacia_audio_dsp::spatial::paths::VoicePaths,
     pub fade: RecordedFade,
     pub ducking: RecordedFade,
     pub ducking_sample: u64,

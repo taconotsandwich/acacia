@@ -8,7 +8,7 @@ use serde::Serializer;
 use serde::ser::SerializeSeq;
 
 use super::*;
-use crate::spatial::occlusion::RecordedOcclusionFilter;
+use acacia_audio_dsp::spatial::occlusion::RecordedOcclusionFilter;
 
 struct Sequence<'a, T, F>(&'a [T], F);
 

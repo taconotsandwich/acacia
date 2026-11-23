@@ -50,7 +50,7 @@ impl AudioConfigInternal for AudioConfig {
                 message: "must be greater than or equal to physical_voices".to_string(),
             });
         }
-        crate::StreamBufferOptions {
+        acacia_audio_dsp::stream::buffers::StreamBufferOptions {
             ring_ms: self.stream_ring_ms,
             decode_frames: self.stream_decode_frames,
             read_chunk_bytes: self.stream_read_chunk_bytes,
@@ -86,13 +86,15 @@ impl AudioConfigInternal for AudioConfig {
                 message: "must be finite and greater than zero".to_string(),
             });
         }
-        if !cfg!(feature = "hrtf") && self.spatializer == crate::spatial::hrtf::Spatializer::Hrtf {
+        if !cfg!(feature = "hrtf")
+            && self.spatializer == acacia_audio_dsp::spatial::hrtf::Spatializer::Hrtf
+        {
             return Err(SettingsError::InvalidValue {
                 field: "spatializer".into(),
                 message: "Hrtf requires the audio_hrtf build feature".into(),
             });
         }
-        if self.spatializer == crate::spatial::hrtf::Spatializer::Hrtf
+        if self.spatializer == acacia_audio_dsp::spatial::hrtf::Spatializer::Hrtf
             && !(8_000..=192_000).contains(&self.sample_rate)
         {
             return Err(SettingsError::InvalidValue {

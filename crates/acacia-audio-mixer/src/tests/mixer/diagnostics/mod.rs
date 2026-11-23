@@ -12,7 +12,7 @@ fn cost_reset_rejects_old_work_and_preserves_lifetime_counters() {
     diagnostics.record_stream_cost(
         stream,
         Duration::from_secs(20),
-        crate::stream::io::IoCost {
+        acacia_audio_dsp::stream::io::IoCost {
             elapsed: Duration::from_secs(1),
             calls: 3,
             bytes: 17,
@@ -35,7 +35,7 @@ fn cost_reset_rejects_old_work_and_preserves_lifetime_counters() {
     diagnostics.record_stream_cost(
         1,
         Duration::from_micros(70),
-        crate::stream::io::IoCost {
+        acacia_audio_dsp::stream::io::IoCost {
             elapsed: Duration::from_micros(20),
             calls: 1,
             bytes: 3,
@@ -66,7 +66,7 @@ fn snapshot_reports_each_counter() {
     diagnostics.record_stream_cost(
         0,
         Duration::from_micros(120),
-        crate::stream::io::IoCost {
+        acacia_audio_dsp::stream::io::IoCost {
             elapsed: Duration::from_micros(80),
             calls: 3,
             bytes: u64::from(u32::MAX) + 9,

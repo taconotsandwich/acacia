@@ -7,6 +7,8 @@ pub use acacia_audio_mixer::pcm::push::AudioPcmStreamStatus;
 pub(crate) mod tests;
 
 #[cfg(test)]
-use crate::{AudioPcmFormat, Fade};
+use crate::Fade;
 #[cfg(test)]
 use acacia_audio_core::{AudioError, BusId};
+#[cfg(test)]
+use acacia_audio_mixer::pcm::AudioPcmFormat;

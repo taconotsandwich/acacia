@@ -1,4 +1,4 @@
-use crate::DspSnapshotError;
+use acacia_audio_dsp::DspSnapshotError;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
@@ -29,7 +29,7 @@ pub(crate) fn write(
     state: impl Serialize,
     output: &mut dyn Write,
 ) -> Result<usize, DspSnapshotError> {
-    crate::dsp::snapshot::write_value((kind, state), output)
+    acacia_audio_dsp::dsp::snapshot::write_value((kind, state), output)
 }
 
 pub(crate) fn read<'a, T: Deserialize<'a>>(

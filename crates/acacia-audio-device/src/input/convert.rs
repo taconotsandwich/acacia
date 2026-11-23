@@ -1,7 +1,6 @@
 //! Rate and channel conversion between the device format and the delivered
 //! format, driven from the ring the way streamed voices drive theirs.
 
-use crate::AudioPcmFormat;
 use acacia_audio_core::PreparedResampleHistoryInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
@@ -11,6 +10,7 @@ use acacia_audio_core::resample::{
 };
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::input::timestamp::AudioPcmReadInternal;
+use acacia_audio_mixer::pcm::AudioPcmFormat;
 
 use super::{AudioInputFormat, AudioPcmRead};
 use acacia_audio_mixer::input::ring::CaptureReader;
@@ -104,7 +104,7 @@ impl Converter {
                 (source_rate, input_channels),
                 (output_rate, output_channels),
             ] {
-                crate::pcm::validate_format(AudioPcmFormat {
+                acacia_audio_mixer::pcm::validate_format(AudioPcmFormat {
                     sample_rate,
                     channels,
                 })?;

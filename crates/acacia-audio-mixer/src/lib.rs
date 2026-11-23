@@ -9,8 +9,7 @@ macro_rules! test_access {
 macro_rules! test_access {
  ($(#[$attr:meta])* $vis:vis $kind:ident $($rest:tt)*) => {$(#[$attr])* $vis $kind $($rest)*};
 }
-pub use acacia_audio_core::*;
-pub use acacia_audio_dsp::*;
+
 pub mod analysis;
 pub mod backend;
 pub mod clock;
@@ -31,8 +30,7 @@ pub mod state;
 pub mod stream;
 pub mod transport;
 pub mod voice;
-pub use acacia_audio_core::error;
-pub use acacia_audio_dsp::time_pitch;
+
 pub use analysis::{
     AudioClipAnalysis, AudioClipAnalysisOptions, AudioClipAnalysisProgress, AudioClipAnalysisState,
 };
@@ -48,11 +46,19 @@ pub use clock::{
     AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, ClockAutomationTarget, DspClock,
     MusicalTime, Quantization, ScheduledTime,
 };
-pub use command::{AudioCommand, PreparedSpatialParams, SpatialParams, VoiceStart};
-pub use command_capture::{
-    AudioCheckpointStatus, RecordedMixerState, RecordedMixerVoice, RecordedOcclusionFilter,
-    RecordedSpatialListener, RecordedSpatialVoice,
-};
+pub use command::AudioCommand;
+pub use command::VoiceStart;
+pub use command_capture::AudioCheckpointStatus;
+pub use command_capture::RecordedBus;
+pub use command_capture::RecordedBusGraph;
+pub use command_capture::RecordedMixerCommand;
+pub use command_capture::RecordedMixerState;
+pub use command_capture::RecordedMixerVoice;
+pub use command_capture::RecordedModulator;
+pub use command_capture::RecordedSidechainHistory;
+pub use command_capture::RecordedSpatialListener;
+pub use command_capture::RecordedSpatialVoice;
+pub use command_capture::RecordedVca;
 pub use command_capture::{
     AudioCommandApplication, AudioCommandCapture, AudioCommandCaptureLog,
     AudioCommandCaptureOptions, AudioCommandCaptureStatus, AudioCommandDisposition,
@@ -70,10 +76,6 @@ pub use command_capture::{
 pub use command_capture::{
     RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
     RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite, RecordedFileWrite,
-};
-pub use command_capture::{
-    RecordedBus, RecordedBusGraph, RecordedMixerCommand, RecordedModulator, RecordedReverbZones,
-    RecordedSidechainHistory, RecordedVca,
 };
 pub use command_capture::{
     RecordedDecision, RecordedFade, RecordedPendingSeek, RecordedPendingStop,
@@ -94,12 +96,28 @@ pub use mixer::compensation::{
     CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
 };
 pub use mixer::meter::BusMeterSnapshot;
-pub use source_graph::{
-    GraphComposition, GraphConnection, GraphError, GraphInterfacePin, GraphLayout, GraphMath,
-    GraphNodeLayout, GraphOutput, GraphPin, GraphPreset, GraphReplacementState, GraphSignal,
-    GraphValue, MAX_MODAL_MODES, ModalMaterial, ModalMode, ModalOptions, SourceGraph,
-    SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind, SourceGraphOptions, WindOptions,
-};
+pub use source_graph::GraphComposition;
+pub use source_graph::GraphConnection;
+pub use source_graph::GraphInterfacePin;
+pub use source_graph::GraphLayout;
+pub use source_graph::GraphMath;
+pub use source_graph::GraphNodeLayout;
+pub use source_graph::GraphOutput;
+pub use source_graph::GraphPin;
+pub use source_graph::GraphPreset;
+pub use source_graph::GraphReplacementState;
+pub use source_graph::GraphSignal;
+pub use source_graph::GraphValue;
+pub use source_graph::MAX_MODAL_MODES;
+pub use source_graph::ModalMaterial;
+pub use source_graph::ModalMode;
+pub use source_graph::ModalOptions;
+pub use source_graph::SourceGraph;
+pub use source_graph::SourceGraphDefinition;
+pub use source_graph::SourceGraphNode;
+pub use source_graph::SourceGraphNodeKind;
+pub use source_graph::SourceGraphOptions;
+pub use source_graph::WindOptions;
 pub use voice::monitor::{PlaybackState, VoiceMarker, VoiceMonitor, VoiceStatus};
 pub use voice::preset::{AudioPreset, EffectDefinition, EffectPreset};
 pub use voice::routing::VoiceSend;
@@ -160,11 +178,13 @@ pub use processor::{
 pub mod ports;
 
 pub use backend::{AudioBackend, AudioBackendInfo};
-pub use mixer::{AudioDiagnosticsSnapshot, BusCpuCost, CpuCost, RenderLimits};
+pub use mixer::AudioDiagnosticsSnapshot;
+pub use mixer::BusCpuCost;
+pub use mixer::RenderLimits;
 mod effect_handle;
 pub mod input;
 pub mod session;
-pub use acacia_audio_dsp::stream::buffers::{StreamBufferOptions, StreamBufferStatus};
+
 pub use effect_handle::{EffectHandle, EffectTarget};
 pub use input::{AudioPcmRead, AudioTimestampSource};
 #[cfg(feature = "wav")]
@@ -197,9 +217,6 @@ use mixer::MixerEngine;
 
 pub use event::bus_meters::{AudioBusMeter, AudioBusMeterInspection};
 
-pub use acacia_audio_core::validation::invalid;
-#[cfg(feature = "test-support")]
-pub use acacia_audio_dsp::testing;
 pub use event::snapshot;
 pub use pcm::recording;
 

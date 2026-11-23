@@ -1,6 +1,8 @@
 use super::*;
 
-use crate::{DspSnapshotError, analysis::snapshot, command_capture::RecordedAnalyzerDefinition};
+use crate::analysis::snapshot;
+use crate::command_capture::RecordedAnalyzerDefinition;
+use acacia_audio_dsp::DspSnapshotError;
 
 use acacia_audio_core::Speaker;
 use serde::{Deserialize, Serialize};

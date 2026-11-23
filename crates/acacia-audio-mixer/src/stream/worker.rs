@@ -14,11 +14,11 @@ use crate::{DspClock, RenderLimits};
 
 use acacia_audio_core::{AudioCodec, AudioError};
 
-use super::decoder::codec_enabled;
+use acacia_audio_dsp::stream::decoder::codec_enabled;
 
 use super::set::{StreamCounter, StreamPermit, StreamRequest, StreamSet};
 
-use super::source::StreamSource;
+use acacia_audio_dsp::stream::source::StreamSource;
 
 use super::storage::PreparedStreamRequest;
 
@@ -36,7 +36,7 @@ pub struct StreamOpen {
     pub codec: AudioCodec,
     pub source_rate: u32,
     pub channels: u16,
-    pub buffers: crate::StreamBufferOptions,
+    pub buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -78,7 +78,7 @@ test_access! {
 
 
 struct DriverState {
-    buffers: Option<crate::StreamBufferOptions>,
+    buffers: Option<acacia_audio_dsp::stream::buffers::StreamBufferOptions>,
 #[cfg(feature="test-support")]
     pub receiver: Receiver<PreparedStreamRequest>,
 #[cfg(not(feature="test-support"))]
@@ -242,7 +242,10 @@ impl StreamDriver {
         Ok((consumer, release_consumer))
     }
 
-    pub fn configure_buffers(&self, options: crate::StreamBufferOptions) -> Result<(), AudioError> {
+    pub fn configure_buffers(
+        &self,
+        options: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
+    ) -> Result<(), AudioError> {
         options.validate()?;
         let mut state = self
             .shared

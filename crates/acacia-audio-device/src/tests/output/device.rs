@@ -1,9 +1,13 @@
 use super::*;
-use crate::{
-    AudioCommand, AudioRecordingOptions, Fade, PlaybackState, VoiceMonitor, VoiceSource, VoiceStart,
-};
+use crate::AudioCommand;
+use crate::Fade;
+use crate::PlaybackState;
+use crate::VoiceMonitor;
+use crate::VoiceSource;
+use crate::VoiceStart;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
+use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "mode.rs"]
@@ -93,7 +97,7 @@ fn bridge() -> (
     .unwrap();
     let consumer = DeviceConsumer::new(
         consumer,
-        crate::AudioPcmFormat {
+        acacia_audio_mixer::pcm::AudioPcmFormat {
             sample_rate: 48_000,
             channels: 1,
         },
@@ -183,7 +187,7 @@ fn device_handoff_preserves_queued_audio_voice_state_bus_gain_and_recording() {
     .unwrap();
     let generation = control.current_generation();
     let monitor = VoiceMonitor::default();
-    let (tap, recording) = crate::pcm::recording::start(
+    let (tap, recording) = acacia_audio_mixer::pcm::recording::start(
         consumer.format,
         AudioRecordingOptions { max_frames: 64 },
         None,

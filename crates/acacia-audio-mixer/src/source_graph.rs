@@ -43,7 +43,9 @@ pub mod wind;
 mod wind;
 pub use assets::SourceGraphLoader;
 pub use pins::GraphNodePin;
-pub use validation::{GraphError, GraphInterfacePin, GraphLayout, GraphNodeLayout};
+pub use validation::GraphInterfacePin;
+pub use validation::GraphLayout;
+pub use validation::GraphNodeLayout;
 pub use wind::WindOptions;
 
 pub const MAX_GRAPH_NODES: usize = 512;

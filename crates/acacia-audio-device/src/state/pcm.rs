@@ -1,7 +1,10 @@
 use super::AudioState;
-use crate::{AudioCommand, AudioPcmFormat, AudioPcmOptions, AudioPcmSubscription};
+use crate::AudioCommand;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::config::AudioConfigInternal;
+use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_mixer::pcm::AudioPcmOptions;
+use acacia_audio_mixer::pcm::AudioPcmSubscription;
 
 impl AudioState {
     /// Observe the voice after its effects, gain and spatialization, before
@@ -13,7 +16,7 @@ impl AudioState {
     ) -> Result<AudioPcmSubscription, AudioError> {
         let memory = self.memory();
         self.attach_pcm(voice, |format, clock| {
-            crate::pcm::subscribe(format, clock, options, Some(&memory))
+            acacia_audio_mixer::pcm::subscribe(format, clock, options, Some(&memory))
         })
     }
 
@@ -21,14 +24,14 @@ impl AudioState {
     pub fn start_voice_recording(
         &mut self,
         voice: VoiceId,
-        options: crate::AudioRecordingOptions,
-    ) -> Result<crate::AudioRecording, AudioError> {
+        options: acacia_audio_mixer::pcm::recording::AudioRecordingOptions,
+    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecording, AudioError> {
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
         let memory = self.memory();
         self.attach_pcm(voice, |format, _clock| {
-            crate::pcm::recording::start(format, options, Some(layout), Some(&memory))
+            acacia_audio_mixer::pcm::recording::start(format, options, Some(layout), Some(&memory))
         })
     }
 
@@ -38,7 +41,7 @@ impl AudioState {
         create: impl FnOnce(
             AudioPcmFormat,
             std::sync::Arc<crate::DspClock>,
-        ) -> Result<(crate::pcm::Tap, T), AudioError>,
+        ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let tracked = self
             .tracked_voices

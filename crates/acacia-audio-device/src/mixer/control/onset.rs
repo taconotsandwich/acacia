@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_mixer::analysis::{OnsetAnalyzer, OnsetEvent, OnsetOptions, OnsetSnapshot};
 
-const SLOT: usize = 5 + crate::pcm::MAX_SUBSCRIPTIONS;
+const SLOT: usize = 5 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS;
 
 impl AudioMixer {
     /// Analyze post-fader audio downmixed to mono, with a bounded queue of detected attacks.

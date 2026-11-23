@@ -2,13 +2,19 @@ use acacia_app::AuthoringSettingsProvider;
 use acacia_binary::Value;
 
 use super::*;
+use crate::AudioBusBindings;
+use crate::AudioBusMeter;
+use crate::Automation;
+use crate::AutomationTarget;
+use crate::HdrConfig;
+use crate::HdrReleaseMode;
+use crate::ParameterDefinition;
+use crate::ParameterFlags;
+use crate::ParameterKind;
 use crate::config::{
     AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig,
 };
-use crate::{
-    AudioBusBindings, AudioBusMeter, Automation, AutomationTarget, DspEffectConfig, HdrConfig,
-    HdrReleaseMode, ParameterDefinition, ParameterFlags, ParameterKind,
-};
+use acacia_audio_dsp::DspEffectConfig;
 
 fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
     ParameterDefinition {

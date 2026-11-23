@@ -42,7 +42,7 @@ fn envelope_controls_and_readings_cross_the_abi() {
                 analyzer: Some(analyzer),
                 ..
             } => {
-                assert_eq!(slot, 4 + crate::pcm::MAX_SUBSCRIPTIONS);
+                assert_eq!(slot, 4 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS);
                 analyzer
             }
             other => panic!("unexpected {other:?}"),

@@ -44,7 +44,7 @@ pub struct BusInfo {
     #[cfg(feature = "convolution")]
     preset_load: preset::loading::PresetLoad,
     meter: Arc<BusMeter>,
-    pcm: [Option<Arc<crate::pcm::Shared>>; crate::pcm::MAX_SUBSCRIPTIONS],
+    pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "analysis")]
     spectrum: Option<Arc<acacia_audio_mixer::analysis::SpectrumShared>>,
     #[cfg(feature = "analysis")]

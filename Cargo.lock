@@ -526,6 +526,7 @@ dependencies = [
  "acacia-asset",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-plugin-api",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",

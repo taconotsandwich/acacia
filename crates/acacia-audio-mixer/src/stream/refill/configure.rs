@@ -4,7 +4,7 @@ use acacia_audio_dsp::StreamBufferOptionsInternal;
 test_access! {
 
 pub(crate) struct PreparedStreamPolicy {
-    buffers: crate::StreamBufferOptions,
+    buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
     capacity_frames: usize,
     replacement: Option<PreparedStreamBuffer>,
     input: DecodeInput,
@@ -14,7 +14,7 @@ pub(crate) struct PreparedStreamPolicy {
 impl DecodedStream {
     pub(crate) fn prepare_policy(
         &self,
-        buffers: crate::StreamBufferOptions,
+        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
     ) -> Result<PreparedStreamPolicy, AudioError> {
         let capacity_frames = buffers.capacity_frames(self.producer.sample_rate())?;
         let replacement = (capacity_frames != self.producer.capacity_frames())
@@ -61,7 +61,7 @@ impl DecodedStream {
     }
 
     pub(super) fn prebuffer_frames(&self) -> usize {
-        super::super::buffers::threshold_frames(
+        acacia_audio_dsp::stream::buffers::threshold_frames(
             self.effective_target_capacity(),
             self.buffers.prebuffer_percent,
         )
@@ -71,7 +71,10 @@ impl DecodedStream {
         (self.refill_count, self.decoded_frames)
     }
 
-    pub(crate) fn add_buffer_status(&self, status: &mut crate::StreamBufferStatus) {
+    pub(crate) fn add_buffer_status(
+        &self,
+        status: &mut acacia_audio_dsp::stream::buffers::StreamBufferStatus,
+    ) {
         if self.released() {
             return;
         }

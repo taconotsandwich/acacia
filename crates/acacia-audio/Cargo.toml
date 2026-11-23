@@ -26,12 +26,13 @@ authoring = ["acacia-audio-event/authoring"]
 graph-authoring = ["acacia-audio-event/graph-authoring"]
 dimension-2d = ["acacia-audio-event/dimension-2d"]
 dimension-3d = ["acacia-audio-event/dimension-3d"]
-ffi = ["acacia-audio-event/ffi", "dep:acacia-scripting-core", "dep:acacia-audio-core", "acacia-audio-device/ffi"]
+ffi = ["acacia-audio-event/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-audio-device/ffi"]
 web-worklet = ["acacia-audio-event/web-worklet"]
 server = ["acacia-audio-event/server"]
 
 [dependencies]
-acacia-audio-core = { path = "../acacia-audio-core", optional = true, features = ["ffi"] }
+acacia-audio-mixer = { path = "../acacia-audio-mixer" }
+acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-event = { path = "../acacia-audio-event" }

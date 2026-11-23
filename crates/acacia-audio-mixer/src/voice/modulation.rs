@@ -46,7 +46,7 @@ pub enum ModulationTarget {
     /// A different kind or empty slot leaves an unbound modulator running.
     EffectParameter {
         slot: usize,
-        kind: crate::DspEffectKind,
+        kind: acacia_audio_dsp::DspEffectKind,
         index: usize,
         amount: f32,
     },
@@ -121,7 +121,7 @@ impl Modulator {
 
     pub fn effect_parameter(
         slot: usize,
-        kind: crate::DspEffectKind,
+        kind: acacia_audio_dsp::DspEffectKind,
         index: usize,
         amount: f32,
         source: ModulatorSource,
@@ -163,15 +163,15 @@ impl Modulator {
             } => {
                 if slot >= crate::dsp::chain::MAX_EFFECTS
                     || !amount.is_finite()
-                    || if kind == crate::DspEffectKind::Custom {
-                        index >= crate::dsp::MAX_DSP_PARAMETERS
+                    || if kind == acacia_audio_dsp::DspEffectKind::Custom {
+                        index >= acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS
                     } else {
                         kind.params().get(index).is_none()
                     }
-                    || (kind == crate::DspEffectKind::Limiter
-                        && index == crate::dsp::Limiter::LOOKAHEAD_MS)
-                    || (kind == crate::DspEffectKind::MultibandDynamics
-                        && index == crate::dsp::MultibandDynamics::LOOKAHEAD_MS)
+                    || (kind == acacia_audio_dsp::DspEffectKind::Limiter
+                        && index == acacia_audio_dsp::dsp::Limiter::LOOKAHEAD_MS)
+                    || (kind == acacia_audio_dsp::DspEffectKind::MultibandDynamics
+                        && index == acacia_audio_dsp::dsp::MultibandDynamics::LOOKAHEAD_MS)
                 {
                     return Err(acacia_audio_core::AudioError::InvalidParameter {
                         name: "effect modulator",
@@ -506,7 +506,7 @@ pub trait ModulatorInternal: Sized {
 
     fn validate_custom_target<'a>(
         &self,
-        parameters: impl FnOnce(usize) -> Option<&'a [crate::DspParam]>,
+        parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_dsp::DspParam]>,
     ) -> Result<(), acacia_audio_core::AudioError>;
 }
 
@@ -534,17 +534,17 @@ impl ModulatorInternal for Modulator {
 
     fn validate_custom_target<'a>(
         &self,
-        parameters: impl FnOnce(usize) -> Option<&'a [crate::DspParam]>,
+        parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_dsp::DspParam]>,
     ) -> Result<(), acacia_audio_core::AudioError> {
         if let ModulationTarget::EffectParameter {
             slot,
-            kind: crate::DspEffectKind::Custom,
+            kind: acacia_audio_dsp::DspEffectKind::Custom,
             index,
             ..
         } = self.target
             && parameters(slot)
                 .and_then(|parameters| parameters.get(index))
-                .and_then(crate::DspParam::float_bounds)
+                .and_then(acacia_audio_dsp::DspParam::float_bounds)
                 .is_none()
         {
             return Err(acacia_audio_core::AudioError::InvalidParameter {

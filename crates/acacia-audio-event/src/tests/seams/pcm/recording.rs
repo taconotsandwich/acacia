@@ -8,9 +8,9 @@ pub use acacia_audio_mixer::pcm::recording::AudioRecordingStatus;
 pub(crate) mod memory_tests;
 
 #[cfg(test)]
-use super::AudioPcmFormat;
-#[cfg(test)]
 use acacia_audio_core::{AudioClip, AudioError};
+#[cfg(test)]
+use acacia_audio_mixer::pcm::AudioPcmFormat;
 #[cfg(test)]
 use acacia_audio_mixer::pcm::{Shared, Tap};
 #[cfg(test)]

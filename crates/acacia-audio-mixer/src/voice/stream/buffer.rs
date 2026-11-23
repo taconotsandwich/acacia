@@ -184,7 +184,7 @@ pub(crate) fn streaming_voice_with_capacity(
             memory: memory.cloned(),
             buffer: Arc::clone(&buffer),
             resize_pending: false,
-            prebuffer_percent: crate::stream::buffers::default_prebuffer_percent(),
+            prebuffer_percent: acacia_audio_dsp::stream::buffers::default_prebuffer_percent(),
             ring: Arc::clone(&ring),
             write_position: 0,
             generation: INITIAL_GENERATION,
@@ -212,7 +212,7 @@ impl StreamingVoiceProducer {
     }
 
     pub(crate) fn prebuffer_frames(&self) -> usize {
-        crate::stream::buffers::threshold_frames(
+        acacia_audio_dsp::stream::buffers::threshold_frames(
             self.buffer.capacity_frames,
             self.prebuffer_percent,
         )

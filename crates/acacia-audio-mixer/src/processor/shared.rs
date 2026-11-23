@@ -36,11 +36,14 @@ impl<H: ControlHost> AudioProcessors<H> {
         })))
     }
 
-    pub fn dsp(&self, name: &str) -> Result<super::NativeDspFactory, AudioError> {
+    pub fn dsp(
+        &self,
+        name: &str,
+    ) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
         let registry = self.lock();
-        let id = registry
-            .find(name)
-            .ok_or_else(|| super::invalid("unknown or unregistered processor"))?;
+        let id = registry.find(name).ok_or_else(|| {
+            acacia_audio_dsp::processor::invalid("unknown or unregistered processor")
+        })?;
         registry.get(id)?.dsp().cloned()
     }
 
@@ -61,10 +64,10 @@ impl<H: ControlHost> AudioProcessorsInternal for AudioProcessors<H> {
 }
 
 pub trait DspLookup {
-    fn dsp(&self, name: &str) -> Result<super::NativeDspFactory, AudioError>;
+    fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError>;
 }
 impl<H: ControlHost> DspLookup for AudioProcessors<H> {
-    fn dsp(&self, name: &str) -> Result<super::NativeDspFactory, AudioError> {
+    fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
         self.dsp(name)
     }
 }

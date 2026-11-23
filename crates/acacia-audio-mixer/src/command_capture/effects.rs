@@ -105,12 +105,12 @@ impl RecordedEffect {
             self.preparation.validate()?;
             let params = self.preparation.config.kind().params();
             if (self.sidechain.is_some()
-                && self.preparation.config.kind() != crate::DspEffectKind::MultibandDynamics)
+                && self.preparation.config.kind() != acacia_audio_dsp::DspEffectKind::MultibandDynamics)
                 || self.parameters.len() != params.len()
                 || self.controls.len() != params.len()
                 || self.parameters.iter().any(|value| !value.is_finite())
                 || (self.reload
-                    && self.preparation.config.kind() != crate::DspEffectKind::ConvolutionReverb)
+                    && self.preparation.config.kind() != acacia_audio_dsp::DspEffectKind::ConvolutionReverb)
             {
                 return Err(super::replay::invalid("invalid recorded effect parameters"));
             }
@@ -135,7 +135,7 @@ impl RecordedEffect {
         ) -> Result<PreparedEffect, AudioError> {
             self.validate()?;
             let mut effect = self.preparation.build(memory)?;
-            if effect.processor.kind() == crate::DspEffectKind::MultibandDynamics
+            if effect.processor.kind() == acacia_audio_dsp::DspEffectKind::MultibandDynamics
                 && !effect.processor.set_sidechain(self.sidechain)
             {
                 return Err(super::replay::invalid(

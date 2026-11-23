@@ -23,10 +23,8 @@ pub mod storage;
 #[cfg(not(feature = "test-support"))]
 mod storage;
 pub use crate::mixer::state::checkpoint::{RecordedMixerState, RecordedMixerVoice};
-pub use crate::spatial::{
-    occlusion::RecordedOcclusionFilter,
-    voice::{RecordedSpatialListener, RecordedSpatialVoice},
-};
+pub use crate::spatial::voice::RecordedSpatialListener;
+pub use crate::spatial::voice::RecordedSpatialVoice;
 pub use checkpoint::{AudioCheckpointStatus, RecordedGroupCheckpoint};
 #[cfg(feature = "test-support")]
 pub mod stream;
@@ -111,7 +109,7 @@ pub use bus_graph::{
 pub mod mixer;
 #[cfg(not(feature = "test-support"))]
 mod mixer;
-pub use mixer::{RecordedMixerCommand, RecordedReverbZones};
+pub use mixer::RecordedMixerCommand;
 #[cfg(feature = "test-support")]
 pub mod group;
 #[cfg(not(feature = "test-support"))]

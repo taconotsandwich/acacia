@@ -5,11 +5,12 @@ pub mod taps;
 mod taps;
 use taps::Taps;
 
-use crate::stream::decoder::storage::PreparedDecoder;
+use acacia_audio_dsp::stream::decoder::storage::PreparedDecoder;
 
-use crate::stream::source::StreamSource;
-use crate::{AudioDecoder, EnvelopeOptions};
+use crate::EnvelopeOptions;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
+use acacia_audio_dsp::AudioDecoder;
+use acacia_audio_dsp::stream::source::StreamSource;
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
@@ -182,7 +183,7 @@ impl AudioClipAnalysis {
                     Some((clip.sample_rate, clip.channels)),
                     Some(memory),
                 )?
-                .open(crate::stream::buffers::default_read_chunk_bytes())?;
+                .open(acacia_audio_dsp::stream::buffers::default_read_chunk_bytes())?;
                 if decoder.channels() != clip.channels || decoder.sample_rate() != clip.sample_rate
                 {
                     return Err(AudioError::InvalidClipMetadata);

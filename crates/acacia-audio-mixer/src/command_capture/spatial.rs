@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use super::super::graph_replay::ReplayContext;
 use crate::AudioCommand;
 use crate::command::SpatialCommand;
-use crate::spatial::paths::VoicePaths;
 use acacia_audio_core::{AudioError, VoiceId};
+use acacia_audio_dsp::spatial::paths::VoicePaths;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]

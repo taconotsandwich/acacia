@@ -1,12 +1,12 @@
 use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
 use crate::ports::ControlHost;
+use acacia_audio_core::GraphError;
 use acacia_audio_core::GraphErrorInternal;
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_core::{DependencyGraph, DependencyGraphError};
 
 use super::{GraphPin, GraphSignal, GraphValue};
-pub use acacia_audio_core::GraphError;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GraphInterfacePin {

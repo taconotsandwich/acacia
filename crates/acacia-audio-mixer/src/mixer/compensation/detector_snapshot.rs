@@ -1,7 +1,8 @@
 use super::*;
-use crate::DspSnapshotError;
+use acacia_audio_dsp::DspSnapshotError;
 
-use crate::dsp::snapshot::{Reader, Sequence};
+use acacia_audio_dsp::dsp::snapshot::Reader;
+use acacia_audio_dsp::dsp::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 test_access! {

@@ -67,7 +67,7 @@ pub(super) struct DeviceConsumer {
     device_epoch: AtomicU64,
     session: Arc<crate::session::Session>,
     clock: Arc<DspClock>,
-    pub(super) format: crate::AudioPcmFormat,
+    pub(super) format: acacia_audio_mixer::pcm::AudioPcmFormat,
     pub(super) memory: acacia_audio_core::AudioMemory,
     mix_layout: Arc<acacia_audio_mixer::mixer::prepared_layout::PreparedLayout>,
     diagnostics: AudioDiagnostics,
@@ -98,7 +98,7 @@ impl DeviceConsumer {
 
         pub(super) fn new(
             consumer: prepared::PreparedConsumer,
-            format: crate::AudioPcmFormat,
+            format: acacia_audio_mixer::pcm::AudioPcmFormat,
             diagnostics: AudioDiagnostics,
             session: Arc<crate::session::Session>,
             memory: &acacia_audio_core::AudioMemory,

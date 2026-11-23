@@ -1,13 +1,14 @@
-use super::{
-    ListenerState,
-    hrtf::{self, HrtfSpatializer, Spatializer},
-    listeners::{ListenerMix, MAX_LISTENERS},
-    occlusion::OcclusionFilter,
-    renderers::PreparedSpatializers,
-};
-use crate::PreparedSpatialParams;
 use acacia_audio_core::VoiceId;
+use acacia_audio_dsp::PreparedSpatialParams;
 use acacia_audio_dsp::PreparedSpatializersInternal;
+use acacia_audio_dsp::spatial::ListenerState;
+use acacia_audio_dsp::spatial::hrtf;
+use acacia_audio_dsp::spatial::hrtf::HrtfSpatializer;
+use acacia_audio_dsp::spatial::hrtf::Spatializer;
+use acacia_audio_dsp::spatial::listeners::ListenerMix;
+use acacia_audio_dsp::spatial::listeners::MAX_LISTENERS;
+use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
+use acacia_audio_dsp::spatial::renderers::PreparedSpatializers;
 #[cfg(feature = "test-support")]
 pub mod state;
 #[cfg(not(feature = "test-support"))]
@@ -42,7 +43,9 @@ impl SpatialVoiceState {
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let renderers = super::renderers::prepare_renderers(|| hrtf::build(kind, rate, memory))?;
+        let renderers = acacia_audio_dsp::spatial::renderers::prepare_renderers(|| {
+            hrtf::build(kind, rate, memory)
+        })?;
         Ok(Self {
             voice: None,
             kind,
@@ -75,7 +78,7 @@ impl SpatialVoiceState {
         &mut self,
         spatial: &PreparedSpatialParams,
         mix: &ListenerMix<'_>,
-        occlusion: &[Option<crate::OcclusionParams>; MAX_LISTENERS],
+        occlusion: &[Option<acacia_audio_dsp::OcclusionParams>; MAX_LISTENERS],
         rate: u32,
         mut custom: Option<&mut PreparedSpatializers>,
     ) -> [f32; MAX_LISTENERS] {
@@ -95,8 +98,9 @@ impl SpatialVoiceState {
             state
                 .path_filter
                 .configure(occlusion[index].unwrap_or_default(), rate);
-            gains[index] =
-                weight * listener.volume * super::listeners::listener_gain(listener, spatial);
+            gains[index] = weight
+                * listener.volume
+                * acacia_audio_dsp::spatial::listeners::listener_gain(listener, spatial);
         }
         self.retain(selected, custom);
         gains

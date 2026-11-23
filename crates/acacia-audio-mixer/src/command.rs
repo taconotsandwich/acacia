@@ -1,4 +1,5 @@
 use crate::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_dsp::PreparedSpatialParams;
 use std::sync::Arc;
 
 use crate::voice::fade::Fade;
@@ -26,7 +27,7 @@ pub use reflect::ReflectCommand;
 pub mod spatial;
 #[cfg(not(feature = "test-support"))]
 mod spatial;
-pub use spatial::{PreparedSpatialParams, SpatialCommand, SpatialParams};
+pub use spatial::SpatialCommand;
 pub mod transition;
 pub use transition::TransitionBridge;
 pub use transition::VoiceTransition;
@@ -44,8 +45,8 @@ pub struct VoiceStart {
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub effects: crate::dsp::chain::EffectChain,
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub spatializer: Option<Box<crate::PreparedSpatializers>>,
-    pub listeners: crate::ListenerSelection,
+    pub spatializer: Option<Box<acacia_audio_dsp::PreparedSpatializers>>,
+    pub listeners: acacia_audio_dsp::ListenerSelection,
     pub monitor: Option<crate::VoiceMonitor>,
     pub bus: BusId,
     pub priority: u8,
@@ -403,25 +404,25 @@ pub enum AudioCommand {
     },
     SetVoiceCone {
         voice_id: VoiceId,
-        cone: Option<crate::DirectionalCone>,
+        cone: Option<acacia_audio_dsp::DirectionalCone>,
     },
     SetVoiceOcclusion {
         voice_id: VoiceId,
-        occlusion: crate::OcclusionParams,
+        occlusion: acacia_audio_dsp::OcclusionParams,
     },
     SetVoiceListenerOcclusion {
         voice_id: VoiceId,
         listener: usize,
-        occlusion: Option<crate::OcclusionParams>,
+        occlusion: Option<acacia_audio_dsp::OcclusionParams>,
     },
     SetVoiceListenerOcclusions {
         voice_id: VoiceId,
-        occlusion: [Option<crate::OcclusionParams>; crate::MAX_LISTENERS],
+        occlusion: [Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS],
     },
     UpdateVoice {
         source_rotation: Option<glam::Quat>,
         voice_id: VoiceId,
-        listeners: crate::ListenerSelection,
+        listeners: acacia_audio_dsp::ListenerSelection,
         volume: f32,
         playback_rate: f32,
         pan: f32,
@@ -447,7 +448,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         send: crate::VoiceSend,
     },
-    SetReverbZones(Box<crate::PreparedReverbZones>),
+    SetReverbZones(Box<acacia_audio_dsp::PreparedReverbZones>),
     SetVoiceReverbLevel {
         voice_id: VoiceId,
         level: f32,
@@ -477,7 +478,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         slot: usize,
         index: usize,
-        value: crate::PreparedDspValue,
+        value: acacia_audio_dsp::PreparedDspValue,
     },
     SetVoiceEffectBypass {
         voice_id: VoiceId,
@@ -501,7 +502,7 @@ pub enum AudioCommand {
         bus: BusId,
         slot: usize,
         index: usize,
-        value: crate::PreparedDspValue,
+        value: acacia_audio_dsp::PreparedDspValue,
     },
     SetBusEffectBypass {
         bus: BusId,
@@ -544,11 +545,11 @@ pub enum AudioCommand {
     },
     SetListener {
         index: usize,
-        listener: Option<crate::AudioListener>,
+        listener: Option<acacia_audio_dsp::AudioListener>,
     },
     SetVoiceListeners {
         voice_id: VoiceId,
-        selection: crate::ListenerSelection,
+        selection: acacia_audio_dsp::ListenerSelection,
     },
     SetMasterVolume {
         volume: f32,

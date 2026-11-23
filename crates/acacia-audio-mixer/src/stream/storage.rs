@@ -1,12 +1,12 @@
-use super::decoder::storage::PreparedDecoder;
+use acacia_audio_dsp::stream::decoder::storage::PreparedDecoder;
 
 use super::set::StreamRequest;
 
-use crate::StreamBufferOptions;
 use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_dsp::StreamBufferOptionsInternal;
+use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 test_access! {
 
 pub(crate) struct DecodeInput {
@@ -25,9 +25,9 @@ impl DecodeInput {
             .map(|memory| memory.reserve(AudioMemoryCategory::Streams, bytes as u64))
             .transpose()?;
         let mut storage = Vec::new();
-        storage
-            .try_reserve_exact(samples)
-            .map_err(|_| super::decode_error("decode input allocation failed"))?;
+        storage.try_reserve_exact(samples).map_err(|_| {
+            acacia_audio_core::error::decode_error("decode input allocation failed")
+        })?;
         Ok(Self {
             samples: storage,
             _reservation: reservation,

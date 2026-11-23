@@ -1,7 +1,3 @@
-pub use acacia_audio_device::AudioPcmFormat;
-pub use acacia_audio_device::AudioPcmOptions;
-pub use acacia_audio_device::AudioPcmStatus;
-pub use acacia_audio_device::AudioPcmSubscription;
 #[cfg(feature = "ffi")]
 pub use acacia_audio_device::pcm::ManagedSubscriptions;
 

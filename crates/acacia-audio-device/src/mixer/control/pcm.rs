@@ -1,5 +1,7 @@
 use super::*;
-use crate::{AudioPcmFormat, AudioPcmOptions, AudioPcmSubscription};
+use acacia_audio_mixer::pcm::AudioPcmFormat;
+use acacia_audio_mixer::pcm::AudioPcmOptions;
+use acacia_audio_mixer::pcm::AudioPcmSubscription;
 
 const FIRST_SLOT: usize = 3;
 
@@ -13,7 +15,7 @@ impl AudioMixer {
     ) -> Result<AudioPcmSubscription, AudioError> {
         let memory = self.memory.clone();
         self.attach_pcm(bus, |format, clock| {
-            crate::pcm::subscribe(format, clock, options, Some(&memory))
+            acacia_audio_mixer::pcm::subscribe(format, clock, options, Some(&memory))
         })
     }
 
@@ -21,12 +23,12 @@ impl AudioMixer {
     pub fn start_recording(
         &mut self,
         bus: BusId,
-        options: crate::AudioRecordingOptions,
-    ) -> Result<crate::AudioRecording, AudioError> {
+        options: acacia_audio_mixer::pcm::recording::AudioRecordingOptions,
+    ) -> Result<acacia_audio_mixer::pcm::recording::AudioRecording, AudioError> {
         let layout = self.resources.mix_layout.layout().clone();
         let memory = self.memory.clone();
         self.attach_pcm(bus, |format, _clock| {
-            crate::pcm::recording::start(format, options, Some(layout), Some(&memory))
+            acacia_audio_mixer::pcm::recording::start(format, options, Some(layout), Some(&memory))
         })
     }
 
@@ -36,7 +38,7 @@ impl AudioMixer {
         create: impl FnOnce(
             AudioPcmFormat,
             std::sync::Arc<crate::DspClock>,
-        ) -> Result<(crate::pcm::Tap, T), AudioError>,
+        ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let index = self.bus_index(bus)?;
         let slot = self.buses[index]

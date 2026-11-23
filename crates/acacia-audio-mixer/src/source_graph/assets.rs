@@ -6,8 +6,9 @@ use std::sync::Arc;
 use acacia_binary::{Value, binary_value};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-use super::{GraphError, GraphLayout};
+use super::GraphLayout;
 use acacia_audio_core::AudioClip;
+use acacia_audio_core::GraphError;
 
 impl<H: ControlHost> SourceGraphDefinition<H> {
     pub fn from_value(value: Value) -> Result<Self, GraphError> {
@@ -38,7 +39,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             #[cfg(feature = "convolution")]
             SourceGraphNodeKind::Effect { effect, .. } => {
                 if let crate::EffectDefinition::BuiltIn(
-                    crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                 ) = &effect.effect
                 {
                     Some(ir.as_str())
@@ -59,7 +60,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let crate::EffectDefinition::BuiltIn(
-                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &mut effect.effect
                     {
                         references.push(ir);
@@ -103,7 +104,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => match &effect.effect {
                     crate::EffectDefinition::BuiltIn(
-                        crate::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) => Some(("effect.ir", ir)),
                     _ => None,
                 },

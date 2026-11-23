@@ -1,9 +1,11 @@
+use super::AudioProcessor;
+use super::AudioProcessorId;
 use super::registry::AudioProcessorRegistry;
-use super::{AudioProcessor, AudioProcessorId, invalid};
 use crate::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::AudioError;
 use acacia_audio_dsp::NativeDspFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
+use acacia_audio_dsp::processor::invalid;
 use std::path::{Path, PathBuf};
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -196,16 +196,16 @@ impl AudioAnalyzer for CaptureTap {
     fn recording_mut(&mut self) -> Option<&mut AnalyzerRecording> {
         Some(&mut self.recording)
     }
-    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
         self.saved_size()
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, crate::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
         self.restore_saved(input)
     }
 }

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_mixer::analysis::{ConstantQAnalyzer, ConstantQOptions, ConstantQSnapshot};
 
-const SLOT: usize = 3 + crate::pcm::MAX_SUBSCRIPTIONS;
+const SLOT: usize = 3 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS;
 
 impl AudioMixer {
     /// Start post-fader constant-Q analysis, replacing the bus's previous tap.

@@ -103,9 +103,9 @@ impl AudioState {
     /// The renderer's fixed rate and channel count, including offline output.
     /// Device switches convert from this format; DSP samples and PCM taps keep
     /// using it. `None` when no renderer has been installed.
-    pub fn mix_format(&self) -> Option<crate::AudioPcmFormat> {
+    pub fn mix_format(&self) -> Option<acacia_audio_mixer::pcm::AudioPcmFormat> {
         self.render_resources()
-            .map(|resources| crate::AudioPcmFormat {
+            .map(|resources| acacia_audio_mixer::pcm::AudioPcmFormat {
                 sample_rate: resources.sample_rate,
                 channels: resources.limits.out_channels as u16,
             })

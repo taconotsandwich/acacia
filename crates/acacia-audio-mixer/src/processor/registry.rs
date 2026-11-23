@@ -1,11 +1,14 @@
-use super::{
-    AudioPlugin, AudioPluginId, NativeDspFactory, NativeSpatializerFactory, invalid, sdk,
-    validate_name,
-};
+use super::AudioPlugin;
+use super::AudioPluginId;
 use crate::ports::ControlHost;
 use crate::ports::{SpatializerHost, SpatializerInsertion};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::vector::DspVec;
+use acacia_audio_dsp::processor::NativeDspFactory;
+use acacia_audio_dsp::processor::NativeSpatializerFactory;
+use acacia_audio_dsp::processor::invalid;
+use acacia_audio_dsp::processor::validate_name;
+use acacia_audio_plugin_api as sdk;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(

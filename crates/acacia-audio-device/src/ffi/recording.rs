@@ -5,8 +5,10 @@ use acacia_scripting_core::{FfiAudioPcmFormat, FfiAudioRecordingStatus, StatusCo
 
 use super::{pcm, status_from_audio_error, value};
 use crate::pcm::ManagedSubscriptions;
-use crate::{AudioRecording, AudioRecordingOptions, AudioRecordingStatus};
 use acacia_audio_core::AudioError;
+use acacia_audio_mixer::pcm::recording::AudioRecording;
+use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
+use acacia_audio_mixer::pcm::recording::AudioRecordingStatus;
 test_access! {
 
 pub(super) fn change_recordings<T>(

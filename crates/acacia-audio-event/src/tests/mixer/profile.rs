@@ -1,5 +1,7 @@
 use super::*;
-use crate::{BusCpuCost, CpuCost, VoiceSend};
+use crate::BusCpuCost;
+use crate::VoiceSend;
+use acacia_audio_dsp::cost::CpuCost;
 use std::time::Duration;
 
 fn voice(engine: &mut MixerEngine, id: u32, bus: u32) {

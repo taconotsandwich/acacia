@@ -1,5 +1,5 @@
 use super::*;
-use crate::PreparedSpatialParams as SpatialParams;
+use acacia_audio_dsp::PreparedSpatialParams as SpatialParams;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;

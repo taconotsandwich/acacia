@@ -69,7 +69,7 @@ impl Capture {
                     unreachable!()
                 };
                 Destination {
-                    format: crate::AudioPcmFormat {
+                    format: acacia_audio_mixer::pcm::AudioPcmFormat {
                         channels: if port.processing.as_ref().unwrap().source_channel.is_some() {
                             1
                         } else {

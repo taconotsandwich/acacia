@@ -179,7 +179,7 @@ fn web_bursts_survive_device_resampling_with_an_inherited_mixer_clock() {
                 );
                 let mut adapter = convert::FormatAdapter::new(
                     consumer.format,
-                    crate::AudioPcmFormat {
+                    acacia_audio_mixer::pcm::AudioPcmFormat {
                         sample_rate: device_rate,
                         channels: 1,
                     },

@@ -11,17 +11,22 @@ use acacia_audio_dsp::VoicePathsInternal;
 use serde::{Deserialize, Serialize};
 
 use super::*;
-use crate::spatial::listeners::{ListenerMix, listener_gain};
-use crate::spatial::occlusion::OcclusionFilter;
-use crate::spatial::paths::{VoicePath, VoiceTap, accumulate};
-use crate::spatial::speaker_output::SpeakerOutput;
+use acacia_audio_dsp::spatial::listeners::ListenerMix;
+use acacia_audio_dsp::spatial::listeners::listener_gain;
+use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
+use acacia_audio_dsp::spatial::paths::VoicePath;
+use acacia_audio_dsp::spatial::paths::VoiceTap;
+use acacia_audio_dsp::spatial::paths::accumulate;
+use acacia_audio_dsp::spatial::speaker_output::SpeakerOutput;
 
 use crate::spatial::voice::SpatialVoiceState;
 
-use crate::{ListenerState, ModulationTarget, OcclusionParams};
+use crate::ModulationTarget;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
+use acacia_audio_dsp::ListenerState;
+use acacia_audio_dsp::OcclusionParams;
 
 #[cfg(feature = "test-support")]
 pub mod checkpoint;

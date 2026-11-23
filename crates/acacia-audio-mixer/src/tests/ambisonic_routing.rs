@@ -1,5 +1,7 @@
 use super::*;
-use crate::{AudioListener, ListenerBlend, ListenerState};
+use acacia_audio_dsp::AudioListener;
+use acacia_audio_dsp::ListenerBlend;
+use acacia_audio_dsp::ListenerState;
 
 fn routing(
     options: AmbisonicOptions,

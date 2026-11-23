@@ -48,7 +48,7 @@ fn onset_lifecycle_snapshot_and_event_queue_cross_the_abi() {
                 analyzer: Some(analyzer),
                 ..
             } => {
-                assert_eq!(slot, 5 + crate::pcm::MAX_SUBSCRIPTIONS);
+                assert_eq!(slot, 5 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS);
                 analyzer
             }
             other => panic!("unexpected {other:?}"),
