@@ -387,7 +387,7 @@ isolation-runtime-android-lint:
 [private, group("feature-isolation")]
 [metadata("id=isolation.runtime-script-ui-lint", "timeout=600", "host=per-host")]
 isolation-runtime-script-ui-lint:
-    cargo clippy --no-deps -p acacia-runtime --all-targets --features scripting-rs,acacia-ui --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-runtime --all-targets --features scripting-rs,acacia-ui,test-support --locked -- -D warnings
 
 # runtime lint with the project-tests feature
 [private, group("feature-isolation")]

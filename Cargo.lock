@@ -3011,7 +3011,6 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
- "acacia-ui-core",
  "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
