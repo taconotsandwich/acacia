@@ -198,7 +198,7 @@ fn custom_function_dynamic_typed_ports_compile_through_the_public_adapter() {
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
 
-const UV_DEFAULT_KINDS: [&str; 15] = [
+const UV_DEFAULT_KINDS: [&str; 18] = [
     Keys::NODE_NOISE_SIMPLEX,
     Keys::NODE_NOISE_VALUE,
     Keys::NODE_NOISE_VORONOI,
@@ -214,6 +214,9 @@ const UV_DEFAULT_KINDS: [&str; 15] = [
     Keys::NODE_TILING_OFFSET,
     Keys::NODE_ROTATE,
     Keys::NODE_SAMPLE_TEXTURE_2D,
+    Keys::NODE_SAMPLE_TEXTURE_2D_LOD,
+    Keys::NODE_SAMPLE_TEXTURE_2D_GRADIENT,
+    Keys::NODE_SAMPLE_TEXTURE_2D_BIAS,
 ];
 
 fn mesh_uv_assignments(wgsl: &str) -> usize {

@@ -14,7 +14,7 @@ pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
 pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-screen-position";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-sampling";
 
 /// Stable descriptor keys used by the Shader Graph authoring domain.
 pub struct ShaderGraphDescriptorKeys;
@@ -82,6 +82,9 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_NORMAL_DIRECTION: &'static str = "acacia.shader.node.normal_direction";
     pub const NODE_VERTEX_COLOR: &'static str = "acacia.shader.node.vertex_color";
     pub const NODE_VERTEX_UV: &'static str = "acacia.shader.node.vertex_uv";
+    pub const NODE_SAMPLE_TEXTURE_2D_LOD: &'static str = "acacia.shader.node.sample_texture_2d_lod";
+    pub const NODE_SAMPLE_TEXTURE_2D_GRADIENT: &'static str = "acacia.shader.node.sample_texture_2d_gradient";
+    pub const NODE_SAMPLE_TEXTURE_2D_BIAS: &'static str = "acacia.shader.node.sample_texture_2d_bias";
     pub const NODE_SAMPLE_TEXTURE_2D: &'static str = "acacia.shader.node.sample_texture_2d";
     pub const NODE_NOISE_SIMPLEX: &'static str = "acacia.shader.node.noise.simplex";
     pub const NODE_NOISE_VALUE: &'static str = "acacia.shader.node.noise.value";

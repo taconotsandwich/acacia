@@ -233,6 +233,24 @@ pub(super) fn plan_node(
         }
         ShaderGraphDescriptorKeys::NODE_VERTEX_COLOR => (NodeKind::VertexColor, fixed(&[], PortType::Color), None),
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
+        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D_LOD => (
+            NodeKind::Sample2DLod,
+            fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D_GRADIENT => (
+            NodeKind::Sample2DGradient,
+            fixed(
+                &[PortType::Texture2D, PortType::Vec2, PortType::Vec2, PortType::Vec2],
+                PortType::Color,
+            ),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D_BIAS => (
+            NodeKind::Sample2DBias,
+            fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
+            None,
+        ),
         ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
         ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
             NodeKind::NoiseSimplex,

@@ -122,6 +122,12 @@ pub enum NodeKind {
     Property(String),
     /// `textureSample(tex, sampler, uv)`. Inputs: 0 = texture, 1 = uv.
     Sample2D,
+    /// Explicit mip level. Inputs: 0 = texture, 1 = uv, 2 = LOD (Float).
+    Sample2DLod,
+    /// Explicit UV gradients. Inputs: 0 = texture, 1 = uv, 2 = ddx, 3 = ddy (Vec2).
+    Sample2DGradient,
+    /// Implicit mip selection plus bias. Inputs: 0 = texture, 1 = uv, 2 = bias (Float).
+    Sample2DBias,
     /// `textureSample(cube, sampler, dir)`. Inputs: 0 = TextureCube, 1 = direction (Vec3).
     SampleCube,
     /// `textureSample(arr, sampler, uv, layer)`. Inputs: 0 = Texture2DArray, 1 = uv (Vec2), 2 = layer (Float).
@@ -251,6 +257,9 @@ impl NodeKind {
             Swizzle(_) => "Swizzle",
             Property(_) => "Property",
             Sample2D => "Sample2D",
+            Sample2DLod => "Sample2DLod",
+            Sample2DGradient => "Sample2DGradient",
+            Sample2DBias => "Sample2DBias",
             SampleCube => "SampleCube",
             SampleArray => "SampleArray",
             TilingOffset => "TilingOffset",

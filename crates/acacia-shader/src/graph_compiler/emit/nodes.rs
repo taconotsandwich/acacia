@@ -231,7 +231,7 @@ impl<'g> EmitCtx<'g> {
                     }
                 }
             }
-            NodeKind::Sample2D => {
+            NodeKind::Sample2D | NodeKind::Sample2DLod | NodeKind::Sample2DGradient | NodeKind::Sample2DBias => {
                 let (tex, tex_ty) = self.req(id, 0)?;
                 if tex_ty != Texture2D {
                     return Err(CompileError::IncompatibleTypes {
@@ -241,7 +241,20 @@ impl<'g> EmitCtx<'g> {
                 }
                 let (uv, uv_ty) = self.req(id, 1)?;
                 let uv = self.coerce(&uv, uv_ty, Vec2)?;
-                Some((format!("textureSample({tex}_texture, {tex}_sampler, {uv})"), Vec4))
+                let (function, args) = match &node.kind {
+                    NodeKind::Sample2DLod => ("textureSampleLevel", format!(", {}", self.req_coerced(id, 2, Float)?)),
+                    NodeKind::Sample2DGradient => (
+                        "textureSampleGrad",
+                        format!(
+                            ", {}, {}",
+                            self.req_coerced(id, 2, Vec2)?,
+                            self.req_coerced(id, 3, Vec2)?
+                        ),
+                    ),
+                    NodeKind::Sample2DBias => ("textureSampleBias", format!(", {}", self.req_coerced(id, 2, Float)?)),
+                    _ => ("textureSample", String::new()),
+                };
+                Some((format!("{function}({tex}_texture, {tex}_sampler, {uv}{args})"), Vec4))
             }
             NodeKind::SampleCube => {
                 let (tex, tex_ty) = self.req(id, 0)?;

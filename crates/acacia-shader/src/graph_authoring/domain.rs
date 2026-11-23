@@ -14,6 +14,7 @@ use super::ShaderGraphDescriptorKeys as Keys;
 mod custom_function;
 mod inputs;
 mod normals;
+mod textures;
 
 use inputs::Input;
 mod uv_procedural;
@@ -336,17 +337,10 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
                 Keys::TYPE_VEC3,
             )
         },
-        kind(
-            Keys::NODE_SAMPLE_TEXTURE_2D,
-            "Sample Texture 2D",
-            "Texture",
-            vec![
-                input(Keys::PORT_SAMPLE_TEXTURE, "Texture", Keys::TYPE_TEXTURE_2D),
-                Input::uv().port(Keys::PORT_SAMPLE_UV),
-                output(Keys::PORT_SAMPLE_COLOR, "Color", Keys::TYPE_COLOR),
-            ],
-            Vec::new(),
-        ),
+        textures::sample_2d(),
+        textures::lod(),
+        textures::gradient(),
+        textures::bias(),
         fixed(
             Keys::NODE_GRADIENT,
             "Gradient",
