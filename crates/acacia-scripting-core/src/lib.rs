@@ -43,6 +43,8 @@ pub mod ffi;
 #[cfg(feature = "managed-data")]
 pub mod field_map;
 #[cfg(feature = "managed")]
+pub mod fixed_field_blob;
+#[cfg(feature = "managed")]
 pub mod generated;
 pub mod handle_ids;
 #[cfg(feature = "managed")]
