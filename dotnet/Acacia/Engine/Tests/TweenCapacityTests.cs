@@ -106,7 +106,7 @@ public sealed class TweenCapacityTests
         {
             var handle = TweenClip.Callback(() => throw new Exception("overflow callback"))
                 .With(Manual with { Repeat = TweenRepeat.Restart(1_000_000_000) }).Play();
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             var before = handle.GetSnapshot();
             Assert.Throws<TweenException>(() => TweenPlugin.AdvanceManual(0));
             Assert.Throws<TweenException>(handle.Complete);

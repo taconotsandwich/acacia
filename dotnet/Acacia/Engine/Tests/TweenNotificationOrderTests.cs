@@ -17,13 +17,13 @@ public sealed class TweenNotificationOrderTests
             int called = 0;
             var handle = TweenClip.Delay(1).With(new() { Clock = TweenClock.Manual })
                 .Play().OnComplete(() => called++);
-            var handleWait = handle.WaitAsync();
-            var pending = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
+            var pending = handle.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.AdvanceManual(1);
             Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
             Assert.True(pending.IsCompletedSuccessfully);
             Assert.Equal(0, called);
-            var terminal = handle.WaitAsync();
+            var terminal = handle.WaitAsync(TestContext.Current.CancellationToken);
             Assert.True(terminal.IsCompletedSuccessfully);
             Assert.Null(await terminal);
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);

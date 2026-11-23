@@ -86,7 +86,7 @@ public sealed class TweenWaitRetirementTests
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
             Assert.Equal(outcome == TweenOutcome.Completed ? 1 : 0, completed);
             Assert.Equal(1, terminated);
-            Assert.Null(handle.WaitAsync().Result);
+            Assert.Null(handle.WaitAsync(TestContext.Current.CancellationToken).Result);
             Assert.Equal(0u, TweenPlugin.DrainCallbacks().Invoked);
         });
     }
@@ -162,7 +162,7 @@ public sealed class TweenWaitRetirementTests
                 handle.OnComplete(() => completed++).OnTerminated(terminated.Add);
                 Assert.True(TweenCallbackRegistry.TryGet(TweenCallbackRegistry.LastIssued, false, out var entry));
                 var lease = entry.Playback!.Lease;
-                var pending = handle.WaitAsync();
+                var pending = handle.WaitAsync(TestContext.Current.CancellationToken);
                 Assert.False(pending.IsCompleted);
                 using var start = new Barrier(2);
                 Exception? retirementError = null;
@@ -217,7 +217,7 @@ public sealed class TweenWaitRetirementTests
     private static (WeakReference, Task<TweenResult?>) CompleteAndForget()
     {
         var handle = TweenClip.Delay(1).Play();
-        var pending = handle.WaitAsync().AsTask();
+        var pending = handle.WaitAsync(TestContext.Current.CancellationToken).AsTask();
         Assert.True(TweenCallbackRegistry.TryGet(TweenCallbackRegistry.LastIssued, false, out var entry));
         var playback = new WeakReference(entry.Playback!);
         handle.Complete();

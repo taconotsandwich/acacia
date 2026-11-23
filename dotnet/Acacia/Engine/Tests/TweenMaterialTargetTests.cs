@@ -120,7 +120,7 @@ public sealed class TweenMaterialTargetTests
         {
             var target = TweenTargets.MaterialFloat(builtin, "roughness");
             var first = TweenClip.To(target, 1f, 1, Manual).Play();
-            var firstWait = first.WaitAsync();
+            var firstWait = first.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             var clip = TweenClip.To(TweenTarget<float>.Named("surface"), 0f, 1, Manual);
             clip = TweenClip.Deserialize(clip.Serialize());

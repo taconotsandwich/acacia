@@ -35,7 +35,7 @@ public sealed class TweenSerializationTests
             int arrived = 0;
             var bindings = new TweenBindings().BindTarget("position", TweenTargets.LocalPosition3D(entity)).BindCallback("arrived", () => arrived++);
             var handle = roundtrip.Play(bindings);
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             foreach (var (delta, x) in new[] { (0.5, 2.5f), (1.25, 11.5f), (0.75, 10f) })
             {
                 TweenPlugin.Advance(delta);

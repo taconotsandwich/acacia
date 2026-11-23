@@ -14,6 +14,7 @@ pub(super) fn retain_supplemental_ffi_exports() {
     #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
     {
         retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_native_output_failure);
+        retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_host_dispatch);
     }
     #[cfg(all(
         feature = "acacia-tweening",

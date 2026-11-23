@@ -13,12 +13,12 @@ public sealed partial class TweenNativeTimelineTests
         {
             var a = Entity(); var b = Entity();
             var active = Tween.Position(a, Vector3.UnitX * 10, 1, Manual);
-            var activeWait = active.WaitAsync();
+            var activeWait = active.WaitAsync(TestContext.Current.CancellationToken);
             var paused = TweenClip.Delay(3).Append(Move(b, 20)).With(Manual).Play();
-            var pausedWait = paused.WaitAsync();
+            var pausedWait = paused.WaitAsync(TestContext.Current.CancellationToken);
             paused.Pause();
             var scale = Tween.UniformScale(b, 2, 1, Manual);
-            var scaleWait = scale.WaitAsync();
+            var scaleWait = scale.WaitAsync(TestContext.Current.CancellationToken);
             Assert.Equal(3u, Tween.ActiveCount);
             TweenPlugin.Advance(0.5);
             Assert.Equal(5, X(a)); Assert.Equal(0, X(b));

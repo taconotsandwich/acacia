@@ -104,7 +104,7 @@ public sealed class TweenUiTargetTests
             Assert.Equal(TweenError.InvalidValue, Assert.Throws<TweenException>(() =>
                 TweenClip.To(TweenTargets.UiFloat(canvas, first, UiPropertyId.Opacity), -1f, 1, Manual).Play()).Error);
             var a = TweenClip.To(TweenTargets.UiFloat(canvas, first, UiPropertyId.Scale), 2f, 1, Manual).Play();
-            var aWait = a.WaitAsync();
+            var aWait = a.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             var b = TweenClip.To(TweenTargets.UiVector2(canvas, first, UiPropertyId.Scale), new Vector2(3, 5), 1, Manual).Play();
             TweenPlugin.Advance(0.25);
@@ -134,7 +134,7 @@ public sealed class TweenUiTargetTests
             using (var preview = TweenPreview.Begin(x)) { preview.Seek(0.5); Assert.Equal(75f, Value(canvas, second, 2)); }
             Assert.True(float.IsNaN(Value(canvas, second, 2)));
             var a = x.Play(); TweenPlugin.Advance(0.25);
-            var aWait = a.WaitAsync();
+            var aWait = a.WaitAsync(TestContext.Current.CancellationToken);
             var b = TweenClip.To(TweenTargets.Axis(source, TweenAxis.Y), 100f, 1, Manual).Play();
             TweenPlugin.Advance(0.25);
             Assert.Equal(TweenOutcome.Replaced, aWait.Outcome());

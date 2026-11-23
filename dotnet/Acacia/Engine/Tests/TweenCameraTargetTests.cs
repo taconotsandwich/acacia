@@ -132,10 +132,10 @@ public sealed class TweenCameraTargetTests
             var camera = new Camera3D(entity);
             var target = TweenTargets.CameraFieldOfView(CameraRef.From(camera));
             var first = TweenClip.To(target, 2f, 1, Manual).Play();
-            var firstWait = first.WaitAsync();
+            var firstWait = first.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             var second = TweenClip.To(target, 1f, 1, Manual).Play();
-            var secondWait = second.WaitAsync();
+            var secondWait = second.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             Assert.Equal(TweenOutcome.Replaced, firstWait.Outcome());
             Tween.KillAll(entity); TweenPlugin.DrainCallbacks();

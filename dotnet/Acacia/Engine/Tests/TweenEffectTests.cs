@@ -16,7 +16,7 @@ public sealed class TweenEffectTests
             var effect = TweenEffects.Punch(target, Vector3.UnitX * 2, 1, new(1, 0));
             var handle = TweenClip.To(target, Vector3.UnitX * 10, 1).Append(effect)
                 .With(new() { Clock = TweenClock.Manual }).Play();
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(1.25);
             Assert.Equal(11.5f, new Transform3D(entity).LocalPosition.X);
             handle.Complete();

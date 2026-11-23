@@ -40,7 +40,7 @@ public sealed class TweenHandleContractTests
             handle.Complete();
             int calls = 0;
             handle.OnComplete(() => calls++).OnTerminated(_ => calls++);
-            var wait = handle.WaitAsync();
+            var wait = handle.WaitAsync(TestContext.Current.CancellationToken);
             Assert.True(wait.IsCompletedSuccessfully);
             Assert.Null(wait.Result);
             Assert.Empty(TweenPlugin.DrainCallbacks().Failures);
@@ -70,7 +70,7 @@ public sealed class TweenHandleContractTests
         {
             var handle = TweenClip.Delay(1).With(Manual).Play();
             handle.OnComplete(() => { }).OnTerminated(_ => { });
-            var wait = handle.WaitAsync();
+            var wait = handle.WaitAsync(TestContext.Current.CancellationToken);
             Assert.Equal(1, TweenCallbackRegistry.LiveCount);
             Assert.Equal(1, TweenCallbackRegistry.ObservedCount);
             handle.Complete();
@@ -87,7 +87,7 @@ public sealed class TweenHandleContractTests
         WithWorld(() =>
         {
             var handle = TweenClip.Delay(1).With(Manual).Play();
-            var wait = handle.WaitAsync();
+            var wait = handle.WaitAsync(TestContext.Current.CancellationToken);
             Assert.Equal(1, TweenCallbackRegistry.ObservedCount);
             TweenPlugin.Reset();
             Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
@@ -130,7 +130,7 @@ public sealed class TweenHandleContractTests
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.GetSnapshot());
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.OnComplete(() => { }));
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.OnTerminated(_ => { }));
-                Assert.ThrowsAny<InvalidOperationException>(() => handle.WaitAsync());
+                Assert.ThrowsAny<InvalidOperationException>(() => handle.WaitAsync(TestContext.Current.CancellationToken));
                 Assert.ThrowsAny<InvalidOperationException>(() => handle.Pause());
             });
             Assert.True(handle.IsActive);

@@ -17,7 +17,7 @@ public sealed class TweenResetReportTests
             {
                 int index = i;
                 var handle = TweenClip.Delay(1).Append(TweenClip.Callback(() => throw new Exception("suppressed marker"))).Play();
-                waits.Add(handle.WaitAsync());
+                waits.Add(handle.WaitAsync(TestContext.Current.CancellationToken));
                 handle.OnComplete(() => throw new Exception("suppressed completion"));
                 handle.OnTerminated(result =>
                 {
@@ -65,7 +65,7 @@ public sealed class TweenResetReportTests
                     Assert.Equal(0, TweenCallbackRegistry.LiveCount);
                     TweenClip.Callback(() => freshCalls++).Play().Complete();
                 }).Play();
-                waits.Add(handle.WaitAsync());
+                waits.Add(handle.WaitAsync(TestContext.Current.CancellationToken));
                 handle.OnTerminated(_ => terminations++);
                 handle.Complete();
             }

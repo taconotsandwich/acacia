@@ -78,7 +78,7 @@ public sealed class TweenPreparedClipTests
         {
             var entity = Entity();
             var old = clip.Play(Bind(entity, () => calls++));
-            var oldWait = old.WaitAsync();
+            var oldWait = old.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Reset();
             Assert.Equal(TweenOutcome.SessionReset, oldWait.Outcome());
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
@@ -131,7 +131,7 @@ public sealed class TweenPreparedClipTests
             var entity = Entity();
             var clip = Clip();
             var handle = clip.Play(Bind(entity, () => calls++));
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             clip.Prepared.Dispose();
             TweenPlugin.Advance(1);
             Assert.Equal(10, new Transform3D(entity).LocalPosition.X);

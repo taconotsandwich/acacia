@@ -25,3 +25,29 @@ pub extern "C" fn acacia_test_tween_native_output_failure() -> StatusCode {
         .unwrap_or(StatusCode::InternalError)
     })
 }
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_tween_host_dispatch(callback: Option<extern "C" fn()>) -> StatusCode {
+    use acacia_scripting_core::ffi::world_ptr::{cross_world, with_active_world};
+
+    boundary(|| {
+        let Some(callback) = callback else {
+            return StatusCode::InvalidArgument;
+        };
+        with_active_world(|world| {
+            if let Err(error) = crate::TweenPlugin::advance_manual(world, 1.) {
+                return status(error);
+            }
+            if !crate::TweenPlugin::drain_callbacks(world)
+                .failures
+                .is_empty()
+            {
+                return StatusCode::InternalError;
+            }
+            cross_world(world, || callback());
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
+}

@@ -102,7 +102,7 @@ public sealed class TweenDiagnosticsTests
             zero.Pause();
             Assert.Equal(0ul, zero.GetSnapshot()!.Value.CompletedCycles);
             Assert.Equal(0, zero.GetSnapshot()!.Value.TotalProgress);
-            var zeroWait = zero.WaitAsync();
+            var zeroWait = zero.WaitAsync(TestContext.Current.CancellationToken);
             zero.Complete();
             Assert.Equal(1ul, zeroWait.Settled().CompletedCycles);
         }

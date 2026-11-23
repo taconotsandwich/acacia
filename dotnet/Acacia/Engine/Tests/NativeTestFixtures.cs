@@ -73,6 +73,10 @@ internal static partial class NativeTestFixtures
 
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_test_tween_host_dispatch(IntPtr callback);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial ulong acacia_test_tween_camera_create(byte kind);
 
     [LibraryImport("acacia_ffi")]

@@ -12,7 +12,7 @@ public sealed class TweenCancellationTests
         WithWorld(() =>
         {
             var handle = TweenClip.Delay(10).Play();
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             using var first = new CancellationTokenSource();
             using var second = new CancellationTokenSource();
             var pending = handle.WaitAsync(first.Token);
@@ -40,7 +40,7 @@ public sealed class TweenCancellationTests
         WithWorld(() =>
         {
             var handle = TweenClip.Delay(10).Play();
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             var tokenSource = AttachAbandonedWait(handle);
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             Assert.True(tokenSource.IsAlive);

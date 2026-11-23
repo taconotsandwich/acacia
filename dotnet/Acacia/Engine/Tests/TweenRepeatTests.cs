@@ -42,7 +42,7 @@ public sealed class TweenRepeatTests
             int calls = 0;
             var handle = TweenClip.Delay(0.25).With(new() { Repeat = repeat, Clock = TweenClock.Manual, UpdatePhase = TweenUpdatePhase.EarlyUpdate })
                 .Play().OnComplete(() => calls++);
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(10); // A different phase cannot advance this root.
             Assert.Equal(0, handle.GetSnapshot()!.Value.Elapsed);
             TweenPlugin.Advance(0.25 * legs - 0.125, TweenClock.Manual, TweenUpdatePhase.EarlyUpdate);

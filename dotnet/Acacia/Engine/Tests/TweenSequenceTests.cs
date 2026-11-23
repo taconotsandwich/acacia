@@ -132,12 +132,12 @@ public sealed partial class TweenNativeTimelineTests
         WithWorld(() =>
         {
             using var sequence = TweenSequence.Create().AppendInterval(10).With(Manual);
-            var wait = sequence.PlayAsync(); sequence.Kill(); TweenPlugin.DrainCompletions();
+            var wait = sequence.PlayAsync(TestContext.Current.CancellationToken); sequence.Kill(); TweenPlugin.DrainCompletions();
             Assert.Equal(TweenOutcome.Killed, wait.Outcome());
             using var token = new CancellationTokenSource();
             wait = sequence.PlayAsync(token.Token); token.Cancel(); TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Canceled, wait.Outcome());
-            wait = sequence.PlayAsync(); TweenCallbackRegistry.ResetForPlayExit();
+            wait = sequence.PlayAsync(TestContext.Current.CancellationToken); TweenCallbackRegistry.ResetForPlayExit();
             Assert.True(wait.IsCompletedSuccessfully);
             Assert.Equal(TweenOutcome.SessionReset, wait.Outcome());
             TweenPlugin.Advance(0);
@@ -153,12 +153,12 @@ public sealed partial class TweenNativeTimelineTests
             var sequence = TweenSequence.Create().With(Manual);
             Assert.Throws<ArgumentNullException>(() => sequence.Append(null!));
             Assert.Throws<TweenException>(() => sequence.AppendInterval(double.NaN));
-            var wait = sequence.PlayAsync();
+            var wait = sequence.PlayAsync(TestContext.Current.CancellationToken);
             Assert.False(wait.IsCompleted);
             TweenPlugin.Advance(0);
             Assert.Equal(TweenOutcome.Completed, wait.Outcome());
             var replay = sequence.Play();
-            var replayWait = replay.WaitAsync();
+            var replayWait = replay.WaitAsync(TestContext.Current.CancellationToken);
             sequence.Dispose(); TweenPlugin.DrainCompletions();
             Assert.Equal(TweenOutcome.Killed, replayWait.Outcome());
             Assert.Throws<ObjectDisposedException>(() => sequence.Play());

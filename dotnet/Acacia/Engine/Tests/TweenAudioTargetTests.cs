@@ -21,7 +21,7 @@ public sealed class TweenAudioTargetTests
             TweenPlugin.Advance(0.5);
             Assert.True(volume.IsActive && pitch.IsActive);
             Assert.Equal(0f, voice.Volume);
-            Assert.Equal(1f / 16f, voice.Pitch);
+            Assert.Equal(1f / 16f, voice.PlaybackRate);
             TweenPlugin.Advance(0.5);
             Assert.False(volume.IsActive || pitch.IsActive);
             Assert.Equal(2, completions);
@@ -42,11 +42,11 @@ public sealed class TweenAudioTargetTests
             if (small) for (int i = 0; i < 3; i++) TweenPlugin.Advance(0.5);
             else TweenPlugin.Advance(1.5);
             Assert.Equal(0.5f, voice.Volume);
-            Assert.Equal(1.5f, voice.Pitch);
+            Assert.Equal(1.5f, voice.PlaybackRate);
             Assert.True(sequence.IsActive && pitch.IsActive);
             TweenPlugin.Advance(0.5);
             Assert.Equal(1f, voice.Volume);
-            Assert.Equal(2f, voice.Pitch);
+            Assert.Equal(2f, voice.PlaybackRate);
             Assert.Equal(1, completions);
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
@@ -84,7 +84,7 @@ public sealed class TweenAudioTargetTests
         WithVoice(voice =>
         {
             var handle = Volume(voice, 0).Play();
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             var replacement = CreateVoice();
             Assert.Equal(voice.Id, replacement.Id);
@@ -108,14 +108,14 @@ public sealed class TweenAudioTargetTests
             {
                 preview.Seek(0.5);
                 Assert.Equal(0.5f, voice.Volume);
-                Assert.Equal(1.5f, voice.Pitch);
+                Assert.Equal(1.5f, voice.PlaybackRate);
             }
             Assert.Equal(1f, voice.Volume);
-            Assert.Equal(1f, voice.Pitch);
+            Assert.Equal(1f, voice.PlaybackRate);
             clip.Play(bindings);
             TweenPlugin.Advance(1);
             Assert.Equal(0f, voice.Volume);
-            Assert.Equal(2f, voice.Pitch);
+            Assert.Equal(2f, voice.PlaybackRate);
         });
     }
 

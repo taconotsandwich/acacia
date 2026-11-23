@@ -29,7 +29,7 @@ public sealed class TweenIdentityTests
                     Assert.Equal(id, handle.GetSnapshot()!.Value.Id);
                     TweenId observed = default;
                     handle.OnTerminated(result => observed = result.Id);
-                    var wait = handle.WaitAsync();
+                    var wait = handle.WaitAsync(TestContext.Current.CancellationToken);
                     if (cycle == 1) TweenPlugin.Reset();
                     else { handle.Complete(); TweenPlugin.DrainCompletions(); }
                     Assert.Equal(id, observed);

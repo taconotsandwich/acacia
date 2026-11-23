@@ -21,7 +21,7 @@ public sealed class TweenOwnershipTests
             var delayed = Move(entity, 20).With(Manual with { Delay = 0.5 }).Play();
             int calls = 0;
             var prior = Move(entity, 10).Insert(0.4, TweenClip.Callback(() => calls++)).With(Manual).Play();
-            var priorWait = prior.WaitAsync();
+            var priorWait = prior.WaitAsync(TestContext.Current.CancellationToken);
             Assert.True(prior.IsActive && delayed.IsActive);
             if (small) for (int i = 0; i < 3; i++) TweenPlugin.Advance(0.25);
             else TweenPlugin.Advance(0.75);
@@ -44,7 +44,7 @@ public sealed class TweenOwnershipTests
             TweenHandle old, next;
             if (pendingFirst) { next = pending.Play(); old = Move(entity, 5, 0.5).Play(); }
             else { old = Move(entity, 5, 0.5).Play(); next = pending.Play(); }
-            var oldWait = old.WaitAsync();
+            var oldWait = old.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.75);
             Assert.Equal(TweenOutcome.Completed, oldWait.Outcome());
             Assert.True(next.IsActive);
@@ -58,7 +58,7 @@ public sealed class TweenOwnershipTests
         WithWorld(entity =>
         {
             var reject = Move(entity, 20).With(Manual with { Delay = 0.5, Conflict = TweenConflictPolicy.Reject }).Play();
-            var rejectWait = reject.WaitAsync();
+            var rejectWait = reject.WaitAsync(TestContext.Current.CancellationToken);
             var owner = Move(entity, 10, 2).Play();
             TweenPlugin.Advance(0.25);
             Assert.True(reject.IsActive && owner.IsActive);
@@ -76,7 +76,7 @@ public sealed class TweenOwnershipTests
         {
             var next = Move(entity, 10).With(Manual with { Delay = 1 }).Play();
             var prior = Move(entity, 10).Play();
-            var priorWait = prior.WaitAsync();
+            var priorWait = prior.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(0.25);
             next.Seek(0);
             Assert.Equal(2.5f, X(entity));
@@ -95,7 +95,7 @@ public sealed class TweenOwnershipTests
         WithWorld(entity =>
         {
             var old = Move(entity, 5, 0.5).Append(Move(entity, 10, 0)).With(Manual).Play();
-            var oldWait = old.WaitAsync();
+            var oldWait = old.WaitAsync(TestContext.Current.CancellationToken);
             var next = Move(entity, 20).With(Manual with { Delay = 0.5 }).Play();
             TweenPlugin.Advance(0.75);
             Assert.Equal(TweenOutcome.Completed, oldWait.Outcome());
@@ -169,7 +169,7 @@ public sealed class TweenOwnershipTests
             Assert.Equal(StatusCode.Ok, NativeMethods.acacia_entity_set_parent(child.Inner, parent.Inner));
             var handle = TweenClip.To(TweenTargets.WorldPosition3D(child), Vector3.UnitX * 10, 1)
                 .Append(Move(parent, 100, 0)).With(Manual).Play();
-            var handleWait = handle.WaitAsync();
+            var handleWait = handle.WaitAsync(TestContext.Current.CancellationToken);
             TweenPlugin.Advance(1);
             Assert.Equal(TweenOutcome.Completed, handleWait.Outcome());
             Assert.Equal(100, X(parent));
