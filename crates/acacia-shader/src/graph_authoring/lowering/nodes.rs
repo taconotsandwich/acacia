@@ -1,13 +1,12 @@
 use std::collections::HashMap;
 
-use acacia_core::{PortDirection, VariableScope};
-use acacia_graph::{
-    DescriptorRef, GraphDiagnostic, GraphDocument, GraphElementId, GraphNode, GraphValue, VariableId, descriptor,
-};
+use acacia_core::VariableScope;
+use acacia_graph::{GraphDiagnostic, GraphDocument, GraphElementId, GraphNode, GraphValue, VariableId, descriptor};
 
+use crate::graph_compiler::validate::validate_mask;
 use crate::graph_compiler::{MasterType, NodeKind, PortType};
 
-use super::super::{ShaderGraphDescriptorKeys, shader_graph_node_is_polymorphic};
+use super::super::ShaderGraphDescriptorKeys;
 use super::defaults::{finite_array2, finite_array3, finite_array4, finite_f32};
 
 #[derive(Clone, Copy)]
@@ -17,6 +16,7 @@ pub(super) enum NodeCategory {
     Arithmetic,
     VertexUV,
     SampleTexture2D,
+    Split,
     Fixed {
         inputs: &'static [PortType],
         output: PortType,
@@ -166,6 +166,45 @@ pub(super) fn plan_node(
             fixed(&[PortType::Float; 3], PortType::Float),
             None,
         ),
+        ShaderGraphDescriptorKeys::NODE_DOT => (NodeKind::Dot, fixed(&[PortType::Vec3; 2], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_CROSS => (NodeKind::Cross, fixed(&[PortType::Vec3; 2], PortType::Vec3), None),
+        ShaderGraphDescriptorKeys::NODE_NORMALIZE => {
+            (NodeKind::Normalize, fixed(&[PortType::Vec3], PortType::Vec3), None)
+        }
+        ShaderGraphDescriptorKeys::NODE_LENGTH => (NodeKind::Length, fixed(&[PortType::Vec3], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_DISTANCE => {
+            (NodeKind::Distance, fixed(&[PortType::Vec3; 2], PortType::Float), None)
+        }
+        ShaderGraphDescriptorKeys::NODE_REFLECT => {
+            (NodeKind::Reflect, fixed(&[PortType::Vec3; 2], PortType::Vec3), None)
+        }
+        ShaderGraphDescriptorKeys::NODE_SPLIT => (NodeKind::Split, NodeCategory::Split, None),
+        ShaderGraphDescriptorKeys::NODE_COMBINE => {
+            (NodeKind::Combine, fixed(&[PortType::Float; 4], PortType::Vec4), None)
+        }
+        ShaderGraphDescriptorKeys::NODE_SWIZZLE => {
+            let mask = property(node, ShaderGraphDescriptorKeys::PROPERTY_MASK)
+                .and_then(|value| match value {
+                    GraphValue::String(mask) => Some(mask.clone()),
+                    _ => None,
+                })
+                .filter(|mask| validate_mask(mask).is_ok())
+                .ok_or_else(|| {
+                    Box::new(property_diagnostic(
+                        node,
+                        ShaderGraphDescriptorKeys::PROPERTY_MASK,
+                        "expected 1-4 channels from xyzw or rgba without mixing the sets",
+                    ))
+                })?;
+            let output = match mask.len() {
+                1 => PortType::Float,
+                2 => PortType::Vec2,
+                3 => PortType::Vec3,
+                4 => PortType::Vec4,
+                _ => unreachable!("mask is validated"),
+            };
+            (NodeKind::Swizzle(mask), fixed(&[PortType::Vec4], output), None)
+        }
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
         ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
         ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
@@ -279,125 +318,6 @@ pub(super) fn plan_node(
 
 fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCategory {
     NodeCategory::Fixed { inputs, output }
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum PortExpectation {
-    Exact(PortType),
-    Numeric,
-}
-
-impl PortExpectation {
-    pub(super) fn accepts(self, actual: PortType) -> bool {
-        match self {
-            Self::Exact(expected) => actual == expected,
-            Self::Numeric => matches!(
-                actual,
-                PortType::Float | PortType::Vec2 | PortType::Vec3 | PortType::Vec4 | PortType::Color
-            ),
-        }
-    }
-}
-
-pub(super) fn port_semantic(
-    category: NodeCategory,
-    node_kind: &str,
-    key: &str,
-) -> Option<(PortDirection, u32, PortExpectation)> {
-    use PortDirection::{Input, Output};
-    use PortExpectation::{Exact, Numeric};
-
-    let (direction, index, expectation) = match category {
-        NodeCategory::Constant(ty) if key == constant_output_port(ty) => Some((Output, 0, Exact(ty))),
-        NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_PARAMETER_VALUE => {
-            Some((Output, 0, Exact(ty)))
-        }
-        NodeCategory::Arithmetic => match key {
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_A => Some((Input, 0, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_B => Some((Input, 1, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_RESULT => Some((Output, 0, Exact(PortType::Float))),
-            _ => None,
-        },
-        NodeCategory::VertexUV if key == ShaderGraphDescriptorKeys::PORT_VERTEX_UV_VALUE => {
-            Some((Output, 0, Exact(PortType::Vec2)))
-        }
-        NodeCategory::SampleTexture2D => match key {
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_TEXTURE => Some((Input, 0, Exact(PortType::Texture2D))),
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_UV => Some((Input, 1, Exact(PortType::Vec2))),
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_COLOR => Some((Output, 0, Exact(PortType::Color))),
-            _ => None,
-        },
-        NodeCategory::Fixed { inputs, output } => generic_port_semantic(inputs, output, key),
-        NodeCategory::OutputUnlit => match key {
-            ShaderGraphDescriptorKeys::PORT_UNLIT_COLOR => Some((Input, 0, Exact(PortType::Color))),
-            ShaderGraphDescriptorKeys::PORT_UNLIT_ALPHA => Some((Input, 1, Exact(PortType::Float))),
-            _ => None,
-        },
-        NodeCategory::OutputPbr => match key {
-            ShaderGraphDescriptorKeys::PORT_PBR_ALBEDO => Some((Input, 0, Exact(PortType::Color))),
-            ShaderGraphDescriptorKeys::PORT_PBR_NORMAL => Some((Input, 1, Exact(PortType::Vec3))),
-            ShaderGraphDescriptorKeys::PORT_PBR_METALLIC => Some((Input, 2, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_PBR_ROUGHNESS => Some((Input, 3, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_PBR_EMISSION => Some((Input, 4, Exact(PortType::Color))),
-            ShaderGraphDescriptorKeys::PORT_PBR_AO => Some((Input, 5, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_PBR_ALPHA => Some((Input, 6, Exact(PortType::Float))),
-            _ => None,
-        },
-        _ => None,
-    }?;
-    let expectation = if shader_graph_node_is_polymorphic(node_kind) {
-        Numeric
-    } else {
-        expectation
-    };
-    Some((direction, index, expectation))
-}
-
-fn generic_port_semantic(
-    inputs: &'static [PortType],
-    output: PortType,
-    key: &str,
-) -> Option<(PortDirection, u32, PortExpectation)> {
-    if key == ShaderGraphDescriptorKeys::PORT_OUTPUT {
-        return Some((PortDirection::Output, 0, PortExpectation::Exact(output)));
-    }
-    let index = generic_input_index(key)?;
-    let expected = *inputs.get(index as usize)?;
-    Some((PortDirection::Input, index, PortExpectation::Exact(expected)))
-}
-
-fn generic_input_index(key: &str) -> Option<u32> {
-    match key {
-        ShaderGraphDescriptorKeys::PORT_INPUT_0 => Some(0),
-        ShaderGraphDescriptorKeys::PORT_INPUT_1 => Some(1),
-        ShaderGraphDescriptorKeys::PORT_INPUT_2 => Some(2),
-        ShaderGraphDescriptorKeys::PORT_INPUT_3 => Some(3),
-        ShaderGraphDescriptorKeys::PORT_INPUT_4 => Some(4),
-        _ => None,
-    }
-}
-
-fn constant_output_port(ty: PortType) -> &'static str {
-    match ty {
-        PortType::Float => ShaderGraphDescriptorKeys::PORT_CONSTANT_FLOAT_VALUE,
-        PortType::Vec2 => ShaderGraphDescriptorKeys::PORT_CONSTANT_VEC2_VALUE,
-        PortType::Vec3 => ShaderGraphDescriptorKeys::PORT_CONSTANT_VEC3_VALUE,
-        PortType::Vec4 => ShaderGraphDescriptorKeys::PORT_CONSTANT_VEC4_VALUE,
-        PortType::Color => ShaderGraphDescriptorKeys::PORT_CONSTANT_COLOR_VALUE,
-        _ => unreachable!("unsupported constant type"),
-    }
-}
-
-pub(super) fn port_type(reference: &DescriptorRef) -> Option<PortType> {
-    match reference.key.as_str() {
-        ShaderGraphDescriptorKeys::TYPE_FLOAT => Some(PortType::Float),
-        ShaderGraphDescriptorKeys::TYPE_VEC2 => Some(PortType::Vec2),
-        ShaderGraphDescriptorKeys::TYPE_VEC3 => Some(PortType::Vec3),
-        ShaderGraphDescriptorKeys::TYPE_VEC4 => Some(PortType::Vec4),
-        ShaderGraphDescriptorKeys::TYPE_COLOR => Some(PortType::Color),
-        ShaderGraphDescriptorKeys::TYPE_TEXTURE_2D => Some(PortType::Texture2D),
-        _ => None,
-    }
 }
 
 pub(super) fn parameter_type_supported(ty: PortType) -> bool {

@@ -23,7 +23,7 @@ use crate::graph_compiler::ir::{GraphIR, MasterType, NodeId, PortType};
 use crate::graph_compiler::layout::{GraphMaterialLayout, compute_layout};
 use crate::graph_compiler::types::coerce_expr;
 
-use support::{emit_bindings, node_by_id, validate_mask, vec4_literal, wgsl_f32};
+use support::{emit_bindings, node_by_id, vec4_literal, wgsl_f32};
 
 /// Emit pre-preprocessor WGSL, the property layout, and any non-fatal warnings.
 pub fn emit(

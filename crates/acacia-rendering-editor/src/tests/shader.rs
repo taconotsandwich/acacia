@@ -114,6 +114,15 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Math", "Smooth Step"),
             ("Math", "Remap"),
             ("Math", "Refract"),
+            ("Vector", "Dot"),
+            ("Vector", "Cross"),
+            ("Vector", "Normalize"),
+            ("Vector", "Length"),
+            ("Vector", "Distance"),
+            ("Vector", "Reflect"),
+            ("Channel", "Split"),
+            ("Channel", "Combine"),
+            ("Channel", "Swizzle"),
             ("Input", "Vertex UV"),
             ("UV", "Polar Coordinates"),
             ("UV", "Spherize"),
@@ -285,5 +294,34 @@ fn every_polymorphic_port_accepts_numeric_values_and_refuses_resources() {
                 ));
             }
         }
+    }
+}
+
+#[test]
+fn cross_ports_are_exact_vec3_and_channels_accept_colors() {
+    let cross = node(Keys::NODE_CROSS);
+    for key in [
+        Keys::NODE_CONSTANT_FLOAT,
+        Keys::NODE_CONSTANT_VEC2,
+        Keys::NODE_CONSTANT_VEC3,
+        Keys::NODE_CONSTANT_VEC4,
+        Keys::NODE_CONSTANT_COLOR,
+    ] {
+        let source = node(key);
+        for input in [0, 1] {
+            let decision = decide(&source, 0, &cross, input);
+            if key == Keys::NODE_CONSTANT_VEC3 {
+                assert_eq!(decision, ConnectionDecision::Allowed);
+            } else {
+                assert!(matches!(decision, ConnectionDecision::Rejected { .. }));
+            }
+        }
+    }
+    let color = node(Keys::NODE_CONSTANT_COLOR);
+    let sample = node(Keys::NODE_SAMPLE_TEXTURE_2D);
+    for key in [Keys::NODE_SPLIT, Keys::NODE_SWIZZLE] {
+        let channel = node(key);
+        assert_eq!(decide(&color, 0, &channel, 0), ConnectionDecision::Allowed);
+        assert_eq!(decide(&sample, 2, &channel, 0), ConnectionDecision::Allowed);
     }
 }

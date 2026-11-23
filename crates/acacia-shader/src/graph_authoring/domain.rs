@@ -11,6 +11,8 @@ use acacia_graph::{
 
 use super::ShaderGraphDescriptorKeys as Keys;
 
+mod vector_channel;
+
 /// The value type of the color space conversion's mode, which lowering reads
 /// as text.
 const MODE_TYPE: &str = "acacia.shader.type.color_space_mode";
@@ -41,6 +43,13 @@ pub fn shader_graph_node_is_polymorphic(kind: &str) -> bool {
             | Keys::NODE_CLAMP
             | Keys::NODE_SMOOTH_STEP
             | Keys::NODE_REMAP
+            | Keys::NODE_DOT
+            | Keys::NODE_NORMALIZE
+            | Keys::NODE_LENGTH
+            | Keys::NODE_DISTANCE
+            | Keys::NODE_REFLECT
+            | Keys::NODE_SPLIT
+            | Keys::NODE_SWIZZLE
     )
 }
 
@@ -124,6 +133,40 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             &[Keys::TYPE_VEC3, Keys::TYPE_VEC3, Keys::TYPE_FLOAT],
             Keys::TYPE_VEC3,
         ),
+        vector_channel::vector(
+            Keys::NODE_DOT,
+            "Dot",
+            &[("A", [0.0; 3]), ("B", [0.0; 3])],
+            Keys::TYPE_FLOAT,
+        ),
+        vector_channel::vector(
+            Keys::NODE_CROSS,
+            "Cross",
+            &[("A", [1.0, 0.0, 0.0]), ("B", [0.0, 1.0, 0.0])],
+            Keys::TYPE_VEC3,
+        ),
+        vector_channel::vector(
+            Keys::NODE_NORMALIZE,
+            "Normalize",
+            &[("In", [0.0, 0.0, 1.0])],
+            Keys::TYPE_VEC3,
+        ),
+        vector_channel::vector(Keys::NODE_LENGTH, "Length", &[("In", [0.0; 3])], Keys::TYPE_FLOAT),
+        vector_channel::vector(
+            Keys::NODE_DISTANCE,
+            "Distance",
+            &[("A", [0.0; 3]), ("B", [0.0; 3])],
+            Keys::TYPE_FLOAT,
+        ),
+        vector_channel::vector(
+            Keys::NODE_REFLECT,
+            "Reflect",
+            &[("Incident", [0.0, 0.0, -1.0]), ("Normal", [0.0, 0.0, 1.0])],
+            Keys::TYPE_VEC3,
+        ),
+        vector_channel::split(),
+        vector_channel::combine(),
+        vector_channel::swizzle(),
         kind(
             Keys::NODE_VERTEX_UV,
             "Vertex UV",

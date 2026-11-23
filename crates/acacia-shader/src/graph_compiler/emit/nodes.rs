@@ -1,7 +1,8 @@
-use super::{EmitCtx, EmittedExpr, validate_mask, vec4_literal, wgsl_f32};
+use super::{EmitCtx, EmittedExpr, vec4_literal, wgsl_f32};
 use crate::graph_compiler::CompileError;
 use crate::graph_compiler::ir::{NodeIR, NodeKind, PortType};
 use crate::graph_compiler::types::unify;
+use crate::graph_compiler::validate::validate_mask;
 
 use PortType::*;
 

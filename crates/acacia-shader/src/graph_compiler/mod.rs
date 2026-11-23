@@ -21,7 +21,7 @@ mod ir;
 mod layout;
 mod sort;
 mod types;
-mod validate;
+pub(crate) mod validate;
 
 use std::collections::BTreeSet;
 

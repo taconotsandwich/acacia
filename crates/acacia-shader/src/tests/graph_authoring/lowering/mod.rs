@@ -1,4 +1,5 @@
 mod math;
+mod vector_channel;
 
 use super::*;
 

@@ -1,5 +1,6 @@
 mod defaults;
 mod nodes;
+mod ports;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -12,7 +13,8 @@ use acacia_graph::{
 use crate::graph_compiler::{CompileError, EdgeIR, GraphIR, NodeIR, NodeId, NodeKind, PropertyIR};
 
 use self::defaults::{authored_nodes_reaching_master, port_default, property_default};
-use self::nodes::{parameter_type_supported, plan_node, port_semantic, port_type};
+use self::nodes::{parameter_type_supported, plan_node};
+use self::ports::{port_semantic, port_type};
 use super::{ShaderGraphDescriptorKeys, failure};
 
 #[derive(Clone, Copy)]

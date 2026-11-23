@@ -57,6 +57,15 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_LERP: &'static str = "acacia.shader.node.math.lerp";
     pub const NODE_CLAMP: &'static str = "acacia.shader.node.math.clamp";
     pub const NODE_SMOOTH_STEP: &'static str = "acacia.shader.node.math.smooth_step";
+    pub const NODE_DOT: &'static str = "acacia.shader.node.vector.dot";
+    pub const NODE_CROSS: &'static str = "acacia.shader.node.vector.cross";
+    pub const NODE_NORMALIZE: &'static str = "acacia.shader.node.vector.normalize";
+    pub const NODE_LENGTH: &'static str = "acacia.shader.node.vector.length";
+    pub const NODE_DISTANCE: &'static str = "acacia.shader.node.vector.distance";
+    pub const NODE_REFLECT: &'static str = "acacia.shader.node.vector.reflect";
+    pub const NODE_SPLIT: &'static str = "acacia.shader.node.channel.split";
+    pub const NODE_COMBINE: &'static str = "acacia.shader.node.channel.combine";
+    pub const NODE_SWIZZLE: &'static str = "acacia.shader.node.channel.swizzle";
     pub const NODE_VERTEX_UV: &'static str = "acacia.shader.node.vertex_uv";
     pub const NODE_SAMPLE_TEXTURE_2D: &'static str = "acacia.shader.node.sample_texture_2d";
     pub const NODE_NOISE_SIMPLEX: &'static str = "acacia.shader.node.noise.simplex";
@@ -79,6 +88,7 @@ impl ShaderGraphDescriptorKeys {
 
     pub const PROPERTY_VALUE: &'static str = "acacia.shader.property.value";
     pub const PROPERTY_VARIABLE: &'static str = "acacia.shader.property.variable";
+    pub const PROPERTY_MASK: &'static str = "acacia.shader.property.mask";
     pub const PROPERTY_MODE: &'static str = "acacia.shader.property.mode";
 
     pub const PORT_CONSTANT_FLOAT_VALUE: &'static str = "acacia.shader.port.constant.float.value";
@@ -99,6 +109,10 @@ impl ShaderGraphDescriptorKeys {
     pub const PORT_INPUT_2: &'static str = "acacia.shader.port.input.2";
     pub const PORT_INPUT_3: &'static str = "acacia.shader.port.input.3";
     pub const PORT_INPUT_4: &'static str = "acacia.shader.port.input.4";
+    pub const PORT_SPLIT_R: &'static str = "acacia.shader.port.split.r";
+    pub const PORT_SPLIT_G: &'static str = "acacia.shader.port.split.g";
+    pub const PORT_SPLIT_B: &'static str = "acacia.shader.port.split.b";
+    pub const PORT_SPLIT_A: &'static str = "acacia.shader.port.split.a";
     pub const PORT_OUTPUT: &'static str = "acacia.shader.port.output";
     pub const PORT_UNLIT_COLOR: &'static str = "acacia.shader.port.unlit.color";
     pub const PORT_UNLIT_ALPHA: &'static str = "acacia.shader.port.unlit.alpha";

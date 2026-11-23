@@ -145,3 +145,33 @@ fn default_value(data_type: &str) -> GraphValue {
         other => panic!("palette input has unsupported default type '{other}'"),
     }
 }
+
+#[test]
+fn texture_channels_feed_scalar_pbr_inputs() {
+    let mut graph = document();
+    let (variable, parameter, texture_output) = texture_parameter();
+    let mut sample = node_kind(Keys::NODE_SAMPLE_TEXTURE_2D)
+        .instantiate([0.0, 0.0], None)
+        .unwrap();
+    sample.ports[1].default_value = Some(GraphValue::Vec2([0.5, 0.5]));
+    let split = node_kind(Keys::NODE_SPLIT).instantiate([0.0, 0.0], None).unwrap();
+    let output = node_kind(Keys::NODE_OUTPUT_PBR).instantiate([0.0, 0.0], None).unwrap();
+    graph
+        .edges
+        .push(edge(&parameter, texture_output, &sample, sample.ports[0].id));
+    graph
+        .edges
+        .push(edge(&sample, sample.ports[2].id, &split, split.ports[0].id));
+    for (channel, input) in [(1, 2), (2, 3), (3, 5), (4, 6)] {
+        graph
+            .edges
+            .push(edge(&split, split.ports[channel].id, &output, output.ports[input].id));
+    }
+    graph.variables.push(variable);
+    graph.nodes = vec![parameter, sample, split, output];
+    let (compiled, diagnostics) = compile(&graph).expect("texture RGBA channels feed scalar PBR inputs");
+    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    assert!(wgsl.contains("textureSample("));
+    assert!(wgsl.contains("struct GBufferOutput"));
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+}

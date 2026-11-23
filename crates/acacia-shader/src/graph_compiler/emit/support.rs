@@ -94,21 +94,6 @@ pub(super) fn node_by_id(graph: &GraphIR, id: NodeId) -> Result<&NodeIR, Compile
         .ok_or(CompileError::UnknownNode(id))
 }
 
-/// Validate a swizzle mask: 1-4 chars, all from `xyzw` or all from `rgba`
-/// (WGSL forbids mixing the two sets).
-pub(super) fn validate_mask(mask: &str) -> Result<(), CompileError> {
-    let len = mask.chars().count();
-    if len == 0 || len > 4 {
-        return Err(CompileError::InvalidSwizzle(mask.to_string()));
-    }
-    let all_xyzw = mask.chars().all(|c| matches!(c, 'w'..='z'));
-    let all_rgba = mask.chars().all(|c| matches!(c, 'r' | 'g' | 'b' | 'a'));
-    if !all_xyzw && !all_rgba {
-        return Err(CompileError::InvalidSwizzle(mask.to_string()));
-    }
-    Ok(())
-}
-
 /// Format an `f32` as a WGSL float literal, always with a decimal point.
 pub(super) fn wgsl_f32(v: f32) -> String {
     if v.is_finite() && v.fract() == 0.0 {
