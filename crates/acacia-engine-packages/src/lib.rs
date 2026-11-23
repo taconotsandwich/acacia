@@ -4,6 +4,7 @@ pub mod feature_sync;
 pub mod managed_sources;
 
 mod catalog;
+mod compiled;
 mod editor_build_plan;
 pub mod editor_crate_links;
 mod features;
@@ -17,6 +18,7 @@ pub use catalog::{
     BundleArtifact, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog,
     catalog_hash, package_spec,
 };
+pub use compiled::{UncompiledPackage, emit_compiled_packages, first_uncompiled_package};
 pub use editor_build_plan::{EditorBuildPlan, resolve_editor_build_plan};
 pub use features::{
     CargoFeatureContext, GeneratedCargoFeature, bundle_artifacts_for_packages,
