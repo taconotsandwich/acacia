@@ -248,9 +248,18 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             throw new InvalidDataException(
                 $"FETCH omitted resolved-reference metadata for fixed field '{storageName}'.");
         }
+        // The RID comes from the live blob and its resolution from the last FETCH.
+        // RID slots change only through reference transactions, which reset this
+        // cache, so the two can only disagree when that rule broke.
+        if (resolvedValue!.Record.ReferenceId != referenceId)
+        {
+            throw new InvalidDataException(
+                $"Resolved reference for fixed field '{storageName}' names RID " +
+                $"{resolvedValue.Record.ReferenceId}, but the field holds RID {referenceId}.");
+        }
         IAcaciaReferenceObject? resolved = ScriptReferenceHandleRegistry.Resolve(
             resolvedCache,
-            resolvedValue!,
+            resolvedValue,
             ScriptReferenceRuntime.Create);
         if (resolved is null)
             return null;
