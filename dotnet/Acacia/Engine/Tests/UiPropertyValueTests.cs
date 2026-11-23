@@ -101,6 +101,22 @@ public sealed class UiPropertyValueTests
     }
 
     [Fact]
+    public void ConicGradientWritesItsStartAngleAndCentre()
+    {
+        UiPosition2 center = new(UiLengthPercentage.Percent(25), UiLengthPercentage.Percent(75));
+        (byte[] record, byte[] arena) = Encode(UiPropertyValue.ConicGradient(1.5f, center, [
+            new(new Vector4(0, 0, 0, 1), UiLengthPercentage.Percent(25)),
+            new(new Vector4(0, 0, 0, 0), UiLengthPercentage.Percent(25)),
+        ]));
+        Assert.Equal(2u, UInt(record, 8));
+        Assert.Equal(1.5f, Float(record, 12));
+        Assert.Equal(25f, Float(record, 16));
+        Assert.Equal(75f, Float(record, 24));
+        Assert.Equal(2u, UInt(record, 36));
+        Assert.Equal(2 * RecordSize("UiGradientStop"), arena.Length);
+    }
+
+    [Fact]
     public void AllListFactoriesEncodeTheDeclaredRecordSizes()
     {
         Assert.Equal(RecordSize("UiTrack"), UiPropertyValue.Tracks([UiTrack.Fraction(2)]).ArenaByteLength);

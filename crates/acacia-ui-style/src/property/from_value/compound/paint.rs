@@ -56,14 +56,24 @@ pub(super) fn gradient(value: UiGradient, arena: &[u8]) -> Option<Gradient> {
             },
             center: position(radial.position)?,
         },
+        UiGradientGeometryData::Conic(conic) => GradientGeometry::Conic {
+            from: Angle::from_radians(conic.from.radians)?,
+            center: position(conic.position)?,
+        },
     };
+    let conic = matches!(geometry, GradientGeometry::Conic { .. });
     let stops = stops
         .into_iter()
         .map(|stop| {
             Some(GradientStop {
                 color: color(stop.color)?,
                 position: match stop.position.get() {
-                    Some(value) => Some(axis(value)?),
+                    // A conic line runs around a point, where a length means
+                    // nothing; its stops are shares of a turn.
+                    Some(value) => match axis(value)? {
+                        LengthPercentage::Px(_) if conic => return None,
+                        position => Some(position),
+                    },
                     None => None,
                 },
             })

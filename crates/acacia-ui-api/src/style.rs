@@ -14,8 +14,9 @@ pub use effect::{
 };
 pub use paint::{
     UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
-    UiClipPolygon, UiFillRule, UiGradient, UiGradientGeometry, UiGradientGeometryData,
-    UiGradientKind, UiGradientRadial, UiGradientStop, UiRadialGradientShape, UiShadow,
+    UiClipPolygon, UiFillRule, UiGradient, UiGradientConic, UiGradientGeometry,
+    UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop,
+    UiRadialGradientShape, UiShadow,
 };
 pub use track::{UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind};
 pub use units::{

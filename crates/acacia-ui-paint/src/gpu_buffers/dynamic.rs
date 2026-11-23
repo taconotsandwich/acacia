@@ -240,10 +240,12 @@ impl UiGpuBuffers {
 
     /// Drop the GPU objects of every source `sources` no longer holds, so an
     /// element that unmounted takes its texture with it. Catalog images and the
-    /// gradient ramps are not addressed by the registry and are left alone.
+    /// gradients are not addressed by the registry and are left alone.
     pub fn retain_dynamic_sources(&mut self, sources: &UiDynamicImageSources) {
         self.sources.retain(|source, _| match source {
-            UiImageSource::Asset(_) | UiImageSource::GradientRamps => true,
+            UiImageSource::Asset(_) | UiImageSource::GradientRamps | UiImageSource::Gradient(_) => {
+                true
+            }
             UiImageSource::Dynamic(id) => sources.contains(*id),
         });
     }
@@ -252,12 +254,12 @@ impl UiGpuBuffers {
     /// group layout they were created from has been replaced. Registration is
     /// untouched, so each source's next frame allocates again and uploads.
     /// Everything paint owns the pixels of -- a catalog image, the gradient
-    /// ramps -- keeps its texture and is rebound instead.
+    /// ramps, a gradient image -- keeps its texture and is rebound instead.
     pub fn clear_dynamic_sources(&mut self) {
         self.sources.retain(|source, _| {
             matches!(
                 source,
-                UiImageSource::Asset(_) | UiImageSource::GradientRamps
+                UiImageSource::Asset(_) | UiImageSource::GradientRamps | UiImageSource::Gradient(_)
             )
         });
     }

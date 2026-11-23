@@ -20,6 +20,18 @@ public readonly partial struct UiPropertyValue
         return Gradient(payload, stops);
     }
 
+    /// <summary>A conic gradient turning clockwise from <paramref name="fromRadians"/>
+    /// around <paramref name="center"/>; stop positions are percentages of a turn.</summary>
+    public static UiPropertyValue ConicGradient(float fromRadians, UiPosition2 center,
+        ReadOnlySpan<UiGradientStop> stops)
+    {
+        byte[] payload = GradientPayload(stops.Length);
+        UiStyleWire.UInt(payload, 2);
+        UiStyleWire.Float(payload.AsSpan(4), fromRadians);
+        center.WriteTo(payload.AsSpan(8));
+        return Gradient(payload, stops);
+    }
+
     private static byte[] GradientPayload(int count)
     {
         if (count < 2)

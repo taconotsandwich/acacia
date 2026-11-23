@@ -1,10 +1,10 @@
-// ui/ui_gradient.wgsl - authored linear and radial gradients for UI backgrounds
+// ui/ui_gradient.wgsl - authored linear, radial and conic gradients for UI backgrounds
 //
 // A gradient is one rounded-rect quad sampling a one-dimensional ramp. Both
 // halves of that arrive ready: the ramp is a row of a texture the UI rasterized
 // from the authored stops, and the colour line is resolved against this quad on
 // the CPU. What is left here is a position along the line and a texture read,
-// which is why one pipeline draws both geometries -- they differ only in how
+// which is why one pipeline draws every geometry -- they differ only in how
 // `origin` and `extent` are read.
 
 struct UiGradientInstance {
@@ -25,6 +25,8 @@ struct UiGradientInstance {
 @group(1) @binding(1) var ramp_sampler: sampler;
 
 const KIND_LINEAR: u32 = 0u;
+const KIND_CONIC: u32 = 2u;
+const TAU: f32 = 6.28318530717958647692;
 
 fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
     let cutoff = vec3<f32>(0.0031308);
@@ -99,11 +101,19 @@ fn sdf_rounded_rect(p: vec2<f32>, size: vec2<f32>, radii: vec4<f32>) -> f32 {
 //
 // A linear gradient projects onto its vector; a radial one measures the
 // distance from its centre in units of its two radii, which is what makes an
-// ellipse's iso-lines ellipses rather than circles. A degenerate line -- a zero
-// angle across a zero-width box, or a radius of zero -- has no interior to
-// interpolate across, so everything reads as the far end.
+// ellipse's iso-lines ellipses rather than circles; a conic one measures the
+// angle clockwise from its start direction, as a share of a turn. A degenerate
+// line -- a zero angle across a zero-width box, or a radius of zero -- has no
+// interior to interpolate across, so everything reads as the far end.
 fn position_along_line(p: vec2<f32>, origin: vec2<f32>, extent: vec2<f32>, kind: u32) -> f32 {
     let relative = p - origin;
+    if kind == KIND_CONIC {
+        // Pixels count downwards, so the cross product of the start direction
+        // and the point is positive clockwise of it, as CSS turns.
+        let across = extent.x * relative.y - extent.y * relative.x;
+        let along = dot(extent, relative);
+        return fract(atan2(across, along) / TAU);
+    }
     if kind == KIND_LINEAR {
         let denominator = dot(extent, extent);
         if denominator <= 0.0 {

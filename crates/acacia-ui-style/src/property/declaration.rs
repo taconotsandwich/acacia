@@ -257,9 +257,9 @@ pub enum CssProperty {
     ClipPath(ClipPath),
 
     /// `mask-image`: the image whose channel says how much of the box and its
-    /// descendants survives. Empty when the box is unmasked, exactly as
-    /// [`CssProperty::BackgroundImage`] is empty when there is no backdrop.
-    MaskImage(String),
+    /// descendants survives, written exactly as a
+    /// [`CssProperty::BackgroundImage`] is.
+    MaskImage(BackgroundImage),
     /// `mask-mode`: which channel of that image is read.
     MaskMode(MaskMode),
 

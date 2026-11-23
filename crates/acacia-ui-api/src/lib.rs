@@ -98,12 +98,12 @@ pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
 pub use style::{
     UiAngle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
     UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDropShadow, UiDuration, UiEdgeSizes, UiFillRule,
-    UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
-    UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiLengthPercentage,
-    UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
-    UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,
-    UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat,
-    UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData,
-    UiTransformOpKind, UiTransformScale,
+    UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientConic,
+    UiGradientGeometry, UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop,
+    UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
+    UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
+    UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind,
+    UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformOp,
+    UiTransformOpData, UiTransformOpKind, UiTransformScale,
 };
 pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};

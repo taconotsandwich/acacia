@@ -68,6 +68,15 @@ pub enum GradientGeometry {
         shape: RadialGradientShape,
         center: BackgroundPosition,
     },
+    /// A line that sweeps once around `center`, starting at `from`.
+    ///
+    /// The colour line is one turn long and needs no box to say so, so every
+    /// stop of a conic gradient is a percentage of a turn: an authored angle is
+    /// stored as the share of a turn it is, and the grammar refuses a length.
+    Conic {
+        from: Angle,
+        center: BackgroundPosition,
+    },
 }
 
 /// One authored colour stop.
@@ -94,7 +103,8 @@ pub struct Gradient {
     pub stops: Vec<GradientStop>,
 }
 
-/// The computed value of `background-image`.
+/// The computed value of `background-image`, and of `mask-image`, which is
+/// spelled the same way.
 ///
 /// `None` is the initial value and is not an empty url: an element with no
 /// background image and an element whose url happened to be empty were the same

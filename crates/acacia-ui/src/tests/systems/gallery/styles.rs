@@ -37,6 +37,7 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     super::super::a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask();
     super::super::a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colour();
     super::super::a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter();
+    super::super::writing_the_start_angle_turns_the_filled_sector();
 }
 
 fn declaration(name: &str, value: &str) {

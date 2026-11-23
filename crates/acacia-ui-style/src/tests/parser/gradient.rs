@@ -77,6 +77,63 @@ fn a_radial_gradient_defaults_to_an_ellipse_at_the_centre() {
 }
 
 #[test]
+fn a_conic_gradient_defaults_to_a_turn_from_up_around_the_centre() {
+    assert_eq!(
+        gradient("conic-gradient(red, blue)").geometry,
+        GradientGeometry::Conic {
+            from: crate::dimension::Angle::ZERO,
+            center: BackgroundPosition::CENTER,
+        }
+    );
+    assert_eq!(
+        gradient("conic-gradient(from 90deg at 25% 75%, red, blue)").geometry,
+        GradientGeometry::Conic {
+            from: crate::dimension::Angle::from_degrees(90.0).expect("a finite angle"),
+            center: BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(75.0)),
+            },
+        }
+    );
+}
+
+/// A conic line is one turn long in every box, so an angle stop is already the
+/// share of the line it names and is stored as one.
+#[test]
+fn a_conic_stop_is_stored_as_the_share_of_a_turn_it_names() {
+    let stops = gradient("conic-gradient(red 90deg, blue 50%, white 0.75turn, black)").stops;
+    let positions: Vec<_> = stops.iter().map(|stop| stop.position).collect();
+    assert_eq!(
+        positions,
+        [
+            Some(LengthPercentage::Percent(25.0)),
+            Some(LengthPercentage::Percent(50.0)),
+            Some(LengthPercentage::Percent(75.0)),
+            None,
+        ]
+    );
+}
+
+#[test]
+fn a_mask_image_reads_a_gradient_a_url_and_none() {
+    let CssProperty::MaskImage(BackgroundImage::Gradient(fill)) = inline_longhand(
+        "mask-image",
+        "conic-gradient(black 0.25turn, transparent 0.25turn)",
+    ) else {
+        panic!("a conic mask should parse as a gradient");
+    };
+    assert!(matches!(fill.geometry, GradientGeometry::Conic { .. }));
+    assert_eq!(
+        inline_longhand("mask-image", "url(mask.png)"),
+        CssProperty::MaskImage(BackgroundImage::Url("mask.png".to_string()))
+    );
+    assert_eq!(
+        inline_longhand("mask-image", "none"),
+        CssProperty::MaskImage(BackgroundImage::None)
+    );
+}
+
+#[test]
 fn stop_positions_survive_unresolved_and_unplaced() {
     let stops = gradient("linear-gradient(red, green, blue 80%, white)").stops;
     assert_eq!(stops.len(), 4);
@@ -128,8 +185,11 @@ fn a_gradient_that_cannot_be_drawn_is_a_diagnostic_rather_than_a_value() {
         // The extent keywords have no storage, so they are refused rather
         // than painted at the extent the engine does have.
         "radial-gradient(closest-side, red, blue)",
+        // A conic stop is a share of a turn, which a length is not.
+        "conic-gradient(red 10px, blue)",
+        "conic-gradient(from 10px, red, blue)",
         // Neither is a gradient the paint path knows.
-        "conic-gradient(red, blue)",
+        "repeating-conic-gradient(red, blue)",
         "repeating-linear-gradient(red, blue)",
     ] {
         let css = format!(".x {{ background-image: {value}; }}");

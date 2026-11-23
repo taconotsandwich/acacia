@@ -254,10 +254,10 @@ pub struct ComputedStyle {
     pub clip_path: ClipPath,
 
     /// CSS `mask-image`: the image whose channel says how much of this box and
-    /// everything inside it reaches the screen, empty when it is unmasked.
+    /// everything inside it reaches the screen, `none` when it is unmasked.
     /// Layout never reads it, so a masked box takes exactly the room it would
     /// have taken unmasked.
-    pub mask_image: String,
+    pub mask_image: BackgroundImage,
     /// CSS `mask-mode`: which channel of that image is read.
     pub mask_mode: MaskMode,
 
@@ -414,7 +414,7 @@ impl Default for ComputedStyle {
             scale: Scale::default(),
             rotate: Angle::ZERO,
             clip_path: ClipPath::None,
-            mask_image: String::new(),
+            mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,

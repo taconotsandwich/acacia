@@ -61,7 +61,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// read. Changing how an existing declaration is stored does, and
 /// `compiled/declarations.txt` is what notices. A binding names what it drives
 /// by property identifier for the same reason.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 4;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 5;
 
 /// The tables a compiled document is made of.
 ///

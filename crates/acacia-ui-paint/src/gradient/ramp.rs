@@ -143,7 +143,7 @@ fn rasterize(stops: &[NormalizedStop], out: &mut [u8]) {
 /// Normalization leaves a stop at each end, so there is always a stop at or
 /// before any position on the line; where two stops share a position the one
 /// after it wins, which is what makes a hard edge hard.
-fn sample(stops: &[NormalizedStop], along: f32) -> [f32; 4] {
+pub(super) fn sample(stops: &[NormalizedStop], along: f32) -> [f32; 4] {
     let next = stops.partition_point(|stop| stop.position <= along);
     let Some(before) = next.checked_sub(1).and_then(|index| stops.get(index)) else {
         return stops.first().map_or([0.0; 4], |stop| stop.color);

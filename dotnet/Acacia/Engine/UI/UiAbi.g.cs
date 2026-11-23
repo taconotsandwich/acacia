@@ -341,12 +341,20 @@ internal static class UiAbi
         internal const int @shape = 0;
         internal const int @position = 4;
     }
+    internal static class UiGradientConic
+    {
+        internal const int Size = 20;
+        internal const int Align = 4;
+        internal const int @from = 0;
+        internal const int @position = 4;
+    }
     internal static class UiGradientKind
     {
         internal const int Size = 4;
         internal const int Align = 4;
         internal const uint Linear = 0;
         internal const uint Radial = 1;
+        internal const uint Conic = 2;
     }
     internal static class UiGradientGeometry
     {
@@ -355,6 +363,7 @@ internal static class UiAbi
         internal const int Payload = 4;
         internal const uint Linear = 0;
         internal const uint Radial = 1;
+        internal const uint Conic = 2;
     }
     internal static class UiGradientStop
     {

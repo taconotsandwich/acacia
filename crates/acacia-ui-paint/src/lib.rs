@@ -44,12 +44,12 @@ pub use feature::{
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{
     GradientGeometry, GradientLine, GradientRampKey, GradientStop, NormalizedGradient,
-    NormalizedStop, RAMP_WIDTH, UiGradientRamps,
+    NormalizedStop, RAMP_WIDTH, UiGradientImage, UiGradientRamps,
 };
 pub use instance::{
-    UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout, UiBackgroundPositionAxis,
-    UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis,
-    UiCompositeUniform, UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout,
+    UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
+    UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad,
     UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength, UiImagePlacement,
     UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiRectInstance,
     UiShadowInstance, UiTextInstance,

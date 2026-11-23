@@ -152,7 +152,10 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("outline-style", "dashed"),
     ("outline-offset", "-1px"),
     ("clip-path", "circle(40% at 25% 75%)"),
-    ("mask-image", "url(\"mask.png\")"),
+    (
+        "mask-image",
+        "conic-gradient(from 90deg at 25% 75%, black 25%, transparent 25%)",
+    ),
     ("mask-mode", "luminance"),
     (
         "filter",

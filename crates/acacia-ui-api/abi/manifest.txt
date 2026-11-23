@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 152
+types 153
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -251,13 +251,19 @@ record UiGradientRadial size=20 align=4 lifetime=inline
   field shape: UiRadialGradientShape offset=0 size=4 align=4 lifetime=inline
   field position: UiPosition2 offset=4 size=16 align=4 lifetime=inline
 
+record UiGradientConic size=20 align=4 lifetime=inline
+  field from: UiAngle offset=0 size=4 align=4 lifetime=inline
+  field position: UiPosition2 offset=4 size=16 align=4 lifetime=inline
+
 enum UiGradientKind size=4 align=4 repr=u32 lifetime=inline
   variant Linear = 0
   variant Radial = 1
+  variant Conic = 2
 
 union UiGradientGeometry size=24 align=4 discriminant=UiGradientKind payload_offset=4 payload_size=20 lifetime=inline
   variant Linear = 0 payload=UiAngle
   variant Radial = 1 payload=UiGradientRadial
+  variant Conic = 2 payload=UiGradientConic
 
 record UiGradientStop size=32 align=4 lifetime=inline
   field color: [f32; 4] offset=0 size=16 align=4 constraint=finite lifetime=inline

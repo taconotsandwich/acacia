@@ -97,9 +97,9 @@ fn every_row_with_a_typed_form_reads_and_writes() {
     }
 }
 
-/// Three initial values are the absence of something the typed kinds only
-/// name the presence of. They are listed so that a fourth cannot join them
-/// unnoticed.
+/// Four initial values are the absence of something the typed kinds only
+/// name the presence of -- `mask-image` reads images as `background-image`
+/// does. They are listed so that a fifth cannot join them unnoticed.
 #[test]
 fn initial_values_read_back_as_what_writes_them() {
     let unread: Vec<_> = readable()
@@ -108,7 +108,12 @@ fn initial_values_read_back_as_what_writes_them() {
         .collect();
     assert_eq!(
         unread,
-        ["background-image", "transition-property", "content"]
+        [
+            "background-image",
+            "transition-property",
+            "content",
+            "mask-image"
+        ]
     );
 }
 

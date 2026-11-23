@@ -65,6 +65,14 @@ pub(super) fn gradient(value: &Gradient, out: &mut impl UiValueArena) -> Option<
                 position: position(center)?,
             })
         }
+        GradientGeometry::Conic { from, center } => {
+            UiGradientGeometryData::Conic(UiGradientConic {
+                from: UiAngle {
+                    radians: from.radians(),
+                },
+                position: position(center)?,
+            })
+        }
     };
     let stops: Vec<_> = value
         .stops

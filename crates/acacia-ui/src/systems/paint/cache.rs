@@ -28,21 +28,24 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
 ///
 /// `match-source` is answered here rather than in the cascade because it is a
 /// question about the source rather than about the declaration: every mask
-/// this engine can name is a raster image, and CSS reads a raster image's
-/// alpha. The key names the image exactly as a background image's does, so one
-/// image used as both is resolved and uploaded once.
-fn mask_effect(style: &ComputedStyle) -> Option<UiEffect> {
-    if style.mask_image.is_empty() {
-        return None;
-    }
+/// this engine can name is a raster image or a gradient, and CSS reads the
+/// alpha of both. The key names the image exactly as a background image's
+/// does, so one image used as both is resolved and uploaded once. A gradient
+/// is rasterized at the size of the border box it is resolved against.
+fn mask_effect(style: &ComputedStyle, border_box: [f32; 2]) -> Option<UiEffect> {
+    let source = match &style.mask_image {
+        BackgroundImage::None => return None,
+        BackgroundImage::Url(key) if key.is_empty() => return None,
+        BackgroundImage::Url(key) => UiImageSource::Asset(key.clone()),
+        BackgroundImage::Gradient(gradient) => {
+            super::background::gradient_image(gradient, border_box)?
+        }
+    };
     let mode = match style.mask_mode {
         MaskMode::Luminance => UiMaskMode::Luminance,
         MaskMode::Alpha | MaskMode::MatchSource => UiMaskMode::Alpha,
     };
-    Some(UiEffect::Mask {
-        source: UiImageSource::Asset(style.mask_image.clone()),
-        mode,
-    })
+    Some(UiEffect::Mask { source, mode })
 }
 
 /// What the subtree of a box carrying `style` is put through as a whole, and
@@ -54,14 +57,14 @@ fn mask_effect(style: &ComputedStyle) -> Option<UiEffect> {
 /// asked of the style crate rather than worked out here, because how far a
 /// blur reads is a fact about the operation and not about the walk: paint is
 /// handed the distance already, and carries the radius only to blur by it.
-fn subtree_effects(style: &ComputedStyle) -> (f32, Vec<UiEffect>) {
+fn subtree_effects(style: &ComputedStyle, border_box: [f32; 2]) -> (f32, Vec<UiEffect>) {
     let mut chain: Vec<UiEffect> = style
         .filter
         .ops()
         .iter()
         .map(|op| paint_filter_op(op, style.color))
         .collect();
-    chain.extend(mask_effect(style));
+    chain.extend(mask_effect(style, border_box));
     chain.extend(blend_effect(style.mix_blend_mode));
     (style.filter.reach(), chain)
 }
@@ -452,7 +455,7 @@ pub(super) fn paint_node_cached(
     // A box asking for several gets one layer whose chain runs them in order.
     // Promotion adds nothing beyond them: an effect layer is already the
     // isolation a carried opacity needs.
-    let (reach, chain) = subtree_effects(style);
+    let (reach, chain) = subtree_effects(style, [absolute_layout.width, absolute_layout.height]);
     let isolated = !chain.is_empty() || promoted.is_some();
     if isolated {
         builder.push_layer(reach, chain);

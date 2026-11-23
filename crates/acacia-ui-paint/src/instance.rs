@@ -196,9 +196,11 @@ impl UiImageSampler {
 /// A catalog key names an image the asset server loads once and paint keeps.
 /// A dynamic source has no key at all: its owner hands paint new pixels as it
 /// produces them (see [`crate::dynamic_source`]). The gradient ramps are one
-/// texture the UI rasterizes for itself (see [`crate::gradient`]). All three
-/// draw through the same image pipeline; only the bind group they resolve to
-/// differs, which is why they are one keyspace rather than three tables.
+/// texture the UI rasterizes for itself (see [`crate::gradient`]), and a
+/// gradient image is one gradient it rasterizes whole, to be read where an
+/// image is expected. All of them draw through the same image pipeline; only
+/// the bind group they resolve to differs, which is why they are one keyspace
+/// rather than several tables.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum UiImageSource {
     /// A catalog key: an image path, or a sprite key a resolver understands.
@@ -208,6 +210,8 @@ pub enum UiImageSource {
     /// Every gradient ramp the UI has rasterized, stacked in one texture. There
     /// is at most one, so it names itself.
     GradientRamps,
+    /// One gradient rasterized at one size, which is how a gradient masks.
+    Gradient(crate::gradient::UiGradientImage),
 }
 
 impl UiImageSource {
@@ -216,7 +220,7 @@ impl UiImageSource {
     pub fn asset_key(&self) -> Option<&str> {
         match self {
             Self::Asset(key) => Some(key.as_str()),
-            Self::Dynamic(_) | Self::GradientRamps => None,
+            Self::Dynamic(_) | Self::GradientRamps | Self::Gradient(_) => None,
         }
     }
 }
@@ -287,12 +291,15 @@ pub const UI_GRADIENT_LINEAR: u32 = 0;
 /// A radial gradient's colour line: two radii to measure a distance in.
 pub const UI_GRADIENT_RADIAL: u32 = 1;
 
+/// A conic gradient's colour line: a direction to measure an angle from.
+pub const UI_GRADIENT_CONIC: u32 = 2;
+
 /// GPU-ready gradient instance.
 ///
 /// The colour line is resolved against the quad on the CPU, so the shader is
-/// left with one projection or one distance and a texture read. Both
-/// geometries are the same instance because they differ only in how `origin`
-/// and `extent` are read, which is one branch rather than a second pipeline.
+/// left with one projection, distance or angle and a texture read. Every
+/// geometry is the same instance because they differ only in how `origin` and
+/// `extent` are read, which is one branch rather than another pipeline.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiGradientGpuInstance {
@@ -303,9 +310,10 @@ pub struct UiGradientGpuInstance {
     /// Position zero of the colour line, in the quad's own pixels.
     pub origin: [f32; 2],
     /// Position one, relative to the origin: a vector along the line for a
-    /// linear gradient, two radii for a radial one.
+    /// linear gradient, two radii for a radial one, and for a conic one the
+    /// unit direction the turn starts and ends in.
     pub extent: [f32; 2],
-    /// [`UI_GRADIENT_LINEAR`] or [`UI_GRADIENT_RADIAL`].
+    /// [`UI_GRADIENT_LINEAR`], [`UI_GRADIENT_RADIAL`] or [`UI_GRADIENT_CONIC`].
     pub kind: u32,
     /// The row of the ramp texture this gradient was rasterized into.
     pub ramp_row: u32,

@@ -22,7 +22,7 @@ impl UiImageMetrics {
         match source {
             UiImageSource::Asset(key) => self.asset_size(key),
             UiImageSource::Dynamic(id) => self.dynamic.get(id).copied(),
-            UiImageSource::GradientRamps => None,
+            UiImageSource::GradientRamps | UiImageSource::Gradient(_) => None,
         }
     }
     /// Replace the frame snapshot, dropping unreferenced or unavailable images.
@@ -48,7 +48,7 @@ impl UiImageMetrics {
                 UiImageSource::Dynamic(id) => {
                     self.dynamic.insert(*id, size);
                 }
-                UiImageSource::GradientRamps => {}
+                UiImageSource::GradientRamps | UiImageSource::Gradient(_) => {}
             }
         }
         self.assets.retain(|_, size| size[0] > 0.);

@@ -267,6 +267,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         if let Some(ramps) = gradient_ramps.as_deref() {
             gpu_buffers.ensure_gradient_ramps(gpu, pipeline_res, ramps)?;
         }
+        // A gradient read as an image -- a mask -- is rasterized whole, once,
+        // and kept only while the frame still names it.
+        gpu_buffers.ensure_gradient_images(gpu, pipeline_res, &upload_scratch.image_sources)?;
         resolve_referenced_ui_images_into(
             gpu_buffers,
             UiImageUploadInput {
