@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
-default = ["particles2d", "particles3d", "physics-2d", "physics-3d"]
+default = ["particles2d", "particles3d"]
 authoring = ["acacia-api-desc/authoring", "acacia-node/authoring"]
 particles2d = ["dep:acacia-render2d"]
 particles3d = ["dep:acacia-mesh", "dep:acacia-render3d"]
