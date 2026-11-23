@@ -114,6 +114,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/material.wgsl"),
         include_pair!("shaders/common/gbuffer_output.wgsl"),
         include_pair!("shaders/pbr/gbuffer_material.wgsl"),
+        include_pair!("shaders/pbr/passes.wgsl"),
         include_pair!("shaders/pbr/gbuffer_encode.wgsl"),
         include_pair!("shaders/common/gbuffer_codec.wgsl"),
         include_pair!("shaders/light/shadow_types.wgsl"),
