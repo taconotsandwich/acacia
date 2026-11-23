@@ -119,7 +119,7 @@ pub(crate) fn prepare_graph_pipeline(
                 bias: DepthBiasState::default(),
             }),
             multisample: MultisampleState {
-                count: target.sample_count,
+                count: target.sample_count(),
                 ..Default::default()
             },
         },

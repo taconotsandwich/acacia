@@ -49,3 +49,37 @@ fn reflected_layout_rejects_binding_collisions_before_gpu_creation() {
     let error = validate_reflected_layout(&collision).unwrap_err();
     assert!(error.contains("binding 0"), "{error}");
 }
+
+#[test]
+fn reflected_uniform_upload_tracks_current_alpha_mode_without_authored_properties() {
+    let reflection = reflection(1);
+    let mut material = ShaderGraphMaterial::pending(
+        AssetId::new(),
+        AlphaMode::Cutoff(0.25),
+        false,
+        crate::shader_graph::PendingShaderGraphMaterial {
+            properties: Default::default(),
+            textures: Default::default(),
+        },
+    )
+    .resolve(std::sync::Arc::new(reflection.clone()), Default::default())
+    .unwrap();
+
+    let mut previous = None;
+    for (mode, cutoff) in [
+        (AlphaMode::Cutoff(0.25), 0.25f32),
+        (AlphaMode::Cutoff(0.75), 0.75),
+        (AlphaMode::Opaque, 0.0),
+        (AlphaMode::Blend, 0.0),
+    ] {
+        material.alpha_mode = mode;
+        let bytes = reflected_uniform_bytes(&material, &reflection).unwrap();
+        assert_eq!(&bytes[..4], &cutoff.to_le_bytes());
+        assert_eq!(&bytes[4..], &[0; 12]);
+        if mode == AlphaMode::Cutoff(0.75) {
+            assert_ne!(Some(&bytes), previous.as_ref());
+        }
+        previous = Some(bytes);
+    }
+    assert_eq!(material.uniform_bytes(), &[0; 16]);
+}
