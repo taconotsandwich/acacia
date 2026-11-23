@@ -70,6 +70,36 @@ fn fixture_3d(sample_offset: f32) -> Fixture3D {
     }
 }
 
+/// Unparented bodies, one in five moved since the last propagation, the
+/// shape a physics scene writes back every step.
+fn flat_roots_3d(sample_offset: f32) -> Fixture3D {
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let entities: Vec<_> = (0..NODE_COUNT)
+        .map(|index| {
+            world.spawn_bundle((LocalTransform3D {
+                position: Vec3::new(index as f32, sample_offset, sample_offset),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },))
+        })
+        .collect();
+    world.propagate_transforms_3d();
+    for entity in entities.iter().step_by(5) {
+        world
+            .get_component_mut::<LocalTransform3D>(*entity)
+            .expect("root local transform")
+            .position
+            .y += 1.0;
+    }
+    Fixture3D {
+        world,
+        leaf: entities[NODE_COUNT - 1],
+    }
+}
+
 fn link_chain(world: &mut World, entities: &[Entity]) {
     for pair in entities.windows(2) {
         let parent = pair[0];
@@ -115,6 +145,22 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
                         .world
                         .get_component::<GlobalTransform3D>(fixture.leaf)
                         .expect("3D leaf global transform")
+                        .position,
+                );
+            },
+            BatchSize::LargeInput,
+        );
+    });
+    criterion_case!(group, "transform.flat-roots-8192.3d", |b| {
+        b.iter_batched(
+            || flat_roots_3d(offset_3d),
+            |mut fixture| {
+                fixture.world.propagate_transforms_3d();
+                std::hint::black_box(
+                    fixture
+                        .world
+                        .get_component::<GlobalTransform3D>(fixture.leaf)
+                        .expect("3D root global transform")
                         .position,
                 );
             },
