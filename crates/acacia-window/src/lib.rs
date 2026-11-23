@@ -279,6 +279,11 @@ pub struct WindowState {
     /// Content-area origin in desktop physical pixels, when the compositor
     /// exposes global coordinates. Wayland generally leaves this unavailable.
     pub desktop_origin: Option<[i32; 2]>,
+    /// Physical pixels per inch of the monitor this window is on, measured
+    /// from the size the monitor reports, or `None` where the platform does
+    /// not say. Unlike `scale_factor`, which is the platform's convention for
+    /// layout pixels, this is how large a pixel physically is.
+    pub pixels_per_inch: Option<f32>,
     pub focused: bool,
     pub minimized: bool,
     /// Seconds the oldest outstanding render request has waited for a frame
@@ -323,6 +328,7 @@ impl Default for WindowState {
             height: 1080,
             scale_factor: 1.0,
             desktop_origin: None,
+            pixels_per_inch: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,
@@ -359,6 +365,7 @@ impl WindowState {
             height: descriptor.height,
             scale_factor: 1.0,
             desktop_origin: None,
+            pixels_per_inch: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,

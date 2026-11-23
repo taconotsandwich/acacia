@@ -146,12 +146,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             event,
             WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
         ) {
-            let origin = self
-                .windows
-                .get(&id)
+            let window = self.windows.get(&id);
+            let origin = window
                 .and_then(|window| window.inner_position().ok())
                 .map(|point| [point.x, point.y]);
-            self.update_window_state(id, |state| state.desktop_origin = origin);
+            let density = window.and_then(|window| monitor::window_pixels_per_inch(window));
+            self.update_window_state(id, |state| {
+                state.desktop_origin = origin;
+                state.pixels_per_inch = density;
+            });
         }
 
         match event {
