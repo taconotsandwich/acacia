@@ -134,11 +134,11 @@ impl Playback {
             current = node.parent;
             if let Some(parent) = current {
                 let parent = &self.nodes[parent];
-                if let Some(warp) = &parent.warp {
-                    if parent.duration > 0. {
-                        at = warp.first_crossing(&parent.settings.ease, at / parent.duration)
-                            * parent.duration;
-                    }
+                if let Some(warp) = &parent.warp
+                    && parent.duration > 0.
+                {
+                    at = warp.first_crossing(&parent.settings.ease, at / parent.duration)
+                        * parent.duration;
                 }
             }
         }

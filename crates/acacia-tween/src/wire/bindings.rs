@@ -50,10 +50,10 @@ pub(crate) fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, Tw
             return Err(TweenError::TypeMismatch);
         }
         let target = reader.target(0)?;
-        if let Some(id) = target.output_callback_id() {
-            if id == 0 || !ids.insert(id) {
-                return Err(TweenError::InvalidValue);
-            }
+        if let Some(id) = target.output_callback_id()
+            && (id == 0 || !ids.insert(id))
+        {
+            return Err(TweenError::InvalidValue);
         }
         let binding = target.decode()?;
         if !binding.is_concrete() {

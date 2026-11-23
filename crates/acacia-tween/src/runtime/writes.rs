@@ -28,10 +28,10 @@ impl TweenRuntime {
             }
         }
         for &(id, outcome, _) in &self.retiring {
-            if outcome != TweenOutcome::Completed {
-                if let Some(playback) = self.playbacks.get_mut(id) {
-                    playback.write_failed = true;
-                }
+            if outcome != TweenOutcome::Completed
+                && let Some(playback) = self.playbacks.get_mut(id)
+            {
+                playback.write_failed = true;
             }
         }
         for i in 0..self.ordered.len() {

@@ -85,20 +85,20 @@ impl Tween {
         duration: f64,
         settings: TweenSettings,
     ) -> Result<TweenHandle, TweenError> {
-        if let TargetBinding::Transform { entity, property } = target.binding {
-            if property.is_local() {
-                let to = ClipContent::animation_end(to, duration, &settings)?;
-                return runtime::play_local_transform(
-                    world,
-                    entity,
-                    property,
-                    T::KIND,
-                    from,
-                    to,
-                    settings,
-                    duration,
-                );
-            }
+        if let TargetBinding::Transform { entity, property } = target.binding
+            && property.is_local()
+        {
+            let to = ClipContent::animation_end(to, duration, &settings)?;
+            return runtime::play_local_transform(
+                world,
+                entity,
+                property,
+                T::KIND,
+                from,
+                to,
+                settings,
+                duration,
+            );
         }
         let content = ClipContent::animation(target, from, to, duration, &settings)?;
         runtime::play_node(world, content, settings, duration)

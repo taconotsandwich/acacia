@@ -51,11 +51,11 @@ pub(crate) fn control(
                 Control::Complete => Some(playback.prepare_completion(marker_budget)?),
                 _ => None,
             };
-            if let Some(through) = through {
-                if !runtime.claim(world, slot, through, None) {
-                    runtime.flush_endings();
-                    return Ok(());
-                }
+            if let Some(through) = through
+                && !runtime.claim(world, slot, through, None)
+            {
+                runtime.flush_endings();
+                return Ok(());
             }
             let playback = runtime
                 .playbacks

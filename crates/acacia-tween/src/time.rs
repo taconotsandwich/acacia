@@ -10,15 +10,15 @@ pub(crate) struct CycleSample {
 
 #[inline(always)]
 pub(crate) fn sample_cycles(elapsed: f64, duration: f64, legs: Option<u64>) -> CycleSample {
-    if let Some(legs) = legs {
-        if duration == 0.0 || elapsed >= total_of_legs(duration, legs) {
-            return CycleSample {
-                leg: legs - 1,
-                completed_legs: legs,
-                progress: 1.0,
-                completed: true,
-            };
-        }
+    if let Some(legs) = legs
+        && (duration == 0.0 || elapsed >= total_of_legs(duration, legs))
+    {
+        return CycleSample {
+            leg: legs - 1,
+            completed_legs: legs,
+            progress: 1.0,
+            completed: true,
+        };
     }
     let crossed = crossed_cycles(elapsed, duration);
     CycleSample {
@@ -43,10 +43,10 @@ fn total_of_legs(duration: f64, legs: u64) -> f64 {
 /// The leg `sample_cycles` would report, without computing its progress.
 #[inline]
 pub(crate) fn cycle_leg(elapsed: f64, duration: f64, legs: Option<u64>) -> u64 {
-    if let Some(legs) = legs {
-        if duration == 0.0 || elapsed >= total_of_legs(duration, legs) {
-            return legs - 1;
-        }
+    if let Some(legs) = legs
+        && (duration == 0.0 || elapsed >= total_of_legs(duration, legs))
+    {
+        return legs - 1;
     }
     crossed_cycles(elapsed, duration)
 }

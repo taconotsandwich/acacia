@@ -130,16 +130,13 @@ impl PlaybackLease {
             // Tokens belong to playback, including after a particular future
             // is dropped. One subscription per token avoids accumulating work
             // when callers repeatedly obtain a wait for the same playback.
-            if self.snapshot().result.is_none() {
-                if let Some(token) = cancellation {
-                    if let hashbrown::hash_map::Entry::Vacant(entry) =
-                        observers.cancellations.entry(token.identity())
-                    {
-                        if let Some(subscription) = token.register(self)? {
-                            entry.insert(subscription);
-                        }
-                    }
-                }
+            if self.snapshot().result.is_none()
+                && let Some(token) = cancellation
+                && let hashbrown::hash_map::Entry::Vacant(entry) =
+                    observers.cancellations.entry(token.identity())
+                && let Some(subscription) = token.register(self)?
+            {
+                entry.insert(subscription);
             }
             observers.next_waiter
         };
@@ -225,16 +222,15 @@ impl PlaybackLease {
         drop(snapshot);
         drop(observers);
         drop(cancellations);
-        if let Some(notify) = retirement {
-            if let Err(error) =
+        if let Some(notify) = retirement
+            && let Err(error) =
                 std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| notify(retired)))
-            {
-                self.observers
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .failures
-                    .push(error);
-            }
+        {
+            self.observers
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .failures
+                .push(error);
         }
         for (_, waiter) in waiters {
             if let Err(error) =

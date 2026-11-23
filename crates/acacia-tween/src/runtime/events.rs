@@ -152,17 +152,17 @@ impl TweenRuntime {
 
     pub(super) fn release_outputs(&mut self, playback: &mut super::playback::Playback) {
         for node in &playback.nodes {
-            if let NodeContent::Leaf { target, .. } = &node.content {
-                if let Some(output) = target.output() {
-                    self.endings.push(Notification::OutputRelease {
-                        callback: output.callback.clone(),
-                        reservation: playback
-                            .marker_reservations
-                            .as_mut()
-                            .expect("admitted outputs reserved")
-                            .split_one(),
-                    });
-                }
+            if let NodeContent::Leaf { target, .. } = &node.content
+                && let Some(output) = target.output()
+            {
+                self.endings.push(Notification::OutputRelease {
+                    callback: output.callback.clone(),
+                    reservation: playback
+                        .marker_reservations
+                        .as_mut()
+                        .expect("admitted outputs reserved")
+                        .split_one(),
+                });
             }
         }
     }
@@ -267,10 +267,11 @@ fn deliver_retirement(
     let complete = callbacks.complete.map(|(callback, _)| callback);
     let terminated = callbacks.terminated.map(|(callback, _)| callback);
     sink.released(u32::from(complete.is_some()) + u32::from(terminated.is_some()));
-    if !suppress_completion && result.outcome == TweenOutcome::Completed {
-        if let Some(callback) = complete {
-            invoke(sink, result.id, || callback(world));
-        }
+    if !suppress_completion
+        && result.outcome == TweenOutcome::Completed
+        && let Some(callback) = complete
+    {
+        invoke(sink, result.id, || callback(world));
     }
     if let Some(callback) = terminated {
         invoke(sink, result.id, || callback(world, result));

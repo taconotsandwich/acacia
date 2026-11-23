@@ -20,11 +20,11 @@ impl TweenRuntime {
             return false;
         };
         // Scheduled advancement validated this root before entering its claims.
-        if step.is_none() {
-            if let Err(outcome) = playback.check_targets(world) {
-                self.retire_claim(world, id, outcome, step);
-                return false;
-            }
+        if step.is_none()
+            && let Err(outcome) = playback.check_targets(world)
+        {
+            self.retire_claim(world, id, outcome, step);
+            return false;
         }
         if playback.pending_activations == 0 {
             return true;
@@ -176,22 +176,21 @@ impl TweenRuntime {
             // Existing owned fields were sampled at this boundary before any
             // claims. Bring an as-yet-unvisited victim's clock and markers up to
             // that same instant before publishing its terminal snapshot.
-            if let Some(playback) = self.playbacks.get_mut(id) {
-                if playback.last_step != self.step_sequence
-                    && playback.started
-                    && playback.advances_in(step.clock, step.phase)
-                {
-                    let previous = playback.elapsed;
-                    let end = (previous + step.delta * playback.time_scale).min(f64::MAX);
-                    playback.elapsed = end.min(playback.duration());
-                    playback.update_snapshot();
-                    let start = self.scheduled.len();
-                    playback.collect_callbacks(previous, end, false, &mut self.scheduled);
-                    for event in &mut self.scheduled[start..] {
-                        event.at = step.at(event.at * step.delta);
-                    }
-                    playback.last_step = self.step_sequence;
+            if let Some(playback) = self.playbacks.get_mut(id)
+                && playback.last_step != self.step_sequence
+                && playback.started
+                && playback.advances_in(step.clock, step.phase)
+            {
+                let previous = playback.elapsed;
+                let end = (previous + step.delta * playback.time_scale).min(f64::MAX);
+                playback.elapsed = end.min(playback.duration());
+                playback.update_snapshot();
+                let start = self.scheduled.len();
+                playback.collect_callbacks(previous, end, false, &mut self.scheduled);
+                for event in &mut self.scheduled[start..] {
+                    event.at = step.at(event.at * step.delta);
                 }
+                playback.last_step = self.step_sequence;
             }
             self.retire_scheduled(world, id, outcome, step.at(step.delta));
         } else {

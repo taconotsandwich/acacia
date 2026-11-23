@@ -90,8 +90,8 @@ fn nonlinear_marker_order_matches_large_and_small_updates_across_roots() {
         for &dt in deltas {
             tick(&mut world, dt);
         }
-        let result = events.lock().unwrap().clone();
-        result
+
+        events.lock().unwrap().clone()
     };
     assert_eq!(run(&[2.]), vec![2, 1]);
     assert_eq!(run(&[0.125; 16]), vec![2, 1]);
@@ -291,8 +291,8 @@ fn all_easing_families_preserve_crossing_order_across_tick_partitions() {
             } else {
                 tick(&mut world, 4.);
             }
-            let result = events.lock().unwrap().clone();
-            result
+
+            events.lock().unwrap().clone()
         };
         assert_eq!(run(false), run(true), "{ease:?}");
     }

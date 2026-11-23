@@ -234,16 +234,15 @@ impl ResolvedTarget {
 
     pub(super) fn restoration_target(&self, world: &World) -> Result<Self, crate::TweenError> {
         use crate::target::TransformProperty::*;
-        if let TargetBinding::Channels { mask, .. } = &self.binding {
-            if self.is_world()
+        if let TargetBinding::Channels { mask, .. } = &self.binding
+            && (self.is_world()
                 || mask.count_ones() > 1
-                || self.source().is_some_and(|s| s.adapter().is_some())
-            {
-                return self
-                    .source()
-                    .expect("resolved source")
-                    .restoration_target(world);
-            }
+                || self.source().is_some_and(|s| s.adapter().is_some()))
+        {
+            return self
+                .source()
+                .expect("resolved source")
+                .restoration_target(world);
         }
         let binding = match self.binding {
             TargetBinding::Transform { entity, property } => TargetBinding::Transform {
@@ -365,10 +364,10 @@ impl ResolvedTarget {
     /// any value this rejects, gets the full check and its specific error.
     #[inline]
     pub(super) fn validate_exclusive(&self, world: &mut World) -> Result<(), TweenOutcome> {
-        if let TargetBinding::Transform { entity, property } = self.binding {
-            if local_transform_passes(world, entity, property, self.kind) {
-                return Ok(());
-            }
+        if let TargetBinding::Transform { entity, property } = self.binding
+            && local_transform_passes(world, entity, property, self.kind)
+        {
+            return Ok(());
         }
         self.validate(world)
     }

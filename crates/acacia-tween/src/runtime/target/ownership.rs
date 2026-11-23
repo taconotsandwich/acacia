@@ -26,10 +26,10 @@ impl ResolvedTarget {
                 ..
             },
         ) = (&self.binding, &other.binding)
+            && a == b
+            && !self.has_adapter()
         {
-            if a == b && !self.has_adapter() {
-                return a_mask & b_mask != 0;
-            }
+            return a_mask & b_mask != 0;
         }
         match (self.physical_range(), other.physical_range()) {
             (Some((a, a_start, a_len)), Some((b, b_start, b_len))) => {

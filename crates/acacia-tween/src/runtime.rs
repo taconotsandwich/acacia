@@ -410,10 +410,10 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
             .filter(|runtime| runtime.instance == instance)
         {
             runtime.in_flight_notifications -= 1;
-            if let Some(spare) = spare {
-                if runtime.spare_retirements.len() < runtime.spare_retirements.capacity() {
-                    runtime.spare_retirements.push(spare);
-                }
+            if let Some(spare) = spare
+                && runtime.spare_retirements.len() < runtime.spare_retirements.capacity()
+            {
+                runtime.spare_retirements.push(spare);
             }
         }
     }

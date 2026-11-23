@@ -363,15 +363,14 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
             .target
             .as_ref()
             .and_then(|target| target.output_callback_id())
+            && (id == 0 || !callbacks.insert(id))
         {
-            if id == 0 || !callbacks.insert(id) {
-                return Err(TweenError::InvalidValue);
-            }
+            return Err(TweenError::InvalidValue);
         }
-        if let Some(id) = node.callback {
-            if id == 0 || !callbacks.insert(id) {
-                return Err(TweenError::InvalidValue);
-            }
+        if let Some(id) = node.callback
+            && (id == 0 || !callbacks.insert(id))
+        {
+            return Err(TweenError::InvalidValue);
         }
     }
     let mut clips: Vec<Option<TweenClip>> = vec![None; count];

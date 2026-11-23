@@ -178,10 +178,10 @@ impl Playback {
     }
     pub(super) fn release_output_slots(&self, queue: &mut crate::output::OutputQueue) {
         for node in &self.nodes {
-            if let NodeContent::Leaf { target, .. } = &node.content {
-                if let Some(output) = target.output() {
-                    queue.release(output.id);
-                }
+            if let NodeContent::Leaf { target, .. } = &node.content
+                && let Some(output) = target.output()
+            {
+                queue.release(output.id);
             }
         }
     }
