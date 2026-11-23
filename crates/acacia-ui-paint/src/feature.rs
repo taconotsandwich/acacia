@@ -18,8 +18,8 @@ use crate::batch::{
 use crate::gpu_buffers::{UiGpuBuffers, orthographic_2d, screen_rect_orthographic_2d};
 use crate::instance::{UiCompositeUniform, UiImageSampler, UiImageSource};
 use crate::layer::{
-    UiFilterPass, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan,
-    ui_layer_steps,
+    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps,
+    ui_layer_plan, ui_layer_steps,
 };
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 use crate::upload::ui_frame_layer_plans;

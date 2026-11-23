@@ -168,6 +168,13 @@ fn a_layer_that_drew_no_batches_is_composited_by_nobody() {
     );
 }
 
+fn cutout(mode: UiMaskMode) -> UiEffect {
+    UiEffect::Mask {
+        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
+        mode,
+    }
+}
+
 /// A layer is isolated because something is applied to the subtree as a whole,
 /// and that something is the layer's own property rather than anything the
 /// batches inside it carry.
@@ -175,35 +182,26 @@ fn a_layer_that_drew_no_batches_is_composited_by_nobody() {
 fn a_layer_says_what_composites_it() {
     let mut tree = UiLayerTree::new();
     let masked = tree.open(UiLayerId::ROOT, 0, 0.0);
-    let effect = UiLayerEffect::Mask {
-        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
-        mode: UiMaskMode::Luminance,
-    };
-    tree.set_effect(masked, effect.clone());
+    let chain = vec![cutout(UiMaskMode::Luminance)];
+    tree.set_chain(masked, chain.clone());
 
-    assert_eq!(tree.effect(masked), &effect);
-    assert_eq!(tree.effect(UiLayerId::ROOT), &UiLayerEffect::None);
+    assert_eq!(tree.chain(masked), chain);
+    assert_eq!(tree.chain(UiLayerId::ROOT), []);
 }
 
 /// Nothing composites the root, and a layer opened for a reason that needs no
 /// compositing pass of its own carries no effect. Both are skipped, so
-/// everything that walks the effects walks only the layers that have one.
+/// everything that walks the chains walks only the layers that have one.
 #[test]
 fn only_the_layers_something_composites_are_listed() {
     let mut tree = UiLayerTree::new();
     let plain = tree.open(UiLayerId::ROOT, 0, 0.0);
     let masked = tree.open(UiLayerId::ROOT, 2, 0.0);
-    tree.set_effect(
-        masked,
-        UiLayerEffect::Mask {
-            source: crate::instance::UiImageSource::Asset("cutout".to_string()),
-            mode: UiMaskMode::Alpha,
-        },
-    );
+    tree.set_chain(masked, vec![cutout(UiMaskMode::Alpha)]);
 
-    let listed: Vec<UiLayerId> = tree.effects().map(|(layer, _)| layer).collect();
+    let listed: Vec<UiLayerId> = tree.chains().map(|(layer, _)| layer).collect();
     assert_eq!(listed, vec![masked]);
-    assert_eq!(tree.effect(plain), &UiLayerEffect::None);
+    assert_eq!(tree.chain(plain), []);
 }
 
 /// A mask names its image the way every other image is named, so whatever
@@ -211,31 +209,38 @@ fn only_the_layers_something_composites_are_listed() {
 /// resolve one.
 #[test]
 fn a_masks_image_is_named_the_way_every_image_is() {
-    let effect = UiLayerEffect::Mask {
-        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
-        mode: UiMaskMode::Alpha,
-    };
     assert_eq!(
-        effect.image_source().and_then(|s| s.asset_key()),
+        cutout(UiMaskMode::Alpha)
+            .image_source()
+            .and_then(|s| s.asset_key()),
         Some("cutout")
     );
-    assert_eq!(UiLayerEffect::None.image_source(), None);
+    assert_eq!(UiEffect::Backdrop.image_source(), None);
 }
 
-/// A filter carries the operations, in order, and samples no image: what it
-/// reads is the layer's own surface, which the tree already names.
+/// A chain carries its steps in order, and a filter step samples no image:
+/// what it reads is the layer's own surface, which the tree already names.
 #[test]
-fn a_filter_carries_its_operations_and_asks_for_no_image() {
+fn a_chain_carries_its_steps_in_order_and_filters_ask_for_no_image() {
     let mut tree = UiLayerTree::new();
     let filtered = tree.open(UiLayerId::ROOT, 0, 12.0);
-    let ops = vec![UiFilterOp::Blur(4.0), UiFilterOp::Saturate(1.5)];
-    tree.set_effect(filtered, UiLayerEffect::Filter(ops.clone()));
+    let chain = vec![
+        UiEffect::Blur(4.0),
+        UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5)),
+        cutout(UiMaskMode::Alpha),
+    ];
+    tree.set_chain(filtered, chain.clone());
 
-    assert_eq!(tree.effect(filtered).filter_ops(), ops);
+    assert_eq!(tree.chain(filtered), chain);
+    let sources: Vec<_> = tree
+        .chain(filtered)
+        .iter()
+        .filter_map(UiEffect::image_source)
+        .collect();
     assert_eq!(
-        tree.effect(filtered).image_source(),
-        None,
-        "nothing has to be resolved for a frame on a filter's behalf"
+        sources.len(),
+        1,
+        "only the mask has to be resolved for a frame on the chain's behalf"
     );
     assert_eq!(
         tree.reach(filtered),
@@ -264,20 +269,23 @@ fn a_closed_layer_hands_its_parent_what_it_spread() {
     );
 }
 
-/// A mask is not a filter and a filter is not a mask, so each reads only what
-/// it carries and the pass that runs one never has to guess at the other.
+/// Ids are permanent: a step keeps its number, and the one a shader effect
+/// will take is held for it before anything carries it.
 #[test]
-fn an_effect_answers_only_for_what_it_is() {
-    let mask = UiLayerEffect::Mask {
-        source: crate::instance::UiImageSource::Asset("cutout".to_string()),
-        mode: UiMaskMode::Alpha,
-    };
-    assert_eq!(mask.filter_ops(), []);
-    assert_eq!(UiLayerEffect::None.filter_ops(), []);
+fn effect_ids_are_fixed() {
+    assert_eq!(UiEffectId::BLUR.get(), 0);
+    assert_eq!(UiEffectId::COLOR_MATRIX.get(), 1);
+    assert_eq!(UiEffectId::MASK.get(), 2);
+    assert_eq!(UiEffectId::BACKDROP.get(), 3);
+    assert_eq!(UiEffectId::SHADER.get(), 4);
 
-    let filter = UiLayerEffect::Filter(vec![UiFilterOp::Grayscale(1.0)]);
-    assert_eq!(filter.image_source(), None);
-    assert_ne!(filter, mask);
+    assert_eq!(UiEffect::Blur(1.0).id(), UiEffectId::BLUR);
+    assert_eq!(
+        UiEffect::ColorMatrix(UiColorMatrix::IDENTITY).id(),
+        UiEffectId::COLOR_MATRIX
+    );
+    assert_eq!(cutout(UiMaskMode::Alpha).id(), UiEffectId::MASK);
+    assert_eq!(UiEffect::Backdrop.id(), UiEffectId::BACKDROP);
 }
 
 #[test]

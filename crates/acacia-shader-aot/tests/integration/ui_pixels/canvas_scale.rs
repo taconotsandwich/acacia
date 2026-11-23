@@ -8,7 +8,7 @@ use acacia_ui_paint::batch::{
     BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
 };
 use acacia_ui_paint::clip::{ClipId, ClipShape};
-use acacia_ui_paint::{UiDrawList, UiFilterOp, UiLayerEffect, UiLayerId, UiRectInstance};
+use acacia_ui_paint::{UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use super::{CanvasMode, SIZE, assert_pixel, render_configured, scene};
@@ -29,10 +29,10 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
                 let mut effects = Vec::new();
                 // Camera canvases own a surface in the production paint path.
                 if matches!(mode, CanvasMode::Camera { .. }) {
-                    effects.push(UiLayerEffect::None);
+                    effects.push(Vec::new());
                 }
                 if isolated {
-                    effects.push(UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]));
+                    effects.push(vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
                 }
                 let mut list = scene(&effects);
                 let viewport = list.clips.push_shape(
@@ -89,7 +89,7 @@ fn production_canvas_scaling_keeps_clips_aligned_with_direct_and_isolated_geomet
 /// A red square with its edges between two layout pixels, in as many
 /// layers as `effects` names, each one bounded a little wider than the
 /// square so the square's edges fall inside the surface rather than on it.
-fn half_pixel_square(effects: &[UiLayerEffect]) -> UiDrawList {
+fn half_pixel_square(effects: &[Vec<UiEffect>]) -> UiDrawList {
     let mut list = UiDrawList::new();
     list.rect_instances.push(UiRectInstance::solid(
         [8.5, 8.5],
@@ -110,7 +110,7 @@ fn half_pixel_square(effects: &[UiLayerEffect]) -> UiDrawList {
     let mut layers = Vec::new();
     for effect in effects {
         let layer = list.layers.open(parent, 0, 0.0);
-        list.layers.set_effect(layer, effect.clone());
+        list.layers.set_chain(layer, effect.clone());
         layers.push(layer);
         parent = layer;
     }
@@ -156,16 +156,10 @@ fn production_isolated_layers_match_direct_drawing_at_twice_the_scale() {
     assert_pixel(&direct, [28, 28], [255, 0, 0, 255], 1);
     assert_pixel(&direct, [4, 4], [0, 0, 0, 255], 1);
     for (mode, effects) in [
-        (CanvasMode::Overlay, vec![UiLayerEffect::None]),
-        (
-            CanvasMode::Overlay,
-            vec![UiLayerEffect::None, UiLayerEffect::None],
-        ),
+        (CanvasMode::Overlay, vec![Vec::new()]),
+        (CanvasMode::Overlay, vec![Vec::new(), Vec::new()]),
         // Camera canvases own a surface in the production paint path.
-        (
-            CanvasMode::Camera { screen_rect: None },
-            vec![UiLayerEffect::None],
-        ),
+        (CanvasMode::Camera { screen_rect: None }, vec![Vec::new()]),
     ] {
         let isolated = render_at_twice_the_scale(&gpu, half_pixel_square(&effects), mode);
         for (index, (expected, actual)) in direct

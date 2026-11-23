@@ -17,19 +17,19 @@ fn close(left: [f32; 3], right: [f32; 3]) -> bool {
         .all(|(l, r)| (l - r).abs() < 1e-4)
 }
 
-fn filtered(ops: Vec<UiFilterOp>) -> UiLayerComposite {
-    let passes = UiFilterPass::ordered(&ops);
-    let UiFilterPass::Color(color) = &passes[0] else {
-        panic!("expected color pass")
-    };
-    color.clone()
+fn mask(mode: UiMaskMode) -> UiEffect {
+    UiEffect::Mask {
+        source: UiImageSource::Asset("mask.png".to_string()),
+        mode,
+    }
 }
 
 const COLOR: [f32; 3] = [0.25, 0.5, 0.75];
 
 #[test]
 fn an_unfiltered_layer_is_composited_exactly_as_it_was_drawn() {
-    let folded = UiLayerComposite::of(&UiLayerEffect::None);
+    let (passes, folded) = UiEffectPass::ordered(&[]);
+    assert!(passes.is_empty());
     assert!(close(apply(&folded.color, COLOR), COLOR));
     assert_eq!(folded.alpha, 1.0);
     assert_eq!(folded.mask_mode(), 0.0);
@@ -38,14 +38,8 @@ fn an_unfiltered_layer_is_composited_exactly_as_it_was_drawn() {
 #[test]
 fn a_mask_reaches_the_composite_with_the_mode_it_is_read_by() {
     let source = UiImageSource::Asset("mask.png".to_string());
-    let alpha = UiLayerComposite::of(&UiLayerEffect::Mask {
-        source: source.clone(),
-        mode: UiMaskMode::Alpha,
-    });
-    let luminance = UiLayerComposite::of(&UiLayerEffect::Mask {
-        source: source.clone(),
-        mode: UiMaskMode::Luminance,
-    });
+    let (_, alpha) = UiEffectPass::ordered(&[mask(UiMaskMode::Alpha)]);
+    let (_, luminance) = UiEffectPass::ordered(&[mask(UiMaskMode::Luminance)]);
     assert_eq!(alpha.mask, Some((source.clone(), UiMaskMode::Alpha)));
     assert_eq!(alpha.mask_mode(), 1.0);
     assert_eq!(luminance.mask_mode(), 2.0);
@@ -55,13 +49,13 @@ fn a_mask_reaches_the_composite_with_the_mode_it_is_read_by() {
 
 #[test]
 fn brightness_scales_every_channel_by_the_amount() {
-    let folded = filtered(vec![UiFilterOp::Brightness(2.0)]);
+    let folded = UiColorMatrix::brightness(2.0);
     assert!(close(apply(&folded.color, COLOR), [0.5, 1.0, 1.5]));
 }
 
 #[test]
 fn contrast_leaves_mid_grey_where_it_is() {
-    let folded = filtered(vec![UiFilterOp::Contrast(3.0)]);
+    let folded = UiColorMatrix::contrast(3.0);
     assert!(close(
         apply(&folded.color, [0.5, 0.5, 0.5]),
         [0.5, 0.5, 0.5]
@@ -75,15 +69,15 @@ fn contrast_leaves_mid_grey_where_it_is() {
 
 #[test]
 fn full_grayscale_leaves_the_colours_own_luminance_in_every_channel() {
-    let folded = filtered(vec![UiFilterOp::Grayscale(1.0)]);
+    let folded = UiColorMatrix::grayscale(1.0);
     let luma = 0.2126 * COLOR[0] + 0.7152 * COLOR[1] + 0.0722 * COLOR[2];
     assert!(close(apply(&folded.color, COLOR), [luma, luma, luma]));
 }
 
 #[test]
 fn draining_the_colour_and_turning_saturation_down_are_the_same_map() {
-    let drained = filtered(vec![UiFilterOp::Grayscale(0.3)]);
-    let turned = filtered(vec![UiFilterOp::Saturate(0.7)]);
+    let drained = UiColorMatrix::grayscale(0.3);
+    let turned = UiColorMatrix::saturate(0.7);
     assert!(close(
         apply(&drained.color, COLOR),
         apply(&turned.color, COLOR)
@@ -92,7 +86,7 @@ fn draining_the_colour_and_turning_saturation_down_are_the_same_map() {
 
 #[test]
 fn opacity_is_kept_out_of_the_colour() {
-    let folded = filtered(vec![UiFilterOp::Opacity(0.25)]);
+    let folded = UiColorMatrix::opacity(0.25);
     assert_eq!(folded.alpha, 0.25);
     assert!(close(apply(&folded.color, COLOR), COLOR));
 }
@@ -100,51 +94,58 @@ fn opacity_is_kept_out_of_the_colour() {
 #[test]
 fn color_passes_clamp_before_the_next_operation() {
     let mut value = [1.0; 3];
-    let passes = UiFilterPass::ordered(&[UiFilterOp::Brightness(2.0), UiFilterOp::Brightness(0.5)]);
+    let chain = [
+        UiEffect::ColorMatrix(UiColorMatrix::brightness(2.0)),
+        UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+    ];
+    let (passes, composite) = UiEffectPass::ordered(&chain);
+    assert_eq!(passes.len(), 1, "the second step is the composite");
     for pass in passes {
-        let UiFilterPass::Color(color) = pass else {
+        let UiEffectPass::Color(color) = pass else {
             panic!("expected color")
         };
         value = apply(&color.color, value).map(|value| value.clamp(0.0, 1.0));
     }
+    value = apply(&composite.color, value).map(|value| value.clamp(0.0, 1.0));
     assert!(close(value, [0.5; 3]));
 }
 
 #[test]
 fn blurs_keep_their_place_between_color_operations() {
-    let passes = UiFilterPass::ordered(&[
-        UiFilterOp::Brightness(2.0),
-        UiFilterOp::Blur(3.0),
-        UiFilterOp::Contrast(0.5),
-        UiFilterOp::Blur(4.0),
+    let (passes, composite) = UiEffectPass::ordered(&[
+        UiEffect::ColorMatrix(UiColorMatrix::brightness(2.0)),
+        UiEffect::Blur(3.0),
+        UiEffect::ColorMatrix(UiColorMatrix::contrast(0.5)),
+        UiEffect::Blur(4.0),
     ]);
+    assert_eq!(composite, UiLayerComposite::default());
     assert_eq!(passes.len(), 6);
-    assert!(matches!(passes[0], UiFilterPass::Color(_)));
+    assert!(matches!(passes[0], UiEffectPass::Color(_)));
     assert_eq!(
         passes[1],
-        UiFilterPass::Blur {
+        UiEffectPass::Blur {
             axis: UiBlurAxis::Across,
             sigma: 3.0
         }
     );
     assert_eq!(
         passes[2],
-        UiFilterPass::Blur {
+        UiEffectPass::Blur {
             axis: UiBlurAxis::Down,
             sigma: 3.0
         }
     );
-    assert!(matches!(passes[3], UiFilterPass::Color(_)));
+    assert!(matches!(passes[3], UiEffectPass::Color(_)));
     assert_eq!(
         passes[4],
-        UiFilterPass::Blur {
+        UiEffectPass::Blur {
             axis: UiBlurAxis::Across,
             sigma: 4.0
         }
     );
     assert_eq!(
         passes[5],
-        UiFilterPass::Blur {
+        UiEffectPass::Blur {
             axis: UiBlurAxis::Down,
             sigma: 4.0
         }
@@ -153,5 +154,28 @@ fn blurs_keep_their_place_between_color_operations() {
 
 #[test]
 fn a_nonpositive_blur_needs_no_pass() {
-    assert!(UiFilterPass::ordered(&[UiFilterOp::Blur(-2.0), UiFilterOp::Blur(0.0)]).is_empty());
+    let (passes, _) = UiEffectPass::ordered(&[UiEffect::Blur(-2.0), UiEffect::Blur(0.0)]);
+    assert!(passes.is_empty());
+}
+
+/// A mask that something later in the chain reads runs as a pass of its own,
+/// in its place, and the composite is left with nothing to do.
+#[test]
+fn a_mask_keeps_its_place_in_the_chain() {
+    let (passes, composite) =
+        UiEffectPass::ordered(&[mask(UiMaskMode::Luminance), UiEffect::Blur(2.0)]);
+    assert_eq!(passes.len(), 3);
+    assert!(matches!(&passes[0], UiEffectPass::Color(color) if color.mask_mode() == 2.0));
+    assert_eq!(composite, UiLayerComposite::default());
+}
+
+/// A backdrop says where the chain starts, so it runs no pass of its own.
+#[test]
+fn a_backdrop_runs_no_pass() {
+    let (passes, composite) = UiEffectPass::ordered(&[
+        UiEffect::Backdrop,
+        UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+    ]);
+    assert!(passes.is_empty());
+    assert_eq!(composite.alpha, 0.5);
 }

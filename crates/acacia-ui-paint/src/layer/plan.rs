@@ -15,7 +15,7 @@ use std::ops::Range;
 
 use crate::UiPixelGrid;
 use crate::batch::{UiCanvasDrawEntry, UiDrawEntryId, UiDrawList};
-use crate::layer::{UiFilterPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
+use crate::layer::{UiEffect, UiEffectPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
 
 /// The granularity a surface is allocated at.
 ///
@@ -63,15 +63,18 @@ pub struct UiLayerPlan {
     pub view_count: usize,
     /// The first uniform slot; ordered passes occupy the following slots.
     pub uniform_base: usize,
-    pub filters: Vec<UiFilterPass>,
+    /// The passes the layer's effect chain runs over its surface, in order.
+    pub passes: Vec<UiEffectPass>,
+    /// Whether the surface starts from the parent's paint preceding the layer
+    /// rather than from the layer's own batches.
     pub backdrop: bool,
-    /// The final composite, after the ordered filter passes.
-    pub effect: UiLayerComposite,
+    /// The final composite, after the ordered passes.
+    pub composite: UiLayerComposite,
 }
 
 impl UiLayerPlan {
     pub fn uniform_count(&self) -> usize {
-        self.filters.len() + 1 + usize::from(self.backdrop)
+        self.passes.len() + 1 + usize::from(self.backdrop)
     }
 
     /// The projection the layer's batches are drawn through.
@@ -151,7 +154,8 @@ pub fn ui_layer_plans(
             continue;
         };
         let batches = layers.batches(layer);
-        let backdrop = matches!(layers.effect(layer), crate::UiLayerEffect::Backdrop { .. });
+        let chain = layers.chain(layer);
+        let backdrop = matches!(chain.first(), Some(UiEffect::Backdrop));
         let Some((canvas, canvas_grid)) = canvases.iter().find(|(entry, _)| {
             layers
                 .canvas(layer)
@@ -187,8 +191,8 @@ pub fn ui_layer_plans(
             .map(|batch| batch.view_slot as usize)
             .max()
             .unwrap_or(0);
-        let filters = UiFilterPass::ordered(layers.effect(layer).filter_ops());
-        let uniform_count = filters.len() + 1 + usize::from(backdrop);
+        let (passes, composite) = UiEffectPass::ordered(chain);
+        let uniform_count = passes.len() + 1 + usize::from(backdrop);
         plans.push(UiLayerPlan {
             layer,
             canvas: canvas.id(),
@@ -202,9 +206,9 @@ pub fn ui_layer_plans(
             view_base: view_slot,
             view_count,
             uniform_base: uniform_slot,
-            filters,
+            passes,
             backdrop,
-            effect: UiLayerComposite::of(layers.effect(layer)),
+            composite,
         });
         view_slot += view_count;
         uniform_slot += uniform_count;

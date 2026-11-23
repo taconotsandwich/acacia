@@ -176,12 +176,12 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
 fn a_mask_names_an_image_the_frame_still_has_to_resolve() {
     let mut draw_list = UiDrawList::new();
     let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 0, 0.0);
-    draw_list.layers.set_effect(
+    draw_list.layers.set_chain(
         layer,
-        crate::UiLayerEffect::Mask {
+        vec![crate::UiEffect::Mask {
             source: UiImageSource::Asset("cutout".to_string()),
             mode: crate::UiMaskMode::Alpha,
-        },
+        }],
     );
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
@@ -197,12 +197,12 @@ fn an_image_used_as_both_a_mask_and_a_picture_is_collected_once() {
     let mut draw_list = UiDrawList::new();
     draw_list.batches = vec![image_batch("hero", 0, 1)];
     let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 1, 0.0);
-    draw_list.layers.set_effect(
+    draw_list.layers.set_chain(
         layer,
-        crate::UiLayerEffect::Mask {
+        vec![crate::UiEffect::Mask {
             source: UiImageSource::Asset("hero".to_string()),
             mode: crate::UiMaskMode::Luminance,
-        },
+        }],
     );
     let mut sources = Vec::new();
     let mut seen = HashSet::new();

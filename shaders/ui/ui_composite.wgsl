@@ -78,13 +78,16 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     return out;
 }
 
+// One pass of a layer's effect chain: the whole surface in, the whole surface
+// out. `mask_uv` says where the surface lies over the mask, for a mask step
+// that runs before something else in the chain reads its result.
 @vertex
 fn vs_filter(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let corner = quad_corner(vertex_index);
     var out: VertexOutput;
     out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
     out.uv = corner;
-    out.mask_uv = corner;
+    out.mask_uv = composite.mask_uv.xy + corner * (composite.mask_uv.zw - composite.mask_uv.xy);
     return out;
 }
 

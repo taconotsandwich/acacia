@@ -7,7 +7,7 @@ pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {
 }
 
 pub(super) fn ui_layer_result_name(target: &str, plan: &UiLayerPlan) -> String {
-    ui_layer_filter_name(target, plan, plan.filters.len())
+    ui_layer_filter_name(target, plan, plan.passes.len())
 }
 
 fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> String {
@@ -118,7 +118,7 @@ fn add_ui_filter_passes(
     index: usize,
 ) {
     let plan = &plans[index];
-    for stage in 0..plan.filters.len() {
+    for stage in 0..plan.passes.len() {
         let from = ui_layer_filter_name(targets.prefix, plan, stage);
         let to = ui_layer_filter_name(targets.prefix, plan, stage + 1);
         let (width, height) = plan.surface;
@@ -256,7 +256,7 @@ fn draw_ui_layer(
     }
 }
 
-/// Apply one authored filter stage to the previous stage's surface.
+/// Run one pass of a layer's effect chain over the previous stage's surface.
 fn draw_ui_layer_filter(
     ctx: &mut acacia_render::context::RenderPassContext<'_>,
     world: &World,
@@ -283,8 +283,8 @@ fn draw_ui_layer_filter(
         return;
     };
     let slot = plan.uniform_base + stage + 1;
-    let (uniform, pipeline) = match &plan.filters[stage] {
-        UiFilterPass::Blur { axis, sigma } => (
+    let (uniform, pipeline, mask) = match &plan.passes[stage] {
+        UiEffectPass::Blur { axis, sigma } => (
             UiCompositeUniform::blur(
                 plan.content,
                 plan.surface,
@@ -296,16 +296,24 @@ fn draw_ui_layer_filter(
                     }],
             ),
             &pipeline_res.layer.blur,
+            None,
         ),
-        UiFilterPass::Color(effect) => (
-            UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect),
-            &pipeline_res.layer.filter,
-        ),
+        UiEffectPass::Color(effect) => {
+            let mut uniform =
+                UiCompositeUniform::new([0.0; 16], [0.0; 4], plan.content, plan.surface, effect);
+            // The pass covers the whole surface, not only the layer's corner.
+            let surface = [
+                plan.surface.0 as f32 / plan.raster_scale[0],
+                plan.surface.1 as f32 / plan.raster_scale[1],
+            ];
+            let mask = mask_view(&gpu_buffers, effect, &mut uniform, plan, surface);
+            (uniform, &pipeline_res.layer.filter, mask)
+        }
     };
     let pass = ctx.pass();
     gpu_buffers.record_composite_at(pass, slot, &uniform);
     let Some(bind_group) =
-        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, None)
+        gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, mask)
     else {
         return;
     };
@@ -392,24 +400,16 @@ pub(super) fn composite_ui_layer(
         }
         CompositeTarget::Depth { .. } => None,
     };
-    let mask = plan
-        .effect
-        .mask
-        .as_ref()
-        .and_then(|(source, _)| gpu_buffers.image_source_view(source));
     let slot = plan.uniform_base;
-    let mut uniform =
-        UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.effect);
-    for axis in 0..2 {
-        let extent = plan.mask_bounds[axis + 2].max(f32::MIN_POSITIVE);
-        uniform.mask_uv[axis] = (plan.bounds[axis] - plan.mask_bounds[axis]) / extent;
-        uniform.mask_uv[axis + 2] = uniform.mask_uv[axis] + plan.bounds[axis + 2] / extent;
-    }
-    // A mask whose pixels have not arrived leaves the layer as it is, rather
-    // than hiding what it covers until they do.
-    if mask.is_none() {
-        uniform.params[1] = 0.0;
-    }
+    let mut uniform = UiCompositeUniform::new(
+        *base,
+        plan.bounds,
+        plan.content,
+        plan.surface,
+        &plan.composite,
+    );
+    let extent = [plan.bounds[2], plan.bounds[3]];
+    let mask = mask_view(gpu_buffers, &plan.composite, &mut uniform, plan, extent);
     gpu_buffers.record_composite_at(pass, slot, &uniform);
     let Some(bind_group) =
         gpu_buffers.composite_bind_group(res.gpu, pipeline_res, slot, view, mask)
@@ -435,6 +435,34 @@ pub(super) fn composite_ui_layer(
     if let Some(cut) = &mut cut {
         cut.leave(pass, pipeline_res, gpu_buffers);
     }
+}
+
+/// The mask `effect` reads, with `uniform` told where it lies.
+///
+/// The pass being recorded covers `extent` canvas units from the corner of
+/// the layer's bounds, and the mask is read over the layer's mask bounds.
+/// A mask whose pixels have not arrived leaves the layer as it is, rather than
+/// hiding what it covers until they do.
+fn mask_view<'a>(
+    gpu_buffers: &'a UiGpuBuffers,
+    effect: &UiLayerComposite,
+    uniform: &mut UiCompositeUniform,
+    plan: &UiLayerPlan,
+    extent: [f32; 2],
+) -> Option<&'a acacia_gpu::api::TextureView> {
+    for (axis, extent) in extent.into_iter().enumerate() {
+        let mask_extent = plan.mask_bounds[axis + 2].max(f32::MIN_POSITIVE);
+        uniform.mask_uv[axis] = (plan.bounds[axis] - plan.mask_bounds[axis]) / mask_extent;
+        uniform.mask_uv[axis + 2] = uniform.mask_uv[axis] + extent / mask_extent;
+    }
+    let mask = effect
+        .mask
+        .as_ref()
+        .and_then(|(source, _)| gpu_buffers.image_source_view(source));
+    if mask.is_none() {
+        uniform.params[1] = 0.0;
+    }
+    mask
 }
 
 fn projected_clip_scissor(

@@ -17,7 +17,7 @@ use acacia_ui_paint::batch::{
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::UiOverlayFeature;
 use acacia_ui_paint::instance::UiImageSampler;
-use acacia_ui_paint::{UiFilterOp, UiLayerEffect, UiLayerId};
+use acacia_ui_paint::{UiColorMatrix, UiEffect, UiLayerId};
 
 const TARGET: u32 = 128;
 
@@ -55,18 +55,20 @@ fn canvas(batch_count: usize) -> UiCanvasDrawEntry {
 }
 
 /// A frame of six batches whose middle holds an isolated layer with a
-/// desaturated layer nested inside it.
+/// desaturated, faded layer nested inside it.
 fn nested_layer_world() -> World {
     let mut world = World::new();
     let mut list = UiDrawList::new();
     list.batches = (0..6).map(|_| batch()).collect();
 
     let outer = list.layers.open(UiLayerId::ROOT, 1, 0.0);
-    list.layers.set_effect(outer, UiLayerEffect::None);
     let inner = list.layers.open(outer, 2, 4.0);
-    list.layers.set_effect(
+    list.layers.set_chain(
         inner,
-        UiLayerEffect::Filter(vec![UiFilterOp::Saturate(0.0)]),
+        vec![
+            UiEffect::ColorMatrix(UiColorMatrix::saturate(0.0)),
+            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+        ],
     );
     list.layers.grow(inner, [20.0, 30.0, 40.0, 50.0]);
     list.layers.close(inner, 4);
@@ -104,7 +106,7 @@ fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     assert!(graph.has_resource("ui_layer_ldr_2"), "the inner layer");
     assert!(
         graph.has_resource("ui_layer_ldr_2_filter_1"),
-        "the desaturated result the outer layer composites"
+        "the desaturated result the fade reads"
     );
     assert_eq!(
         graph.pass_count(),
@@ -120,8 +122,7 @@ fn blurred_layer_world() -> World {
     list.batches = (0..4).map(|_| batch()).collect();
 
     let blurred = list.layers.open(UiLayerId::ROOT, 1, 9.0);
-    list.layers
-        .set_effect(blurred, UiLayerEffect::Filter(vec![UiFilterOp::Blur(3.0)]));
+    list.layers.set_chain(blurred, vec![UiEffect::Blur(3.0)]);
     list.layers.grow(blurred, [10.0, 10.0, 60.0, 40.0]);
     list.layers.close(blurred, 3);
 
@@ -159,6 +160,8 @@ fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
     );
 }
 
+/// A colour step that another step reads runs as a pass; the last colour step
+/// is applied by the composite and needs none.
 #[test]
 fn an_unfiltered_layer_has_no_filter_pass_and_a_color_filter_has_one() {
     let world = nested_layer_world();

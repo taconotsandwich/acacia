@@ -34,7 +34,7 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     super::super::an_authored_transform_decides_the_text_that_is_shaped();
     super::super::a_transformed_box_is_pointed_at_where_it_is_drawn();
     super::super::the_pointer_stops_at_the_shapes_edge();
-    super::super::a_box_that_is_both_filtered_and_masked_nests_the_filter_inside_the_mask();
+    super::super::a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask();
 }
 
 fn declaration(name: &str, value: &str) {

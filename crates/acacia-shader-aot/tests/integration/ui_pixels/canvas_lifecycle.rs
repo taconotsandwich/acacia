@@ -1,5 +1,5 @@
 use acacia_gpu::TextureFormat;
-use acacia_ui_paint::{UiFilterOp, UiLayerEffect, UiOverlayDrawList};
+use acacia_ui_paint::{UiColorMatrix, UiEffect, UiOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};
 
@@ -9,9 +9,9 @@ fn remounted_canvas_restores_a_view_slot_used_by_an_effect_layer() {
         return;
     };
     for effect in [
-        UiLayerEffect::None,
-        UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]),
-        UiLayerEffect::Filter(vec![UiFilterOp::Blur(2.0)]),
+        Vec::new(),
+        vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
+        vec![UiEffect::Blur(2.0)],
     ] {
         let format = TextureFormat::Rgba8Unorm;
         let (mut world, feature) =

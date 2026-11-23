@@ -2,10 +2,10 @@ use acacia_gpu::TextureFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderPipeline};
+use acacia_ui_paint::UiRectInstance;
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::{UiOverlayTargetFeature, UiWorldSpaceFeature};
-use acacia_ui_paint::{UiLayerEffect, UiRectInstance};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};
 
@@ -41,7 +41,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
 
     // The world canvas draws the red rect at batch 0; the overlay canvas draws
     // a green one at batch 1.
-    let mut list = scene(&[UiLayerEffect::None]);
+    let mut list = scene(&[Vec::new()]);
     list.rect_instances.push(UiRectInstance::solid(
         [8.0, 8.0],
         [8.0, 8.0],

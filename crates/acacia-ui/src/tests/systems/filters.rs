@@ -4,11 +4,11 @@
 // what the frame records about that: that a filtered box asks for a layer,
 // that the layer carries the operations in the order they were written, that
 // the surface grows by what the blur reads, and how a filter and a mask on one
-// box nest.
+// box are ordered.
 
-// `UiLayerEffect` is already in scope: every systems test is included into one
+// `UiEffect` is already in scope: every systems test is included into one
 // module, so what one of them imports the rest of them read.
-use acacia_ui_paint::UiFilterOp;
+use acacia_ui_paint::UiColorMatrix;
 
 /// A filtered box with a child hanging below it, so the subtree the filter
 /// reads is not the box that carries the filter.
@@ -22,15 +22,12 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 <div id="outer"><div id="child"></div></div>
 </body></html>"#;
 
-/// The operations of the one layer the frame isolated.
-fn only_filter(draw_list: &UiDrawList) -> Vec<UiFilterOp> {
-    let mut effects = draw_list.layers.effects();
-    let (_, effect) = effects.next().expect("one layer carries an effect");
-    assert!(effects.next().is_none(), "and only one does");
-    match effect {
-        UiLayerEffect::Filter(ops) => ops.clone(),
-        other => panic!("the layer was isolated for a filter, not for {other:?}"),
-    }
+/// The effect chain of the one layer the frame isolated.
+fn only_chain(draw_list: &UiDrawList) -> Vec<UiEffect> {
+    let mut chains = draw_list.layers.chains();
+    let (_, chain) = chains.next().expect("one layer carries an effect");
+    assert!(chains.next().is_none(), "and only one does");
+    chain.to_vec()
 }
 
 #[test]
@@ -69,8 +66,11 @@ fn a_filtered_subtree_becomes_a_layer_that_names_its_operations() {
     // Order is what makes this a list: saturating a blur is not blurring a
     // saturation, and the frame records the order the author wrote.
     assert_eq!(
-        only_filter(&draw_list),
-        vec![UiFilterOp::Blur(4.0), UiFilterOp::Saturate(1.5)]
+        only_chain(&draw_list),
+        vec![
+            UiEffect::Blur(4.0),
+            UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5))
+        ]
     );
 }
 
@@ -117,16 +117,19 @@ fn a_subtree_that_is_only_recoloured_asks_for_no_more_room() {
     assert_eq!(draw_list.layers.reach(layer), 0.0);
     assert_layer_rect(draw_list.layers.bounds(layer), [40.0, 20.0, 100.0, 130.0]);
     assert_eq!(
-        only_filter(&draw_list),
-        vec![UiFilterOp::Grayscale(1.0), UiFilterOp::Brightness(1.2)]
+        only_chain(&draw_list),
+        vec![
+            UiEffect::ColorMatrix(UiColorMatrix::grayscale(1.0)),
+            UiEffect::ColorMatrix(UiColorMatrix::brightness(1.2))
+        ]
     );
 }
 
-/// A filter and a mask on one box are two passes, not one, and CSS says which
-/// order: the filter reads what the box drew, and the mask reads what the
-/// filter produced. The filter is therefore the inner layer, resolved first.
+/// A filter and a mask on one box are two steps of one chain, and CSS says
+/// which order: the filter reads what the box drew, and the mask reads what
+/// the filter produced.
 #[test]
-fn a_box_that_is_both_filtered_and_masked_nests_the_filter_inside_the_mask() {
+fn a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask() {
     let doc = FILTERED_DOC.replace(
         "filter: blur(4px) saturate(150%);",
         "filter: blur(4px); mask-image: url(\"cutout.png\");",
@@ -136,20 +139,16 @@ fn a_box_that_is_both_filtered_and_masked_nests_the_filter_inside_the_mask() {
 
     assert_eq!(
         draw_list.layers.len(),
-        3,
-        "the root, the masked layer and the filtered layer inside it"
+        2,
+        "the root and the one layer both steps run on"
     );
-    let resolved: Vec<&UiLayerEffect> = draw_list
-        .layers
-        .resolve_order()
-        .map(|layer| draw_list.layers.effect(layer))
-        .collect();
+    let chain = only_chain(&draw_list);
     assert!(
         matches!(
-            resolved.as_slice(),
-            [UiLayerEffect::Filter(_), UiLayerEffect::Mask { .. }]
+            chain.as_slice(),
+            [UiEffect::Blur(_), UiEffect::Mask { .. }]
         ),
-        "the filter resolves before the mask that reads it: {resolved:?}"
+        "the filter runs before the mask that reads it: {chain:?}"
     );
 }
 
@@ -162,8 +161,11 @@ fn a_filtered_box_the_compositor_is_also_carrying_is_isolated_once() {
 
     assert_eq!(draw_list.layers.len(), 2, "the root and the filtered box");
     assert_eq!(
-        only_filter(&draw_list),
-        vec![UiFilterOp::Blur(4.0), UiFilterOp::Saturate(1.5)]
+        only_chain(&draw_list),
+        vec![
+            UiEffect::Blur(4.0),
+            UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5))
+        ]
     );
 }
 
@@ -175,13 +177,15 @@ fn an_authored_backdrop_is_a_clipped_empty_step_before_its_own_content() {
     );
     let (world, entity) = layered_canvas(&doc, &[]);
     let list = world.resource::<UiDrawList>();
-    let (layer, effect) = list.layers.effects().next().expect("backdrop layer");
+    let (layer, chain) = list.layers.chains().next().expect("backdrop layer");
     assert_eq!(
-        effect,
-        &UiLayerEffect::Backdrop {
-            filters: vec![UiFilterOp::Blur(4.0), UiFilterOp::Brightness(0.5)],
-            opacity: 1.0
-        }
+        chain,
+        [
+            UiEffect::Backdrop,
+            UiEffect::Blur(4.0),
+            UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+        ],
+        "an opaque box adds no fade after its filters"
     );
     assert!(list.layers.batches(layer).is_empty());
     assert_eq!(
@@ -207,7 +211,7 @@ fn a_backdrop_does_not_require_its_box_to_emit_geometry() {
     let (world, _) = layered_canvas(doc, &[]);
     let list = world.resource::<UiDrawList>();
     assert!(list.batches.is_empty());
-    let (layer, _) = list.layers.effects().next().unwrap();
+    let (layer, _) = list.layers.chains().next().unwrap();
     assert_layer_rect(list.layers.content(layer), [0.0, 0.0, 80.0, 60.0]);
 }
 
@@ -221,7 +225,28 @@ fn a_fully_transparent_box_does_not_paint_a_backdrop() {
     assert!(world
         .resource::<UiDrawList>()
         .layers
-        .effects()
+        .chains()
         .next()
         .is_none());
+}
+
+/// A translucent box shows its backdrop as faded as the rest of it: the box's
+/// opacity is the last step of the backdrop's chain.
+#[test]
+fn a_translucent_box_fades_its_backdrop_last() {
+    let doc = FILTERED_DOC.replace(
+        "filter: blur(4px) saturate(150%);",
+        "backdrop-filter: blur(4px); opacity: 0.5;",
+    );
+    let (world, _) = layered_canvas(&doc, &[]);
+    let list = world.resource::<UiDrawList>();
+    let (_, chain) = list.layers.chains().next().expect("backdrop layer");
+    assert_eq!(
+        chain,
+        [
+            UiEffect::Backdrop,
+            UiEffect::Blur(4.0),
+            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+        ]
+    );
 }

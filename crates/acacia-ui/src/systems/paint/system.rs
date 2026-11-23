@@ -66,7 +66,7 @@ pub fn ui_paint_system(world: &mut World) {
         let batch_start = overlay_builder.batch_len();
         let surface = state.render_mode != crate::canvas::RenderMode::ScreenSpaceOverlay;
         if surface {
-            overlay_builder.push_layer(0.0, acacia_ui_paint::UiLayerEffect::None);
+            overlay_builder.push_layer(0.0, Vec::new());
         }
 
         super::mount::paint_canvas(*entity, state, &mut mounts, &mut overlay_builder);

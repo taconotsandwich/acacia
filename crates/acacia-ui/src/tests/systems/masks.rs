@@ -4,7 +4,7 @@
 // to read, and that the mask covers what the subtree drew rather than the box
 // that asked for it.
 
-use acacia_ui_paint::{UiImageSource, UiLayerEffect, UiMaskMode};
+use acacia_ui_paint::{UiEffect, UiImageSource, UiMaskMode};
 
 /// A masked box with a child hanging below it, so the subtree the mask covers
 /// is not the box that carries the mask.
@@ -20,11 +20,11 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 
 /// The mask of the one layer the frame isolated.
 fn only_mask(draw_list: &UiDrawList) -> (UiImageSource, UiMaskMode) {
-    let mut effects = draw_list.layers.effects();
-    let (_, effect) = effects.next().expect("one layer carries an effect");
-    assert!(effects.next().is_none(), "and only one does");
-    match effect {
-        UiLayerEffect::Mask { source, mode } => (source.clone(), *mode),
+    let mut chains = draw_list.layers.chains();
+    let (_, chain) = chains.next().expect("one layer carries an effect");
+    assert!(chains.next().is_none(), "and only one does");
+    match chain {
+        [UiEffect::Mask { source, mode }] => (source.clone(), *mode),
         other => panic!("the layer was isolated for a mask, not for {other:?}"),
     }
 }

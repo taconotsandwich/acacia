@@ -198,7 +198,7 @@ impl DrawListBuilder {
     /// changes on the way in: it keeps the clip it was under, the transform it
     /// is drawn through and the image identity it samples, which is what
     /// carries all three across the boundary.
-    pub(super) fn push_layer(&mut self, reach: f32, effect: UiLayerEffect) -> UiLayerId {
+    pub(super) fn push_layer(&mut self, reach: f32, chain: Vec<UiEffect>) -> UiLayerId {
         // A batch is drawn wholly inside a layer or wholly outside it, so the
         // one being built ends where the boundary is.
         self.flush_active();
@@ -207,7 +207,7 @@ impl DrawListBuilder {
         if let Some(canvas) = self.current_canvas {
             self.draw_list.layers.set_canvas(layer, canvas);
         }
-        self.draw_list.layers.set_effect(layer, effect);
+        self.draw_list.layers.set_chain(layer, chain);
         self.draw_list
             .layers
             .set_boundary_clip(layer, self.current_clip);

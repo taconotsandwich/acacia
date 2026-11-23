@@ -28,7 +28,7 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
 /// this engine can name is a raster image, and CSS reads a raster image's
 /// alpha. The key names the image exactly as a background image's does, so one
 /// image used as both is resolved and uploaded once.
-fn mask_effect(style: &ComputedStyle) -> Option<UiLayerEffect> {
+fn mask_effect(style: &ComputedStyle) -> Option<UiEffect> {
     if style.mask_image.is_empty() {
         return None;
     }
@@ -36,36 +36,35 @@ fn mask_effect(style: &ComputedStyle) -> Option<UiLayerEffect> {
         MaskMode::Luminance => UiMaskMode::Luminance,
         MaskMode::Alpha | MaskMode::MatchSource => UiMaskMode::Alpha,
     };
-    Some(UiLayerEffect::Mask {
+    Some(UiEffect::Mask {
         source: UiImageSource::Asset(style.mask_image.clone()),
         mode,
     })
 }
 
-/// What filters the subtree of a box carrying `style`, and how far outside its
-/// own boxes the result reaches, when one was authored.
+/// What the subtree of a box carrying `style` is put through as a whole, and
+/// how far outside its own boxes the result reaches.
 ///
-/// The reach is asked of the style crate rather than worked out here, because
-/// how far a blur reads is a fact about the operation and not about the walk:
-/// paint is handed the distance already, and carries the radius only to blur
-/// by it.
-fn filter_effect(style: &ComputedStyle) -> Option<(f32, UiLayerEffect)> {
-    if style.filter.is_none() {
-        return None;
-    }
-    let ops = style.filter.ops().iter().copied().map(paint_filter_op);
-    Some((style.filter.reach(), UiLayerEffect::Filter(ops.collect())))
+/// CSS filters what the box drew and masks the filtered result, so the filter
+/// functions come first and the mask reads what they produced. The reach is
+/// asked of the style crate rather than worked out here, because how far a
+/// blur reads is a fact about the operation and not about the walk: paint is
+/// handed the distance already, and carries the radius only to blur by it.
+fn subtree_effects(style: &ComputedStyle) -> (f32, Vec<UiEffect>) {
+    let mut chain: Vec<UiEffect> = style.filter.ops().iter().map(paint_filter_op).collect();
+    chain.extend(mask_effect(style));
+    (style.filter.reach(), chain)
 }
 
 /// The same operation in paint's own vocabulary.
-fn paint_filter_op(op: FilterOp) -> UiFilterOp {
-    match op {
-        FilterOp::Blur(radius) => UiFilterOp::Blur(radius),
-        FilterOp::Brightness(amount) => UiFilterOp::Brightness(amount),
-        FilterOp::Contrast(amount) => UiFilterOp::Contrast(amount),
-        FilterOp::Grayscale(amount) => UiFilterOp::Grayscale(amount),
-        FilterOp::Opacity(amount) => UiFilterOp::Opacity(amount),
-        FilterOp::Saturate(amount) => UiFilterOp::Saturate(amount),
+fn paint_filter_op(op: &FilterOp) -> UiEffect {
+    match *op {
+        FilterOp::Blur(radius) => UiEffect::Blur(radius),
+        FilterOp::Brightness(amount) => UiEffect::ColorMatrix(UiColorMatrix::brightness(amount)),
+        FilterOp::Contrast(amount) => UiEffect::ColorMatrix(UiColorMatrix::contrast(amount)),
+        FilterOp::Grayscale(amount) => UiEffect::ColorMatrix(UiColorMatrix::grayscale(amount)),
+        FilterOp::Opacity(amount) => UiEffect::ColorMatrix(UiColorMatrix::opacity(amount)),
+        FilterOp::Saturate(amount) => UiEffect::ColorMatrix(UiColorMatrix::saturate(amount)),
     }
 }
 
@@ -91,19 +90,14 @@ fn paint_backdrop(
     if let Some(shape) = shape {
         builder.push_clip_shape(shape);
     }
-    builder.push_layer(
-        style.backdrop_filter.reach(),
-        UiLayerEffect::Backdrop {
-            filters: style
-                .backdrop_filter
-                .ops()
-                .iter()
-                .copied()
-                .map(paint_filter_op)
-                .collect(),
-            opacity,
-        },
-    );
+    // The backdrop is the chain's source, and the box's own opacity is the
+    // last thing done to what the filters made of it.
+    let mut chain = vec![UiEffect::Backdrop];
+    chain.extend(style.backdrop_filter.ops().iter().map(paint_filter_op));
+    if opacity < 1.0 {
+        chain.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity)));
+    }
+    builder.push_layer(style.backdrop_filter.reach(), chain);
     builder.grow_layers(coordinates.canvas_border_box());
     builder.pop_layer();
     if shape_pushed {
@@ -404,24 +398,13 @@ pub(super) fn paint_node_cached(
     // value once, instead of once per instance as the replay below still does,
     // has to be handed.
     //
-    // A box asking for both gets one layer each, nested. CSS filters what the
-    // box drew and masks the filtered result, so the filter is the inner layer
-    // and resolves first, and the mask reads what it produced. Promotion adds
-    // nothing beyond them: an effect layer is already the isolation a carried
-    // opacity needs.
-    let mut effects: Vec<(f32, UiLayerEffect)> = Vec::new();
-    if let Some(mask) = mask_effect(style) {
-        effects.push((0.0, mask));
-    }
-    if let Some(filter) = filter_effect(style) {
-        effects.push(filter);
-    }
-    if effects.is_empty() && promoted.is_some() {
-        effects.push((0.0, UiLayerEffect::None));
-    }
-    let opened = effects.len();
-    for (reach, effect) in effects {
-        builder.push_layer(reach, effect);
+    // A box asking for several gets one layer whose chain runs them in order.
+    // Promotion adds nothing beyond them: an effect layer is already the
+    // isolation a carried opacity needs.
+    let (reach, chain) = subtree_effects(style);
+    let isolated = !chain.is_empty() || promoted.is_some();
+    if isolated {
+        builder.push_layer(reach, chain);
     }
 
     // Everything this node draws -- its outline, its own geometry and both
@@ -560,7 +543,7 @@ pub(super) fn paint_node_cached(
     if shape_pushed {
         builder.pop_clip();
     }
-    for _ in 0..opened {
+    if isolated {
         builder.pop_layer();
     }
 }

@@ -1,7 +1,12 @@
-//! Ordered filter passes. Each operation reads the clamped result of its predecessor.
+//! A layer's effect chain, and the passes that run it.
+//!
+//! An isolated subtree is put through an ordered list of effects, each reading
+//! what the one before it wrote. A filter, a mask and a backdrop are all steps
+//! of that one list rather than layers of their own, so a box that asks for
+//! several of them is isolated once and its steps run in the order CSS states.
 
 use crate::instance::{UiBlurAxis, UiImageSource};
-use crate::layer::{UiFilterOp, UiLayerEffect, UiMaskMode};
+use crate::layer::UiMaskMode;
 
 const LUMA: [f32; 3] = [0.2126, 0.7152, 0.0722];
 pub type UiColorTransform = [[f32; 4]; 3];
@@ -10,6 +15,125 @@ pub const COLOR_IDENTITY: UiColorTransform = [
     [0.0, 1.0, 0.0, 0.0],
     [0.0, 0.0, 1.0, 0.0],
 ];
+
+/// Names one kind of [`UiEffect`].
+///
+/// The numbers are permanent. An effect keeps its id for as long as it exists,
+/// a retired effect leaves its id unused, and a new effect takes the next free
+/// number, so whatever names an effect by id never comes to name another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct UiEffectId(u16);
+
+impl UiEffectId {
+    pub const BLUR: Self = Self(0);
+    pub const COLOR_MATRIX: Self = Self(1);
+    pub const MASK: Self = Self(2);
+    pub const BACKDROP: Self = Self(3);
+    /// Reserved for an effect that runs an authored shader. No [`UiEffect`]
+    /// carries it yet.
+    pub const SHADER: Self = Self(4);
+
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+}
+
+/// A colour transform followed by an alpha multiplier: every filter function
+/// that reads only the pixel it is at.
+///
+/// The transform is stated about straight colour, so it is applied with the
+/// coverage taken out and the result is clamped before anything reads it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UiColorMatrix {
+    pub color: UiColorTransform,
+    pub alpha: f32,
+}
+
+impl UiColorMatrix {
+    pub const IDENTITY: Self = Self {
+        color: COLOR_IDENTITY,
+        alpha: 1.0,
+    };
+
+    /// Scale the colour by `amount`.
+    pub fn brightness(amount: f32) -> Self {
+        Self::of(scale(amount.max(0.0), 0.0))
+    }
+
+    /// Push the colour away from mid grey by `amount`.
+    pub fn contrast(amount: f32) -> Self {
+        let amount = amount.max(0.0);
+        Self::of(scale(amount, 0.5 * (1.0 - amount)))
+    }
+
+    /// Drain `amount` of the colour, 1 leaving pure luminance.
+    pub fn grayscale(amount: f32) -> Self {
+        Self::of(saturate(1.0 - amount.clamp(0.0, 1.0)))
+    }
+
+    /// Scale the alpha by `amount`.
+    pub fn opacity(amount: f32) -> Self {
+        Self {
+            alpha: amount.clamp(0.0, 1.0),
+            ..Self::IDENTITY
+        }
+    }
+
+    /// Scale the distance from luminance by `amount`.
+    pub fn saturate(amount: f32) -> Self {
+        Self::of(saturate(amount.max(0.0)))
+    }
+
+    fn of(color: UiColorTransform) -> Self {
+        Self {
+            color,
+            ..Self::IDENTITY
+        }
+    }
+}
+
+/// One step of a layer's effect chain.
+#[derive(Debug, Clone, PartialEq)]
+pub enum UiEffect {
+    /// Gaussian blur of this standard deviation, in layer pixels.
+    Blur(f32),
+    /// Transform the colour, then scale the alpha.
+    ColorMatrix(UiColorMatrix),
+    /// Scale the alpha by a mask image, read over the layer's own bounds so
+    /// the mask covers the subtree rather than any one box of it.
+    Mask {
+        source: UiImageSource,
+        mode: UiMaskMode,
+    },
+    /// Start from the parent's paint preceding this layer rather than from
+    /// the layer's own batches: what a backdrop filter reads. It is where the
+    /// chain starts, so it means something only as the first step.
+    Backdrop,
+}
+
+impl UiEffect {
+    pub fn id(&self) -> UiEffectId {
+        match self {
+            Self::Blur(_) => UiEffectId::BLUR,
+            Self::ColorMatrix(_) => UiEffectId::COLOR_MATRIX,
+            Self::Mask { .. } => UiEffectId::MASK,
+            Self::Backdrop => UiEffectId::BACKDROP,
+        }
+    }
+
+    /// The image this step samples, or `None` when it samples none.
+    ///
+    /// Everything that resolves images for a frame reads this, so a mask is
+    /// asked of the asset server and measured on the GPU by the very code that
+    /// answers for a background image, and a dynamic source used as a mask
+    /// needs nothing of its own.
+    pub fn image_source(&self) -> Option<&UiImageSource> {
+        match self {
+            Self::Mask { source, .. } => Some(source),
+            Self::Blur(_) | Self::ColorMatrix(_) | Self::Backdrop => None,
+        }
+    }
+}
 
 /// One operation performed while sampling a surface.
 #[derive(Debug, Clone, PartialEq)]
@@ -30,21 +154,6 @@ impl Default for UiLayerComposite {
 }
 
 impl UiLayerComposite {
-    /// The final composite; filters have already run in their own ordered passes.
-    pub fn of(effect: &UiLayerEffect) -> Self {
-        match effect {
-            UiLayerEffect::Mask { source, mode } => Self {
-                mask: Some((source.clone(), *mode)),
-                ..Self::default()
-            },
-            UiLayerEffect::Backdrop { opacity, .. } => Self {
-                alpha: opacity.clamp(0.0, 1.0),
-                ..Self::default()
-            },
-            _ => Self::default(),
-        }
-    }
-
     pub fn mask_mode(&self) -> f32 {
         match self.mask {
             None => 0.0,
@@ -54,45 +163,52 @@ impl UiLayerComposite {
     }
 }
 
+/// One pass over a layer's surface, reading what the pass before it wrote.
 #[derive(Debug, Clone, PartialEq)]
-pub enum UiFilterPass {
+pub enum UiEffectPass {
     Color(UiLayerComposite),
     Blur { axis: UiBlurAxis, sigma: f32 },
 }
 
-impl UiFilterPass {
-    pub fn ordered(ops: &[UiFilterOp]) -> Vec<Self> {
+impl UiEffectPass {
+    /// The passes `chain` runs, in order, and the composite that places what
+    /// the last of them wrote.
+    ///
+    /// A colour step at the end of the chain is applied by the composite
+    /// rather than by a pass of its own: the composite samples the surface
+    /// once whatever it does to it, so a pass that did nothing but that would
+    /// be a whole surface written to be read once.
+    pub fn ordered(chain: &[UiEffect]) -> (Vec<Self>, UiLayerComposite) {
         let mut passes = Vec::new();
-        for op in ops {
-            let mut color = UiLayerComposite::default();
-            match *op {
-                UiFilterOp::Blur(sigma) => {
-                    if sigma.is_finite() && sigma > 0.0 {
-                        passes.push(Self::Blur {
-                            axis: UiBlurAxis::Across,
-                            sigma,
-                        });
-                        passes.push(Self::Blur {
-                            axis: UiBlurAxis::Down,
-                            sigma,
-                        });
+        for effect in chain {
+            match effect {
+                UiEffect::Blur(sigma) => {
+                    if sigma.is_finite() && *sigma > 0.0 {
+                        for axis in [UiBlurAxis::Across, UiBlurAxis::Down] {
+                            passes.push(Self::Blur {
+                                axis,
+                                sigma: *sigma,
+                            });
+                        }
                     }
-                    continue;
                 }
-                UiFilterOp::Brightness(amount) => color.color = scale(amount.max(0.0), 0.0),
-                UiFilterOp::Contrast(amount) => {
-                    let amount = amount.max(0.0);
-                    color.color = scale(amount, 0.5 * (1.0 - amount));
-                }
-                UiFilterOp::Grayscale(amount) => {
-                    color.color = saturate(1.0 - amount.clamp(0.0, 1.0))
-                }
-                UiFilterOp::Opacity(amount) => color.alpha = amount.clamp(0.0, 1.0),
-                UiFilterOp::Saturate(amount) => color.color = saturate(amount.max(0.0)),
+                UiEffect::ColorMatrix(matrix) => passes.push(Self::Color(UiLayerComposite {
+                    color: matrix.color,
+                    alpha: matrix.alpha.clamp(0.0, 1.0),
+                    mask: None,
+                })),
+                UiEffect::Mask { source, mode } => passes.push(Self::Color(UiLayerComposite {
+                    mask: Some((source.clone(), *mode)),
+                    ..UiLayerComposite::default()
+                })),
+                UiEffect::Backdrop => {}
             }
-            passes.push(Self::Color(color));
         }
-        passes
+        let composite = match passes.pop_if(|pass| matches!(pass, Self::Color(_))) {
+            Some(Self::Color(composite)) => composite,
+            _ => UiLayerComposite::default(),
+        };
+        (passes, composite)
     }
 }
 

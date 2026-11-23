@@ -22,7 +22,7 @@ use crate::gradient::UiGradientRamps;
 use crate::instance::{
     UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance,
 };
-use crate::layer::ui_layer_view_end;
+use crate::layer::{UiEffect, ui_layer_view_end};
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 
 mod assets;
@@ -362,10 +362,8 @@ fn ui_image_sources_into(
             sources.push(source.clone());
         }
     }
-    for (_, effect) in draw_list.layers.effects() {
-        let Some(source) = effect.image_source() else {
-            continue;
-        };
+    let chains = draw_list.layers.chains();
+    for source in chains.flat_map(|(_, chain)| chain.iter().filter_map(UiEffect::image_source)) {
         if seen.insert(source.clone()) {
             sources.push(source.clone());
         }

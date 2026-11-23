@@ -10,7 +10,7 @@ use crate::UiPixelGrid;
 use crate::batch::{BatchKind, UiBatch};
 use crate::clip::ClipId;
 use crate::instance::{UiBlurAxis, UiCompositeUniform, UiImageSampler, UiImageSource};
-use crate::layer::{UiFilterOp, UiLayerEffect, UiMaskMode};
+use crate::layer::{UiColorMatrix, UiEffect, UiEffectPass, UiMaskMode};
 
 fn batch(view_slot: u32) -> UiBatch {
     UiBatch {
@@ -97,8 +97,7 @@ fn empty_layers_keep_their_entry_when_same_entity_text_sorts_first() {
 fn a_layer_is_planned_at_the_size_its_effect_asks_for() {
     let mut list = draw_list(6);
     let layer = list.layers.open(UiLayerId::ROOT, 1, 4.0);
-    list.layers
-        .set_effect(layer, UiLayerEffect::Filter(Vec::new()));
+    list.layers.set_chain(layer, Vec::new());
     list.layers.grow(layer, [100.0, 50.0, 30.0, 20.0]);
     list.layers.close(layer, 4);
 
@@ -290,19 +289,19 @@ fn a_composite_samples_only_the_corner_the_layer_drew_into() {
 fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
     let mut list = draw_list(4);
     let layer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
-    list.layers.set_effect(
+    list.layers.set_chain(
         layer,
-        UiLayerEffect::Mask {
+        vec![UiEffect::Mask {
             source: UiImageSource::Asset("mask.png".to_string()),
             mode: UiMaskMode::Luminance,
-        },
+        }],
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
     let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
 
     assert!(
-        plans[0].filters.is_empty(),
+        plans[0].passes.is_empty(),
         "a mask is applied where the layer was going back anyway"
     );
     let uniform = UiCompositeUniform::new(
@@ -310,7 +309,7 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
         plans[0].bounds,
         plans[0].content,
         plans[0].surface,
-        &plans[0].effect,
+        &plans[0].composite,
     );
     assert_eq!(uniform.params[1], 2.0, "read by luminance");
 }
@@ -319,27 +318,89 @@ fn a_masked_layer_carries_its_mask_as_far_as_the_composite() {
 fn a_filtered_layer_reserves_ordered_passes_before_its_final_composite() {
     let mut list = draw_list(4);
     let layer = list.layers.open(UiLayerId::ROOT, 0, 6.0);
-    list.layers.set_effect(
+    list.layers.set_chain(
         layer,
-        UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5), UiFilterOp::Blur(2.0)]),
+        vec![
+            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+            UiEffect::Blur(2.0),
+        ],
     );
     list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
     list.layers.close(layer, 4);
     let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
 
-    assert_eq!(plans[0].effect.alpha, 1.0);
-    assert_eq!(plans[0].filters.len(), 3);
+    assert_eq!(plans[0].composite.alpha, 1.0);
+    assert_eq!(plans[0].passes.len(), 3);
     assert_eq!(plans[0].uniform_base, 0);
     let uniform = UiCompositeUniform::new(
         [0.0; 16],
         plans[0].bounds,
         plans[0].content,
         plans[0].surface,
-        &plans[0].effect,
+        &plans[0].composite,
     );
     assert_eq!(uniform.params[0], 1.0);
     assert_eq!(uniform.params[1], 0.0, "nothing masks it");
     assert_eq!(uniform.blur, [0.0; 4], "the blur is the passes before it");
+}
+
+/// A chain that ends in a colour step hands that step to the composite, which
+/// samples the surface once whatever it does, so it costs no pass of its own.
+#[test]
+fn a_trailing_colour_step_is_applied_by_the_composite() {
+    let mut list = draw_list(4);
+    let layer = list.layers.open(UiLayerId::ROOT, 0, 6.0);
+    let mask = UiEffect::Mask {
+        source: UiImageSource::Asset("mask.png".to_string()),
+        mode: UiMaskMode::Alpha,
+    };
+    list.layers.set_chain(
+        layer,
+        vec![
+            UiEffect::Blur(2.0),
+            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+            mask,
+        ],
+    );
+    list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
+    list.layers.close(layer, 4);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
+
+    assert_eq!(
+        plans[0].passes.len(),
+        3,
+        "two blur halves, then the opacity"
+    );
+    assert!(matches!(&plans[0].passes[2], UiEffectPass::Color(color) if color.alpha == 0.5));
+    assert_eq!(
+        plans[0].composite.mask_mode(),
+        1.0,
+        "the mask is the composite"
+    );
+    assert_eq!(plans[0].uniform_count(), 4);
+}
+
+/// A backdrop is where the chain starts, not a pass over it: it takes the one
+/// extra slot the capture of what lies behind needs.
+#[test]
+fn a_backdrop_chain_starts_from_what_lies_behind() {
+    let mut list = draw_list(4);
+    let layer = list.layers.open(UiLayerId::ROOT, 2, 0.0);
+    list.layers.set_chain(
+        layer,
+        vec![
+            UiEffect::Backdrop,
+            UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+        ],
+    );
+    list.layers.grow(layer, [0.0, 0.0, 40.0, 30.0]);
+    list.layers.close(layer, 4);
+    let plans = ui_layer_plans(&list, &[(canvas(0, 4), UiPixelGrid::CANVAS)], 0, 8192);
+
+    assert!(plans[0].backdrop);
+    assert!(plans[0].passes.is_empty());
+    assert_eq!(plans[0].composite.color[0][0], 0.5);
+    assert_eq!(plans[0].uniform_count(), 2, "the composite and the capture");
 }
 
 #[test]
@@ -363,14 +424,13 @@ fn surfaces_follow_the_device_limit_without_dropping_nested_effects() {
     let mut list = draw_list(1);
     let outer = list.layers.open(UiLayerId::ROOT, 0, 0.0);
     let inner = list.layers.open(outer, 0, 3.0);
-    list.layers
-        .set_effect(inner, UiLayerEffect::Filter(vec![UiFilterOp::Blur(1.0)]));
+    list.layers.set_chain(inner, vec![UiEffect::Blur(1.0)]);
     list.layers.grow(inner, [0.0, 0.0, 3.0e38, 3.0e38]);
     list.layers.close(inner, 1);
     list.layers.close(outer, 1);
     let plans = ui_layer_plans(&list, &[(canvas(0, 1), UiPixelGrid::CANVAS)], 0, 127);
     assert_eq!(plans.len(), 2);
-    assert_eq!(plans[1].filters.len(), 2);
+    assert_eq!(plans[1].passes.len(), 2);
     for plan in &plans {
         assert!(plan.surface.0 <= 127 && plan.surface.1 <= 127);
         assert!(

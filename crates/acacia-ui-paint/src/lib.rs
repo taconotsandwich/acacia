@@ -55,9 +55,10 @@ pub use instance::{
     UiShadowInstance, UiTextInstance,
 };
 pub use layer::{
-    COLOR_IDENTITY, UiColorTransform, UiFilterOp, UiFilterPass, UiLayerComposite, UiLayerEffect,
-    UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, padded_surface_size,
-    ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
+    COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass,
+    UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode,
+    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
+    ui_layer_view_end,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;
