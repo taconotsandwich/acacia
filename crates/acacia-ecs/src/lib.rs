@@ -48,6 +48,8 @@ pub mod transform3d;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 mod transform_motion;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod transform_propagation;
 pub mod world;
 pub mod world_access;
 

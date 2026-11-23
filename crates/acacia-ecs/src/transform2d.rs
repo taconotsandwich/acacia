@@ -10,16 +10,11 @@
 //! The Acacia engine uses `+Y up` (matches the 3D side). Rotation is in
 //! radians on the Rust side; C# wrappers convert to/from degrees.
 
-use alloc::vec::Vec;
-
 use acacia_derive::Component;
 use glam::{Affine2, Vec2};
-use hashbrown::HashSet;
 
-use acacia_core::{ComponentTypeId, Entity};
-
-use crate::hierarchy::{Children, Parent};
-use crate::transform_depth::sort_entities_by_hierarchy_depth;
+use crate::change_detection::{ChangeCursor, ChangeReader};
+use crate::transform_propagation::TransformSpace;
 use crate::world::World;
 
 /// 2D affine transform (rotation+scale matrix + translation).
@@ -166,140 +161,31 @@ impl World {
     /// unrelated child links. A node whose parent carries no 2D transform is a
     /// root.
     pub fn propagate_transforms_2d(&mut self) {
-        let read = self.change_read(&self.transform_2d_changes);
-        let local_tid = ComponentTypeId::of::<LocalTransform2D>();
-        let global_tid = ComponentTypeId::of::<GlobalTransform2D>();
-        let children_tid = ComponentTypeId::of::<Children>();
-        let parent_tid = ComponentTypeId::of::<Parent>();
-        // An entity whose local transform and parent both changed is listed
-        // twice; the `propagated` check below visits it once.
-        let mut dirty: Vec<_> = self
-            .iter_component_changes_by_id(local_tid, read)
-            .map(|change| change.entity)
-            .collect();
-        dirty.extend(
-            self.iter_component_changes_by_id(parent_tid, read)
-                .map(|change| change.entity)
-                .filter(|entity| self.get_component::<LocalTransform2D>(*entity).is_some()),
-        );
-        sort_entities_by_hierarchy_depth(self, &mut dirty, parent_tid);
-        let mut propagated = HashSet::new();
-        let mut child_stack = Vec::new();
-        for entity in dirty {
-            if !self.is_alive(entity) || propagated.contains(&entity) {
-                continue;
-            }
-            let Some(local) = self
-                .get_component_by_id::<LocalTransform2D>(entity, local_tid)
-                .map(|value| *value)
-            else {
-                continue;
-            };
-            let parent = self
-                .get_component_by_id::<Parent>(entity, parent_tid)
-                .map(|parent| parent.0);
-            let global = match parent {
-                None => local.to_global(),
-                Some(parent) => match self
-                    .get_component_by_id::<GlobalTransform2D>(parent, global_tid)
-                    .map(|value| *value)
-                {
-                    Some(parent_global) => combine_2d(&parent_global, &local),
-                    // The parent's own transform is not propagated yet.
-                    None if self
-                        .get_component_by_id::<LocalTransform2D>(parent, local_tid)
-                        .is_some() =>
-                    {
-                        continue;
-                    }
-                    // A parent without a 2D transform (a general node) leaves
-                    // this node a transform root.
-                    None => local.to_global(),
-                },
-            };
+        crate::transform_propagation::propagate::<Space2D>(self);
+    }
+}
 
-            propagated.insert(entity);
-            if self.write_global_transform_2d_if_changed(entity, global, global_tid) {
-                self.propagate_changed_children_2d(
-                    entity,
-                    local_tid,
-                    global_tid,
-                    children_tid,
-                    &mut child_stack,
-                    &mut propagated,
-                );
-            }
-        }
-        self.transform_2d_changes.advance_to(read.through());
+/// The 2D transform pair, for the propagation shared with 3D.
+struct Space2D;
+
+impl TransformSpace for Space2D {
+    type Local = LocalTransform2D;
+    type Global = GlobalTransform2D;
+
+    fn root(local: &LocalTransform2D) -> GlobalTransform2D {
+        local.to_global()
     }
 
-    fn propagate_changed_children_2d(
-        &mut self,
-        entity: Entity,
-        local_tid: ComponentTypeId,
-        global_tid: ComponentTypeId,
-        children_tid: ComponentTypeId,
-        child_stack: &mut Vec<(Entity, Entity)>,
-        propagated: &mut HashSet<Entity>,
-    ) {
-        self.enqueue_transform_children_2d(child_stack, entity, children_tid);
-        while let Some((parent, child)) = child_stack.pop() {
-            if !self.is_alive(child) || !propagated.insert(child) {
-                continue;
-            }
-            let Some(local) = self
-                .get_component_by_id::<LocalTransform2D>(child, local_tid)
-                .map(|value| *value)
-            else {
-                continue;
-            };
-            let Some(parent_global) = self
-                .get_component_by_id::<GlobalTransform2D>(parent, global_tid)
-                .map(|value| *value)
-            else {
-                continue;
-            };
-            let global = combine_2d(&parent_global, &local);
-            if self.write_global_transform_2d_if_changed(child, global, global_tid) {
-                self.enqueue_transform_children_2d(child_stack, child, children_tid);
-            }
-        }
+    fn combine(parent: &GlobalTransform2D, local: &LocalTransform2D) -> GlobalTransform2D {
+        combine_2d(parent, local)
     }
 
-    fn enqueue_transform_children_2d(
-        &self,
-        child_stack: &mut Vec<(Entity, Entity)>,
-        parent: Entity,
-        children_tid: ComponentTypeId,
-    ) {
-        if let Some(children) = self.get_component_by_id::<Children>(parent, children_tid) {
-            child_stack.reserve(children.0.len());
-            child_stack.extend(children.0.iter().rev().map(|child| (parent, *child)));
-        }
+    fn changes(world: &World) -> ChangeReader {
+        world.transform_2d_changes
     }
 
-    fn write_global_transform_2d_if_changed(
-        &mut self,
-        entity: Entity,
-        global: GlobalTransform2D,
-        global_tid: ComponentTypeId,
-    ) -> bool {
-        let existing = self
-            .get_component_by_id::<GlobalTransform2D>(entity, global_tid)
-            .map(|existing| *existing == global);
-        match existing {
-            Some(true) => false,
-            Some(false) => {
-                *self
-                    .get_component_mut_by_id::<GlobalTransform2D>(entity, global_tid)
-                    .expect("global transform was read above") = global;
-                true
-            }
-            None => {
-                self.add_component(entity, global);
-                true
-            }
-        }
+    fn advance(world: &mut World, cursor: ChangeCursor) {
+        world.transform_2d_changes.advance_to(cursor);
     }
 }
 
