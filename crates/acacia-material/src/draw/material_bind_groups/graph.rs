@@ -92,7 +92,7 @@ impl MaterialBindGroupStore {
             }
             let asset = material.texture_handle(&texture.name);
             let (resolved, ready) =
-                self.texture_for_asset_source(asset, TextureColorSpace::Srgb, gpu, textures, white_texture);
+                self.texture_for_asset_source(asset, texture.color_space, gpu, textures, white_texture);
             resolved_textures.push(resolved);
             texture_signatures.push(ReflectedTextureSignature {
                 asset: asset.map(Handle::id),

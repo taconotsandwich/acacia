@@ -20,6 +20,7 @@ fn sample_reflection() -> (ShaderGraphReflection, AssetId) {
             textures: vec![ShaderGraphTexture {
                 name: "Albedo".to_owned(),
                 property_type: ShaderGraphPropertyType::Texture2D,
+                color_space: Default::default(),
                 texture_binding: 1,
                 sampler_binding: 2,
                 default_asset: Some(texture),
@@ -146,4 +147,42 @@ fn reflection_encode_rejects_nil_default_texture_asset() {
 
     let error = reflection.encode().unwrap_err();
     assert!(error.to_string().contains("cannot be nil"));
+}
+
+#[test]
+fn reflection_round_trips_both_texture_colour_spaces() {
+    for color_space in [TextureColorSpace::Srgb, TextureColorSpace::Linear] {
+        let (mut reflection, _) = sample_reflection();
+        reflection.textures[0].color_space = color_space;
+        let encoded = reflection.encode().unwrap();
+        assert_eq!(ShaderGraphReflection::decode(&encoded).unwrap(), reflection);
+    }
+}
+
+#[test]
+fn reflection_rejects_unknown_texture_colour_space() {
+    let (mut reflection, _) = sample_reflection();
+    reflection.textures[0].default_asset = None;
+    let mut encoded = reflection.encode().unwrap();
+    let color_space = encoded.len() - 2;
+    encoded[color_space] = 2;
+    assert!(
+        ShaderGraphReflection::decode(&encoded)
+            .unwrap_err()
+            .to_string()
+            .contains("colour space")
+    );
+}
+
+#[test]
+fn reflection_rejects_the_previous_version() {
+    let (reflection, _) = sample_reflection();
+    let mut encoded = reflection.encode().unwrap();
+    encoded[4..6].copy_from_slice(&2u16.to_le_bytes());
+    assert!(
+        ShaderGraphReflection::decode(&encoded)
+            .unwrap_err()
+            .to_string()
+            .contains("unsupported shader graph reflection version")
+    );
 }

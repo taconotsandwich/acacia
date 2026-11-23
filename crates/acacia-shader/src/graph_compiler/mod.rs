@@ -94,6 +94,7 @@ impl CompiledGraph {
                         property_type: ShaderGraphPropertyType::Texture2D,
                         texture_binding: slot.texture_binding,
                         sampler_binding: slot.sampler_binding,
+                        color_space: slot.color_space,
                         default_asset: slot.default_asset,
                     }
                 })

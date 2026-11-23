@@ -161,9 +161,14 @@ impl MaterialBindGroupStore {
                 if let Some(material) = material
                     .as_any()
                     .downcast_ref::<crate::shader_graph::ShaderGraphMaterial>()
+                    && let Some(reflection) = material.reflection()
                 {
-                    for handle in material.textures().values() {
-                        insert_live_texture(&mut live_textures, Some(handle), TextureColorSpace::Srgb);
+                    for texture in &reflection.textures {
+                        insert_live_texture(
+                            &mut live_textures,
+                            material.texture_handle(&texture.name),
+                            texture.color_space,
+                        );
                     }
                 }
             }

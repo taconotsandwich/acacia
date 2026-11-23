@@ -3,6 +3,7 @@ mod geometry;
 mod math;
 mod port_defaults;
 mod support;
+mod textures;
 mod uv_procedural;
 mod vector_channel;
 

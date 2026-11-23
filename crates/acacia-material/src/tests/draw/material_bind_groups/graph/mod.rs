@@ -11,6 +11,7 @@ fn reflection(texture_binding: u32) -> ShaderGraphReflection {
         textures: vec![ShaderGraphTexture {
             name: "albedo".to_owned(),
             property_type: ShaderGraphPropertyType::Texture2D,
+            color_space: Default::default(),
             texture_binding,
             sampler_binding: texture_binding + 1,
             default_asset: None,
@@ -33,6 +34,7 @@ fn reflected_layout_identity_tracks_bindings_not_property_names() {
     ordered.textures.push(ShaderGraphTexture {
         name: "normal".to_owned(),
         property_type: ShaderGraphPropertyType::Texture2D,
+        color_space: Default::default(),
         texture_binding: 3,
         sampler_binding: 4,
         default_asset: None,
@@ -83,3 +85,5 @@ fn reflected_uniform_upload_tracks_current_alpha_mode_without_authored_propertie
     }
     assert_eq!(material.uniform_bytes(), &[0; 16]);
 }
+
+mod color_space;

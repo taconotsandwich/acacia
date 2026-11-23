@@ -405,6 +405,7 @@ fn an_int_property_is_declared_as_a_signed_uniform() {
         name: "Count".into(),
         port_type: PortType::Int,
         default_value: None,
+        texture_color_space: Default::default(),
     }];
     assert_eq!(
         material_member(&emitted_module(&with_count), "Count"),

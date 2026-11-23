@@ -24,6 +24,7 @@ fn reflection(default_texture: Option<AssetId>) -> Arc<ShaderGraphReflection> {
             ShaderGraphTexture {
                 name: "Albedo".to_owned(),
                 property_type: ShaderGraphPropertyType::Texture2D,
+                color_space: Default::default(),
                 texture_binding: 1,
                 sampler_binding: 2,
                 default_asset: default_texture,
@@ -31,6 +32,7 @@ fn reflection(default_texture: Option<AssetId>) -> Arc<ShaderGraphReflection> {
             ShaderGraphTexture {
                 name: "Detail".to_owned(),
                 property_type: ShaderGraphPropertyType::Texture2D,
+                color_space: Default::default(),
                 texture_binding: 3,
                 sampler_binding: 4,
                 default_asset: None,

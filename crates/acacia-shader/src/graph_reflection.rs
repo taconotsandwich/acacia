@@ -1,6 +1,6 @@
 use std::fmt;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, Resource, TextureColorSpace};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 #[cfg(feature = "graph-authoring")]
@@ -8,7 +8,7 @@ use crate::byte_codec::Writer;
 use crate::byte_codec::{CodecError, Reader};
 
 const MAGIC: &[u8; 4] = b"ASGR";
-const VERSION: u16 = 2;
+const VERSION: u16 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaderGraphMaster {
@@ -40,6 +40,7 @@ pub struct ShaderGraphTexture {
     pub property_type: ShaderGraphPropertyType,
     pub texture_binding: u32,
     pub sampler_binding: u32,
+    pub color_space: TextureColorSpace,
     pub default_asset: Option<AssetId>,
 }
 
@@ -95,6 +96,10 @@ impl ShaderGraphReflection {
             writer.u8(property_type_code(texture.property_type));
             writer.u32(texture.texture_binding);
             writer.u32(texture.sampler_binding);
+            writer.u8(match texture.color_space {
+                TextureColorSpace::Srgb => 0,
+                TextureColorSpace::Linear => 1,
+            });
             if texture.default_asset == Some(AssetId::NIL) {
                 return Err(ShaderGraphReflectionError::new("default texture asset cannot be nil"));
             }
@@ -160,7 +165,7 @@ impl ShaderGraphReflection {
                 size,
             });
         }
-        let texture_count = reader.count("texture count", 1)?;
+        let texture_count = reader.count("texture count", 15)?;
         let mut textures = Vec::with_capacity(texture_count);
         for _ in 0..texture_count {
             let name = reader.string("property name")?;
@@ -170,6 +175,11 @@ impl ShaderGraphReflection {
             }
             let texture_binding = reader.u32("texture binding")?;
             let sampler_binding = reader.u32("sampler binding")?;
+            let color_space = match reader.u8("texture colour space")? {
+                0 => TextureColorSpace::Srgb,
+                1 => TextureColorSpace::Linear,
+                _ => return Err(ShaderGraphReflectionError::new("invalid texture colour space")),
+            };
             let default_asset = read_default_asset(&mut reader)?;
             if name.is_empty() || sampler_binding != texture_binding.saturating_add(1) {
                 return Err(ShaderGraphReflectionError::new("invalid reflected texture slot"));
@@ -179,6 +189,7 @@ impl ShaderGraphReflection {
                 property_type,
                 texture_binding,
                 sampler_binding,
+                color_space,
                 default_asset,
             });
         }

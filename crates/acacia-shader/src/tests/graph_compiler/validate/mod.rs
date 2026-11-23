@@ -71,11 +71,13 @@ fn flags_duplicate_property_name() {
         name: "Roughness".into(),
         port_type: PortType::Float,
         default_value: None,
+        texture_color_space: Default::default(),
     });
     g.properties.push(PropertyIR {
         name: "Roughness".into(),
         port_type: PortType::Float,
         default_value: None,
+        texture_color_space: Default::default(),
     });
     assert!(
         validate_structure(&g)

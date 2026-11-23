@@ -2,6 +2,7 @@ mod custom;
 mod defaults;
 mod nodes;
 mod ports;
+mod textures;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -109,11 +110,19 @@ pub(super) fn lower(
                 None
             }
         };
+        let texture_color_space = match textures::color_space(variable, ty) {
+            Ok(color_space) => color_space,
+            Err(diagnostic) => {
+                diagnostics.push(*diagnostic);
+                continue;
+            }
+        };
         variable_types.insert(variable.id, ty);
         properties.push(PropertyIR {
             name: variable.name.clone(),
             port_type: ty,
             default_value,
+            texture_color_space,
         });
     }
 

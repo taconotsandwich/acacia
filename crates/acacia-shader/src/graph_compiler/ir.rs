@@ -311,6 +311,7 @@ pub struct PropertyIR {
     pub name: String,
     pub port_type: PortType,
     pub default_value: Option<PropertyDefault>,
+    pub texture_color_space: acacia_core::TextureColorSpace,
 }
 
 /// The complete shader graph.

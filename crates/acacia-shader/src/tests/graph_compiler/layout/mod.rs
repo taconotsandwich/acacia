@@ -13,6 +13,7 @@ fn graph_with(props: Vec<(&str, PortType)>) -> GraphIR {
                 name: n.to_string(),
                 port_type: ty,
                 default_value: None,
+                texture_color_space: Default::default(),
             })
             .collect(),
     }

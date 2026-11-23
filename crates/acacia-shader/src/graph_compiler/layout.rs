@@ -42,6 +42,7 @@ pub struct TextureSlot {
     pub sampler_binding: u32,
     pub dimension: TextureViewDimension,
     pub default_asset: Option<AssetId>,
+    pub color_space: acacia_core::TextureColorSpace,
 }
 
 /// The full bind-group-3 layout derived from a graph's exposed properties.
@@ -151,6 +152,7 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
                     sampler_binding,
                     dimension,
                     default_asset,
+                    color_space: prop.texture_color_space,
                 });
             }
             Sampler | SamplerComparison => {
