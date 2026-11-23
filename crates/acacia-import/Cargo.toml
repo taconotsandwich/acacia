@@ -94,6 +94,7 @@ acacia-ui = [
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph",
+    "dep:acacia-graph-view",
     "dep:acacia-graph-view-build",
     "dep:acacia-shader",
     "acacia-shader/graph-authoring",
@@ -145,6 +146,7 @@ acacia-import-fbx = [
     "dep:acacia-fbx",
     "dep:acacia-model-import",
     "acacia-fbx/mesh",
+    "dep:acacia-mesh",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
@@ -226,6 +228,8 @@ acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
+# The view an imported graph is read back as, which the graph tests decode.
+acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
@@ -238,6 +242,8 @@ acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = tr
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
 acacia-model-import = { path = "../acacia-model-import", optional = true }
+# The mesh an FBX import writes, which the FBX tests load back.
+acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
@@ -305,8 +311,6 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 crossbeam-channel.workspace = true
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
-acacia-graph-view = { path = "../acacia-graph-view" }
-acacia-mesh = { path = "../acacia-mesh" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 insta = { workspace = true }
