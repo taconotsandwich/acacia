@@ -14,6 +14,9 @@ internal sealed partial class ScriptOwnerCache
     [ThreadStatic]
     private static FixedBlobWriteLog? t_fixedBlobWriteLog;
 
+    [ThreadStatic]
+    private static int t_fixedFieldPublishDeferral;
+
     // Set for script owners whose transport keeps fixed fields in native blobs.
     // Those owners read and write fixed fields in place and never FETCH their
     // bytes; a FETCH only brings revisions and resolved references.
@@ -23,6 +26,25 @@ internal sealed partial class ScriptOwnerCache
     private List<FixedBlobWrite>? _fixedBlobWrites;
 
     internal bool UsesFixedBlob => _fixedBlobs is not null;
+
+    /// <summary>
+    /// Holds the publish records of committed in-place writes until the matching
+    /// <see cref="EndFixedFieldPublishDeferral"/>, so a dispatch packet publishes
+    /// its writes in one native call instead of one per callback.
+    /// </summary>
+    internal static void BeginFixedFieldPublishDeferral() => t_fixedFieldPublishDeferral++;
+
+    /// <summary>
+    /// Ends one deferral scope; the outermost end publishes the held records.
+    /// Throws <see cref="ScriptDispatchFatalException"/> when the host rejects them.
+    /// </summary>
+    internal static void EndFixedFieldPublishDeferral()
+    {
+        if (t_fixedFieldPublishDeferral == 0)
+            throw new InvalidOperationException("No fixed-field publish deferral is open.");
+        if (--t_fixedFieldPublishDeferral == 0)
+            t_fixedBlobWriteLog?.FlushRecords();
+    }
 
     /// <summary>
     /// Takes a blob handed out with a dispatch entry, which spares the lookup.
@@ -245,7 +267,10 @@ internal sealed partial class ScriptOwnerCache
         writes.Add(new FixedBlobWrite(fieldId, offset, previous.Length, log.AppendShadow(previous)));
     }
 
-    /// <summary>Publishes the logged in-place writes and forgets their old bytes.</summary>
+    /// <summary>
+    /// Publishes the logged in-place writes, or holds their records while a
+    /// deferral is open, and forgets their old bytes.
+    /// </summary>
     private static void CommitFixedBlobWrites()
     {
         FixedBlobWriteLog? log = t_fixedBlobWriteLog;
@@ -263,7 +288,8 @@ internal sealed partial class ScriptOwnerCache
         {
             log.Reset();
         }
-        log.FlushRecords();
+        if (t_fixedFieldPublishDeferral == 0)
+            log.FlushRecords();
     }
 
     /// <summary>

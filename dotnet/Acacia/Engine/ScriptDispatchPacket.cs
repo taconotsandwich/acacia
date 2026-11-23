@@ -106,12 +106,22 @@ internal static partial class ScriptDispatchPacket
                 identity = new DispatchIdentity(header.Opcode, header.RequestId, header.StorageEpoch);
                 ValidateRequest(header);
 
-                Exception? fatal = header.Opcode switch
+                Exception? fatal;
+                // Fields the packet's callbacks wrote in place publish once, at its end.
+                ScriptOwnerCache.BeginFixedFieldPublishDeferral();
+                try
                 {
-                    ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
-                    ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
-                    _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
-                };
+                    fatal = header.Opcode switch
+                    {
+                        ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
+                        ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
+                        _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
+                    };
+                }
+                finally
+                {
+                    ScriptOwnerCache.EndFixedFieldPublishDeferral();
+                }
                 if (fatal is not null)
                 {
                     return WriteResponse(
