@@ -37,7 +37,7 @@ pub(super) fn is_particle_effect_type_name(type_name: &str) -> bool {
 /// Validate the engine shader corpus once per build. Cheap (CPU-only
 /// compose + naga validate) and gated hard: a corpus failure fails the
 /// build with the aggregated per-variant report.
-#[cfg(test)]
+#[cfg(all(test, feature = "acacia-rendering"))]
 pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
     eprintln!("validating engine shader corpus...");
     let report =

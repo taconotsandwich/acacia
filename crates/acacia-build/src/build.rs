@@ -157,7 +157,7 @@ use scripting_package::validate_scripting_package_for_build;
 #[cfg(test)]
 use scripting_package::{ScriptingValidation, validate_scripting_package};
 use shader_validation::step_build_shader_library;
-#[cfg(test)]
+#[cfg(all(test, feature = "acacia-rendering"))]
 use shader_validation::step_validate_engine_shaders;
 pub use size_report::SizeReportOptions;
 use size_report::step_size_report;

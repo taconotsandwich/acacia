@@ -71,29 +71,6 @@ fn bake_acaciadata(source: &str) -> Vec<u8> {
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
-    let bytes = std::fs::read(path).unwrap();
-    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
-    let compression = match group.compression() {
-        acacia_asset::AssetGroupCompressionV1::None => Compression::None,
-        acacia_asset::AssetGroupCompressionV1::Lz4 => Compression::Lz4,
-        acacia_asset::AssetGroupCompressionV1::Zstd => Compression::Zstd,
-    };
-    let ids = group
-        .records()
-        .iter()
-        .map(|record| record.asset_id)
-        .collect();
-    let payload = acacia_loader::decompress(
-        group
-            .encoded_asset(asset_id)
-            .expect("asset must be present in group"),
-        compression,
-    )
-    .unwrap();
-    (ids, payload)
-}
-
 /// The engine corpus gate itself: every registry variant composes and
 /// naga-validates. This is the exact call `cmd_build` makes once per build.
 #[test]
