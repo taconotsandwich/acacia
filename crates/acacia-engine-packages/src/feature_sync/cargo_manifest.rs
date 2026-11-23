@@ -76,7 +76,7 @@ pub(super) fn read_cargo_build_dependencies(
     read_cargo_dependency_table(path, manifest, "build-dependencies")
 }
 
-fn read_cargo_dependency_table(
+pub(super) fn read_cargo_dependency_table(
     path: &Path,
     manifest: &toml::Value,
     table_name: &str,

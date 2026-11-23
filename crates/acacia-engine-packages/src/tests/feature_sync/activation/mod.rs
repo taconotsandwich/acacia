@@ -85,7 +85,7 @@ fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
     assert_eq!(
         crate_ownership_mismatches(
             "acacia-audio-editor",
-            &["acacia-audio"],
+            "dependencies",
             &dependencies,
             &owners
         ),
@@ -93,14 +93,14 @@ fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
         "an editor crate only ever links beside the editor package",
     );
     assert_eq!(
-        crate_ownership_mismatches("acacia-audio", &["acacia-audio"], &dependencies, &owners).len(),
+        crate_ownership_mismatches("acacia-audio", "dependencies", &dependencies, &owners).len(),
         2,
         "a runtime crate of the same package does not",
     );
 
     let graph = BTreeMap::from([("acacia-graph".into(), unconditional(None, true, &[]))]);
     assert_eq!(
-        crate_ownership_mismatches("acacia-audio-editor", &["acacia-audio"], &graph, &owners).len(),
+        crate_ownership_mismatches("acacia-audio-editor", "dependencies", &graph, &owners).len(),
         1,
         "another feature package stays out of an editor crate's reach",
     );
