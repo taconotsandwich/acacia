@@ -7,7 +7,7 @@ use acacia_graph::{
 
 use crate::graph_compiler::{MasterType, NodeKind, PortType};
 
-use super::super::ShaderGraphDescriptorKeys;
+use super::super::{ShaderGraphDescriptorKeys, shader_graph_node_is_polymorphic};
 use super::defaults::{finite_array2, finite_array3, finite_array4, finite_f32};
 
 #[derive(Clone, Copy)]
@@ -20,9 +20,6 @@ pub(super) enum NodeCategory {
     Fixed {
         inputs: &'static [PortType],
         output: PortType,
-    },
-    Polymorphic {
-        input_count: u32,
     },
     OutputUnlit,
     OutputPbr,
@@ -141,32 +138,34 @@ pub(super) fn plan_node(
         ShaderGraphDescriptorKeys::NODE_SUBTRACT => (NodeKind::Subtract, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_MULTIPLY => (NodeKind::Multiply, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic, None),
-        ShaderGraphDescriptorKeys::NODE_POWER => (NodeKind::Power, NodeCategory::Polymorphic { input_count: 2 }, None),
-        ShaderGraphDescriptorKeys::NODE_MIN => (NodeKind::Min, NodeCategory::Polymorphic { input_count: 2 }, None),
-        ShaderGraphDescriptorKeys::NODE_MAX => (NodeKind::Max, NodeCategory::Polymorphic { input_count: 2 }, None),
-        ShaderGraphDescriptorKeys::NODE_STEP => (NodeKind::Step, NodeCategory::Polymorphic { input_count: 2 }, None),
-        ShaderGraphDescriptorKeys::NODE_ATAN2 => (NodeKind::ATan2, NodeCategory::Polymorphic { input_count: 2 }, None),
-        ShaderGraphDescriptorKeys::NODE_SQRT => (NodeKind::Sqrt, NodeCategory::Polymorphic { input_count: 1 }, None),
-        ShaderGraphDescriptorKeys::NODE_ABS => (NodeKind::Abs, NodeCategory::Polymorphic { input_count: 1 }, None),
+        ShaderGraphDescriptorKeys::NODE_POWER => (NodeKind::Power, fixed(&[PortType::Float; 2], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_MIN => (NodeKind::Min, fixed(&[PortType::Float; 2], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_MAX => (NodeKind::Max, fixed(&[PortType::Float; 2], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_STEP => (NodeKind::Step, fixed(&[PortType::Float; 2], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_ATAN2 => (NodeKind::ATan2, fixed(&[PortType::Float; 2], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_SQRT => (NodeKind::Sqrt, fixed(&[PortType::Float; 1], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_ABS => (NodeKind::Abs, fixed(&[PortType::Float; 1], PortType::Float), None),
         ShaderGraphDescriptorKeys::NODE_NEGATE => {
-            (NodeKind::Negate, NodeCategory::Polymorphic { input_count: 1 }, None)
+            (NodeKind::Negate, fixed(&[PortType::Float; 1], PortType::Float), None)
         }
         ShaderGraphDescriptorKeys::NODE_ONE_MINUS => {
-            (NodeKind::OneMinus, NodeCategory::Polymorphic { input_count: 1 }, None)
+            (NodeKind::OneMinus, fixed(&[PortType::Float; 1], PortType::Float), None)
         }
         ShaderGraphDescriptorKeys::NODE_SATURATE => {
-            (NodeKind::Saturate, NodeCategory::Polymorphic { input_count: 1 }, None)
+            (NodeKind::Saturate, fixed(&[PortType::Float; 1], PortType::Float), None)
         }
-        ShaderGraphDescriptorKeys::NODE_SIN => (NodeKind::Sin, NodeCategory::Polymorphic { input_count: 1 }, None),
-        ShaderGraphDescriptorKeys::NODE_COS => (NodeKind::Cos, NodeCategory::Polymorphic { input_count: 1 }, None),
-        ShaderGraphDescriptorKeys::NODE_TAN => (NodeKind::Tan, NodeCategory::Polymorphic { input_count: 1 }, None),
-        ShaderGraphDescriptorKeys::NODE_ASIN => (NodeKind::ASin, NodeCategory::Polymorphic { input_count: 1 }, None),
-        ShaderGraphDescriptorKeys::NODE_ACOS => (NodeKind::ACos, NodeCategory::Polymorphic { input_count: 1 }, None),
-        ShaderGraphDescriptorKeys::NODE_LERP => (NodeKind::Lerp, NodeCategory::Polymorphic { input_count: 3 }, None),
-        ShaderGraphDescriptorKeys::NODE_CLAMP => (NodeKind::Clamp, NodeCategory::Polymorphic { input_count: 3 }, None),
-        ShaderGraphDescriptorKeys::NODE_SMOOTH_STEP => {
-            (NodeKind::SmoothStep, NodeCategory::Polymorphic { input_count: 3 }, None)
-        }
+        ShaderGraphDescriptorKeys::NODE_SIN => (NodeKind::Sin, fixed(&[PortType::Float; 1], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_COS => (NodeKind::Cos, fixed(&[PortType::Float; 1], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_TAN => (NodeKind::Tan, fixed(&[PortType::Float; 1], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_ASIN => (NodeKind::ASin, fixed(&[PortType::Float; 1], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_ACOS => (NodeKind::ACos, fixed(&[PortType::Float; 1], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_LERP => (NodeKind::Lerp, fixed(&[PortType::Float; 3], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_CLAMP => (NodeKind::Clamp, fixed(&[PortType::Float; 3], PortType::Float), None),
+        ShaderGraphDescriptorKeys::NODE_SMOOTH_STEP => (
+            NodeKind::SmoothStep,
+            fixed(&[PortType::Float; 3], PortType::Float),
+            None,
+        ),
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
         ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
         ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
@@ -224,7 +223,7 @@ pub(super) fn plan_node(
             ),
             None,
         ),
-        ShaderGraphDescriptorKeys::NODE_REMAP => (NodeKind::Remap, NodeCategory::Polymorphic { input_count: 5 }, None),
+        ShaderGraphDescriptorKeys::NODE_REMAP => (NodeKind::Remap, fixed(&[PortType::Float; 5], PortType::Float), None),
         ShaderGraphDescriptorKeys::NODE_REFRACT => (
             NodeKind::Refract,
             fixed(&[PortType::Vec3, PortType::Vec3, PortType::Float], PortType::Vec3),
@@ -300,19 +299,23 @@ impl PortExpectation {
     }
 }
 
-pub(super) fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDirection, u32, PortExpectation)> {
+pub(super) fn port_semantic(
+    category: NodeCategory,
+    node_kind: &str,
+    key: &str,
+) -> Option<(PortDirection, u32, PortExpectation)> {
     use PortDirection::{Input, Output};
     use PortExpectation::{Exact, Numeric};
 
-    match category {
+    let (direction, index, expectation) = match category {
         NodeCategory::Constant(ty) if key == constant_output_port(ty) => Some((Output, 0, Exact(ty))),
         NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_PARAMETER_VALUE => {
             Some((Output, 0, Exact(ty)))
         }
         NodeCategory::Arithmetic => match key {
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_A => Some((Input, 0, Numeric)),
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_B => Some((Input, 1, Numeric)),
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_RESULT => Some((Output, 0, Numeric)),
+            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_A => Some((Input, 0, Exact(PortType::Float))),
+            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_B => Some((Input, 1, Exact(PortType::Float))),
+            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_RESULT => Some((Output, 0, Exact(PortType::Float))),
             _ => None,
         },
         NodeCategory::VertexUV if key == ShaderGraphDescriptorKeys::PORT_VERTEX_UV_VALUE => {
@@ -325,15 +328,6 @@ pub(super) fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDi
             _ => None,
         },
         NodeCategory::Fixed { inputs, output } => generic_port_semantic(inputs, output, key),
-        NodeCategory::Polymorphic { input_count } => {
-            if key == ShaderGraphDescriptorKeys::PORT_OUTPUT {
-                Some((Output, 0, Numeric))
-            } else {
-                generic_input_index(key)
-                    .filter(|index| *index < input_count)
-                    .map(|index| (Input, index, Numeric))
-            }
-        }
         NodeCategory::OutputUnlit => match key {
             ShaderGraphDescriptorKeys::PORT_UNLIT_COLOR => Some((Input, 0, Exact(PortType::Color))),
             ShaderGraphDescriptorKeys::PORT_UNLIT_ALPHA => Some((Input, 1, Exact(PortType::Float))),
@@ -350,7 +344,13 @@ pub(super) fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDi
             _ => None,
         },
         _ => None,
-    }
+    }?;
+    let expectation = if shader_graph_node_is_polymorphic(node_kind) {
+        Numeric
+    } else {
+        expectation
+    };
+    Some((direction, index, expectation))
 }
 
 fn generic_port_semantic(

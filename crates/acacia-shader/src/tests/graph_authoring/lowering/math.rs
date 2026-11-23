@@ -295,3 +295,83 @@ fn math_nodes_compile_with_vector_and_color_inputs() {
         }
     }
 }
+
+#[test]
+fn connected_vec3_lerp_preserves_its_emitted_result_type() {
+    let mut a = palette_node(Keys::NODE_CONSTANT_VEC3);
+    a.properties.insert(
+        descriptor(Keys::PROPERTY_VALUE).unwrap().key,
+        GraphValue::Vec3([0.1, 0.2, 0.3]),
+    );
+    let mut b = palette_node(Keys::NODE_CONSTANT_VEC3);
+    b.properties.insert(
+        descriptor(Keys::PROPERTY_VALUE).unwrap().key,
+        GraphValue::Vec3([0.4, 0.5, 0.6]),
+    );
+    let mut lerp = palette_node(Keys::NODE_LERP);
+    lerp.ports[2].default_value = Some(GraphValue::F64(0.25));
+    let output = palette_node(Keys::NODE_OUTPUT_PBR);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    for (source, source_port, target, target_port) in [(&a, 0, &lerp, 0), (&b, 0, &lerp, 1), (&lerp, 3, &output, 1)] {
+        graph.edges.push(GraphEdge {
+            id: EdgeId::new(),
+            kind: descriptor(Keys::EDGE_VALUE).unwrap(),
+            from: GraphEndpoint {
+                node: source.id,
+                port: Some(source.ports[source_port].id),
+            },
+            to: GraphEndpoint {
+                node: target.id,
+                port: Some(target.ports[target_port].id),
+            },
+            order: None,
+            properties: Default::default(),
+            extensions: Default::default(),
+        });
+    }
+    let source_id = lerp.id;
+    graph.nodes = vec![a, b, lerp, output];
+    let target = GraphTargetProfile::default();
+    let mut resolver = Resolver;
+    let mut context = GraphCompileContext::new(&target, &mut resolver);
+    let lowered = lower(&graph, &mut context).expect("connected vec3 lerp lowers");
+    let ir_id = lowered
+        .source_node_by_ir
+        .iter()
+        .find_map(|(ir, source)| (*source == source_id).then_some(*ir))
+        .unwrap();
+    assert_eq!(
+        lowered.ir.nodes.iter().find(|node| node.id == ir_id).unwrap().kind,
+        NodeKind::Lerp
+    );
+    let compiled = compile_graph(&lowered.ir, &Default::default()).expect("connected vec3 lerp compiles");
+    let module = naga::front::wgsl::parse_str(&compiled.wgsl).unwrap();
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .unwrap();
+    let (entry_index, entry) = module
+        .entry_points
+        .iter()
+        .enumerate()
+        .find(|(_, entry)| entry.name == "fs_main")
+        .unwrap();
+    let symbol = format!("n{ir_id}");
+    let (&expression, _) = entry
+        .function
+        .named_expressions
+        .iter()
+        .find(|(_, name)| name.as_str() == symbol.as_str())
+        .expect("emitted lerp expression");
+    assert_eq!(
+        info.get_entry_point(entry_index)[expression]
+            .ty
+            .inner_with(&module.types),
+        &naga::TypeInner::Vector {
+            size: naga::VectorSize::Tri,
+            scalar: naga::Scalar {
+                kind: naga::ScalarKind::Float,
+                width: 4
+            },
+        }
+    );
+}

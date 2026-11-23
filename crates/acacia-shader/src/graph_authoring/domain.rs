@@ -15,6 +15,35 @@ use super::ShaderGraphDescriptorKeys as Keys;
 /// as text.
 const MODE_TYPE: &str = "acacia.shader.type.color_space_mode";
 
+pub fn shader_graph_node_is_polymorphic(kind: &str) -> bool {
+    matches!(
+        kind,
+        Keys::NODE_ADD
+            | Keys::NODE_SUBTRACT
+            | Keys::NODE_MULTIPLY
+            | Keys::NODE_DIVIDE
+            | Keys::NODE_POWER
+            | Keys::NODE_MIN
+            | Keys::NODE_MAX
+            | Keys::NODE_STEP
+            | Keys::NODE_ATAN2
+            | Keys::NODE_SQRT
+            | Keys::NODE_ABS
+            | Keys::NODE_NEGATE
+            | Keys::NODE_ONE_MINUS
+            | Keys::NODE_SATURATE
+            | Keys::NODE_SIN
+            | Keys::NODE_COS
+            | Keys::NODE_TAN
+            | Keys::NODE_ASIN
+            | Keys::NODE_ACOS
+            | Keys::NODE_LERP
+            | Keys::NODE_CLAMP
+            | Keys::NODE_SMOOTH_STEP
+            | Keys::NODE_REMAP
+    )
+}
+
 /// Every node kind the palette offers, in palette order.
 pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
     let value =

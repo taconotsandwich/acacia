@@ -210,3 +210,80 @@ fn arithmetic_takes_any_numeric_type_and_other_ports_their_own() {
         ConnectionDecision::Rejected { .. }
     ));
 }
+
+#[test]
+fn lerp_accepts_vectors_and_colors_in_both_directions() {
+    let lerp = node(Keys::NODE_LERP);
+    let pbr = node(Keys::NODE_OUTPUT_PBR);
+    for kind in [Keys::NODE_CONSTANT_VEC3, Keys::NODE_CONSTANT_COLOR] {
+        let source = node(kind);
+        for input in [0, 1] {
+            assert_eq!(decide(&source, 0, &lerp, input), ConnectionDecision::Allowed);
+        }
+    }
+    for input in [0, 1] {
+        assert_eq!(decide(&lerp, 3, &pbr, input), ConnectionDecision::Allowed);
+    }
+}
+
+#[test]
+fn every_polymorphic_port_accepts_numeric_values_and_refuses_resources() {
+    let pbr = node(Keys::NODE_OUTPUT_PBR);
+    let numeric_sources: Vec<_> = [
+        Keys::NODE_CONSTANT_FLOAT,
+        Keys::NODE_CONSTANT_VEC2,
+        Keys::NODE_CONSTANT_VEC3,
+        Keys::NODE_CONSTANT_VEC4,
+        Keys::NODE_CONSTANT_COLOR,
+    ]
+    .into_iter()
+    .map(node)
+    .collect();
+    for definition in schema()
+        .nodes
+        .into_iter()
+        .filter(|kind| acacia_shader::shader_graph_node_is_polymorphic(kind.reference.key.as_str()))
+    {
+        let candidate = definition.instantiate([0.0, 0.0], None).unwrap();
+        for (index, port) in candidate.ports.iter().enumerate() {
+            if port.direction == acacia_core::PortDirection::Output {
+                for target in [0, 1, 2] {
+                    assert_eq!(
+                        decide(&candidate, index, &pbr, target),
+                        ConnectionDecision::Allowed,
+                        "{}",
+                        candidate.kind.key
+                    );
+                }
+                let texture = node(Keys::NODE_SAMPLE_TEXTURE_2D);
+                assert!(matches!(
+                    decide(&candidate, index, &texture, 0),
+                    ConnectionDecision::Rejected { .. }
+                ));
+                continue;
+            }
+            for source in &numeric_sources {
+                assert_eq!(
+                    decide(source, 0, &candidate, index),
+                    ConnectionDecision::Allowed,
+                    "{}",
+                    candidate.kind.key
+                );
+            }
+            for ty in [Keys::TYPE_TEXTURE_2D, "acacia.shader.type.sampler"] {
+                let mut resource = node(Keys::NODE_SAMPLE_TEXTURE_2D);
+                resource.ports[2].data_type = descriptor(ty).unwrap();
+                assert!(matches!(
+                    decide(&resource, 2, &candidate, index),
+                    ConnectionDecision::Rejected { .. }
+                ));
+                let mut invalid = candidate.clone();
+                invalid.ports[index].data_type = descriptor(ty).unwrap();
+                assert!(matches!(
+                    decide(&resource, 2, &invalid, index),
+                    ConnectionDecision::Rejected { .. }
+                ));
+            }
+        }
+    }
+}

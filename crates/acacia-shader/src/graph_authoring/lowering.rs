@@ -206,7 +206,8 @@ pub(super) fn lower(
         let mut ports = node.ports.iter().collect::<Vec<_>>();
         ports.sort_by_key(|port| port.id);
         for port in ports {
-            let Some((direction, index, expectation)) = port_semantic(plan.category, port.definition.key.as_str())
+            let Some((direction, index, expectation)) =
+                port_semantic(plan.category, node.kind.key.as_str(), port.definition.key.as_str())
             else {
                 diagnostics.push(
                     GraphDiagnostic::error(

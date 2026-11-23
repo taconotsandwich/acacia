@@ -12,13 +12,13 @@ use acacia_graph::{
 };
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
-    shader_graph_node_kinds,
+    shader_graph_node_is_polymorphic, shader_graph_node_kinds,
 };
 
 /// The key of the template a new Shader Graph asset starts as.
 pub const UNLIT_TEMPLATE: &str = "acacia.shader.template.unlit";
 
-/// The types an arithmetic port takes, as the compiler's numeric
+/// The types a polymorphic port takes, as the compiler's numeric
 /// expectation lists them.
 const NUMERIC_TYPES: [&str; 5] = [
     Keys::TYPE_FLOAT,
@@ -85,7 +85,7 @@ impl GraphSchemaProvider for ShaderGraphSchema {
         }
     }
 
-    /// Arithmetic takes any numeric type, as the compiler does; every other
+    /// Polymorphic nodes take any numeric type, as the compiler does; every other
     /// port takes its own type.
     fn connection_policy(
         &self,
@@ -97,13 +97,17 @@ impl GraphSchemaProvider for ShaderGraphSchema {
             return refused;
         }
         let numeric = |end: ConnectionEnd<'_>| NUMERIC_TYPES.contains(&end.port.data_type.key.as_str());
-        let arithmetic_input = matches!(
-            input.port.definition.key.as_str(),
-            Keys::PORT_ARITHMETIC_A | Keys::PORT_ARITHMETIC_B
-        );
-        let arithmetic_output = output.port.definition.key.as_str() == Keys::PORT_ARITHMETIC_RESULT;
-        if (arithmetic_input || arithmetic_output) && numeric(output) && numeric(input) {
-            ConnectionDecision::Allowed
+        if shader_graph_node_is_polymorphic(input.node.kind.key.as_str())
+            || shader_graph_node_is_polymorphic(output.node.kind.key.as_str())
+        {
+            if numeric(output) && numeric(input) {
+                ConnectionDecision::Allowed
+            } else {
+                ConnectionDecision::Rejected {
+                    code: "graph.port_type".to_string(),
+                    message: "polymorphic Shader Graph ports require numeric types".to_string(),
+                }
+            }
         } else {
             exact_type_connection(output, input)
         }
