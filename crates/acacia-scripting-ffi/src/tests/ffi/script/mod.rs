@@ -4,6 +4,7 @@ mod attachment;
 mod browser_registration;
 mod clone_basic;
 mod clone_pending;
+mod fixed_blob;
 mod lifecycle_attach;
 mod lifecycle_controls;
 mod lifecycle_fields;
