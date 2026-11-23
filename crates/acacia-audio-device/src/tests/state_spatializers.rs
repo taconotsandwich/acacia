@@ -70,7 +70,7 @@ fn each_play_owns_its_renderer_and_custom_tails_are_reclaimed_off_render() {
     let mut commands = receiver.try_iter().collect::<Vec<_>>().into_iter();
     let mut first = [0.0; 2];
     let mut tail = [0.0; 2];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for command in commands.by_ref() {
             mixer.apply_command(command).unwrap();
         }

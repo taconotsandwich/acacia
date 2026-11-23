@@ -1,6 +1,6 @@
 use super::*;
 use crate::output::runtime::OutputPlatform;
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn playing_output(
     platform: OutputPlatform,

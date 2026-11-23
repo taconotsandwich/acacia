@@ -161,7 +161,7 @@ fn signed_automation_cannot_replace_a_gain_curve_even_through_raw_commands() {
             .unwrap(),
     };
     let mut output = [0.0; 8];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(voice).unwrap();
         mixer.apply_command(bus).unwrap();
         mixer.apply_command(pan).unwrap();
@@ -372,7 +372,7 @@ fn fade_curve_replace_render_and_reset_do_not_allocate_or_free() {
             .unwrap(),
     };
     let mut output = [0.0; 32];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(voice).unwrap();
         mixer.apply_command(bus).unwrap();
         mixer.apply_command(missing).unwrap();
@@ -406,7 +406,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
         })
         .unwrap();
     let mut output = [0.0; 48];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.render(&mut output, 24, 2, 48_000)
     });
     assert_eq!(memory.allocations, 0);
@@ -435,7 +435,7 @@ fn pan_automation_is_sample_accurate_and_cancellation_reveals_latest_base() {
         target: ClockAutomationTarget::VoicePan(VoiceId(1)),
         curve: AutomationCurve::default(),
     };
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(cancel).unwrap();
         mixer.render(&mut output[..2], 1, 2, 48_000);
     });
@@ -472,7 +472,7 @@ fn spatial_pan_automation_balances_each_output_sample() {
     let mut base = [0.0; 48];
     let mut output = [0.0; 48];
     reference.render(&mut base, 24, 2, 48_000);
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         automated.render(&mut output, 24, 2, 48_000)
     });
     assert_eq!(memory.allocations, 0);

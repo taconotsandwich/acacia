@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn frames(start: usize, end: usize, channels: usize) -> Vec<f32> {
     (start..end)

@@ -620,7 +620,7 @@ fn a_playing_tree_ticks_as_cheaply_as_a_nested_parent() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle = crate::test_allocation::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     asset(&mut h, "blend", blend());
@@ -632,7 +632,7 @@ fn a_playing_tree_ticks_as_cheaply_as_a_nested_parent() {
     h.render(64);
     h.tick();
     h.render(64);
-    let stable = crate::test_allocation::measure_memory_operations(|| h.tick());
+    let stable = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(stable.allocations, idle.allocations);
     level(&h.render(64), BLEND);
 }

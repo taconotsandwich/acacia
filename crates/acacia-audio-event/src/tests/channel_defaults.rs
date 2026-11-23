@@ -188,7 +188,7 @@ fn mono_clip_pcm_and_generators_route_to_the_configured_center_speaker() {
             }
         }
         let mut output = [0.0; 384];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 64, 6, 48_000);
         });
@@ -238,7 +238,7 @@ fn invalid_default_layout_matrices_are_rejected_even_with_a_valid_override() {
             ..Default::default()
         },
     };
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(command).unwrap();
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));

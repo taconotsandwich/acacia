@@ -434,7 +434,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle = crate::test_allocation::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut clips = Harness::new(256);
     tone(&mut clips, "a", 480_000, A);
@@ -443,7 +443,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     clips.render(64);
     clips.tick();
     clips.render(64);
-    let stable = crate::test_allocation::measure_memory_operations(|| clips.tick());
+    let stable = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| clips.tick());
     assert_eq!(stable.allocations, idle.allocations);
     level(&clips.render(64), A);
 
@@ -457,7 +457,7 @@ fn a_playing_sequence_ticks_as_cheaply_as_a_nested_parent() {
     children.render(64);
     children.tick();
     children.render(64);
-    let stable = crate::test_allocation::measure_memory_operations(|| children.tick());
+    let stable = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| children.tick());
     assert_eq!(stable.allocations, idle.allocations);
     level(&children.render(64), B);
 }

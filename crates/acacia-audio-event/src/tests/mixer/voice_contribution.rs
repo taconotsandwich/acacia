@@ -547,7 +547,7 @@ fn metering_allocates_nothing_on_the_render_path() {
     mix.audio.pause(voices[4]).unwrap();
     mix.audio.stop(voices[5], Fade::NONE).unwrap();
     let mut output = vec![0.0; 2_048];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mix.commands();
         for _ in 0..4 {
             mix.engine.render(&mut output, 1_024, 2, 48_000);

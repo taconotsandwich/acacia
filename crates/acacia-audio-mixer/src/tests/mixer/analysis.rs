@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use super::*;
 use crate::config::{AudioConfig, BusConfig};
 use crate::mixer::{MixerEngine, RenderLimits};
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, Fade, VoiceSource, VoiceStart};
 use acacia_audio_core::{BusId, VoiceId};
 

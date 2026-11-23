@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn restart_signal_admission_precedes_allocation_and_follows_every_owner() {

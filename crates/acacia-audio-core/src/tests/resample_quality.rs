@@ -14,7 +14,7 @@ fn wide_resampling_matches_independent_mono_channels_at_edges_and_fractional_pha
             for phase in [0.0, 0.37, 950.5] {
                 let mut scratch = ResampleScratch::default();
                 let mut actual = Vec::with_capacity(97 * channels);
-                let memory = crate::test_allocation::measure_memory_operations(|| {
+                let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                     convert_source_format_into(
                         &input,
                         ResampleSpec {
@@ -194,7 +194,7 @@ fn response_matches_analytic_bandlimited_signals_and_rejects_aliases() {
 
 #[test]
 fn sixty_four_stereo_conversions_per_callback_never_allocate() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     let mut scratch = ResampleScratch::default();
     for source_rate in [44_100, 96_000, 192_000, 763_200, 765_017, 768_000] {
         let input =

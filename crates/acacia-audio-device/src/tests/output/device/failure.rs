@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 fn device_failure_storage_is_admitted_before_allocation_and_outlives_the_stream_owner() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             DeviceFailure::new(&memory),
             Err(AudioError::MemoryBudget { .. })
@@ -16,7 +16,7 @@ fn device_failure_storage_is_admitted_before_allocation_and_outlives_the_stream_
     memory.set_limit(None, bytes).unwrap();
     let stream = DeviceFailure::new(&memory).unwrap();
     let callback = stream.clone();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         callback.failed.store(true, Ordering::Release);
         assert!(stream.failed.load(Ordering::Acquire));
     });

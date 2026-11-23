@@ -78,7 +78,7 @@ fn full_managed_notice_batches_reuse_admitted_storage_and_retain_payloads() {
                 .set_limit(None, memory.usage(None).reserved_bytes)
                 .unwrap();
             let capacity = output.len() as i32;
-            let measured = crate::test_allocation::measure_memory_operations(|| {
+            let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                 // SAFETY: `output` holds `capacity` writable notices.
                 let polled = unsafe {
                     crate::ffi::notices::acacia_audio_poll_notices(output.as_mut_ptr(), capacity)

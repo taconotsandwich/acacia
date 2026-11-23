@@ -30,7 +30,7 @@ impl Harness {
 
     fn render(&mut self, frames: usize) -> Vec<f32> {
         let mut output = vec![0.0; frames * self.channels];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut self.mixer, &self.commands);
             self.mixer
                 .render(&mut output, frames, self.channels, 48_000);

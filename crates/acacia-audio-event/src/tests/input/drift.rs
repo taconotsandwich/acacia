@@ -73,7 +73,7 @@ fn monitor_correction_reaches_rendering_without_callback_allocations() {
     rig.apply_commands();
     rig.writer.write(&[0.25; 1200]);
     let mut out = [0.0; 480];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for _ in 0..200 {
             rig.mixer.render(&mut out, 480, 1, 48_000);
             rig.mixer.advance_clock(480);

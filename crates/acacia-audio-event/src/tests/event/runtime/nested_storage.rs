@@ -180,7 +180,7 @@ fn full_marker_backlogs_retain_only_referenced_children_without_update_allocatio
             dsp_sample: 0,
         });
     }
-    let measured = crate::test_allocation::measure_memory_operations(|| h.tick());
+    let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(measured.allocations, 0);
     assert_eq!(measured.deallocations, 0);
     assert!(!h.events.retired_definitions.contains_key(&children[1]));

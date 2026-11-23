@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn chunk_bytes() -> u32 {
     crate::stream::buffers::default_read_chunk_bytes()

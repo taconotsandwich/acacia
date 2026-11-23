@@ -9,7 +9,7 @@ fn output_history_refuses_before_allocation_and_releases_with_its_owner() {
         .unwrap();
     let mut bytes = 0;
     let operations =
-        crate::test_allocation::measure_memory_operations(|| {
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             match OutputCursor::new(12, &memory) {
                 Err(AudioError::MemoryBudget {
                     requested,
@@ -37,7 +37,7 @@ fn output_history_refuses_before_allocation_and_releases_with_its_owner() {
 #[test]
 fn output_history_rejects_invalid_width_without_allocating() {
     let memory = AudioMemory::default();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for channels in [0, 65, u16::MAX] {
             assert!(matches!(
                 OutputCursor::new(channels, &memory),
@@ -69,7 +69,7 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
         .unwrap();
     let mut bytes = 0;
     let operations =
-        crate::test_allocation::measure_memory_operations(|| {
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             match FormatAdapter::new(source, destination, &layout, &memory) {
                 Err(AudioError::MemoryBudget {
                     requested,
@@ -84,7 +84,7 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
     memory
         .set_limit(Some(AudioMemoryCategory::Streams), bytes - 1)
         .unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(
             matches!(FormatAdapter::new(source, destination, &layout, &memory),
             Err(AudioError::MemoryBudget { requested, .. }) if requested == bytes)
@@ -155,7 +155,7 @@ fn invalid_output_conversion_refuses_without_allocating() {
         sample_rate: 48_000,
     };
     let memory = AudioMemory::default();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for invalid in [
             AudioPcmFormat {
                 channels: 0,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::config::{AudioConfig, BusConfig, VcaConfig};
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioConfig {
     AudioConfig {

@@ -16,7 +16,7 @@ fn detector_history_keeps_channel_polarity_and_a_fixed_clock_delay() {
         history.input(104).at(3).frame(0),
         Some([4.0, -4.0].as_slice())
     );
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         history.record(&[5.0, -5.0, 6.0, -6.0, 7.0, -7.0, 8.0, -8.0], 2, 104);
         assert_eq!(history.input(104).frame(0), Some([1.0, -1.0].as_slice()));
         assert_eq!(history.input(108).frame(3), Some([8.0, -8.0].as_slice()));

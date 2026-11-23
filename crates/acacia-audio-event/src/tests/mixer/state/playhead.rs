@@ -346,7 +346,7 @@ fn seeking_and_relooping_never_allocate_on_the_render_thread() {
     render_mono(&mut mixer, 64);
     let mut output = vec![0.0f32; 256];
 
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         seek(&mut mixer, 2_000);
         mixer.render(&mut output, 256, 1, 48_000);
         set_loop(&mut mixer, true, Some(100..2_000));

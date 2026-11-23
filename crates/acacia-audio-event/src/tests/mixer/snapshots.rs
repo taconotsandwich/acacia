@@ -227,7 +227,7 @@ fn snapshot_retries_full_queue_and_callback_has_no_memory_operations() {
     h.drain();
     h.mixer.update_snapshots().unwrap();
     let command = h.receiver.recv().unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.apply_command(command).unwrap();
         h.engine.render(&mut [0.0; 512], 512, 1, 1_000);
     });

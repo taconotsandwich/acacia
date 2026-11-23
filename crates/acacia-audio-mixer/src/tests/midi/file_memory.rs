@@ -1,6 +1,6 @@
 use super::*;
 use crate::midi::file::timeline::recording::{BorrowedTimeline, RecordedTimeline};
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn source(tracks: usize, notes: usize) -> Vec<u8> {
     let mut track = vec![0, 0xff, 1, 4, b't', b'e', b'x', b't'];

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::voice::time_stretch::{TimeStretchQuality, mapping::StreamFrame};
 
 fn save(source: &PreparedTimeStretch) -> Vec<u8> {

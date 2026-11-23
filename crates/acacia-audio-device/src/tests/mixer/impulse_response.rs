@@ -334,7 +334,7 @@ fn direct_impulse_assignment_respects_backpressure_and_cancels_pending_asset_loa
         panic!("prepared effect")
     };
     let mut signal = [1.0, 1.0, 0.0, 0.0];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         effect.processor.process(&mut signal, 2, 2, 48_000, None)
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

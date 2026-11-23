@@ -5,7 +5,7 @@ use super::*;
 use crate::dsp::DspSidechain;
 use crate::dsp::multiband::DynamicsBandConfig;
 use crate::dsp::sidechain::DspSidechainInternal;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FRAMES: usize = 2048;
 const CHECKPOINT: usize = 1024;

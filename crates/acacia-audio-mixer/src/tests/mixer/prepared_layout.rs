@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn shared_layout_admits_before_cloning_and_remains_charged_until_final_release() {

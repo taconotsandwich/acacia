@@ -2,7 +2,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use crate::analysis::{LoudnessAnalyzer, LoudnessHistogram, LoudnessShared, LoudnessSnapshot};
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_mixer::analysis::loudness::filter::KWeighting;
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 

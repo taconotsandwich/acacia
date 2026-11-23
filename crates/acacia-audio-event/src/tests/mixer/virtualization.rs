@@ -210,7 +210,7 @@ fn virtual_voices_finish_and_retire_without_render_thread_memory_operations() {
         monitors.push(h.audio.voice_monitor(voice).unwrap());
     }
     h.commands();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.mixer.render(&mut [0.0; 16], 8, 2, 48_000);
     });
     assert_eq!(memory.allocations, 0);

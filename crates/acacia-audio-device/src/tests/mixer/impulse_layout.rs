@@ -24,7 +24,7 @@ fn verify(effect: &mut dyn DspEffect, layout: &SpeakerLayout) {
     let channels = layout.channels();
     let mut samples = vec![0.0; 8 * channels];
     samples[..channels].fill(1.0);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for chunk in samples.chunks_mut(3 * channels) {
             effect.process(chunk, chunk.len() / channels, channels, 48_000, None);
         }

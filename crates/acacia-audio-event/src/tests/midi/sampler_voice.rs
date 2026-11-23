@@ -84,7 +84,7 @@ fn sampler_voice_scheduling_pause_message_retirement_and_key_off_do_not_allocate
     send(&audio, voice, &[0x90, 60, 127], 14);
     send(&audio, voice, &[0x80, 60, 0], 24);
     let mut output = [0.0; 32];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut output);
     });
@@ -104,7 +104,7 @@ fn sampler_voice_scheduling_pause_message_retirement_and_key_off_do_not_allocate
     assert_eq!(monitor.read(), paused);
     assert_eq!(output, [0.0; 32]);
     audio.resume(voice).unwrap();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut output);
     });
@@ -112,7 +112,7 @@ fn sampler_voice_scheduling_pause_message_retirement_and_key_off_do_not_allocate
     assert!(output.iter().all(|v| *v > 0.0));
     assert_eq!(monitor.read().late_messages, 1);
     audio.key_off(voice).unwrap();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut output);
     });
@@ -149,14 +149,14 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         let monitor = audio.midi_sampler_monitor(voice).unwrap();
         send(&audio, voice, &[0x90, 60, 127], 64);
         send(&audio, voice, &[0x90, 62, 127], 64);
-        let memory = crate::test_allocation::measure_memory_operations(|| apply(&mut mixer, &rx));
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert_eq!(monitor.read().pending_messages, 1);
         assert_eq!(monitor.read().rejected_messages, 1);
         audio.clear_midi_messages(voice).unwrap();
         send(&audio, voice, &[0x90, 64, 127], 0);
         let mut output = [0.0; 32];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             render(&mut mixer, &mut output);
         });
@@ -168,7 +168,7 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         // The message follows the stop in the same command batch: its voice
         // has already gone, so the complete payload must be reclaimed later.
         send(&audio, voice, &[0x90, 65, 127], 0);
-        let memory = crate::test_allocation::measure_memory_operations(|| apply(&mut mixer, &rx));
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     }
 }
@@ -296,7 +296,7 @@ fn file_end_clears_live_input_without_allowing_queued_notes_to_revive_playback()
     apply(&mut mixer, &rx);
     let mut output = [0.0; 32];
     let memory =
-        crate::test_allocation::measure_memory_operations(|| render(&mut mixer, &mut output));
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| render(&mut mixer, &mut output));
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(output[8..16].iter().all(|value| *value > 0.0));
     assert!(output[16..].iter().all(|value| *value == 0.0));
@@ -327,7 +327,7 @@ fn paused_file_seek_chases_notes_and_reclaims_replaced_sampler_off_callback() {
     audio.seek_midi(voice, 12).unwrap();
     audio.seek_midi(voice, 10).unwrap();
     let mut output = [0.0; 32];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         for _ in 0..4 {
             render(&mut mixer, &mut output);
@@ -470,7 +470,7 @@ fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands(
     let memory = audio.memory();
     let baseline = memory.usage(None).reserved_bytes;
     memory.set_limit(None, baseline).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             audio.send_midi_bytes(voice, &[0x90, 60, 127], 0.into()),
             Err(AudioError::MemoryBudget { .. })
@@ -479,7 +479,7 @@ fn sampler_borrowed_messages_reserve_before_copying_and_release_failed_commands(
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(rx.is_empty());
     memory.set_limit(None, baseline + 3).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         audio
             .send_midi_bytes(voice, &[0x90, 60, 127], 0.into())
             .unwrap();

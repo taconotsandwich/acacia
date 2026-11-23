@@ -192,7 +192,7 @@ fn a_pending_stop_never_allocates_on_the_render_thread() {
     render_mono(&mut mixer, 64);
     let mut output = vec![0.0f32; 256];
 
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         stop_at(&mut mixer, 200, Fade::linear(0.002));
         mixer.render(&mut output, 256, 1, 48_000);
         mixer.advance_clock(256);

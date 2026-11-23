@@ -102,7 +102,7 @@ fn writing_never_allocates() {
     let (mut writer, _reader) = ring(1_024, 2, &clock);
     let block = vec![0.5; 1_024];
 
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         writer.write(&block);
         writer.write(&block);
         // The third block overflows.

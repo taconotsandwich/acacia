@@ -54,7 +54,7 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
         let mut output = Vec::with_capacity(100_000);
         let mut phase = 0.0;
         let mut position = 0.0;
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             loop {
                 let requested = streaming_input_frames(1, phase, 48_000.0 * rate, 44_100);
                 source.fill(requested, None, |index, samples| {
@@ -155,7 +155,7 @@ fn reset_rebases_source_mapping_without_reallocating() {
     source.fill(128, None, |index, samples| {
         buffered_input(index, 48_000, samples)
     });
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         source.reset(12_345);
         source.fill(128, None, |index, samples| {
             buffered_input(index, 48_000, samples)

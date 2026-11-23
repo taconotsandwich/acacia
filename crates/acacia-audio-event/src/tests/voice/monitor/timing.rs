@@ -29,7 +29,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
         .unwrap();
     producer.write_interleaved(&[0.5; 120]);
     let mut output = [0.0; 480];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.render(&mut output, 480, 1, 48_000);
         engine.advance_clock(480);
         engine.render(&mut output, 480, 1, 48_000);
@@ -49,7 +49,7 @@ fn streaming_starvation_freezes_playhead_and_markers_until_the_callback_resumes(
     assert!(monitor.poll_marker().is_none());
     producer.write_interleaved(&[0.5; 480]);
     producer.finish();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.render(&mut output, 480, 1, 48_000);
     });
     assert_eq!(operations.allocations, 0);
@@ -99,7 +99,7 @@ fn marker_backpressure_is_bounded_without_callback_allocations() {
         })
         .unwrap();
     let mut output = [0.0; 512];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.render(&mut output, 512, 1, 48_000);
     });
     assert_eq!(operations.allocations, 0);

@@ -1,7 +1,7 @@
 use super::bus_bindings::{play_on, sent_by_tick, volume_of};
 use super::*;
 use crate::live_update::AudioLiveEdit;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 /// A centred voice reaches each channel through the constant-power pan.
 const CENTRE: f32 = std::f32::consts::FRAC_1_SQRT_2;

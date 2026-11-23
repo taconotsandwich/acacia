@@ -93,7 +93,7 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
     h.activate(snapshot("second", -12.0, 0.0));
     h.mixer.update_snapshots().unwrap();
     let command = h.receiver.recv().unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.apply_command(command).unwrap();
         h.engine.render(&mut [0.0; 16], 16, 1, 1_000);
     });
@@ -129,14 +129,14 @@ fn snapshot_priority_replacement_rejection_and_reset_never_free_on_the_render_th
         bus: BusId(0),
         mix: invalid,
     };
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.apply_command(unknown).unwrap();
         h.engine.apply_command(invalid).unwrap();
     });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     close(h.engine.graph.buses[0].snapshot.gain_at(0), -12.0);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.graph.reset();
         h.engine.render(&mut [0.0; 16], 16, 1, 1_000);
         h.engine

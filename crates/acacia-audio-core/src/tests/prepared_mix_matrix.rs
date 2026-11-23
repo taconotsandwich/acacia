@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn prepared_matrix_refuses_before_copying_and_shares_one_reservation_until_final_release() {

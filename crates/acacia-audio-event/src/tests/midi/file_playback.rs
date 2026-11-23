@@ -36,7 +36,7 @@ fn scheduled_start_lateness_and_end_events_are_allocation_free() {
     clock.advance(99);
     assert!(player.pop_due().unwrap().is_none());
     clock.advance(1);
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(take(&mut player), (100, 100, 0, 0));
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));

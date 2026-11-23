@@ -8,7 +8,7 @@ fn web_transfer_admission_and_pending_owners_share_one_charge() {
         .unwrap();
     let mut bytes = 0;
     let operations =
-        crate::test_allocation::measure_memory_operations(|| match reserve(&memory, 512, 2, 47) {
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| match reserve(&memory, 512, 2, 47) {
             Err(AudioError::MemoryBudget {
                 requested,
                 available: 0,
@@ -35,7 +35,7 @@ fn web_transfer_admission_and_pending_owners_share_one_charge() {
 #[test]
 fn web_transfer_capacities_cannot_wrap_before_admission() {
     let memory = AudioMemory::default();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for (frames, channels, buffers) in [
             (u32::MAX, 64, u32::MAX),
             (0, 2, 2),

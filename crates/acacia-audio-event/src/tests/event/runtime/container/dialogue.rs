@@ -521,7 +521,7 @@ fn a_pick_does_not_allocate() {
         Some("fallback"),
     );
     let mut random = Random::new(SEED);
-    let pick = crate::test_allocation::measure_memory_operations(|| {
+    let pick = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let path = dialogue
             .best_path(|argument| {
                 Some(if argument == "speaker" {
@@ -553,7 +553,7 @@ fn a_playing_line_costs_what_a_nested_parent_costs() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle = crate::test_allocation::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     let root = speak(
@@ -569,7 +569,7 @@ fn a_playing_line_costs_what_a_nested_parent_costs() {
     h.render(64);
     h.tick();
     h.render(64);
-    let playing = crate::test_allocation::measure_memory_operations(|| h.tick());
+    let playing = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(playing.allocations, idle.allocations);
     assert_eq!(h.events.child(root).unwrap(), Some(child));
 }

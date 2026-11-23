@@ -136,7 +136,7 @@ fn malformed_and_oversized_streams_recover_without_allocating_or_emitting_fragme
     let mut actual = [[0; 4]; 8];
     let mut sizes = [0; 8];
     let mut count = 0;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         decoder.push(
             &[
                 0, 0x90, 60, 0xf4, 1, 0xf0, 0x7d, 1, 2, 3, 0xf8, 4, 0xf7, 0x90, 61, 0xf9, 100,

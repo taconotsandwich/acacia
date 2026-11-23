@@ -4,7 +4,7 @@ use super::*;
 fn wake_refuses_before_allocation_and_retains_its_budget_until_last_owner() {
     let memory = acacia_audio_core::AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             RenderWake::new(&memory),
             Err(acacia_audio_core::AudioError::MemoryBudget { .. })

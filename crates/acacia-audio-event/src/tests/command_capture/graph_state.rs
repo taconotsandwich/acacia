@@ -63,7 +63,7 @@ fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
     let size = original.snapshot_size().unwrap();
     let mut bytes = vec![0; size];
     let mut writer = std::io::Cursor::new(bytes.as_mut_slice());
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(original.snapshot_size().unwrap(), size);
         assert_eq!(original.write_snapshot(&mut writer).unwrap(), size);
     });

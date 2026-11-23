@@ -65,7 +65,7 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
         .set_graph_value(voice, "new", GraphValue::Float(0.5), 8)
         .unwrap();
     let mut opening = [0.0; 8];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut opening);
     });
@@ -78,7 +78,7 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
     assert_eq!(mixer.drain_reclaims(), 0);
     let mut ending = [0.0; 2];
     let operations =
-        crate::test_allocation::measure_memory_operations(|| render(&mut mixer, &mut ending));
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| render(&mut mixer, &mut ending));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(ending, [0.375; 2]);
     assert_eq!(
@@ -279,7 +279,7 @@ fn graph_budget_refusal_preserves_playback_and_releases_replacement_after_reclam
         .set_graph_value(voice, "old", GraphValue::Float(0.5), 2)
         .unwrap();
     let mut opening = [0.0; 4];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         render(&mut mixer, &mut opening);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -289,7 +289,7 @@ fn graph_budget_refusal_preserves_playback_and_releases_replacement_after_reclam
     let overlap = memory.usage(None).reserved_bytes;
     assert!(overlap > retained);
     let mut ending = [0.0; 4];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut ending);
     });

@@ -183,7 +183,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
             )
             .unwrap();
         let mut output = vec![0.0; 8 * width];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             for chunk in output.chunks_mut(3 * width) {
                 let frames = chunk.len() / width;
@@ -363,7 +363,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
             )
             .unwrap();
         let mut output = [0.0; 128];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 64, 2, 48_000);
             mixer.advance_clock(64);
@@ -375,7 +375,7 @@ fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
         );
         assert!(output.iter().all(|value| value.is_finite()), "{kind:?}");
         audio.key_off(voice).unwrap();
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 64, 2, 48_000);
         });
@@ -432,7 +432,7 @@ fn graph_granular_node_reuses_the_generator_and_releases_on_key_off() {
     )
     .unwrap();
     let mut output = [0.0; 128];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         mixer.render(&mut output, 64, 2, 48_000);
     });

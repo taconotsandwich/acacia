@@ -1,7 +1,7 @@
 #[cfg(feature = "ffi")]
 use crate::processor::sdk;
 use crate::processor::test_fixture::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
 #[cfg(feature = "ffi")]
 #[path = "processor/ffi.rs"]

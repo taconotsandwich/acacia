@@ -366,7 +366,7 @@ fn unprepared_and_mismatched_transposition_commands_are_rejected_without_callbac
             modulator: Some(Modulator::transposition(12.0, constant(1.0))),
             prepared,
         };
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             f.engine.apply_command(command).unwrap();
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));

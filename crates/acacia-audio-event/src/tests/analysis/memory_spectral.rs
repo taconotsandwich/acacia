@@ -34,7 +34,7 @@ fn spectrum_plan_storage_covers_preparation_allocations_and_releases_with_the_an
             ..Default::default()
         };
         let mut analyzer = None;
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             analyzer = Some(SpectrumAnalyzer::new(&options, 48_000, Some(&memory)).unwrap());
         });
         let admitted = memory.usage(None).reserved_bytes;
@@ -83,7 +83,7 @@ fn spectral_admission_precedes_buffer_allocation_and_readers_retain_their_charge
         let memory = AudioMemory::default();
         let category = Some(AudioMemoryCategory::Analysis);
         memory.set_limit(category, 0).unwrap();
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert!(matches!(
                 prepare(constant_q, &memory),
                 Err(AudioError::MemoryBudget { .. })
@@ -95,7 +95,7 @@ fn spectral_admission_precedes_buffer_allocation_and_readers_retain_their_charge
         let (mut analyzer, reading) = prepare(constant_q, &memory).unwrap();
         let retained = memory.usage(None).reserved_bytes;
         let samples = [0.25; 512];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             analyzer.analyze(&samples, 1, 48_000, 0);
             analyzer.reset();
             analyzer.analyze(&samples, 1, 48_000, 512);

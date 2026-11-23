@@ -219,7 +219,7 @@ fn scheduled_pause_seek_key_off_and_reclaim_allocate_nothing_on_callback() {
     let monitor = audio.granular_monitor(voice).unwrap();
     let playback = audio.voice_monitor(voice).unwrap();
     let mut output = [0.0; 32];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut output);
     });
@@ -239,7 +239,7 @@ fn scheduled_pause_seek_key_off_and_reclaim_allocate_nothing_on_callback() {
     render(&mut mixer, &mut output);
     assert!((monitor.read().playhead_seconds - (0.5 + 32.0 / 48_000.0)).abs() < 1e-8);
     audio.key_off(voice).unwrap();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         for _ in 0..4 {
             render(&mut mixer, &mut output);

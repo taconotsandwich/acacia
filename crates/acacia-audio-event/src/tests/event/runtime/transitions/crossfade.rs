@@ -33,7 +33,7 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         }
         assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
         let mut output = [0.0; 96];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             h.engine.render(&mut output, 48, 2, 48_000);
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -53,7 +53,7 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
             Some(24_000)
         );
         assert_eq!(h.events.instance(id).unwrap().retiring.len(), count);
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             h.engine.render(&mut output, 48, 2, 48_000);
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -219,7 +219,7 @@ fn cancelling_a_prepared_crossfade_keeps_owned_sources_and_releases_destination_
         original
     );
     let mut output = [0.0; 1024];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.render(&mut output, 512, 2, 48_000)
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

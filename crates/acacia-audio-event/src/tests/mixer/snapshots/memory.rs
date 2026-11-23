@@ -1,6 +1,6 @@
 use super::*;
 use crate::AudioEventId;
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_mixer::mixer::snapshots::SnapshotActivation;
 use acacia_audio_mixer::mixer::snapshots::Snapshots;

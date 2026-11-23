@@ -152,7 +152,7 @@ fn runtime_reset_cancels_pending_replacements_without_callback_destruction() {
     h.events.set_timeline_position(id, 0.01).unwrap();
     h.tick();
     let mut producer = delay_replacement(&mut h, id, 1);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.reset_runtime_generation();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

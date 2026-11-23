@@ -62,7 +62,7 @@ fn configure(mixer: &mut MixerEngine, spatial: bool, modulated: bool) {
 
 fn render(mixer: &mut MixerEngine, output: &mut [f32], channels: usize) {
     let frames = output.len() / channels;
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.render(output, frames, channels, 48_000);
         mixer.advance_clock(frames as u64);
     });

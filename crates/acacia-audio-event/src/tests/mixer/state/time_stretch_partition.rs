@@ -46,7 +46,7 @@ fn buffered_stretch_preserves_pcm_markers_and_live_controls_across_callback_size
                 }
                 let mut batch = [0.0; 512];
                 let mut single = [0.0; 512];
-                let operations = crate::test_allocation::measure_memory_operations(|| {
+                let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                     engines[0].render(&mut batch, 512, 1, 48_000);
                     engines[0].advance_clock(512);
                     for sample in &mut single {

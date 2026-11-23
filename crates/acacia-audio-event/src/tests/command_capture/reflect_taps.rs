@@ -307,7 +307,7 @@ fn a_speaker_layout_pans_a_tap_as_it_pans_the_direct_sound() {
         }))
         .unwrap();
     let mut output = vec![0.0; 128 * channels];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         while let Ok(command) = receiver.try_recv() {
             engine.apply_command(command).unwrap();
         }

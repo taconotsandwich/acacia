@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FADE_SECONDS: f32 = 1.0;
 const FADE_FRAMES: u64 = 48_000;

@@ -19,7 +19,7 @@ fn live_makeup_gain_moves_smoothly_to_the_reported_target() {
         Some(-24.0)
     );
     let mut output = [0.1; 512];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         effect.process(&mut output, 512, 1, 48_000, None);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

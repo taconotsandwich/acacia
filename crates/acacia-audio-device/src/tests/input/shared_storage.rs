@@ -69,7 +69,7 @@ fn shared_capture_admits_storage_before_allocating_and_releases_on_drop() {
         .unwrap();
     let mut bytes = 0;
     let operations =
-        crate::test_allocation::measure_memory_operations(|| {
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             match CaptureBuffers::new(
                 4096,
                 FORMAT,
@@ -196,7 +196,7 @@ fn shared_capture_dispatches_without_allocating_and_changes_owner_on_rebuild() {
         callback_delay_nanos: 0,
         source: AudioTimestampSource::Host,
     };
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for sink in &mut buffers.sinks {
             let mut callback = sink.callback.try_lock().unwrap();
             sink.adapter

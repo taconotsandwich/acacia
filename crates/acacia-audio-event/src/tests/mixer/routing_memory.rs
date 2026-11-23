@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioConfig, AudioMixer, AudioState, BusConfig};
 use acacia_audio_core::AudioMemory;
 use acacia_audio_mixer::mixer::topology::BusRoute;

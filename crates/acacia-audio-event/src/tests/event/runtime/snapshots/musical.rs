@@ -123,7 +123,7 @@ fn covered_snapshot_ramps_also_freeze_when_their_boundary_is_rendered() {
 
 #[test]
 fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
-    use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+    use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
     let mut h = Harness::new(16);
     asset(&mut h, "duck.acaciadata", 0.0, 0.0);
     tone(&mut h);

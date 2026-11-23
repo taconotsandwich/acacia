@@ -45,7 +45,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             .set_placement(voice, Placement::At3D(Vec3::X))
             .unwrap();
         let command = receiver.recv().unwrap();
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             mixer.apply_command(command).unwrap();
             mixer.advance_clock(1);
             mixer.dispatch_scheduled();
@@ -77,7 +77,7 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         };
         audio.set_cone(voice, Some(changed_cone)).unwrap();
         audio.set_occlusion(voice, changed_occlusion).unwrap();
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for command in receiver.try_iter() {
                 mixer.apply_command(command).unwrap();
             }

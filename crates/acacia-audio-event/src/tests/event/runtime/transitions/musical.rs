@@ -177,7 +177,7 @@ fn independent_clock_deadlines_can_change_which_layer_controls_the_group_boundar
     assert!(at > first_time.dsp_sample());
     let frames = (at - h.beat.clock_sample()) as usize;
     let mut output = vec![0.0; (frames + 128) * 2];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         while let Ok(command) = h.receiver.try_recv() {
             h.engine.apply_command(command).unwrap();
         }

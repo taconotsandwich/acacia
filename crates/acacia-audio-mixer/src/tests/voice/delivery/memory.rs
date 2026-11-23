@@ -113,7 +113,7 @@ fn delivery_payload_admission_rolls_back_both_arrays_and_transfer_does_not_alloc
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     let mut batch = PlaybackBatch::default();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         delivery.take(&mut batch);
         batch.consume(0, 1);
         batch.finish();

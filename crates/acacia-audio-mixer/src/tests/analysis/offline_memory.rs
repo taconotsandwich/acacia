@@ -53,7 +53,7 @@ fn rejected_offline_preparation_does_not_admit_the_source_or_leak_analyzers() {
     memory
         .set_limit(Some(AudioMemoryCategory::Analysis), 0)
         .unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             AudioClipAnalysis::new(&source, &options, &memory),
             Err(AudioError::MemoryBudget { .. })
@@ -119,7 +119,7 @@ fn offline_spectral_taps_share_the_job_budget_and_release_after_analysis() {
         AudioClipAnalysis::new(&source, &options, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(
             job.step(128).unwrap().state,
             AudioClipAnalysisState::Finished

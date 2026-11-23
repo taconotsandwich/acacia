@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioConfig, AudioState, MixerEngine, PlayOptions, StreamBufferOptions};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;

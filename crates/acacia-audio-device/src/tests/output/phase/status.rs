@@ -7,7 +7,7 @@ fn phase_status_admits_its_boxed_failure_callback_before_allocating() {
     memory.set_limit(None, 0).unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let observed = calls.clone();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             Status::new(
                 move || {
@@ -67,7 +67,7 @@ fn framework_notifications_retain_storage_and_ignore_retired_output() {
     let bytes = memory.usage(None).reserved_bytes;
     drop(notifications);
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         prepared.call((1,));
         assert_eq!(status.prepared.load(Ordering::Acquire), 1);
         completed.call((0,));

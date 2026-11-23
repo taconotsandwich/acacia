@@ -11,7 +11,7 @@ fn impulse_clip(frames: usize) -> AudioClip {
 
 fn render_without_memory_operations(h: &mut Harness, output: &mut [f32]) {
     let frames = output.len() / 2;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.commands();
         h.mixer.render(output, frames, 2, 48_000);
         h.mixer.advance_clock(frames as u64);

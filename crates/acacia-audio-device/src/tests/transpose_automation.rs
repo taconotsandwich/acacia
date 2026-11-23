@@ -87,7 +87,7 @@ impl Fixture {
     }
 
     fn drain(&mut self) {
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             while let Ok(command) = self.commands.try_recv() {
                 self.engine.apply_command(command).unwrap();
             }
@@ -97,7 +97,7 @@ impl Fixture {
 
     fn render(&mut self, output: &mut [f32], chunk: usize) {
         self.drain();
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for block in output.chunks_mut(chunk) {
                 self.engine.render(block, block.len(), 1, RATE);
                 self.engine.advance_clock(block.len() as u64);

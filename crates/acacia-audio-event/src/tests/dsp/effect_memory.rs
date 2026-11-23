@@ -1,6 +1,6 @@
 use super::*;
 use crate::dsp::chain::EffectChain;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::dsp::chain::preparation::EffectImpulse;
 use acacia_audio_mixer::dsp::chain::preparation::EffectPreparation;

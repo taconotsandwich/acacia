@@ -112,8 +112,9 @@ pub mod voice;
 pub const WEB_WORKLET_RUSTFLAG: &str = "-C target-feature=+atomics,+bulk-memory,+mutable-globals -C link-arg=--shared-memory -C link-arg=--import-memory -C link-arg=--max-memory=2147483648 -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base";
 
 #[cfg(test)]
-#[path = "../../acacia-audio-core/src/tests/test_allocation/mod.rs"]
-pub(crate) mod test_allocation;
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
 
 #[cfg(test)]
 #[path = "tests/support/typed_effect.rs"]

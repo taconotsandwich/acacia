@@ -88,7 +88,7 @@ fn tape_stop_holds_fractional_cursor_and_start_preserves_pitch() {
         h.speed(0.0, 48);
         let mut output = [0.0; 48];
         let memory =
-            crate::test_allocation::measure_memory_operations(|| h.render(&mut output, 48));
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.render(&mut output, 48));
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert!((h.monitor.position_seconds() * 48_000.0 - 35.25).abs() < 1e-5);
         assert_eq!(output[47], 0.0);

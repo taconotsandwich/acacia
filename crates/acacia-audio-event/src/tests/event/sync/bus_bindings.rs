@@ -1,7 +1,7 @@
 use super::*;
 use crate::config::SendTap;
 use crate::live_update::AudioLiveEdit;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_device::mixer::control::routing::AudioMixerInternal as _;
 
 fn level(flags: ParameterFlags) -> ParameterDefinition {

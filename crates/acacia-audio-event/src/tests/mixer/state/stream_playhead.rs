@@ -244,7 +244,7 @@ fn replacing_a_stream_never_allocates_on_the_render_thread() {
     });
     let mut output = vec![0.0f32; 256];
 
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer
             .apply_command(command.take().expect("sent once"))
             .unwrap();

@@ -49,7 +49,7 @@ fn validating_analyzer_recipes_does_not_allocate_processing_or_result_buffers() 
             sample_rate: 48_000,
         },
     ];
-    let measured = crate::test_allocation::measure_memory_operations(|| {
+    let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for recipe in &recipes {
             assert!(recipe.validate().is_ok());
         }
@@ -118,7 +118,7 @@ fn invalid_analyzer_recipes_still_fail_without_preparing_resources() {
             sample_rate: 48_000,
         },
     ];
-    let measured = crate::test_allocation::measure_memory_operations(|| {
+    let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for recipe in &recipes {
             assert!(recipe.validate().is_err());
         }

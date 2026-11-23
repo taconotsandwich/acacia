@@ -1,7 +1,7 @@
 use super::super::options::{ResolvedPlayOptions, resolve_play_options};
 use super::*;
 use crate::AudioSourceSettings;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn options(mode: u8) -> FfiAudioPlayOptions {
     FfiAudioPlayOptions {

@@ -13,7 +13,7 @@ fn prepare(memory: &AudioMemory) -> Result<RcBlock<dyn Fn(isize) -> isize>, Audi
 fn framework_block_admission_precedes_allocation_and_follows_the_final_copy() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             prepare(&memory),
             Err(AudioError::MemoryBudget { .. })
@@ -28,7 +28,7 @@ fn framework_block_admission_precedes_allocation_and_follows_the_final_copy() {
     let retained = block.clone();
     drop(block);
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(retained.call((41,)), 42);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

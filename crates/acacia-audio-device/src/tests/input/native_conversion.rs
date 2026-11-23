@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn timestamp(frame: usize, rate: u32) -> CaptureTimestamp {
     CaptureTimestamp {
@@ -234,7 +234,7 @@ fn device_capture_conversion_admits_storage_before_allocating() {
             channels: 2,
         };
         let mut bytes = 0;
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             match CaptureAdapter::new(source, destination, None, Some(&memory)) {
                 Err(acacia_audio_core::AudioError::MemoryBudget {
                     category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
@@ -277,7 +277,7 @@ fn matching_device_capture_format_passes_through_without_storage() {
         .unwrap();
     let samples = [0.25; 128];
     let mut captured = 0;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let format = AudioPcmFormat {
             sample_rate: 48_000,
             channels: 64,

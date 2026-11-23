@@ -3,7 +3,7 @@ use crate::config::{
 };
 use crate::dsp::DspEffectConfig;
 use crate::mixer::{MixerEngine, RenderLimits};
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioMixer, AudioState, Fade, VoiceSource, VoiceStart};
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;

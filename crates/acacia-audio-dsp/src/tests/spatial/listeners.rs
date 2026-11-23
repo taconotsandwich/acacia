@@ -1,6 +1,6 @@
 use super::*;
 use crate::spatial::{attenuation::AttenuationModel, cone::DirectionalCone};
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn at(x: f32, weight: f32) -> AudioListener {
     AudioListener {

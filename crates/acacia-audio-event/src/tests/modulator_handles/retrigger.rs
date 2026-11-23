@@ -50,7 +50,7 @@ impl Fixture {
 
     fn render(&mut self, frames: usize, chunk: usize) -> Vec<f32> {
         let mut output = vec![0.0; frames];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for command in self.receiver.try_iter() {
                 self.engine.apply_command(command).unwrap();
             }

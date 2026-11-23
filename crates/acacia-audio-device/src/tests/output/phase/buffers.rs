@@ -34,7 +34,7 @@ fn check_channels<const N: usize>() {
         let mut samples: [Vec<f32>; N] = std::array::from_fn(|_| vec![12345.0; frames + 8]);
         let mut output = buffers(samples.each_mut().map(Vec::as_mut_slice), frames);
         let start = clock;
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             // SAFETY: `output` is a complete list over live channel storage.
             let missing = unsafe {
                 adapter.output(NonNull::from(&mut output).cast(), frames as u32, |pcm| {
@@ -92,7 +92,7 @@ fn phase_buffer_admission_precedes_allocation_and_follows_storage_lifetime() {
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let bytes = (12 * 256 * size_of::<f32>()) as u64;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(PlanarBuffer::new(12, 256, &memory),
             Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes));
     });
@@ -113,7 +113,7 @@ fn phase_buffer_admission_precedes_allocation_and_follows_storage_lifetime() {
 #[test]
 fn phase_buffer_invalid_capacity_refuses_without_allocation() {
     let memory = AudioMemory::default();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for (channels, frames) in [
             (0, 256),
             (65, 256),

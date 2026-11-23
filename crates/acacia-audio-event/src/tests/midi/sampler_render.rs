@@ -218,7 +218,7 @@ fn note_pitch_and_loop_cursor_advance_at_source_rate_with_live_bend() {
 
 #[test]
 fn prepared_midi_decoding_voice_allocation_filtering_and_retirement_never_allocate() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     let mut value = sampler(MidiArticulation {
         amplitude: MidiEnvelope {
             release_seconds: 0.01,

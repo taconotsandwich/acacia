@@ -222,12 +222,12 @@ fn applying_and_rendering_a_voice_path_does_not_allocate() {
     let mut both = bent();
     both.0[1] = both.0[0];
     let command = set_paths(voice, both);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         run.mixer.apply_command(command).unwrap();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     let mut output = [0.0; 128];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         run.mixer.render(&mut output, 64, 2, 48000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

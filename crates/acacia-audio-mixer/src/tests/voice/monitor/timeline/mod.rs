@@ -13,7 +13,7 @@ fn marker_publication_does_not_wait_for_a_reader_and_has_one_writer() {
     let mut writer = timeline.take_marker_writer().unwrap();
     assert!(timeline.take_marker_writer().is_none());
     let reader = timeline.markers.as_ref().unwrap().receiver.lock().unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         timeline.record(
             RenderProgress {
                 start: 0.0,

@@ -31,7 +31,7 @@ fn schedule_orders_deadlines_and_equal_deadlines_after_cancellation_without_allo
     assert!(scheduler.pop_due().unwrap().is_none());
     clock.advance(10);
     let mut dispatches = Vec::with_capacity(2);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         dispatches.push(scheduler.pop_due().unwrap().unwrap());
         dispatches.push(scheduler.pop_due().unwrap().unwrap());
     });

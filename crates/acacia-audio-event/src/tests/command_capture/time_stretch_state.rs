@@ -165,7 +165,7 @@ fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
         tempo: 0.7,
         ..Default::default()
     };
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             run.audio.set_time_stretch(voice, options),
             Err(AudioError::MemoryBudget { .. })

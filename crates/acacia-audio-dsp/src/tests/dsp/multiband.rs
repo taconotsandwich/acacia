@@ -247,7 +247,7 @@ fn extra_channels_and_partial_frames_pass_through_without_allocations() {
     .unwrap();
     let channels = acacia_audio_core::MAX_AUDIO_CHANNELS + 2;
     let mut buffer = vec![0.5; channels * 2 + 1];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         effect.process(&mut buffer, 2, channels, RATE, None);
         effect.set_param(0, (10.0).into());
         effect.set_param(1, (20_000.0).into());

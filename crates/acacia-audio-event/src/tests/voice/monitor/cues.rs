@@ -47,7 +47,7 @@ fn clip_cues_follow_playback_and_seek_and_explicit_positions_replace_them() {
         let monitor = audio.voice_monitor(voice).unwrap();
         mixer.apply_command(receiver.recv().unwrap()).unwrap();
         let render = |mixer: &mut MixerEngine| {
-            let operations = crate::test_allocation::measure_memory_operations(|| {
+            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                 mixer.render(&mut [0.0; 256], 256, 1, 48_000);
                 mixer.advance_clock(256);
             });

@@ -144,7 +144,7 @@ fn voice_playback_rate_is_clamped_for_start_and_update_commands() {
 #[test]
 fn update_voice_defers_replaced_spatial_storage() {
     use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let curve_memory = acacia_audio_core::AudioMemory::default();
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
@@ -228,7 +228,7 @@ fn update_voice_changes_a_voice_waiting_for_its_scheduled_start() {
 
 #[test]
 fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     // The first game-thread mutex lock may initialize platform storage. Warm
@@ -263,7 +263,7 @@ fn finished_voice_is_reclaimed_only_when_the_game_thread_drains() {
 
 #[test]
 fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let mut mixer = MixerEngine::new_from_config(&fixed_capacity_config(1));
     mixer.apply_command(fixed_capacity_voice(1, 128, None, 48_000, 1, 1.0)).unwrap();
@@ -294,7 +294,7 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
 fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
     use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
     use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let (sender, receiver) = reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     drop(receiver);
@@ -380,7 +380,7 @@ fn buffered_resampling_is_independent_of_render_chunk_size() {
 #[test]
 fn rejected_stream_reclaims_custom_spatial_data_off_the_callback() {
     use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let (_producer, consumer) = crate::streaming_voice(48_000, 1).expect("valid stream");
     let (_release_producer, release) = crate::streaming_voice(48_000, 1).expect("valid stream");

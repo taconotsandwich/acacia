@@ -71,7 +71,7 @@ fn upmix_keeps_matching_speakers_and_does_not_create_surround_or_lfe_content() {
 fn custom_matrix_handles_inversion_amplification_and_validates_before_writing() {
     let mut matrix = ChannelMixMatrix::new(2, 2, vec![0.0, -1.0, 2.0, 0.0]).unwrap();
     let mut output = [0.0; 4];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         matrix.process(&[1.0, 2.0, 3.0, 4.0], &mut output).unwrap();
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -121,7 +121,7 @@ fn identity_routing_tracks_live_gain_edits_and_survives_serialization() {
         for (diagonal, crossfeed) in [(1.0, 0.0), (0.25, -0.5), (0.25, 0.0), (1.0, 0.0)] {
             matrix.set_gain(0, 0, diagonal).unwrap();
             matrix.set_gain(0, width - 1, crossfeed).unwrap();
-            let memory = crate::test_allocation::measure_memory_operations(|| {
+            let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                 matrix.process(&input, &mut output).unwrap();
                 for (source, destination) in input
                     .chunks_exact(width)

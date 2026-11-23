@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::meter::BusMeterInternal;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn meter_index_refusal_does_not_consume_its_source_and_clones_retain_one_charge() {

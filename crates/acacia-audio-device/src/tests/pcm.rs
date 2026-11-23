@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::RenderLimits;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState, Fade, VoiceSource, VoiceStart};
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;

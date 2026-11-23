@@ -286,7 +286,7 @@ fn banks_unload_preserves_queued_and_playing_samples_and_render_is_allocation_fr
     assert_eq!(banks.memory().samples().resident_bytes(), 1024);
     let mut output = [0.0; 64];
     let command = rx.recv().unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
         engine.render(&mut output, 32, 2, 48_000);
     });

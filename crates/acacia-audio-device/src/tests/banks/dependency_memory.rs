@@ -1,6 +1,6 @@
 use super::*;
 use crate::AudioBankId;
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::AudioClip;
 
 fn fixture() -> (AudioBanks, AudioBankId, String, AudioBankAsset) {

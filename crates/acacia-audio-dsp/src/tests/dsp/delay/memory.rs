@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn delay_history_is_admitted_before_allocation_and_released_with_processor() {

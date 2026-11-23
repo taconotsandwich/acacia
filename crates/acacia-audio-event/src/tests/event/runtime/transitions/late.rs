@@ -53,7 +53,7 @@ fn authored_and_overridden_late_policies_control_whether_the_old_audio_keeps_pla
         assert!((h.events.timeline_position(id) - source_end / 48_000.0).abs() < 1e-8);
         producer.write_interleaved(&[0.5; 1_200]);
         let mut output = [0.0; 384];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             h.engine.render(&mut output, 192, 2, 48_000);
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));

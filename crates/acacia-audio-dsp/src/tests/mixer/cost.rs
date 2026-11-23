@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn cost(avg_micros: u64, max_micros: u64, window: u64, measurements: u64) -> CpuCost {
     CpuCost {

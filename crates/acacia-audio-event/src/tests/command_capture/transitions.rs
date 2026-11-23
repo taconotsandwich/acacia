@@ -356,7 +356,7 @@ fn command_capture_transition_decisions_preserve_cancellation_between_check_and_
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(!replay.cancellation_won());
         assert!(!replay.commit_fade(90, 100));
         assert!(replay.cancellation_won());

@@ -114,7 +114,7 @@ fn matrix_conversion_rejects_aliasing_and_bad_shapes_before_writing() {
     let input = [1.0, 2.0, 3.0, 4.0];
     let mut output = [99.0; 4];
     let output_ptr = output.as_mut_ptr();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         // SAFETY: the gains, `input` and `output` hold the four floats each
         // claims, and `output` is separate storage.
         let status = unsafe {

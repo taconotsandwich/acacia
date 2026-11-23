@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::analysis::{
     SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot, SpectrumWindow,
 };
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 

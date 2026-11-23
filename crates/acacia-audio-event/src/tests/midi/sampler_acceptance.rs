@@ -119,7 +119,7 @@ fn midi_sampler_external_bank_renders_every_instrument() {
         sampler.message(&[0xc0 | channel, instrument.program]);
         sampler.message(&[0x90 | channel, key, region.velocities.high.max(1)]);
         let mut instrument_peak = 0.0_f32;
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for frame in 0..24_000 {
                 let sample = sampler.sample(frame, 1.0);
                 assert!(

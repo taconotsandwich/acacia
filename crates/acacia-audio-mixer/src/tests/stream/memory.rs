@@ -44,7 +44,7 @@ fn replacement_charge_follows_the_storage_through_callback_handoff() {
     assert!(producer.try_resize_buffer(16).unwrap());
     assert_eq!(memory.usage(None).reserved_bytes, 128);
     let mut output = [0.0; 8];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(source.read_interleaved(&mut output, 8).frames_read, 8);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

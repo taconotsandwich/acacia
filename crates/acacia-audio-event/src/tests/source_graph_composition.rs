@@ -114,7 +114,7 @@ fn repeated_composition_keeps_presets_and_delay_state_independent() {
         .set_graph_value(voice, "first.gain", GraphValue::Float(0.0), 4)
         .unwrap();
     let mut output = [0.0; 10];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(rx.recv().unwrap()).unwrap();
         mixer.render(&mut output, 10, 1, 48_000);
     });

@@ -53,7 +53,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     else {
         panic!("deadline update")
     };
-    let memory = crate::test_allocation::measure_memory_operations(|| update.apply());
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| update.apply());
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
     for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {
@@ -171,7 +171,7 @@ fn command_capture_replay_snapshot_trigger_freezes_a_shared_voice_deadline_befor
     clock.set_bpm(60.0).unwrap();
     let delayed = run.rx.recv().unwrap();
     run.render(250);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         run.mixer.apply_command(delayed).unwrap()
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

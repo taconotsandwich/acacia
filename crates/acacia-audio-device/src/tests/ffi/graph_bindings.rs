@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::{AudioClip, AudioMemory};
 use acacia_scripting_core::assets::release_asset_handle;
 

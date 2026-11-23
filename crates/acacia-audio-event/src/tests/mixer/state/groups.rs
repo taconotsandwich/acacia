@@ -77,7 +77,7 @@ fn group(
 
 fn render(engine: &mut MixerEngine, frames: usize) -> Vec<f32> {
     let mut output = vec![0.0; frames * 2];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.render(&mut output, frames, 2, 48_000);
     });
     assert_eq!(operations.allocations, 0);
@@ -90,7 +90,7 @@ fn render(engine: &mut MixerEngine, frames: usize) -> Vec<f32> {
 fn mixed_group_waits_for_stream_priming_without_advancing_buffered_layers_or_markers() {
     let mut engine = MixerEngine::new_from_config(&AudioConfig::default());
     let (command, mut producer, gate, monitors) = group(Some(100));
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

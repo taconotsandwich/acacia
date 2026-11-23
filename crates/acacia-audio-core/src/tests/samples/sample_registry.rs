@@ -1,7 +1,7 @@
 use super::*;
 use crate::memory::AudioMemoryInternal;
 use crate::memory::{AudioMemory, AudioMemoryCategory};
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn pcm() -> AudioClip {
     AudioClip::buffered(vec![0.25; 16].into(), 48_000, 1, 16, 16.0 / 48_000.0)

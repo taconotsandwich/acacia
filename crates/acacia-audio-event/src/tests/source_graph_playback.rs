@@ -171,7 +171,7 @@ fn graph_controls_land_on_exact_samples_with_bounded_credits_and_no_callback_all
             .is_err()
     );
     let mut output = [0.0; 16];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut output);
     });
@@ -355,7 +355,7 @@ fn graph_delayed_feedback_renders_configured_tail_then_reclaims_without_allocati
     let voice = audio.play(&program, &PlayOptions::default()).unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     let mut output = [0.0; 12];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         render(&mut mixer, &mut output);
     });

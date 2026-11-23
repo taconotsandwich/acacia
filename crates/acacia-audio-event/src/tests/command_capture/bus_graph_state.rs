@@ -174,7 +174,7 @@ fn process(graph: &mut BusGraph, frames: usize, start: u64) {
 
 fn record(graph: &BusGraph) -> RecordedBusGraph {
     let mut bytes = Vec::with_capacity(16 * 1024 * 1024);
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let borrowed = BorrowedBusGraph::capture(graph).unwrap();
         serde_json::to_writer(&mut bytes, &borrowed).unwrap();
     });

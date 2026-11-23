@@ -7,7 +7,7 @@ fn output_frame_counters_refuse_before_allocation_and_follow_last_endpoint() {
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let bytes = arc_storage_bytes::<FrameCounters>() as u64;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(FrameCounters::new(256, 128, &memory),
             Err(AudioError::MemoryBudget { requested, available: 0, .. }) if requested == bytes));
     });

@@ -20,7 +20,7 @@ fn manual_mode_suspends_live_delivery_without_closing_or_discarding_queued_captu
     clock.set_manual_output(true);
     assert!(session.is_capturing() && session.is_suspended());
     let operations =
-        crate::test_allocation::measure_memory_operations(|| writer.write(&[0.75; 16]));
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| writer.write(&[0.75; 16]));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(session.position().captured, 2);
     assert_eq!(session.diagnostics().overflow_frames, 0);

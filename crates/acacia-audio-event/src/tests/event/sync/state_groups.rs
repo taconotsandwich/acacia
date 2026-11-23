@@ -1,7 +1,7 @@
 use super::snapshot_blend::{largest_step, sampled_db};
 use super::*;
 use crate::live_update::AudioLiveEdit;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const QUICK_FRAMES: u64 = 24_000;
 const SLOW_FRAMES: u64 = 96_000;

@@ -13,7 +13,7 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
         source.sample(48000, 0.731);
     }
     let mut original = vec![0; source.snapshot_size().unwrap()];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(
             source.write_snapshot(&mut original.as_mut_slice()).unwrap(),
             original.len()
@@ -45,7 +45,7 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
             _ => unreachable!(),
         }
         let invalid = postcard::to_allocvec(&(magic, state)).unwrap();
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -57,7 +57,7 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
     memory
         .set_limit(None, memory.usage(None).reserved_bytes)
         .unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         restored.load_snapshot(&original).unwrap();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

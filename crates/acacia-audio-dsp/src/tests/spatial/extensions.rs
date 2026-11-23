@@ -61,7 +61,7 @@ fn occlusion_filters_the_last_supported_channel_and_keeps_histories_independent(
         },
         48_000,
     );
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for frame in 0..300 {
             let input = if frame == 0 { 1.0 } else { 0.0 };
             let first = filter.process(input, 0);

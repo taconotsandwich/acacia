@@ -24,7 +24,7 @@ fn notice_names_are_admitted_before_copying_and_follow_each_engine_owner() {
     let name = "rejected-聲".repeat(32);
     for available in [0, name.len() as u64, 2 * name.len() as u64 - 1] {
         memory.set_limit(None, baseline + available).unwrap();
-        let measured = crate::test_allocation::measure_memory_operations(|| {
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             notices.push_concurrency(decision(), &name);
         });
         assert_eq!(measured.allocations, 0);
@@ -93,7 +93,7 @@ fn bounded_notice_delivery_and_overflow_allocate_nothing_after_admission() {
     let mut notices = Notices::new(&memory).unwrap();
     let used = memory.usage(None).reserved_bytes;
     memory.set_limit(None, used).unwrap();
-    let measured = crate::test_allocation::measure_memory_operations(|| {
+    let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for index in 0..MAX_PENDING_NOTICES + 5 {
             notices.push(AudioNotice::Marker {
                 event: AudioEventId(1),

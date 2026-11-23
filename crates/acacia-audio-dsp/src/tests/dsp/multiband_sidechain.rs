@@ -1,7 +1,7 @@
 use super::*;
 use crate::dsp::DspSidechain;
 use crate::dsp::sidechain::DspSidechainInternal;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn effect(channels: usize, rate: u32) -> MultibandDynamics {
     let mut effect = MultibandDynamics::new(

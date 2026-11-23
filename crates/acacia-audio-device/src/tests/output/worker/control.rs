@@ -5,7 +5,7 @@ fn render_worker_control_refuses_before_allocation_and_retains_its_charge() {
     let memory = AudioMemory::default();
     let category = Some(AudioMemoryCategory::Streams);
     memory.set_limit(category, 0).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             WorkerControl::new(&memory),
             Err(AudioError::MemoryBudget { .. })

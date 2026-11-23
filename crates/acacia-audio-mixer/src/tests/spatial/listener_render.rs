@@ -28,7 +28,7 @@ fn selection(mask: u8, blend: ListenerBlend) -> ListenerSelection {
 }
 
 fn set_listener(engine: &mut MixerEngine, index: usize, listener: Option<AudioListener>) {
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::SetListener { index, listener })
             .unwrap();
@@ -65,7 +65,7 @@ fn play(engine: &mut MixerEngine, id: u32, samples: &[f32], mut start: VoiceStar
 
 fn render<const N: usize>(engine: &mut MixerEngine) -> [f32; N] {
     let mut output = [0.0; N];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.render(&mut output, N / 2, 2, 48_000);
         engine.advance_clock((N / 2) as u64);
     });

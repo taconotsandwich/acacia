@@ -298,7 +298,7 @@ fn ambisonic_effect_tails_obey_current_listener_volume_and_removal() {
             )
             .unwrap();
         let mut output = [0.0; 8];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 4, 2, 1_000);
         });
@@ -334,7 +334,7 @@ fn raw_ambisonic_commands_validate_source_and_output_width_without_realtime_drop
                 ..Default::default()
             },
         };
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             mixer.apply_command(command).unwrap();
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -388,7 +388,7 @@ fn ambisonic_graph_output_rotates_across_surround_speakers_without_feeding_lfe()
                 .set_ambisonic_rotation(voice, Quat::from_rotation_y(std::f32::consts::PI))
                 .unwrap();
         }
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 8, 6, 48_000);
             mixer.advance_clock(8);

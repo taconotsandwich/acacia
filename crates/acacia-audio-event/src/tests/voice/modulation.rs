@@ -215,7 +215,7 @@ fn rendered(chunk: usize) -> Vec<f32> {
         mixer.apply_command(command).unwrap();
     }
     let mut output = vec![0.0; 1200];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for block in output.chunks_mut(chunk) {
             mixer.render(block, block.len(), 1, 48_000);
             mixer.advance_clock(block.len() as u64);

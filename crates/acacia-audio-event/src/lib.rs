@@ -113,8 +113,9 @@ pub mod voice;
 pub use acacia_audio_device::WEB_WORKLET_RUSTFLAG;
 
 #[cfg(test)]
-#[path = "../../acacia-audio-core/src/tests/test_allocation/mod.rs"]
-pub(crate) mod test_allocation;
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
 
 #[cfg(test)]
 #[path = "tests/support/typed_effect.rs"]

@@ -162,13 +162,13 @@ fn prepared_preset_survives_queue_pressure_and_installs_in_one_command() {
     );
     assert!(h.commands.is_empty());
     let mut output = [0.0; 64];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.apply_command(command).unwrap();
         h.engine.render(&mut output, 64, 1, 1_000);
     });
     assert_eq!(
         operations,
-        crate::test_allocation::MemoryOperations::default()
+        acacia_benchmark_support::counting_alloc::MemoryOperations::default()
     );
     for _ in 0..16 {
         h.engine.render(&mut output, 64, 1, 1_000);

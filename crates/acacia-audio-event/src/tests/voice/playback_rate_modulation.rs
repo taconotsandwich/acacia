@@ -107,7 +107,7 @@ fn rendered(
 ) -> Vec<f32> {
     let (mut mixer, _, _producer) = engine(source, playback_rate, modulator);
     let mut output = vec![0.0; 1200];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for block in output.chunks_mut(chunk) {
             mixer.render(block, block.len(), 1, 48_000);
             mixer.advance_clock(block.len() as u64);
@@ -363,7 +363,7 @@ fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_co
         for _ in 0..8 {
             mixer.render(&mut output, 512, 1, 48_000);
         }
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for _ in 0..128 {
                 mixer.render(&mut output, 512, 1, 48_000);
                 mixer.advance_clock(512);
@@ -403,7 +403,7 @@ fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
         })
         .unwrap();
     let mut output = [0.0; 1024 * 8];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for _ in 0..4 {
             mixer.render(&mut output, 1024, 8, 48_000);
             mixer.advance_clock(1024);

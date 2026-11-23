@@ -147,7 +147,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
     // must remain available even when several intermediate replies are stale.
     for _ in 0..12 {
         let mut actual = [0.0; 8];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             source.restart();
             for value in &mut actual {
                 let (frame, finished, missing) = source.sample(0, 1.0);
@@ -272,14 +272,14 @@ fn graph_stream_nodes_share_the_global_stream_limit_and_drop_without_callback_de
         Err(AudioError::NoVoiceSlot)
     ));
     let mut output = [0.0; 32];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(rx.recv().unwrap()).unwrap();
         mixer.render(&mut output, 32, 1, 48_000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(output, expected[..32]);
     audio.stop(voice, Fade::NONE).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(rx.recv().unwrap()).unwrap();
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -298,7 +298,7 @@ fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() 
     source.restart();
     let current = signal.requested();
     signal.publish(first, producer.generation());
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(source.synchronize_resample_generation(), Some(false));
         let read = source.pull_resample_input(8);
         assert_eq!(read.frames_read, 4);
@@ -311,7 +311,7 @@ fn stale_worker_replies_cannot_replace_a_new_prefix_or_clear_retained_samples() 
     producer.write_interleaved(&[0.5, 0.6]);
     producer.finish();
     signal.publish(current, generation);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(source.synchronize_resample_generation(), Some(false));
         let read = source.pull_resample_input(8);
         assert_eq!(read.frames_read, 2);

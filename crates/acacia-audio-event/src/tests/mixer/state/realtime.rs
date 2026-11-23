@@ -1,5 +1,5 @@
 use crate as runtime_api;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "../../../../benches/support/realtime.rs"]
 mod workload;

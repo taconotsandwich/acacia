@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotLayer;
 use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotMix;
 use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotRamp;

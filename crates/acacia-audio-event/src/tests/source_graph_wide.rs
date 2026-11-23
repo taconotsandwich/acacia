@@ -60,7 +60,7 @@ fn wide_gain_mix_select_and_delay_keep_channel_values_and_exact_timing() {
         let (mut audio, mut mixer, rx) = engine_channels(channels);
         audio.play(&graph, &PlayOptions::default()).unwrap();
         let mut output = vec![0.0; 16 * width];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             for chunk in output.chunks_mut(5 * width) {
                 let frames = chunk.len() / width;
@@ -123,7 +123,7 @@ fn wide_graph_replacement_crossfades_every_channel_and_reclaims_off_thread() {
             .replace_graph(voice, &constant(channels, 0.75), 3, Fade::linear(0.00009))
             .unwrap();
         let mut output = vec![0.0; 12 * width];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             for chunk in output.chunks_mut(5 * width) {
                 let frames = chunk.len() / width;

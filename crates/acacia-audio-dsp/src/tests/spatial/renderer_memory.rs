@@ -1,7 +1,7 @@
 use super::*;
 use crate::PreparedSpatializers;
 use crate::spatial::renderers::PreparedSpatializersInternal;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::{AudioError, AudioMemory};
 
 pub(super) fn admitted<T>(memory: &AudioMemory, build: impl FnOnce() -> T) -> T {

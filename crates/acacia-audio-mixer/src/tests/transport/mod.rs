@@ -11,7 +11,7 @@ fn a_suspended_producer_cannot_block_the_consumer() {
         })
         .unwrap();
     let producer = sender.0.lock().unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             receiver.pop().unwrap().command,
             AudioCommand::SetMasterVolume { volume: 0.25 }

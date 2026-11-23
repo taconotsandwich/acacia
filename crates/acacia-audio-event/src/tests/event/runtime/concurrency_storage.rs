@@ -9,7 +9,7 @@ fn group_configuration_admits_names_and_slots_before_allocating() {
     assert_eq!(h.audio.concurrency_settings(&name), None);
     for available in [0, name.len() as u64] {
         memory.set_limit(None, baseline + available).unwrap();
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert!(matches!(
                 h.audio
                     .configure_concurrency(&name, ConcurrencySettings::default()),
@@ -114,7 +114,7 @@ fn ducking_updates_reuse_admitted_rank_storage_for_all_eight_groups() {
     let retained = memory.usage(None).reserved_bytes;
     memory.set_limit(None, retained).unwrap();
     for _ in 0..4 {
-        let operations = crate::test_allocation::measure_memory_operations(|| h.tick());
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         assert_eq!(memory.usage(None).reserved_bytes, retained);

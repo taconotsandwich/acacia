@@ -1,4 +1,5 @@
-use crate::{DspSnapshotError, analysis::*, test_allocation::measure_memory_operations};
+use crate::{DspSnapshotError, analysis::*};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::SpeakerLayout;
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 
@@ -306,12 +307,12 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
 
 #[test]
 fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
-    let format = crate::AudioPcmFormat {
+    let format = acacia_audio_mixer::pcm::AudioPcmFormat {
         channels: 2,
         sample_rate: 48000,
     };
     let clock = std::sync::Arc::new(crate::DspClock::new(48000));
-    let options = crate::AudioPcmOptions {
+    let options = acacia_audio_mixer::pcm::AudioPcmOptions {
         capacity_frames: 13,
     };
     let (mut original, mut reader) =
@@ -353,7 +354,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
 
 #[test]
 fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_buffers() {
-    let format = crate::AudioPcmFormat {
+    let format = acacia_audio_mixer::pcm::AudioPcmFormat {
         channels: 2,
         sample_rate: 48000,
     };

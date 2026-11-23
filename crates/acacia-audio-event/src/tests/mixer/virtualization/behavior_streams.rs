@@ -60,7 +60,7 @@ fn a_stream_freezes_asks_once_and_takes_its_replacement_on_return() {
     let (new, stream) = ring(&ramp_samples());
     let new_held = new.buffered_frames();
     let mut output = [0.0; 256];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.mixer
             .apply_command(AudioCommand::ReplaceStream {
                 voice_id: STREAM,
@@ -159,7 +159,7 @@ fn killing_a_stream_hands_it_back_only_through_the_reclaimer() {
     h.render(16);
     h.tone(255);
     let mut output = [0.0; 32];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.commands();
         h.mixer.render(&mut output, 16, 2, 48_000);
         h.mixer.advance_clock(16);

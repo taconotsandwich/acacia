@@ -17,8 +17,9 @@ pub mod memory;
 pub mod resample;
 
 #[cfg(test)]
-#[path = "tests/test_allocation/mod.rs"]
-mod test_allocation;
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
 
 use serde::{Deserialize, Serialize};
 use std::fmt;

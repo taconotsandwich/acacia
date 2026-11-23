@@ -25,7 +25,7 @@ fn input_ring_and_subscription_queue_admission_roll_back_before_allocating() {
             .set_limit(Some(AudioMemoryCategory::Streams), limit)
             .unwrap();
         let clock = clock(48_000);
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert!(matches!(
                 capture_ring(16, 1, 48_000, clock.clone(), &memory),
                 Err(AudioError::MemoryBudget {

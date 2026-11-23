@@ -27,7 +27,7 @@ fn selected_samples_exclude_surrounding_pcm_and_keep_source_timestamps() {
     assert_eq!(analysis.progress().start_frame, 1);
     assert_eq!(analysis.progress().total_frames, Some(3));
     analysis.step(2).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         analysis.step(65_536).unwrap();
     });
     assert_eq!(operations.allocations, 0);

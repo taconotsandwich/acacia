@@ -47,7 +47,7 @@ fn unrelated_chunks_and_bytes_outside_riff_do_not_create_metadata() {
 
 #[test]
 fn wav_metadata_preflight_and_budget_refusal_do_not_allocate_storage() {
-    use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+    use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
     for source in [wav(&metadata()), extensible_wav(0x3f, 6)] {
         let mut plan = None;
         let operations = measure_memory_operations(|| {
@@ -80,7 +80,7 @@ fn wav_metadata_preflight_and_budget_refusal_do_not_allocate_storage() {
 
 #[test]
 fn wav_metadata_reader_accounts_for_retention_and_skips_audio_payload_storage() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     let small = wav(&metadata());
     let large = wav_data(&metadata(), &vec![0; 65_536]);
     let expected = AudioClipMetadata::from_wav(&small, 100).unwrap();
@@ -123,7 +123,7 @@ fn wav_metadata_reader_accounts_for_retention_and_skips_audio_payload_storage() 
 
 #[test]
 fn wav_metadata_reader_admits_at_its_preparation_boundary_and_rolls_back_below_it() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     let source = wav(&metadata());
     let measured = crate::AudioMemory::default();
     let parsed =

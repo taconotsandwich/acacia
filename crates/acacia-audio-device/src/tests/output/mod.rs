@@ -277,7 +277,7 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
     mixer.graph.buses[0].paused = true;
 
     runtime_control.retire(generation);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         drain_runtime_commands(
             &mut mixer,
             &mut command_rx,
@@ -405,7 +405,7 @@ fn a_new_play_session_gets_capacity_and_retires_its_old_queue_off_callback() {
     .unwrap();
     control.updates.publish(generation, next_receiver, graph);
     let mut pending = None;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         drain_runtime_commands(
             &mut mixer,
             &mut receiver,
@@ -467,7 +467,7 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
 
 #[test]
 fn a_stalled_reclaim_worker_backpressures_commands_without_callback_frees() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     let config = AudioConfig {
         physical_voices: 1,

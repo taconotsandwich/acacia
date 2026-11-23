@@ -620,14 +620,14 @@ fn a_stable_label_costs_what_a_nested_parent_costs() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle = crate::test_allocation::measure_memory_operations(|| nested.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     let (root, child) = playing(&mut h);
     h.render(64);
     h.tick();
     h.render(64);
-    let stable = crate::test_allocation::measure_memory_operations(|| h.tick());
+    let stable = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(stable.allocations, idle.allocations);
     assert_eq!(h.events.child(root).unwrap(), Some(child));
 }

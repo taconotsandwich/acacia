@@ -1,6 +1,6 @@
 use super::*;
 use crate::processor::{AudioProcessorId, test_fixture};
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use std::borrow::Cow;
 use std::sync::{Arc, atomic::Ordering};

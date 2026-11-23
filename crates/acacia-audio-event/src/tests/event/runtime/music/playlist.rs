@@ -435,7 +435,7 @@ fn worst_quiet_tick(h: &mut Harness, id: AudioEventId, block: usize, samples: u6
     while h.beat.clock_sample() < samples {
         h.render(block);
         let before = (h.events.next_id, h.events.child(id).unwrap());
-        let measured = crate::test_allocation::measure_memory_operations(|| h.tick());
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         let quiet = before == (h.events.next_id, h.events.child(id).unwrap());
         settled = if quiet { settled + 1 } else { 0 };
         // The tick after a hop may resolve the next segment.

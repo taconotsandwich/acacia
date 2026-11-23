@@ -82,7 +82,7 @@ impl Harness {
         while let Ok(command) = self.receiver.try_recv() {
             self.engine.apply_command(command).unwrap();
         }
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             self.engine.render(output, output.len(), 1, 1000);
             self.engine.advance_clock(output.len() as u64);
         });

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
     let (writer, reader) = ring(16, 1, &clock(48_000));

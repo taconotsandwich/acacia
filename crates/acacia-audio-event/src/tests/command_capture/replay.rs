@@ -143,14 +143,14 @@ impl Run {
 
     fn render(&mut self, frames: usize) {
         for command in self.rx.try_iter() {
-            let operations = crate::test_allocation::measure_memory_operations(|| {
+            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                 self.mixer.apply_command(command).unwrap();
             });
             assert_eq!(operations.allocations, 0);
             assert_eq!(operations.deallocations, 0);
         }
         let mut samples = vec![0.0; frames * 2];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             self.mixer.render(&mut samples, frames, 2, 48000);
         });
         assert_eq!(operations.allocations, 0);
@@ -409,7 +409,7 @@ fn command_capture_timeline_stop_seals_admission_and_publishes_inflight_blocks()
         paused: false,
     };
     let operations =
-        crate::test_allocation::measure_memory_operations(|| timeline.finish(ticket, block));
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| timeline.finish(ticket, block));
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     let (blocks, pending, missed) = timeline.snapshot();

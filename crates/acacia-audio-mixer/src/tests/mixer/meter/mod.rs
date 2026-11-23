@@ -6,7 +6,7 @@ fn measures_each_output_channel_and_aggregates_all_channels_without_allocations(
     let samples: [f32; MAX_AUDIO_CHANNELS] = std::array::from_fn(|index| {
         (index as f32 + 1.0) / MAX_AUDIO_CHANNELS as f32 * if index % 2 == 0 { 1.0 } else { -1.0 }
     });
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         meter.update(&samples, MAX_AUDIO_CHANNELS, 48_000);
     });
     assert_eq!(operations.allocations, 0);

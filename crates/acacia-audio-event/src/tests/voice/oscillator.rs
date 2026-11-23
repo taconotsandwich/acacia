@@ -86,7 +86,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
         )
         .unwrap();
     let mut output = [0.0; 31];
-    let first = crate::test_allocation::measure_memory_operations(|| {
+    let first = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         mixer.render(&mut output, 31, 1, 48_000);
     });
@@ -102,7 +102,7 @@ fn starting_and_changing_bandlimited_shapes_do_not_allocate_on_the_callback() {
                 },
             )
             .unwrap();
-        let changed = crate::test_allocation::measure_memory_operations(|| {
+        let changed = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             apply(&mut mixer, &rx);
             mixer.render(&mut output, 31, 1, 48_000);
         });
@@ -201,7 +201,7 @@ fn oscillator_render_has_no_callback_allocation_and_playback_rate_keeps_elapsed_
         .unwrap();
     let monitor = audio.voice_monitor(voice).unwrap();
     let mut output = [0.0; 128];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         mixer.render(&mut output, 128, 1, 48_000);
     });
@@ -265,7 +265,7 @@ fn phase_reset_applies_to_scheduled_paused_and_playing_voices_without_seeking() 
     let monitor = audio.voice_monitor(voice).unwrap();
     audio.reset_oscillator_phase(voice, 0.25).unwrap();
     let mut output = [0.0; 5];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(&mut mixer, &rx);
         mixer.render(&mut output, 5, 1, 48_000);
     });

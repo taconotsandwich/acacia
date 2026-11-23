@@ -226,7 +226,7 @@ fn ffi_reads_preserve_timestamps_and_gap_metadata() {
 fn upstream_drops_preserve_queued_pcm_and_advance_only_the_source_clock() {
     let (mut writer, mut reader) = ring(4, 1, &clock(48_000));
     writer.write(&[1.0; 6]);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         writer.skip_frames(12);
         writer.skip_frames(3);
         writer.skip_frames(0);

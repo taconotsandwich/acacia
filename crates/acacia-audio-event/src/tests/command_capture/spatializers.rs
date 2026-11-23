@@ -25,7 +25,7 @@ fn prepared(kind: Spatializer) -> Box<PreparedSpatializers> {
 fn record(prepared: &PreparedSpatializers) -> RecordedSpatializers {
     let mut bytes = vec![0; 256 * 1024];
     let mut length = 0;
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let borrowed = BorrowedSpatializers::capture(prepared).unwrap();
         length = postcard::to_slice(&borrowed, &mut bytes).unwrap().len();
     });

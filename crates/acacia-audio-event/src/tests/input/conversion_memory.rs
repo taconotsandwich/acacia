@@ -10,7 +10,7 @@ fn converter_admission_precedes_storage_and_tracks_each_live_owner() {
             .unwrap();
         let mut bytes = 0;
         let operations =
-            crate::test_allocation::measure_memory_operations(|| {
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                 match Converter::new(44_100, 48_000, channels, 2, Some(&memory)) {
                     Err(AudioError::MemoryBudget {
                         category: Some(AudioMemoryCategory::Streams),
@@ -52,7 +52,7 @@ fn matching_capture_format_needs_no_conversion_reservation() {
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let format = format(48_000, 64, 48_000, 64);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(
             Converter::between(&format, Some(&memory))
                 .unwrap()

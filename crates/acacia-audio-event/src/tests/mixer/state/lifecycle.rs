@@ -325,7 +325,7 @@ fn warmed_render_reuses_scratch_capacity() {
 
 #[test]
 fn warmed_render_has_zero_allocations_and_exact_buffer_contract() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     use acacia_audio_mixer::voice::source::VoiceSource;
 
     const FRAMES: usize = 4;

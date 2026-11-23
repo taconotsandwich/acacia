@@ -30,7 +30,7 @@ fn packed_delays_preserve_every_channel_and_scalar_bit_pattern() {
         };
         let mut history = History::new(signal, 3, &AudioMemory::default()).unwrap();
         assert_eq!(history.samples.len(), 3 * history.channels);
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for step in 0..20 {
                 let expected = if step < 3 {
                     Sample::zero(signal)
@@ -55,7 +55,7 @@ fn graph_delay_admits_packed_history_before_allocation_and_releases_it() {
     let signal = GraphSignal::Audio { channels: 12 };
     let bytes = 7 * 12 * size_of::<u32>() as u64;
     memory.set_limit(None, bytes - 1).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             History::new(signal, 7, &memory),
             Err(AudioError::MemoryBudget { .. })
@@ -79,7 +79,7 @@ fn graph_delay_admits_packed_history_before_allocation_and_releases_it() {
     let value = Sample::Audio(std::array::from_fn(|index| {
         if index < 12 { index as f32 * 0.01 } else { 0.0 }
     }));
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for _ in 0..7 {
             assert_eq!(history.read(), Sample::zero(signal));
             history.push(value);

@@ -232,7 +232,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
                 .unwrap();
         }
         let mut sample = 0.0;
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             sample = graph.sample(tick, 1.0).0[0]
         });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -312,7 +312,7 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
     drop(capture);
     drop(captured);
     drop(control);
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for tick in 64..70 {
             graph.sample(tick, 1.0);
         }

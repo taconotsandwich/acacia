@@ -123,7 +123,7 @@ pub(super) fn record(run: &Run) -> RecordedPreparedVoice {
     let voice = run.mixer.active_voices.get(&VoiceId(77)).unwrap();
     let mut bytes = vec![0; 8 * 1024 * 1024];
     let mut length = 0;
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let borrowed = BorrowedPreparedVoice::capture(voice).unwrap();
         let capacity = bytes.len();
         let mut output = bytes.as_mut_slice();

@@ -1,7 +1,7 @@
 use super::*;
 use crate::memory::AudioMemoryInternal;
 use crate::memory::{AudioMemory, AudioMemoryCategory};
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn metadata() -> crate::AudioClipMetadata {
     let mut cues = Vec::with_capacity(8);

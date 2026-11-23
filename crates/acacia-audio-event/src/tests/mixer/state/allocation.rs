@@ -1,4 +1,4 @@
-use crate::test_allocation::{measure_memory_operations, MemoryOperations};
+use acacia_benchmark_support::counting_alloc::{measure_memory_operations, MemoryOperations};
 
 const MATRIX_PHYSICAL_VOICES: u32 = 8;
 const MATRIX_MAX_FRAMES: usize = 512;

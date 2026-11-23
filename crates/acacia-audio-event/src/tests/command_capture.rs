@@ -46,7 +46,7 @@ fn command_capture_records_queue_admission_and_actual_dispatch_without_callback_
     assert_eq!(audio.diagnostics().commands_dropped, 1);
     let command = rx.recv().unwrap();
     audio.clock_handle().advance(31);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(command).unwrap();
     });
     assert_eq!(operations.allocations, 0);
@@ -250,7 +250,7 @@ fn command_capture_reclaim_backpressure_preserves_pending_command_for_retry() {
     assert_eq!(snapshot.status.queued, 256 - dispatched);
     assert_eq!(snapshot.status.discarded, 0);
     assert!(mixer.drain_reclaims() > 0);
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(refused).unwrap();
     });
     assert_eq!(operations.allocations, 0);
@@ -291,7 +291,7 @@ fn begin(rx: &crossbeam_channel::Receiver<AudioCommand>, mixer: &mut MixerEngine
     let command = rx.recv().unwrap();
     assert!(matches!(&command, AudioCommand::Captured(value) if value.command.is_none()));
     let memory =
-        crate::test_allocation::measure_memory_operations(|| mixer.apply_command(command).unwrap());
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| mixer.apply_command(command).unwrap());
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     mixer.drain_reclaims();
 }

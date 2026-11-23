@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::source_graph::MAX_MODAL_MODES;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn striking_and_rendering_allocate_nothing() {

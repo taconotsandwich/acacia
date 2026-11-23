@@ -2,7 +2,7 @@ use super::*;
 
 fn apply<const N: usize>(matrix: &ChannelMixMatrix, input: &[f32]) -> [f32; N] {
     let mut output = [0.0; N];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         matrix.process(input, &mut output).unwrap()
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));

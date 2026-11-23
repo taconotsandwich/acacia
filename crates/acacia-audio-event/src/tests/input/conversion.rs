@@ -206,7 +206,7 @@ fn conversion_prepares_storage_for_large_reads_and_single_frame_packets() {
         }
         let mut output = [0.0; 16_384];
         let mut read = AudioPcmRead::default();
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             read = converter.read(&mut reader, &mut output);
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));

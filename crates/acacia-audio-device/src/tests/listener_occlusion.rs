@@ -27,7 +27,7 @@ fn clip(frame: &[f32]) -> AudioClip {
 }
 
 fn render(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>, output: &mut [f32]) {
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for command in rx.try_iter() {
             mixer.apply_command(command).unwrap();
         }
@@ -361,7 +361,7 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                 .unwrap();
             let mut output = vec![0.0; channels * 97];
             for _ in 0..16 {
-                let operations = crate::test_allocation::measure_memory_operations(|| {
+                let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
                     for command in rx.try_iter() {
                         mixer.apply_command(command).unwrap();
                     }

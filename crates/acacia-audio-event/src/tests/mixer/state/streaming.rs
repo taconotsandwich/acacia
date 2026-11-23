@@ -41,7 +41,7 @@ fn a_streaming_voice_plays_the_samples_the_producer_wrote_in_order_and_finishes_
 
 #[test]
 fn a_producer_that_stops_writing_makes_the_voice_emit_silence_and_counts_every_missing_frame() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
     const SAMPLE_RATE: u32 = 48_000;
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
@@ -160,7 +160,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
 
 #[test]
 fn a_streaming_voice_monitor_shares_the_ring_without_its_own_sample_storage() {
-    use crate::test_allocation::measure_memory_operations;
+    use acacia_benchmark_support::counting_alloc::measure_memory_operations;
     use acacia_audio_mixer::voice::stream::StreamingVoiceMonitor;
 
     let (producer, consumer) = streaming_voice(48_000, 2).expect("valid stream");

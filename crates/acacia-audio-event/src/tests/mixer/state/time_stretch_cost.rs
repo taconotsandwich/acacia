@@ -116,7 +116,7 @@ fn validate(clip: &AudioClip, case: Case) {
     let commands: Vec<_> = receiver.try_iter().collect();
     let mut commands = commands.into_iter();
     let mut output = vec![0.0; frames * 2];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for block in 0..blocks {
             if block == 0 {
                 for command in commands.by_ref() {

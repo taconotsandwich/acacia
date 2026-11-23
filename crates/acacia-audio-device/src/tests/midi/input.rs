@@ -19,7 +19,7 @@ fn setup(capacity: u32) -> (crate::AudioState, Producer, Reader) {
 fn input_slots_preserve_timestamps_and_short_reads_without_callback_allocation() {
     let (audio, mut producer, mut reader) = setup(2);
     audio.clock_handle().advance(128);
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         producer.push(170, &[0x90, 60, 100, 61, 110]);
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -35,7 +35,7 @@ fn input_slots_preserve_timestamps_and_short_reads_without_callback_allocation()
         (reader.status().buffered, reader.status().buffered_bytes),
         (2, 6)
     );
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         producer.push(180, &[62, 120]);
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));

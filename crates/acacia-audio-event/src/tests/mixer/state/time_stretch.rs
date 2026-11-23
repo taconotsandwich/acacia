@@ -63,7 +63,7 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         play_ramp(&mut engine, &clip, start);
         let expected = (12_000.0 / f64::from(tempo * playback)).ceil() as usize;
         let mut output = vec![0.0; expected + 64];
-        let operations = crate::test_allocation::measure_memory_operations(|| {
+        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             let frames = output.len();
             engine.render(&mut output, frames, 1, 48_000);
         });
@@ -249,7 +249,7 @@ fn live_rates_reuse_analysis_without_allocating_or_rewinding() {
     render_mono(&mut engine, 256);
     let mut output = [0.0; 64];
     let mut previous = monitor.position_seconds();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for index in 0..100 {
             engine
                 .apply_command(AudioCommand::SetVoiceTimeStretch {
@@ -304,7 +304,7 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     assert!(monitor.poll_marker().is_none());
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
-    let operations = crate::test_allocation::measure_memory_operations(|| batch.consume(0, 64));
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| batch.consume(0, 64));
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 80);
@@ -338,7 +338,7 @@ fn replacing_a_processed_stream_retires_its_routes_and_rebases_its_timeline() {
     next.finish();
     replace(&mut engine, stream, None, 0, None, 2_000.0 / 48_000.0);
     let mut output = [0.0; 512];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.render(&mut output, 512, 1, 48_000);
     });
     assert_eq!(operations.allocations, 0);

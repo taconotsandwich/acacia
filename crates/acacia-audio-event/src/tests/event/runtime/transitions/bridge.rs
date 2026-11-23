@@ -47,7 +47,7 @@ fn bridge_plays_between_departure_and_destination_on_exact_samples() {
         h.engine.apply_command(command).unwrap();
     }
     let mut output = [0.0; 512];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.render(&mut output, 256, 2, 48_000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

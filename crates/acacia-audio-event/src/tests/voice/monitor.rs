@@ -243,7 +243,7 @@ fn stopping_an_empty_stream_finishes_without_callback_memory_operations() {
         },
     };
     engine.apply_command(command).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine
             .apply_command(AudioCommand::StopVoice {
                 voice_id: VoiceId(1),

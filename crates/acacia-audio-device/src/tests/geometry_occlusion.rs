@@ -85,7 +85,7 @@ impl Harness {
     }
     fn render(&mut self) -> [f32; 2] {
         let mut output = [0.0; 2048];
-        let memory = crate::test_allocation::measure_memory_operations(|| {
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             for command in self.rx.try_iter() {
                 self.mixer.apply_command(command).unwrap();
             }

@@ -47,7 +47,7 @@ fn apply(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>) {
 
 fn render(mixer: &mut MixerEngine, rx: &Receiver<AudioCommand>, output: &mut [f32]) {
     let frames = output.len() / 2;
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         apply(mixer, rx);
         mixer.render(output, frames, 2, 48_000);
         mixer.advance_clock(frames as u64);
@@ -288,7 +288,7 @@ fn mismatched_raw_matrix_commands_are_rejected_without_callback_deallocation() {
             .unwrap(),
         ),
     };
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         mixer.apply_command(command).unwrap();
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
@@ -424,7 +424,7 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
     audio
         .set_voice_mix_matrix(voice, Some(&replacement))
         .unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| apply(&mut mixer, &rx));
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&replacement));
     assert_eq!(

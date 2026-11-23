@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::analysis::AudioAnalyzer;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn start_at(path: &Path, max_frames: u64) -> (crate::pcm::Tap, AudioFileRecording) {
     start(

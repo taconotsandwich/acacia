@@ -22,7 +22,7 @@ fn phase_render_block_budget_tracks_retained_callbacks_and_failed_preparation() 
     let memory = acacia_audio_core::AudioMemory::default();
     let calls = Arc::new(AtomicUsize::new(0));
     memory.set_limit(None, 0).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             prepare(&memory, &calls),
             Err(acacia_audio_core::AudioError::MemoryBudget { .. })
@@ -46,7 +46,7 @@ fn phase_render_block_budget_tracks_retained_callbacks_and_failed_preparation() 
     // SAFETY: all-zero numeric timestamp fields mark every field invalid.
     let timestamp: AudioTimeStamp = unsafe { std::mem::zeroed() };
     let mut silence = Bool::NO;
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert_eq!(retained.call((&mut silence, &timestamp, 0, &mut output)), 0);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));

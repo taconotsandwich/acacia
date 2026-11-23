@@ -157,8 +157,9 @@ mod hdr_inspection;
 pub use hdr_inspection::BusHdrInspection;
 
 #[cfg(test)]
-#[path = "../../acacia-audio-core/src/tests/test_allocation/mod.rs"]
-mod test_allocation;
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
 
 #[cfg(feature = "ffi")]
 pub mod ffi;

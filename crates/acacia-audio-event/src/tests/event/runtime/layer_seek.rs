@@ -236,7 +236,7 @@ fn pending_transitions_retire_with_scheduled_voices_even_when_reclaims_are_full(
         }
     }
     let mut output = [0.0; 2048];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.render(&mut output, 1024, 2, 48_000);
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -285,7 +285,7 @@ fn transition_submission_swap_and_reclamation_do_not_allocate_on_the_callback() 
     h.tick();
     let command = h.receiver.recv().unwrap();
     let mut output = [0.0; 1024];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.apply_command(command).unwrap();
         h.engine.render(&mut output, 512, 2, 48_000);
     });

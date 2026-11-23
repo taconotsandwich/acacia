@@ -521,7 +521,7 @@ fn an_idle_table_ticks_without_allocating() {
     let mut worst = 0;
     while h.beat.clock_sample() < samples {
         h.render(block);
-        let measured = crate::test_allocation::measure_memory_operations(|| h.tick());
+        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
     assert!(

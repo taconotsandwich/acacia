@@ -5,7 +5,7 @@
 use crate::custom_effect_workload::{Harness, MASTER, Scale, config};
 use std::sync::Arc;
 
-use crate::test_allocation::{MemoryOperations, measure_memory_operations};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::*;
 
 mod native_processors;

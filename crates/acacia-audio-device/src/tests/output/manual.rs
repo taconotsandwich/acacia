@@ -207,7 +207,7 @@ fn refused_delivery_storage_preserves_pcm_and_manual_clock_until_retry() {
     let retained = control.memory.usage(None).reserved_bytes;
     control.memory.set_limit(None, retained).unwrap();
     let mut output = [1.0; 64];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         assert!(matches!(
             producer.render_manual(&mut consumer, &mut output),
             Err(acacia_audio_core::AudioError::MemoryBudget { .. })
@@ -272,7 +272,7 @@ fn delivery_admission_covers_maximum_rate_stretched_loop_boundaries() {
     }
     let retained = control.memory.usage(None).reserved_bytes;
     control.memory.set_limit(None, retained).unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         for _ in 0..8 {
             producer.render_manual(&mut consumer, &mut output).unwrap();
         }
@@ -311,7 +311,7 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
             },
         })
         .unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| producer.pump());
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| producer.pump());
     assert_eq!(operations.allocations, 0);
     assert!(producer.pending_command.is_none());
     assert!(producer.mixer.active_voices.is_empty());

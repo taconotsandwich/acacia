@@ -14,7 +14,7 @@ fn routing(
     )
     .unwrap();
     let mut output = [0.0; 2];
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         prepared.configure(&listeners, selection, None);
         prepared.matrix().process(&input, &mut output).unwrap();
         prepared.filter(&mut output, 2, 48_000, None);

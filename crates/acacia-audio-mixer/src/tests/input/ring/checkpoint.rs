@@ -9,7 +9,7 @@ fn pcm_checkpoint_saturates_restored_capture_counters() {
     saved.captured = u64::MAX;
     saved.last_source_frame = Some(u64::MAX);
     writer.restore_pcm_checkpoint(saved).unwrap();
-    let memory = crate::test_allocation::measure_memory_operations(|| {
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         writer.write_stamped(
             &[0.25],
             AudioPcmRead {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn interrupted_capture_keeps_its_ring_and_marks_resumed_pcm_once_without_allocation() {

@@ -22,7 +22,7 @@ use crate::ffi::processors::plugins::acacia_audio_plugin_load;
 use crate::ffi::processors::plugins::acacia_audio_plugin_unload;
 use crate::processor::test_fixture::*;
 use crate::processor::{AudioPluginId, AudioProcessor, AudioProcessorRegistry};
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::mixer::state::MixerEngine;

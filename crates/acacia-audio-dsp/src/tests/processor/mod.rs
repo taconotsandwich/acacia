@@ -1,6 +1,6 @@
 use crate::processor::test_fixture::*;
 mod spatializer;
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{
     DspValue,
     processor::{NativeDspFactory, sdk},

@@ -104,13 +104,13 @@ fn initial_presets_hold_source_time_and_install_all_assets_before_rendering() {
     );
     let command = commands.recv().unwrap();
     let mut output = [0.0; 64];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         engine.apply_command(command).unwrap();
         engine.render(&mut output, 64, 1, 1_000);
     });
     assert_eq!(
         operations,
-        crate::test_allocation::MemoryOperations::default()
+        acacia_benchmark_support::counting_alloc::MemoryOperations::default()
     );
     for _ in 0..16 {
         engine.render(&mut output, 64, 1, 1_000);

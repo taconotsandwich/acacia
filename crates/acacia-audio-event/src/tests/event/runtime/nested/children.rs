@@ -204,10 +204,10 @@ fn retiring_and_reaping_do_not_allocate() {
     // Any tick that sees the clock move allocates in the beat tracker, so
     // reaping is measured against a tick that has nothing to reap.
     h.render(16);
-    let idle = crate::test_allocation::measure_memory_operations(|| h.tick());
+    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert!(h.events.instance(old).is_some());
     h.render(FADE_FRAMES);
-    let reaping = crate::test_allocation::measure_memory_operations(|| h.tick());
+    let reaping = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
     assert_eq!(reaping.allocations, idle.allocations);
     assert!(h.events.instance(old).is_none());
     assert!(retiring(&h, root).is_empty());
@@ -228,7 +228,7 @@ fn retiring_and_reaping_do_not_allocate() {
             &Default::default(),
         )
         .unwrap();
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         let growth = instance
             .nested
             .children

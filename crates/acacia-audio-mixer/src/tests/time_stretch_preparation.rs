@@ -1,7 +1,7 @@
 use crate::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_core::{AudioError, AudioMemory};
 
-use crate::test_allocation::measure_memory_operations;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::voice::time_stretch::PreparedTimeStretch;
 
 #[test]

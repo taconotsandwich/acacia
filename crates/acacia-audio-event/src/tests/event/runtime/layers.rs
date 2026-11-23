@@ -358,7 +358,7 @@ fn group_admission_and_render_neither_allocate_nor_free_memory() {
     h.tick();
     let command = h.receiver.recv().unwrap();
     let mut output = [0.0; 128];
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         h.engine.apply_command(command).unwrap();
         h.engine.render(&mut output, 64, 2, 48_000);
     });
@@ -395,7 +395,7 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
             break;
         }
     }
-    let operations = crate::test_allocation::measure_memory_operations(|| {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
         group = Some(h.engine.apply_command(group.take().unwrap()).unwrap_err());
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
