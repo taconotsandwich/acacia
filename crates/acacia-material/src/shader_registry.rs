@@ -80,6 +80,8 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
     root_source: embedded!("shaders/unlit/unlit.wgsl"),
     includes: &[
         include_pair!("shaders/common/material.wgsl"),
+        include_pair!("shaders/unlit/unlit_material.wgsl"),
+        include_pair!("shaders/unlit/passes.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/vertex.wgsl"),
