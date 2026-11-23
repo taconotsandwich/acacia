@@ -22,5 +22,8 @@ serde_json.workspace = true
 tempfile.workspace = true
 wait-timeout = "=0.2.1"
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+acacia-project = { path = "../acacia-project" }
+
 [lints]
 workspace = true

@@ -267,14 +267,16 @@ fn stage_probe_project(root: &Path, project: &Path, editor_dll: &Path, events: &
     std::fs::write(
         plugin.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n\n\
+            "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n\
              [lib]\ncrate-type = [\"cdylib\"]\n\n[dependencies]\nacacia-dylib = {{ path = {dylib} }}\n"
         ),
     )
     .expect("write plugin manifest");
+    acacia_project::cargo_workspace::write_default(project, &["plugins/probe"])
+        .expect("write project workspace");
     // The workspace lock pins every crate acacia-dylib needs, so the plugin
     // resolves from the local registry cache.
-    std::fs::copy(root.join("Cargo.lock"), plugin.join("Cargo.lock")).expect("copy lockfile");
+    std::fs::copy(root.join("Cargo.lock"), project.join("Cargo.lock")).expect("copy lockfile");
     write_probe_plugin(project, 1, events);
 
     let scripts = project.join("assets/scripts/csharp");

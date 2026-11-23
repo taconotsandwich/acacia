@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [features]
-benchmarks = ["dep:acacia-benchmark-support", "dep:acacia-rhi", "dep:acacia-shader", "dep:acacia-file-lock"]
+benchmarks = ["dep:acacia-benchmark-support", "dep:acacia-rhi", "dep:acacia-shader", "dep:acacia-file-lock", "dep:acacia-project"]
 
 [[example]]
 name = "bundle-size"
@@ -26,6 +26,7 @@ acacia-file-lock = {path = "../acacia-file-lock", optional = true}
 acacia-rhi = {path = "../acacia-rhi", optional = true}
 acacia-shader = {path = "../acacia-shader", default-features = false, optional = true}
 acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-project = { path = "../acacia-project", optional = true }
 acacia-validation = { path = "../acacia-validation" }
 serde_json.workspace = true
 sha2.workspace = true

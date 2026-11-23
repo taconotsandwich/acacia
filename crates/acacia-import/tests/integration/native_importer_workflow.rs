@@ -125,12 +125,32 @@ fn write_project_manifest(project_root: &std::path::Path) {
         .join("tests")
         .join("fixtures")
         .join("native-importer-workflow");
+    let plugin_dir = project_root.join("plugins/workflow");
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    let mut cargo: toml::Table =
+        toml::from_str(&std::fs::read_to_string(fixture_dir.join("Cargo.toml")).unwrap()).unwrap();
+    cargo.remove("workspace");
+    for (_, dependency) in cargo["dependencies"].as_table_mut().unwrap().iter_mut() {
+        let path = fixture_dir
+            .join(dependency["path"].as_str().unwrap())
+            .canonicalize()
+            .unwrap();
+        dependency["path"] = toml::Value::String(path.to_str().unwrap().to_owned());
+    }
+    std::fs::write(
+        plugin_dir.join("Cargo.toml"),
+        toml::to_string(&cargo).unwrap(),
+    )
+    .unwrap();
+    std::fs::copy(
+        fixture_dir.join("src/lib.rs"),
+        plugin_dir.join("src/lib.rs"),
+    )
+    .unwrap();
+    acacia_project::cargo_workspace::write_default(project_root, &["plugins/workflow"]).unwrap();
     std::fs::write(
         project_root.join("acacia.toml"),
-        format!(
-            "[project]\nname = \"native-workflow-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = '{}'\nimporters = true\n",
-            fixture_dir.display()
-        ),
+        "[project]\nname = \"native-workflow-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = \"plugins/workflow\"\nimporters = true\n",
     )
     .unwrap();
 }

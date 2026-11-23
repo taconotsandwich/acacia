@@ -112,8 +112,6 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
          edition = \"2021\"\n\
          publish = false\n\
          \n\
-         [workspace]\n\
-         \n\
          [lib]\n\
          crate-type = [\"rlib\"]\n\
          \n\
@@ -123,6 +121,7 @@ fn install_rust_script_plugin(engine_root: &Path, project_dir: &Path) -> Result<
     );
     fs::write(plugin_dir.join("Cargo.toml"), cargo_toml)
         .map_err(|error| format!("write Rust script fixture manifest: {error}"))?;
+    acacia_project::cargo_workspace::write_default(project_dir, &[PLUGIN_RELATIVE_PATH])?;
     fs::write(plugin_dir.join("src/lib.rs"), PLUGIN_SOURCE)
         .map_err(|error| format!("write Rust script fixture source: {error}"))
 }

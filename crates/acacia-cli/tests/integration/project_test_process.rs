@@ -127,10 +127,11 @@ game = { path = "scripts", importers = false }
         .unwrap();
         fs::write(
             scripts.join("Cargo.toml"),
-            "[package]\nname = \"cli-cancellation-qualification\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[workspace]\n[features]\nacacia-tests = []\n",
+            "[package]\nname = \"cli-cancellation-qualification\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[features]\nacacia-tests = []\n",
         )
         .unwrap();
         fs::write(scripts.join("src/lib.rs"), "").unwrap();
+        acacia_project::cargo_workspace::write_default(&project, &["scripts"]).unwrap();
         let compiler = directory.path().join("blocked-cargo");
         fs::write(
             &compiler,
