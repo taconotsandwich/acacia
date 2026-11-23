@@ -214,3 +214,19 @@ albedo_texture = "{texture_id}"
         ))
         .is_ok());
 }
+
+/// The material type names are literals, since acacia-build links
+/// acacia-material only with its package; they must still name its assets.
+#[test]
+fn material_type_names_match_the_material_assets() {
+    use acacia_core::Asset;
+
+    assert_eq!(
+        shader_validation::MATERIAL_SHADER_TYPE_NAME,
+        <acacia_material::MaterialShader as Asset>::TYPE_NAME
+    );
+    assert_eq!(
+        shader_validation::MATERIAL_INSTANCE_TYPE_NAME,
+        <acacia_material::MaterialInstance as Asset>::TYPE_NAME
+    );
+}

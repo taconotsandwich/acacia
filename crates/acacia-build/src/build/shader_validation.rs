@@ -18,12 +18,15 @@ use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids};
 use super::particle_validation::ParticleEffects;
 use crate::error::BuildError as CliError;
 use crate::platform::GraphicsBackend;
-use acacia_core::{Asset, AssetId};
+use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
 const SHADER_TYPE_NAME: &str = "acacia.shader.shader";
-const MATERIAL_INSTANCE_TYPE_NAME: &str = <acacia_material::MaterialInstance as Asset>::TYPE_NAME;
-const MATERIAL_SHADER_TYPE_NAME: &str = <acacia_material::MaterialShader as Asset>::TYPE_NAME;
+/// Registry type names of authored material assets. acacia-build links
+/// acacia-material only with the acacia-rendering3d package, so these are
+/// literals, pinned to the material asset types by a test.
+pub(super) const MATERIAL_INSTANCE_TYPE_NAME: &str = "acacia.material.materialinstance";
+pub(super) const MATERIAL_SHADER_TYPE_NAME: &str = "acacia.material.materialshader";
 /// Catalog type name of authored particle-effect `.acaciadata` documents.
 const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.vfx.particleeffect";
 
@@ -86,8 +89,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     let inputs = collect_project_shader_inputs(ctx)?;
     if ctx.is_server() || !ctx.engine_packages.contains("acacia-rendering") {
         let mut build_only = inputs.source_ids.into_values().collect::<HashSet<_>>();
-        build_only.extend(inputs.material_shaders.into_iter().map(|(id, _)| id));
-        build_only.extend(inputs.material_instances.into_iter().map(|(id, _)| id));
+        build_only.extend(inputs.materials.ids());
         return Ok(ShaderBuildOutput {
             library_path: None,
             project_assets: ProjectShaders {
@@ -166,50 +168,9 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
             "build-time shader compiler did not classify every project shader".to_string(),
         ));
     }
-    let imports = inputs
-        .sources
-        .iter()
-        .map(|source| (source.virtual_path.clone(), source.source.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let mut compiled_material_shaders = HashMap::new();
-    for (id, descriptor) in &inputs.material_shaders {
-        let library_key = format!("project://{}", descriptor.shader.id());
-        let source = inputs
-            .sources
-            .iter()
-            .find(|source| source.library_key == library_key)
-            .ok_or_else(|| {
-                CliError::Other(format!(
-                    "material shader {id} references WGSL asset {} that is not packed for this target",
-                    descriptor.shader.id()
-                ))
-            })?;
-        let compiled =
-            acacia_shader_aot::compile_material_shader_descriptor(descriptor, source, &imports)
-                .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
-        let value = acacia_binary::to_value(&compiled)
-            .map_err(|error| CliError::Other(error.to_string()))?;
-        project_assets
-            .runtime
-            .insert(*id, acacia_binary::binary_value::encode(&value)?);
-        compiled_material_shaders.insert(*id, compiled);
-    }
-    for (id, descriptor) in &inputs.material_instances {
-        let shader_id = descriptor.shader.id();
-        let shader = compiled_material_shaders.get(&shader_id).ok_or_else(|| {
-            CliError::Other(format!(
-                "material instance {id} references material shader {shader_id} that is not packed for this target"
-            ))
-        })?;
-        let compiled =
-            acacia_shader_aot::compile_material_instance_descriptor(descriptor, shader_id, shader)
-                .map_err(|error| CliError::Other(format!("material instance {id}: {error}")))?;
-        let value = acacia_binary::to_value(compiled)
-            .map_err(|error| CliError::Other(error.to_string()))?;
-        project_assets
-            .runtime
-            .insert(*id, acacia_binary::binary_value::encode(&value)?);
-    }
+    inputs
+        .materials
+        .compile(&inputs.sources, &mut project_assets)?;
     let variant_count = library.len();
     let encoded = library
         .encode()
@@ -230,12 +191,156 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     })
 }
 
+/// The authored material shaders and instances of a build, compiled against
+/// the project's WGSL. acacia-build links acacia-material only with the
+/// acacia-rendering3d package; a build without it keeps material assets out
+/// of the pack like any build-only asset, and fails if it has to compile one.
+#[derive(Default)]
+struct ProjectMaterials {
+    #[cfg(feature = "acacia-rendering3d")]
+    shaders: Vec<(AssetId, acacia_material::MaterialShaderDescriptor)>,
+    #[cfg(feature = "acacia-rendering3d")]
+    instances: Vec<(AssetId, acacia_material::MaterialInstanceDescriptor)>,
+    /// Material assets, with their paths, that this build cannot decode.
+    #[cfg(not(feature = "acacia-rendering3d"))]
+    undecoded: Vec<(AssetId, String)>,
+}
+
+impl ProjectMaterials {
+    /// Decode one imported material shader or instance. `path` names the
+    /// asset in diagnostics.
+    #[cfg(feature = "acacia-rendering3d")]
+    fn insert(
+        &mut self,
+        id: AssetId,
+        type_name: &str,
+        path: &str,
+        imported: &[u8],
+    ) -> Result<(), CliError> {
+        if type_name == MATERIAL_SHADER_TYPE_NAME {
+            self.shaders
+                .push((id, decode_material("material shader", id, path, imported)?));
+        } else {
+            self.instances.push((
+                id,
+                decode_material("material instance", id, path, imported)?,
+            ));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(feature = "acacia-rendering3d"))]
+    fn insert(
+        &mut self,
+        id: AssetId,
+        _type_name: &str,
+        path: &str,
+        _imported: &[u8],
+    ) -> Result<(), CliError> {
+        self.undecoded.push((id, path.to_string()));
+        Ok(())
+    }
+
+    /// Order the materials by id, so the build is deterministic.
+    fn sort(&mut self) {
+        #[cfg(feature = "acacia-rendering3d")]
+        {
+            self.shaders.sort_by_key(|(id, _)| id.uuid());
+            self.instances.sort_by_key(|(id, _)| id.uuid());
+        }
+        #[cfg(not(feature = "acacia-rendering3d"))]
+        self.undecoded.sort_by_key(|(id, _)| id.uuid());
+    }
+
+    /// Every material asset, for a build that bakes no shader library.
+    #[cfg(feature = "acacia-rendering3d")]
+    fn ids(&self) -> Vec<AssetId> {
+        self.shaders
+            .iter()
+            .map(|(id, _)| *id)
+            .chain(self.instances.iter().map(|(id, _)| *id))
+            .collect()
+    }
+
+    #[cfg(not(feature = "acacia-rendering3d"))]
+    fn ids(&self) -> Vec<AssetId> {
+        self.undecoded.iter().map(|(id, _)| *id).collect()
+    }
+
+    #[cfg(not(feature = "acacia-rendering3d"))]
+    fn compile(
+        &self,
+        _sources: &[acacia_shader_aot::ProjectShaderSource],
+        _project_assets: &mut ProjectShaders,
+    ) -> Result<(), CliError> {
+        match self.undecoded.first() {
+            Some((id, path)) => Err(CliError::Other(format!(
+                "material asset '{path}' ({id}) needs the acacia-rendering3d engine package, which this build does not compile"
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    /// Compile every material shader against its WGSL source, then every
+    /// material instance against its compiled shader.
+    #[cfg(feature = "acacia-rendering3d")]
+    fn compile(
+        &self,
+        sources: &[acacia_shader_aot::ProjectShaderSource],
+        project_assets: &mut ProjectShaders,
+    ) -> Result<(), CliError> {
+        let imports = sources
+            .iter()
+            .map(|source| (source.virtual_path.clone(), source.source.clone()))
+            .collect::<BTreeMap<_, _>>();
+        let mut compiled_material_shaders = HashMap::new();
+        for (id, descriptor) in &self.shaders {
+            let library_key = format!("project://{}", descriptor.shader.id());
+            let source = sources
+                .iter()
+                .find(|source| source.library_key == library_key)
+                .ok_or_else(|| {
+                    CliError::Other(format!(
+                        "material shader {id} references WGSL asset {} that is not packed for this target",
+                        descriptor.shader.id()
+                    ))
+                })?;
+            let compiled =
+                acacia_shader_aot::compile_material_shader_descriptor(descriptor, source, &imports)
+                    .map_err(|error| CliError::Other(format!("material shader {id}: {error}")))?;
+            let value = acacia_binary::to_value(&compiled)
+                .map_err(|error| CliError::Other(error.to_string()))?;
+            project_assets
+                .runtime
+                .insert(*id, acacia_binary::binary_value::encode(&value)?);
+            compiled_material_shaders.insert(*id, compiled);
+        }
+        for (id, descriptor) in &self.instances {
+            let shader_id = descriptor.shader.id();
+            let shader = compiled_material_shaders.get(&shader_id).ok_or_else(|| {
+                CliError::Other(format!(
+                    "material instance {id} references material shader {shader_id} that is not packed for this target"
+                ))
+            })?;
+            let compiled = acacia_shader_aot::compile_material_instance_descriptor(
+                descriptor, shader_id, shader,
+            )
+            .map_err(|error| CliError::Other(format!("material instance {id}: {error}")))?;
+            let value = acacia_binary::to_value(compiled)
+                .map_err(|error| CliError::Other(error.to_string()))?;
+            project_assets
+                .runtime
+                .insert(*id, acacia_binary::binary_value::encode(&value)?);
+        }
+        Ok(())
+    }
+}
+
 struct ProjectShaderInputs {
     sources: Vec<acacia_shader_aot::ProjectShaderSource>,
     source_ids: BTreeMap<String, AssetId>,
     particle_effects: ParticleEffects,
-    material_shaders: Vec<(AssetId, acacia_material::MaterialShaderDescriptor)>,
-    material_instances: Vec<(AssetId, acacia_material::MaterialInstanceDescriptor)>,
+    materials: ProjectMaterials,
 }
 
 fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInputs, CliError> {
@@ -246,8 +351,7 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
     let mut sources = Vec::new();
     let mut source_ids = BTreeMap::new();
     let mut particle_effects = ParticleEffects::default();
-    let mut material_shaders = Vec::new();
-    let mut material_instances = Vec::new();
+    let mut materials = ProjectMaterials::default();
     for entry in registry.all_entries() {
         if excluded.contains(&entry.id()) {
             continue;
@@ -280,67 +384,42 @@ fn collect_project_shader_inputs(ctx: &BuildContext) -> Result<ProjectShaderInpu
                 source,
             });
         } else if is_particle_effect_type_name(type_name) {
-            let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
-                CliError::Other(format!(
-                    "particle effect '{}' ({}) failed to decode imported binary output: {error}",
-                    virtual_path(key.as_str()),
-                    entry.id()
-                ))
-            })?;
-            let effect = acacia_vfx::decode_effect(value).map_err(|error| {
-                CliError::Other(format!(
-                    "particle effect '{}' ({}) failed to decode imported binary output: {error}",
-                    virtual_path(key.as_str()),
-                    entry.id()
-                ))
-            })?;
-            particle_effects.insert(entry.id(), virtual_path(key.as_str()), effect)?;
-        } else if type_name == MATERIAL_SHADER_TYPE_NAME {
-            let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
-                CliError::Other(format!(
-                    "material shader '{}' ({}) failed to decode imported binary output: {error}",
-                    virtual_path(key.as_str()),
-                    entry.id()
-                ))
-            })?;
-            let descriptor: acacia_material::MaterialShaderDescriptor =
-                acacia_binary::from_value(value).map_err(|error| {
-                    CliError::Other(format!(
-                        "material shader '{}' ({}) is invalid: {error}",
-                        virtual_path(key.as_str()),
-                        entry.id()
-                    ))
-                })?;
-            material_shaders.push((entry.id(), descriptor));
+            particle_effects.decode(entry.id(), virtual_path(key.as_str()), &imported)?;
         } else {
-            let value = acacia_binary::binary_value::decode(&imported).map_err(|error| {
-                CliError::Other(format!(
-                    "material instance '{}' ({}) failed to decode imported binary output: {error}",
-                    virtual_path(key.as_str()),
-                    entry.id()
-                ))
-            })?;
-            let descriptor: acacia_material::MaterialInstanceDescriptor =
-                acacia_binary::from_value(value).map_err(|error| {
-                    CliError::Other(format!(
-                        "material instance '{}' ({}) is invalid: {error}",
-                        virtual_path(key.as_str()),
-                        entry.id()
-                    ))
-                })?;
-            material_instances.push((entry.id(), descriptor));
+            materials.insert(
+                entry.id(),
+                type_name,
+                &virtual_path(key.as_str()),
+                &imported,
+            )?;
         }
     }
     sources.sort_by(|left, right| left.library_key.cmp(&right.library_key));
-    material_shaders.sort_by_key(|(id, _)| id.uuid());
-    material_instances.sort_by_key(|(id, _)| id.uuid());
+    materials.sort();
     Ok(ProjectShaderInputs {
         sources,
         source_ids,
         particle_effects,
-        material_shaders,
-        material_instances,
+        materials,
     })
+}
+
+/// Decode one imported material asset. `kind` and `path` name it in
+/// diagnostics.
+#[cfg(feature = "acacia-rendering3d")]
+fn decode_material<T: serde::de::DeserializeOwned>(
+    kind: &str,
+    id: AssetId,
+    path: &str,
+    imported: &[u8],
+) -> Result<T, CliError> {
+    let value = acacia_binary::binary_value::decode(imported).map_err(|error| {
+        CliError::Other(format!(
+            "{kind} '{path}' ({id}) failed to decode imported binary output: {error}"
+        ))
+    })?;
+    acacia_binary::from_value(value)
+        .map_err(|error| CliError::Other(format!("{kind} '{path}' ({id}) is invalid: {error}")))
 }
 
 /// Canonical project-relative path for diagnostics and `#import` resolution:

@@ -6,7 +6,9 @@ publish = false
 
 [dependencies]
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-build = { path = "../acacia-build" }
+# The editor and launcher application projects enable the UI and Rust
+# scripting packages.
+acacia-build = { path = "../acacia-build", default-features = false, features = ["acacia-ui", "scripting-rs"] }
 acacia-project = { path = "../acacia-project" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

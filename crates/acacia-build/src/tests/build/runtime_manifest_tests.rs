@@ -402,6 +402,7 @@ fn linked_settings_providers_own_their_literal_keys() {
     use acacia_app::SettingsProvider;
 
     let keys: &[&str] = &[
+        #[cfg(feature = "acacia-rendering")]
         <acacia_render::settings::RenderPipelineSettings as SettingsProvider>::KEY,
         #[cfg(feature = "acacia-input")]
         <acacia_input::InputSettings as SettingsProvider>::KEY,

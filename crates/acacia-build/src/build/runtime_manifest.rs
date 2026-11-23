@@ -1,11 +1,11 @@
 use std::path::{Component, Path, PathBuf};
 
-use acacia_app::{SettingsProvider, SettingsScope};
+use acacia_app::SettingsScope;
 use acacia_engine_packages::{EnginePackageDomain, package_spec};
-use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
-use acacia_project::manifest::load_persistence_settings;
-use acacia_render::config::compile_project_renderers;
-use acacia_render::settings::RenderPipelineSettings;
+use acacia_loader::{
+    GraphicsManifest, GraphicsPreference, RendererManifest, RuntimeManifest, SoftwareAdapterPolicy,
+};
+use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -19,19 +19,9 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .map(packed_node_path_for_startup_world)
         .transpose()?;
     let persistence = load_persistence_settings(&ctx.project_dir)?;
-    let persistence_encryption = persistence
-        .encryption
-        .parse::<acacia_storage::PersistenceEncryption>()
-        .map_err(|err| CliError::Other(err.to_string()))?;
-    let persistence_integrity = persistence
-        .integrity
-        .parse::<acacia_storage::PersistenceIntegrity>()
-        .map_err(|err| CliError::Other(err.to_string()))?;
+    let protection = persistence_protection(&persistence)?;
     let persistence_secret_key_env = persistence.secret_key_env_name().map(str::to_string);
-    if (persistence_encryption != acacia_storage::PersistenceEncryption::None
-        || persistence_integrity != acacia_storage::PersistenceIntegrity::None)
-        && persistence_secret_key_env.is_none()
-    {
+    if protection.protected && persistence_secret_key_env.is_none() {
         return Err(CliError::Other(
             "persistence protection requires secret_key_env".to_string(),
         ));
@@ -53,21 +43,85 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
             )?,
         },
         max_save_slots: persistence.max_save_slots,
-        persistence_encryption: persistence_encryption.as_str().to_string(),
-        persistence_integrity: persistence_integrity.as_str().to_string(),
+        persistence_encryption: protection.encryption,
+        persistence_integrity: protection.integrity,
         persistence_secret_key_env,
         embedded_native_plugins: ctx.embedded_native_plugins.clone(),
         native_plugins: sorted_native_plugins(&ctx.native_plugin_outputs),
-        renderers: compile_project_renderers(
-            &ctx.project_dir,
-            &ctx.import_target()?,
-            ctx.engine_packages.enabled(),
-        )
-        .map_err(CliError::Other)?,
+        renderers: project_renderers(ctx)?,
     };
     let bytes = acacia_loader::binary_manifest::encode(&manifest)?;
     std::fs::write(data_dir.join("runtime.bin"), bytes)?;
     Ok(())
+}
+
+/// The persistence protection a build bakes into `runtime.bin`, as the
+/// runtime spells it.
+struct PersistenceProtection {
+    encryption: String,
+    integrity: String,
+    /// Whether either one protects the saves, which needs a secret key.
+    protected: bool,
+}
+
+#[cfg(feature = "acacia-persistence")]
+fn persistence_protection(
+    persistence: &PersistenceSection,
+) -> Result<PersistenceProtection, CliError> {
+    let encryption = persistence
+        .encryption
+        .parse::<acacia_storage::PersistenceEncryption>()
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    let integrity = persistence
+        .integrity
+        .parse::<acacia_storage::PersistenceIntegrity>()
+        .map_err(|err| CliError::Other(err.to_string()))?;
+    Ok(PersistenceProtection {
+        encryption: encryption.as_str().to_string(),
+        integrity: integrity.as_str().to_string(),
+        protected: encryption != acacia_storage::PersistenceEncryption::None
+            || integrity != acacia_storage::PersistenceIntegrity::None,
+    })
+}
+
+/// acacia-build links acacia-storage only with the acacia-persistence
+/// package; a build without it bakes unprotected saves or fails.
+#[cfg(not(feature = "acacia-persistence"))]
+fn persistence_protection(
+    persistence: &PersistenceSection,
+) -> Result<PersistenceProtection, CliError> {
+    for (setting, value) in [
+        ("encryption", &persistence.encryption),
+        ("integrity", &persistence.integrity),
+    ] {
+        if value != "none" {
+            return Err(CliError::Other(format!(
+                "persistence {setting} '{value}' needs the acacia-persistence engine package, which this build does not compile"
+            )));
+        }
+    }
+    Ok(PersistenceProtection {
+        encryption: "none".to_string(),
+        integrity: "none".to_string(),
+        protected: false,
+    })
+}
+
+#[cfg(feature = "acacia-rendering")]
+fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, CliError> {
+    acacia_render::config::compile_project_renderers(
+        &ctx.project_dir,
+        &ctx.import_target()?,
+        ctx.engine_packages.enabled(),
+    )
+    .map_err(CliError::Other)
+}
+
+/// acacia-build links acacia-render only with the acacia-rendering package. A
+/// project it builds then draws with no camera, so it compiles no renderers.
+#[cfg(not(feature = "acacia-rendering"))]
+fn project_renderers(_ctx: &BuildContext) -> Result<RendererManifest, CliError> {
+    Ok(RendererManifest::default())
 }
 
 fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
@@ -168,9 +222,11 @@ pub(super) const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     },
     // RenderCorePlugin registers RenderPipelineSettings and is `not(server)`
     // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
-    // rendering package transitively enables acacia-rendering.
+    // rendering package transitively enables acacia-rendering. The key is a
+    // literal pinned to `acacia_render::settings::RenderPipelineSettings::KEY`,
+    // as acacia-build links acacia-render only with its package.
     ProviderOwnedSettings {
-        key: <RenderPipelineSettings as SettingsProvider>::KEY,
+        key: "render_pipeline",
         client_packages: &["acacia-rendering"],
         server_packages: &[],
     },

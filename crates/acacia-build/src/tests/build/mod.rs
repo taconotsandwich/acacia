@@ -320,6 +320,7 @@ include!("asset_node_tests.rs");
 include!("runtime_manifest_tests.rs");
 include!("node_capabilities_tests.rs");
 include!("settings_stage_tests.rs");
+#[cfg(feature = "acacia-rendering")]
 include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
@@ -334,7 +335,9 @@ include!("nativeaot_e2e_tests.rs");
 include!("no_std_e2e_tests.rs");
 include!("rust_embedded_e2e_tests.rs");
 include!("scripting_package_tests.rs");
+#[cfg(feature = "acacia-rendering")]
 include!("shader_validation_tests.rs");
+#[cfg(feature = "acacia-rendering3d")]
 include!("shader_validation_material_tests.rs");
 
 include!("input_scheme_tests.rs");

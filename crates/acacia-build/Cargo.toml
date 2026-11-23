@@ -68,6 +68,8 @@ acacia-input = [
 acacia-rendering = [
     "acacia-core",
     "acacia-import/acacia-rendering",
+    "dep:acacia-render",
+    "dep:acacia-shader",
 ]
 acacia-compute = [
     "acacia-rendering",
@@ -113,6 +115,7 @@ acacia-rendering3d = [
     "acacia-import/acacia-rendering3d",
     "dep:acacia-render3d",
     "dep:acacia-light3d",
+    "dep:acacia-material",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",
@@ -146,6 +149,9 @@ acacia-ui = [
     "acacia-window",
     "acacia-import/acacia-ui",
     "dep:acacia-ui",
+    "dep:acacia-ui-core",
+    "dep:acacia-ui-compiler",
+    "acacia-bindgen/ui",
 ]
 acacia-audio = [
     "acacia-core",
@@ -224,6 +230,7 @@ acacia-http = [
 acacia-persistence = [
     "acacia-core",
     "acacia-import/acacia-persistence",
+    "dep:acacia-storage",
 ]
 acacia-behavior = [
     "acacia-core",
@@ -236,11 +243,13 @@ acacia-collections = [
 acacia-particles2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-particles2d",
+    "dep:acacia-vfx",
     "acacia-vfx/particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-particles3d",
+    "dep:acacia-vfx",
     "acacia-vfx/particles3d",
 ]
 acacia-water = [
@@ -256,7 +265,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-bindgen = { path = "../acacia-bindgen", default-features = false }
 acacia-core = { path = "../acacia-core" }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"], optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
@@ -271,9 +280,9 @@ acacia-project = { path = "../acacia-project" }
 # Build-tool side only: compiles the project's authored camera renderer into the
 # binary pipeline payload baked into runtime.bin. The `authoring` feature enables
 # the config codec (`PipelineConfig::to_binary`); no GPU device is created here.
-acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"], optional = true }
-acacia-material = { path = "../acacia-material" }
+acacia-material = { path = "../acacia-material", optional = true }
 # The published script-manifest document the inspection image writes and this
 # build reads back; the renderer beside it turns a registry into one.
 acacia-script-manifest = { path = "../acacia-script-manifest" }
@@ -306,14 +315,18 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-water = { path = "../acacia-water", features = ["runtime"], optional = true }
-# Every build decodes particle effects for the shader library and the emitter
-# check; each particle package's feature registers its emitters.
-acacia-vfx = { path = "../acacia-vfx", default-features = false }
+# A build with a particle package decodes its effects for the shader library
+# and the emitter check; each particle package's feature registers its emitters.
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
-acacia-storage = { path = "../acacia-storage" }
-# Content-group packing reads the compiled UI documents the import wrote;
-# nothing in a build parses markup, so the compiler stays out of the graph.
-acacia-ui-core = { path = "../acacia-ui-core" }
+acacia-storage = { path = "../acacia-storage", optional = true }
+# Content-group packing reads the compiled UI documents the import wrote.
+acacia-ui-core = { path = "../acacia-ui-core", optional = true }
+# Nothing in a build parses markup; the UI package's tests stage documents the
+# way a project does, as markup compiled to the bytes an import writes.
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+# The rendering package's tests compile the shaders a build validates.
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 camino.workspace = true
 dunce = "=1.0.5"
 cargo_metadata = { workspace = true }
@@ -338,11 +351,6 @@ windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Stor
 
 [dev-dependencies]
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
-# Tests stage UI documents the way a project does: markup compiled to the
-# bytes an import writes.
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
-acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
-acacia-shader = { path = "../acacia-shader", default-features = false }
 
 [lints]
 workspace = true
