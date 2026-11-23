@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Acacia.Engine;
 
 internal static partial class ScriptDispatchPacket
@@ -172,7 +174,25 @@ internal static partial class ScriptDispatchPacket
             throw new InvalidDataException("DISPATCH_PHASE requires one top-level phase record.");
         ScriptDispatchPhaseRecord phase = ScriptPacketWire.ReadDispatchPhase(
             packet[ScriptPacketWire.HeaderSize..]);
-        ScriptDispatchPhaseEntry[] entries = ScriptPacketWire.ReadDispatchPhaseEntries(packet, phase);
+        int entryCount = checked((int)phase.EntryCount);
+        ScriptDispatchPhaseEntry[] rented = ArrayPool<ScriptDispatchPhaseEntry>.Shared.Rent(entryCount);
+        try
+        {
+            return DispatchPhaseEntries(header, packet, phase, rented.AsSpan(0, entryCount));
+        }
+        finally
+        {
+            ArrayPool<ScriptDispatchPhaseEntry>.Shared.Return(rented);
+        }
+    }
+
+    private static Exception? DispatchPhaseEntries(
+        ScriptPacketHeader header,
+        ReadOnlySpan<byte> packet,
+        ScriptDispatchPhaseRecord phase,
+        Span<ScriptDispatchPhaseEntry> entries)
+    {
+        ScriptPacketWire.ReadDispatchPhaseEntries(packet, phase, entries);
         int expectedEntriesOffset = entries.Length == 0
             ? 0
             : ScriptPacketWire.Align8(ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
