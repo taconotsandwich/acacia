@@ -1,5 +1,6 @@
 use super::*;
-use crate::processor::{AudioProcessorId, AudioProcessors, test_fixture};
+use crate::processor::{AudioProcessorId, AudioProcessors};
+use acacia_benchmark_support::audio_processor_fixture as test_fixture;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::borrow::Cow;
 use std::sync::atomic::Ordering;

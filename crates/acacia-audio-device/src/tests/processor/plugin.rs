@@ -20,12 +20,12 @@ use crate::ffi::processors::plugins::acacia_audio_plugin_get_processor_count;
 use crate::ffi::processors::plugins::acacia_audio_plugin_load;
 #[cfg(feature = "ffi")]
 use crate::ffi::processors::plugins::acacia_audio_plugin_unload;
-use crate::processor::test_fixture::*;
 use crate::processor::{AudioPluginId, AudioProcessor, AudioProcessorRegistry};
 use crate::{AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_benchmark_support::AudioPluginFixture;
+use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::path::Path;
 use std::sync::{Arc, atomic::Ordering};

@@ -1,6 +1,8 @@
-use super::test_fixture::{Counters, descriptor, parameters, spatial_descriptor};
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::audio_processor_fixture::{
+    Counters, descriptor, parameters, spatial_descriptor,
+};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::atomic::Ordering;
 
@@ -78,7 +80,8 @@ fn processor_instance_uses_its_runtime_budget_before_foreign_creation() {
     let reserved = runtime.usage(None).reserved_bytes;
     assert_eq!(
         reserved,
-        operations.allocated_bytes - test_fixture::instance_bytes() as u64
+        operations.allocated_bytes
+            - acacia_benchmark_support::audio_processor_fixture::instance_bytes() as u64
     );
     let mut effect = effect.unwrap();
     runtime.set_limit(None, reserved).unwrap();
@@ -171,7 +174,8 @@ fn spatializer_factory_and_instance_keep_separate_budget_owners() {
         measure_memory_operations(|| renderer = Some(factory.create(48_000, &runtime).unwrap()));
     assert_eq!(
         runtime.usage(None).reserved_bytes,
-        operations.allocated_bytes - test_fixture::instance_bytes() as u64
+        operations.allocated_bytes
+            - acacia_benchmark_support::audio_processor_fixture::instance_bytes() as u64
     );
     drop(factory);
     assert!(definitions.usage(None).reserved_bytes > 0);

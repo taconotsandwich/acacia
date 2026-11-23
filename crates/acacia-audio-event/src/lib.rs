@@ -382,10 +382,6 @@ pub use acacia_audio_mixer::voice::routing::VoiceSend;
 
 pub use acacia_audio_mixer::voice::preset::{AudioPreset, EffectDefinition, EffectPreset};
 
-#[cfg(all(test, feature = "dimension-3d"))]
-#[path = "../../acacia-audio-dsp/src/tests/spatial/reflect_fixture.rs"]
-mod test_reflection_support;
-
 #[cfg(any(
     test,
     all(

@@ -1,7 +1,7 @@
 use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
-use crate::test_reflection_support::mirrored;
 use crate::{AudioReflectSettings, AudioSurfaceMaterial};
+use acacia_benchmark_support::reflection_fixture::mirrored;
 use glam::Quat;
 
 #[path = "reflect_document.rs"]

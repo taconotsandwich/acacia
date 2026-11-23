@@ -1,5 +1,5 @@
 use super::*;
-use crate::processor::test_fixture as fixture;
+use acacia_benchmark_support::audio_processor_fixture as fixture;
 use std::sync::atomic::Ordering;
 
 fn stereo(h: &mut Harness) -> [f32; 8] {
@@ -17,7 +17,16 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
     assert!(baseline.iter().any(|sample| *sample != 0.0));
     for _ in 0..16 {
         let counters = Arc::new(fixture::Counters::default());
-        let factory = fixture::factory(&counters);
+        let factory = fixture::factory(&counters, |name, descriptor| {
+            // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+            unsafe {
+                acacia_audio_dsp::processor::NativeDspFactory::from_descriptor(
+                    name,
+                    descriptor,
+                    &acacia_audio_core::AudioMemory::default(),
+                )
+            }
+        });
         let handle = h.mixer.add_native_effect(MASTER, &factory).unwrap();
         drop(factory);
         let operations = measure_memory_operations(|| {
@@ -59,7 +68,16 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
 fn native_creation_errors_do_not_install_bus_or_voice_slots() {
     let mut h = Harness::with_layout(acacia_audio_core::SpeakerLayout::stereo());
     let counts = Arc::new(fixture::Counters::default());
-    let factory = fixture::factory(&counts);
+    let factory = fixture::factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            acacia_audio_dsp::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     counts.create_fails.store(true, Ordering::Relaxed);
     assert!(h.mixer.add_native_effect(MASTER, &factory).is_err());
     assert_eq!(h.mixer.effect_count(MASTER).unwrap(), 0);

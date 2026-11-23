@@ -1,4 +1,4 @@
-use crate::processor::test_fixture::*;
+use acacia_benchmark_support::audio_processor_fixture::*;
 mod spatializer;
 use crate::{
     DspValue,
@@ -10,7 +10,16 @@ use std::sync::{Arc, atomic::Ordering};
 #[test]
 fn native_parameters_are_copied_typed_and_realtime_bounded() {
     let counts = Arc::new(Counters::default());
-    let factory = factory(&counts);
+    let factory = factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     let mut effect = factory
         .create(8, 2, 48_000, &acacia_audio_core::AudioMemory::default())
         .unwrap();
@@ -52,7 +61,16 @@ fn native_parameters_are_copied_typed_and_realtime_bounded() {
 #[test]
 fn callback_errors_silence_until_reset_and_leave_parameter_mirrors_unchanged() {
     let counts = Arc::new(Counters::default());
-    let factory = factory(&counts);
+    let factory = factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     let mut effect = factory
         .create(4, 1, 1_000, &acacia_audio_core::AudioMemory::default())
         .unwrap();
@@ -125,7 +143,16 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
     // SAFETY: every registration was rejected, so the context is still ours.
     unsafe { descriptor.processor.release_context.unwrap()(descriptor.processor.context) };
-    let factory = factory(&counts);
+    let factory = factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     counts.create_fails.store(true, Ordering::Relaxed);
     assert!(
         factory
@@ -157,7 +184,16 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
 #[test]
 fn a_factory_can_create_independent_instances_on_different_threads() {
     let counts = Arc::new(Counters::default());
-    let factory = factory(&counts);
+    let factory = factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeDspFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     let threads: Vec<_> = (0..4)
         .map(|_| {
             let factory = factory.clone();

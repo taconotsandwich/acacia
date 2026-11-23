@@ -1,8 +1,8 @@
 use crate::memory::AudioMemoryInternal;
 use crate::{AudioClipMetadata, WavMetadataInternal};
-#[path = "wav_metadata_fixtures.rs"]
-mod fixtures;
-use fixtures::*;
+use acacia_benchmark_support::wav_fixture::{
+    chunk, extensible_wav, metadata, wav, wav_data, words,
+};
 
 #[test]
 fn malformed_lengths_counts_positions_and_duplicate_ids_are_rejected() {

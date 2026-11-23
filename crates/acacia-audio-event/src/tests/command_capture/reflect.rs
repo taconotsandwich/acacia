@@ -1,6 +1,5 @@
 use super::*;
 use crate::mixer::state::{ReflectionLimits, ReflectionStorage};
-use crate::test_reflection_support::mirrored;
 use crate::{
     Attenuation, AttenuationModel, AudioListener, AudioReflectSettings, AudioRoom, ListenerState,
     Placement, ReverbZoneBounds,
@@ -10,6 +9,7 @@ use acacia_audio_dsp::spatial::paths::{VoicePath, VoiceTap};
 use acacia_audio_dsp::spatial::rooms::{ReflectiveRoom, RoomGraph};
 use acacia_audio_mixer::command::ReflectCommand;
 use acacia_audio_mixer::mixer::state::render::reflections::ReflectionStorageInternal;
+use acacia_benchmark_support::reflection_fixture::mirrored;
 use glam::{Quat, Vec3};
 
 #[path = "reflect_checkpoint.rs"]

@@ -412,7 +412,7 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
-    use crate::processor::test_fixture::{Counters, spatial_factory};
+    use acacia_benchmark_support::audio_processor_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
     for layout in [
         SpeakerLayout::mono(),
@@ -424,7 +424,16 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
         let mut h = Harness::with_layout(layout);
         h.mixer.set_latency_compensation(8).unwrap();
         let counts = Arc::new(Counters::default());
-        let factory = spatial_factory(&counts);
+        let factory = spatial_factory(&counts, |name, descriptor| {
+            // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+            unsafe {
+                acacia_audio_dsp::processor::NativeSpatializerFactory::from_descriptor(
+                    name,
+                    descriptor,
+                    &acacia_audio_core::AudioMemory::default(),
+                )
+            }
+        });
         h.audio
             .register_spatializer("delay", move |rate| {
                 factory.create(rate, &acacia_audio_core::AudioMemory::default())
@@ -477,7 +486,7 @@ fn spatial_compensation_keeps_impulses_aligned_for_speaker_layouts() {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn compensation_aligns_native_spatializer_and_source_effect_delays() {
-    use crate::processor::test_fixture::{Counters, spatial_factory};
+    use acacia_benchmark_support::audio_processor_fixture::{Counters, spatial_factory};
     use std::sync::Arc;
     let mut h = Harness::with_layout(SpeakerLayout::stereo());
     h.mixer.resources.limits = RenderLimits::new(4, 2);
@@ -486,7 +495,16 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
         .unwrap();
     h.mixer.set_latency_compensation(8).unwrap();
     let counts = Arc::new(Counters::default());
-    let factory = spatial_factory(&counts);
+    let factory = spatial_factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            acacia_audio_dsp::processor::NativeSpatializerFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     h.audio
         .register_spatializer("native delay", move |rate| {
             factory.create(rate, &acacia_audio_core::AudioMemory::default())

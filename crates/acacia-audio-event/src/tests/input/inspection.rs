@@ -18,7 +18,8 @@ fn inspection_copies_input_state_without_consuming_pcm_notices_or_owners() {
     writer.write(&[0.1, 0.2, 0.3]);
     clock.set_manual_output(true);
     let snapshot = input.inspect();
-    use crate::processor::{AudioProcessors, test_fixture};
+    use crate::processor::AudioProcessors;
+    use acacia_benchmark_support::audio_processor_fixture as test_fixture;
     use std::sync::atomic::Ordering;
     let counts = Arc::new(test_fixture::Counters::default());
     let parameters = test_fixture::parameters();

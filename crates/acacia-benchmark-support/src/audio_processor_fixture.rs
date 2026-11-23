@@ -1,4 +1,4 @@
-use crate::processor::{NativeDspFactory, sdk};
+use acacia_audio_plugin_api as sdk;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -18,8 +18,8 @@ pub struct Counters {
     pub latency_changes: AtomicBool,
 }
 
-pub(super) struct Context(Arc<Counters>);
-pub(super) struct Processor {
+struct Context(Arc<Counters>);
+struct Processor {
     counters: Arc<Counters>,
     channels: usize,
     gain: f32,
@@ -221,18 +221,12 @@ pub fn parameters() -> Vec<sdk::FfiAudioProcessorParameter> {
         .collect()
 }
 
-pub fn factory(counters: &Arc<Counters>) -> NativeDspFactory {
+pub fn factory<T, E: std::fmt::Debug>(
+    counters: &Arc<Counters>,
+    construct: impl FnOnce(&str, &sdk::FfiAudioDspDescriptor) -> Result<T, E>,
+) -> T {
     let parameters = parameters();
-    // SAFETY: the descriptor and its parameters outlive the call, and the
-    // callbacks above follow the SDK contract.
-    unsafe {
-        NativeDspFactory::from_descriptor(
-            "test",
-            &descriptor(counters, &parameters),
-            &acacia_audio_core::AudioMemory::default(),
-        )
-    }
-    .unwrap()
+    construct("test", &descriptor(counters, &parameters)).unwrap()
 }
 
 unsafe extern "C" fn direction(instance: *mut u8, azimuth: f32, elevation: f32) -> u8 {
@@ -253,4 +247,15 @@ pub fn spatial_descriptor(counters: &Arc<Counters>) -> sdk::FfiAudioSpatializerD
         processor,
         set_direction: Some(direction),
     }
+}
+
+pub fn spatial_factory<T, E: std::fmt::Debug>(
+    counters: &Arc<Counters>,
+    construct: impl FnOnce(&str, &sdk::FfiAudioSpatializerDescriptor) -> Result<T, E>,
+) -> T {
+    construct("native spatial", &spatial_descriptor(counters)).unwrap()
+}
+
+pub fn instance_bytes() -> usize {
+    size_of::<Processor>()
 }

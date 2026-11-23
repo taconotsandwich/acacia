@@ -618,8 +618,10 @@ name = "acacia-benchmark-support"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-audio-plugin-api",
  "cc",
  "criterion",
+ "glam 0.34.2",
  "serde_json",
  "tempfile",
  "toml",

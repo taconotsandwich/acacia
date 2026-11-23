@@ -1,6 +1,6 @@
 #[cfg(feature = "ffi")]
 use crate::processor::sdk;
-use crate::processor::test_fixture::*;
+use acacia_benchmark_support::audio_processor_fixture::*;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
 #[cfg(feature = "ffi")]

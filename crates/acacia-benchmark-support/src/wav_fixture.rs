@@ -1,4 +1,4 @@
-pub(super) fn chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
+pub fn chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
     let mut bytes = id.to_vec();
     bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
     bytes.extend_from_slice(data);
@@ -8,18 +8,18 @@ pub(super) fn chunk(id: &[u8; 4], data: &[u8]) -> Vec<u8> {
     bytes
 }
 
-pub(super) fn words(values: &[u32]) -> Vec<u8> {
+pub fn words(values: &[u32]) -> Vec<u8> {
     values
         .iter()
         .flat_map(|value| value.to_le_bytes())
         .collect()
 }
 
-pub(super) fn wav(extra: &[u8]) -> Vec<u8> {
+pub fn wav(extra: &[u8]) -> Vec<u8> {
     wav_data(extra, &[0; 400])
 }
 
-pub(super) fn wav_data(extra: &[u8], data: &[u8]) -> Vec<u8> {
+pub fn wav_data(extra: &[u8], data: &[u8]) -> Vec<u8> {
     let mut payload = b"WAVE".to_vec();
     payload.extend(chunk(b"JUNK", &[1, 2, 3]));
     let mut format = Vec::new();
@@ -35,7 +35,7 @@ pub(super) fn wav_data(extra: &[u8], data: &[u8]) -> Vec<u8> {
     chunk(b"RIFF", &payload)
 }
 
-pub(super) fn metadata() -> Vec<u8> {
+pub fn metadata() -> Vec<u8> {
     let mut list = b"adtl".to_vec();
     let mut label = words(&[7]);
     label.extend(b"Chorus\0");
@@ -58,7 +58,7 @@ pub(super) fn metadata() -> Vec<u8> {
     result
 }
 
-pub(super) fn extensible_wav(mask: u32, channels: u16) -> Vec<u8> {
+pub fn extensible_wav(mask: u32, channels: u16) -> Vec<u8> {
     let mut format = Vec::new();
     format.extend(0xfffeu16.to_le_bytes());
     format.extend(channels.to_le_bytes());

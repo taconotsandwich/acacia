@@ -1,8 +1,6 @@
 use acacia_audio_core::{AudioClipLoadType, AudioClipMetadata, AudioCodec};
+use acacia_benchmark_support::wav_fixture::{extensible_wav, metadata, wav};
 use acacia_loader::{AssetLoader, LoadContext};
-#[path = "../../../../acacia-audio-core/src/tests/wav_metadata_fixtures.rs"]
-mod fixtures;
-use fixtures::*;
 
 #[test]
 fn extensible_speaker_masks_survive_buffered_and_streaming_imports() {

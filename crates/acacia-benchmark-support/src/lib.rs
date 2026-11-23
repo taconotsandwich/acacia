@@ -242,3 +242,7 @@ mod tests;
 
 mod audio_plugin;
 pub use audio_plugin::AudioPluginFixture;
+
+pub mod audio_processor_fixture;
+pub mod reflection_fixture;
+pub mod wav_fixture;

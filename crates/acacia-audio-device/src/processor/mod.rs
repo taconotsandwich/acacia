@@ -24,11 +24,6 @@ pub mod web;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod web;
 
-#[cfg(test)]
-#[allow(dead_code, unused_imports)]
-#[path = "../../../acacia-audio-dsp/src/tests/processor/fixture_control.rs"]
-pub(crate) mod test_fixture;
-
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 #[path = "../tests/processor/plugin.rs"]
 mod plugin_tests;

@@ -3,7 +3,16 @@ use super::*;
 #[test]
 fn spatial_callbacks_keep_direction_across_reset_and_retain_context() {
     let counts = Arc::new(Counters::default());
-    let factory = spatial_factory(&counts);
+    let factory = spatial_factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeSpatializerFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     let mut renderer = factory
         .create(48_000, &acacia_audio_core::AudioMemory::default())
         .unwrap();
@@ -47,7 +56,16 @@ fn spatial_callbacks_keep_direction_across_reset_and_retain_context() {
 #[test]
 fn spatial_initialization_failure_destroys_the_instance_but_keeps_the_factory() {
     let counts = Arc::new(Counters::default());
-    let factory = spatial_factory(&counts);
+    let factory = spatial_factory(&counts, |name, descriptor| {
+        // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
+        unsafe {
+            crate::processor::NativeSpatializerFactory::from_descriptor(
+                name,
+                descriptor,
+                &acacia_audio_core::AudioMemory::default(),
+            )
+        }
+    });
     counts.direction_fails.store(true, Ordering::Relaxed);
     assert!(
         factory

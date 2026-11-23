@@ -2,7 +2,7 @@ use glam::{Quat, Vec3};
 
 /// Every source the walls of a box mirror and the fewest bounces to reach it,
 /// found by mirroring across the wall planes one bounce at a time.
-pub(crate) fn mirrored(
+pub fn mirrored(
     center: Vec3,
     half_extents: Vec3,
     rotation: Quat,

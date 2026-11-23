@@ -1,9 +1,7 @@
 use super::*;
 use crate::AudioRoom;
 
-#[path = "reflect_fixture.rs"]
-mod fixture;
-pub(crate) use fixture::mirrored;
+use acacia_benchmark_support::reflection_fixture::mirrored;
 
 const CENTER: Vec3 = Vec3::new(1.0, 2.0, 3.0);
 const HALF: Vec3 = Vec3::new(5.0, 3.0, 4.0);

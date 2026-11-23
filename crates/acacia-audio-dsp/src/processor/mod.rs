@@ -8,10 +8,6 @@ pub use spatializer::NativeSpatializerFactory;
 #[path = "../tests/processor/mod.rs"]
 mod tests;
 
-#[cfg(test)]
-#[path = "../tests/processor/fixture.rs"]
-pub(crate) mod test_fixture;
-
 use crate::{DspEffect, DspEffectKind, DspParam, DspValue};
 use acacia_audio_core::AudioError;
 pub use acacia_audio_plugin_api as sdk;
