@@ -60,14 +60,14 @@ pub const BACKEND_TOLERANCES: &[BackendTolerance] = &[
     BackendTolerance {
         backend: BackendId::Vulkan,
         max_sample_delta: 0,
-        derivation: "measured on an NVIDIA RTX 3090, driver 580.65.06, Vulkan \
-                     1.4.312, by the hardware comparison in \
-                     acacia-video-vulkan: every decoded frame of the 256x256 \
-                     fixture and the frame after a seek matched the rav1d \
-                     reference with no sample differing at all. Recorded from \
-                     that harness rather than from this suite because the \
-                     device was reachable then and is not now; the suite \
-                     re-derives it on any host that can decode",
+        derivation: "measured on every committed fixture by this suite, forced \
+                     to Vulkan, on an AMD Radeon RX 9070 XT under RADV \
+                     (GFX1201, Mesa 26.2.4): the hardware decoder reproduces \
+                     the rav1d references with no sample differing at all. An \
+                     NVIDIA RTX 3090, driver 580.65.06, Vulkan 1.4.312, \
+                     measured the same zero on the hardware comparison in \
+                     acacia-video-vulkan, over every frame of the 256x256 \
+                     fixture and the frame after a seek",
     },
     BackendTolerance {
         backend: BackendId::VideoToolbox,

@@ -22,10 +22,11 @@ use crate::VulkanBackend;
 /// Judge one backend of the hardware-carrying registry over every fixture.
 ///
 /// The registry is built here rather than taken from
-/// [`acacia_video::default_registry`] on purpose. Vulkan is off by default
-/// until its evidence exists, and evidence produced by turning it on in the
-/// shipping registry would be evidence about a different registry than the one
-/// that ships.
+/// [`acacia_video::default_registry`] on purpose. The default registry is
+/// process-wide and its hardware list is installed once, by the runtime, so a
+/// test that installed into it would take that one slot from every other test
+/// in the process. This one holds the same two backends in the order the
+/// runtime installs them on Linux.
 fn run_forcing(device: &GpuDevice, forced: BackendId) -> BackendRun {
     let registry = BackendRegistry::new(vec![
         Arc::new(VulkanBackend::new(device)) as Arc<dyn DecodeBackend>,

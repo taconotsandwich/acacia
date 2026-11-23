@@ -141,20 +141,21 @@
 //!
 //! ## Vulkan Video
 //!
-//! **Installed by the runtime on Linux, one vendor validated of two**
+//! **Validated on AMD and NVIDIA, installed by the runtime on Linux**
+//!
+//! The suite in `acacia-video-vulkan`, forcing Vulkan through its registry
+//! policy, run on an AMD Radeon RX 9070 XT under RADV (GFX1201, Mesa 26.2.4):
+//! 20 of 20 fixtures passed, 0 failed, maximum sample delta 0 against the
+//! rav1d references, and the tolerance the shipped table declares is the delta
+//! that run derived. That device takes the separate-images DPB path, one image
+//! per slot, and reads pictures back on its graphics queue family.
 //!
 //! An RTX 3090 on driver 580.65.06, Vulkan 1.4.312, decodes the six-frame
 //! 256x256 AV1 fixture and the post-seek frame matching rav1d exactly,
 //! per-plane tolerance zero. That device reports no optional video capability
 //! flags, so it takes the layered-DPB path, and its `minCodedExtent` is
-//! 128x128. The tolerance row is recorded from that harness rather than from
-//! the shared suite, because the device was reachable then and is not now; the
-//! suite re-derives it on any host that can decode. The second vendor was not
-//! reachable: the only non-NVIDIA Vulkan device available advertises the video
-//! queue bits and the three video image layouts but does not carry
-//! `VK_KHR_video_queue`, `VK_KHR_video_decode_queue`, or
-//! `VK_KHR_video_decode_av1` at all, so it can only take the decline branch,
-//! which the NVIDIA host already covers.
+//! 128x128. It was measured by the backend's own hardware comparison rather
+//! than the shared suite, because it was reachable then and is not now.
 //!
 //! ## WebCodecs
 //!
