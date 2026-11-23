@@ -81,3 +81,7 @@ pub mod testing {
 pub use error::GraphErrorInternal;
 
 pub mod validation;
+
+#[cfg(test)]
+#[path = "tests/ids.rs"]
+mod id_tests;

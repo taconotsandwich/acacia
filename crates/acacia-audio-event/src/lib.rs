@@ -298,9 +298,6 @@ pub use voice::{
     oscillator::OscillatorOptions,
 };
 
-#[cfg(test)]
-#[path = "tests/lib/mod.rs"]
-pub(crate) mod tests;
 
 #[cfg(feature = "hrtf")]
 pub use acacia_audio_dsp::spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};
