@@ -154,6 +154,17 @@ pub(super) fn apply_engine_packages(
             "failed to resolve engine packages for play mode: {err}"
         ))
     })?;
+    if let Some(missing) = acacia_engine_packages::first_uncompiled_package(
+        acacia_engine_packages::CargoFeatureContext::EditorRuntime,
+        env!("ACACIA_COMPILED_ENGINE_PACKAGES"),
+        packages.enabled().iter().map(String::as_str),
+    ) {
+        return Err(PlayError::backend(format!(
+            "engine package `{}` requires editor runtime features `{}`, which are not compiled into this Play host",
+            missing.package,
+            missing.features.join(", ")
+        )));
+    }
     #[allow(unused_mut)]
     let mut graphics = PlayerGraphics::Open;
     #[cfg(feature = "editor-package-acacia-rendering")]

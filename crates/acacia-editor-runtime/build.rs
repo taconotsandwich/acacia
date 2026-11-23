@@ -12,6 +12,10 @@
 // build scripts are compiled for the host, so a `cfg!` check would emit this
 // GNU-ld flag for every cross compile from a Linux host.
 fn main() {
+    // Play refuses a project package this build lacks.
+    acacia_engine_packages::emit_compiled_packages(
+        acacia_engine_packages::CargoFeatureContext::EditorRuntime,
+    );
     #[cfg(feature = "editor-package-acacia-rendering")]
     bake_shader_library();
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
