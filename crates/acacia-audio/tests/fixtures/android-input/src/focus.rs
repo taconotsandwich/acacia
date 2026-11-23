@@ -1,11 +1,11 @@
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_audio::{
     AudioClock, AudioInput, AudioInputOptions, AudioInputSession, AudioSessionState, DspClock,
 };
-use jni::objects::JValue;
 use jni::Env;
+use jni::objects::JValue;
 
 fn change(env: &mut Env<'_>, code: i32, previous: bool) -> Result<(), String> {
     env.call_static_method(
@@ -44,10 +44,9 @@ fn state(clock: &AudioClock, expected: AudioSessionState) -> Result<(), String> 
 }
 
 fn wait_state(clock: &AudioClock, expected: AudioSessionState) -> Result<(), String> {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while clock.0.session_state() != expected && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    crate::wait::wait_until("focus state did not arrive", None, || {
+        (clock.0.session_state() == expected).then_some(())
+    })?;
     state(clock, expected)
 }
 
@@ -77,21 +76,17 @@ fn drain(session: &mut AudioInputSession) -> Result<(), String> {
 }
 
 fn discontinuity(session: &mut AudioInputSession) -> Result<(), String> {
-    let deadline = Instant::now() + Duration::from_secs(3);
     let mut buffer = [0.0; 512];
-    while Instant::now() < deadline {
-        let read = session
-            .read(&mut buffer)
-            .map_err(|error| error.to_string())?;
+    crate::wait::wait_until("resumed capture lacked a discontinuity", None, || {
+        let read = match session.read(&mut buffer) {
+            Ok(read) => read,
+            Err(error) => return Some(Err(error.to_string())),
+        };
         if read.frames != 0 && read.discontinuous {
-            return Ok(());
+            return Some(Ok(()));
         }
-        if let Some(error) = session.error() {
-            return Err(error);
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    Err("resumed capture lacked a discontinuity".into())
+        session.error().map(Err)
+    })?
 }
 
 pub(super) fn check(
@@ -130,7 +125,9 @@ pub(super) fn check(
     if clock.0.current_samples() != before {
         return Err("clock advanced during focus loss".into());
     }
-    std::thread::sleep(Duration::from_millis(60));
+    crate::wait::wait_until("capture did not suspend after focus loss", None, || {
+        (capture.is_suspended()).then_some(())
+    })?;
     drain(capture)?;
     let position = capture.position();
     std::thread::sleep(Duration::from_millis(60));

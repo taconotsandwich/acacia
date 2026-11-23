@@ -4,28 +4,24 @@ use acacia_audio::{
     MidiMessage, MidiOutput, MidiQueueOptions,
 };
 use acacia_loader::plugin::AssetLoaderPlugin;
-use jni::{objects::JValue, Env};
-use std::time::{Duration, Instant};
+use jni::{Env, objects::JValue};
+use std::time::Duration;
 
 fn error(value: impl std::fmt::Display) -> String {
     value.to_string()
 }
 fn require(value: bool, reason: &str) -> Result<(), String> {
-    if value {
-        Ok(())
-    } else {
-        Err(reason.into())
-    }
+    if value { Ok(()) } else { Err(reason.into()) }
 }
 fn until(mut ready: impl FnMut() -> Result<bool, String>) -> Result<(), String> {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !ready()? {
-        if Instant::now() >= deadline {
-            return Err("MIDI acceptance condition timed out".into());
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    Ok(())
+    crate::wait::wait_until(
+        "MIDI acceptance condition timed out",
+        None,
+        || match ready() {
+            Ok(false) => None,
+            other => Some(other.map(|_| ())),
+        },
+    )?
 }
 
 fn enabled(env: &mut Env<'_>, value: bool) -> Result<(), String> {

@@ -1,7 +1,9 @@
 #![cfg(target_os = "android")]
 
+mod wait;
+
 use std::sync::{Arc, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use acacia_audio::{
     AudioClock, AudioInput, AudioInputOptions, AudioInputPermission,
@@ -9,7 +11,7 @@ use acacia_audio::{
     AudioInputProcessingState as State, AudioInputSession, DspClock,
 };
 use jni::objects::{Global, JClass, JObject, JString};
-use jni::{errors::ThrowRuntimeExAndDefault, EnvUnowned};
+use jni::{EnvUnowned, errors::ThrowRuntimeExAndDefault};
 
 mod defaults;
 mod devices;
@@ -78,31 +80,26 @@ pub extern "system" fn Java_com_acacia_audio_input_ProbeActivity_runChecks<'loca
 }
 
 fn read_audio(session: &mut AudioInputSession) -> Result<u64, String> {
-    let deadline = Instant::now() + Duration::from_secs(3);
     let mut buffer = [0.0_f32; 512];
     let mut frames = 0_u64;
     let mut last = None;
-    while frames < 2048 && Instant::now() < deadline {
-        let read = session
-            .read(&mut buffer)
-            .map_err(|error| error.to_string())?;
-        if read.frames != 0 {
+    crate::wait::wait_until("capture did not supply 2048 frames", None, || {
+        while frames < 2048 {
+            let read = match session.read(&mut buffer) {
+                Ok(read) => read,
+                Err(error) => return Some(Err(error.to_string())),
+            };
+            if read.frames == 0 {
+                return session.error().map(Err);
+            }
             if last.is_some_and(|previous| read.host_time_nanos < previous) {
-                return Err("capture timestamps moved backwards".into());
+                return Some(Err("capture timestamps moved backwards".into()));
             }
             last = Some(read.host_time_nanos);
             frames += read.frames as u64;
-        } else {
-            if let Some(error) = session.error() {
-                return Err(error);
-            }
-            std::thread::sleep(Duration::from_millis(5));
         }
-    }
-    if frames < 2048 {
-        return Err(format!("capture stalled at {frames} frames"));
-    }
-    Ok(frames)
+        Some(Ok(frames))
+    })?
 }
 
 fn check(env: &mut jni::Env<'_>, timed: bool) -> Result<String, String> {

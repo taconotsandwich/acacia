@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_audio::{AudioDeviceInfo, AudioDevices};
 
@@ -18,14 +18,11 @@ fn log(env: &mut jni::Env<'_>, message: &str) -> Result<(), String> {
 }
 
 fn wait_for(mut condition: impl FnMut() -> bool) -> Result<(), String> {
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !condition() {
-        if Instant::now() >= deadline {
-            return Err("device notification did not arrive before polling".into());
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    Ok(())
+    crate::wait::wait_until(
+        "device notification did not arrive before polling",
+        None,
+        || condition().then_some(()),
+    )
 }
 
 fn contains(devices: &[AudioDeviceInfo], candidate: &AudioDeviceInfo) -> bool {

@@ -1,5 +1,3 @@
-use std::time::{Duration, Instant};
-
 use acacia_app::App;
 use acacia_audio::{
     AudioClock, AudioConfig, AudioDevices, AudioInput, AudioInputOptions, AudioPlugin, AudioState,
@@ -36,12 +34,14 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
         ..Default::default()
     });
     app.add_plugin(AudioPlugin);
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while app.world.resource::<AudioState>().output_format().is_none() && Instant::now() < deadline
-    {
+    crate::wait::wait_until("default output did not open", None, || {
         app.update();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+        app.world
+            .resource::<AudioState>()
+            .output_format()
+            .is_some()
+            .then_some(())
+    })?;
     let state = app.world.resource::<AudioState>();
     let format = state.output_format().ok_or_else(|| {
         state
@@ -77,14 +77,15 @@ pub(super) fn check(env: &mut jni::Env<'_>) -> Result<String, String> {
     )?;
     require_clock_advance(&clock)?;
     drop(capture);
-    Ok(format!("defaults input={} output={}; explicit input captured {frames} frames and explicit output clock advanced before and after focus recovery", input.id, output.id))
+    Ok(format!(
+        "defaults input={} output={}; explicit input captured {frames} frames and explicit output clock advanced before and after focus recovery",
+        input.id, output.id
+    ))
 }
 
 fn require_clock_advance(clock: &AudioClock) -> Result<(), String> {
     let before = clock.0.current_samples();
-    std::thread::sleep(Duration::from_millis(100));
-    if clock.0.current_samples() <= before {
-        return Err("selected default output did not advance".into());
-    }
-    Ok(())
+    crate::wait::wait_until("selected default output did not advance", None, || {
+        (clock.0.current_samples() > before).then_some(())
+    })
 }
