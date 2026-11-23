@@ -1,7 +1,7 @@
 use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::{EditorHostResponse, routes::TimelineScrubAction};
 
-use super::RenderCoordinator;
+use super::{RenderCoordinator, TimelineScrubState};
 use crate::live_response::live_error_response;
 #[cfg(feature = "editor-package-acacia-timeline")]
 use crate::{frame_diagnostics::encode_frame, live_response::live_success_response};
@@ -15,6 +15,24 @@ pub struct TimelineScrubUpdate {
 pub struct TimelineScrubEnd {
     pub was_scrubbing: bool,
     pub restore_error: Option<String>,
+}
+
+impl TimelineScrubState {
+    #[cfg(any(
+        feature = "editor-package-acacia-timeline",
+        feature = "editor-package-acacia-tweening"
+    ))]
+    pub fn begin(&mut self) {
+        self.active = true;
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
+    pub fn end(&mut self) -> bool {
+        std::mem::take(&mut self.active)
+    }
 }
 
 impl RenderCoordinator {

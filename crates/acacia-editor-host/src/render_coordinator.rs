@@ -59,24 +59,6 @@ pub struct TimelineScrubState {
     active: bool,
 }
 
-impl TimelineScrubState {
-    #[cfg(any(
-        feature = "editor-package-acacia-timeline",
-        feature = "editor-package-acacia-tweening"
-    ))]
-    pub fn begin(&mut self) {
-        self.active = true;
-    }
-
-    pub fn is_active(&self) -> bool {
-        self.active
-    }
-
-    pub fn end(&mut self) -> bool {
-        std::mem::take(&mut self.active)
-    }
-}
-
 /// Sole owner of the editor's engine-backed render surfaces and their scheduling
 /// state. Clones share this coordinator; individual renderers and redraw budgets
 /// never escape as independently-owned handles.
