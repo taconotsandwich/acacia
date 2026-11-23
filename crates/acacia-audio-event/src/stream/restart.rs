@@ -2,8 +2,8 @@
 #[path = "../tests/stream/restart.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
 use crate::StreamBufferOptions;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "wav", not(target_arch = "wasm32")))]
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};

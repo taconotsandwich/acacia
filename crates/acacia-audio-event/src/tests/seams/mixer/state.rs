@@ -34,7 +34,7 @@ use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::mixer::limits::RenderLimits;
 #[cfg(test)]
 pub(crate) use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-3d"))]
 pub(crate) use acacia_audio_mixer::mixer::state::render::reflections::{
     ReflectionLimits, ReflectionStorage,
 };
@@ -42,7 +42,7 @@ pub(crate) use acacia_audio_mixer::mixer::state::render::reflections::{
 use acacia_audio_mixer::mixer::state::scratch::RenderScratch;
 #[cfg(test)]
 use acacia_audio_mixer::voice::source::VoiceState;
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-3d"))]
 pub(crate) use render::reflections::RecordedReflections;
 #[cfg(test)]
 use std::sync::Arc;

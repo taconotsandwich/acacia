@@ -2,7 +2,9 @@ use super::*;
 use crate::DspEffect;
 use acacia_audio_device::state::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::{Reclaim, reclaim_channel};
+#[cfg(feature = "wav")]
 use acacia_audio_mixer::stream::worker::StreamDriver;
+#[cfg(feature = "wav")]
 use acacia_audio_mixer::stream::worker::StreamOpen;
 
 #[cfg(feature = "wav")]

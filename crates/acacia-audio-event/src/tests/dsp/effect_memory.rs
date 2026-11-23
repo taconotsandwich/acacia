@@ -1,9 +1,11 @@
 use super::*;
 use crate::dsp::chain::EffectChain;
 use crate::test_allocation::measure_memory_operations;
+#[cfg(feature = "convolution")]
 use acacia_audio_mixer::dsp::chain::preparation::EffectImpulse;
 use acacia_audio_mixer::dsp::chain::preparation::EffectPreparation;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
+#[cfg(feature = "convolution")]
 use acacia_audio_mixer::dsp::chain::preparation::RetainedPreparation;
 
 fn gain() -> DspEffectConfig {
