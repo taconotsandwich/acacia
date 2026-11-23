@@ -274,7 +274,7 @@ package_corpus! {
     rendering: cfg(feature = "acacia-rendering") => ["acacia-render"];
     rendering2d: cfg(feature = "acacia-rendering2d") => ["acacia-render2d"];
     lighting2d: cfg(feature = "acacia-lighting2d") => ["acacia-lighting2d"];
-    tilemap: cfg(any(feature = "acacia-tilemap", feature = "acacia-tilemap3d")) => ["acacia-tilemap"];
+    tilemap: cfg(feature = "acacia-tilemap") => ["acacia-tilemap"];
     post: cfg(feature = "acacia-post") => ["acacia-post"];
     rendering3d: cfg(feature = "acacia-rendering3d") => [
         "acacia-light3d",

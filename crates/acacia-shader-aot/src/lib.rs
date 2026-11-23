@@ -114,7 +114,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         "acacia-terrain2d",
         acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
     ),
-    #[cfg(any(feature = "acacia-tilemap", feature = "acacia-tilemap3d"))]
+    #[cfg(feature = "acacia-tilemap")]
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     #[cfg(feature = "acacia-ui")]
     (
