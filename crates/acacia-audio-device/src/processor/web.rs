@@ -1,6 +1,7 @@
-use super::{invalid, sdk};
+use super::sdk;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, memory::MemoryReservation};
+use acacia_audio_dsp::processor::invalid;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(module = "/src/processor/web.js")]
