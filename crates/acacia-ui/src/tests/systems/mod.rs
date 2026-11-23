@@ -28,6 +28,7 @@ mod event_delivery;
 mod key_claims;
 mod key_order;
 mod key_repeat;
+mod motion_events;
 mod pointer_hover;
 mod press_focus;
 mod wheel_motion;

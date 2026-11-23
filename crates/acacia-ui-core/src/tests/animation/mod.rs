@@ -1,5 +1,6 @@
 use acacia_ui_style::AnimatableValue;
 use acacia_ui_style::animation::timeline::{Keyframe, Track};
+use acacia_ui_style::property::IterationCount;
 
 use super::*;
 
@@ -113,4 +114,52 @@ fn an_animation_holds_the_values_the_cascade_gave_what_it_moves() {
         ComputedStyle::default().opacity,
         "an animation that moves nothing holds nothing back"
     );
+}
+
+/// The edges a frame at `time_secs` crosses, as a list.
+fn crossing(animation: &mut AnimationState, time_secs: f64) -> Vec<UiEventPhase> {
+    animation.crossed(time_secs).collect()
+}
+
+#[test]
+fn an_animation_starts_after_its_delay_and_ends_after_its_last_run() {
+    let mut animation = mounted(10.0);
+    animation.timeline.delay_secs = 0.5;
+    assert_eq!(crossing(&mut animation, 10.25), [], "still waiting");
+    assert!(!animation.underway());
+    assert_eq!(crossing(&mut animation, 10.75), [UiEventPhase::Start]);
+    assert!(animation.underway());
+    assert_eq!(crossing(&mut animation, 11.0), [], "it started once");
+    assert_eq!(crossing(&mut animation, 11.5), [UiEventPhase::End]);
+    assert!(!animation.underway());
+    assert_eq!(crossing(&mut animation, 12.0), [], "it ended once");
+}
+
+#[test]
+fn one_frame_can_cross_both_edges() {
+    let mut animation = mounted(10.0);
+    assert_eq!(
+        crossing(&mut animation, 12.0),
+        [UiEventPhase::Start, UiEventPhase::End],
+        "a frame that first sees the animation after its last run sees all of it"
+    );
+}
+
+#[test]
+fn a_paused_clock_crosses_nothing() {
+    let mut animation = mounted(10.0);
+    animation.timeline.delay_secs = 0.5;
+    animation.set_play_state(PlayState::Paused, 10.25);
+    assert_eq!(crossing(&mut animation, 12.0), []);
+    animation.set_play_state(PlayState::Running, 12.0);
+    assert_eq!(crossing(&mut animation, 12.5), [UiEventPhase::Start]);
+}
+
+#[test]
+fn an_animation_that_runs_forever_never_ends() {
+    let mut animation = mounted(10.0);
+    animation.timeline.iteration_count = IterationCount::Infinite;
+    assert_eq!(crossing(&mut animation, 10.0), [UiEventPhase::Start]);
+    assert_eq!(crossing(&mut animation, 1000.0), []);
+    assert!(animation.underway());
 }

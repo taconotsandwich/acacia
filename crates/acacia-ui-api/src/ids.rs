@@ -121,7 +121,7 @@ impl UiCollectionFieldId {
 /// reserved for the empty name. Every language surface computes the same
 /// number from the same name without consulting a running engine, so one
 /// statement of the hash stands for all of them.
-const fn derived_id(name: &str) -> u32 {
+pub(crate) const fn derived_id(name: &str) -> u32 {
     if name.is_empty() {
         return 0;
     }

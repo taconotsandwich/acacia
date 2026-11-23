@@ -7,6 +7,7 @@ pub(crate) use structure::restyle_structural_readers;
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
+use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::{
     ComputedStyle, Display, HoverKind, MediaEnvironment, PointerKind, Position, PseudoElement,
@@ -24,6 +25,7 @@ use crate::mounted::{MountedUiInstance, SelectionStyle, UiDocumentStore};
 use crate::transition;
 
 use super::animation as animations;
+use super::motion_events;
 
 /// What the surface reports about how a document is being read, beyond the box
 /// it is laid out in: how it is pointed at, and whether less motion was asked
@@ -353,7 +355,7 @@ fn resolve_dirty_styles(
         // because what a restyle stops declaring is what stops.
         if acacia_ui_style::declares_movement(&computed) || state.transitions.contains_key(&idx) {
             let mut active = state.transitions.remove(&idx).unwrap_or_default();
-            transition::detect_transitions_where(
+            let stopped = transition::detect_transitions_where(
                 &old_style,
                 &computed,
                 &mut active,
@@ -363,6 +365,21 @@ fn resolve_dirty_styles(
             );
             if !active.is_empty() {
                 state.transitions.insert(idx, active);
+            }
+            // A movement that began is over once a restyle stops it: it ended
+            // if it had reached its end value, and was cancelled if not.
+            for movement in stopped.iter().filter(|movement| movement.begun()) {
+                let held = state.nodes[i]
+                    .immediate_styles
+                    .contains(&movement.segment.property);
+                if !held && motion_events::heard(state.dom(), idx, UiEventId::Transition) {
+                    let phase = match movement.finished(time_secs) {
+                        true => UiEventPhase::End,
+                        false => UiEventPhase::Cancel,
+                    };
+                    let key = UiEventKey::transition(movement.segment.property, phase);
+                    motion_events::owe(state, idx, key);
+                }
             }
         }
 

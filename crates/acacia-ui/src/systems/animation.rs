@@ -13,15 +13,23 @@
 //! property registry, so an animation costs exactly what the longhands it
 //! moves say they cost. It runs before the transition tick, which is the order
 //! CSS states: a transition writes over what an animation produced.
+//!
+//! An animation's start, after its delay, its end, and its being stopped part
+//! way are reported as animation events named by the `@keyframes` rule, from
+//! the elements something listens to. One whose every property is under an
+//! immediate style reports nothing: none of the values it writes are showing.
 
 use acacia_app::Time;
 use acacia_ecs::World;
+use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase, UiPropertyId};
 use acacia_ui_core::animation::AnimationState;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::animation::{self, AnimatableValue, Composited};
 use acacia_ui_style::keyframes::{self, KeyframesRule};
 use acacia_ui_style::{ComputedStyle, MediaEnvironment, Stylesheet, UiDamage, units};
 
+use super::motion_events;
+use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 // ---------------------------------------------------------------------------
@@ -44,10 +52,30 @@ pub(crate) fn mount_for_node(
         return;
     }
     let mut mounted = state.animations.remove(&node).unwrap_or_default();
-    mount(&state.stylesheets, &mut mounted, style, media, time_secs);
+    let stopped = mount(&state.stylesheets, &mut mounted, style, media, time_secs);
     if !mounted.is_empty() {
         state.animations.insert(node, mounted);
     }
+    // Stopping an animation that started and has not ended cancels it.
+    for animation in stopped {
+        if animation.underway()
+            && reports(&animation, &state.nodes[node as usize].immediate_styles)
+            && motion_events::heard(state.dom(), node, UiEventId::Animation)
+        {
+            let key = UiEventKey::animation(&animation.name, UiEventPhase::Cancel);
+            motion_events::owe(state, node, key);
+        }
+    }
+}
+
+/// Whether `animation` has anything to report on a node holding `immediate`
+/// under an immediate style: it has, unless every property it moves is held.
+fn reports(animation: &AnimationState, immediate: &[UiPropertyId]) -> bool {
+    let tracks = &animation.timeline.tracks;
+    tracks.is_empty()
+        || tracks
+            .iter()
+            .any(|track| !immediate.contains(&track.property()))
 }
 
 /// The animations `style` declares, mounted over the ones already running.
@@ -55,20 +83,19 @@ pub(crate) fn mount_for_node(
 /// The list is rebuilt from the declarations every restyle, which is what
 /// stops an animation the element no longer names. An animation it still names
 /// keeps the clock it had: a restyle has not restarted anything just by
-/// happening.
+/// happening. Answers the animations it stopped.
 fn mount(
     stylesheets: &[Stylesheet],
     mounted: &mut Vec<AnimationState>,
     style: &ComputedStyle,
     media: MediaEnvironment,
     time_secs: f64,
-) {
+) -> Vec<AnimationState> {
     if media.reduced_motion {
         // The same answer transitions give a reader who asked for less
         // motion: the values the cascade settled, rather than any movement
         // through them.
-        mounted.clear();
-        return;
+        return std::mem::take(mounted);
     }
     let context = units::Context {
         font_size: style.font_size,
@@ -98,6 +125,7 @@ fn mount(
         animation.set_play_state(declared.play_state, time_secs);
         mounted.push(animation.against(style));
     }
+    running.into_iter().flatten().collect()
 }
 
 /// The `@keyframes` rule `name` finds, or `None` when no sheet declares one.
@@ -125,18 +153,25 @@ fn take_named(running: &mut [Option<AnimationState>], name: &str) -> Option<Anim
 // The tick: what the mounted animations write this frame
 // ---------------------------------------------------------------------------
 
+/// Advance every canvas's animations, and publish the movement events the
+/// canvas owes, the ones its restyle owed included.
 pub fn ui_animation_system(world: &mut World) {
     let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let resources = world.resources();
+    let mut stream = resources.borrow_mut::<UiActionStream>();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    for (_entity, state) in store.iter_mut() {
+    for (&canvas, state) in store.iter_mut() {
         tick_animations_for_canvas(state, time_secs);
+        motion_events::publish(state, stream.as_deref_mut(), canvas);
     }
 }
 
 pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_secs: f64) {
+    let mut owed = Vec::new();
     let MountedUiInstance {
+        dom,
         nodes,
         animations,
         layout_tree,
@@ -165,7 +200,21 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
         // whether an animation stopped on it.
         let mut promoted: Option<f32> = None;
         let mut stopped = false;
+        // Whether anything hears this node's animations, asked once one has
+        // something to say.
+        let mut heard = None;
         for animation in mounted.iter_mut() {
+            // A held animation crosses no edge: it starts, and ends, for
+            // anyone watching only on frames some value of it shows.
+            if reports(animation, &node.immediate_styles) {
+                for phase in animation.crossed(time_secs) {
+                    if *heard.get_or_insert_with(|| {
+                        motion_events::heard(dom, node_idx, UiEventId::Animation)
+                    }) {
+                        owed.push((node_idx, UiEventKey::animation(&animation.name, phase)));
+                    }
+                }
+            }
             let elapsed_secs = animation.elapsed(time_secs);
             let moving = animation.moving(time_secs);
             let costs = animation.costs(time_secs);
@@ -224,5 +273,8 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
                 layout_tree.set_style(taffy_id, taffy_style);
             }
         }
+    }
+    for (node, key) in owed {
+        motion_events::owe(state, node, key);
     }
 }

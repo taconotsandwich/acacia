@@ -42,7 +42,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::{UiEventKey, UiPropertyId};
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -258,6 +258,10 @@ pub struct MountedUiInstance {
     pub transitions: crate::transition::ActiveTransitions,
     /// Active CSS animations, keyed by DOM node index.
     pub animations: crate::animation::ActiveAnimations,
+    /// Transition and animation events owed to the action stream, published
+    /// by the frame's animation and transition passes. Only an element
+    /// something listens to owes one.
+    pub(crate) motion_events: Vec<(crate::action_stream::UiActionSource, UiEventKey)>,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
     /// The popups this instance is projecting: the authored subgraphs it is
@@ -410,6 +414,7 @@ impl MountedUiInstance {
             mount: None,
             transitions: HashMap::new(),
             animations: HashMap::new(),
+            motion_events: Vec::new(),
             geometry_cache: GeometryCache::new(),
             popups: UiPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),

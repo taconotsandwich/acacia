@@ -160,6 +160,28 @@ impl UiEventKey {
             subject: property.get(),
         }
     }
+
+    /// `phase` of a transition of `property`.
+    pub const fn transition(property: UiPropertyId, phase: UiEventPhase) -> Self {
+        Self {
+            id: UiEventId::Transition,
+            phase,
+            subject: property.get(),
+        }
+    }
+
+    /// `phase` of a run of the `@keyframes` rule `name`.
+    ///
+    /// The subject is the identifier the name derives, the same number every
+    /// language surface derives an authored name to, so a listener names the
+    /// animation it waits for without asking a running engine.
+    pub const fn animation(name: &str, phase: UiEventPhase) -> Self {
+        Self {
+            id: UiEventId::Animation,
+            phase,
+            subject: crate::ids::derived_id(name),
+        }
+    }
 }
 
 impl UiEventId {

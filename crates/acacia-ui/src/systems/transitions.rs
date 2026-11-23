@@ -5,13 +5,20 @@
 //! already running. It writes through the one sampler beside the property
 //! registry, so a transition costs exactly what the longhand it moves says it
 //! costs and nothing here decides that for itself.
+//!
+//! A movement's beginning, after its delay, and its end are reported here as
+//! transition events, from the elements something listens to. A property under
+//! an immediate style reports nothing: its value is not the movement's.
 
 use acacia_app::Time;
 use acacia_ecs::{Resource, World};
+use acacia_ui_api::{UiEventId, UiEventKey, UiEventPhase};
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 use acacia_ui_style::UiDamage;
 use acacia_ui_style::animation::{self, Composited};
 
+use super::motion_events;
+use crate::action_stream::UiActionStream;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 /// The node list a canvas's tick reuses, rather than allocating one a frame.
@@ -28,14 +35,15 @@ pub fn ui_transition_system(world: &mut World) {
         .remove_resource::<UiTransitionScratch>()
         .unwrap_or_default();
 
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
-        world.insert_resource(scratch);
-        return;
-    };
-
-    for (_entity, state) in store.iter_mut() {
-        scratch.empty_nodes.clear();
-        tick_transitions_for_canvas(state, time_secs, &mut scratch.empty_nodes);
+    {
+        let resources = world.resources();
+        let mut stream = resources.borrow_mut::<UiActionStream>();
+        if let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() {
+            for (&canvas, state) in store.iter_mut() {
+                tick_transitions_for_canvas(state, time_secs, &mut scratch.empty_nodes);
+                motion_events::publish(state, stream.as_deref_mut(), canvas);
+            }
+        }
     }
 
     world.insert_resource(scratch);
@@ -47,7 +55,9 @@ pub(crate) fn tick_transitions_for_canvas(
     empty_nodes: &mut Vec<u32>,
 ) {
     empty_nodes.clear();
+    let mut owed = Vec::new();
     let MountedUiInstance {
+        dom,
         nodes,
         transitions,
         layout_tree,
@@ -66,11 +76,17 @@ pub(crate) fn tick_transitions_for_canvas(
 
         let mut any_layout = false;
         let mut any_paint = false;
+        // Whether anything hears this node's movements, asked once a movement
+        // has something to say.
+        let mut heard = None;
 
-        transitions.retain(|active| {
+        transitions.retain_mut(|active| {
             if node.immediate_styles.contains(&active.segment.property) {
                 return active.elapsed(time_secs) < active.segment.duration_secs;
             }
+            // A held movement has not begun for anyone watching: it begins on
+            // the first frame its value shows, if it shows at all.
+            let begins = active.begins(time_secs);
             let sample = animation::sample(
                 &mut node.computed_style,
                 &active.segment,
@@ -91,6 +107,23 @@ pub(crate) fn tick_transitions_for_canvas(
 
             any_layout |= sample.damage.contains(UiDamage::LAYOUT);
             any_paint |= sample.damage.contains(UiDamage::PAINT);
+
+            let edges = [
+                (begins, UiEventPhase::Start),
+                (!sample.running, UiEventPhase::End),
+            ];
+            for (crossed, phase) in edges {
+                if crossed
+                    && *heard.get_or_insert_with(|| {
+                        motion_events::heard(dom, node_idx, UiEventId::Transition)
+                    })
+                {
+                    owed.push((
+                        node_idx,
+                        UiEventKey::transition(active.segment.property, phase),
+                    ));
+                }
+            }
             sample.running
         });
 
@@ -115,5 +148,8 @@ pub(crate) fn tick_transitions_for_canvas(
 
     for idx in empty_nodes.drain(..) {
         transitions.remove(&idx);
+    }
+    for (node, key) in owed {
+        motion_events::owe(state, node, key);
     }
 }
