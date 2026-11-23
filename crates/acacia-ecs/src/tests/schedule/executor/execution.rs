@@ -240,7 +240,7 @@ fn run_mixed_workload(mode: TestRunMode) -> (Vec<String>, u32, Vec<String>) {
     };
 
     let entries = log.lock().unwrap().clone();
-    let timing_names = timings.into_iter().map(|(name, _)| name).collect();
+    let timing_names = timings.into_iter().map(|timing| timing.name).collect();
     (entries, world.alive_count(), timing_names)
 }
 
@@ -291,6 +291,38 @@ fn profiled_frame_names_exclusive_systems_by_their_function() {
         "exclusive system timing is named {:?}",
         names[0]
     );
+}
+
+// Each worker system waits until the other has started, so a profiled run
+// only finishes when profiling keeps the systems on parallel workers.
+#[cfg(feature = "parallel")]
+#[test]
+fn profiled_run_keeps_worker_systems_parallel() {
+    let (left_started, left_seen) = sync_channel(1);
+    let (right_started, right_seen) = sync_channel(1);
+    let left_seen = Arc::new(Mutex::new(left_seen));
+    let right_seen = Arc::new(Mutex::new(right_seen));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    for (started, other) in [(left_started, right_seen), (right_started, left_seen)] {
+        executor.add_system(Box::new(
+            (move || {
+                let _ = started.send(());
+                other
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(2))
+                    .expect("profiled worker systems did not overlap");
+            })
+            .into_system(),
+        ));
+    }
+    executor.initialize(&mut world);
+
+    let timings = executor.run_profiled(&mut world);
+
+    assert_eq!(timings.len(), 2);
+    assert!(timings.iter().all(|timing| timing.thread != 0));
 }
 
 // Exercises the nested-pool branch inside the threaded `run`, which only

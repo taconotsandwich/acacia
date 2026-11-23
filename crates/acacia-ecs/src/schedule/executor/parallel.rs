@@ -8,7 +8,7 @@ use crate::world_access::WorldAccess;
 use super::run::{flush_commands_range, run_native_node, run_world_node};
 use super::*;
 
-type Completion = std::thread::Result<usize>;
+type Completion = std::thread::Result<(usize, Option<NodeTiming>)>;
 
 pub(super) struct ParallelExecutionScratch {
     remaining: Vec<usize>,
@@ -80,7 +80,11 @@ impl ParallelExecutionScratch {
 }
 
 impl PhaseExecutor {
-    pub(super) fn run_parallel_graph(&mut self, world: &mut World) {
+    pub(super) fn run_parallel_graph<const PROFILED: bool>(
+        &mut self,
+        world: &mut World,
+        timings: &mut Vec<NodeTiming>,
+    ) {
         let PhaseExecutor {
             nodes,
             graph,
@@ -165,7 +169,13 @@ impl PhaseExecutor {
                             {
                                 *last_dispatched_worker_runs += 1;
                             }
-                            spawn_parallel_node(scope, index, nodes, cell, sender.clone());
+                            spawn_parallel_node::<PROFILED>(
+                                scope,
+                                index,
+                                nodes,
+                                cell,
+                                sender.clone(),
+                            );
                         }
 
                         if let Some((index, is_worker)) = local_node {
@@ -176,7 +186,7 @@ impl PhaseExecutor {
                                     *last_local_worker_runs += 1;
                                 }
                             }
-                            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
+                            timings.extend(run_native_node::<PROFILED>(&nodes[index], cell));
                             complete_node(index, graph, remaining);
                             completed_count += 1;
                             continue;
@@ -190,7 +200,10 @@ impl PhaseExecutor {
                             .expect("worker completion channel disconnected");
                         active_workers -= 1;
                         let completed = match completed {
-                            Ok(index) => index,
+                            Ok((index, timing)) => {
+                                timings.extend(timing);
+                                index
+                            }
                             Err(payload) => resume_unwind(payload),
                         };
                         complete_node(completed, graph, remaining);
@@ -204,7 +217,7 @@ impl PhaseExecutor {
                 break;
             };
             flush_commands_range(nodes, world, flush_start, index);
-            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
+            timings.extend(run_world_node::<PROFILED>(&nodes[index], world));
             flush_start = index + 1;
             complete_node(index, graph, remaining);
             completed_count += 1;
@@ -222,7 +235,7 @@ fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
     }
 }
 
-fn spawn_parallel_node<'scope>(
+fn spawn_parallel_node<'scope, const PROFILED: bool>(
     scope: &rayon::Scope<'scope>,
     index: usize,
     nodes: &'scope [ExecutionNode],
@@ -231,8 +244,7 @@ fn spawn_parallel_node<'scope>(
 ) {
     scope.spawn(move |_| {
         let result = catch_unwind(AssertUnwindSafe(|| {
-            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-            index
+            (index, run_native_node::<PROFILED>(&nodes[index], cell))
         }));
         let _ = sender.send(result);
     });

@@ -51,6 +51,16 @@ impl Stopwatch {
     }
 }
 
+/// One system's time in a profiled run.
+#[derive(Debug)]
+pub struct NodeTiming {
+    pub name: String,
+    pub duration_us: f64,
+    /// 0 when the system ran outside the rayon pool, on the schedule thread;
+    /// otherwise one more than the rayon worker's index.
+    pub thread: usize,
+}
+
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 
 struct SystemEntry {
