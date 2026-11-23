@@ -1108,6 +1108,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-derive",
+ "acacia-profiler",
  "criterion",
  "glam 0.34.2",
  "insta",

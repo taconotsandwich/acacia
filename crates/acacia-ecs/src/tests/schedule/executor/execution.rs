@@ -325,6 +325,38 @@ fn profiled_run_keeps_worker_systems_parallel() {
     assert!(timings.iter().all(|timing| timing.thread != 0));
 }
 
+// Spans that worker systems record reach the schedule thread, where the
+// frame's profiler drains them.
+#[cfg(all(feature = "parallel", feature = "profiler"))]
+#[test]
+fn profiled_worker_spans_reach_the_schedule_thread() {
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    for _ in 0..2 {
+        executor.add_system(Box::new(
+            (|| {
+                let _span = acacia_profiler::scope::ScopeGuard::new("worker-span");
+            })
+            .into_system(),
+        ));
+    }
+    executor.initialize(&mut world);
+    drop(acacia_profiler::scope::take_spans());
+    acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
+
+    let timings = executor.run_profiled(&mut world);
+
+    let spans = acacia_profiler::scope::take_spans();
+    assert!(timings.iter().all(|timing| timing.thread != 0));
+    assert_eq!(
+        spans
+            .iter()
+            .filter(|span| span.name == "worker-span")
+            .count(),
+        2
+    );
+}
+
 // Exercises the nested-pool branch inside the threaded `run`, which only
 // exists when `parallel` is on.
 #[cfg(feature = "parallel")]
