@@ -16,7 +16,9 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
-acacia-editor-runtime = { path = "../acacia-editor-runtime" }
+# Only the inspection registry, which the editor package carries; the Play
+# child that links this crate chooses the other packages.
+acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, features = ["editor-package-acacia-editor"] }
 linkme.workspace = true
 uuid.workspace = true
 

@@ -94,6 +94,11 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-editor-cli/Cargo.toml",
     },
     EnginePackageFeatureContext {
+        name: "play-child",
+        context: CargoFeatureContext::PlayChild,
+        manifest: "crates/acacia-play-child/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
         name: "editor-app",
         context: CargoFeatureContext::EditorApp,
         manifest: "crates/acacia-editor-app/Cargo.toml",

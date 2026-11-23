@@ -433,6 +433,7 @@ pub(super) fn package_features_for_context(
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
         CargoFeatureContext::EditorHost => spec.editor_host_features,
         CargoFeatureContext::EditorCli => spec.editor_features,
+        CargoFeatureContext::PlayChild => spec.editor_runtime_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
         CargoFeatureContext::Facade => spec.facade_features,
     }

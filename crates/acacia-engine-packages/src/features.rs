@@ -16,6 +16,9 @@ pub enum CargoFeatureContext {
     /// acacia-editor-cli: its package features only forward to the editor
     /// and its component manifest.
     EditorCli,
+    /// acacia-play-child: its package features forward to the editor runtime
+    /// its play backend links.
+    PlayChild,
     EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
@@ -57,6 +60,7 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
             CargoFeatureContext::EditorHost => spec.editor_host_features,
             CargoFeatureContext::EditorCli => spec.editor_features,
+            CargoFeatureContext::PlayChild => spec.editor_runtime_features,
             CargoFeatureContext::EditorApp => spec.editor_app_features,
             CargoFeatureContext::Facade => spec.facade_features,
         })
@@ -85,7 +89,7 @@ fn feature_entries_of(
         CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
         CargoFeatureContext::EditorHost => spec.editor_host_feature_entries,
-        CargoFeatureContext::EditorCli => &[],
+        CargoFeatureContext::EditorCli | CargoFeatureContext::PlayChild => &[],
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
     }
@@ -116,10 +120,16 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::EditorRuntime
         | CargoFeatureContext::EditorHost
         | CargoFeatureContext::EditorCli
+        | CargoFeatureContext::PlayChild
         | CargoFeatureContext::EditorApp => Some(
-            generated_cargo_features_for_context(context)
-                .into_iter()
-                .map(|feature| feature.name)
+            default_members_of(context)
+                .iter()
+                .map(|member| (*member).to_string())
+                .chain(
+                    generated_cargo_features_for_context(context)
+                        .into_iter()
+                        .map(|feature| feature.name),
+                )
                 .collect(),
         ),
         CargoFeatureContext::Runtime
@@ -136,6 +146,14 @@ pub fn generated_cargo_feature_entries_for_package(
     package_spec(id)
         .map(|spec| generated_cargo_feature_entries_for_spec(context, spec))
         .unwrap_or_default()
+}
+
+/// The features a context's `default` lists ahead of its packages.
+fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
+    match context {
+        CargoFeatureContext::PlayChild => &["play-backend"],
+        _ => &[],
+    }
 }
 
 /// A dependency that a context's package features pass each package on to,
@@ -178,6 +196,11 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
                 optional: false,
             },
         ],
+        CargoFeatureContext::PlayChild => &[Forward {
+            krate: "acacia-editor-runtime",
+            context: CargoFeatureContext::EditorRuntime,
+            optional: true,
+        }],
         _ => &[],
     }
 }
