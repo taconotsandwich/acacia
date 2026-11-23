@@ -125,7 +125,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
                     "editor-package-acacia-timeline".into(),
                     vec![
                         "editor-package-acacia-animation3d".into(),
-                        "acacia-import/acacia-timeline".into(),
+                        "acacia-editor-manifest/editor-package-acacia-timeline".into(),
                     ],
                 ),
                 (
@@ -154,14 +154,14 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
 
     assert_eq!(
         edge_feature_engine_dependencies(&consumer(false), &targets, &package_ids),
-        BTreeSet::from(["acacia-animation3d".into(), "acacia-import".into()]),
+        BTreeSet::from(["acacia-animation3d".into(), "acacia-editor-manifest".into()]),
     );
     assert_eq!(
         edge_feature_engine_dependencies(&consumer(true), &targets, &package_ids),
         BTreeSet::from([
             "acacia-animation3d".into(),
             "acacia-graph".into(),
-            "acacia-import".into(),
+            "acacia-editor-manifest".into(),
         ]),
         "an edge that keeps its target's defaults brings those in too",
     );
