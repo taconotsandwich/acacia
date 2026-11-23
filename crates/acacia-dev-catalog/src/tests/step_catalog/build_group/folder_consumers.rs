@@ -40,7 +40,7 @@ fn published_folders_include_their_producers_and_every_consumer() {
         step("unrelated", &["true"]),
         late,
         implicit,
-        step("quality.coverage-floor", &["just", "coverage", "check"]),
+        step("fast.managed-package-contract", &["true"]),
     ];
     let groups = build_groups(Path::new(ROOT), &inventory(), &steps, &|_| None);
     let members = |folder: &str| {
@@ -55,7 +55,10 @@ fn published_folders_include_their_producers_and_every_consumer() {
         ["made", "early", "late", "implicit"]
     );
     assert_eq!(members("target/acacia-dev/play-child-fixture"), ["late"]);
-    assert_eq!(members("target/coverage"), ["quality.coverage-floor"]);
+    assert_eq!(
+        members("target/acacia-dev/managed-contract/tool"),
+        ["fast.managed-package-contract"]
+    );
 }
 
 pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], groups: &[StepGroup]) {
@@ -87,16 +90,6 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
                 assert!(has(&step.id, &folder), "{}: {folder}", step.id);
             }
         }
-    }
-    for folder in [
-        "target/coverage",
-        "target/acacia-dev/import-fixture-worker",
-        "target/acacia-dev/play-child-fixture",
-        "target/acacia-dev/acceptance-cli",
-        "target/acacia-dev/acceptance-editor-driver",
-        "target/acacia-dev/acceptance-test-worker",
-    ] {
-        assert!(has("quality.coverage-floor", folder), "coverage: {folder}");
     }
     for (id, folder) in [
         (

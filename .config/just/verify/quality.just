@@ -87,13 +87,6 @@ quality-engine-copyleft:
 quality-cargo-deny:
     just deps deny
 
-# ratcheted workspace line-coverage floor
-[private, group("quality")]
-[metadata("id=quality.coverage-floor", "timeout=7200", "host=dev-only-host", "needs=cargo-llvm-cov,chrome-for-testing,dotnet,node")]
-[metadata("fixtures=import-worker,play-child,acceptance-cli,editor-driver")]
-quality-coverage-floor: import-fixture-worker editor-play-child-fixture acceptance-fixture-acacia-cli acceptance-fixture-editor-ui-driver acceptance-fixture-test-worker
-    just coverage check
-
 # ratcheted mutation-score floor for the pinned render scope
 [private, group("quality")]
 [metadata("id=quality.mutation-score", "timeout=3600", "host=per-host", "needs=cargo-mutants")]

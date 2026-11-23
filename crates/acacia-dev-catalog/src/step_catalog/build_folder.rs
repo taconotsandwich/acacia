@@ -134,7 +134,6 @@ const HIDDEN: &[(&str, &[&str])] = &[
         "target/acacia-dev/managed-network-ffi",
         &["net.managed-native-ffi"],
     ),
-    ("target/coverage", &["quality.coverage-floor"]),
     (
         "target/acacia-dev/backend-conformance-cli",
         &["dogfood.backend-conformance", "net.impairment"],
