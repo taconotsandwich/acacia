@@ -1,5 +1,3 @@
-use std::time::{Duration, Instant};
-
 use acacia_app::App;
 use acacia_audio::{
     AudioBackend, AudioClip, AudioClock, AudioConfig, AudioInput, AudioInputOptions,
@@ -72,7 +70,6 @@ pub(crate) fn duplex(
 }
 
 pub(crate) fn read_signal(app: &mut App, capture: &mut AudioInputSession) {
-    let deadline = Instant::now() + Duration::from_secs(5);
     let after = capture.position().captured;
     let mut pcm = [0.0; 2048];
     let mut matching = 0;
@@ -81,7 +78,11 @@ pub(crate) fn read_signal(app: &mut App, capture: &mut AudioInputSession) {
     let mut read_frames = 0;
     let mut read_blocks = 0;
     let mut last_read = acacia_audio::AudioPcmRead::default();
-    while matching < 512 {
+    crate::workloads::wait_until("stereo loopback did not arrive", None, || {
+        if matching >= 512 {
+            return Some(());
+        }
+
         app.update();
         // Reads preserve host block boundaries. Drain the current queue so a server
         // delivering small packets cannot outpace one read per polling interval.
@@ -110,15 +111,7 @@ pub(crate) fn read_signal(app: &mut App, capture: &mut AudioInputSession) {
                 }
             }
         }
-        assert!(
-            Instant::now() < deadline,
-            "stereo loopback did not arrive: last={last_frame:?}, peak={peak}, read_frames={read_frames}, read_blocks={read_blocks}, last_read={last_read:?}, available={}, diagnostics={:?}, position={:?}, clock={}, error={:?}",
-            capture.available_frames(),
-            capture.diagnostics(),
-            capture.position(),
-            app.world.resource::<AudioClock>().0.current_samples(),
-            capture.error(),
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+
+        None
+    });
 }

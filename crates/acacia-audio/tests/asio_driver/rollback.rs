@@ -78,14 +78,12 @@ fn failed_restoration_invalidates_existing_stream() {
         Arc::new(AtomicBool::new(false)),
     );
     assert!(result.is_err());
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while !failed.load(Ordering::Relaxed) {
-        assert!(
-            Instant::now() < deadline,
-            "existing stream did not report failed restoration"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+    crate::workloads::wait_until(
+        "existing stream did not report failed restoration",
+        None,
+        || (failed.load(Ordering::Relaxed)).then_some(()),
+    );
     assert!(
         matches!(active.buffer_size(), Err(error) if error.kind() == cpal::ErrorKind::StreamInvalidated)
     );

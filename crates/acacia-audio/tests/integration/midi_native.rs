@@ -4,7 +4,7 @@ use acacia_audio::{AudioClock, AudioConfig, AudioPlugin, MidiDevices};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use midir::os::unix::{VirtualInput, VirtualOutput};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 fn app() -> App {
     let mut app = App::new();
@@ -15,11 +15,7 @@ fn app() -> App {
 }
 
 fn until(mut ready: impl FnMut() -> bool) {
-    let end = Instant::now() + Duration::from_secs(5);
-    while !ready() {
-        assert!(Instant::now() < end, "MIDI condition timed out");
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    crate::workloads::wait_until("MIDI condition timed out", None, || (ready()).then_some(()));
 }
 
 /// The text a size-query export holds: its length first, then its bytes.

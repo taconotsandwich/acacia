@@ -1,8 +1,11 @@
 #![cfg(all(target_os = "windows", feature = "asio"))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, DeviceId, SampleFormat, StreamConfig};
@@ -25,12 +28,15 @@ mod reset;
 mod mixing;
 
 fn wait_for_frames(frames: &AtomicUsize, failed: &AtomicBool) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while frames.load(Ordering::Relaxed) < 2048 {
+    crate::workloads::wait_until("ASIO callbacks timed out", None, || {
+        if frames.load(Ordering::Relaxed) >= 2048 {
+            return Some(());
+        }
+
         assert!(!failed.load(Ordering::Relaxed), "ASIO stream error");
-        assert!(Instant::now() < deadline, "ASIO callbacks timed out");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+        None
+    });
     assert!(!failed.load(Ordering::Relaxed), "ASIO stream error");
 }
 

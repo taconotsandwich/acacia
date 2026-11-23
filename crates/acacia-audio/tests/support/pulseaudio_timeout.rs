@@ -60,6 +60,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
         .unwrap();
     let captured = Arc::new(AtomicUsize::new(0));
     let input_captured = captured.clone();
+    let waiter = std::thread::current();
     let input = input_device
         .build_input_stream(
             config,
@@ -73,6 +74,7 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
                     })
                     .count();
                 input_captured.fetch_add(matching, Ordering::Relaxed);
+                waiter.unpark();
             },
             move |error| {
                 let _ = errors.send(error);
@@ -82,13 +84,13 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
         .unwrap();
     output.play().unwrap();
     input.play().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + crate::workloads::PATIENCE;
     while captured.load(Ordering::Relaxed) < 512 {
         assert!(
             Instant::now() < deadline,
             "initial duplex signal did not arrive"
         );
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::park_timeout(deadline.saturating_duration_since(Instant::now()));
     }
 
     // Declare results before the guard so unexpected successful handles are
@@ -150,21 +152,22 @@ fn stalled_creation_releases_callbacks_without_disrupting_existing_streams() {
     );
 
     let previous_frames = captured.load(Ordering::Relaxed);
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        let state = control(json!({"action": "inspect"}));
-        if state["outputs"].as_array().unwrap().len() == 1
-            && state["inputs"].as_array().unwrap().len() == 1
-            && captured.load(Ordering::Relaxed) >= previous_frames + 512
-        {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "cancelled requests retained streams or interrupted existing audio: {state}"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+
+    crate::workloads::wait_until(
+        "cancelled requests retained streams or interrupted existing audio",
+        None,
+        || {
+            let state = control(json!({"action": "inspect"}));
+            if state["outputs"].as_array().unwrap().len() == 1
+                && state["inputs"].as_array().unwrap().len() == 1
+                && captured.load(Ordering::Relaxed) >= previous_frames + 512
+            {
+                return Some(());
+            }
+
+            None
+        },
+    );
     assert!(
         received.try_recv().is_err(),
         "existing streams reported an error"

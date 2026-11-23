@@ -29,12 +29,14 @@ fn stream(host: &cpal::Host, input: bool, captured: Arc<AtomicUsize>) -> cpal::S
         buffer_size: cpal::BufferSize::Fixed(256),
     };
     if input {
+        let waiter = std::thread::current();
         host.default_input_device()
             .unwrap()
             .build_input_stream(
                 config,
                 move |pcm: &[f32], _| {
                     captured.fetch_add(pcm.len() / 2, Ordering::Relaxed);
+                    waiter.unpark();
                 },
                 |_| {},
                 Some(Duration::from_secs(2)),
@@ -197,13 +199,13 @@ fn input_start_completes_before_the_first_capture_packet() {
         send.send((result, captured.load(Ordering::Relaxed), start.elapsed()))
             .unwrap();
         commands.recv().unwrap();
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = Instant::now() + crate::workloads::PATIENCE;
         while captured.load(Ordering::Relaxed) < 256 {
             assert!(
                 Instant::now() < deadline,
                 "resumed source did not deliver PCM"
             );
-            std::thread::sleep(Duration::from_millis(5));
+            std::thread::park_timeout(deadline.saturating_duration_since(Instant::now()));
         }
         drop(stream);
         drop(host);

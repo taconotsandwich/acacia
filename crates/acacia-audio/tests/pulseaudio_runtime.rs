@@ -1,5 +1,8 @@
 #![cfg(all(feature = "pulseaudio", target_os = "linux"))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -23,21 +26,17 @@ mod timeout;
 static SERVER_TEST: Mutex<()> = Mutex::new(());
 
 fn assert_released() {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
+    crate::workloads::wait_until("PulseAudio resources retained", None, || {
         let state = control(json!({"action": "inspect"}));
         if ["clients", "outputs", "inputs"]
             .iter()
             .all(|key| state[key].as_array().unwrap().is_empty())
         {
-            return;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "PulseAudio resources retained: {state}"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+        None
+    })
 }
 
 fn wait_for_notice(app: &mut acacia_app::App, expected: AudioNotice) {
@@ -45,24 +44,24 @@ fn wait_for_notice(app: &mut acacia_app::App, expected: AudioNotice) {
 }
 
 fn wait_for_notices(app: &mut acacia_app::App, expected: &[AudioNotice]) {
-    let deadline = Instant::now() + Duration::from_secs(5);
     let mut seen = vec![false; expected.len()];
-    loop {
-        app.update();
-        if let Some(notices) = app.world.read_events::<AudioNotice>() {
-            for (index, notice) in expected.iter().enumerate() {
-                seen[index] |= notices.contains(notice);
+    crate::workloads::wait_until(
+        &format!("PulseAudio did not deliver notices {expected:?}"),
+        None,
+        || {
+            app.update();
+            if let Some(notices) = app.world.read_events::<AudioNotice>() {
+                for (index, notice) in expected.iter().enumerate() {
+                    seen[index] |= notices.contains(notice);
+                }
             }
-        }
-        if seen.iter().all(|found| *found) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "missing notices {expected:?}, seen={seen:?}"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+            if seen.iter().all(|found| *found) {
+                return Some(());
+            }
+
+            None
+        },
+    )
 }
 
 #[test]
@@ -313,7 +312,7 @@ fn multiple_streams_on_one_client_keep_independent_routes() {
     assert_eq!(state["clients"].as_array().unwrap().len(), 1, "{state}");
     for name in ["acacia_routed", "acacia_sink"] {
         control(json!({"action": "move", "name": name, "stream": 1}));
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = Instant::now() + crate::workloads::PATIENCE;
         let mut moved = [false; 2];
         while !moved.iter().all(|value| *value) {
             let (index, direction, error) = received
@@ -334,7 +333,7 @@ fn multiple_streams_on_one_client_keep_independent_routes() {
     let remaining = control(json!({"action": "kill", "stream": 1}));
     assert_eq!(remaining["outputs"].as_array().unwrap().len(), 1);
     assert_eq!(remaining["inputs"].as_array().unwrap().len(), 1);
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + crate::workloads::PATIENCE;
     let mut lost = [false; 2];
     while !lost.iter().all(|value| *value) {
         let (index, direction, error) = received
@@ -347,13 +346,9 @@ fn multiple_streams_on_one_client_keep_independent_routes() {
     assert!(streams[1].0.buffer_size().is_err());
     assert!(streams[1].1.buffer_size().is_err());
     let before = captured[0].load(Ordering::Relaxed);
-    while captured[0].load(Ordering::Relaxed) < before + 512 {
-        assert!(
-            Instant::now() < deadline,
-            "healthy capture stopped with another stream"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    crate::workloads::wait_until("healthy capture stopped with another stream", None, || {
+        (captured[0].load(Ordering::Relaxed) >= before + 512).then_some(())
+    });
     assert!(streams[0].0.buffer_size().unwrap() > 0);
     assert!(streams[0].1.buffer_size().unwrap() > 0);
     drop(streams);

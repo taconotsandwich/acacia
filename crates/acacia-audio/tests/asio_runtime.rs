@@ -1,7 +1,10 @@
 #![cfg(all(target_os = "windows", feature = "asio"))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::{
@@ -33,14 +36,12 @@ fn app(device: String) -> App {
 fn clock_advances(app: &mut App) {
     let clock = app.world.resource::<AudioClock>().0.clone();
     let before = clock.current_samples();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while clock.current_samples() <= before
-        || app.world.resource::<AudioState>().output_format().is_none()
-    {
-        assert!(Instant::now() < deadline, "output clock did not advance");
-        app.update();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+    crate::workloads::wait_until("realtime output clock did not advance", None, || {
+        (clock.current_samples() > before
+            && app.world.resource::<AudioState>().output_format().is_some())
+        .then_some(())
+    });
 }
 
 #[test]
@@ -85,7 +86,10 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
         )
         .unwrap();
     clock_advances(&mut app);
-    std::thread::sleep(Duration::from_millis(100));
+
+    crate::workloads::wait_until("ASIO input did not capture its first buffer", None, || {
+        (capture.position().captured != 0).then_some(())
+    });
     assert!(capture.position().captured > 0);
     let before = clock.0.current_samples();
     let played = monitor.played_seconds();
@@ -93,7 +97,12 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
     std::thread::sleep(Duration::from_millis(100));
     reset.clear();
     // Native input recovery must not depend on the application's update loop.
-    std::thread::sleep(Duration::from_millis(1000));
+    let captured_before_recovery = capture.position().captured;
+
+    crate::workloads::wait_until("ASIO input did not resume after reset", None, || {
+        ((capture.is_capturing()) && (capture.position().captured > captured_before_recovery))
+            .then_some(())
+    });
     assert!(
         capture.is_capturing(),
         "capture was lost: {:?}",
@@ -104,12 +113,16 @@ fn duplex_reset_recovers_capture_without_waiting_for_app_frames() {
         capture.read(&mut pcm).unwrap();
     }
     let captured = capture.position().captured;
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while capture.position().captured <= captured {
-        assert!(Instant::now() < deadline, "capture did not recover");
+
+    crate::workloads::wait_until("capture did not recover", None, || {
+        if capture.position().captured > captured {
+            return Some(());
+        }
+
         capture.read(&mut pcm).unwrap();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+        None
+    });
     clock_advances(&mut app);
     assert!(clock.0.current_samples() >= before);
     assert!(monitor.played_seconds() >= played);

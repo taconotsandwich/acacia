@@ -40,19 +40,19 @@ fn input(device: &cpal::Device, observed: Arc<AtomicU64>, failed: Arc<AtomicBool
 }
 
 fn expect_sample(observed: &AtomicU64, failed: &AtomicBool, expected: f64) {
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        assert!(!failed.load(Ordering::Relaxed), "ASIO stream failed");
-        let sample = f64::from_bits(observed.load(Ordering::Acquire));
-        if (sample - expected).abs() < 1.0e-8 {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "expected native PCM {expected}, received {sample}"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    crate::workloads::wait_until(
+        &format!("native PCM did not reach {expected}"),
+        None,
+        || {
+            assert!(!failed.load(Ordering::Relaxed), "ASIO stream failed");
+            let sample = f64::from_bits(observed.load(Ordering::Acquire));
+            if (sample - expected).abs() < 1.0e-8 {
+                return Some(());
+            }
+
+            None
+        },
+    )
 }
 
 #[test]

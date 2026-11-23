@@ -1,5 +1,8 @@
 #![cfg(all(feature = "jack", any(target_os = "linux", target_os = "macos")))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -105,7 +108,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
             "action": "restart", "rate": rate,
             "downtime_ms": if index == 0 { 2000 } else { 100 },
         }));
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + crate::workloads::PATIENCE;
         loop {
             app.update();
             let ready = app
@@ -126,7 +129,7 @@ fn duplex_recovers_after_server_restart_and_sample_rate_change() {
                 "JACK duplex did not recover at {rate} Hz: {:?}",
                 capture.error(),
             );
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         control(json!({"action": "connect"}));
         read_signal(&mut app, &mut capture);
@@ -272,7 +275,7 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
     };
     assert!(capture.subscribe_pcm(options).is_ok());
     control(json!({"action": "restart", "downtime_ms": 500}));
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + crate::workloads::PATIENCE;
     // Subscription admission observes loss without closing the session. Do not
     // pump the game or read capture: those would hide owner-thread retention.
     loop {
@@ -288,7 +291,7 @@ fn terminal_capture_releases_its_client_before_the_game_observes_loss() {
             Instant::now() < deadline,
             "capture did not report terminal loss"
         );
-        std::thread::sleep(Duration::from_millis(5));
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(capture.is_capturing());
     // libjack may retire old clients during a fresh open. The lost stream must

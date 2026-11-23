@@ -6,6 +6,9 @@
 //! dimensions -- with either one off, half the listener and source entry points
 //! would not compile and the table rows guarding them would look unregistered.
 
+#[path = "../support/wait.rs"]
+mod workloads;
+
 use std::path::Path;
 
 use acacia_audio::ffi::DOMAIN_FFI_EXPORTS;

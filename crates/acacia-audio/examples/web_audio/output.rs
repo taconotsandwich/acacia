@@ -1,12 +1,6 @@
 //! Browser audio output state checks and real-time qualification over prepared fixtures.
 
-use std::{
-    fs,
-    path::Path,
-    process::Command,
-    thread,
-    time::{Duration, Instant},
-};
+use std::{fs, path::Path, process::Command, thread, time::Duration};
 
 use acacia_browser_test_support::{Browser, Launch, chrome_for_testing, serve_isolated};
 use serde_json::{Value, json};
@@ -27,7 +21,6 @@ const READ: &str = "globalThis.audioAcceptance.read()";
 const RESUMED: &str = "globalThis.audioAcceptance.read().resumed";
 const WAIT: Duration = Duration::from_secs(30);
 /// How often [`read_until`] reads the page's state again.
-const POLL: Duration = Duration::from_millis(50);
 /// How long a suspended context must keep its clock still.
 const FROZEN: Duration = Duration::from_millis(350);
 /// The measurement runs for about 19 s.
@@ -399,21 +392,17 @@ fn maximum_processing_drift(processing: &[Value]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// The page's state once `settled` holds for it, read again every POLL for
+/// The page's state once `settled` holds for it, bounded by WAIT for
 /// up to WAIT.
 fn read_until(browser: &mut Browser, what: &str, settled: impl Fn(&Value) -> bool) -> Value {
-    let deadline = Instant::now() + WAIT;
-    loop {
+    crate::workloads::wait_until(what, Some(WAIT), || {
         let state = state(browser, READ);
         if settled(&state) {
-            return state;
+            return Some(state);
         }
-        assert!(
-            Instant::now() < deadline,
-            "timed out after {WAIT:?} waiting until {what}; last: {state}"
-        );
-        thread::sleep(POLL);
-    }
+
+        None
+    })
 }
 
 /// Whether the engine has closed the session's context and terminated its

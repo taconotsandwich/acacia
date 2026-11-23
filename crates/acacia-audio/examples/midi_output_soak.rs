@@ -1,3 +1,6 @@
+#[path = "../tests/support/wait.rs"]
+mod workloads;
+
 #[path = "support/midi_output.rs"]
 mod workload;
 

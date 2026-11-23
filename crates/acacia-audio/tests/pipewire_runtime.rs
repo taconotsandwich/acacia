@@ -1,5 +1,8 @@
 #![cfg(all(feature = "pipewire", target_os = "linux"))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -50,24 +53,24 @@ fn wait_for_notice(app: &mut acacia_app::App, expected: acacia_audio::AudioNotic
 }
 
 fn wait_for_notices(app: &mut acacia_app::App, expected: &[acacia_audio::AudioNotice]) {
-    let deadline = Instant::now() + Duration::from_secs(5);
     let mut seen = vec![false; expected.len()];
-    loop {
-        app.update();
-        if let Some(notices) = app.world.read_events::<acacia_audio::AudioNotice>() {
-            for (index, notice) in expected.iter().enumerate() {
-                seen[index] |= notices.contains(notice);
+    crate::workloads::wait_until(
+        &format!("PipeWire did not deliver notices {expected:?}"),
+        None,
+        || {
+            app.update();
+            if let Some(notices) = app.world.read_events::<acacia_audio::AudioNotice>() {
+                for (index, notice) in expected.iter().enumerate() {
+                    seen[index] |= notices.contains(notice);
+                }
             }
-        }
-        if seen.iter().all(|found| *found) {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "missing notices {expected:?}, seen={seen:?}"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+            if seen.iter().all(|found| *found) {
+                return Some(());
+            }
+
+            None
+        },
+    )
 }
 
 #[test]
@@ -354,18 +357,20 @@ fn restart_with_live_streams() {
     control(json!({"action": "connect"}));
     for frames in [512, 128, 256] {
         control(json!({"action": "buffer", "frames": frames}));
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while input.buffer_size().unwrap() != frames || output.buffer_size().unwrap() != frames {
-            assert!(
-                Instant::now() < deadline,
-                "stream quantum did not change to {frames}"
-            );
-            std::thread::sleep(Duration::from_millis(5));
-        }
+
+        crate::workloads::wait_until(
+            &format!("stream quantum did not change to {frames} frames"),
+            None,
+            || {
+                ((input.buffer_size().unwrap() == frames)
+                    && (output.buffer_size().unwrap() == frames))
+                    .then_some(())
+            },
+        );
     }
     control(json!({"action": "stop", "crash": true}));
 
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + crate::workloads::PATIENCE;
     let mut invalidated = [false; 2];
     while invalidated.contains(&false) {
         let (direction, error) = notices

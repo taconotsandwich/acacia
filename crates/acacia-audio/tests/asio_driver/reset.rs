@@ -45,14 +45,15 @@ fn driver_events_require_duplex_teardown_before_reopen() {
         wait_for_frames(&input_frames, &input_failed);
         wait_for_frames(&output_frames, &output_failed);
         injection.set(event);
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while !input_failed.load(Ordering::Relaxed) || !output_failed.load(Ordering::Relaxed) {
-            assert!(
-                Instant::now() < deadline,
-                "{event} did not notify both directions"
-            );
-            std::thread::sleep(Duration::from_millis(10));
-        }
+
+        crate::workloads::wait_until(
+            "injected ASIO event did not notify both directions",
+            None,
+            || {
+                ((input_failed.load(Ordering::Relaxed)) && (output_failed.load(Ordering::Relaxed)))
+                    .then_some(())
+            },
+        );
         for stream in [&input, &output] {
             assert_invalidated(stream.buffer_size());
             assert!(

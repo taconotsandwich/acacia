@@ -1,8 +1,11 @@
 #![cfg(all(feature = "jack", target_os = "linux", target_pointer_width = "64"))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use acacia_audio::{AudioBackend, PlaybackState};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -15,15 +18,14 @@ use backend_control::control;
 mod backend_signal;
 
 fn assert_released() {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
+    crate::workloads::wait_until("JACK ports retained", None, || {
         let state = control(json!({"action": "inspect"}));
         if state["ports"].as_array().unwrap().is_empty() {
-            return;
+            return Some(());
         }
-        assert!(Instant::now() < deadline, "JACK ports retained: {state}");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+        None
+    })
 }
 
 #[test]
@@ -163,12 +165,12 @@ fn failed_connection_preserves_existing_stream_and_allows_retry() {
 }
 
 fn assert_progress(frames: &AtomicUsize, before: usize) {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + crate::workloads::PATIENCE;
     while frames.load(Ordering::Relaxed) <= before {
         assert!(
             Instant::now() < deadline,
             "JACK stream stopped producing frames"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }

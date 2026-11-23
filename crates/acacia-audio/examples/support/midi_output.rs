@@ -66,18 +66,18 @@ pub struct Measurement {
 }
 
 fn pump_until(app: &mut App, signal: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        app.update();
-        if ready() {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "MIDI output never reached {signal}"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    crate::workloads::wait_until(
+        &format!("MIDI output never reached {signal}"),
+        Some(SAMPLER_LOAD_PATIENCE),
+        || {
+            app.update();
+            if ready() {
+                return Some(());
+            }
+
+            None
+        },
+    )
 }
 
 pub fn run(timed: bool) -> Measurement {
@@ -189,3 +189,5 @@ pub fn run(timed: bool) -> Measurement {
             .expect("starvation counter is monotonic"),
     }
 }
+
+const SAMPLER_LOAD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);

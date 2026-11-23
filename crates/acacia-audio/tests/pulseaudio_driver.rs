@@ -1,5 +1,8 @@
 #![cfg(all(feature = "pulseaudio", target_os = "linux"))]
 
+#[path = "support/wait.rs"]
+mod workloads;
+
 use std::os::unix::net::UnixListener;
 use std::process::Command;
 use std::sync::Mutex;
@@ -159,16 +162,17 @@ fn successful_connections_release_workers_and_descriptors() {
     for _ in 0..8 {
         drop(cpal::host_from_id(cpal::HostId::PulseAudio).unwrap());
     }
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        let after = resources();
-        if after.0 <= before.0 && after.1 <= before.1 {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "successful discovery retained workers/descriptors: {before:?} -> {after:?}"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+    crate::workloads::wait_until(
+        "successful discovery retained workers/descriptors",
+        None,
+        || {
+            let after = resources();
+            if after.0 <= before.0 && after.1 <= before.1 {
+                return Some(());
+            }
+
+            None
+        },
+    );
 }

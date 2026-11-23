@@ -318,9 +318,8 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
 }
 
 fn wait_for_stream(stream: &acacia_audio::StreamingVoiceMonitor, frames: usize) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while stream.buffered_frames() < frames && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(2));
-    }
+    crate::workloads::wait_until("playback did not complete", None, || {
+        (stream.buffered_frames() >= frames).then_some(())
+    });
     assert_eq!(stream.buffered_frames(), frames);
 }

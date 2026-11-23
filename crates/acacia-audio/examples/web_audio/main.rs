@@ -1,3 +1,6 @@
+#[path = "../../tests/support/wait.rs"]
+mod workloads;
+
 mod input;
 mod output;
 mod shared;
