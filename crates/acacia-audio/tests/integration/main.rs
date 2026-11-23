@@ -47,7 +47,6 @@ mod midi_file;
 mod midi_output;
 mod midi_sampler;
 mod mixer;
-mod modulation;
 mod monitor;
 mod multiband;
 mod oscillator;
@@ -70,7 +69,6 @@ mod stream_buffers;
 mod support;
 mod tape;
 mod transport;
-mod typed_parameters;
 mod voice;
 mod voice_mix;
 

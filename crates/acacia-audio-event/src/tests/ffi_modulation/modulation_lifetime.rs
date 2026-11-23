@@ -1,8 +1,13 @@
 use super::*;
-use acacia_audio::ffi::{
-    acacia_audio_bus_add_effect, acacia_audio_bus_get_modulator, acacia_audio_bus_set_modulator,
-    acacia_audio_effect_remove, acacia_audio_voice_add_effect,
-};
+use crate::ffi::modulator_control::acacia_audio_bus_get_modulator;
+use crate::ffi::modulator_control::acacia_audio_bus_set_modulator;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::ffi::effects::acacia_audio_bus_add_effect;
+use acacia_audio_device::ffi::effects::acacia_audio_effect_remove;
+use acacia_audio_device::ffi::effects::voice::acacia_audio_voice_add_effect;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_scripting_core::FfiAudioEffectHandle;
 
 #[test]

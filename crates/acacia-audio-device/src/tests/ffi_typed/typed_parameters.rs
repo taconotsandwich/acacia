@@ -1,9 +1,21 @@
-use acacia_audio::ffi::types::FfiAudioDspParam;
-use acacia_audio::ffi::*;
-use acacia_audio::{
-    AudioClip, AudioConfig, AudioMixer, AudioState, BusId, DspEffect, DspEffectKind, DspParam,
-    DspSidechain, DspValue, PlayOptions,
-};
+use crate::ffi::effects::acacia_audio_effect_get_param;
+use crate::ffi::effects::acacia_audio_effect_remove;
+use crate::ffi::effects::acacia_audio_effect_set_param;
+use crate::ffi::effects::parameters::acacia_audio_effect_get_param_bool;
+use crate::ffi::effects::parameters::acacia_audio_effect_get_param_count;
+use crate::ffi::effects::parameters::acacia_audio_effect_get_param_data;
+use crate::ffi::effects::parameters::acacia_audio_effect_get_param_info;
+use crate::ffi::effects::parameters::acacia_audio_effect_get_param_int;
+use crate::ffi::effects::parameters::acacia_audio_effect_get_param_name;
+use crate::ffi::effects::parameters::acacia_audio_effect_set_param_bool;
+use crate::ffi::effects::parameters::acacia_audio_effect_set_param_data;
+use crate::ffi::effects::parameters::acacia_audio_effect_set_param_int;
+use crate::ffi::memory::acacia_audio_set_memory_limit;
+use crate::ffi::types::FfiAudioDspParam;
+
+use crate::{AudioMixer, AudioState};
+use acacia_audio_core::{BusId, clip::AudioClip};
+use acacia_audio_mixer::{config::AudioConfig, state::options::PlayOptions};
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
@@ -23,9 +35,7 @@ const BLANK: FfiAudioDspParam = FfiAudioDspParam {
     bool_default: 0,
 };
 
-#[path = "../../../acacia-audio-event/src/tests/support/typed_effect.rs"]
-pub(super) mod fixture;
-use fixture::TypedEffect;
+use crate::test_effect::TypedEffect;
 
 #[test]
 fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_untouched() {
@@ -63,7 +73,7 @@ fn typed_parameters_round_trip_on_buses_and_voices_and_leave_failed_outputs_unto
     }
 }
 
-fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio::AudioMemory) {
+fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) {
     assert_eq!(acacia_audio_effect_get_param_count(effect), 4);
     for (index, name) in ["gain", "steps", "enabled", "curve"]
         .into_iter()

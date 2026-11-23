@@ -1,12 +1,17 @@
 use std::sync::Arc;
 
-use acacia_audio::dsp::Limiter;
-use acacia_audio::ffi::{
-    acacia_audio_get_modulation_latency_frames, acacia_audio_modulator_get,
-    acacia_audio_modulator_release, acacia_audio_modulator_remove, acacia_audio_modulator_restart,
-    acacia_audio_voice_get_modulator, acacia_audio_voice_set_modulator,
-};
-use acacia_audio::{AudioClip, AudioState, DspEffectKind, PlayOptions};
+use crate::ffi::modulator_control::acacia_audio_modulator_get;
+use crate::ffi::modulator_control::acacia_audio_modulator_release;
+use crate::ffi::modulator_control::acacia_audio_modulator_remove;
+use crate::ffi::modulator_control::acacia_audio_modulator_restart;
+use crate::ffi::modulator_control::acacia_audio_voice_get_modulator;
+use crate::ffi::modulator_control::acacia_audio_voice_set_modulator;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioState;
+use acacia_audio_device::ffi::modulation::acacia_audio_get_modulation_latency_frames;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_dsp::dsp::Limiter;
+use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -229,7 +234,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             },
         ] {
             assert_eq!(set(voice.0, 0, Some(&input)).0, StatusCode::Ok);
-            let acacia_audio::AudioCommand::SetVoiceModulator {
+            let acacia_audio_mixer::command::AudioCommand::SetVoiceModulator {
                 modulator: Some(definition),
                 prepared,
                 ..
@@ -459,7 +464,7 @@ fn modulator_handle_ffi_rejects_stale_forged_and_null_handles_without_mutation()
         assert_eq!(acacia_audio_modulator_remove(Some(&second)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
-            acacia_audio::AudioCommand::SetVoiceModulator {
+            acacia_audio_mixer::command::AudioCommand::SetVoiceModulator {
                 modulator: None,
                 ..
             }

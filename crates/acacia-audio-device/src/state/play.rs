@@ -495,3 +495,7 @@ impl AudioStateInternal for AudioState {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/spatial/attenuation_control.rs"]
+mod attenuation_control_tests;

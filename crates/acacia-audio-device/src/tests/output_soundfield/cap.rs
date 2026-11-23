@@ -1,9 +1,13 @@
 //! The mix-wide decode cap: `AudioConfig::ambisonic_order` holds a soundfield of
 //! a higher order to the decoder of that order.
 
+use acacia_audio_mixer::config::AudioConfig;
+
 use super::*;
 use crate::state::output::soundfield::AudioStateInternal as _;
+use acacia_audio_core::{channels::Speaker, channels::SpeakerLayout};
 use acacia_audio_mixer::config::AudioConfigInternal;
+use acacia_audio_mixer::schema::output::AmbisonicOrder;
 
 const FIELD: AmbisonicOrder = AmbisonicOrder(3);
 
@@ -14,7 +18,16 @@ fn front_left() -> (SpeakerLayout, usize, Vec3) {
         .iter()
         .position(|speaker| *speaker == Speaker::FrontLeft)
         .unwrap();
-    let direction = speaker_direction(Speaker::FrontLeft, has_rears(&layout)).unwrap();
+    let direction = ambisonic_direction(
+        (Speaker::FrontLeft).position(
+            (layout)
+                .speakers()
+                .unwrap()
+                .iter()
+                .any(|speaker| matches!(speaker, Speaker::BackLeft | Speaker::BackRight)),
+        ),
+    )
+    .unwrap();
     (layout, left, direction)
 }
 
@@ -53,14 +66,14 @@ fn assert_gains(output: &[f32], tone: &[f32], gains: &[f32], channels: usize) {
 fn a_cap_decodes_a_higher_order_field_as_the_lower_order_of_its_direction() {
     let (layout, _, direction) = front_left();
     let mut harness = Harness::new(layout.clone());
-    harness.audio.set_soundfield_order_cap(order(1));
+    harness.audio.set_soundfield_order_cap(AmbisonicOrder(1));
     let (clip, tone) = encoded_clip(FIELD, direction);
     harness
         .audio
         .play_soundfield(&clip, FIELD, &looping())
         .unwrap();
     let output = harness.render(2_048, 128);
-    let gains = decoded_gains(order(1), &layout, direction);
+    let gains = decoded_gains(AmbisonicOrder(1), &layout, direction);
     assert_gains(&output, &tone, &gains, harness.channels);
 }
 
@@ -74,7 +87,7 @@ fn raising_the_cap_gathers_a_known_direction_on_its_speaker() {
         assert_eq!(loudest(&energy), left, "{energy:?}");
         energy[left] / energy.iter().sum::<f32>()
     };
-    let (first, third) = (share(order(1)), share(order(3)));
+    let (first, third) = (share(AmbisonicOrder(1)), share(AmbisonicOrder(3)));
     assert!(
         third > first + 0.05,
         "third order holds {third} of the energy, first order {first}"
@@ -85,14 +98,14 @@ fn raising_the_cap_gathers_a_known_direction_on_its_speaker() {
 fn a_field_below_the_cap_keeps_its_own_order() {
     let (layout, _, direction) = front_left();
     let mut harness = Harness::new(layout.clone());
-    harness.audio.set_soundfield_order_cap(order(5));
-    let (clip, tone) = encoded_clip(order(2), direction);
+    harness.audio.set_soundfield_order_cap(AmbisonicOrder(5));
+    let (clip, tone) = encoded_clip(AmbisonicOrder(2), direction);
     harness
         .audio
-        .play_soundfield(&clip, order(2), &looping())
+        .play_soundfield(&clip, AmbisonicOrder(2), &looping())
         .unwrap();
     let output = harness.render(2_048, 128);
-    let gains = decoded_gains(order(2), &layout, direction);
+    let gains = decoded_gains(AmbisonicOrder(2), &layout, direction);
     assert_gains(&output, &tone, &gains, harness.channels);
 }
 
@@ -104,7 +117,7 @@ fn rotating_a_field_keeps_it_under_the_cap() {
     let (layout, _, direction) = front_left();
     let rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
     let mut harness = Harness::new(layout.clone());
-    harness.audio.set_soundfield_order_cap(order(1));
+    harness.audio.set_soundfield_order_cap(AmbisonicOrder(1));
     let (clip, tone) = encoded_clip(FIELD, direction);
     let voice = harness
         .audio
@@ -117,12 +130,16 @@ fn rotating_a_field_keeps_it_under_the_cap() {
         .unwrap();
     let output = harness.render(1_024, 128);
 
-    let encoded = order(1).encoding_matrix(direction).unwrap();
-    let decoder = order(1).rotated_decoding_matrix(&layout, rotation).unwrap();
+    let encoded = AmbisonicOrder(1).encoding_matrix(direction).unwrap();
+    let decoder = AmbisonicOrder(1)
+        .rotated_decoding_matrix(&layout, rotation)
+        .unwrap();
     let gains: Vec<f32> = (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())
-                .map(|column| gain_of(&decoder, row, column) * gain_of(&encoded, column, 0))
+                .map(|column| {
+                    (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap()
+                })
                 .sum()
         })
         .collect();
@@ -133,7 +150,7 @@ fn rotating_a_field_keeps_it_under_the_cap() {
 fn a_file_cannot_ask_for_an_order_that_does_not_exist() {
     for bad in [0, 6, 9] {
         let config = AudioConfig {
-            ambisonic_order: order(bad),
+            ambisonic_order: AmbisonicOrder(bad),
             ..Default::default()
         };
         let error = config.validate().unwrap_err();

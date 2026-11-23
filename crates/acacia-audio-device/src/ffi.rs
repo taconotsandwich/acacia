@@ -369,3 +369,7 @@ pub use surface::{acacia_audio_play_at_2d, acacia_audio_voice_set_position2d};
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub mod source_data;
+
+#[cfg(test)]
+#[path = "tests/ffi_typed/mod.rs"]
+mod typed_tests;

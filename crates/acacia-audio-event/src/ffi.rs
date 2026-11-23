@@ -32,3 +32,7 @@ pub(crate) use acacia_audio_device::ffi::clip::resolve_audio_clip_handle;
 pub mod source;
 
 pub mod exports;
+
+#[cfg(test)]
+#[path = "tests/ffi_modulation/mod.rs"]
+mod modulation_tests;

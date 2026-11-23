@@ -1,8 +1,12 @@
+use acacia_audio_core::{channels::Speaker, channels::SpeakerLayout, clip::AudioClip};
+use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::PlayOptions};
 use crossbeam_channel::Receiver;
 
 use super::*;
-use crate::{AmbisonicOptions, AudioCommand, AudioConfig};
 use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_audio_mixer::{
+    channels::soundfield::AmbisonicOptions, command::AudioCommand, config::AudioConfig,
+};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "cap.rs"]
@@ -23,7 +27,7 @@ impl Harness {
             mix_layout: Some(layout),
             physical_voices: 2,
             virtual_voices: 4,
-            ambisonic_order: order(5),
+            ambisonic_order: AmbisonicOrder(5),
             ..Default::default()
         };
         let (sender, commands) = crossbeam_channel::bounded(16);
@@ -67,7 +71,7 @@ fn encoded_clip(value: AmbisonicOrder, direction: Vec3) -> (AudioClip, Vec<f32>)
     let mut pcm = vec![0.0; frames * channels];
     for (frame, sample) in pcm.chunks_exact_mut(channels).zip(&tone) {
         for (channel, slot) in frame.iter_mut().enumerate() {
-            *slot = sample * gain_of(&encoder, channel, 0);
+            *slot = sample * (encoder).gain(channel, 0).unwrap();
         }
     }
     let clip = AudioClip::buffered(
@@ -101,21 +105,21 @@ fn a_higher_order_clip_renders_on_the_speaker_of_its_direction_at_any_block_size
         .iter()
         .position(|speaker| *speaker == Speaker::LowFrequency)
         .unwrap();
-    let direction = speaker_direction(Speaker::FrontLeft, true).unwrap();
+    let direction = ambisonic_direction((Speaker::FrontLeft).position(true)).unwrap();
     for value in HIGHER_ORDERS {
-        let (clip, tone) = encoded_clip(order(value), direction);
+        let (clip, tone) = encoded_clip(AmbisonicOrder(value), direction);
         let render = |block: usize| {
             let mut harness = Harness::new(layout.clone());
             harness
                 .audio
-                .play_soundfield(&clip, order(value), &looping())
+                .play_soundfield(&clip, AmbisonicOrder(value), &looping())
                 .unwrap();
             harness.render(2_048, block)
         };
         let output = render(64);
         assert_eq!(output, render(37), "order {value}");
 
-        let gains = decoded_gains(order(value), &layout, direction);
+        let gains = decoded_gains(AmbisonicOrder(value), &layout, direction);
         for (frame, (samples, tone)) in output
             .chunks_exact(layout.channels())
             .zip(&tone)
@@ -150,7 +154,9 @@ fn decoded_gains(value: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3)
     (0..decoder.output_channels())
         .map(|row| {
             (0..decoder.input_channels())
-                .map(|column| gain_of(&decoder, row, column) * gain_of(&encoded, column, 0))
+                .map(|column| {
+                    (decoder).gain(row, column).unwrap() * (encoded).gain(column, 0).unwrap()
+                })
                 .sum()
         })
         .collect()
@@ -161,7 +167,7 @@ fn decoded_gains(value: AmbisonicOrder, layout: &SpeakerLayout, direction: Vec3)
 #[test]
 fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
     for layout in [SpeakerLayout::stereo(), SpeakerLayout::surround_5_1()] {
-        let (clip, _) = encoded_clip(order(1), Vec3::new(0.4, 0.8, 0.1));
+        let (clip, _) = encoded_clip(AmbisonicOrder(1), Vec3::new(0.4, 0.8, 0.1));
         let mut native = Harness::new(layout.clone());
         native
             .audio
@@ -176,7 +182,7 @@ fn a_first_order_soundfield_renders_like_native_ambisonic_playback() {
         let mut field = Harness::new(layout.clone());
         field
             .audio
-            .play_soundfield(&clip, order(1), &looping())
+            .play_soundfield(&clip, AmbisonicOrder(1), &looping())
             .unwrap();
         let native = native.render(1_024, 64);
         let field = field.render(1_024, 64);
@@ -199,18 +205,18 @@ fn rotating_a_playing_soundfield_moves_its_output() {
         .iter()
         .position(|speaker| *speaker == Speaker::SideLeft)
         .unwrap();
-    let (clip, _) = encoded_clip(order(3), Vec3::X);
+    let (clip, _) = encoded_clip(AmbisonicOrder(3), Vec3::X);
     let mut harness = Harness::new(layout.clone());
     let voice = harness
         .audio
-        .play_soundfield(&clip, order(3), &looping())
+        .play_soundfield(&clip, AmbisonicOrder(3), &looping())
         .unwrap();
     harness.render(512, 64);
     harness
         .audio
         .rotate_soundfield(
             voice,
-            order(3),
+            AmbisonicOrder(3),
             Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
         )
         .unwrap();
@@ -231,26 +237,28 @@ fn rotating_a_playing_soundfield_moves_its_output() {
 #[test]
 fn soundfield_playback_refuses_what_it_cannot_decode() {
     let mut harness = Harness::new(SpeakerLayout::stereo());
-    let (clip, _) = encoded_clip(order(3), Vec3::X);
+    let (clip, _) = encoded_clip(AmbisonicOrder(3), Vec3::X);
     assert!(
         harness
             .audio
-            .play_soundfield(&clip, order(2), &looping())
+            .play_soundfield(&clip, AmbisonicOrder(2), &looping())
             .is_err()
     );
     assert!(
         harness
             .audio
-            .play_soundfield(&clip, order(6), &looping())
+            .play_soundfield(&clip, AmbisonicOrder(6), &looping())
             .is_err()
     );
-    let matrix = order(3).decoding_matrix(&SpeakerLayout::stereo()).unwrap();
+    let matrix = AmbisonicOrder(3)
+        .decoding_matrix(&SpeakerLayout::stereo())
+        .unwrap();
     assert!(
         harness
             .audio
             .play_soundfield(
                 &clip,
-                order(3),
+                AmbisonicOrder(3),
                 &PlayOptions {
                     mix_matrix: Some(matrix),
                     ..looping()
@@ -263,7 +271,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .audio
             .play_soundfield(
                 &clip,
-                order(3),
+                AmbisonicOrder(3),
                 &PlayOptions {
                     ambisonic: Some(AmbisonicOptions::default()),
                     ..looping()
@@ -276,7 +284,7 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
             .audio
             .play_soundfield(
                 &clip,
-                order(3),
+                AmbisonicOrder(3),
                 &PlayOptions {
                     spatializer: Some("panning".into()),
                     ..looping()
@@ -286,6 +294,6 @@ fn soundfield_playback_refuses_what_it_cannot_decode() {
     );
     harness
         .audio
-        .play_soundfield(&clip, order(3), &looping())
+        .play_soundfield(&clip, AmbisonicOrder(3), &looping())
         .unwrap();
 }

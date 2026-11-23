@@ -249,3 +249,5 @@ pub mod wav_fixture;
 
 pub mod midi_dls_fixture;
 pub mod midi_file_fixture;
+
+pub mod soundfield_fixture;

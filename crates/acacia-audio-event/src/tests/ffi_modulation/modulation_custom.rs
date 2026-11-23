@@ -1,8 +1,13 @@
 use super::*;
-use acacia_audio::ffi::acacia_audio_bus_set_modulator;
-use acacia_audio::{AudioMixer, BusId};
+use crate::ffi::modulator_control::acacia_audio_bus_set_modulator;
+use acacia_audio_core::BusId;
+use acacia_audio_core::clip::AudioClip;
+use acacia_audio_device::AudioMixer;
+use acacia_audio_device::AudioState;
+use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_mixer::state::options::PlayOptions;
 
-use super::super::typed_parameters::fixture;
+use crate::test_effect as fixture;
 
 #[test]
 fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners() {
