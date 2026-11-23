@@ -19,6 +19,9 @@ hashbrown.workspace = true
 [features]
 # Threaded phase execution, as a shipped game runs its schedule.
 parallel = ["acacia-ecs/parallel"]
+# Rapier's own threaded pipeline. Without threads, as on wasm, rayon runs its
+# work on the calling thread.
+parallel-pipeline = ["rapier3d/parallel"]
 # Per-system frame timings from the scheduler.
 profiler = ["acacia-ecs/profiler"]
 
