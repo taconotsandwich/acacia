@@ -72,6 +72,7 @@ fn transparent_cmd(
         moving: false,
         alpha_mode: AlphaMode::Blend,
         pipeline_kind: MaterialPipelineKind::Unlit,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::TRANSPARENT,
         shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
         sort_key: SortKey::encode(sort_layer, sort_order, 0, entity_index),
@@ -331,6 +332,7 @@ fn alignment_counts_bytes_group_layout_and_mode_selection_cover_every_branch() {
         pipeline: BatchPipelineSpec::Unlit {
             alpha: AlphaVariant::Blend,
             double_sided: false,
+            shader: crate::draw::DrawShader::Builtin,
         },
         material_bind_group: GpuBindGroupId::from_bits(1 << 32).unwrap(),
         vertex_buffer: GpuBufferId::from_bits(1 << 32).unwrap(),

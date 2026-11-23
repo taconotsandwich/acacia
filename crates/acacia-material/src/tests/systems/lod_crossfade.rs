@@ -30,6 +30,7 @@ fn builtin(pipeline_kind: MaterialPipelineKind) -> PreparedRendererMaterial {
         ),
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::FORWARD,
         list: DrawListKind::Lit,
         double_sided: false,

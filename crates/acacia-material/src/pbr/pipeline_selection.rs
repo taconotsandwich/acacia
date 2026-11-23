@@ -5,15 +5,17 @@ pub(crate) fn depth_normal_variant_index(crossfade: bool, double_sided: bool) ->
 }
 
 impl PbrProgramPipelines {
-    pub fn lighting_for(&self, pass: PbrPass, cookies_active: bool) -> LightingVariant {
+    /// The lighting group this program's `pass` layout binds at group 1. The
+    /// G-buffer and depth-normal passes bind the empty group instead.
+    pub fn lighting(&self, pass: PbrPass, cookies_active: bool) -> Option<LightingVariant> {
         match (pass, cookies_active) {
-            (PbrPass::Transparent, false) => self.forward_lighting,
-            (PbrPass::Transparent, true) => self.forward_cookie_lighting,
-            (PbrPass::ForwardOpaque, false) => self.opaque_lighting,
-            (PbrPass::ForwardOpaque, true) => self.opaque_cookie_lighting,
-            (PbrPass::ForwardTransmissive, false) => self.transmissive_lighting,
-            (PbrPass::ForwardTransmissive, true) => self.transmissive_cookie_lighting,
-            (PbrPass::GBuffer | PbrPass::DepthNormal, _) => LightingVariant::Lights,
+            (PbrPass::GBuffer | PbrPass::DepthNormal, _) => None,
+            (PbrPass::Transparent, false) => Some(self.forward_lighting),
+            (PbrPass::Transparent, true) => Some(self.forward_cookie_lighting),
+            (PbrPass::ForwardOpaque, false) => Some(self.opaque_lighting),
+            (PbrPass::ForwardOpaque, true) => Some(self.opaque_cookie_lighting),
+            (PbrPass::ForwardTransmissive, false) => Some(self.transmissive_lighting),
+            (PbrPass::ForwardTransmissive, true) => Some(self.transmissive_cookie_lighting),
         }
     }
     pub fn lookup(&self, key: PbrVariantKey) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {

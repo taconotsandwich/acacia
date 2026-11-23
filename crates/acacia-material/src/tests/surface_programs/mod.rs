@@ -111,7 +111,7 @@ fn pbr_programs_share_instances_and_isolate_generations_and_layouts() {
     let builtin = res
         .program(&library, &groups, "pbr_gbuffer", res.material_bg_layout, 10)
         .unwrap();
-    assert_eq!(res.lookup(key).unwrap(), builtin.lookup(key).unwrap());
+    assert_eq!(res.builtin().lookup(key).unwrap(), builtin.lookup(key).unwrap());
     for pass in [
         PbrPass::GBuffer,
         PbrPass::DepthNormal,
@@ -151,7 +151,7 @@ fn pbr_programs_share_instances_and_isolate_generations_and_layouts() {
         &res.program(&updated, &groups, "pbr_b", material, 0).unwrap()
     ));
     assert_eq!(other.lookup(key).unwrap(), unaffected);
-    assert_eq!(res.lookup(key).unwrap(), builtin.lookup(key).unwrap());
+    assert_eq!(res.builtin().lookup(key).unwrap(), builtin.lookup(key).unwrap());
 }
 
 #[test]
@@ -205,7 +205,7 @@ fn unlit_programs_share_instances_and_isolate_generations_layouts_and_targets() 
         .program(&library, &groups, "unlit_forward", res.material_bg_layout)
         .unwrap();
     assert_eq!(
-        res.pipeline_for(AlphaMode::Opaque, false).unwrap(),
+        res.builtin().pipeline_for(AlphaMode::Opaque, false).unwrap(),
         builtin.pipeline_for(AlphaMode::Opaque, false).unwrap()
     );
     let different_layout = other_material_layout(&gpu, &mut groups);

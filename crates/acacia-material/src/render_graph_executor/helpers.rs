@@ -70,6 +70,7 @@ pub(super) fn matches_default_hdr_target(world: &World, target: TargetFormats) -
 pub(super) fn try_default_builtin_pipeline(
     world: &World,
     kind: MaterialPipelineKind,
+    shader: &crate::draw::DrawShader,
     alpha_mode: AlphaMode,
     double_sided: bool,
     target: TargetFormats,
@@ -80,7 +81,7 @@ pub(super) fn try_default_builtin_pipeline(
     match kind {
         MaterialPipelineKind::Unlit => world
             .get_resource::<UnlitPipelineRes>()
-            .and_then(|res| res.pipeline_for(alpha_mode, double_sided).ok()),
+            .and_then(|res| res.family(shader).ok()?.pipeline_for(alpha_mode, double_sided).ok()),
         MaterialPipelineKind::Lit => world
             .get_resource::<LitPipelineRes>()
             .and_then(|res| res.pipeline_for(alpha_mode).ok()),

@@ -173,8 +173,8 @@ pub(super) fn emit_prepared_draw(emit: PreparedDrawEmit<'_>) {
 }
 
 /// Whether `prepared` draws through a pipeline whose `LOD_CROSSFADE` variant
-/// dithers: the lit, stylized and PBR shaders do; unlit and authored ones
-/// draw every pixel.
+/// dithers: the lit, stylized and PBR shaders do, authored PBR surfaces
+/// included; unlit shaders and explicit authored passes draw every pixel.
 fn dithers_lod(prepared: &PreparedRendererMaterial) -> bool {
     matches!(
         prepared,
@@ -216,6 +216,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     moving: emit.moving,
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
+                    shader: prepared.shader.clone(),
                     material_passes: prepared.material_passes,
                     shadow_casting_mode: emit.meta.shadow_casting_mode,
                     sort_key,

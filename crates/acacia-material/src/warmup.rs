@@ -1,7 +1,8 @@
-use crate::material::{MaterialPassMask, MaterialStore};
+use crate::draw::DrawShader;
+use crate::material::{MaterialPassInfo, MaterialPassMask, MaterialStore};
 use crate::pbr::{PbrPass, PbrPipelineRes, PbrVariantKey};
-use acacia_core::AlphaMode;
-use acacia_core::{Entity, MaterialPipelineKind};
+use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialStore};
+use acacia_core::{AlphaMode, Entity, MaterialPipelineKind};
 use acacia_ecs::{IncludeInactive, IntoSystem, Resource, System, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderingPath;
@@ -42,7 +43,7 @@ pub(crate) struct Usage {
     pub crossfade: bool,
 }
 
-pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
+fn usages(world: &World) -> Vec<Usage> {
     let mut uses = Vec::new();
     world.query_each::<(Entity, &MeshRenderer, Option<&MeshFilter>), IncludeInactive, ()>(
         |(_, (_, renderer, filter))| {
@@ -81,8 +82,16 @@ pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
             crossfade: false,
         }));
     }
-    // A material set may be loaded before its entities are instantiated.
-    for (id, _) in store.iter() {
+    // A material set may be loaded before its entities are instantiated;
+    // warm-up adds the loaded authored instances to their store first.
+    let mut loaded = Vec::new();
+    if let Some(store) = world.get_resource::<MaterialStore>() {
+        loaded.extend(store.iter().map(|(id, _)| id));
+    }
+    if let Some(store) = world.get_resource::<AuthoredMaterialStore>() {
+        loaded.extend(store.iter().map(|(id, _)| id));
+    }
+    for id in loaded {
         if !uses.iter().any(|usage| usage.material == id) {
             uses.push(Usage {
                 material: id,
@@ -91,6 +100,43 @@ pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
         }
     }
     uses
+}
+
+/// A used or loaded material, routed the way draw preparation routes it.
+pub(crate) struct WarmMaterial {
+    pub usage: Usage,
+    pub info: MaterialPassInfo,
+    pub double_sided: bool,
+    pub shader: DrawShader,
+}
+
+/// The materials the scene's draws will use. An authored surface requests its
+/// prepared program; explicit authored passes build their pipelines when they
+/// are prepared, so they are not listed.
+pub(crate) fn materials(world: &World) -> Vec<WarmMaterial> {
+    let store = world.get_resource::<MaterialStore>();
+    let authored = world.get_resource::<AuthoredMaterialGpuStore>();
+    usages(world)
+        .into_iter()
+        .filter_map(|usage| {
+            if let Some(material) = authored.as_ref().and_then(|store| store.get(usage.material)) {
+                let surface = material.surface?;
+                return Some(WarmMaterial {
+                    usage,
+                    info: surface.info,
+                    double_sided: surface.double_sided,
+                    shader: surface.shader,
+                });
+            }
+            let material = store.as_ref()?.material(usage.material)?;
+            Some(WarmMaterial {
+                usage,
+                info: material.pass_info(),
+                double_sided: material.double_sided(),
+                shader: DrawShader::Builtin,
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn crossfade_flags(usage: Usage) -> &'static [bool] {
@@ -102,14 +148,13 @@ pub(crate) fn warm_pass(
     pass: WarmPass,
     path: RenderingPath,
 ) -> Result<(), acacia_render::PipelineWarmupError> {
-    let Some(store) = world.get_resource::<MaterialStore>() else {
-        return Ok(());
-    };
-    for usage in usages(world, &store) {
-        let Some(material) = store.material(usage.material) else {
-            continue;
-        };
-        let info = material.pass_info();
+    for WarmMaterial {
+        usage,
+        info,
+        double_sided,
+        shader,
+    } in materials(world)
+    {
         let blended = matches!(info.alpha_mode, AlphaMode::Blend);
         let crossfades = crossfade_flags(usage).iter().copied();
         match pass {
@@ -135,11 +180,11 @@ pub(crate) fn warm_pass(
                         let key = PbrVariantKey {
                             pass,
                             crossfade,
-                            double_sided: material.double_sided(),
+                            double_sided,
                         };
-                        pipelines.lookup(key)?;
+                        pipelines.lookup(&shader, key)?;
                         if cookies_active {
-                            pipelines.lookup_for(key, true)?;
+                            pipelines.lookup_for(&shader, key, true)?;
                         }
                     }
                 }
@@ -149,7 +194,7 @@ pub(crate) fn warm_pass(
                     match info.pipeline {
                         MaterialPipelineKind::Unlit => {
                             if let Some(pipelines) = world.get_resource::<crate::UnlitPipelineRes>() {
-                                pipelines.pipeline_for(info.alpha_mode, material.double_sided())?;
+                                pipelines.family(&shader)?.pipeline_for(info.alpha_mode, double_sided)?;
                             }
                         }
                         MaterialPipelineKind::Lit => {
@@ -182,6 +227,10 @@ pub fn warm_scene(world: &mut World) -> Result<(), SceneWarmupError> {
     synchronize.initialize(world);
     synchronize.run(world);
     synchronize.flush_commands(world);
+    let mut loaded = crate::systems::sync_loaded_authored_materials.into_system();
+    loaded.initialize(world);
+    loaded.run(world);
+    loaded.flush_commands(world);
     let cache = world.resource::<GpuDevice>().pipeline_cache();
     cache.warmup(|| -> Result<(), SceneWarmupError> {
         let environment = world

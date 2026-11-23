@@ -344,6 +344,17 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.render-integration"],
     ),
     (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/authored_surface.rs",
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/authored_surface/composition.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
         "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/shader_graph.rs",
         &["gpu.render-integration"],
     ),

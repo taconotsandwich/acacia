@@ -22,10 +22,10 @@ use glam::{Mat4, Vec2, Vec3};
 
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 use crate::draw::{
-    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
+    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, DrawShader, MaterialBindGroupStore,
     MaterialPassBindGroups, ObjectMaterialStore,
 };
-use crate::material::{MaterialPassMask, MaterialStore};
+use crate::material::{MaterialPassInfo, MaterialPassMask, MaterialStore};
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
 use crate::shader_graph::{GraphPipelineLayouts, ShaderGraphMaterial, prepare_graph_pipeline};
 use crate::sort_key::SortKey;
@@ -58,6 +58,7 @@ pub use camera_preparation::upload_output_camera_uniforms;
 #[cfg(test)]
 pub(crate) use draw_collection::resolved_entity_lod;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
+pub(crate) use material_assets::sync_loaded_authored_materials;
 pub use material_assets::sync_referenced_material_assets;
 pub(crate) use material_layouts::{PublishedMaterials, publish_material_layouts};
 

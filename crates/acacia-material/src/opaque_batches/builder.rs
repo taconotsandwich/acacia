@@ -13,7 +13,7 @@ use super::{
     ALWAYS_VISIBLE_SENTINEL, AlphaVariant, BatchPipelineSpec, CompactCullMode, DrawRun, KEEP_GI_SENTINEL, OpaqueBatch,
     OpaqueBatches, OpaqueBucket,
 };
-use crate::draw::{AuthoredDrawCommand, DrawCommand, DrawLists};
+use crate::draw::{AuthoredDrawCommand, DrawCommand, DrawLists, DrawShader};
 use crate::material::MaterialPassMask;
 
 const INSTANCE_STRIDE_BYTES: u32 = std::mem::size_of::<InstanceData>() as u32;
@@ -111,12 +111,14 @@ pub(crate) const SHADOW_BATCH_BUCKET: OpaqueBucket = OpaqueBucket::GBuffer;
 pub(crate) const SHADOW_BATCH_PIPELINE: BatchPipelineSpec = BatchPipelineSpec::Pbr {
     crossfade: false,
     double_sided: false,
+    shader: DrawShader::Builtin,
 };
 
 /// Pipeline key for two-sided (uncullable) shadow caster entries inside standalone shadow plans.
 pub(crate) const SHADOW_BATCH_TWO_SIDED_PIPELINE: BatchPipelineSpec = BatchPipelineSpec::Pbr {
     crossfade: false,
     double_sided: true,
+    shader: DrawShader::Builtin,
 };
 
 /// Group shadow casters by mesh span through the shared opaque batch builder.
@@ -387,11 +389,13 @@ pub(crate) fn push_builtin_bucket(
                     BatchPipelineSpec::Pbr {
                         crossfade,
                         double_sided: cmd.double_sided,
+                        shader: cmd.shader.clone(),
                     }
                 }
                 OpaqueBucket::Unlit => BatchPipelineSpec::Unlit {
                     alpha: AlphaVariant::from(cmd.alpha_mode),
                     double_sided: cmd.double_sided,
+                    shader: cmd.shader.clone(),
                 },
                 OpaqueBucket::Lit => BatchPipelineSpec::Lit {
                     alpha: AlphaVariant::from(cmd.alpha_mode),

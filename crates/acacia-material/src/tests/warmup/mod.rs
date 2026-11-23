@@ -93,7 +93,8 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     batches.upload(&mut table, |_| 1);
     world.insert_resource(batches);
 
-    let found = usages(&world, &store);
+    world.insert_resource(store);
+    let found = usages(&world);
     assert!(found.contains(&Usage {
         material: mat_static_mesh,
         crossfade: false,

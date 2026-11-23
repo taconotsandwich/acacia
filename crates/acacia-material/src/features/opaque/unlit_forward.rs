@@ -163,8 +163,13 @@ impl AcaciaOpaqueFeature {
                     BatchPipelineSpec::ShaderGraph { pipeline, .. } => {
                         res.pipelines.get_render(*pipeline).map(ResolvedPipelines::Graph)
                     }
-                    BatchPipelineSpec::Unlit { alpha, double_sided } => pipeline_res
-                        .pipeline_for(resolve_alpha(*alpha), *double_sided)
+                    BatchPipelineSpec::Unlit {
+                        alpha,
+                        double_sided,
+                        shader,
+                    } => pipeline_res
+                        .family(shader)
+                        .and_then(|family| family.pipeline_for(resolve_alpha(*alpha), *double_sided))
                         .map(ResolvedPipelines::One),
                     _ => Err(acacia_gpu::GpuError::Command("unexpected unlit spec".into())),
                 },

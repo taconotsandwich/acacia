@@ -39,7 +39,7 @@ fn constructing_pbr_requests_does_not_build_native_pipelines() {
     assert_eq!(after.render_builds, before.render_builds);
     assert_eq!(after.compute_builds, before.compute_builds);
 
-    pipelines.lookup(BASE_VARIANT).expect("resolve a PBR request");
+    pipelines.builtin().lookup(BASE_VARIANT).expect("resolve a PBR request");
     assert_eq!(
         gpu.pipeline_cache().statistics().render_builds,
         before.render_builds + 1,
@@ -64,14 +64,14 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
     let second = Fixture::new(&gpu);
     let before = gpu.pipeline_cache().statistics();
     let baseline = std::thread::scope(|scope| {
-        let left = scope.spawn(|| first.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap());
-        let right = scope.spawn(|| second.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap());
+        let left = scope.spawn(|| first.init.pbr_pipeline.builtin().lookup(BASE_VARIANT).unwrap());
+        let right = scope.spawn(|| second.init.pbr_pipeline.builtin().lookup(BASE_VARIANT).unwrap());
         let baseline = left.join().unwrap();
         assert_eq!(right.join().unwrap(), baseline, "concurrent requests coalesce");
         baseline
     });
     assert_eq!(
-        second.init.pbr_pipeline.lookup(BASE_VARIANT).unwrap(),
+        second.init.pbr_pipeline.builtin().lookup(BASE_VARIANT).unwrap(),
         baseline,
         "equivalent independently created layouts share the native pipeline"
     );
@@ -96,12 +96,12 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
     ];
     let mut distinct = vec![baseline];
     for (index, variant) in variants.into_iter().enumerate() {
-        let pipeline = first.init.pbr_pipeline.lookup(variant).unwrap();
+        let pipeline = first.init.pbr_pipeline.builtin().lookup(variant).unwrap();
         assert!(
             !distinct.contains(&pipeline),
             "variant {variant:?} must have its own native pipeline"
         );
-        assert_eq!(second.init.pbr_pipeline.lookup(variant).unwrap(), pipeline);
+        assert_eq!(second.init.pbr_pipeline.builtin().lookup(variant).unwrap(), pipeline);
         distinct.push(pipeline);
         assert_eq!(
             gpu.pipeline_cache().statistics().render_builds,
@@ -124,12 +124,12 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
         pass: PbrPass::ForwardOpaque,
         ..BASE_VARIANT
     };
-    let hdr_pipeline = retargeted.lookup(target_variant).unwrap();
+    let hdr_pipeline = retargeted.builtin().lookup(target_variant).unwrap();
     assert!(
         !distinct.contains(&hdr_pipeline),
         "a different HDR attachment format cannot reuse the old pipeline"
     );
-    assert_eq!(retargeted.lookup(target_variant).unwrap(), hdr_pipeline);
+    assert_eq!(retargeted.builtin().lookup(target_variant).unwrap(), hdr_pipeline);
     let after = gpu.pipeline_cache().statistics();
     assert_eq!(after.render_builds, before.render_builds + 5);
     assert_eq!(after.compute_builds, before.compute_builds);

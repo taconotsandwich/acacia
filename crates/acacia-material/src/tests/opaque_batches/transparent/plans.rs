@@ -86,6 +86,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
         BatchPipelineSpec::Pbr {
             crossfade: true,
             double_sided: true,
+            shader: crate::draw::DrawShader::Builtin
         }
     );
     assert_eq!(

@@ -2,8 +2,8 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding, RenderPass,
-    RenderPipeline,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferBinding,
+    RenderPass, RenderPipeline,
 };
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuError};
 use acacia_render::{PassBuilder, RenderResources, VirtualResourceId};
@@ -18,6 +18,7 @@ use super::{
     OpaqueBucket,
 };
 use crate::DefaultMaterialBindGroups;
+use crate::lighting_group::LightingVariant;
 
 const INSTANCE_DATA_BYTES: u64 = std::mem::size_of::<InstanceData>() as u64;
 
@@ -68,6 +69,12 @@ pub(crate) fn slice_binding_range(batch: &OpaqueBatch) -> (u64, u64) {
 /// Pipeline resolution target returned by pass-specific callbacks for one [`BatchPipelineSpec`].
 pub(crate) enum ResolvedPipelines {
     One(RenderPipeline),
+    /// A pipeline and the lighting group its layout binds at group 1.
+    Lit {
+        pipeline: RenderPipeline,
+        variant: LightingVariant,
+        group: BindGroup,
+    },
     Graph(RenderPipeline),
     Omit,
     Many(Vec<RenderPipeline>),
@@ -191,6 +198,7 @@ struct RenderPassOpaqueTarget<'a, 'encoder, F> {
     model_layout: &'a BindGroupLayout,
     multi_draw: bool,
     graph_empty: Option<GpuBindGroupId>,
+    bound_lighting: Option<LightingVariant>,
     resolve_pipeline: F,
 }
 
@@ -225,6 +233,17 @@ where
     fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Option<Vec<Self::Pipeline>>, GpuError> {
         match (self.resolve_pipeline)(spec)? {
             ResolvedPipelines::One(pipeline) => Ok(Some(vec![pipeline])),
+            ResolvedPipelines::Lit {
+                pipeline,
+                variant,
+                group,
+            } => {
+                if self.bound_lighting != Some(variant) {
+                    self.pass.set_bind_group(1, &group, &[]);
+                    self.bound_lighting = Some(variant);
+                }
+                Ok(Some(vec![pipeline]))
+            }
             ResolvedPipelines::Many(list) => Ok(Some(list)),
             ResolvedPipelines::Omit => Ok(None),
             ResolvedPipelines::Graph(pipeline) => {
@@ -233,6 +252,7 @@ where
                     .graph_empty
                     .ok_or_else(|| GpuError::Command("missing graph scene group".into()))?;
                 self.pass.set_bind_group(1, self.res.bind_groups.get_group(id)?, &[]);
+                self.bound_lighting = None;
                 Ok(Some(vec![pipeline]))
             }
         }
@@ -358,6 +378,7 @@ where
     let override_buf = object_override_buffer(world, res, compacted_buf);
     let mut target = RenderPassOpaqueTarget {
         graph_empty: world.get_resource::<DefaultMaterialBindGroups>().map(|g| g.empty),
+        bound_lighting: None,
         pass,
         res,
         indirect_buf,

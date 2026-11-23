@@ -44,6 +44,7 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 
 mod inputs;
 
+pub(crate) use inputs::LightingGroups;
 pub use inputs::LightingInputs;
 mod placeholders;
 use placeholders::{constant_texture, view};

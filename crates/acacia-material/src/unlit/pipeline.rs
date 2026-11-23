@@ -1,4 +1,5 @@
 use super::*;
+use crate::draw::DrawShader;
 use crate::retarget::PipelineTarget;
 use crate::surface_programs::{SurfaceProgram, SurfacePrograms};
 use acacia_shader::{ShaderError, ShaderLibrary};
@@ -130,23 +131,19 @@ impl UnlitPipelineRes {
             })
     }
 
-    pub fn pipeline_for(
-        &self,
-        alpha_mode: AlphaMode,
-        double_sided: bool,
-    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-        self.builtin.pipeline_for(alpha_mode, double_sided)
+    /// The built-in unlit material's program.
+    pub fn builtin(&self) -> &UnlitProgramPipelines {
+        &self.builtin
     }
 
-    pub fn gpu_driven_pipeline(&self) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-        self.builtin.gpu_driven_pipeline()
-    }
-
-    pub fn bindless_pipeline(&self) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
-        self.builtin.bindless_pipeline()
-    }
-
-    pub fn supports_bindless(&self) -> bool {
-        self.builtin.supports_bindless()
+    /// The program a draw requests its unlit variants from.
+    pub fn family<'a>(&'a self, shader: &'a DrawShader) -> Result<&'a UnlitProgramPipelines, acacia_gpu::GpuError> {
+        match shader {
+            DrawShader::Builtin => Ok(&self.builtin),
+            DrawShader::Unlit(family) => Ok(family),
+            DrawShader::Pbr(_) => Err(acacia_gpu::GpuError::Command(
+                "an unlit pass received a PBR surface program".into(),
+            )),
+        }
     }
 }

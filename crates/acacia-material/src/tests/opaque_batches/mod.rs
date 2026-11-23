@@ -97,6 +97,7 @@ fn plan_merges_shared_batches_groups_multi_draw_runs_and_orders_pooled_before_ov
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let sources = vec![
         // Override mesh (mesh_kind = 1) even if inserted first, sorts after pooled meshes.
@@ -142,6 +143,7 @@ fn plan_aligns_compacted_slices_and_zeros_first_instance_when_feature_unsupporte
     let unlit = BatchPipelineSpec::Unlit {
         alpha: AlphaVariant::Opaque,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let sources = vec![
         entry(OpaqueBucket::Unlit, unlit.clone(), 1, MeshRef(1, 2, 0, 0, 0), 0, 1),
@@ -164,10 +166,12 @@ fn plan_expands_static_batches_and_preserves_authored_and_crossfade_buckets() {
     let pbr_xfade = BatchPipelineSpec::Pbr {
         crossfade: true,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let authored = BatchPipelineSpec::Authored {
         pipelines: Arc::from([GpuRenderPipelineId::from_parts(5, 1).unwrap()]),
@@ -218,6 +222,7 @@ fn build_opaque_batches_clears_when_headless() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let plan = build_opaque_batch_plan(
         vec![entry(OpaqueBucket::GBuffer, pbr, 1, MeshRef(1, 2, 0, 0, 0), 0, 0)],
@@ -240,10 +245,12 @@ fn alpha_variant_and_pipeline_spec_ordering_cover_all_variants() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: true,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let unlit = BatchPipelineSpec::Unlit {
         alpha: AlphaVariant::Blend,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let lit = BatchPipelineSpec::Lit {
         alpha: AlphaVariant::Cutoff,
@@ -276,10 +283,12 @@ fn build_draw_runs_splits_when_any_run_key_differs_and_clear_resets() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let pbr_xf = BatchPipelineSpec::Pbr {
         crossfade: true,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let sources = vec![
         entry(OpaqueBucket::GBuffer, pbr.clone(), 1, MeshRef(1, 2, 0, 0, 0), 0, 0),
@@ -330,6 +339,7 @@ fn compaction_helpers_and_graph_feature_follow_batch_plan() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let plan = build_opaque_batch_plan(
         vec![entry(OpaqueBucket::GBuffer, pbr, 1, MeshRef(1, 2, 0, 0, 0), 3, 7)],
@@ -536,6 +546,7 @@ fn secondary_camera_and_capture_views_clear_opaque_batches() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let plan = build_opaque_batch_plan(
         vec![entry(OpaqueBucket::GBuffer, pbr, 1, MeshRef(1, 2, 0, 0, 0), 0, 0)],

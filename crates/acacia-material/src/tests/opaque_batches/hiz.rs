@@ -63,10 +63,12 @@ fn hiz_batch_limits_and_phase2_input_sizing_match_gbuffer_prefix() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let unlit = BatchPipelineSpec::Unlit {
         alpha: AlphaVariant::Opaque,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let sources = vec![
         entry(OpaqueBucket::Unlit, unlit, 2, MeshRef(1, 2, 0, 72, 48), 5, 5),

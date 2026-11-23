@@ -29,6 +29,65 @@ pub(crate) use material_bind_groups::{
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 pub use material_texture_upload::upload_image_texture;
 
+/// The program family a draw's passes request their variants from: the
+/// built-in one of its pipeline kind, or an authored surface's packaged
+/// program, resolved once per frame for the material shader.
+#[derive(Clone, Default)]
+pub enum DrawShader {
+    #[default]
+    Builtin,
+    Pbr(Arc<crate::pbr::PbrProgramPipelines>),
+    Unlit(Arc<crate::unlit::UnlitProgramPipelines>),
+}
+
+impl std::fmt::Debug for DrawShader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Builtin => "Builtin",
+            Self::Pbr(_) => "Pbr",
+            Self::Unlit(_) => "Unlit",
+        })
+    }
+}
+
+impl DrawShader {
+    /// What tells two programs apart. Built-in draws sort first, then
+    /// authored programs by material layout.
+    fn identity(&self) -> (u8, u64, usize) {
+        match self {
+            Self::Builtin => (0, 0, 0),
+            Self::Pbr(program) => (1, program.material_bg_layout.value(), Arc::as_ptr(program) as usize),
+            Self::Unlit(program) => (2, program.material_bg_layout.value(), Arc::as_ptr(program) as usize),
+        }
+    }
+}
+
+impl PartialEq for DrawShader {
+    fn eq(&self, other: &Self) -> bool {
+        self.identity() == other.identity()
+    }
+}
+
+impl Eq for DrawShader {}
+
+impl std::hash::Hash for DrawShader {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.identity().hash(state);
+    }
+}
+
+impl Ord for DrawShader {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.identity().cmp(&other.identity())
+    }
+}
+
+impl PartialOrd for DrawShader {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 /// A single draw command.
 pub struct DrawCommand {
     pub entity_index: u32,
@@ -47,6 +106,7 @@ pub struct DrawCommand {
     pub moving: bool,
     pub alpha_mode: AlphaMode,
     pub pipeline_kind: MaterialPipelineKind,
+    pub shader: DrawShader,
     pub pipeline_override: Option<GpuRenderPipelineId>,
     pub material_passes: MaterialPassMask,
     pub shadow_casting_mode: acacia_core::ShadowCastingMode,

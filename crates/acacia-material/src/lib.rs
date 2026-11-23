@@ -67,7 +67,7 @@ pub use diffusion_profile::{
     GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
 };
 pub use draw::{
-    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
+    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, DrawShader, MaterialBindGroupStore,
     MaterialPassBindGroups, upload_image_texture,
 };
 pub use features::{AcaciaOpaqueFeature, AcaciaTransparentFeature};
@@ -91,7 +91,8 @@ pub use material::{
 pub use opaque_batches::{AcaciaOpaqueCompactionFeature, OpaqueBatches, OpaqueBucket};
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
-    PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,
+    PbrPipelineRes, PbrProgramPipelines, PbrSelection, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular,
+    Subsurface, Transmission,
 };
 pub use pbr_features::{
     AcaciaDeferredLightingFeature, AcaciaForwardOpaquePbrFeature, AcaciaForwardTransmissiveFeature,
@@ -118,7 +119,9 @@ pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms};
-pub use unlit::{UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_white_fallback_texture};
+pub use unlit::{
+    UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, UnlitProgramPipelines, create_white_fallback_texture,
+};
 
 mod warmup;
 pub use warmup::{ScenePipelineWarmup, SceneWarmupError, warm_scene};

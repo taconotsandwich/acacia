@@ -195,9 +195,9 @@ pub struct PbrProgramPipelines {
     pub camera_bg_layout: GpuBindGroupLayoutId,
     pub media_camera_bg_layout: GpuBindGroupLayoutId,
     pub lighting: LightingLayouts,
-    /// The non-cookie lighting group the forward transparent pipelines bind.
+    /// The non-cookie lighting group the transparent pipelines bind.
     pub forward_lighting: LightingVariant,
-    /// The non-cookie lighting group the forward opaque pipelines bind.
+    /// The non-cookie lighting group the forward-opaque pipelines bind.
     pub opaque_lighting: LightingVariant,
     /// The non-cookie lighting group the transmissive pipelines bind.
     pub transmissive_lighting: LightingVariant,

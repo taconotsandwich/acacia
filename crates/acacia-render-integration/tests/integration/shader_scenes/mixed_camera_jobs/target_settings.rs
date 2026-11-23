@@ -1,29 +1,24 @@
 //! A Camera3D drawing after the render target settings change under it.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
-
 use acacia_app::{App, SettingsProvider};
-use acacia_core::{Asset, AssetId, Color};
+use acacia_core::Color;
 use acacia_ecs::{IncludeInactive, WorldTransform3D};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureStore};
-use acacia_loader::{AssetServer, Catalog, CatalogEntry, GroupDescriptor, GroupId};
 use acacia_material::{CameraUniformBuffer, Material, SkyboxPipelineRes};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render::material::{MaterialInstance, MaterialInstanceDescriptor, MaterialShader, MaterialShaderDescriptor};
 use acacia_render::{
     AcaciaRenderPipelineAsset, AcaciaRenderer, CameraClearMode, RenderTargetConfig, RenderTargetSettings, RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
-use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
-use acacia_rendering_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
-use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
-use acacia_shader_aot::{ProjectShaderSource, SURFACE_SHADER_IMPORT, build_player_shader_library};
+use acacia_render3d::{Camera3D, MeshRenderer};
+use acacia_shader::ShaderVariantCache;
+use acacia_shader_aot::SURFACE_SHADER_IMPORT;
 use glam::{Quat, Vec3};
 
+use super::project_material::load_project_material;
 use super::{
-    Extra, NO_EXTRA, Pixel, fill_green, glowing_blue, loaded, pixel, render, shader_backend, unlit_blue,
-    world_space_app, world_space_pixels,
+    Extra, NO_EXTRA, Pixel, fill_green, glowing_blue, loaded, pixel, render, unlit_blue, world_space_app,
+    world_space_pixels,
 };
 
 /// A red sky in place of the Camera3D's red clear, which a skybox clears
@@ -237,26 +232,24 @@ pub(super) fn project_material_box(app: &mut App) -> acacia_core::Entity {
 /// compiled and baked the way a project build bakes it and loaded through the
 /// app's asset server.
 pub(super) fn project_box(app: &mut App, tint: Color) -> acacia_core::Entity {
-    let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
-        "schema": acacia_render::material::MATERIAL_SHADER_SCHEMA,
-        "shader": "33333333-3333-3333-3333-333333333333",
-        "properties": [{
-            "kind": "color",
-            "name": "tint",
-            "default": {"color": {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0}}
-        }],
-        "passes": [{
-            "name": "surface",
-            "vertex_entry": "vs_surface",
-            "fragment_entry": "fs_surface"
-        }]
-    }))
-    .unwrap();
-    let source = ProjectShaderSource {
-        surface: None,
-        library_key: format!("project://{}", descriptor.shader.id()),
-        virtual_path: "assets/shaders/tint.wgsl".to_string(),
-        source: format!(
+    let material = load_project_material(
+        app,
+        serde_json::json!({
+            "properties": [{
+                "kind": "color",
+                "name": "tint",
+                "default": {"color": {"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0}}
+            }],
+            "passes": [{
+                "name": "surface",
+                "vertex_entry": "vs_surface",
+                "fragment_entry": "fs_surface"
+            }]
+        }),
+        serde_json::json!({
+            "properties": {"tint": {"color": {"r": tint.r, "g": tint.g, "b": tint.b, "a": tint.a}}}
+        }),
+        format!(
             r#"#import "{SURFACE_SHADER_IMPORT}"
 
 struct Material {{
@@ -281,68 +274,14 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 }}
 "#
         ),
-    };
-    let material_shader = compile_material_shader_descriptor(&descriptor, &source, &BTreeMap::new())
-        .unwrap_or_else(|error| panic!("{error}"));
-    let gpu = app.world.resource::<GpuDevice>().clone();
-    let (project, built) = build_player_shader_library(
-        &[],
-        std::slice::from_ref(&source),
-        &[],
-        &[shader_backend(&gpu)],
-        None,
-        &|| false,
-    )
-    .unwrap();
-    // The app's shaders and the project's, as a project build packs them.
-    let library = {
-        let shaders = app.world.resource::<ShaderVariantCache>();
-        ShaderLibrary::from_packages(
-            shaders
-                .library()
-                .iter()
-                .chain(project.iter())
-                .map(|(key, package)| (key.clone(), package.clone())),
-        )
-        .unwrap()
-    };
-    app.world.insert_resource(ShaderVariantCache::new(Arc::new(library)));
-    let shader = built.into_iter().find_map(|built| built.asset).unwrap();
-    let material_shader_id = AssetId::new();
-    let instance_descriptor: MaterialInstanceDescriptor = serde_json::from_value(serde_json::json!({
-        "schema": acacia_render::material::MATERIAL_INSTANCE_SCHEMA,
-        "shader": material_shader_id,
-        "properties": {"tint": {"color": {"r": tint.r, "g": tint.g, "b": tint.b, "a": tint.a}}}
-    }))
-    .unwrap();
-    let instance = compile_material_instance_descriptor(&instance_descriptor, material_shader_id, &material_shader)
-        .unwrap_or_else(|error| panic!("{error}"));
-
-    let instance_id = AssetId::new();
-    let shader_id = material_shader.shader.id();
-    let mut server = app.world.resource_mut::<AssetServer>();
-    server.register_loader(ShaderLoader);
-    server.add_catalog(ProjectCatalog(vec![
-        entry::<Shader>(shader_id, "assets/shaders/tint.wgsl"),
-        entry::<MaterialShader>(material_shader_id, "assets/shaders/tint.acaciadata"),
-        entry::<MaterialInstance>(instance_id, "assets/materials/tint.acaciadata"),
-    ]));
-    // Each after what it depends on, so each load completes in one pass.
-    server.load_from_bytes::<Shader>(shader_id, &acacia_shader::engine::encode_shader(&shader).unwrap());
-    server.load_from_bytes::<MaterialShader>(material_shader_id, &baked(&material_shader));
-    server.process_dependencies();
-    server.load_from_bytes::<MaterialInstance>(instance_id, &baked(&instance));
-    server.process_dependencies();
-
+    );
     let project_box = app.world.spawn();
     app.world.add_component(
         project_box,
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
-    app.world.add_component(
-        project_box,
-        MeshRenderer::default().with_material(MaterialId(instance_id)),
-    );
+    app.world
+        .add_component(project_box, MeshRenderer::default().with_material(material));
     app.world.add_component(
         project_box,
         acacia_ecs::Transform3D::identity()
@@ -352,55 +291,6 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
             .to_world(),
     );
     project_box
-}
-
-/// `value` in the binary form a project build bakes an asset in.
-fn baked<T: serde::Serialize>(value: &T) -> Vec<u8> {
-    acacia_binary::binary_value::encode(&acacia_binary::to_value(value).unwrap()).unwrap()
-}
-
-/// The catalog entry naming the asset `id` of type `T` at the project path
-/// `path`.
-fn entry<T: Asset>(id: AssetId, path: &str) -> CatalogEntry {
-    CatalogEntry {
-        asset_id: id,
-        type_name: T::TYPE_NAME.to_string(),
-        content_group: GroupId(0),
-        offset: 0,
-        compressed_size: 0,
-        uncompressed_size: 0,
-        dependencies: Vec::new(),
-        keys: vec![format!("project://{path}")],
-        labels: Vec::new(),
-    }
-}
-
-/// The catalog of a project build holding only its entries, whose payloads
-/// the test loads itself.
-struct ProjectCatalog(Vec<CatalogEntry>);
-
-impl Catalog for ProjectCatalog {
-    fn resolve_id(&self, id: AssetId) -> Option<&CatalogEntry> {
-        self.0.iter().find(|entry| entry.asset_id == id)
-    }
-
-    fn resolve_key(&self, key: &str) -> Option<&CatalogEntry> {
-        self.0
-            .iter()
-            .find(|entry| entry.keys.iter().any(|entry_key| entry_key == key))
-    }
-
-    fn resolve_label(&self, _label: &str) -> Vec<&CatalogEntry> {
-        Vec::new()
-    }
-
-    fn group_descriptor(&self, _id: GroupId) -> Option<&GroupDescriptor> {
-        None
-    }
-
-    fn all_entries(&self) -> &[CatalogEntry] {
-        &self.0
-    }
 }
 
 mod environment_effects;

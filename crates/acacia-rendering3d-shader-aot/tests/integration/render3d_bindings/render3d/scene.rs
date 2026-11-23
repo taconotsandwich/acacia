@@ -131,6 +131,7 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
     let transmissive_pipeline = fixture
         .init
         .pbr_pipeline
+        .builtin()
         .lookup(PbrVariantKey {
             pass: PbrPass::ForwardTransmissive,
             crossfade: false,
@@ -362,6 +363,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
     let transmissive_pipeline = fixture
         .init
         .pbr_pipeline
+        .builtin()
         .lookup(PbrVariantKey {
             pass: PbrPass::ForwardTransmissive,
             crossfade: false,

@@ -512,6 +512,7 @@ impl RenderGraphMaterialExecutorBackend for MaterialRenderGraphExecutor {
             world,
             res,
             pass_info.pipeline,
+            &crate::draw::DrawShader::Builtin,
             pass_info.alpha_mode,
             material.double_sided(),
             target,

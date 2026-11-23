@@ -9,7 +9,7 @@ use acacia_rhi::IndexFormat;
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::DefaultMaterialBindGroups;
-use crate::lighting_group::{LightingInputs, LightingVariant};
+use crate::lighting_group::{LightingGroups, LightingInputs, LightingVariant};
 use crate::lit::LitPipelineRes;
 use crate::opaque_batches::BatchPipelineSpec;
 use crate::opaque_batches::compact::fallback_model_layout;
@@ -77,13 +77,6 @@ pub(super) fn draw_transparent_plan(
         .get_resource::<crate::light_cookies::LightCookies3D>()
         .is_some_and(|cookies| cookies.is_active());
     let lit_light_bg = lighting.bind(world, res, LightingVariant::Lights);
-    let pbr_light_bg = pbr_pipeline.as_deref().and_then(|pipeline| {
-        let variant = pipeline.lighting_for(PbrPass::Transparent, cookies_active);
-        if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>() {
-            group.log_cookie_budget_drops(res.gpu, false, variant);
-        }
-        lighting.bind(world, res, variant)
-    });
 
     let override_buf = object_override_buffer(world, res, compacted_buf);
     let whole_model_bg = match res.gpu.create_bind_group(&BindGroupDescriptor {
@@ -109,6 +102,7 @@ pub(super) fn draw_transparent_plan(
     };
 
     let draw_ctx = DrawCtx {
+        world,
         res,
         unlit_pipeline: &unlit_pipeline,
         lit_pipeline: lit_pipeline.as_deref(),
@@ -120,7 +114,6 @@ pub(super) fn draw_transparent_plan(
             .get_resource::<DefaultMaterialBindGroups>()
             .and_then(|g| res.bind_groups.get_group(g.empty).ok()),
         lit_light_bg: lit_light_bg.as_ref(),
-        pbr_light_bg: pbr_light_bg.as_ref(),
         cookies_active,
         multi_draw_indirect: res.gpu.supports_multi_draw_indirect(),
         indirect_args_buf,
@@ -155,7 +148,10 @@ pub(super) fn draw_transparent_plan(
         pass.set_bind_group(2, &whole_model_bg, &[]);
     }
 
-    let mut state = ActiveDrawState::default();
+    let mut state = ActiveDrawState {
+        lighting: LightingGroups::new(lighting),
+        ..Default::default()
+    };
     for step in steps {
         if let Some((slot_offset, max_slots)) = step.slice {
             let Ok(bg) = slice_bind_group(slot_offset, max_slots) else {
@@ -179,12 +175,14 @@ enum SceneBindingKind {
     ShaderGraph,
     Unlit,
     LitOrStylized,
-    Pbr,
+    Pbr(LightingVariant),
     Authored,
 }
 
 #[derive(Default)]
-struct ActiveDrawState {
+struct ActiveDrawState<'a> {
+    /// The lighting groups of the plan's PBR programs.
+    lighting: LightingGroups<'a>,
     pipeline: Option<RenderPipeline>,
     scene: Option<SceneBindingKind>,
     material: Option<GpuBindGroupId>,
@@ -193,6 +191,7 @@ struct ActiveDrawState {
 }
 
 struct DrawCtx<'a> {
+    world: &'a World,
     res: &'a RenderResources<'a>,
     unlit_pipeline: &'a UnlitPipelineRes,
     lit_pipeline: Option<&'a LitPipelineRes>,
@@ -202,55 +201,74 @@ struct DrawCtx<'a> {
     graph_empty: Option<&'a BindGroup>,
     authored_camera: Option<&'a BindGroup>,
     lit_light_bg: Option<&'a BindGroup>,
-    pbr_light_bg: Option<&'a BindGroup>,
     cookies_active: bool,
     multi_draw_indirect: bool,
     indirect_args_buf: &'a Buffer,
 }
 
 fn resolve_builtin_pipeline(ctx: &DrawCtx<'_>, spec: &BatchPipelineSpec) -> Option<(RenderPipeline, SceneBindingKind)> {
-    let (lookup, label, scene_kind) = match spec {
+    let (lookup, label) = match spec {
         BatchPipelineSpec::ShaderGraph { pipeline, .. } => (
-            ctx.res.pipelines.get_render(*pipeline),
+            ctx.res
+                .pipelines
+                .get_render(*pipeline)
+                .map(|pipeline| (pipeline, SceneBindingKind::ShaderGraph)),
             "shader graph",
-            SceneBindingKind::ShaderGraph,
         ),
-        BatchPipelineSpec::Unlit { double_sided, .. } => (
-            ctx.unlit_pipeline.pipeline_for(AlphaMode::Blend, *double_sided),
+        BatchPipelineSpec::Unlit {
+            double_sided, shader, ..
+        } => (
+            ctx.unlit_pipeline
+                .family(shader)
+                .and_then(|family| family.pipeline_for(AlphaMode::Blend, *double_sided))
+                .map(|pipeline| (pipeline, SceneBindingKind::Unlit)),
             "unlit",
-            SceneBindingKind::Unlit,
         ),
         BatchPipelineSpec::Lit { crossfade, .. } => (
             ctx.lit_pipeline?
-                .pipeline_for_with_crossfade(AlphaMode::Blend, *crossfade),
+                .pipeline_for_with_crossfade(AlphaMode::Blend, *crossfade)
+                .map(|pipeline| (pipeline, SceneBindingKind::LitOrStylized)),
             "lit",
-            SceneBindingKind::LitOrStylized,
         ),
         BatchPipelineSpec::Pbr {
             crossfade,
             double_sided,
+            shader,
         } => (
-            ctx.pbr_pipeline?.lookup_for(
-                PbrVariantKey {
-                    pass: PbrPass::Transparent,
-                    crossfade: *crossfade,
-                    double_sided: *double_sided,
-                },
-                ctx.cookies_active,
-            ),
+            ctx.pbr_pipeline?
+                .lookup_for(
+                    shader,
+                    PbrVariantKey {
+                        pass: PbrPass::Transparent,
+                        crossfade: *crossfade,
+                        double_sided: *double_sided,
+                    },
+                    ctx.cookies_active,
+                )
+                .map(|selection| {
+                    if ctx.cookies_active
+                        && let Some(variant) = selection.lighting
+                        && let Some(group) = ctx.world.get_resource::<crate::lighting_group::LightingGroup>()
+                    {
+                        group.log_cookie_budget_drops(ctx.res.gpu, false, variant);
+                    }
+                    let scene = selection
+                        .lighting
+                        .map_or(SceneBindingKind::Unlit, SceneBindingKind::Pbr);
+                    (selection.pipeline, scene)
+                }),
             "pbr",
-            SceneBindingKind::Pbr,
         ),
         BatchPipelineSpec::Stylized { crossfade, .. } => (
             ctx.stylized_pipeline?
-                .pipeline_for_with_crossfade(AlphaMode::Blend, *crossfade),
+                .pipeline_for_with_crossfade(AlphaMode::Blend, *crossfade)
+                .map(|pipeline| (pipeline, SceneBindingKind::LitOrStylized)),
             "stylized",
-            SceneBindingKind::LitOrStylized,
         ),
         BatchPipelineSpec::Authored { .. } => return None,
     };
     match lookup {
-        Ok(pipeline) => Some((pipeline, scene_kind)),
+        Ok(resolved) => Some(resolved),
         Err(GpuError::PipelineNotReady) => None,
         Err(error) => {
             tracing::warn!("transparent: {label} pipeline lookup failed: {error}");
@@ -262,7 +280,7 @@ fn resolve_builtin_pipeline(ctx: &DrawCtx<'_>, spec: &BatchPipelineSpec) -> Opti
 fn draw_group_range(
     ctx: &DrawCtx<'_>,
     pass: &mut RenderPass<'_>,
-    state: &mut ActiveDrawState,
+    state: &mut ActiveDrawState<'_>,
     group: &TransparentGroupPlan,
     indirect_offset: u64,
     indirect_count: u32,
@@ -317,8 +335,8 @@ fn draw_group_range(
                     empty
                 }
                 SceneBindingKind::Unlit => &ctx.unlit_pipeline.empty_bg,
-                SceneBindingKind::Pbr => {
-                    let Some(bg) = ctx.pbr_light_bg else {
+                SceneBindingKind::Pbr(variant) => {
+                    let Some(bg) = state.lighting.get(ctx.world, ctx.res, variant) else {
                         return;
                     };
                     bg
@@ -354,7 +372,7 @@ fn draw_group_range(
 
 fn bind_group_geometry(
     pass: &mut RenderPass<'_>,
-    state: &mut ActiveDrawState,
+    state: &mut ActiveDrawState<'_>,
     group: &TransparentGroupPlan,
     mat_bg: &BindGroup,
     vb: &Buffer,

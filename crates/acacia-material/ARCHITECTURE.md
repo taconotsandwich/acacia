@@ -38,7 +38,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Key types
 
 - `Material` and `MaterialStore`: type-erased materials by `MaterialId`; `MaterialPassInfo` and `MaterialPassMask` choose their passes.
-- `DrawLists`, `DrawCommand`: per-pass draw commands in entity order.
+- `DrawLists`, `DrawCommand`: per-pass draw commands in entity order, each with its `DrawShader` (engine or authored surface program).
 - `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`: per-view opaque, shadow and transparent batch plans over `MeshPool`, compacted on the GPU.
 - `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored assets and GPU state. Built-in 3D passes draw `OPAQUE`/`TRANSPARENT`; custom `MaterialPassTag` draws route to `DrawLists::authored_custom` for `RenderGraph`.
 
@@ -67,9 +67,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    holds the stores, loaders and the feature list; `PbrPlugin` adds
    `AcaciaReflectionProbesFeature`, which draws at `PrePasses` before
    `acacia::light_clusters`. Each feature names its event and order.
-2. `MaterialPassInfo::for_builtin_with_lobes` is the one routing table.
-   Opaque PBR goes to the G-buffer unless it has lobes the slab cannot hold
-   (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
+2. `MaterialPassInfo::for_builtin_with_lobes` is the one routing table, for authored PBR
+   and unlit surfaces too. Opaque PBR goes to the G-buffer unless it has lobes the slab
+   cannot hold (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
    the transmissive pass, keeping depth and shadows: it is not blending. An
    object's overrides change uniforms and textures, never lobes or passes.
 3. GPU layouts are mirrored by hand: `MATERIAL_FLAG_*` match `shaders/pbr/gbuffer.wgsl`
@@ -100,11 +100,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    (`edge-feature-purity`). The crate forbids `unsafe`.
 10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR materials draw their current
     level from a primary `InstanceTable` slot (`+factor`) and the next coarser level from a secondary
-    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, graph, authored,
-    deformed, skinned, billboard and static draws draw one level: under a vertex override (static
-    morphs, cloth) the primary mesh, whose vertices the override deforms; skinned, the `LodIndex` level
-    once uploaded and `maps_level` accepts it, else the base mesh. Billboards orient per view in vertex
-    shaders from `InstanceTable` flags.
+    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, graph,
+    deformed, skinned, billboard and static draws and explicit authored passes draw one level: under a
+    vertex override (static morphs, cloth) the primary mesh, whose vertices the override deforms;
+    skinned, the `LodIndex` level once uploaded and `maps_level` accepts it, else the base mesh.
+    Billboards orient per view in vertex shaders from `InstanceTable` flags.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.

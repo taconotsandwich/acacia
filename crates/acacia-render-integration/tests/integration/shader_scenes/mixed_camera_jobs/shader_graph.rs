@@ -1,24 +1,22 @@
 //! Shader graphs compiled, baked and drawn through the mixed camera passes.
 
-use std::f32::consts::PI;
-
 use acacia_app::App;
 use acacia_core::AlphaMode;
 use acacia_core::Color;
-use acacia_ecs::engine::world_transform_3d;
 use acacia_gpu::GpuDevice;
 use acacia_graph::GraphValue;
-use acacia_light3d::DirectionalLight3D;
 use acacia_material::{PbrMaterial, UnlitMaterial};
 use acacia_render::AcaciaRenderer;
 use acacia_shader::ShaderGraphDescriptorKeys as Keys;
 use acacia_shader_test_support::graph_authoring::{
     BakedGraph, bake_graph, color, glowing_blue_graph, graph_of, unlit_blue_graph,
 };
-use glam::{Quat, Vec3};
 
 use super::emissive::{default_pre_exposure, glowing_blue};
 use super::rendering_path::{ADVANCED_FORWARD, FORWARD, FORWARD_PLUS};
+#[cfg(feature = "acacia-environment3d")]
+use super::surface_lighting::FOG;
+use super::surface_lighting::SUN;
 use super::{Extra, NO_EXTRA, Pixel, fill_green, pixel, render, unlit_blue, world_space_app, world_space_pixels};
 
 // The inputs of the PBR output, by the order the palette gives them.
@@ -55,30 +53,10 @@ fn a_pbr_graph_glows_as_the_pbr_material_of_its_emission() {
     assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, NO_EXTRA), want);
 }
 
-/// A sun shining along -z, onto the face of the box the camera sees, as bright
-/// as the default exposure maps to white.
-fn sun(app: &mut App) {
-    let sun = app.world.spawn();
-    app.world.add_component(
-        sun,
-        DirectionalLight3D::default()
-            .with_intensity(1.0 / default_pre_exposure())
-            .with_casts_shadows(false),
-    );
-    app.world.add_component(
-        sun,
-        world_transform_3d(Vec3::ZERO, Quat::from_rotation_y(PI), Vec3::ONE),
-    );
-}
-
 #[test]
 fn a_lit_pbr_graph_shades_as_the_pbr_material_of_its_surface() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
-    };
-    const SUN: Extra = Extra {
-        registries: &[],
-        setup: sun,
     };
     let disabled = ["acacia::world_sprites"];
     // Every field of the G-buffer but the extension slab: the base color, the
@@ -119,26 +97,8 @@ fn an_unlit_graph_draws_as_the_unlit_material_of_its_color() {
 #[cfg(feature = "acacia-environment3d")]
 #[test]
 fn an_unlit_graph_receives_the_same_fog_as_the_unlit_material() {
-    use acacia_environment::{EnvironmentPlugin, VolumetricFog};
-    use acacia_post::{AcaciaVolumetricFeature, VolumetricConfig};
-    use glam::UVec3;
-
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
-    };
-    const FOG: Extra = Extra {
-        registries: &[],
-        setup: |app| {
-            app.add_plugin(EnvironmentPlugin);
-            let entity = app.world.spawn();
-            app.world
-                .add_component(entity, VolumetricFog::default().with_density(0.02).with_anisotropy(0.3));
-            let pipeline = app.world.resource_mut::<AcaciaRenderer>();
-            pipeline.add_feature(Box::new(AcaciaVolumetricFeature::with_config(VolumetricConfig {
-                grid_size: UVec3::new(16, 16, 32),
-                ..Default::default()
-            })));
-        },
     };
     let disabled = ["acacia::world_sprites"];
     for alpha_mode in [AlphaMode::Opaque, AlphaMode::Blend] {

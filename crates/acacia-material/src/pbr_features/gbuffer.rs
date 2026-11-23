@@ -100,17 +100,21 @@ impl AcaciaRenderFeature for AcaciaGBufferFeature {
                         res,
                         &pipeline_res,
                         super::PbrBucketPass::without_cookies(PbrPass::GBuffer),
+                        &mut LightingGroups::default(),
                         batch_buffers,
                         &[crate::OpaqueBucket::GBuffer],
                     )
                     .unwrap_or_else(|| {
                         let draws = draw_lists.gbuffer.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER));
-                        draw_pbr(pass, world, res, draws, |cmd| {
-                            pipeline_res.lookup(PbrVariantKey {
-                                pass: PbrPass::GBuffer,
-                                crossfade: cmd.crossfade && cmd.instances.is_none(),
-                                double_sided: cmd.double_sided,
-                            })
+                        draw_pbr(pass, world, res, draws, &mut LightingGroups::default(), |cmd| {
+                            pipeline_res.lookup(
+                                &cmd.shader,
+                                PbrVariantKey {
+                                    pass: PbrPass::GBuffer,
+                                    crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                    double_sided: cmd.double_sided,
+                                },
+                            )
                         })
                     });
                     if encoded && let Some(attempt) = &ssr_attempt {

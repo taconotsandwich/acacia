@@ -103,18 +103,10 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
                     let cookies_active = world
                         .get_resource::<crate::light_cookies::LightCookies3D>()
                         .is_some_and(|cookies| cookies.is_active());
-                    let variant = pipeline_res.lighting_for(PbrPass::ForwardTransmissive, cookies_active);
-                    if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
-                    {
-                        group.log_cookie_budget_drops(res.gpu, false, variant);
-                    }
-                    let Some(lighting_bg) = lighting.bind(world, res, variant) else {
-                        return;
-                    };
+                    let mut lighting = LightingGroups::new(&lighting);
 
                     let pass = ctx.pass();
                     pass.set_bind_group(0, &camera_bg, &[]);
-                    pass.set_bind_group(1, &lighting_bg, &[]);
 
                     // Opaque depth semantics render order-independently.
                     let used_batches = super::draw_pbr_opaque_buckets(
@@ -123,6 +115,7 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
                         res,
                         &pipeline_res,
                         super::PbrBucketPass::new(PbrPass::ForwardTransmissive, cookies_active),
+                        &mut lighting,
                         batch_buffers,
                         &[crate::OpaqueBucket::ForwardTransmissive],
                     )
@@ -132,15 +125,23 @@ impl AcaciaRenderFeature for AcaciaForwardTransmissiveFeature {
                             .transmissive
                             .iter()
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
-                        draw_pbr(pass, world, res, draws, |cmd| {
-                            pipeline_res.lookup_for(
+                        draw_pbr(pass, world, res, draws, &mut lighting, |cmd| {
+                            let selection = pipeline_res.lookup_for(
+                                &cmd.shader,
                                 PbrVariantKey {
                                     pass: PbrPass::ForwardTransmissive,
                                     crossfade: cmd.crossfade && cmd.instances.is_none(),
                                     double_sided: cmd.double_sided,
                                 },
                                 cookies_active,
-                            )
+                            )?;
+                            if cookies_active
+                                && let Some(variant) = selection.lighting
+                                && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
+                            {
+                                group.log_cookie_budget_drops(res.gpu, false, variant);
+                            }
+                            Ok(selection)
                         });
                     }
                 });

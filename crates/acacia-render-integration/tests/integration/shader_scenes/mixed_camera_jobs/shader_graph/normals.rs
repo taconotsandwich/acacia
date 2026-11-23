@@ -1,14 +1,19 @@
+use super::super::surface_lighting::sun;
 use super::*;
 use acacia_core::{TextureColorSpace, VariableScope};
+use acacia_ecs::engine::world_transform_3d;
 use acacia_ecs::{Active, Entity, WorldTransform3D};
 use acacia_graph::{EdgeId, GraphDocument, GraphEdge, GraphEndpoint, descriptor};
 use acacia_graph::{GraphAssetValue, GraphNode, GraphVariable, VariableId};
 use acacia_image::{ImageFormat, Texture, engine::texture_new};
+use acacia_light3d::DirectionalLight3D;
 use acacia_loader::Handle;
 use acacia_render3d::MeshRenderer;
 use acacia_shader::shader_graph_node_kinds;
 use acacia_shader_test_support::{graph_authoring::bake_graph_with_textures, loaded};
+use glam::{Quat, Vec3};
 use std::collections::HashMap;
+use std::f32::consts::PI;
 
 fn node(kind: &str) -> GraphNode {
     shader_graph_node_kinds()

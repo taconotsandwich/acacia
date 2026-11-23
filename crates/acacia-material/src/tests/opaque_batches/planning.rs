@@ -26,6 +26,7 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
         moving: false,
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Lit,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: passes,
         shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
         sort_key: SortKey::default(),
@@ -119,6 +120,7 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let diff_meshes = vec![
         OpaqueSourceEntry {
@@ -155,6 +157,7 @@ fn gpu_culled_batch_plan_packs_frustum_planes_and_layers() {
     let unlit = BatchPipelineSpec::Unlit {
         alpha: AlphaVariant::Opaque,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let plan = build_gpu_culled_batch_plan(
         vec![entry(OpaqueBucket::Unlit, unlit, 1, MeshRef(1, 2, 0, 0, 0), 3, 10)],
@@ -212,6 +215,7 @@ fn probe_capture_preserves_main_view_opaque_batches_and_visibility() {
     let pbr = BatchPipelineSpec::Pbr {
         crossfade: false,
         double_sided: false,
+        shader: crate::draw::DrawShader::Builtin,
     };
     let main_plan = build_opaque_batch_plan(
         vec![entry(

@@ -40,10 +40,10 @@ impl ShadowCasters {
     }
 
     pub(crate) fn capture(&mut self, command: &DrawCommand) {
-        // Forward and transmissive built-ins declare their depth policy with
-        // SHADOW. Alpha-blended surfaces do not cast opaque map shadows.
-        // Authored surface pipelines have no compiled light-view phase and
-        // never enter this built-in geometry path.
+        // Built-in and authored surface materials declare their depth policy
+        // with SHADOW; casters draw geometry only. Alpha-blended surfaces do
+        // not cast opaque map shadows. Explicit authored passes have no
+        // light-view phase and never enter this path.
         if !acacia_core::engine::shadow_casting_mode_casts_shadows(command.shadow_casting_mode)
             || !command.material_passes.contains(MaterialPassMask::SHADOW)
             || matches!(command.alpha_mode, AlphaMode::Blend)

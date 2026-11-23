@@ -1,5 +1,7 @@
 use super::*;
 
+use std::sync::Arc;
+
 use acacia_render::{CameraViewport, EnvironmentEffects};
 
 fn camera_effects_stay_in_their_own_jobs(gpu: &GpuDevice) {

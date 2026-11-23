@@ -1,4 +1,5 @@
 use super::*;
+use crate::draw::DrawShader;
 use crate::lighting_group::{LightingLayouts, LightingVariant};
 use crate::retarget::PipelineTarget;
 use crate::surface_programs::{SurfaceProgram, SurfacePrograms};
@@ -161,19 +162,46 @@ impl PbrPipelineRes {
             })
     }
 
-    pub fn lighting_for(&self, pass: PbrPass, cookies_active: bool) -> LightingVariant {
-        self.builtin.lighting_for(pass, cookies_active)
+    /// The built-in PBR material's program.
+    pub fn builtin(&self) -> &PbrProgramPipelines {
+        &self.builtin
     }
 
-    pub fn lookup(&self, key: PbrVariantKey) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-        self.builtin.lookup(key)
+    /// The program a draw requests its PBR variants from.
+    pub fn family<'a>(&'a self, shader: &'a DrawShader) -> Result<&'a PbrProgramPipelines, acacia_gpu::GpuError> {
+        match shader {
+            DrawShader::Builtin => Ok(&self.builtin),
+            DrawShader::Pbr(family) => Ok(family),
+            DrawShader::Unlit(_) => Err(acacia_gpu::GpuError::Command(
+                "a PBR pass received an unlit surface program".into(),
+            )),
+        }
+    }
+
+    /// Select a draw's pipeline for `key`, and the lighting group its
+    /// program's layout binds at group 1 in that pass.
+    pub fn lookup(&self, shader: &DrawShader, key: PbrVariantKey) -> Result<PbrSelection, acacia_gpu::GpuError> {
+        self.lookup_for(shader, key, false)
     }
 
     pub fn lookup_for(
         &self,
+        shader: &DrawShader,
         key: PbrVariantKey,
         cookies_active: bool,
-    ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
-        self.builtin.lookup_for(key, cookies_active)
+    ) -> Result<PbrSelection, acacia_gpu::GpuError> {
+        let family = self.family(shader)?;
+        Ok(PbrSelection {
+            pipeline: family.lookup_for(key, cookies_active)?,
+            lighting: family.lighting(key.pass, cookies_active),
+        })
     }
+}
+
+/// A PBR pipeline and the lighting variant its layout takes at group 1;
+/// `None` for the passes that bind the empty scene group.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PbrSelection {
+    pub pipeline: acacia_gpu::api::RenderPipeline,
+    pub lighting: Option<LightingVariant>,
 }

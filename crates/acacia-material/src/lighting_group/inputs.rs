@@ -206,3 +206,38 @@ impl LightingInputs {
             .ok()
     }
 }
+
+/// The lighting groups one pass draws with, each variant's built once.
+#[derive(Default)]
+pub(crate) struct LightingGroups<'a> {
+    inputs: Option<&'a LightingInputs>,
+    groups: Vec<(LightingVariant, Option<BindGroup>)>,
+}
+
+impl<'a> LightingGroups<'a> {
+    pub(crate) fn new(inputs: &'a LightingInputs) -> Self {
+        Self {
+            inputs: Some(inputs),
+            groups: Vec::new(),
+        }
+    }
+
+    /// The group of `variant`; `None` for a pass that reads no lighting, or
+    /// when the group cannot be built.
+    pub(crate) fn get(
+        &mut self,
+        world: &World,
+        res: &RenderResources<'_>,
+        variant: LightingVariant,
+    ) -> Option<&BindGroup> {
+        let index = match self.groups.iter().position(|(bound, _)| *bound == variant) {
+            Some(index) => index,
+            None => {
+                let group = self.inputs.and_then(|inputs| inputs.bind(world, res, variant));
+                self.groups.push((variant, group));
+                self.groups.len() - 1
+            }
+        };
+        self.groups[index].1.as_ref()
+    }
+}

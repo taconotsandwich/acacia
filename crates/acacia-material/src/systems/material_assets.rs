@@ -177,6 +177,39 @@ pub fn sync_referenced_material_assets(
     }
 }
 
+/// Adds the authored instances the asset server holds, but no renderer uses
+/// yet, to `AuthoredMaterialStore`, so scene warm-up prepares them too. The
+/// next sync drops them again until a renderer uses them; the pipelines
+/// warm-up built for them stay in the device's pipeline cache.
+pub(crate) fn sync_loaded_authored_materials(
+    server: Option<Res<'_, AssetServer>>,
+    mut authored_store: Option<ResMut<'_, AuthoredMaterialStore>>,
+    authored_overrides: Option<Res<'_, AuthoredMaterialOverrideStore>>,
+) {
+    let (Some(server), Some(authored_store)) = (server, authored_store.as_deref_mut()) else {
+        return;
+    };
+    let instances = server.entry_ids_matching(|entry| entry.type_name == <MaterialInstance as Asset>::TYPE_NAME);
+    for asset_id in instances {
+        let material = MaterialId(asset_id);
+        let loaded = server
+            .get_handle::<MaterialInstance>(asset_id)
+            .is_some_and(|handle| handle.get().is_some());
+        if !loaded || authored_store.contains(material) {
+            continue;
+        }
+        sync_authored_material(
+            &server,
+            material,
+            asset_id,
+            authored_store,
+            authored_overrides
+                .as_deref()
+                .and_then(|overrides| overrides.get(material)),
+        );
+    }
+}
+
 fn resolve_graph_material(
     server: &AssetServer,
     material: &ShaderGraphMaterial,

@@ -121,21 +121,13 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                     let cookies_active = world
                         .get_resource::<crate::light_cookies::LightCookies3D>()
                         .is_some_and(|cookies| cookies.is_active());
-                    let variant = pipeline_res.lighting_for(PbrPass::ForwardOpaque, cookies_active);
-                    if cookies_active && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
-                    {
-                        group.log_cookie_budget_drops(res.gpu, true, variant);
-                    }
-                    let Some(lighting_bg) = lighting.bind(world, res, variant) else {
-                        return;
-                    };
+                    let mut lighting = LightingGroups::new(&lighting);
 
                     let pass = ctx.pass();
-                    // Forward (lit) layout: camera at 0 and lighting at 1 are
-                    // constant across the whole list; model (2) and material (3)
-                    // vary per draw.
+                    // Forward (lit) layout: camera at 0 is constant across the
+                    // whole list; each program's lighting (1), the model (2)
+                    // and the material (3) vary per draw.
                     pass.set_bind_group(0, camera_bg, &[]);
-                    pass.set_bind_group(1, &lighting_bg, &[]);
 
                     let buckets: &[crate::OpaqueBucket] = if draws_gbuffer_list {
                         &[crate::OpaqueBucket::ForwardPbr, crate::OpaqueBucket::GBuffer]
@@ -148,6 +140,7 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                         res,
                         &pipeline_res,
                         super::PbrBucketPass::new(PbrPass::ForwardOpaque, cookies_active),
+                        &mut lighting,
                         batch_buffers,
                         buckets,
                     )
@@ -158,15 +151,23 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                             .iter()
                             .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
                             .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
-                        draw_pbr(pass, world, res, draws, |cmd| {
-                            pipeline_res.lookup_for(
+                        draw_pbr(pass, world, res, draws, &mut lighting, |cmd| {
+                            let selection = pipeline_res.lookup_for(
+                                &cmd.shader,
                                 PbrVariantKey {
                                     pass: PbrPass::ForwardOpaque,
                                     crossfade: cmd.crossfade && cmd.instances.is_none(),
                                     double_sided: cmd.double_sided,
                                 },
                                 cookies_active,
-                            )
+                            )?;
+                            if cookies_active
+                                && let Some(variant) = selection.lighting
+                                && let Some(group) = world.get_resource::<crate::lighting_group::LightingGroup>()
+                            {
+                                group.log_cookie_budget_drops(res.gpu, true, variant);
+                            }
+                            Ok(selection)
                         })
                     });
                     if encoded && let Some(attempt) = &ssr_attempt {

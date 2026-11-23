@@ -200,6 +200,7 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
         moving: false,
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Unlit,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes: MaterialPassMask::FORWARD,
         shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: SortKey::encode(0, 2, 0, 2),

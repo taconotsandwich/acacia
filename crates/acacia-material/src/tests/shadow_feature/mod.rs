@@ -460,6 +460,7 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
         moving: false,
         alpha_mode,
         pipeline_kind: MaterialPipelineKind::Lit,
+        shader: crate::draw::DrawShader::Builtin,
         material_passes,
         shadow_casting_mode,
         sort_key: SortKey::encode(0, 0, 0, 1),
