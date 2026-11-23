@@ -312,3 +312,6 @@ pub mod session;
 mod android;
 
 pub mod control_host;
+
+#[cfg(any(test, all(not(target_arch = "wasm32"), feature = "benchmarks")))]
+pub(crate) mod workloads;

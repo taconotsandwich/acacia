@@ -239,10 +239,10 @@ fn watching_the_host_fills_the_list_and_stops_on_unwatch() {
     let mut devices = AudioDevices::new();
     devices.watch(Duration::from_millis(50)).unwrap();
     assert!(devices.is_watching());
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while devices.generation() == 0 && std::time::Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+    crate::workloads::wait::wait_until("device watcher did not finish listing", None, || {
+        (devices.generation() != 0).then_some(())
+    });
     let listed = devices.list();
     let enumerated = AudioDevices::enumerate().unwrap();
     assert!(!listed.is_empty());

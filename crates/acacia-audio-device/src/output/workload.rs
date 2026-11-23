@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use crate::{
     AudioCommand, AudioConfig, AudioDiagnosticsSnapshot, AudioOutputFormat, VoiceSource,
@@ -90,13 +90,23 @@ fn check_device_cycles(
             },
         )
         .unwrap();
-        std::thread::sleep(Duration::from_millis(150));
+
+        crate::workloads::wait::wait_until("output did not consume the play command", None, || {
+            ((resources.clock.current_samples() != 0)
+                && (monitor.read().state == crate::PlaybackState::Playing))
+                .then_some(())
+        });
         assert!(resources.clock.current_samples() > 0);
         assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
         let latency = monitor.read().dsp_sample.saturating_sub(submitted);
         drop(owner);
         let stopped = resources.clock.current_samples();
-        std::thread::sleep(Duration::from_millis(30));
+
+        crate::workloads::wait::wait_until(
+            "output shutdown retained the active clip",
+            None,
+            || (weak.upgrade().is_none()).then_some(()),
+        );
         assert_eq!(resources.clock.current_samples(), stopped);
         assert!(
             weak.upgrade().is_none(),

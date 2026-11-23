@@ -135,7 +135,10 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
             },
         })
         .unwrap();
-    std::thread::sleep(Duration::from_millis(100));
+
+    crate::workloads::wait::wait_until("output did not start the voice", None, || {
+        (monitor.played_seconds() != 0.0).then_some(())
+    });
     let before = resources.clock.current_samples();
     let played = monitor.played_seconds();
     owner.consumer.fail_active_device();
@@ -160,15 +163,19 @@ fn output_owner_recovers_an_injected_loss_on_real_hardware_without_losing_a_voic
         resources.format.as_ref().unwrap().device_id
     );
     assert!(!owner.has_error());
-    let deadline = Instant::now() + Duration::from_secs(2);
-    while resources.clock.current_samples() <= before || monitor.played_seconds() <= played {
-        assert!(Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(10));
-    }
+
+    crate::workloads::wait::wait_until("recovery did not complete", None, || {
+        ((resources.clock.current_samples() > before) && (monitor.played_seconds() > played))
+            .then_some(())
+    });
     assert_eq!(monitor.read().state, crate::PlaybackState::Playing);
     assert_eq!(control.current_generation(), generation);
+    let owner_stopped = Arc::downgrade(&owner.consumer);
     drop(owner);
     let stopped = resources.clock.current_samples();
-    std::thread::sleep(Duration::from_millis(20));
+
+    crate::workloads::wait::wait_until("output owner retained callbacks", None, || {
+        (owner_stopped.upgrade().is_none()).then_some(())
+    });
     assert_eq!(resources.clock.current_samples(), stopped);
 }

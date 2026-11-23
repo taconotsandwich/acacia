@@ -8,14 +8,9 @@ use crate::{
 use acacia_audio_core::VoiceId;
 
 fn wait(mut predicate: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while !predicate() {
-        assert!(
-            Instant::now() < deadline,
-            "PHASE recovery acceptance timed out"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    crate::workloads::wait::wait_until("PHASE recovery acceptance timed out", None, || {
+        (predicate()).then_some(())
+    });
 }
 
 fn recover_output(owner: &OutputLifetime, config: &AudioConfig) -> Result<RecoveredOutput, String> {
@@ -29,7 +24,10 @@ fn stopped_clock(owner: &OutputLifetime, clock: &DspClock) -> u64 {
     // This owner request is a barrier after the injected session transition.
     owner.current_route();
     let before = clock.current_samples();
-    std::thread::sleep(Duration::from_millis(40));
+    assert!(
+        owner.current_route().is_none(),
+        "suspended output still owns a route"
+    );
     assert_eq!(clock.current_samples(), before);
     before
 }
@@ -167,9 +165,8 @@ fn phase_owner_preserves_playback_through_session_recovery_and_explicit_fallback
     let paused = stopped_clock(&owner, &resources.clock);
     let callback_storage = Arc::downgrade(&owner.consumer);
     drop(owner);
-    std::thread::sleep(Duration::from_millis(50));
-    assert_eq!(resources.clock.current_samples(), paused);
     wait(|| callback_storage.upgrade().is_none());
+    assert_eq!(resources.clock.current_samples(), paused);
     eprintln!(
         "PHASE recovery acceptance: rate={sample_rate}, clock={paused}, injected_interruption=true, injected_routes=2, injected_media_reset=true, injected_callback_failure=true, explicit_coreaudio_fallback=true, single_clock=true, stopped=true, diagnostics={:?}",
         diagnostics.snapshot()

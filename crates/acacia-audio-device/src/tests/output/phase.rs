@@ -218,11 +218,9 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
         })
         .unwrap();
     let wait = |predicate: &mut dyn FnMut() -> bool| {
-        let deadline = Instant::now() + Duration::from_secs(3);
-        while !predicate() {
-            assert!(Instant::now() < deadline, "PHASE acceptance timed out");
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        crate::workloads::wait::wait_until("PHASE acceptance timed out", None, || {
+            (predicate()).then_some(())
+        });
     };
     wait(&mut || monitor.played_seconds() > 0.05);
     for backend in [
@@ -232,7 +230,7 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
     ] {
         wait(&mut || stream.enter_manual().unwrap());
         let before = resources.clock.current_samples();
-        std::thread::sleep(Duration::from_millis(30));
+        assert!(stream.consumer.manual_suspended.load(Ordering::Acquire));
         assert_eq!(resources.clock.current_samples(), before);
         let mut pcm = [1.0; 1024];
         stream.access.render_into(&mut pcm).unwrap();
@@ -253,8 +251,12 @@ fn phase_output_preserves_a_voice_through_manual_and_coreaudio_switches() {
     }
     wait(&mut || stream.enter_manual().unwrap());
     let before = resources.clock.current_samples();
+    let callbacks = Arc::downgrade(&stream.consumer);
     drop(stream);
-    std::thread::sleep(Duration::from_millis(100));
+
+    crate::workloads::wait::wait_until("PHASE callbacks outlived shutdown", None, || {
+        (callbacks.upgrade().is_none()).then_some(())
+    });
     assert_eq!(resources.clock.current_samples(), before);
     eprintln!(
         "PHASE actual-output acceptance: rate={sample_rate}, clock={before}, silent_pcm=true, manual=true, coreaudio_round_trip=true, stopped=true, diagnostics={:?}",

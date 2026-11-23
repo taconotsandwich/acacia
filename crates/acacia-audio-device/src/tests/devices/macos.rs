@@ -1,6 +1,6 @@
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::AudioDevices;
 
@@ -18,14 +18,11 @@ impl Drop for Aggregate {
 }
 
 fn wait_for(mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !condition() {
-        assert!(
-            Instant::now() < deadline,
-            "CoreAudio notification did not arrive before polling"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    crate::workloads::wait::wait_until(
+        "CoreAudio notification did not arrive before polling",
+        None,
+        || (condition()).then_some(()),
+    );
 }
 
 #[test]

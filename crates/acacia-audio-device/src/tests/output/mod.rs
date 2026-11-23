@@ -577,7 +577,9 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     let (owner, resources) =
         open_output(&config, diagnostics.clone(), control, None).expect("open the default device");
     let clock = std::sync::Arc::clone(&resources.clock);
-    std::thread::sleep(Duration::from_millis(150));
+    crate::workloads::wait::wait_until("output clock did not start", None, || {
+        (clock.current_samples() > 0).then_some(())
+    });
     drop(owner);
     let before = clock.current_samples();
     assert!(before > 0, "the first output counted");
@@ -602,7 +604,9 @@ fn a_reopened_output_keeps_counting_on_the_inherited_clock() {
     let previous_format = resources.format.as_ref().unwrap();
     assert_eq!(reopened_format.sample_rate, previous_format.sample_rate);
     assert_eq!(reopened_format.device_id, previous_format.device_id);
-    std::thread::sleep(Duration::from_millis(150));
+    crate::workloads::wait::wait_until("reopened output clock did not advance", None, || {
+        (clock.current_samples() > before).then_some(())
+    });
     let after = clock.current_samples();
     assert!(
         after > before,

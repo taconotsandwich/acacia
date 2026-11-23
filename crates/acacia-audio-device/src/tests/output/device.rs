@@ -433,14 +433,10 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
             },
         })
         .unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
-    while monitor.read().state != PlaybackState::Playing {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the device never started its voice"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+    crate::workloads::wait::wait_until("the device never started its voice", None, || {
+        (monitor.read().state == PlaybackState::Playing).then_some(())
+    });
     for (cycle, rate) in [44_100, 96_000, 48_000].into_iter().enumerate() {
         let before = resources.clock.current_samples();
         let position = monitor.played_seconds();
@@ -457,17 +453,16 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         assert_eq!(format.sample_rate, rate);
         assert_eq!(resources.clock.sample_rate(), 48_000);
         assert_eq!(stream.consumer.format.sample_rate, 48_000);
-        let deadline = std::time::Instant::now() + Duration::from_secs(2);
-        while resources.clock.current_samples() <= before || monitor.played_seconds() <= position {
-            assert!(
-                std::time::Instant::now() < deadline,
-                "cycle {cycle}: clock {before} -> {}, voice {position} -> {:?}, diagnostics {:?}",
-                resources.clock.current_samples(),
-                monitor.played_seconds(),
-                stream.consumer.diagnostics.snapshot()
-            );
-            std::thread::sleep(Duration::from_millis(10));
-        }
+
+        crate::workloads::wait::wait_until(
+            &format!("clock and voice did not advance after rate switch {cycle} ({rate} Hz)"),
+            None,
+            || {
+                ((resources.clock.current_samples() > before)
+                    && (monitor.played_seconds() > position))
+                    .then_some(())
+            },
+        );
         assert_eq!(monitor.read().state, PlaybackState::Playing);
         assert_eq!(control.current_generation(), generation);
     }
@@ -481,14 +476,12 @@ fn replacing_a_real_device_keeps_its_live_voice_and_failed_opens_keep_playing() 
         ..config
     };
     assert!(stream.switch_device(&invalid).is_err());
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
-    while resources.clock.current_samples() <= before {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "a rejected replacement stopped the active device"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+    crate::workloads::wait::wait_until(
+        "a rejected replacement stopped the active device",
+        None,
+        || (resources.clock.current_samples() > before).then_some(()),
+    );
     assert_eq!(monitor.read().state, PlaybackState::Playing);
     let retired = stream.consumer.clone();
     let port = retired.active.load(Ordering::Acquire) >> 1;
