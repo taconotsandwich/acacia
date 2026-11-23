@@ -23,15 +23,19 @@ fn a_peer_silent_for_too_long_is_left_and_tried_again() {
         },
     )
     .unwrap();
-    let deadline = Instant::now() + PATIENCE;
+
     let mut gave_up = false;
-    while peer.accepted.len() < 2 {
+    crate::workloads::wait::wait_until("Only one connection was made", None, || {
+        if peer.accepted.len() >= 2 {
+            return Some(());
+        }
+
         peer.accept();
         client.update();
         gave_up |= matches!(client.status(), LiveStatus::Waiting { reason: Some(_) });
-        assert!(Instant::now() < deadline, "Only one connection was made");
-        sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
     assert!(gave_up, "Leaving the peer was reported");
 }
 

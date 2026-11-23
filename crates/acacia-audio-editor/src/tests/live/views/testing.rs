@@ -6,7 +6,6 @@ use std::f32::consts::PI;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
@@ -193,16 +192,15 @@ impl Game {
         what: &str,
         mut done: impl FnMut(&mut LiveClient) -> bool,
     ) {
-        let started = Instant::now();
-        loop {
+        crate::workloads::wait::wait_until(what, Some(PATIENCE), || {
             self.frame();
             client.update();
             if done(client) {
-                return;
+                return Some(());
             }
-            assert!(started.elapsed() < PATIENCE, "Gave up waiting for {what}");
-            sleep(Duration::from_millis(2));
-        }
+
+            None
+        })
     }
 }
 

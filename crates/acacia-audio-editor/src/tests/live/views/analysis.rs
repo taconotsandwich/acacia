@@ -233,19 +233,19 @@ fn a_known_tone_on_a_bus_reads_its_loudness_and_reset_forgets_it() {
 
 fn read_clip(view: &mut AnalysisView, project: &std::path::Path) -> AnalysisText {
     view.analyze_clip(Some(project));
-    let started = Instant::now();
-    loop {
+
+    crate::workloads::wait::wait_until("clip analysis did not finish reading", None, || {
         let (mut link, now) = (Scripted::default(), Instant::now());
         view.update(&mut link, now);
         let text = view.text(now);
         let settled = text.status.starts_with("Read ")
             || text.status.contains(": ") && !text.status.starts_with("Reading ");
         if settled {
-            return text;
+            return Some(text);
         }
-        assert!(started.elapsed() < Duration::from_secs(20), "{text:?}");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+
+        None
+    })
 }
 
 #[test]
@@ -303,17 +303,16 @@ fn reset_reads_a_clip_again_from_its_start() {
 }
 
 fn read_clip_again(view: &mut AnalysisView) -> AnalysisText {
-    let started = Instant::now();
-    loop {
+    crate::workloads::wait::wait_until("clip analysis did not finish reading", None, || {
         let (mut link, now) = (Scripted::default(), Instant::now());
         view.update(&mut link, now);
         let text = view.text(now);
         if text.status.starts_with("Read ") {
-            return text;
+            return Some(text);
         }
-        assert!(started.elapsed() < Duration::from_secs(20), "{text:?}");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+
+        None
+    })
 }
 
 #[test]

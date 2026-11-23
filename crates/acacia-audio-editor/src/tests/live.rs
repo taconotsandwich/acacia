@@ -86,20 +86,15 @@ fn run_until(
     what: &str,
     done: impl Fn(&LiveClient) -> bool,
 ) {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
+    crate::workloads::wait::wait_until(what, Some(PATIENCE), || {
         frame();
         client.update();
         if done(client) {
-            return;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "Never saw {what}: {:?}",
-            client.status()
-        );
-        sleep(Duration::from_millis(1));
-    }
+
+        None
+    })
 }
 
 fn observed_runtime(client: &LiveClient) -> Option<u64> {
@@ -448,11 +443,10 @@ fn a_followed_project_survives_play_restarting() {
 
     // Dropping the client closes the service's end too.
     drop(client);
-    let deadline = Instant::now() + PATIENCE;
-    while audio.poll(&mut second) != 0 {
-        assert!(Instant::now() < deadline, "The connection stayed open");
-        sleep(Duration::from_millis(1));
-    }
+
+    crate::workloads::wait::wait_until("The connection stayed open", Some(PATIENCE), || {
+        (audio.poll(&mut second) == 0).then_some(())
+    });
 }
 
 #[test]

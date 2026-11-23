@@ -4,7 +4,6 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use super::engine::{Command, Open, PreviewWorker, Report, Subject};
@@ -94,14 +93,7 @@ impl Preview {
     }
 
     fn report(&self) -> Report {
-        let deadline = Instant::now() + PATIENCE;
-        loop {
-            if let Some(report) = self.worker().report().unwrap() {
-                return report;
-            }
-            assert!(Instant::now() < deadline, "The preview never answered");
-            sleep(Duration::from_millis(2));
-        }
+        self.worker().wait_report(PATIENCE)
     }
 
     /// The panel text the next report brings.
@@ -124,15 +116,21 @@ impl Preview {
     }
 
     pub(super) fn settle(&self, what: &str, done: impl Fn(&PreviewCounters) -> bool) {
-        let deadline = Instant::now() + PATIENCE;
-        while !done(&self.counters()) {
-            assert!(
-                Instant::now() < deadline,
-                "Never saw {what}: {:?}",
-                self.counters()
-            );
-            sleep(Duration::from_millis(2));
-        }
+        self.settle_before(what, done, Instant::now() + PATIENCE);
+    }
+
+    fn settle_before(
+        &self,
+        what: &str,
+        done: impl Fn(&PreviewCounters) -> bool,
+        deadline: Instant,
+    ) {
+        assert!(
+            self.counters
+                .wait_until(deadline, || done(&self.counters())),
+            "Never saw {what}: {:?}",
+            self.counters()
+        );
     }
 
     pub(super) fn settle_idle(&self) {
@@ -147,6 +145,18 @@ impl Preview {
         self.ask(Audition::Play);
     }
 
+    pub(super) fn barrier(&self) {
+        self.barrier_before(Instant::now() + PATIENCE);
+    }
+
+    fn barrier_before(&self, deadline: Instant) {
+        let (done, received) = std::sync::mpsc::channel();
+        assert!(self.worker().send(Command::Barrier(done)));
+        received
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .expect("preview did not finish the queued commands");
+    }
+
     pub(super) fn status(&self) -> AuditionStatus {
         self.counters.status()
     }
@@ -156,25 +166,32 @@ impl Preview {
         what: &str,
         done: impl Fn(&AuditionStatus) -> bool,
     ) -> AuditionStatus {
-        let deadline = Instant::now() + PATIENCE;
-        loop {
-            let status = self.status();
-            if done(&status) {
-                return status;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "Never saw {what}: {status:?} holding {:?}",
-                self.counters()
-            );
-            sleep(Duration::from_millis(2));
-        }
+        let mut answer = None;
+        assert!(
+            self.counters.wait_until(Instant::now() + PATIENCE, || {
+                let status = self.status();
+                if done(&status) {
+                    answer = Some(status);
+                    true
+                } else {
+                    false
+                }
+            }),
+            "Never saw {what}: {:?} holding {:?}",
+            self.status(),
+            self.counters()
+        );
+        answer.unwrap()
     }
 
     pub(super) fn settle_playing(&self) {
-        self.settle("a voice playing", |counters| {
-            counters.engines == 1 && counters.voices == 1 && counters.loaded_clips == 1
-        });
+        let deadline = Instant::now() + PATIENCE;
+        self.barrier_before(deadline);
+        self.settle_before(
+            "a voice playing",
+            |counters| counters.engines == 1 && counters.voices == 1 && counters.loaded_clips == 1,
+            deadline,
+        );
     }
 }
 
@@ -498,11 +515,7 @@ fn a_thread_that_dies_says_so_and_holds_nothing() {
     preview.play();
     preview.settle_playing();
     assert!(preview.worker().send(Command::Panic));
-    let deadline = Instant::now() + PATIENCE;
-    while preview.worker().report().is_ok() {
-        assert!(Instant::now() < deadline, "The thread never said it died");
-        sleep(Duration::from_millis(2));
-    }
+    preview.worker().wait_stopped(PATIENCE);
     preview.settle("the thread gone", |counters| counters.workers == 0);
     preview.settle_idle();
     assert_eq!(preview.status(), AuditionStatus::default());

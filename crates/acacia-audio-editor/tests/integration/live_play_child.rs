@@ -6,8 +6,7 @@
 //! `just verify editor-audio-live-play`, which builds one first. A child that is
 //! missing or will not enter fails the test rather than skipping it.
 
-use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_audio::AudioLiveEdit;
 use acacia_audio_editor::live::{LiveClient, LiveCommandState, LiveOptions, endpoint_path};
@@ -28,8 +27,7 @@ fn run_until(
     what: &str,
     done: impl Fn(&LiveClient) -> bool,
 ) {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
+    crate::workloads::wait_until(what, Some(PATIENCE), || {
         let progress = play.poll(None).expect("a running play child answers polls");
         assert_eq!(
             progress.runtime_error, None,
@@ -37,15 +35,11 @@ fn run_until(
         );
         client.update();
         if done(client) {
-            return;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "Never saw {what}: {:?}",
-            client.status()
-        );
-        sleep(Duration::from_millis(5));
-    }
+
+        None
+    })
 }
 
 #[test]

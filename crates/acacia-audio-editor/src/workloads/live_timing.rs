@@ -78,16 +78,16 @@ fn stalled_peer_checked(timed: bool) -> Responsiveness {
         options(),
     )
     .unwrap();
-    let deadline = Instant::now() + PATIENCE;
-    loop {
+
+    crate::workloads::wait::wait_until("the silent peer did not stall", Some(PATIENCE), || {
         peer.accept();
         client.update();
         if matches!(client.status(), LiveStatus::Stalled { .. }) {
-            break;
+            return Some(());
         }
-        assert!(Instant::now() < deadline, "the silent peer did not stall");
-        sleep(Duration::from_millis(2));
-    }
+
+        None
+    });
 
     let mut slowest = Duration::ZERO;
     for _ in 0..CALLS {
@@ -196,35 +196,41 @@ impl Service {
             options,
         )
         .unwrap();
-        let deadline = Instant::now() + PATIENCE;
-        while client.observation().is_none() {
-            self.poll();
-            client.update();
-            assert!(
-                Instant::now() < deadline,
-                "the first inspection did not arrive"
-            );
-            sleep(Duration::from_millis(1));
-        }
+
+        crate::workloads::wait::wait_until(
+            "the first inspection did not arrive",
+            Some(PATIENCE),
+            || {
+                if client.observation().is_some() {
+                    return Some(());
+                }
+
+                self.poll();
+                client.update();
+
+                None
+            },
+        );
         assert!(matches!(client.status(), LiveStatus::Connected { .. }));
         let first_sequence = client.observation().unwrap().sequence;
         let requests = self.service.status().requests;
         let started = timed.then(Instant::now);
-        loop {
-            self.poll();
-            client.update();
-            if started.map_or_else(
-                || client.observation().unwrap().sequence >= first_sequence + 2,
-                |started| started.elapsed() >= span,
-            ) {
-                break;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "inspections did not keep arriving"
-            );
-            sleep(Duration::from_millis(1));
-        }
+        crate::workloads::wait::wait_until(
+            "inspections did not keep arriving",
+            Some(PATIENCE),
+            || {
+                self.poll();
+                client.update();
+                if started.map_or_else(
+                    || client.observation().unwrap().sequence >= first_sequence + 2,
+                    |started| started.elapsed() >= span,
+                ) {
+                    return Some(());
+                }
+
+                None
+            },
+        );
         let elapsed = started.map_or(Duration::ZERO, |started| started.elapsed());
         let requests = self.service.status().requests - requests;
         assert!(client.observation().unwrap().sequence > first_sequence);

@@ -58,6 +58,8 @@ pub(super) enum Command {
     Release(u64),
     #[cfg(test)]
     Panic,
+    #[cfg(test)]
+    Barrier(Sender<()>),
 }
 
 #[derive(Debug, PartialEq)]
@@ -137,6 +139,24 @@ impl PreviewWorker {
             .map_or_else(Weak::new, Arc::downgrade)
     }
 
+    #[cfg(test)]
+    pub(super) fn wait_report(&self, patience: Duration) -> Report {
+        self.reports
+            .recv_timeout(patience)
+            .expect("The preview never answered")
+    }
+
+    #[cfg(test)]
+    pub(super) fn wait_stopped(&self, patience: Duration) {
+        assert!(
+            matches!(
+                self.stopped.recv_timeout(patience),
+                Err(mpsc::RecvTimeoutError::Disconnected)
+            ),
+            "The preview thread never stopped"
+        );
+    }
+
     /// The next report, without waiting. `Err` means the thread has died.
     pub(super) fn report(&self) -> Result<Option<Report>, ()> {
         match self.reports.try_recv() {
@@ -164,6 +184,8 @@ impl Drop for Alive {
     fn drop(&mut self) {
         self.counters.publish(None, AuditionStatus::default());
         self.counters.workers.fetch_sub(1, Ordering::AcqRel);
+        #[cfg(test)]
+        self.counters.notify_changed();
     }
 }
 
@@ -244,6 +266,11 @@ impl Auditions {
             }
             #[cfg(test)]
             Command::Panic => panic!("the test asked for this"),
+            #[cfg(test)]
+            Command::Barrier(done) => {
+                self.publish();
+                done.send(()).unwrap();
+            }
         }
     }
 

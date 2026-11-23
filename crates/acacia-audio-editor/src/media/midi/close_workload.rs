@@ -95,22 +95,19 @@ pub fn sampler_worker(destination: &Path, timed: bool) -> Duration {
             output: PreviewOutput::Manual,
         });
         worker.send(MidiCommand::Send(vec![0x90, 60, 100]));
-        let deadline = Instant::now() + Duration::from_secs(20);
-        loop {
+
+        crate::workloads::wait::wait_until("sampler never sounded", None, || {
             let status = worker.status();
             if status
                 .audition
                 .as_ref()
                 .is_some_and(|audition| audition.sampler.active_notes == 1)
             {
-                break;
+                return Some(());
             }
-            assert!(
-                Instant::now() < deadline,
-                "sampler never sounded: {status:?}"
-            );
-            std::thread::sleep(Duration::from_millis(5));
-        }
+
+            None
+        });
         measure(timed, || worker.close_checked())
     })
 }

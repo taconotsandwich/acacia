@@ -2,7 +2,6 @@
 //! to what it played, what cannot replay says why, and looks are never exact.
 
 use std::path::Path;
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_audio::{
@@ -37,12 +36,20 @@ fn is_done(reading: Option<&Reading>) -> bool {
 /// Read an opened recording to its end, with no game to run.
 fn settled(view: &mut RecordingView, project: &Path) -> Reading {
     let link = Scripted::default();
-    let started = Instant::now();
-    while !is_done(view.reading()) {
-        assert!(started.elapsed() < PATIENCE, "{:?}", view.reading());
-        view.update(&link, Some(project), Instant::now());
-        sleep(Duration::from_millis(2));
-    }
+
+    crate::workloads::wait::wait_until(
+        "recording view did not finish reading",
+        Some(PATIENCE),
+        || {
+            if is_done(view.reading()) {
+                return Some(());
+            }
+
+            view.update(&link, Some(project), Instant::now());
+
+            None
+        },
+    );
     view.reading().unwrap().clone()
 }
 

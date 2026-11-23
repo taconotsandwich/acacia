@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::time::{Duration, Instant};
 
 use acacia_audio::{
     AudioConfig, AudioEventDefinition, EventCommand, Fade, FadeShape, Instrument, TimelineAction,
@@ -253,18 +252,14 @@ fn programmer() -> AudioEventDefinition {
 
 /// Pump until `done`, within what any machine manages.
 fn pump_until(audition: &mut Audition, done: impl Fn(&AuditionState) -> bool) -> AuditionState {
-    let start = Instant::now();
-    loop {
+    crate::workloads::wait::wait_until("audition did not reach its expected state", None, || {
         let state = audition.pump();
         if done(&state) {
-            return state;
+            return Some(state);
         }
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "the audition stayed at {state:?}"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+        None
+    })
 }
 
 fn audition(clip: Option<&Path>) -> Audition {
@@ -309,28 +304,30 @@ fn a_bound_clip_answers_the_request_and_stopping_leaves_nothing() {
     let file = sound_file(&folder, 48_000 * 60);
     let mut answered = audition(Some(&file));
     pump_until(&mut answered, |state| *state == AuditionState::Playing);
-    let start = Instant::now();
-    while answered.holds().0 == 0 {
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "no voice started"
-        );
+
+    crate::workloads::wait::wait_until("no voice started", None, || {
+        if answered.holds().0 != 0 {
+            return Some(());
+        }
+
         answered.pump();
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
     assert_eq!(answered.holds(), (1, true));
 
     answered.stop().unwrap();
     pump_until(&mut answered, |state| *state == AuditionState::Ended);
-    let start = Instant::now();
-    while answered.holds().0 != 0 {
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "the voice stayed"
-        );
+
+    crate::workloads::wait::wait_until("the voice stayed", None, || {
+        if answered.holds().0 == 0 {
+            return Some(());
+        }
+
         answered.pump();
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
     assert_eq!(answered.holds(), (0, false));
 }
 
@@ -365,14 +362,11 @@ fn plan(clip: Option<std::path::PathBuf>) -> AuditionPlan {
 }
 
 fn hear(worker: &AuditionWorker, wanted: &AuditionState) {
-    let start = Instant::now();
-    while worker.report().as_ref() != Some(wanted) {
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "never {wanted:?}"
-        );
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    crate::workloads::wait::wait_until(
+        &format!("audition worker did not report {wanted:?}"),
+        None,
+        || (worker.report().as_ref() == Some(wanted)).then_some(()),
+    );
 }
 
 #[test]

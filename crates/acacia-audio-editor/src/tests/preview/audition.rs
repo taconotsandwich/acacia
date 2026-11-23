@@ -25,7 +25,7 @@ fn selecting_opens_the_clip_and_plays_nothing() {
     assert_eq!(clip.duration, 60.0);
     assert_eq!(status.transport, Transport::Stopped);
     assert_eq!(status.position, 0.0);
-    sleep(Duration::from_millis(50));
+    preview.barrier();
     assert!(preview.counters().is_idle());
     assert_eq!(preview.counters().auditions, 0);
 }
@@ -35,7 +35,7 @@ fn asking_of_no_clip_does_nothing() {
     let preview = Preview::new();
     preview.play();
     preview.ask(Audition::Seek(1.0));
-    sleep(Duration::from_millis(50));
+    preview.barrier();
     assert_eq!(preview.status(), AuditionStatus::default());
     assert_eq!(preview.counters().auditions, 0);
 }
@@ -206,10 +206,13 @@ fn a_voice_changed_while_it_plays_can_still_pause() {
         transpose_semitones: -2.0,
         quality: TimeStretchQuality::HighQuality,
     }));
-    preview.settle_status("the settings on the voice", |status| {
+    let configured = preview.settle_status("the settings on the voice", |status| {
         status.settings.rate == 2.0 && status.settings.stretch.tempo == 1.5
     });
-    sleep(Duration::from_millis(200));
+
+    crate::workloads::wait::wait_until("configured audition did not advance", None, || {
+        (preview.status().position > configured.position).then_some(())
+    });
     let changed = preview.status();
     assert_eq!(changed.transport, Transport::Playing, "{changed:?}");
     preview.ask(Audition::Pause);
@@ -284,9 +287,8 @@ impl Ramp {
         rise / (sounding.len() - 1) as f64 * 48_000.0
     }
 
-    /// One block of the first channel, giving the stream time to keep up.
+    /// One block of the first channel after the stream has supplied it.
     fn render(engine: &mut Engine) -> Vec<f32> {
-        sleep(Duration::from_millis(1));
         let output = engine.render(BLOCK);
         let channels = output.len() / BLOCK;
         output.chunks(channels).map(|frame| frame[0]).collect()

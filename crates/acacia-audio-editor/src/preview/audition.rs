@@ -464,6 +464,22 @@ impl Engine {
     /// reads what comes out.
     #[cfg(test)]
     pub(super) fn render(&mut self, frames: usize) -> Vec<f32> {
+        crate::workloads::wait::wait_until(
+            "stream did not supply the next render block",
+            None,
+            || {
+                let buffers = self
+                    .app
+                    .world
+                    .resource::<AudioState>()
+                    .stream_buffer_status();
+                if buffers.active_decoders == 0 || buffers.buffered_frames >= frames as u64 {
+                    return Some(());
+                }
+
+                None
+            },
+        );
         let output = self
             .app
             .world

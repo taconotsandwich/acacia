@@ -5,7 +5,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
 
 use acacia_audio::{
     AudioCaptureFormat, AudioFileRecording, AudioFileRecordingOptions, AudioFileRecordingStatus,
@@ -66,17 +65,20 @@ impl Booth {
 
     /// Run frames until the runtime's worker has written `frames`.
     fn until_written(&mut self, frames: u64) -> AudioFileRecordingStatus {
-        let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
-            self.bench.rig.tick();
-            let status = self.bench.rig.status();
-            let recording = status.recording.expect("the recording ended early");
-            if recording.frames == frames {
-                return recording;
-            }
-            assert!(Instant::now() < deadline, "{recording:?}");
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        crate::workloads::wait::wait_until(
+            &format!("recording did not write {frames} frames"),
+            None,
+            || {
+                self.bench.rig.tick();
+                let status = self.bench.rig.status();
+                let recording = status.recording.expect("the recording ended early");
+                if recording.frames == frames {
+                    return Some(recording);
+                }
+
+                None
+            },
+        )
     }
 
     fn assert_nothing_on_disk(&self) {
@@ -245,12 +247,15 @@ fn the_frame_limit_ends_the_recording_and_keeps_it() {
     });
     booth.speak(960);
 
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while booth.bench.rig.status().recording.is_some() {
-        assert!(Instant::now() < deadline);
+    crate::workloads::wait::wait_until("recording did not complete", None, || {
+        if booth.bench.rig.status().recording.is_none() {
+            return Some(());
+        }
+
         booth.bench.rig.tick();
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
 
     let status = booth.bench.rig.status();
     assert!(status.message.contains("limit of 960 frames"));

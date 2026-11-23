@@ -17,7 +17,6 @@ mod strip;
 
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
-use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::stream::source::StreamSource;
@@ -164,14 +163,15 @@ impl Stage {
             events.start(id, Quantization::Immediate).unwrap();
             id
         };
-        for _ in 0..1000 {
+
+        crate::workloads::wait::wait_until("the event started no voice", None, || {
             self.app.update();
             if self.voices() == 1 {
-                return id;
+                return Some(id);
             }
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        panic!("the event started no voice");
+
+            None
+        })
     }
 
     /// Run a frame of the app, without rendering, and collect its notices.

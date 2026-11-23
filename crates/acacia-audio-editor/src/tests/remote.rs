@@ -3,8 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_app::App;
 use acacia_audio::config::db_to_linear;
@@ -149,18 +148,16 @@ fn run_until(
     what: &str,
     done: impl Fn(&RemoteSession) -> bool,
 ) {
-    let start = Instant::now();
-    while !done(session) {
-        assert!(
-            start.elapsed() < PATIENCE,
-            "{what}: {}, {}",
-            session.status_text(),
-            session.notes_text()
-        );
+    crate::workloads::wait::wait_until(what, Some(PATIENCE), || {
+        if done(session) {
+            return Some(());
+        }
+
         audio.frame(game);
         session.update(&texts());
-        sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
 }
 
 fn connected(audio: &mut Audio, game: &mut AudioLiveUpdate) -> RemoteSession {
@@ -267,12 +264,16 @@ fn a_game_that_restarts_keeps_what_was_played_and_is_sent_nothing_again() {
 
     drop(game);
     drop(audio);
-    let start = Instant::now();
-    while session.status_text() == "Live." {
-        assert!(start.elapsed() < PATIENCE, "the loss goes unseen");
+
+    crate::workloads::wait::wait_until("the loss goes unseen", Some(PATIENCE), || {
+        if session.status_text() != "Live." {
+            return Some(());
+        }
+
         session.update(&texts());
-        sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
     assert_eq!(session.changes(), std::slice::from_ref(&kept));
     // Played into the gap, from a report of the run that is gone.
     play(&mut session, "bus Return", "-1");

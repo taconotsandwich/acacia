@@ -43,9 +43,41 @@ pub struct SharedCounters {
     resident_bytes: AtomicU64,
     pub(super) auditions: AtomicU64,
     status: Mutex<AuditionStatus>,
+    #[cfg(test)]
+    changed: std::sync::Condvar,
+    #[cfg(test)]
+    revision: Mutex<u64>,
 }
 
 impl SharedCounters {
+    #[cfg(test)]
+    pub(super) fn notify_changed(&self) {
+        *self.revision.lock().unwrap() += 1;
+        self.changed.notify_all();
+    }
+
+    #[cfg(test)]
+    pub(super) fn wait_until(
+        &self,
+        deadline: std::time::Instant,
+        mut ready: impl FnMut() -> bool,
+    ) -> bool {
+        let mut revision = self.revision.lock().unwrap();
+        while !ready() {
+            let observed = *revision;
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            if remaining.is_zero() {
+                return false;
+            }
+            revision = self
+                .changed
+                .wait_timeout_while(revision, remaining, |current| *current == observed)
+                .unwrap()
+                .0;
+        }
+        true
+    }
+
     pub fn read(&self) -> PreviewCounters {
         PreviewCounters {
             workers: self.workers.load(Ordering::Acquire),
@@ -77,5 +109,7 @@ impl SharedCounters {
         self.resident_bytes
             .store(held.resident_bytes, Ordering::Release);
         *self.status.lock().unwrap_or_else(PoisonError::into_inner) = status;
+        #[cfg(test)]
+        self.notify_changed();
     }
 }

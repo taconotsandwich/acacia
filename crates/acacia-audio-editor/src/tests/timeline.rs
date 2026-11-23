@@ -5,7 +5,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use acacia_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
@@ -30,9 +29,8 @@ fn ramp(project: &Path) -> PathBuf {
     file
 }
 
-/// One block of the first channel, giving the stream time to keep up.
+/// One block of the first channel after the stream has supplied it.
 fn block(sound: &mut OpenSound) -> Vec<f32> {
-    sleep(Duration::from_millis(1));
     let output = sound.render(BLOCK);
     let channels = output.len() / BLOCK;
     output.chunks(channels).map(|frame| frame[0]).collect()
@@ -122,11 +120,9 @@ fn closing_a_sound_frees_its_clip() {
 
     drop(sound);
 
-    let deadline = Instant::now() + PATIENCE;
-    while clip.upgrade().is_some() {
-        assert!(Instant::now() < deadline, "The clip outlived its engine");
-        sleep(Duration::from_millis(1));
-    }
+    crate::workloads::wait::wait_until("The clip outlived its engine", Some(PATIENCE), || {
+        (clip.upgrade().is_none()).then_some(())
+    });
 }
 
 #[test]
@@ -202,15 +198,14 @@ fn sampling_a_clip_hears_its_sound_once_per_place() {
     crate::preview::set_preview_output(PreviewOutput::Manual);
 
     let settled = |grains: u64| {
-        let deadline = Instant::now() + PATIENCE;
-        loop {
+        crate::workloads::wait::wait_until("Never played", Some(PATIENCE), || {
             let status = scrub_status();
             if status.grains >= grains && status.is_idle() {
-                return status;
+                return Some(status);
             }
-            assert!(Instant::now() < deadline, "Never played: {status:?}");
-            sleep(Duration::from_millis(1));
-        }
+
+            None
+        })
     };
 
     assert_eq!(

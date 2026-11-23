@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use acacia_audio::{AudioCodec, AudioError};
 
@@ -193,14 +193,24 @@ fn cancelling_stops_the_work_part_way_and_gives_nothing() {
 }
 
 fn finish(waveforms: &mut Waveforms) -> Result<Arc<Peaks>, String> {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
-        if let Some(answer) = waveforms.poll() {
-            return answer;
-        }
-        assert!(Instant::now() < deadline, "The waveform never came");
-        thread::sleep(Duration::from_millis(1));
-    }
+    waveforms
+        .job
+        .as_ref()
+        .unwrap()
+        .stopped
+        .as_ref()
+        .unwrap()
+        .recv_timeout(PATIENCE)
+        .expect("The waveform never came");
+    waveforms
+        .poll()
+        .expect("finished waveform supplied no result")
+}
+
+fn wait_for_job_release(stopped: std::sync::mpsc::Receiver<()>) {
+    stopped
+        .recv_timeout(PATIENCE)
+        .expect("retired waveform job did not finish");
 }
 
 fn cached(waveforms: &Waveforms) -> usize {
@@ -256,9 +266,9 @@ fn a_cancelled_waveform_stays_discarded() {
 
     let mut waveforms = Waveforms::default();
     waveforms.request(&file).unwrap();
+    let retired = waveforms.job.as_mut().unwrap().stopped.take().unwrap();
     waveforms.cancel();
-    // Long enough for a job that had already finished to have said so.
-    thread::sleep(Duration::from_millis(200));
+    wait_for_job_release(retired);
     assert_eq!(waveforms.poll(), None);
     assert_eq!(cached(&waveforms), 0);
 }
@@ -273,10 +283,11 @@ fn a_newer_request_replaces_the_one_before() {
 
     let mut waveforms = Waveforms::default();
     waveforms.request(&older).unwrap();
+    let retired = waveforms.job.as_mut().unwrap().stopped.take().unwrap();
     waveforms.request(&newer).unwrap();
     let peaks = finish(&mut waveforms).unwrap();
     assert_eq!(peaks.frames(), 8_000);
-    thread::sleep(Duration::from_millis(200));
+    wait_for_job_release(retired);
     assert_eq!(waveforms.poll(), None, "Nothing else comes later");
     assert_eq!(cached(&waveforms), 1, "The replaced job left nothing");
 }

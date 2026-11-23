@@ -3,7 +3,6 @@
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    thread::sleep,
     time::{Duration, Instant},
 };
 
@@ -57,15 +56,14 @@ pub(super) fn wav(samples: &[i16]) -> Vec<u8> {
 }
 
 pub(super) fn played(status: &Mutex<ScrubStatus>, grains: u64) -> ScrubStatus {
-    let deadline = Instant::now() + PATIENCE;
-    loop {
+    crate::workloads::wait::wait_until("never played", Some(PATIENCE), || {
         let now = status.lock().unwrap().clone();
         if now.grains >= grains && now.is_idle() {
-            return now;
+            return Some(now);
         }
-        assert!(Instant::now() < deadline, "never played: {now:?}");
-        sleep(Duration::from_millis(1));
-    }
+
+        None
+    })
 }
 
 pub fn run(file: &Path, timed: bool) -> Measurement {

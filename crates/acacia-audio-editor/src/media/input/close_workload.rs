@@ -15,15 +15,10 @@ pub fn run(timed: bool) -> Duration {
         worker.send(InputCommand::Refresh {
             mixer: MIXER.to_owned(),
         });
-        let deadline = Instant::now() + Duration::from_secs(20);
-        while !worker.status().buses.iter().any(|(_, path)| path == "SFX") {
-            assert!(
-                Instant::now() < deadline,
-                "input mixer never arrived: {:?}",
-                worker.status()
-            );
-            std::thread::sleep(Duration::from_millis(5));
-        }
+
+        crate::workloads::wait::wait_until("input mixer never arrived", None, || {
+            (worker.status().buses.iter().any(|(_, path)| path == "SFX")).then_some(())
+        });
         assert_eq!(worker.status().capture, None);
         let started = timed.then(Instant::now);
         worker.close_checked();

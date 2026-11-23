@@ -5,7 +5,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 
 use acacia_audio::{AudioCaptureFormat, AudioCaptureStatus, AudioPcmFormat};
 use tempfile::TempDir;
@@ -623,16 +622,17 @@ fn the_rigs_own_thread_runs_an_export_through() {
         seconds: Some(5.0),
     });
 
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let status = loop {
-        let status = worker.status();
-        if status.finished.is_some() {
-            break status;
-        }
-        assert!(Instant::now() < deadline, "{status:?}");
-        std::thread::sleep(Duration::from_millis(5));
-    };
+    let status = crate::workloads::wait::wait_until(
+        "recording export did not finish",
+        Some(RECORDING_FINALIZATION_PATIENCE),
+        || {
+            let status = worker.status();
+            status.finished.is_some().then_some(status)
+        },
+    );
     assert_eq!(status.buses, [MASTER_BUS, "Music", "Quiet"]);
     assert_eq!(status.finished.unwrap().frames, 240_000);
     assert_eq!(Wave::read(&plan.file).rate, RATE);
 }
+
+const RECORDING_FINALIZATION_PATIENCE: std::time::Duration = std::time::Duration::from_secs(60);

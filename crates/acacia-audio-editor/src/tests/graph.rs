@@ -2,7 +2,6 @@
 //! renders is what the running graph is.
 
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 use acacia_audio::source_graph::authoring::{AudioGraphDescriptorKeys as Keys, AudioGraphSchema};
 use acacia_graph::{
@@ -330,15 +329,10 @@ fn a_finished_graph_gives_way_to_the_next_version() {
 fn an_output_that_cannot_open_is_what_the_audition_says() {
     set_preview_output(PreviewOutput::Unavailable);
     let audition = Audition::start().unwrap();
-    let start = Instant::now();
-    while !audition.status().starts_with("No sound: ") {
-        assert!(
-            start.elapsed() < Duration::from_secs(20),
-            "{}",
-            audition.status()
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+
+    crate::workloads::wait::wait_until("audition did not report its output failure", None, || {
+        (audition.status().starts_with("No sound: ")).then_some(())
+    });
 }
 
 /// A 16-bit clip at 48 kHz, at a quarter of full scale.

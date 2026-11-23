@@ -194,6 +194,8 @@ type Generated = Result<(ContentId, Arc<Peaks>), String>;
 struct Job {
     cancel: Arc<AtomicBool>,
     finished: Receiver<Generated>,
+    #[cfg(test)]
+    stopped: Option<Receiver<()>>,
 }
 
 /// One waveform being worked out at a time, and the ones already known. Peaks
@@ -210,17 +212,26 @@ impl Waveforms {
         self.cancel();
         let cancel = Arc::new(AtomicBool::new(false));
         let (send, finished) = mpsc::channel();
+        #[cfg(test)]
+        let (done, stopped) = mpsc::channel();
         let (cache, file, stop): (_, PathBuf, _) =
             (self.cache.clone(), file.to_owned(), cancel.clone());
         thread::Builder::new()
             .name("acacia-audio-waveform".to_owned())
             .spawn(move || {
+                #[cfg(test)]
+                let _done = JobFinished(done);
                 if let Some(generated) = generate(&file, &cache, &stop).transpose() {
                     let _ = send.send(generated);
                 }
             })
             .map_err(|error| format!("Could not start on the waveform: {error}"))?;
-        self.job = Some(Job { cancel, finished });
+        self.job = Some(Job {
+            cancel,
+            finished,
+            #[cfg(test)]
+            stopped: Some(stopped),
+        });
         Ok(())
     }
 
@@ -404,6 +415,16 @@ impl WaveformView {
         } else {
             String::new()
         }
+    }
+}
+
+#[cfg(test)]
+struct JobFinished(mpsc::Sender<()>);
+
+#[cfg(test)]
+impl Drop for JobFinished {
+    fn drop(&mut self) {
+        let _ = self.0.send(());
     }
 }
 
