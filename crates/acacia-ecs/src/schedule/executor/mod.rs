@@ -223,8 +223,13 @@ impl PhaseExecutor {
         }
     }
 
-    /// Initialize all systems and build the dependency graph.
+    /// Initialize all systems and build the dependency graph. Every change to
+    /// the nodes or their ordering drops the graph, so a phase that still has
+    /// one is already initialized.
     pub fn initialize(&mut self, world: &mut World) {
+        if self.graph.is_some() {
+            return;
+        }
         self.apply_ordering();
 
         for node in &mut self.nodes {
