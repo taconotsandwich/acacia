@@ -412,11 +412,11 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 fast-bindgen-consistency:
     cargo run -p acacia-bindgen --locked -- --check
 
-# engine package catalog consistency, and the engine packages each step turns on
+# the engine package contract, and the engine packages each step turns on
 [private, group("fast")]
 [metadata("id=fast.engine-package-sync", "timeout=1200", "host=dev-only-host", "resource=acacia-dev-packages-bin")]
 fast-engine-package-sync:
-    cargo run -p acacia-dev-packages --locked -- sync --check
+    cargo run -p acacia-dev-packages --locked
     cargo run -p acacia-dev-catalog --locked -- package-steps
 
 # coroutine behavior runtime tests
