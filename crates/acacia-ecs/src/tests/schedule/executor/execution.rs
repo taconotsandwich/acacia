@@ -161,7 +161,7 @@ enum TestRunMode {
     Profiled,
 }
 
-fn run_mixed_workload(mode: TestRunMode) -> (Vec<String>, u32, Vec<String>) {
+fn run_mixed_workload(mode: TestRunMode) -> (Vec<String>, u32, Vec<(String, bool)>) {
     let log = Arc::new(Mutex::new(Vec::new()));
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
@@ -240,7 +240,10 @@ fn run_mixed_workload(mode: TestRunMode) -> (Vec<String>, u32, Vec<String>) {
     };
 
     let entries = log.lock().unwrap().clone();
-    let timing_names = timings.into_iter().map(|timing| timing.name).collect();
+    let timing_names = timings
+        .into_iter()
+        .map(|timing| (timing.name, timing.exclusive))
+        .collect();
     (entries, world.alive_count(), timing_names)
 }
 
@@ -261,7 +264,15 @@ fn parallel_sequential_and_profiled_paths_have_identical_effects() {
         profiled
             .2
             .iter()
-            .all(|name| name.ends_with("::run_mixed_workload::{{closure}}"))
+            .all(|(name, _)| name.ends_with("::run_mixed_workload::{{closure}}"))
+    );
+    assert_eq!(
+        profiled
+            .2
+            .iter()
+            .filter(|(_, exclusive)| *exclusive)
+            .count(),
+        2
     );
 }
 

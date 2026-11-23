@@ -90,6 +90,7 @@ pub(super) fn run_native_node<const PROFILED: bool>(
         duration_us: start.elapsed_us(),
         name: system.name().to_string(),
         thread: current_thread(),
+        exclusive: false,
     })
 }
 
@@ -108,6 +109,7 @@ pub(super) fn run_world_node<const PROFILED: bool>(
         duration_us: start.elapsed_us(),
         name: name.to_string(),
         thread: current_thread(),
+        exclusive: true,
     })
 }
 

@@ -221,5 +221,6 @@ fn append_system_timings(
         phase: phase.to_owned(),
         duration_us: timing.duration_us,
         thread_index: timing.thread,
+        exclusive: timing.exclusive,
     }));
 }

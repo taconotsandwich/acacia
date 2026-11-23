@@ -59,6 +59,8 @@ pub struct NodeTiming {
     /// 0 when the system ran outside the rayon pool, on the schedule thread;
     /// otherwise one more than the rayon worker's index.
     pub thread: usize,
+    /// Whether the system took the whole world, and so ran as a barrier.
+    pub exclusive: bool,
 }
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
