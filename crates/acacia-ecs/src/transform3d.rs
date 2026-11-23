@@ -8,7 +8,7 @@ use acacia_core::{ComponentTypeId, Entity};
 
 use crate::change_detection::{ChangeCursor, ChangeReader};
 use crate::hierarchy::Children;
-use crate::transform_propagation::{TransformSpace, enqueue_children};
+use crate::transform_propagation::TransformSpace;
 use crate::world::World;
 use crate::{TransformMotionResets, TransformTeleportError};
 
@@ -95,6 +95,19 @@ pub(crate) fn combine(parent: &GlobalTransform3D, child: &LocalTransform3D) -> G
     }
 }
 
+/// Push `parent`'s children onto a depth-first stack, first child on top.
+fn enqueue_children(
+    world: &World,
+    children: ComponentTypeId,
+    stack: &mut Vec<Entity>,
+    parent: Entity,
+) {
+    if let Some(list) = world.get_component_by_id::<Children>(parent, children) {
+        stack.reserve(list.0.len());
+        stack.extend(list.0.iter().rev().copied());
+    }
+}
+
 impl World {
     /// Set a local pose without its jump contributing object motion. Later
     /// ordinary writes are measured from this destination. Descendants whose
@@ -119,15 +132,15 @@ impl World {
         let mut stack = Vec::new();
         let mut seen = HashSet::new();
         seen.insert(entity);
-        enqueue_children(self, children_tid, &mut stack, entity, ());
-        while let Some((_, child)) = stack.pop() {
+        enqueue_children(self, children_tid, &mut stack, entity);
+        while let Some(child) = stack.pop() {
             if !seen.insert(child) || self.get_component::<LocalTransform3D>(child).is_none() {
                 continue;
             }
             if let Some(global) = self.get_component::<GlobalTransform3D>(child) {
                 poses.push((child, *global));
             }
-            enqueue_children(self, children_tid, &mut stack, child, ());
+            enqueue_children(self, children_tid, &mut stack, child);
         }
         if self.get_resource::<TransformMotionResets>().is_none() {
             self.insert_resource(TransformMotionResets::default());

@@ -55,25 +55,17 @@ pub(crate) fn propagate<S: TransformSpace>(world: &mut World) {
     let mut pass = TablePass::default();
     propagate_tables::<S>(world, ids, read, &mut pass);
 
-    let mut propagated = HashSet::new();
-    let mut child_stack = Vec::new();
+    let mut walk = Walk::default();
     for (entity, global) in pass.descend {
-        propagate_children::<S>(
-            world,
-            ids,
-            entity,
-            global,
-            &mut child_stack,
-            &mut propagated,
-        );
+        propagate_children::<S>(world, ids, entity, global, &mut walk);
     }
     // The walks above already reached every deferred node below a node that
     // changed; only the rest need ordering.
     let mut deferred = pass.deferred;
-    deferred.retain(|entity| !propagated.contains(entity));
+    deferred.retain(|entity| !walk.propagated.contains(entity));
     sort_entities_by_hierarchy_depth(world, &mut deferred, ids.parent);
     for entity in deferred {
-        propagate_node::<S>(world, ids, entity, &mut child_stack, &mut propagated);
+        propagate_node::<S>(world, ids, entity, &mut walk);
     }
     S::advance(world, read.through());
 }
@@ -432,10 +424,9 @@ fn propagate_node<S: TransformSpace>(
     world: &mut World,
     ids: Ids,
     entity: Entity,
-    child_stack: &mut Vec<(S::Global, Entity)>,
-    propagated: &mut HashSet<Entity>,
+    walk: &mut Walk<S::Global>,
 ) {
-    if !world.is_alive(entity) || propagated.contains(&entity) {
+    if !world.is_alive(entity) || walk.propagated.contains(&entity) {
         return;
     }
     let Some(local) = world
@@ -467,52 +458,138 @@ fn propagate_node<S: TransformSpace>(
         },
     };
 
-    propagated.insert(entity);
+    walk.propagated.insert(entity);
     if write_if_changed::<S>(world, ids, entity, global) {
-        propagate_children::<S>(world, ids, entity, global, child_stack, propagated);
+        propagate_children::<S>(world, ids, entity, global, walk);
+    }
+}
+
+/// What the depth-first walk keeps from one family to the next. A family is
+/// a node whose world transform changed and the children it lists.
+struct Walk<G> {
+    /// Nodes already propagated in this pass. The first family to list a
+    /// node places it.
+    propagated: HashSet<Entity>,
+    /// Nodes whose children are still to compute, with their new world
+    /// transforms, the next one on top.
+    families: Vec<(Entity, G)>,
+    /// The current family's children, with their tables and rows.
+    located: Vec<(ArchetypeId, usize, Entity)>,
+    writes: Vec<(usize, G)>,
+    /// Children that have no world transform yet.
+    additions: Vec<(Entity, G)>,
+    /// Children whose world transform changed and that have children.
+    below: Vec<(Entity, G)>,
+}
+
+impl<G> Default for Walk<G> {
+    fn default() -> Self {
+        Self {
+            propagated: HashSet::new(),
+            families: Vec::new(),
+            located: Vec::new(),
+            writes: Vec::new(),
+            additions: Vec::new(),
+            below: Vec::new(),
+        }
     }
 }
 
 /// Recompute the subtree below `entity`, whose world transform just became
-/// `global`. Each child is pushed with its parent's new world transform.
+/// `global`, a family at a time: the children are located, then composed
+/// and written table by table, under one change cursor per table.
 fn propagate_children<S: TransformSpace>(
     world: &mut World,
     ids: Ids,
     entity: Entity,
     global: S::Global,
-    child_stack: &mut Vec<(S::Global, Entity)>,
-    propagated: &mut HashSet<Entity>,
+    walk: &mut Walk<S::Global>,
 ) {
-    enqueue_children(world, ids.children, child_stack, entity, global);
-    while let Some((parent_global, child)) = child_stack.pop() {
-        if !world.is_alive(child) || !propagated.insert(child) {
-            continue;
+    walk.families.push((entity, global));
+    while let Some((parent, parent_global)) = walk.families.pop() {
+        locate_children(world, ids.children, parent, walk);
+        // Each child depends only on its parent and itself, so siblings are
+        // taken by table, in whatever order.
+        walk.located
+            .sort_unstable_by_key(|&(archetype, _, _)| archetype.0);
+        for siblings in walk.located.chunk_by(|a, b| a.0 == b.0) {
+            let archetype = siblings[0].0;
+            compose_children::<S>(
+                world,
+                ids,
+                siblings,
+                parent_global,
+                &mut walk.writes,
+                &mut walk.additions,
+                &mut walk.below,
+            );
+            if !walk.writes.is_empty() {
+                world.write_table_rows(archetype, ids.global, &walk.writes);
+                walk.writes.clear();
+            }
         }
-        let Some(local) = world
-            .get_component_by_id::<S::Local>(child, ids.local)
-            .map(|value| *value)
-        else {
-            continue;
-        };
-        let global = S::combine(&parent_global, &local);
-        if write_if_changed::<S>(world, ids, child, global) {
-            enqueue_children(world, ids.children, child_stack, child, global);
+        // Adding a world transform moves the node's row, so it follows the
+        // writes to the rows located above.
+        for (child, global) in walk.additions.drain(..) {
+            world.add_component(child, global);
+        }
+        walk.families.extend(walk.below.drain(..).rev());
+    }
+}
+
+/// Find where `parent`'s live children are stored, skipping and claiming
+/// those already propagated.
+fn locate_children<G>(
+    world: &World,
+    children: ComponentTypeId,
+    parent: Entity,
+    walk: &mut Walk<G>,
+) {
+    walk.located.clear();
+    let Some(list) = world.get_component_by_id::<Children>(parent, children) else {
+        return;
+    };
+    // A wide family would otherwise regrow both a child at a time.
+    walk.located.reserve(list.0.len());
+    walk.propagated.reserve(list.0.len());
+    for &child in list.0.iter() {
+        if let Some((archetype, row)) = world.entity_location(child)
+            && walk.propagated.insert(child)
+        {
+            walk.located.push((archetype, row, child));
         }
     }
 }
 
-/// Push `parent`'s children onto a depth-first stack, first child on top,
-/// each with `with`.
-pub(crate) fn enqueue_children<T: Copy>(
+/// Compose `siblings`, located in one table, under their parent's world
+/// transform, collecting the rows whose world transform changed. Children
+/// without a local transform are skipped.
+fn compose_children<S: TransformSpace>(
     world: &World,
-    children: ComponentTypeId,
-    child_stack: &mut Vec<(T, Entity)>,
-    parent: Entity,
-    with: T,
+    ids: Ids,
+    siblings: &[(ArchetypeId, usize, Entity)],
+    parent_global: S::Global,
+    writes: &mut Vec<(usize, S::Global)>,
+    additions: &mut Vec<(Entity, S::Global)>,
+    below: &mut Vec<(Entity, S::Global)>,
 ) {
-    if let Some(list) = world.get_component_by_id::<Children>(parent, children) {
-        child_stack.reserve(list.0.len());
-        child_stack.extend(list.0.iter().rev().map(|child| (with, *child)));
+    let table = world.archetypes().get(siblings[0].0);
+    let Some(locals) = table.typed_slice_by_id::<S::Local>(ids.local) else {
+        return;
+    };
+    let globals = table.typed_slice_by_id::<S::Global>(ids.global);
+    let has_children = table.has_component(ids.children);
+    writes.reserve(siblings.len());
+    for &(_, row, child) in siblings {
+        let global = S::combine(&parent_global, &locals[row]);
+        match &globals {
+            Some(globals) if globals[row] == global => continue,
+            Some(_) => writes.push((row, global)),
+            None => additions.push((child, global)),
+        }
+        if has_children {
+            below.push((child, global));
+        }
     }
 }
 
