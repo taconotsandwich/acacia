@@ -71,7 +71,7 @@ fn prepare_script(
     let observed_versions = script_dynamic_versions(world, entity, &blob, &field_ids)?;
     let observed = world
         .resource_mut::<ScriptPacketRevisionStore>()
-        .observe(identity, Some(&fixed), &observed_versions)
+        .observe(identity, &observed_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if observed.changed {
         super::advance_storage_epoch(world)
@@ -158,7 +158,7 @@ fn prepare_script(
         .resource::<ScriptPacketRevisionStore>()
         .prepare_commit_patch(
             identity,
-            Some((transaction.source_payload().fixed().to_vec(), fixed_changed)),
+            fixed_changed,
             &dynamic_commits,
             changed,
         )

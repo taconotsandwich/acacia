@@ -161,9 +161,11 @@
     <Compile Include="ScriptDispatchPacket.Callbacks.cs" />
     <Compile Include="ScriptDispatchPacket.Methods.cs" />
     <Compile Include="ScriptDispatchPacket.cs" />
+    <Compile Include="ScriptFixedBlobHost.cs" />
     <Compile Include="ScriptLookup.cs" />
     <Compile Include="ScriptOwnerCache.Batches.cs" />
     <Compile Include="ScriptOwnerCache.Fetch.cs" />
+    <Compile Include="ScriptOwnerCache.Fixed.cs" />
     <Compile Include="ScriptOwnerCache.Validation.cs" />
     <Compile Include="ScriptOwnerCache.cs" />
     <Compile Include="ScriptPacketTransport.Requests.cs" />

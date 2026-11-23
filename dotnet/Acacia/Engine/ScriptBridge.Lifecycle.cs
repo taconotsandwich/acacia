@@ -79,31 +79,46 @@ public static partial class ScriptBridge
         InvokeAsCurrent(behaviour, behaviour, static script => ((IStart)script).Start());
     }
 
-    public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    internal static void InvokeUpdate(
+        ulong gcHandle,
+        ulong entityBits,
+        float deltaTime,
+        ScriptFixedBlob fixedBlob)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeUpdate));
 
         BindScript(behaviour, entityBits);
+        behaviour.OfferFixedBlob(fixedBlob);
         Acacia.CurrentPhase = Phase.Update;
         Time.DeltaTime = deltaTime;
         InvokeAsCurrent(behaviour, behaviour, static script => ((IUpdate)script).Update());
     }
 
-    public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
+    internal static void InvokeFixedUpdate(
+        ulong gcHandle,
+        ulong entityBits,
+        float fixedDeltaTime,
+        ScriptFixedBlob fixedBlob)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeFixedUpdate));
 
         BindScript(behaviour, entityBits);
+        behaviour.OfferFixedBlob(fixedBlob);
         Acacia.CurrentPhase = Phase.FixedUpdate;
         Time.FixedDeltaTime = fixedDeltaTime;
         InvokeAsCurrent(behaviour, behaviour, static script => ((IFixedUpdate)script).FixedUpdate());
     }
 
-    public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
+    internal static void InvokeLateUpdate(
+        ulong gcHandle,
+        ulong entityBits,
+        float deltaTime,
+        ScriptFixedBlob fixedBlob)
     {
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeLateUpdate));
 
         BindScript(behaviour, entityBits);
+        behaviour.OfferFixedBlob(fixedBlob);
         Acacia.CurrentPhase = Phase.LateUpdate;
         Time.DeltaTime = deltaTime;
         InvokeAsCurrent(behaviour, behaviour, static script => ((ILateUpdate)script).LateUpdate());

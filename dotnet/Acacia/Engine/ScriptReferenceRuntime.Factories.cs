@@ -170,7 +170,7 @@ public static partial class ScriptReferenceRuntime
         ScriptOwnerCache cache = ScriptOwnerCache.For(ReferenceOwner(source, attachment))
             .PrepareReferenceOperationTarget();
         ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
-            cache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span);
+            cache.ReadFixedBytes(fieldId, offset, sizeof(ulong)));
         if (referenceId > ReferenceAttachment.MaxReferenceId)
             throw new InvalidDataException($"Fixed field '{storageName}' contains invalid RID {referenceId}.");
         if (!cache.TryGetResolvedReference(
@@ -213,7 +213,7 @@ public static partial class ScriptReferenceRuntime
         ScriptOwnerCache cache = ScriptOwnerCache.For(ReferenceOwner(source, attachment))
             .PrepareReferenceOperationTarget();
         ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
-            cache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span);
+            cache.ReadFixedBytes(fieldId, offset, sizeof(ulong)));
         var writer = new ScriptReferenceMutationWriter(
             attachment.EntityBits,
             attachment.TableOwnerId);

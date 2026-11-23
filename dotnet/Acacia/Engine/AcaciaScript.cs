@@ -16,6 +16,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     private ulong _scriptTypeId;
     private ulong _attachmentIdentity;
     private ScriptOwnerCache? _ownerCache;
+    private ScriptFixedBlob _fixedBlob;
     private bool? _lifecycleActive;
 
     internal static TResult WithHashReferenceScope<TResult>(Func<TResult> action)
@@ -101,6 +102,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         if (changed)
         {
             _ownerCache = null;
+            _fixedBlob = default;
             _lifecycleActive = null;
         }
         _attachmentIdentity = attachmentIdentity;
@@ -111,6 +113,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     internal void UnbindAttachment()
     {
         _ownerCache = null;
+        _fixedBlob = default;
         _attachmentIdentity = 0;
         _lifecycleActive = false;
         Entity = default;
@@ -125,8 +128,19 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             if (_ownerCache is not null && _ownerCache.IsReusableFor(owner))
                 return _ownerCache;
             _ownerCache = ScriptOwnerCache.For(owner);
+            _ownerCache.AdoptFixedBlob(_fixedBlob);
             return _ownerCache;
         }
+    }
+
+    /// <summary>
+    /// Keeps the fixed-field blob a dispatch entry carried for this attachment, so
+    /// the callback's field access needs no lookup.
+    /// </summary>
+    internal void OfferFixedBlob(ScriptFixedBlob blob)
+    {
+        _fixedBlob = blob;
+        _ownerCache?.AdoptFixedBlob(blob);
     }
 
     internal void DeferOwnerCacheEviction()
@@ -213,7 +227,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     {
         RequirePacketFieldThread();
         ScriptOwnerCache ownerCache = OwnerCache.PrepareReferenceOperationTarget();
-        ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
+        ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong));
         ulong referenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             blob);
         if (referenceId > ReferenceAttachment.MaxReferenceId)
@@ -255,7 +269,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     {
         RequirePacketFieldThread();
         ScriptOwnerCache ownerCache = OwnerCache.PrepareReferenceOperationTarget();
-        ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong)).Span;
+        ReadOnlySpan<byte> blob = ownerCache.ReadFixedBytes(fieldId, offset, sizeof(ulong));
         ulong expectedPreviousReferenceId = BinaryPrimitives.ReadUInt64LittleEndian(
             blob);
         if (expectedPreviousReferenceId > ReferenceAttachment.MaxReferenceId)
@@ -289,7 +303,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
     private Guid ReadRefFieldGuid(uint fieldId, int offset)
     {
         RequirePacketFieldThread();
-        ReadOnlySpan<byte> bytes = OwnerCache.ReadFixedBytes(fieldId, offset, 16).Span;
+        ReadOnlySpan<byte> bytes = OwnerCache.ReadFixedBytes(fieldId, offset, 16);
         return UuidConvert.FromBigEndian(bytes);
     }
 

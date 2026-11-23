@@ -486,7 +486,8 @@ internal static partial class ScriptDispatchPacket
     private readonly record struct PhaseInvocation(
         ulong GcHandle,
         ulong EntityBits,
-        float DeltaSeconds);
+        float DeltaSeconds,
+        ScriptFixedBlob FixedBlob);
 
     private readonly record struct TriggerInvocation(
         ulong GcHandle,
