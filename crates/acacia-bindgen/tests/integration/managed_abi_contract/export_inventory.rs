@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use super::managed_imports::{ManagedImport, collect_csharp_paths};
+use super::managed_imports::ManagedImport;
 use super::supplemental_retention::{domain_table_exports, parse_supplemental_retention};
 
 struct ExcludedManagedImport {
@@ -95,11 +95,10 @@ pub(super) fn validate_managed_export_inventory(
     let managed_symbols = validate_managed_duplicates(root, &runtime_imports, &mut errors);
     validate_dynamic_exports(root, &managed_symbols, &mut errors);
     let direct = directly_retained_exports(root, &mut errors);
-    let mut dynamic: BTreeSet<String> = DYNAMICALLY_RESOLVED_EXPORTS
+    let dynamic = DYNAMICALLY_RESOLVED_EXPORTS
         .iter()
         .map(|symbol| (*symbol).to_owned())
         .collect();
-    dynamic.extend(test_resolved_exports(root, &supplemental, &mut errors));
     validate_retained_parity(
         &managed_symbols,
         generated_references,
@@ -109,50 +108,6 @@ pub(super) fn validate_managed_export_inventory(
         &mut errors,
     );
     errors
-}
-
-/// The test exports that managed tests look up by name. Only test builds retain
-/// some of these, so tests resolve them at run time instead of importing them.
-fn test_resolved_exports(
-    root: &Path,
-    supplemental: &BTreeMap<String, Vec<usize>>,
-    errors: &mut Vec<String>,
-) -> BTreeSet<String> {
-    let tests = root.join("dotnet/Acacia/Engine/Tests");
-    let mut paths = Vec::new();
-    if let Err(error) = collect_csharp_paths(&tests, &mut paths) {
-        errors.push(format!(
-            "cannot walk managed tests {}: {error}",
-            tests.display()
-        ));
-    }
-    let mut sources = Vec::with_capacity(paths.len());
-    for path in paths {
-        match fs::read_to_string(&path) {
-            Ok(source) => sources.push(source),
-            Err(error) => errors.push(format!(
-                "cannot read managed test {}: {error}",
-                path.display()
-            )),
-        }
-    }
-    named_test_exports(supplemental, &sources)
-}
-
-/// A test export nothing names is dead, so it stays an error.
-fn named_test_exports(
-    supplemental: &BTreeMap<String, Vec<usize>>,
-    sources: &[String],
-) -> BTreeSet<String> {
-    supplemental
-        .keys()
-        .filter(|symbol| symbol.starts_with("acacia_test_"))
-        .filter(|symbol| {
-            let quoted = format!("\"{symbol}\"");
-            sources.iter().any(|source| source.contains(&quoted))
-        })
-        .cloned()
-        .collect()
 }
 
 fn validate_generated_retention(

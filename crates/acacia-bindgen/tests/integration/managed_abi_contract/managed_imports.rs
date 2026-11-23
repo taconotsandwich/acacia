@@ -138,7 +138,7 @@ pub(crate) fn csharp_paths(root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(paths)
 }
 
-pub(super) fn collect_csharp_paths(root: &Path, paths: &mut Vec<PathBuf>) -> std::io::Result<()> {
+fn collect_csharp_paths(root: &Path, paths: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         let path = entry.path();
