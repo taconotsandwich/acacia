@@ -27,8 +27,5 @@ mod terrain2d_shaders;
 #[cfg(all(feature = "render-3d", feature = "physics-3d"))]
 mod terrain_despawn_cleanup;
 
-#[cfg(feature = "physics-2d")]
-mod terrain2d_collider;
-
 #[cfg(all(feature = "terrain2d", feature = "ffi"))]
 mod terrain2d_ffi;

@@ -135,7 +135,6 @@ uuid.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
-acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring", "development"] }

@@ -105,7 +105,6 @@ acacia-terrain	integration	streaming_asset_io	all(+authoring,+terrain3d)
 acacia-terrain	integration	streaming_collider_integration	all(+physics-3d,+terrain3d)
 acacia-terrain	integration	terrain2d	all(+authoring,+terrain2d)
 acacia-terrain	integration	terrain2d_assets	all(+terrain2d,-render-2d)
-acacia-terrain	integration	terrain2d_collider	+physics-2d
 acacia-terrain	integration	terrain2d_ffi	all(+ffi,+terrain2d)
 acacia-terrain	integration	terrain2d_shaders	all(+shader-authoring,+terrain2d)
 acacia-terrain	integration	terrain_despawn_cleanup	all(+physics-3d,+render-3d)
@@ -117,7 +116,6 @@ acacia-test-runner	integration	managed_web_project	all(+acacia-rendering,+build)
 acacia-test-runner	integration	native_project	+build
 acacia-test-runner	integration	player_project	+build
 acacia-test-runner	integration	video_project	+build
-acacia-tilemap	integration	collision_integration	+physics-2d
 acacia-tilemap	integration	collision_invalidation	+physics-2d
 acacia-tilemap	integration	end_to_end	+render
 acacia-tilemap	integration	ffi	+ffi
@@ -126,7 +124,6 @@ acacia-tilemap	integration	property	+ffi
 acacia-tilemap	integration	shader_parse	+shader-authoring
 acacia-tilemap	integration	slot	+ffi
 acacia-tilemap	integration	tilemap3d	all(+authoring,+tilemap3d)
-acacia-tilemap	integration	tilemap3d_collision	+physics-3d
 acacia-tilemap	integration	tilemap3d_ffi	all(+ffi,+tilemap3d)
 acacia-tween	integration	ffi	all(+dimension-3d,+ffi)
 acacia-tween	integration	profiler_tests	all(+dimension-3d,+profiler)

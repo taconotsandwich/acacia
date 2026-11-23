@@ -1,10 +1,9 @@
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
-use acacia_navigation_core::{NavDebugConfig, NavigationWorld, RvoSimulation};
+use acacia_navigation_core::{NavigationWorld, RvoSimulation};
 use acacia_navigation2d::{
     NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, NavigationPlugin2D,
 };
-use acacia_navigation3d::NavigationPlugin3D;
 use acacia_node::NodeComponentRegistry;
 
 fn make_app() -> App {
@@ -61,16 +60,5 @@ fn plugin_installs_and_runs_the_shared_runtime() {
 
     assert!(app.world.get_resource::<NavigationWorld>().is_some());
     assert!(app.world.get_resource::<RvoSimulation>().is_some());
-    app.update();
-}
-
-#[test]
-fn adding_both_dimension_plugins_preserves_shared_resources() {
-    let mut app = make_app();
-    app.world.resource_mut::<NavDebugConfig>().enabled = false;
-
-    app.add_plugin(NavigationPlugin3D);
-
-    assert!(!app.world.resource::<NavDebugConfig>().enabled);
     app.update();
 }

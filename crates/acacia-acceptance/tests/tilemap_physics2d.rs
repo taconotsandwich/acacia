@@ -1,6 +1,7 @@
 //! Integration coverage for `generate_tilemap_colliders_system` driven through
-//! `App::run_once()`. Mirrors the structure of `end_to_end.rs` but exercises
-//! the collision-generation path rather than the render-prep path.
+//! `App::run_once()`. Mirrors the structure of the tilemap crate's
+//! `end_to_end.rs` but exercises the collision-generation path rather than
+//! the render-prep path.
 //!
 //! The 32×32 mixed-pattern test is the spec gate (lines 868–870): every solid
 //! tile must be covered by at least one generated `Collider2D::Box` and no
@@ -9,9 +10,6 @@
 //! The runtime-edit test is the spec gate (lines 876–877): mutating a tile
 //! in-place must cause the system to re-generate the collider set on the next
 //! tick.
-//!
-//! The whole path depends on `acacia-physics2d`, which is only linked when the
-//! `physics-2d` feature is enabled, so gate the entire file behind it.
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};

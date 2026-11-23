@@ -38,8 +38,5 @@ serde_json = { workspace = true, optional = true }
 smallvec = { workspace = true, features = ["serde"] }
 tracing.workspace = true
 
-[dev-dependencies]
-acacia-navigation3d = { path = "../acacia-navigation3d" }
-
 [lints]
 workspace = true

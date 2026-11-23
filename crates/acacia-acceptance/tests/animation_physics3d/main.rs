@@ -1,3 +1,6 @@
+//! 3D animation driving and driven by 3D physics: root motion, ragdolls and
+//! the order the two plugins run in.
+
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
 use acacia_animation3d::ragdoll::{RagdollBone, RagdollMapping};
@@ -303,8 +306,6 @@ fn frame_clock_controller_does_not_drive_a_fixed_physics_target() {
     );
 }
 
-#[path = "animation_coupling/transitions.rs"]
 mod transitions;
 
-#[path = "animation_coupling/activity.rs"]
 mod activity;
