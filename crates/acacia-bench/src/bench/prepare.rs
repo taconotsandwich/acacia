@@ -126,10 +126,7 @@ fn build_target(
             .map(|target| target.id.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        super::inspect_sample(root, sample)
-            .map_err(|error| format!("targets [{owners}] sample {sample}: {error}"))?;
-        let source = acacia_project::scaffold::sample_project_path(sample)
-            .map_err(|error| format!("sample {sample} under {}: {error}", root.display()))?;
+        let source = super::registry::sample_path(root, sample)?;
         copy_fixture(&source, &sample_root.join(sample), true)
             .map_err(|error| format!("targets [{owners}] sample {sample}: {error}"))?;
     }

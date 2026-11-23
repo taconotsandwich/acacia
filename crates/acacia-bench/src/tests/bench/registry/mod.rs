@@ -129,7 +129,7 @@ fn committed_registry_passes_the_full_check() {
     let registry = load(&root).unwrap();
     for target in registry.targets.values() {
         for sample in &target.samples {
-            acacia_project::scaffold::sample_project_path(sample).unwrap();
+            sample_path(&root, sample).unwrap();
         }
         for capability in &target.capabilities {
             assert!(registry.capabilities.contains_key(capability));

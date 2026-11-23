@@ -62,17 +62,12 @@ fn fixture_tools(root: &Path) {
     );
     helper(
         root,
-        "acacia-dev-inspect",
-        "fn main() { assert!(std::env::args().nth(1).is_some()); }\n",
-    );
-    helper(
-        root,
         "acacia-dev-fixtures",
         "fn main() { std::fs::write(std::env::args().nth(1).unwrap(), b\"fixture-data\\n\").unwrap(); }\n",
     );
     write(
         &root.join("Cargo.lock"),
-        "version = 4\n[[package]]\nname = 'acacia-dev-fixtures'\nversion = '0.1.0'\n[[package]]\nname = 'acacia-dev-inspect'\nversion = '0.1.0'\n",
+        "version = 4\n[[package]]\nname = 'acacia-dev-fixtures'\nversion = '0.1.0'\n",
     );
 }
 
@@ -96,7 +91,13 @@ fn command_directories_receive_copied_samples_and_built_fixtures() {
         .find_map(|target| target.samples.first())
         .unwrap()
         .clone();
-    let sample_source = acacia_project::scaffold::sample_project_path(&sample_id).unwrap();
+    let sample_source = super::super::registry::sample_path(&workspace_root, &sample_id).unwrap();
+    copy_fixture(
+        &sample_source,
+        &root.path().join("samples").join(&sample_id),
+        true,
+    )
+    .unwrap();
     let mut target = target();
     target.samples = vec![sample_id.clone()];
     target.fixtures = vec!["input".into()];

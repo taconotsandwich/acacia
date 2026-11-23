@@ -1,6 +1,6 @@
 #[path = "bench/capabilities.rs"]
 mod capabilities;
-use std::{env, path::Path, process::Command};
+use std::env;
 #[path = "bench/command_status.rs"]
 pub(super) mod command_status;
 #[path = "bench/execute.rs"]
@@ -167,19 +167,6 @@ fn print_help() {
     println!(
         "Example: just bench compare core --baseline local --set-baseline --reason 'reserved host'"
     );
-}
-
-fn inspect_sample(root: &Path, sample: &str) -> Result<(), String> {
-    let status = Command::new("cargo")
-        .current_dir(root)
-        .args(["run", "--quiet", "-p", "acacia-dev-inspect", "--", sample])
-        .status()
-        .map_err(|e| format!("sample {sample}: program cargo in {}: {e}", root.display()))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("sample {sample} inspection failed"))
-    }
 }
 
 #[cfg(test)]

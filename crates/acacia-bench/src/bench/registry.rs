@@ -27,7 +27,7 @@ pub(super) fn load(root: &Path) -> Result<BenchmarkRegistry, String> {
 pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Result<(), String> {
     for target in registry.targets.values() {
         for sample in &target.samples {
-            acacia_project::scaffold::sample_project_path(sample)
+            sample_path(root, sample)
                 .map_err(|error| format!("{}: sample {sample}: {error}", target.id))?;
         }
     }
@@ -238,4 +238,22 @@ pub(super) fn within_cases(id: &str, cases: &[&str]) -> bool {
     cases
         .iter()
         .any(|case| id == *case || id.starts_with(&format!("{case}.")))
+}
+
+/// Locate raw benchmark inputs. Engine workloads validate project semantics.
+pub(super) fn sample_path(root: &Path, sample: &str) -> Result<PathBuf, String> {
+    let mut components = Path::new(sample).components();
+    if !matches!(components.next(), Some(std::path::Component::Normal(_)))
+        || components.next().is_some()
+    {
+        return Err(format!("invalid benchmark sample ID {sample:?}"));
+    }
+    let source = root.join("samples").join(sample);
+    if !source.join("acacia.toml").is_file() {
+        return Err(format!(
+            "sample {sample} has no acacia.toml in {}",
+            source.display()
+        ));
+    }
+    Ok(source)
 }

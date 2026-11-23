@@ -611,7 +611,6 @@ dependencies = [
  "acacia-dev-support",
  "acacia-file-lock",
  "acacia-fs",
- "acacia-project",
  "cargo_metadata",
  "clap",
  "serde",

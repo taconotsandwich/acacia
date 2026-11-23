@@ -14,7 +14,7 @@ required-features = ["cli"]
 
 [features]
 default = ["cli"]
-cli = ["dep:acacia-fs", "dep:acacia-file-lock", "dep:sha2", "dep:acacia-project", "dep:clap", "dep:syn"]
+cli = ["dep:acacia-fs", "dep:acacia-file-lock", "dep:sha2", "dep:clap", "dep:syn"]
 
 [dependencies]
 acacia-fs = { path = "../acacia-fs", optional = true }
@@ -22,7 +22,6 @@ acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 sha2 = { workspace = true, optional = true }
 acacia-dev-support = { path = "../acacia-dev-support" }
 cargo_metadata.workspace = true
-acacia-project = { path = "../acacia-project", optional = true }
 clap = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -30,6 +29,7 @@ syn = { version = "=3.0.9", features = ["full", "visit"], optional = true }
 toml = { workspace = true, features = ["parse"] }
 
 [dev-dependencies]
+toml = { workspace = true, features = ["display"] }
 tempfile.workspace = true
 
 [lints]

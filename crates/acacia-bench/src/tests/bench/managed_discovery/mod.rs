@@ -83,6 +83,13 @@ fn repository_discovery_rejects_unregistered_sources_projects_and_cases() {
 fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
+    let sample = root.join("samples/sample-core");
+    fs::create_dir_all(&sample).unwrap();
+    fs::write(
+        sample.join("acacia.toml"),
+        "[project]\nname = \"sample-core\"\n",
+    )
+    .unwrap();
     let project = root.join("dotnet/Registered");
     fs::create_dir_all(&project).unwrap();
     fs::write(

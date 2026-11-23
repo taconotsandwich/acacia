@@ -1,6 +1,6 @@
 #[path = "support.rs"]
 mod shared;
-pub(crate) use shared::*;
+pub(crate) use shared::{metric, registry, registry_text};
 
 pub(crate) fn namespace(parent: &std::path::Path) -> std::path::PathBuf {
     let root = parent.join("source");
