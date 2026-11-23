@@ -39036,6 +39036,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_render_texture_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_render_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
+
+    internal static StatusCode acacia_ui_element_render_texture_set(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_render_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_render_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_render_texture_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Read one UICanvas's retained semantic actions from a cursor as an ActionBatch wire message. Returns the bytes written, -(required length) when the buffer is too small, or -1 on failure.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_actions_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

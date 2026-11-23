@@ -14,6 +14,7 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_gpu::{Handle, RenderTextureRegistry};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{
@@ -36,15 +37,20 @@ pub struct UiCameraViewport {
     pub y: f32,
     pub width: f32,
     pub height: f32,
+    /// The size in pixels of the render texture the camera draws into, or
+    /// `None` when it draws into its window. A texture no longer registered
+    /// has no size, `[0, 0]`.
+    pub texture_size: Option<[u32; 2]>,
 }
 
 impl UiCameraViewport {
-    /// The whole target.
+    /// The whole window.
     pub const FULL: Self = Self {
         x: 0.0,
         y: 0.0,
         width: 1.0,
         height: 1.0,
+        texture_size: None,
     };
 
     /// `[x, y, width, height]`, the shape layout, paint and hit testing pass
@@ -62,6 +68,7 @@ impl From<CameraViewport> for UiCameraViewport {
             y: viewport.y,
             width: viewport.width,
             height: viewport.height,
+            texture_size: None,
         }
     }
 }
@@ -113,19 +120,37 @@ pub fn register_ui_camera_target_validator(world: &mut World, validator: UiCamer
         .register_target_validator(validator);
 }
 
-/// Replace `viewports` with the rectangle every live camera owns.
+/// Replace `viewports` with the rectangle every live camera owns, and the
+/// render texture it draws into when it draws into one.
 pub fn collect_ui_camera_viewports(
     world: &World,
     viewports: &mut HashMap<Entity, UiCameraViewport>,
 ) {
     let mut collected: HashMap<Entity, CameraViewport> = HashMap::new();
     acacia_render::collect_camera_viewports(world, &mut collected);
+    let mut targets: HashMap<Entity, u64> = HashMap::new();
+    acacia_render::collect_camera_target_textures(world, &mut targets);
+    let registry = world.get_resource::<RenderTextureRegistry>();
+    let texture_size = |entity: &Entity| {
+        let bits = *targets.get(entity)?;
+        Some(
+            registry
+                .as_deref()
+                .and_then(|registry| registry.get(Handle::from_bits(bits)))
+                .map_or([0, 0], |texture| [texture.width, texture.height]),
+        )
+    };
     viewports.clear();
-    viewports.extend(
-        collected
-            .into_iter()
-            .map(|(entity, viewport)| (entity, UiCameraViewport::from(viewport))),
-    );
+    viewports.extend(collected.into_iter().map(|(entity, viewport)| {
+        let texture_size = texture_size(&entity);
+        (
+            entity,
+            UiCameraViewport {
+                texture_size,
+                ..UiCameraViewport::from(viewport)
+            },
+        )
+    }));
 }
 
 /// Whether `target` is an entity a canvas may name as its screen camera.

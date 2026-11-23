@@ -954,6 +954,7 @@
     <Compile Include="UI/UICanvas.cs" />
     <Compile Include="Enablement/UICanvas.g.cs" />
     <Compile Include="UI/UICanvasMount.cs" />
+    <Compile Include="UI/UICanvasImage.cs" />
     <Compile Include="UI/UICollectionRecord.cs" />
     <Compile Include="UI/UIIdentity.cs" />
     <Compile Include="UI/UIPresentation.cs" />

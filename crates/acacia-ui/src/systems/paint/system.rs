@@ -111,28 +111,7 @@ pub fn ui_paint_system(world: &mut World) {
             view_index,
             view_count,
             layout_size,
-            screen_rect: frame_context
-                .window_sizes
-                .get(&state.target_window)
-                .copied()
-                .and_then(|(vp_w, vp_h)| {
-                    let scale_factor = frame_context.window_scale(state.target_window);
-                    let authoring_rect = authoring_screen_camera_target(
-                        state,
-                        frame_context.authoring_preview.as_ref(),
-                    )
-                    .map(|target| target.rect);
-                    let runtime_viewport =
-                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
-                    screen_space_rect(
-                        state,
-                        vp_w,
-                        vp_h,
-                        scale_factor,
-                        authoring_rect,
-                        runtime_viewport,
-                    )
-                }),
+            screen_rect: canvas_screen_rect(state, &frame_context),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,

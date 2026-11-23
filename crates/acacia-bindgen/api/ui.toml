@@ -109,6 +109,17 @@ params = [
 doc = "Mount a UICanvas at an element of another canvas, or draw it on its own window again with host 0."
 
 [[functions]]
+name = "acacia_ui_element_render_texture_set"
+returns = "StatusCode"
+params = [
+    { name = "canvas_entity", type = "Entity" },
+    { name = "element_slot", type = "u64" },
+    { name = "element_generation", type = "u32" },
+    { name = "texture", type = "u64" },
+]
+doc = "Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it."
+
+[[functions]]
 name = "acacia_ui_presentation_actions_read"
 returns = "i32"
 params = [

@@ -130,6 +130,54 @@ fn an_ordinary_viewport_survives_the_crossing_unchanged() {
     );
 }
 
+/// Which camera draws into which render texture, for the providers below.
+struct DrawnInto(HashMap<Entity, u64>);
+
+impl acacia_ecs::Resource for DrawnInto {}
+
+fn three_cameras(_: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
+    for index in 1..=3 {
+        viewports.insert(Entity::new(index, 1), CameraViewport::FULL);
+    }
+}
+
+fn drawn_into(world: &World, targets: &mut HashMap<Entity, u64>) {
+    targets.extend(world.resource::<DrawnInto>().0.iter());
+}
+
+#[test]
+fn a_camera_drawing_into_a_render_texture_reports_the_texture_size() {
+    use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+
+    let mut world = World::new();
+    let mut registry = RenderTextureRegistry::new();
+    let live = registry
+        .create(64, 32, RenderTextureFormat::Default)
+        .expect("a render texture with area is created");
+    let gone = registry
+        .create(8, 8, RenderTextureFormat::Default)
+        .expect("a render texture with area is created");
+    assert!(registry.destroy(gone));
+    world.insert_resource(registry);
+    let (window, texture, destroyed) = (Entity::new(1, 1), Entity::new(2, 1), Entity::new(3, 1));
+    world.insert_resource(DrawnInto(HashMap::from([
+        (texture, live.to_bits()),
+        (destroyed, gone.to_bits()),
+    ])));
+    let mut providers = CameraViewportProviders::new();
+    providers.register_viewport_provider(three_cameras);
+    providers.register_target_texture_provider(drawn_into);
+    world.insert_resource(providers);
+
+    let mut viewports = HashMap::new();
+    collect_ui_camera_viewports(&world, &mut viewports);
+
+    let size = |camera| viewports[&camera].texture_size;
+    assert_eq!(size(window), None);
+    assert_eq!(size(texture), Some([64, 32]));
+    assert_eq!(size(destroyed), Some([0, 0]));
+}
+
 #[test]
 fn a_world_with_no_camera_registry_reports_no_targets_and_no_viewports() {
     let world = World::new();

@@ -3,13 +3,15 @@ use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 use acacia_app::App;
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId, AssetRef};
-use acacia_ecs::{Component, Entity, IncludeInactive, Phase, Resource, World};
+use acacia_ecs::{Active, Component, Entity, IncludeInactive, Phase, Resource, World};
 use acacia_gpu::{RenderTexture, RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::{
     AssetError, AssetServer, Handle,
     loader::{AssetLoader, LoadContext},
 };
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeError};
+
+use crate::CameraViewportProviders;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RenderTextureAsset {
@@ -168,8 +170,28 @@ pub fn register_render_texture_assets<C: RenderTextureCamera>(app: &mut App) {
     if app.world.get_resource::<AssetTargets>().is_none() {
         app.add_resource(AssetTargets::default());
     }
+    if app
+        .world
+        .get_resource::<CameraViewportProviders>()
+        .is_none()
+    {
+        app.add_resource(CameraViewportProviders::new());
+    }
+    app.world
+        .resource_mut::<CameraViewportProviders>()
+        .register_target_texture_provider(target_textures_into::<C>);
     app.schedule
         .add_exclusive_system(Phase::EarlyUpdate, prepare_targets::<C>);
+}
+
+/// Every active camera of type `C` that draws into a render texture.
+fn target_textures_into<C: RenderTextureCamera>(world: &World, targets: &mut HashMap<Entity, u64>) {
+    world.query_each::<(Entity, &C), Active, ()>(|(entity, camera)| {
+        let target = camera.target_texture();
+        if target != 0 {
+            targets.insert(entity, target);
+        }
+    });
 }
 
 fn prepare_targets<C: RenderTextureCamera>(world: &mut World) {

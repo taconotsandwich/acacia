@@ -1098,6 +1098,7 @@ files = [
   "UI/UICanvas.cs",
   "Enablement/UICanvas.g.cs",
   "UI/UICanvasMount.cs",
+  "UI/UICanvasImage.cs",
   "UI/UICollectionRecord.cs",
   "UI/UIIdentity.cs",
   "UI/UIPresentation.cs",

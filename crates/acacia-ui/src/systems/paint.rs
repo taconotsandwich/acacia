@@ -27,10 +27,7 @@ use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, UiDocumentStore};
 
 use super::coordinates::ChildSpace;
-use super::{
-    authoring_screen_camera_target, screen_camera_viewport_for_state, screen_space_rect,
-    ui_frame_context,
-};
+use super::{canvas_screen_rect, ui_frame_context};
 
 // Computed styles and the public style ABI keep authored sRGB values. Paint
 // instances and sampled images meet in linear RGB at this boundary.

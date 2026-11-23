@@ -3328,6 +3328,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_set();
         #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_element_render_texture_set();
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_actions_read();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_canvas_alive();
@@ -6788,6 +6790,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_canvas_remove as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_set as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_element_render_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_actions_read as *const () as usize);
     #[cfg(feature = "acacia-ui")]

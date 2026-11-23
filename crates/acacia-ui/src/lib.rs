@@ -5,6 +5,7 @@ pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;
 pub(crate) mod containers;
+pub mod element_image;
 pub mod extension;
 pub mod geometry_cache;
 pub mod mounted;
@@ -50,6 +51,10 @@ pub use canvas::{
 };
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
+pub use element_image::{
+    UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image,
+    ui_element_image_pump, ui_element_image_system,
+};
 pub use extension::{
     UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame,
     UiExtensionRefusal, UiMountedExtension, UiMountedExtensions, ui_extension_system,

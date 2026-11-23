@@ -393,11 +393,15 @@ pub struct CameraViewportPixels {
 pub type CameraViewportProvider =
     fn(world: &World, viewports: &mut HashMap<Entity, CameraViewport>);
 pub type CameraTargetValidator = fn(world: &World, target: Entity) -> bool;
+/// Adds the cameras that draw into a render texture, by the raw bits of the
+/// texture's handle in the render texture registry.
+pub type CameraTargetTextureProvider = fn(world: &World, targets: &mut HashMap<Entity, u64>);
 
 #[derive(Default)]
 pub struct CameraViewportProviders {
     viewport_providers: Vec<CameraViewportProvider>,
     target_validators: Vec<CameraTargetValidator>,
+    target_texture_providers: Vec<CameraTargetTextureProvider>,
 }
 
 impl Resource for CameraViewportProviders {}
@@ -415,6 +419,10 @@ impl CameraViewportProviders {
         self.target_validators.push(validator);
     }
 
+    pub fn register_target_texture_provider(&mut self, provider: CameraTargetTextureProvider) {
+        self.target_texture_providers.push(provider);
+    }
+
     pub fn collect_viewports(
         &self,
         world: &World,
@@ -429,6 +437,12 @@ impl CameraViewportProviders {
         self.target_validators
             .iter()
             .any(|validator| validator(world, target))
+    }
+
+    pub fn collect_target_textures(&self, world: &World, targets: &mut HashMap<Entity, u64>) {
+        for provider in &self.target_texture_providers {
+            provider(world, targets);
+        }
     }
 }
 
@@ -456,6 +470,15 @@ pub fn is_camera_target(world: &World, target: Entity) -> bool {
     world
         .get_resource::<CameraViewportProviders>()
         .is_some_and(|providers| providers.is_target_camera(world, target))
+}
+
+/// The render texture every camera that draws into one draws into, by camera.
+/// A camera that draws into its window is left out.
+pub fn collect_camera_target_textures(world: &World, targets: &mut HashMap<Entity, u64>) {
+    targets.clear();
+    if let Some(providers) = world.get_resource::<CameraViewportProviders>() {
+        providers.collect_target_textures(world, targets);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
