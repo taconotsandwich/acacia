@@ -5,7 +5,6 @@ use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
 #[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::InputResource;
-use acacia_loader::Handle;
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_material::MaterialStore;
 use acacia_node::create_node;

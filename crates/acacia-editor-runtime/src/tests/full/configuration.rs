@@ -370,7 +370,10 @@ enabled = ["acacia-tilemap"]
     assert!(registry.get_by_name("Tilemap2D").is_some());
 }
 
-#[cfg(feature = "editor-package-acacia-animation2d")]
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-audio"
+))]
 #[test]
 fn project_2d_engine_packages_expose_managed_component_probes() {
     const ANIMATOR_2D_KIND: u32 = 36;
@@ -393,9 +396,9 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
         .add_component(entity, acacia_audio::AudioSource2D::default());
     app.world.add_component(
         entity,
-        acacia_animation2d::Animator2D::new(
-            Handle::<acacia_animation2d::SpriteAnimationClip>::new(AssetId::new()),
-        ),
+        acacia_animation2d::Animator2D::new(acacia_loader::Handle::<
+            acacia_animation2d::SpriteAnimationClip,
+        >::new(AssetId::new())),
     );
 
     assert_eq!(
