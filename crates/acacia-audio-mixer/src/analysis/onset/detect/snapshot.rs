@@ -1,6 +1,5 @@
 use super::*;
 use serde::{Deserialize, Serialize};
-test_access! {
 
 #[derive(Serialize, Deserialize)]
 pub(in crate::analysis::onset) struct State<R = Vec<f32>> {
@@ -16,24 +15,21 @@ pub(in crate::analysis::onset) struct State<R = Vec<f32>> {
     count: u64,
     dropped: u64,
 }
-}
 
 impl Detector {
-    test_access! {
-        pub(in crate::analysis::onset) fn snapshot(&self) -> State<&[f32]> {
-            State {
-                previous: &self.previous,
-                history: &self.history,
-                history_head: self.history_head,
-                held: self.held,
-                silence: self.silence,
-                start: self.start,
-                previous_flux: self.previous_flux,
-                candidate: self.candidate,
-                last_onset: self.last_onset,
-                count: self.count,
-                dropped: self.dropped,
-            }
+    pub(in crate::analysis::onset) fn snapshot(&self) -> State<&[f32]> {
+        State {
+            previous: &self.previous,
+            history: &self.history,
+            history_head: self.history_head,
+            held: self.held,
+            silence: self.silence,
+            start: self.start,
+            previous_flux: self.previous_flux,
+            candidate: self.candidate,
+            last_onset: self.last_onset,
+            count: self.count,
+            dropped: self.dropped,
         }
     }
 

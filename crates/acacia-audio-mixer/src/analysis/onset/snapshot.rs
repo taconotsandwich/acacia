@@ -6,7 +6,6 @@ use crate::command_capture::processor_snapshot::BorrowedSnapshot;
 use acacia_audio_dsp::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
-test_access! {
 
 #[derive(Serialize, Deserialize)]
 struct State<D = OnsetOptions, S = Vec<u8>, R = Vec<f32>> {
@@ -16,7 +15,6 @@ struct State<D = OnsetOptions, S = Vec<u8>, R = Vec<f32>> {
     shared: shared::State,
     sample_rate: u32,
     next_sample: Option<u64>,
-}
 }
 
 type BorrowedState<'a> = State<&'a OnsetOptions, BorrowedSnapshot<'a>, &'a [f32]>;
@@ -30,18 +28,16 @@ impl OnsetAnalyzer {
         };
         options
     }
-    test_access! {
 
-        fn snapshot(&self) -> Result<BorrowedState<'_>, DspSnapshotError> {
-            Ok(State {
-                options: self.options(),
-                spectrum: BorrowedSnapshot::analyzer(&self.spectrum)?,
-                detector: self.detector.snapshot(),
-                shared: self.shared.snapshot(),
-                sample_rate: self.sample_rate,
-                next_sample: self.next_sample,
-            })
-        }
+    fn snapshot(&self) -> Result<BorrowedState<'_>, DspSnapshotError> {
+        Ok(State {
+            options: self.options(),
+            spectrum: BorrowedSnapshot::analyzer(&self.spectrum)?,
+            detector: self.detector.snapshot(),
+            shared: self.shared.snapshot(),
+            sample_rate: self.sample_rate,
+            next_sample: self.next_sample,
+        })
     }
 
     pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {

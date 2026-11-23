@@ -1,5 +1,5 @@
 use super::*;
-use crate::analysis::{OnsetAnalyzer, OnsetShared};
+use acacia_audio_mixer::analysis::{OnsetAnalyzer, OnsetShared};
 use std::sync::Arc;
 
 fn bursts() -> AudioClip {

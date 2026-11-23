@@ -226,3 +226,6 @@ fn invalid_options_do_not_prepare_unbounded_work() {
 #[path = "onset_support.rs"]
 mod support;
 use support::{RATE, bursts};
+
+#[path = "onset_memory.rs"]
+mod memory;

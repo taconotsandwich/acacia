@@ -11,7 +11,6 @@ pub struct OnsetShared {
     events: crossbeam_channel::Receiver<OnsetEvent>,
     _reservation: Option<acacia_audio_core::memory::MemoryReservation>,
 }
-test_access! {
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct State {
@@ -20,7 +19,6 @@ pub(super) struct State {
     sample_rate: u32,
     counters: [u64; 4],
     reset: bool,
-}
 }
 
 impl State {
@@ -39,21 +37,19 @@ impl State {
 }
 
 impl OnsetShared {
-    test_access! {
-        pub(super) fn snapshot(&self) -> State {
-            State {
-                sequence: self.sequence.load(Ordering::Relaxed),
-                levels: self
-                    .levels
-                    .each_ref()
-                    .map(|slot| slot.load(Ordering::Relaxed)),
-                sample_rate: self.sample_rate.load(Ordering::Relaxed),
-                counters: self
-                    .counters
-                    .each_ref()
-                    .map(|slot| slot.load(Ordering::Relaxed)),
-                reset: self.reset.load(Ordering::Acquire),
-            }
+    pub(super) fn snapshot(&self) -> State {
+        State {
+            sequence: self.sequence.load(Ordering::Relaxed),
+            levels: self
+                .levels
+                .each_ref()
+                .map(|slot| slot.load(Ordering::Relaxed)),
+            sample_rate: self.sample_rate.load(Ordering::Relaxed),
+            counters: self
+                .counters
+                .each_ref()
+                .map(|slot| slot.load(Ordering::Relaxed)),
+            reset: self.reset.load(Ordering::Acquire),
         }
     }
 

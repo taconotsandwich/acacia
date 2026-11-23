@@ -32,10 +32,6 @@ pub use acacia_audio_mixer::analysis::SpectrumWindow;
 #[path = "tests/analysis/mod.rs"]
 pub(crate) mod tests;
 
-#[cfg(all(test, feature = "analysis"))]
-#[path = "tests/seams/analysis/onset.rs"]
-pub(crate) mod onset;
-
 #[cfg(test)]
 #[path = "tests/seams/analysis/memory.rs"]
 pub(crate) mod memory;
@@ -69,8 +65,4 @@ pub(crate) use acacia_audio_mixer::analysis::envelope::{EnvelopeAnalyzer, Envelo
 #[cfg(test)]
 pub(crate) use acacia_audio_mixer::analysis::loudness::{LoudnessAnalyzer, LoudnessShared};
 #[cfg(all(test, feature = "analysis"))]
-pub(crate) use acacia_audio_mixer::analysis::onset::OnsetAnalyzer;
-#[cfg(all(test, feature = "analysis"))]
 pub(crate) use acacia_audio_mixer::analysis::spectrum::{SpectrumAnalyzer, SpectrumShared};
-#[cfg(all(test, feature = "analysis"))]
-pub(crate) use onset::OnsetShared;

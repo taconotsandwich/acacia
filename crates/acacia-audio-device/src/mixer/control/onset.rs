@@ -57,3 +57,7 @@ impl AudioMixer {
             .and_then(|shared| shared.poll())
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/mixer/onset_memory.rs"]
+mod memory_tests;
