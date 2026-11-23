@@ -23,7 +23,13 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
     }
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    any(
+        feature = "test-support",
+        all(feature = "acacia-rendering3d", not(feature = "server"))
+    )
+))]
 fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
