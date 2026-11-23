@@ -379,14 +379,9 @@
         }
 
         // Warm the scratch sets to their steady-state allocation before pinning a
-        // baseline. `cleanup_tracked_entities` is drained entry-by-entry with
-        // `remove`, which leaves hash-table tombstones; the first drain settles a
-        // table that was never tombstoned, so it reports a different `capacity()`
-        // than every later drain. That hash-seed-dependent settling lives entirely
-        // in this one warm-up cycle, after which the buffers are reused verbatim and
-        // their capacity is stable. (Asserting exact capacity straight after the
-        // first drain was the flake: the seed decided whether cycle one matched
-        // cycle two.)
+        // baseline. The first cycle grows both tables from empty, and where a
+        // table settles can depend on the hash seed, so exact capacity is pinned
+        // only from the second cycle on, when the buffers are reused verbatim.
         world.cleanup_dead_with_alive(alive.iter().copied());
 
         world.cleanup_dead_with_alive(alive.iter().copied());

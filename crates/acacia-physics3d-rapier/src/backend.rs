@@ -201,33 +201,33 @@ impl RapierBackend3D {
         &mut self,
         alive_entities: impl IntoIterator<Item = Entity>,
     ) {
-        self.cleanup_live_entities.clear();
-        self.cleanup_live_entities.extend(alive_entities);
+        // The scratch sets leave `self` while removals borrow it, and each is
+        // drained in one pass, which keeps its allocation for the next call.
+        let mut live = core::mem::take(&mut self.cleanup_live_entities);
+        let mut tracked = core::mem::take(&mut self.cleanup_tracked_entities);
+        live.clear();
+        live.extend(alive_entities);
 
-        self.cleanup_tracked_entities.clear();
-        self.cleanup_tracked_entities
-            .extend(self.entity_to_body.keys().copied());
-
-        while let Some(entity) = self.cleanup_tracked_entities.iter().next().copied() {
-            self.cleanup_tracked_entities.remove(&entity);
-            if !self.cleanup_live_entities.contains(&entity) {
+        tracked.clear();
+        tracked.extend(self.entity_to_body.keys().copied());
+        for entity in tracked.drain() {
+            if !live.contains(&entity) {
                 self.remove_body(entity);
             }
         }
 
         // A child entity's collider hangs off its parent's body, so the body
         // pass above leaves it behind when only the child is gone.
-        self.cleanup_tracked_entities
-            .extend(self.entity_to_collider.keys().copied());
-
-        while let Some(entity) = self.cleanup_tracked_entities.iter().next().copied() {
-            self.cleanup_tracked_entities.remove(&entity);
-            if !self.cleanup_live_entities.contains(&entity) {
+        tracked.extend(self.entity_to_collider.keys().copied());
+        for entity in tracked.drain() {
+            if !live.contains(&entity) {
                 self.remove_collider(entity);
             }
         }
 
-        self.cleanup_live_entities.clear();
+        live.clear();
+        self.cleanup_live_entities = live;
+        self.cleanup_tracked_entities = tracked;
     }
 
     /// Number of tracked colliders.
