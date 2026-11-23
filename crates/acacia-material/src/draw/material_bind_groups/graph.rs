@@ -85,7 +85,8 @@ impl MaterialBindGroupStore {
         for texture in &reflection.textures {
             if texture.property_type != ShaderGraphPropertyType::Texture2D {
                 return Err(format!(
-                    "shader graph texture '{}' requires a {:?} runtime image, but material image assets are two-dimensional",
+                    "shader graph texture '{}' requires a {:?} runtime image, \
+                     but material image assets are two-dimensional",
                     texture.name, texture.property_type
                 ));
             }

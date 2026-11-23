@@ -80,13 +80,16 @@ pub fn collect_draw_lists(
         Query<'_, (Entity, Option<&RenderLayers>), Active>,
         Option<Res<'_, ExclusiveCamera3D>>,
     ),
-    draw_resources: (ResMut<DrawLists>, ResMut<crate::shadow_feature::ShadowCasters>),
+    draw_resources: (
+        ResMut<DrawLists>,
+        ResMut<crate::shadow_feature::ShadowCasters>,
+        CollectShaderGraphGpuResources<'_>,
+    ),
     gpu_resources: CollectDrawGpuResources<'_>,
     scene_resources: CollectDrawSceneResources<'_>,
-    graph_gpu_resources: CollectShaderGraphGpuResources<'_>,
 ) {
     let (cameras, owners, exclusive) = view_resources;
-    let (mut draw_lists, mut shadow_casters) = draw_resources;
+    let (mut draw_lists, mut shadow_casters, graph_gpu_resources) = draw_resources;
     draw_lists.clear();
     shadow_casters.clear();
     let (

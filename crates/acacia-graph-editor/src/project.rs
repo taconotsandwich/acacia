@@ -144,7 +144,10 @@ pub(crate) fn create_shader_graph_material_asset(
         std::fs::create_dir_all(parent)?;
     }
     let content = format!(
-        "type = \"acacia.material.shadergraphmaterial\"\n\ngraph_asset = \"{graph_id}\"\nalpha_mode = \"opaque\"\ndouble_sided = false\n"
+        "type = \"acacia.material.shadergraphmaterial\"\n\n\
+         graph_asset = \"{graph_id}\"\n\
+         alpha_mode = \"opaque\"\n\
+         double_sided = false\n"
     );
     write_project_file_atomically(&material_path, content.as_bytes())?;
     let asset_id = match import_project_asset(service, state, &relative_path, false) {
