@@ -72,6 +72,12 @@ pub enum UiCompileErrorKind {
     InvalidTable { reason: String },
     #[error("no selected package declares the element <{tag}>")]
     UnknownElement { tag: String },
+    #[error("no selected package declares the attribute {name}")]
+    UnknownAttribute { name: String },
+    #[error("{attribute} names '{value}', which is no event the UI publishes")]
+    UnknownEvent { attribute: String, value: String },
+    #[error("{attribute} names no event")]
+    EmptyEventList { attribute: String },
     #[error("invalid select options: {reason}")]
     InvalidSelectOptions { reason: String },
     #[error("invalid <{tag}>: {reason}")]
@@ -238,13 +244,15 @@ impl UiCompileErrorKind {
     pub fn rejected_value(&self) -> Option<&str> {
         match self {
             Self::UnknownElement { tag } | Self::UnbindableTarget { tag, .. } => Some(tag),
+            Self::UnknownAttribute { name } => Some(name),
             Self::InvalidLocalId { value }
             | Self::DuplicateLocalId { value }
             | Self::InvalidBindingName { value, .. }
             | Self::InvalidComponentName { value, .. }
             | Self::InvalidComponentParamName { value }
             | Self::UnknownComponentParamType { value, .. }
-            | Self::InvalidComponentArgument { value, .. } => Some(value),
+            | Self::InvalidComponentArgument { value, .. }
+            | Self::UnknownEvent { value, .. } => Some(value),
             Self::DuplicateComponent { name }
             | Self::UnknownComponent { name }
             | Self::RecursiveComponent { name }
@@ -309,7 +317,10 @@ impl UiCompileErrorKind {
             | Self::UnknownItemReference { attribute, .. }
             | Self::EmptyItemField { attribute }
             | Self::InvalidItemField { attribute, .. }
-            | Self::UnreadableItemSource { attribute, .. } => Some(attribute),
+            | Self::UnreadableItemSource { attribute, .. }
+            | Self::UnknownEvent { attribute, .. }
+            | Self::EmptyEventList { attribute } => Some(attribute),
+            Self::UnknownAttribute { name } => Some(name),
             Self::EmptyLocalId | Self::InvalidLocalId { .. } | Self::DuplicateLocalId { .. } => {
                 Some(crate::source::LOCAL_ID_ATTRIBUTE)
             }

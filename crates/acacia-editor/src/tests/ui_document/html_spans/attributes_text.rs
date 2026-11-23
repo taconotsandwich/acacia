@@ -22,29 +22,45 @@ fn set_attribute_replaces_single_quoted_value_preserving_quotes() {
 
 #[test]
 fn set_attribute_inserts_missing_attribute_before_close() {
-    let edited = set_attribute(None, SMALL, "quit", "title", "Leave").unwrap();
+    let edited = set_attribute(None, SMALL, "quit", "accessibility-description", "Leave").unwrap();
     let (before, after) = diff_region(SMALL, &edited);
     assert_eq!(before, "");
-    assert_eq!(after, " title=\"Leave\"");
-    assert!(edited.contains("<button data-acacia-id=\"quit\" title=\"Leave\">Quit</button>"));
+    assert_eq!(after, " accessibility-description=\"Leave\"");
+    assert!(edited.contains(
+        "<button data-acacia-id=\"quit\" accessibility-description=\"Leave\">Quit</button>"
+    ));
 }
 
 #[test]
 fn set_attribute_escapes_special_characters() {
-    let edited = set_attribute(None, SMALL, "quit", "title", "a & b < c \"d\"").unwrap();
-    assert!(edited.contains("title=\"a &amp; b &lt; c &quot;d&quot;\""));
+    let edited = set_attribute(
+        None,
+        SMALL,
+        "quit",
+        "accessibility-description",
+        "a & b < c \"d\"",
+    )
+    .unwrap();
+    assert!(edited.contains("accessibility-description=\"a &amp; b &lt; c &quot;d&quot;\""));
     // Escaped output still parses.
     check(None, &edited).unwrap();
 }
 
 #[test]
 fn set_attribute_accepts_multibyte_value() {
-    let edited = set_attribute(None, SMALL, "title", "aria-label", "Café ☕ 日本語").unwrap();
-    assert!(edited.contains("aria-label=\"Café ☕ 日本語\""));
+    let edited = set_attribute(
+        None,
+        SMALL,
+        "title",
+        "accessibility-label",
+        "Café ☕ 日本語",
+    )
+    .unwrap();
+    assert!(edited.contains("accessibility-label=\"Café ☕ 日本語\""));
     check(None, &edited).unwrap();
     let (before, after) = diff_region(SMALL, &edited);
     assert_eq!(before, "");
-    assert_eq!(after, " aria-label=\"Café ☕ 日本語\"");
+    assert_eq!(after, " accessibility-label=\"Café ☕ 日本語\"");
 }
 
 #[test]
@@ -57,14 +73,14 @@ fn set_attribute_rejects_invalid_name() {
 
 #[test]
 fn remove_attribute_drops_attribute_and_leading_space() {
-    let edited = set_attribute(None, SMALL, "quit", "title", "Leave").unwrap();
-    let restored = remove_attribute(None, &edited, "quit", "title").unwrap();
+    let edited = set_attribute(None, SMALL, "quit", "accessibility-description", "Leave").unwrap();
+    let restored = remove_attribute(None, &edited, "quit", "accessibility-description").unwrap();
     assert_eq!(restored, SMALL);
 }
 
 #[test]
 fn remove_attribute_absent_is_noop() {
-    let restored = remove_attribute(None, SMALL, "quit", "title").unwrap();
+    let restored = remove_attribute(None, SMALL, "quit", "accessibility-description").unwrap();
     assert_eq!(restored, SMALL);
 }
 

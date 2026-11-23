@@ -94,6 +94,8 @@ pub(super) fn controls() {
 pub(super) fn actions() {
     a_chord_stands_for_the_command_the_element_named();
     a_release_over_a_compatible_target_drops_on_it_and_then_ends();
+    event_delivery::a_listening_ancestor_receives_a_copy_naming_where_it_happened();
+    event_delivery::an_element_an_event_stops_at_hears_it_and_ends_the_way_up();
 }
 
 pub(super) fn focus() {
@@ -127,6 +129,9 @@ pub(super) fn popups() {
     popup_authored::authored_dialog_submission_closes_and_restores_focus();
     an_open_popup_is_placed_against_the_anchor_it_was_given();
     escape_closes_the_topmost_popup_that_asked_for_it();
+    popup_authored::a_menu_without_room_is_clamped_into_the_window_rather_than_flipped();
+    popup_authored::an_element_keeping_its_secondary_press_raises_no_menu_around_it();
+    popup_tooltip::a_caret_slides_along_the_edge_it_hangs_off();
 }
 
 pub(super) fn collections() {

@@ -1,3 +1,4 @@
+mod attributes;
 mod binding;
 mod collection;
 mod component;

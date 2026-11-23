@@ -43,6 +43,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::popups,
         entries: &[
+            (Attribute, "context-menu"),
             (Attribute, "context-menu-for"),
             (Attribute, "dismiss-on-click-away"),
             (Attribute, "dismiss-on-escape"),
@@ -50,6 +51,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "open"),
             (Attribute, "popup-alignment"),
             (Attribute, "popup-anchor"),
+            (Attribute, "popup-arrow"),
+            (Attribute, "popup-flip"),
             (Attribute, "popup-offset"),
             (Attribute, "popup-placement"),
             (Attribute, "tooltip-delay"),
@@ -162,6 +165,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "data-action"),
             (Attribute, "data-drag"),
             (Attribute, "data-drop"),
+            (Attribute, "data-on"),
+            (Attribute, "data-on-stop"),
             (Attribute, "data-shortcut"),
         ],
     },

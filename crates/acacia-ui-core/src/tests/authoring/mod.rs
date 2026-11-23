@@ -1,6 +1,12 @@
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{
+    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation,
+    UiEventId,
+};
 
-use crate::authoring::{CORE_AUTHORING_OWNER, core_authoring_fragment};
+use crate::authoring::{
+    CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event,
+    core_authoring_fragment, is_author_data_attribute,
+};
 use crate::compiled::binding_attributes;
 
 fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
@@ -108,6 +114,89 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
         "navigation-down",
     ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    }
+}
+
+#[test]
+fn every_attribute_the_popup_manager_reads_is_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+
+    for stated in ["context-menu", "popup-flip", "popup-arrow"] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    }
+}
+
+#[test]
+fn the_event_walk_attributes_are_authorable() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+
+    for stated in [EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    }
+}
+
+#[test]
+fn every_published_event_is_named_in_kebab_case() {
+    let names = [
+        "mount",
+        "hover",
+        "press",
+        "click",
+        "scroll",
+        "pan",
+        "pinch",
+        "focus",
+        "change",
+        "command",
+        "submit",
+        "drag",
+        "drag-over",
+        "popup",
+        "transition",
+        "animation",
+        "layout",
+    ];
+    let mut published: Vec<UiEventId> = UI_EVENT_TABLE.iter().map(|row| row.id).collect();
+    published.dedup();
+
+    let named: Vec<Option<UiEventId>> = names.iter().map(|name| authored_event(name)).collect();
+
+    assert_eq!(named, published.into_iter().map(Some).collect::<Vec<_>>());
+}
+
+#[test]
+fn an_event_the_table_never_publishes_has_no_name() {
+    assert_eq!(authored_event("key"), None, "reserved: no row publishes it");
+    assert_eq!(
+        authored_event("load"),
+        None,
+        "reserved: no row publishes it"
+    );
+    assert_eq!(authored_event("dragover"), None);
+    assert_eq!(authored_event("Click"), None);
+    assert_eq!(authored_event(""), None);
+}
+
+#[test]
+fn author_data_is_every_data_name_outside_the_engine_families() {
+    for author in [
+        "data-role",
+        "data-label",
+        "data-graph-surface",
+        "data-online",
+    ] {
+        assert!(is_author_data_attribute(author), "{author}");
+    }
+    for engine in [
+        "data-bind-txt",
+        "data-item-kee",
+        "data-on-stp",
+        "data-acacia-name",
+        "data-",
+        "aria-label",
+        "title",
+    ] {
+        assert!(!is_author_data_attribute(engine), "{engine}");
     }
 }
 

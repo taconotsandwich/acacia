@@ -6,7 +6,10 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryKind, UiAuthoringFragment};
+use acacia_ui_api::abi::AbiEnum;
+use acacia_ui_api::{
+    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringFragment, UiEventId,
+};
 
 use crate::compiled::binding_attributes;
 
@@ -135,6 +138,26 @@ const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 /// and the kinds a drop target accepts.
 const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-shortcut", "data-drag", "data-drop"];
 
+/// The attribute naming the events an element hears from the elements below
+/// it, as a space-separated list of event names.
+pub const EVENT_LISTEN_ATTRIBUTE: &str = "data-on";
+
+/// The attribute naming the events that go no further up than the element,
+/// as a space-separated list of event names.
+pub const EVENT_STOP_ATTRIBUTE: &str = "data-on-stop";
+
+/// Attributes the event walk reads: what an ancestor asks to hear from below,
+/// and where an event's way up ends.
+const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE];
+
+/// The `data-` families the engine names its own attributes in.
+///
+/// Every other `data-` name is the author's: the engine reads nothing from it,
+/// and a stylesheet selects on it or shows it through `attr()`. A name inside
+/// one of these families that no fragment declares is a misspelling of an
+/// engine attribute, not author data.
+const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-bind-", "data-item-", "data-on-"];
+
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
     "name",
@@ -159,8 +182,9 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
 
 /// Attributes the popup manager reads: what a popup opens against and where,
 /// what it owns while it is up and what closes it, how long a tooltip waits
-/// before it shows, what a context menu is the menu of, and whether the popup
-/// is up at all.
+/// before it shows, what a context menu is the menu of, what a secondary press
+/// on an element raises, whether a popup may open on its other side, the
+/// element its arrow is, and whether the popup is up at all.
 ///
 /// `open` is the popup's state rather than a request: the manager writes it
 /// when a gesture or a command opens or closes one, and an author or a script
@@ -175,6 +199,9 @@ const POPUP_ATTRIBUTES: &[&str] = &[
     "dismiss-on-escape",
     "tooltip-delay",
     "context-menu-for",
+    "context-menu",
+    "popup-flip",
+    "popup-arrow",
     "open",
 ];
 
@@ -317,6 +344,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (&["d", "stroke-width"][..], IMAGE_SCENARIO),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
+        (EVENT_ATTRIBUTES, ACTION_SCENARIO),
         (POPUP_ATTRIBUTES, POPUP_SCENARIO),
         (ACCESSIBILITY_ATTRIBUTES, ACCESSIBILITY_SCENARIO),
         (FOCUS_ATTRIBUTES, FOCUS_SCENARIO),
@@ -333,6 +361,45 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
             .expect("binding attribute names are descriptor keys");
     }
     fragment
+}
+
+/// Whether `name` is author data: a `data-` attribute outside the families the
+/// engine names its own attributes in.
+///
+/// The engine reads nothing from author data, so no fragment declares it and
+/// the compiler keeps it for the stylesheet rather than refusing it.
+pub fn is_author_data_attribute(name: &str) -> bool {
+    name.strip_prefix("data-")
+        .is_some_and(|rest| !rest.is_empty())
+        && !ENGINE_DATA_FAMILIES
+            .iter()
+            .any(|family| name.starts_with(family))
+}
+
+/// The event `name` spells in `data-on` and `data-on-stop`.
+///
+/// An event's name is its identifier in kebab case: `click`, `drag-over`. Only
+/// an event the event table publishes has one, so a document cannot ask to
+/// hear an event that never arrives.
+pub fn authored_event(name: &str) -> Option<UiEventId> {
+    UiEventId::ALL
+        .iter()
+        .zip(<UiEventId as AbiEnum>::ABI_VARIANTS)
+        .find(|(_, variant)| spells_in_kebab_case(variant.name, name))
+        .map(|(event, _)| *event)
+        .filter(|event| UI_EVENT_TABLE.iter().any(|row| row.id == *event))
+}
+
+/// Whether `name` is `identifier` written in kebab case.
+fn spells_in_kebab_case(identifier: &str, name: &str) -> bool {
+    let mut kebab = String::with_capacity(identifier.len() + 2);
+    for (index, character) in identifier.chars().enumerate() {
+        if character.is_ascii_uppercase() && index > 0 {
+            kebab.push('-');
+        }
+        kebab.push(character.to_ascii_lowercase());
+    }
+    kebab == name
 }
 
 fn entries(

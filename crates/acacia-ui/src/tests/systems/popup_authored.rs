@@ -233,7 +233,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
     /// right of an anchor at the right edge overlaps that anchor. A dialog
     /// still flips, and a menu that says it may flip does.
     #[test]
-    fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
+    pub(super) fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         let (mut world, canvas) = page();
         let (menu, dialog) = (
             node_index(&world, canvas, "#menu"),
@@ -292,7 +292,7 @@ tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red
     /// An element that keeps its secondary press for itself raises no menu
     /// of the element around it, and the rest of that element still does.
     #[test]
-    fn an_element_keeping_its_secondary_press_raises_no_menu_around_it() {
+    pub(super) fn an_element_keeping_its_secondary_press_raises_no_menu_around_it() {
         let (mut world, canvas) = page();
         let menu = node_index(&world, canvas, "#c-menu");
         report_pointer(
