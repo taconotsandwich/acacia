@@ -4,13 +4,21 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+default = ["ui"]
+# The C# UI property surfaces, read from the UI style crate's property table.
+# The generator binary emits them; a build that only reads audio buses or
+# emits the web bridge leaves the UI package out.
+ui = ["dep:acacia-ui-style"]
+
 [[bin]]
 name = "acacia-bindgen"
 path = "src/main.rs"
+required-features = ["ui"]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-ui-style = { path = "../acacia-ui-style" }
+acacia-ui-style = { path = "../acacia-ui-style", optional = true }
 acacia-ui-api = { path = "../acacia-ui-api" }
 serde.workspace = true
 toml = { workspace = true, features = ["parse"] }

@@ -38,7 +38,7 @@ acacia-audio = { path = "../acacia-audio", features = [
     "opus",
     "qoa",
 ] }
-acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-bindgen = { path = "../acacia-bindgen", default-features = false }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs" }
