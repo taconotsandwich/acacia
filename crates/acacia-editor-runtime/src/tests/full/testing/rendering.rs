@@ -115,10 +115,9 @@ fn capture_running_world() {
         .unwrap()
         .into_rgba8();
     assert_eq!(first.dimensions(), (64, 64));
+    assert!(first.pixels().any(|pixel| pixel[0] > pixel[1]));
     assert!(
-        first != second,
+        second.pixels().any(|pixel| pixel[1] > pixel[0]),
         "captures must see camera changes made by the live native script"
     );
-    assert!(first.pixels().any(|pixel| pixel[0] > pixel[1]));
-    assert!(second.pixels().any(|pixel| pixel[1] > pixel[0]));
 }
