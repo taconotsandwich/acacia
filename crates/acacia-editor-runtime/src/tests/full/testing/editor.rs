@@ -73,6 +73,8 @@ fn cached_managed_transport_response_does_not_repeat_the_mutation() {
     let request = serde_json::to_vec(&json!({"api":api::WORLD_WORLD_NODES_CREATE_NODE,
         "arguments":{"options":{"name":"Created once","dimension":"general"}}}))
     .unwrap();
+    // SAFETY: request stays readable for its full length. The null output
+    // has zero capacity and only queries the response length.
     let required = unsafe {
         dispatch_managed(
             request.as_ptr(),
@@ -85,6 +87,8 @@ fn cached_managed_transport_response_does_not_repeat_the_mutation() {
     for _ in 0..2 {
         let mut bytes = vec![0; required as usize];
         assert_eq!(
+            // SAFETY: The null request reuses the cached response, and bytes
+            // provides a separate writable buffer of the advertised capacity.
             unsafe { dispatch_managed(std::ptr::null(), 0, bytes.as_mut_ptr(), required) },
             required
         );

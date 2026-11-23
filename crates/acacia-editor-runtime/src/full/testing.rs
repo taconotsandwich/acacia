@@ -130,12 +130,12 @@ impl RuntimePlayBackend {
         #[cfg(feature = "editor-package-acacia-rendering3d")]
         let mut editor_host = editor_host;
         #[cfg(feature = "editor-package-acacia-rendering3d")]
-        if options.presentation == TestPresentation::Offscreen {
-            if let Some(host) = &mut editor_host {
-                let (width, height) = self.viewport_size();
-                self.test_editor_viewport =
-                    Some(host.install_viewport(width, height, options.gpu_adapter)?);
-            }
+        if options.presentation == TestPresentation::Offscreen
+            && let Some(host) = &mut editor_host
+        {
+            let (width, height) = self.viewport_size();
+            self.test_editor_viewport =
+                Some(host.install_viewport(width, height, options.gpu_adapter)?);
         }
         let mut world = if editor_host.is_some() {
             fixture::empty()

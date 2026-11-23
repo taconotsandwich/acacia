@@ -392,10 +392,10 @@ mod tests;
 #[cfg(feature = "project-tests")]
 impl Drop for RuntimePlayBackend {
     fn drop(&mut self) {
-        if self.test_session.is_some() {
-            if let Err(error) = acacia_test::ProjectTestWorker::shutdown_test_worker(self) {
-                tracing::error!(%error, "project test cleanup failed while dropping the worker");
-            }
+        if self.test_session.is_some()
+            && let Err(error) = acacia_test::ProjectTestWorker::shutdown_test_worker(self)
+        {
+            tracing::error!(%error, "project test cleanup failed while dropping the worker");
         }
     }
 }

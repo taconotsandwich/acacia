@@ -233,6 +233,8 @@ unsafe extern "C" fn dispatch_managed(
     output: *mut u8,
     capacity: i32,
 ) -> i32 {
+    // SAFETY: The caller supplies non-overlapping request and output buffers
+    // valid for length and capacity; exchange validates counts and nulls.
     RESPONSE.with(|response| unsafe {
         response.exchange(request, length, output, capacity, |request| {
             MANAGED_HOST.with(|current| {
