@@ -88,10 +88,17 @@ pub(crate) fn acquire_matched<'w, Q: WorldQuery, P: ActivityPolicy, F: QueryFilt
     cached: Option<&[ArchetypeId]>,
     write_cursor: ChangeCursor,
 ) -> Vec<TableGuard<'w, Q, P, F>> {
-    let required = validated_required_components::<Q, P, F>();
+    // A cached list comes from a QueryState, which validated the access when
+    // it was built.
+    let required = if cached.is_some() {
+        required_components::<Q>()
+    } else {
+        validated_required_components::<Q, P, F>()
+    };
 
     let mut tables = Vec::new();
     if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
+        tables.reserve(cached.len());
         for &id in cached {
             let table = archetypes.get(id);
             if !table.is_empty() {
