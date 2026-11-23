@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Tweening;
@@ -108,7 +107,7 @@ public sealed class TweenMaterialTargetTests
             int calls = 0;
             handle.OnTerminated(result => { Assert.Equal(expected, result.Outcome); calls++; });
             var (lo, hi) = authored ? Material.GuidToLoHi(project.Asset.Id.Value) : (builtin.IdLo, builtin.IdHi);
-            Assert.Equal((byte)1, Export<ChangeFixture>("acacia_test_tween_material_change")(lo, hi, replace ? (byte)1 : (byte)0));
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_tween_material_change(lo, hi, replace ? (byte)1 : (byte)0));
             if (complete) { handle.Complete(); TweenPlugin.DrainCallbacks(); } else TweenPlugin.Advance(0.1);
             Assert.False(handle.IsActive); Assert.Equal(1, calls); Assert.Equal(0, TweenCallbackRegistry.LiveCount);
         });
@@ -141,20 +140,15 @@ public sealed class TweenMaterialTargetTests
         internal float Other { get => GetFloat(_other); set => SetFloat(_other, value); }
         internal Color Tint => GetColor(_tint);
     }
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong InstallFixture();
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong KeyFixture(byte kind);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate byte ChangeFixture(ulong lo, ulong hi, byte change);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate byte PresentFixture();
-    private static T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(NativeFfiFixture.LoadedHandle, name));
-    private static ulong Key(byte kind) => Export<KeyFixture>("acacia_test_tween_material_property_key")(kind);
-    private static byte OverridePresent() => Export<PresentFixture>("acacia_test_tween_material_override_present")();
+    private static ulong Key(byte kind) => NativeTestFixtures.acacia_test_tween_material_property_key(kind);
+    private static byte OverridePresent() => NativeTestFixtures.acacia_test_tween_material_override_present();
     private static void WithMaterials(Action<PbrMaterial, AuthoredMaterial> action)
     {
         if (!NativeFfiFixture.IsAvailable("tween material adapters", "acacia_test_tween_material_install", "acacia_test_world_install")) return;
         ulong world = NativeTestFixtures.acacia_test_world_install(); Assert.NotEqual(0ul, world);
         try
         {
-            ulong signature = Export<InstallFixture>("acacia_test_tween_material_install")(); Assert.NotEqual(0ul, signature);
+            ulong signature = NativeTestFixtures.acacia_test_tween_material_install(); Assert.NotEqual(0ul, signature);
             action(new PbrMaterial(), new AuthoredMaterial(signature));
         }
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }

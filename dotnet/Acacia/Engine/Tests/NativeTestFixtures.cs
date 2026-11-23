@@ -62,4 +62,56 @@ internal static partial class NativeTestFixtures
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_world_uninstall(ulong handle);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_tween_audio_voice();
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_test_tween_native_output_failure();
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_tween_camera_create(byte kind);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_tween_camera_resize(uint width, uint height);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial float acacia_test_tween_camera_zoom(ulong entity);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_tween_material_install();
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_tween_material_property_key(byte kind);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_tween_material_change(ulong lo, ulong hi, byte change);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_tween_material_override_present();
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_tween_ui_install();
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_tween_ui_element(ulong canvas, byte second, byte generation);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial float acacia_test_tween_ui_value(ulong canvas, ulong slot, uint generation, byte field);
+
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_tween_ui_change(ulong canvas, byte change);
 }

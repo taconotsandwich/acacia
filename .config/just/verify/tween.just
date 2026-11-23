@@ -1,24 +1,24 @@
 # Full public surface, adapters, lifecycle, scheduling, and native boundary.
-[group("tween"), group("general")]
-[metadata("id=tween.native", "timeout=1800", "host=unix-desktop", "kind=libtest")]
+[private, group("tween"), group("general")]
+[metadata("id=tween.native", "timeout=1800", "host=per-host", "kind=libtest")]
 tween-native:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --all-features
 
 # Allocation assertions without profiler instrumentation.
-[group("tween"), group("general")]
-[metadata("id=tween.allocations", "timeout=1200", "host=unix-desktop", "kind=libtest")]
+[private, group("tween"), group("general")]
+[metadata("id=tween.allocations", "timeout=1200", "host=per-host", "kind=libtest")]
 tween-allocations:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-2d,dimension-3d,ffi,audio,camera-2d,camera-3d,material,ui-test-support,test-support --test allocations
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features dimension-2d,dimension-3d,ffi,audio,camera-2d,camera-3d,material,ui,test-fixtures --test allocations
 
 # Adapter-capable libraries for the required-native managed acceptance suite.
-[group("tween"), group("general")]
-[metadata("id=tween.managed-native-ffi", "timeout=1800", "host=unix-desktop")]
+[private, group("tween"), group("general")]
+[metadata("id=tween.managed-native-ffi", "timeout=1800", "host=per-host")]
 tween-managed-native-ffi:
     .config/just/managed-native-ffi --tween-adapters
 
 # Missing native support is a failure; retain machine-readable test evidence.
-[group("tween"), group("general")]
-[metadata("id=tween.managed", "timeout=600", "host=unix-desktop", "resource=dotnet-output", "kind=dotnet")]
+[private, group("tween"), group("general")]
+[metadata("id=tween.managed", "timeout=600", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]

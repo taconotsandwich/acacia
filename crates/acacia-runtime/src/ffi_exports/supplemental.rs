@@ -11,20 +11,46 @@ macro_rules! retain {
 pub(super) fn retain_supplemental_ffi_exports() {
     retain_application_path_exports();
     retain_script_quarantine_exports();
-    #[cfg(feature = "internal-tween-test-support")]
-    retain!(acacia_tween::ffi::test_fixtures::acacia_test_tween_audio_voice);
-    #[cfg(feature = "internal-tween-test-support")]
-    retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_native_output_failure);
-    #[cfg(feature = "internal-tween-test-support")]
-    retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_create);
-    #[cfg(feature = "internal-tween-test-support")]
-    retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_resize);
-    #[cfg(feature = "internal-tween-test-support")]
+    #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
+    {
+        retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_native_output_failure);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-audio"
+    ))]
+    {
+        retain!(acacia_tween::ffi::audio_test_fixtures::acacia_test_tween_audio_voice);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-rendering2d",
+        feature = "acacia-rendering3d"
+    ))]
+    {
+        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_create);
+        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_resize);
+        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_zoom);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-ui"
+    ))]
     {
         retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_install);
         retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_element);
         retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_value);
         retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_change);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-rendering3d"
+    ))]
+    {
         retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_install);
         retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_property_key);
         retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_change);

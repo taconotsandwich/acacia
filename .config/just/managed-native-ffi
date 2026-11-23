@@ -92,9 +92,9 @@ if [ "$profile" = network ]; then
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel
 elif [ "$profile" = tween ] || [ "$profile" = tween-adapters ]; then
-    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/internal-navigation,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d
+    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/internal-navigation,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures
     if [ "$profile" = tween-adapters ]; then
-        tween_features=$tween_features,acacia-runtime/internal-tween-test-support
+        tween_features=$tween_features,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-ui,acacia-runtime/linux-x11
     fi
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         "$tween_features"

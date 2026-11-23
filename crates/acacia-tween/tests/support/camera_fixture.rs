@@ -72,3 +72,15 @@ pub extern "C" fn acacia_test_tween_camera_resize(width: u32, height: u32) -> u8
     })
     .unwrap_or(0)
 }
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_tween_camera_zoom(entity: u64) -> f32 {
+    acacia_scripting_core::ffi::access::read_world(|world| {
+        let entity = acacia_core::Entity::new(entity as u32, (entity >> 32) as u32);
+        world
+            .get_component::<Camera2D>(entity)
+            .map_or(f32::NAN, |camera| camera.zoom)
+    })
+    .unwrap_or(f32::NAN)
+}

@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tweening;
 using Acacia.Engine.UI;
@@ -183,7 +182,7 @@ public sealed class TweenUiTargetTests
         WithCanvas((canvas, first, _) =>
         {
             Change(canvas, 5);
-            var get = Export<ElementFixture>("acacia_test_tween_ui_element");
+            var get = NativeTestFixtures.acacia_test_tween_ui_element;
             var image = new UiElementId(get(canvas.Inner.Bits, 2, 0), (uint)get(canvas.Inner.Bits, 2, 1));
             var objectTarget = TweenTargets.UiVector2(canvas, image, UiPropertyId.ObjectPosition);
             var backgroundTarget = TweenTargets.UiVector2(canvas, first, UiPropertyId.BackgroundPosition);
@@ -206,21 +205,16 @@ public sealed class TweenUiTargetTests
         });
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong InstallFixture();
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate ulong ElementFixture(ulong canvas, byte second, byte generation);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate float ValueFixture(ulong canvas, ulong slot, uint generation, byte field);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate byte ChangeFixture(ulong canvas, byte change);
-    private static T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(NativeFfiFixture.LoadedHandle, name));
-    private static float Value(EntityRef canvas, UiElementId element, byte field) => Export<ValueFixture>("acacia_test_tween_ui_value")(canvas.Inner.Bits, element.Slot, element.Generation, field);
-    private static void Change(EntityRef canvas, byte change) => Assert.Equal((byte)1, Export<ChangeFixture>("acacia_test_tween_ui_change")(canvas.Inner.Bits, change));
+    private static float Value(EntityRef canvas, UiElementId element, byte field) => NativeTestFixtures.acacia_test_tween_ui_value(canvas.Inner.Bits, element.Slot, element.Generation, field);
+    private static void Change(EntityRef canvas, byte change) => Assert.Equal((byte)1, NativeTestFixtures.acacia_test_tween_ui_change(canvas.Inner.Bits, change));
     private static void WithCanvas(Action<EntityRef, UiElementId, UiElementId> action)
     {
         if (!NativeFfiFixture.IsAvailable("tween UI adapters", "acacia_test_tween_ui_install", "acacia_test_world_install")) return;
         ulong world = NativeTestFixtures.acacia_test_world_install(); Assert.NotEqual(0ul, world);
         try
         {
-            ulong canvas = Export<InstallFixture>("acacia_test_tween_ui_install")(); Assert.NotEqual(0ul, canvas);
-            var get = Export<ElementFixture>("acacia_test_tween_ui_element");
+            ulong canvas = NativeTestFixtures.acacia_test_tween_ui_install(); Assert.NotEqual(0ul, canvas);
+            var get = NativeTestFixtures.acacia_test_tween_ui_element;
             action(new EntityRef(new Entity { Bits = canvas }), new(get(canvas, 0, 0), (uint)get(canvas, 0, 1)), new(get(canvas, 1, 0), (uint)get(canvas, 1, 1)));
         }
         finally { TweenPlugin.Reset(); Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world)); }

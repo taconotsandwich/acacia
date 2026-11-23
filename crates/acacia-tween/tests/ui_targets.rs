@@ -1,4 +1,4 @@
-#![cfg(feature = "ui-test-support")]
+#![cfg(all(feature = "ui", feature = "test-fixtures"))]
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use outcomes::reported_outcome;

@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tweening;
 using Xunit;
@@ -198,15 +197,12 @@ public sealed class TweenOutputTests
         });
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate StatusCode NativeFailureFixture();
     [Fact]
     public void NativeFailureDoesNotPreventManagedDeliveryAndCleanupInAdvance()
     {
         WithWorld(() =>
         {
-            var fixture = Marshal.GetDelegateForFunctionPointer<NativeFailureFixture>(NativeLibrary.GetExport(
-                NativeFfiFixture.LoadedHandle, "acacia_test_tween_native_output_failure"));
-            Assert.Equal(StatusCode.Ok, fixture());
+            Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_tween_native_output_failure());
             int calls = 0;
             TweenClip.To(TweenTargets.Output(0f, _ => calls++), 1f, 1, Manual).Play();
             TweenClip.To(TweenTargets.Output(0f, _ => throw new InvalidOperationException("managed output failed")), 1f, 1, Manual).Play();

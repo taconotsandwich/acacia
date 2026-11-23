@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Acacia.Engine.Tweening;
 using Xunit;
 
@@ -133,14 +132,9 @@ public sealed class TweenAudioTargetTests
         });
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate ulong CreateVoiceFixture();
-
     private static AudioVoice CreateVoice()
     {
-        var create = Marshal.GetDelegateForFunctionPointer<CreateVoiceFixture>(
-            NativeLibrary.GetExport(NativeFfiFixture.LoadedHandle, "acacia_test_tween_audio_voice"));
-        ulong id = create();
+        ulong id = NativeTestFixtures.acacia_test_tween_audio_voice();
         Assert.NotEqual(0ul, id);
         return new AudioVoice(checked((uint)(id - 1)));
     }

@@ -17,7 +17,11 @@ pub struct TweenCompletedFfi {
 }
 
 mod binding;
-#[cfg(all(feature = "test-support", feature = "camera-2d", feature = "camera-3d"))]
+#[cfg(all(
+    feature = "test-fixtures",
+    feature = "camera-2d",
+    feature = "camera-3d"
+))]
 #[path = "../tests/support/camera_fixture.rs"]
 pub mod camera_test_fixtures;
 mod capacity;
@@ -31,11 +35,11 @@ pub use definition::{
 mod diagnostics;
 mod dispatch;
 mod error;
-#[cfg(all(feature = "test-support", feature = "material"))]
+#[cfg(all(feature = "test-fixtures", feature = "material"))]
 #[path = "../tests/support/material_fixture.rs"]
 pub mod material_test_fixtures;
 mod output;
-#[cfg(feature = "test-support")]
+#[cfg(feature = "test-fixtures")]
 #[path = "../tests/support/output_fixture.rs"]
 pub mod output_test_fixtures;
 mod playback;
@@ -44,10 +48,10 @@ mod preview;
 mod session;
 mod wait;
 pub use wait::acacia_tween_lease_wait;
-#[cfg(feature = "test-support")]
+#[cfg(all(feature = "test-fixtures", feature = "audio"))]
 #[path = "../tests/support/audio_fixture.rs"]
-pub mod test_fixtures;
-#[cfg(feature = "ui-test-support")]
+pub mod audio_test_fixtures;
+#[cfg(all(feature = "test-fixtures", feature = "ui"))]
 #[path = "../tests/support/ui_fixture.rs"]
 pub mod ui_test_fixtures;
 pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};

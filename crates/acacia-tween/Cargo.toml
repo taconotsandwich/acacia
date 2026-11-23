@@ -15,8 +15,7 @@ camera-2d = ["dimension-2d", "dep:acacia-render2d"]
 camera-3d = ["dimension-3d", "dep:acacia-render3d"]
 material = ["dep:acacia-material", "dep:acacia-render3d", "dep:acacia-shader", "dep:uuid"]
 ui = ["dep:acacia-ui", "dep:acacia-ui-api", "dep:acacia-ui-style", "dep:acacia-ui-paint"]
-ui-test-support = ["ui", "dep:acacia-ui-compiler", "dep:acacia-loader", "dep:acacia-window"]
-test-support = ["audio", "ffi", "dep:crossbeam-channel"]
+test-fixtures = ["ffi", "dep:crossbeam-channel", "dep:acacia-ui-compiler", "dep:acacia-loader", "dep:acacia-window"]
 # The tween domain's C ABI for the managed bridge. Off for the plain rlib
 # consumers; acacia-runtime turns it on with the acacia-tween package so the
 # exports reach the program image the managed side resolves `acacia_ffi`

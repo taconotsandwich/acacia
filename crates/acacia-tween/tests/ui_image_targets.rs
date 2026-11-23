@@ -1,4 +1,4 @@
-#![cfg(feature = "ui-test-support")]
+#![cfg(all(feature = "ui", feature = "test-fixtures"))]
 #[path = "support/ui_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
