@@ -3968,6 +3968,7 @@ dependencies = [
  "acacia-render3d",
  "glam 0.34.2",
  "image",
+ "serde",
  "toml",
  "tracing",
 ]
