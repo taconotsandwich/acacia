@@ -1,0 +1,68 @@
+# Acacia agent instructions
+
+Acacia is a game engine and editor in Rust with C# scripting. These rules
+apply to every agent in every harness. The skills under `.agents/skills/`
+hold the detail; the index at the end says when to read each one.
+
+## Layout
+
+- `crates/` holds every Rust package.
+- `.config/just/` holds the recipes: `verify/` declares the verifier steps
+  and their tiers, `ci/` runs the shared local CI.
+- `containers/` holds the container entry points, `containers/fedora/run`
+  among them.
+
+## Working
+
+- Work in your own worktree under `worktree/`, on your own branch. Other
+  agents work in parallel in theirs.
+- Build and check by platform, only through the repo's entry points:
+  - **Linux never builds bare metal.** Every build and check runs in
+    `containers/fedora/run` or on the shared CI (`just ci submit`).
+  - **macOS and Windows build bare metal**, through `just check` and
+    `just plan`. The host profile applies the machine's ratio from
+    `local/check.env`.
+- Never hand-set jobs, CPUs, memory or disk. Never change a machine's
+  `local/check.env` or saved CI settings.
+- Git rules are in `CONTRIBUTING.md`. The only commit trailer is its
+  `Assisted-by: <tool>; model=<provider>/<model>` line, with your real model.
+
+## Hard rules
+
+- No `[patch]`, vendored forks or dependency overrides. A broken upstream
+  stays red and goes in your report.
+- No forwarding modules, glob re-exports or `#[allow(unused_imports)]`. A
+  move rewrites every caller. Tests move with the code they test.
+- No relaxed asserts, retries or skipped tests.
+- No new CI steps and no docs unless asked.
+- JavaScript tooling uses npm and node.
+
+## Sharing the CI
+
+- The local CI is shared by every agent on this machine. Submit runs scoped
+  to your change with `--only`.
+- Cancel and clean up only your own runs.
+- The cluster lifecycle (`up`, `down`, `image`, `drain`, `stage`) belongs
+  to the integrator. Other agents' runs depend on it.
+
+## Boundaries
+
+- Never push, merge or move `main`. The integrator merges; the user decides
+  every push.
+- Report anything that breaks a rule here. Never work around it quietly.
+
+## Skills index
+
+Read the skill before acting in that situation.
+
+- Before editing code, planning a refactor or crate split, touching Cargo
+  manifests, or committing: read `.agents/skills/acacia-change/SKILL.md`.
+- Before committing, after rebasing, or when asked whether a change passes:
+  read `.agents/skills/acacia-verify/SKILL.md`.
+- When a check, CI run or row is red, flaky or timing out: read
+  `.agents/skills/acacia-red/SKILL.md`.
+- When submitting, watching or reading CI runs, or asked for CI status:
+  read `.agents/skills/acacia-ci/SKILL.md`.
+- Only as the integrator, when merging lane branches, preparing `main` for
+  a push, or cleaning up branches and worktrees: read
+  `.agents/skills/acacia-integrate/SKILL.md`.
