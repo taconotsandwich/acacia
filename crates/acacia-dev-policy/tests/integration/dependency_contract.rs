@@ -475,3 +475,6 @@ fn editor_mcp_tests_request_only_the_fixture_editor_feature() {
         "MCP tests must explicitly request only the fixture-worker path"
     );
 }
+
+#[path = "dependency_contract/ci_tools.rs"]
+mod ci_tools;
