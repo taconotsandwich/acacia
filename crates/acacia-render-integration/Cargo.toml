@@ -164,6 +164,11 @@ required-features = ["game-memory"]
 
 [features]
 default = []
+test-shader-graphs = [
+    "dep:acacia-graph",
+    "acacia-rendering3d",
+    "acacia-shader-test-support/graph-authoring",
+]
 dimension-2d = [
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
@@ -404,6 +409,7 @@ acacia-cloth = { path = "../acacia-cloth", default-features = false, optional = 
 acacia-environment = { path = "../acacia-environment", optional = true }
 acacia-environment-shader-aot = { path = "../acacia-environment-shader-aot", optional = true }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }

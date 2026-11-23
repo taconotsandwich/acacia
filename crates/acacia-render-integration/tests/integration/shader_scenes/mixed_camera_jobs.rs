@@ -39,6 +39,8 @@ mod vfx_depth;
 mod viewports;
 use multisampling::check_same_under_4x;
 mod rendering_path;
+#[cfg(feature = "test-shader-graphs")]
+mod shader_graph;
 mod target_settings;
 #[cfg(feature = "acacia-terrain3d")]
 pub(super) mod terrain;

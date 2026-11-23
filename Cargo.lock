@@ -4832,6 +4832,7 @@ dependencies = [
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-graph",
  "acacia-image",
  "acacia-light2d",
  "acacia-light2d-shader-aot",
@@ -5898,11 +5899,14 @@ dependencies = [
 name = "acacia-shader-test-support"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-graph",
  "acacia-loader",
+ "acacia-material",
  "acacia-render",
  "acacia-rhi",
  "acacia-rhi-ash",

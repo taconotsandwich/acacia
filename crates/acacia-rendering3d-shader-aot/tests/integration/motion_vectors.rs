@@ -174,9 +174,21 @@ fn a_multisampled_pixel_takes_the_motion_of_its_nearest_sample() {
 /// the moving cubes hold motion on the second frame, and none on the frames
 /// before and after.
 fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclusive<u32>) {
+    check_motion_of(gpu, sample_count, moved, |_| (unlit_blue(), glowing_blue()));
+}
+
+/// [`check_motion`], with the cubes drawn in the materials `materials` makes
+/// for the app: the unlit path's, then the deferred PBR path's.
+fn check_motion_of<U: Material + Clone, P: Material + Clone>(
+    gpu: &GpuDevice,
+    sample_count: u32,
+    moved: std::ops::RangeInclusive<u32>,
+    materials: impl FnOnce(&mut App) -> (U, P),
+) {
     let (mut app, target, camera3d) =
         composed_mixed_app(gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, sample_count);
     look_orthographically(&mut app, camera3d);
+    let (unlit, pbr) = materials(&mut app);
     install_probe(&mut app, gpu);
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
@@ -185,11 +197,11 @@ fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclus
     let unlit_min = Vec2::new(8.75, 8.25);
     let pbr_min = Vec2::new(8.75, 40.25);
     let moving = [
-        (spawn_cube(&mut app, unlit_blue(), unlit_min - MOVE), unlit_min),
-        (spawn_cube(&mut app, glowing_blue(), pbr_min - MOVE), pbr_min),
+        (spawn_cube(&mut app, unlit.clone(), unlit_min - MOVE), unlit_min),
+        (spawn_cube(&mut app, pbr.clone(), pbr_min - MOVE), pbr_min),
     ];
-    spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 8.0));
-    spawn_cube(&mut app, glowing_blue(), Vec2::new(40.0, 40.0));
+    spawn_cube(&mut app, unlit, Vec2::new(40.0, 8.0));
+    spawn_cube(&mut app, pbr, Vec2::new(40.0, 40.0));
 
     // Drawn for the first time, nothing has moved.
     let (_, motion) = render_probed(&mut app, &target, gpu);
@@ -613,6 +625,10 @@ mod teleport;
 #[path = "motion_vectors/water.rs"]
 #[cfg(feature = "acacia-water")]
 mod water;
+
+#[path = "motion_vectors/shader_graph.rs"]
+#[cfg(feature = "test-shader-graphs")]
+mod shader_graph;
 
 #[path = "motion_vectors/cut.rs"]
 mod cut;

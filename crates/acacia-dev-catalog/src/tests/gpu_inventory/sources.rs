@@ -165,6 +165,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
         "crates/acacia-render-integration/tests/integration/",
         "shader_scenes/mixed_camera_jobs/rendering_path/terrain_shadows.rs",
     ),
+    "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/shader_graph.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/target_settings.rs",
     concat!(
         "crates/acacia-render-integration/tests/integration/",
@@ -246,6 +247,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-environment-shader-aot/tests/integration/lighting/indirect/sky.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/motion_blur.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors.rs",
+    "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/shader_graph.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/cut.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/skinned.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/sprites.rs",

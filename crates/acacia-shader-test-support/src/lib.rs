@@ -17,6 +17,8 @@ use acacia_shader_groups::{CrateRegistry, ShaderRegistry};
 
 pub mod corpus;
 pub mod emission;
+#[cfg(feature = "graph-authoring")]
+pub mod graph_authoring;
 pub mod light_layout;
 pub mod reachability;
 

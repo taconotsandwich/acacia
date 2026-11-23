@@ -59,7 +59,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Testing
 
 - Steps: `breadth.acacia-rendering3d-shader-aot`, `gpu.motion-vectors`,
-  `gpu.motion-vectors-sprites`, `gpu.temporal-aa`, `gpu.temporal-views`,
+  `gpu.motion-vectors-graph`, `gpu.motion-vectors-sprites`, `gpu.temporal-aa`, `gpu.temporal-views`,
   `gpu.auto-exposure`, `gpu.volumetric-fog`, `gpu.volumetric-fog-builds`,
   `gpu.motion-blur`, `gpu.static-instances`, `gpu.render3d-lights`,
   `gpu.pipeline-cache`, `gpu.animation-morph-target` (`mesh_deform`),

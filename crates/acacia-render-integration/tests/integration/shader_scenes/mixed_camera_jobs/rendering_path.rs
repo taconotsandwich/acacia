@@ -100,12 +100,12 @@ fn add_advanced(app: &mut App) {
     }));
 }
 
-const FORWARD: Extra = Extra {
+pub(super) const FORWARD: Extra = Extra {
     registries: &[],
     setup: |app| author(app, 0, &[]),
 };
 
-const FORWARD_PLUS: Extra = Extra {
+pub(super) const FORWARD_PLUS: Extra = Extra {
     registries: &[],
     setup: |app| author(app, 1, &["acacia::light_clusters"]),
 };
@@ -116,7 +116,7 @@ const ADVANCED: Extra = Extra {
     setup: add_advanced,
 };
 
-const ADVANCED_FORWARD: Extra = Extra {
+pub(super) const ADVANCED_FORWARD: Extra = Extra {
     registries: &[],
     setup: |app| {
         add_advanced(app);

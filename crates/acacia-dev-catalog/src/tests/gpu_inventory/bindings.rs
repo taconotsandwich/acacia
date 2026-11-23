@@ -339,6 +339,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.render-integration"],
     ),
     (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/shader_graph.rs",
+        &["gpu.render-integration"],
+    ),
+    (
         "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/target_settings.rs",
         &["gpu.render-integration"],
     ),
@@ -584,6 +588,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_blur.rs", &["gpu.motion-blur"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors.rs", &["gpu.motion-vectors"]),
+    (
+        "crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/shader_graph.rs",
+        &["gpu.motion-vectors-graph"],
+    ),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/cut.rs", &["gpu.motion-vectors"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/skinned.rs", &["gpu.motion-vectors"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/motion_vectors/table.rs", &["gpu.motion-vectors"]),

@@ -5,12 +5,18 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+[features]
+graph-authoring = ["dep:acacia-app", "dep:acacia-graph", "dep:acacia-material", "acacia-shader/graph-authoring"]
+
 [dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-loader = { path = "../acacia-loader" }
+acacia-material = { path = "../acacia-material", optional = true }
 acacia-render = { path = "../acacia-render" }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-rhi-ash = { path = "../acacia-rhi-ash", features = ["authoring"] }

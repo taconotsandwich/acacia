@@ -16,6 +16,9 @@ Package: `acacia-rendering`. Zone: dev.
 
 ## Layout
 
+The `graph-authoring` feature exposes `src/graph_authoring.rs` for building,
+baking and installing graph materials in GPU scenes.
+
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `shared_library`, `portable_gpu`, `shader_backend`, `loaded`, `texture`, `ResolveFeature`, `set_names` |
