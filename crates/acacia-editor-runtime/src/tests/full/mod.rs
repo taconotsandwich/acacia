@@ -321,6 +321,7 @@ fn stage_fixture_manifest(name: &str, staged_dir: &Path) {
     let source = fixture_source_dir(name).canonicalize().unwrap();
     let mut manifest: toml::Value =
         toml::from_str(&std::fs::read_to_string(source.join("Cargo.toml")).unwrap()).unwrap();
+    manifest.as_table_mut().unwrap().remove("workspace");
     let absolute = |relative: &str| {
         toml::Value::String(
             source
@@ -360,12 +361,10 @@ fn stage_fixture_manifest(name: &str, staged_dir: &Path) {
 ///
 /// Only a build that can load a plugin has any use for one.
 #[cfg(feature = "native-play")]
-fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
+fn build_dylib_fixture(project: &Path, name: &str) -> std::path::PathBuf {
     let shared_target = build_fixture(name);
-    let staged_dir = shared_target
-        .join("staged")
-        .join(std::process::id().to_string())
-        .join(name);
+    acacia_project::cargo_workspace::write_default(project, &[&format!("plugins/{name}")]).unwrap();
+    let staged_dir = project.join("plugins").join(name);
     let staged_dylib = acacia_dylib::dylib_output_path(&staged_dir, name, "debug");
     std::fs::create_dir_all(staged_dylib.parent().expect("staged dylib has a parent"))
         .expect("create staged fixture target");
@@ -378,4 +377,22 @@ fn build_dylib_fixture(name: &str) -> std::path::PathBuf {
     )
     .expect("stage fixture dylib");
     staged_dir
+}
+
+fn write_unbuilt_script_plugin(project: &Path) -> std::path::PathBuf {
+    let plugin_dir = project.join("plugins/ghost");
+    acacia_project::cargo_workspace::write_default(project, &["plugins/ghost"]).unwrap();
+    let name = plugin_dir.file_name().unwrap().to_str().unwrap();
+    let scripts = plugin_dir.join("script-api");
+    std::fs::create_dir_all(scripts.join("src")).unwrap();
+    std::fs::create_dir_all(plugin_dir.join("src")).unwrap();
+    std::fs::write(scripts.join("src/lib.rs"), "").unwrap();
+    std::fs::write(plugin_dir.join("src/lib.rs"), "").unwrap();
+    std::fs::write(
+        scripts.join("Cargo.toml"),
+        "[package]\nname = \"acacia-script-rs\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+    )
+    .unwrap();
+    std::fs::write(plugin_dir.join("Cargo.toml"), format!("[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia-script-rs = {{ path = \"script-api\" }}\n")).unwrap();
+    plugin_dir
 }
