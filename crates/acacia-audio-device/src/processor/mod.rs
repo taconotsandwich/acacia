@@ -24,8 +24,6 @@ pub mod web;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod web;
 
-pub(crate) use acacia_audio_dsp::processor::validate_name;
-
 #[cfg(test)]
 #[allow(dead_code, unused_imports)]
 #[path = "../../../acacia-audio-dsp/src/tests/processor/fixture_control.rs"]

@@ -71,7 +71,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
     // SAFETY: the caller's contract covers the processor name.
     let name = unsafe { text(effect.processor, effect.processor_length, 256)? };
     if kind == DspEffectKind::Custom {
-        crate::processor::validate_name(name)?;
+        acacia_audio_dsp::processor::validate_name(name)?;
     } else {
         if !name.is_empty() {
             return Err(invalid("only custom presets accept a processor name"));
