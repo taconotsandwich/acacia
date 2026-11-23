@@ -22,7 +22,7 @@ def serve(listener, server, stop):
             connection.sendall(json.dumps(reply).encode() + b'\n')
 
 
-def run_fixture(server, binary, directory, test_filter='', expect_failure=False, environment=None, exact=False):
+def run_fixture(server, binary, directory, test_filter='', environment=None, exact=False):
     stop = threading.Event()
     try:
         server.start()
@@ -51,5 +51,5 @@ def run_fixture(server, binary, directory, test_filter='', expect_failure=False,
         server.stop()
     if result.returncode != 0:
         print((directory / 'server.log').read_text(), flush=True)
-    assert result.returncode == (101 if expect_failure else 0), result.returncode
-    print('Passed! Expected audio fixture baseline failure' if expect_failure else 'Passed! Isolated audio backend scenarios', flush=True)
+    assert result.returncode == 0, result.returncode
+    print('Passed! Isolated audio backend scenarios', flush=True)

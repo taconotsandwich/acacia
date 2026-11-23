@@ -140,7 +140,6 @@ def main():
     parser.add_argument('--jackd', required=True)
     parser.add_argument('--binary')
     parser.add_argument('--filter', default='')
-    parser.add_argument('--expect-failure', action='store_true')
     faults = parser.add_mutually_exclusive_group()
     faults.add_argument('--activation-failure', action='store_true')
     faults.add_argument('--connection-failure', action='store_true')
@@ -176,7 +175,7 @@ def main():
             environment = {'LD_AUDIT': str(library), f'ACACIA_JACK_{fault.upper()}_FAULTS': '2' if arguments.activation_failure else '1'}
             if not arguments.filter:
                 arguments.filter = 'rejected_activations' if arguments.activation_failure else 'failed_connection'
-        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure, environment)
+        run_fixture(server, arguments.binary, directory, arguments.filter, environment=environment)
 
 
 if __name__ == '__main__':

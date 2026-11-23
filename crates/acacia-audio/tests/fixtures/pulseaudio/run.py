@@ -230,13 +230,12 @@ def main():
     parser.add_argument('--sysroot', required=True, type=Path)
     parser.add_argument('--binary', required=True)
     parser.add_argument('--filter', default='')
-    parser.add_argument('--expect-failure', action='store_true')
     parser.add_argument('--exact', action='store_true')
     arguments = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='acacia-pulseaudio-') as temporary:
         directory = Path(temporary)
         server = Server(arguments.sysroot, directory)
-        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure, exact=arguments.exact)
+        run_fixture(server, arguments.binary, directory, arguments.filter, exact=arguments.exact)
 
 
 if __name__ == '__main__':

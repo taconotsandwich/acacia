@@ -103,7 +103,6 @@ def main():
     parser.add_argument('--binaries', required=True, type=Path)
     parser.add_argument('--binary', required=True)
     parser.add_argument('--filter', default='')
-    parser.add_argument('--expect-failure', action='store_true')
     parser.add_argument('--exact', action='store_true')
     arguments = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='acacia-pipewire-') as temporary:
@@ -111,7 +110,7 @@ def main():
         os.environ.update(PIPEWIRE_RUNTIME_DIR=str(directory), XDG_RUNTIME_DIR=str(directory), PIPEWIRE_REMOTE='pipewire-0')
         os.environ.pop('DBUS_SESSION_BUS_ADDRESS', None)
         server = Server(arguments.binaries, directory)
-        run_fixture(server, arguments.binary, directory, arguments.filter, arguments.expect_failure, exact=arguments.exact)
+        run_fixture(server, arguments.binary, directory, arguments.filter, exact=arguments.exact)
 
 
 if __name__ == '__main__':
