@@ -59,6 +59,7 @@ editor_runtime_features = ["editor-package-acacia-editor"]
 editor_app_features = ["editor-package-acacia-editor"]
 editor_runtime_feature_entries = ["dep:acacia-editor-manifest", "acacia-runtime/editor-host", "acacia-editor?/editor-package-acacia-editor", "acacia-editor-manifest?/editor-package-acacia-editor", "acacia-editor-host?/editor-package-acacia-editor"]
 editor_app_feature_entries = ["dep:acacia-editor", "dep:acacia-editor-rs", "acacia-editor-host/editor-package-acacia-editor", "acacia-editor-runtime/editor-package-acacia-editor"]
+editor_host_feature_entries = ["dep:acacia-editor-rs", "dep:acacia-editor", "dep:acacia-editor-protocol", "dep:acacia-editor-manifest", "acacia-editor-manifest?/editor-package-acacia-editor", "dep:acacia-import", "dep:acacia-ui-core"]
 
 [[packages]]
 id = "acacia-input"
@@ -82,6 +83,7 @@ editor_runtime_feature_entries = ["dep:acacia-input", "acacia-input/authoring", 
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-input", "acacia-editor-host/editor-package-acacia-input", "acacia-editor-runtime/editor-package-acacia-input"]
 facade_features = ["acacia-input"]
 facade_feature_entries = ["dep:acacia-input"]
+editor_host_feature_entries = ["dep:acacia-input", "acacia-editor-manifest?/editor-package-acacia-input"]
 
 [[packages]]
 id = "acacia-rendering"
@@ -104,6 +106,7 @@ editor_runtime_feature_entries = ["dep:acacia-gpu", "dep:acacia-render", "acacia
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-rendering", "acacia-editor-host/editor-package-acacia-rendering", "acacia-editor-runtime/editor-package-acacia-rendering"]
 facade_features = ["acacia-rendering"]
 facade_feature_entries = ["dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader"]
+editor_host_feature_entries = ["dep:acacia-gizmos", "dep:acacia-gpu", "dep:acacia-image", "dep:acacia-render", "dep:acacia-shader", "dep:acacia-shader-aot", "acacia-editor-manifest?/editor-package-acacia-rendering"]
 
 [[packages]]
 id = "acacia-compute"
@@ -124,6 +127,7 @@ editor_runtime_feature_entries = ["acacia-gpu/compute", "acacia-runtime/acacia-c
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-compute", "acacia-editor-host/editor-package-acacia-compute", "acacia-editor-runtime/editor-package-acacia-compute"]
 facade_features = ["acacia-compute"]
 facade_feature_entries = ["acacia-rendering", "acacia-gpu/compute", "acacia-shader/compute"]
+editor_host_feature_entries = ["acacia-shader/compute", "acacia-editor-manifest?/editor-package-acacia-compute"]
 
 [[packages]]
 id = "acacia-window"
@@ -146,6 +150,7 @@ editor_runtime_feature_entries = ["dep:acacia-window", "acacia-runtime/acacia-wi
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-window", "acacia-editor-host/editor-package-acacia-window", "acacia-editor-runtime/editor-package-acacia-window"]
 facade_features = ["acacia-window"]
 facade_feature_entries = ["dep:acacia-window", "dep:acacia-winit"]
+editor_host_feature_entries = ["dep:acacia-window", "acacia-editor-manifest?/editor-package-acacia-window"]
 
 [[packages]]
 id = "acacia-rendering2d"
@@ -168,6 +173,7 @@ editor_runtime_feature_entries = ["dep:acacia-render2d", "acacia-runtime/acacia-
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-rendering2d", "acacia-editor-host/editor-package-acacia-rendering2d", "acacia-editor-runtime/editor-package-acacia-rendering2d"]
 facade_features = ["acacia-rendering2d"]
 facade_feature_entries = ["dep:acacia-render2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d"]
+editor_host_feature_entries = ["dep:acacia-render2d", "acacia-editor-manifest?/editor-package-acacia-rendering2d"]
 
 [[packages]]
 id = "acacia-animation2d"
@@ -190,6 +196,7 @@ editor_runtime_feature_entries = ["dep:acacia-animation2d", "acacia-runtime/acac
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-animation2d", "acacia-editor-host/editor-package-acacia-animation2d", "acacia-editor-runtime/editor-package-acacia-animation2d"]
 facade_features = ["acacia-animation2d"]
 facade_feature_entries = ["dep:acacia-animation2d"]
+editor_host_feature_entries = ["dep:acacia-animation2d", "acacia-editor-manifest?/editor-package-acacia-animation2d", "acacia-editor?/editor-package-acacia-animation2d"]
 
 [[packages]]
 id = "acacia-tilemap"
@@ -213,6 +220,7 @@ editor_runtime_feature_entries = ["dep:acacia-tilemap", "acacia-runtime/acacia-t
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-tilemap", "acacia-editor-host/editor-package-acacia-tilemap", "acacia-editor-runtime/editor-package-acacia-tilemap"]
 facade_features = ["acacia-tilemap"]
 facade_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render"]
+editor_host_feature_entries = ["dep:acacia-tilemap", "acacia-editor-manifest?/editor-package-acacia-tilemap"]
 
 [[packages]]
 id = "acacia-import-aseprite"
@@ -231,6 +239,7 @@ editor_feature_entries = ["acacia-import/acacia-import-aseprite"]
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-import-aseprite", "acacia-editor-host/editor-package-acacia-import-aseprite", "acacia-editor-runtime/editor-package-acacia-import-aseprite"]
 
 editor_runtime_feature_entries = ["acacia-editor?/editor-package-acacia-import-aseprite", "acacia-editor-manifest?/editor-package-acacia-import-aseprite", "acacia-editor-host?/editor-package-acacia-import-aseprite"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-import-aseprite", "acacia-import?/acacia-import-aseprite"]
 [[packages]]
 id = "acacia-lighting2d"
 display_name = "2D Lighting"
@@ -251,6 +260,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-lighting2d", "acacia-ed
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-lighting2d", "acacia-editor-host/editor-package-acacia-lighting2d", "acacia-editor-runtime/editor-package-acacia-lighting2d"]
 facade_features = ["acacia-lighting2d"]
 facade_feature_entries = ["dep:acacia-light2d", "acacia-render2d/lighting-2d"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-lighting2d"]
 
 [[packages]]
 id = "acacia-post"
@@ -273,6 +283,7 @@ editor_runtime_feature_entries = ["dep:acacia-post", "acacia-runtime/acacia-post
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-post", "acacia-editor-host/editor-package-acacia-post", "acacia-editor-runtime/editor-package-acacia-post"]
 facade_features = ["acacia-post"]
 facade_feature_entries = ["dep:acacia-post"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-post"]
 
 [[packages]]
 id = "acacia-rendering3d"
@@ -295,6 +306,7 @@ editor_runtime_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:
 editor_app_feature_entries = ["dep:acacia-mesh", "acacia-editor?/editor-package-acacia-rendering3d", "acacia-editor-host/editor-package-acacia-rendering3d", "acacia-editor-runtime/editor-package-acacia-rendering3d", "acacia-editor-ui/editor-package-acacia-rendering3d"]
 facade_features = ["acacia-rendering3d"]
 facade_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "acacia-post/post3d", "dep:acacia-render3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/runtime-render"]
+editor_host_feature_entries = ["dep:acacia-light3d", "dep:acacia-lightbake", "dep:acacia-line", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d", "acacia-render/immediate", "acacia-environment?/runtime-render", "acacia-post/post3d", "acacia-animation3d?/runtime-render", "acacia-editor-manifest?/editor-package-acacia-rendering3d"]
 
 [[packages]]
 id = "acacia-import-gltf"
@@ -310,6 +322,8 @@ editor_features = []
 editor_app_features = ["editor-package-acacia-import-gltf"]
 import_feature_entries = ["dep:acacia-gltf", "dep:acacia-model-import", "acacia-gltf/mesh"]
 editor_app_feature_entries = ["acacia-editor-host/editor-package-acacia-import-gltf"]
+editor_host_features = ["editor-package-acacia-import-gltf"]
+editor_host_feature_entries = ["acacia-import?/acacia-import-gltf"]
 
 [[packages]]
 id = "acacia-import-fbx"
@@ -325,6 +339,8 @@ editor_features = []
 editor_app_features = ["editor-package-acacia-import-fbx"]
 import_feature_entries = ["dep:acacia-fbx", "dep:acacia-model-import", "acacia-fbx/mesh"]
 editor_app_feature_entries = ["acacia-editor-host/editor-package-acacia-import-fbx"]
+editor_host_features = ["editor-package-acacia-import-fbx"]
+editor_host_feature_entries = ["acacia-import?/acacia-import-fbx"]
 
 [[packages]]
 id = "acacia-import-obj"
@@ -340,6 +356,8 @@ editor_features = []
 editor_app_features = ["editor-package-acacia-import-obj"]
 import_feature_entries = ["dep:acacia-obj", "dep:acacia-model-import", "acacia-obj/mesh"]
 editor_app_feature_entries = ["acacia-editor-host/editor-package-acacia-import-obj"]
+editor_host_features = ["editor-package-acacia-import-obj"]
+editor_host_feature_entries = ["acacia-import?/acacia-import-obj"]
 
 [[packages]]
 id = "acacia-terrain2d"
@@ -364,6 +382,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain2d", "acacia-edi
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-terrain2d", "acacia-editor-host/editor-package-acacia-terrain2d", "acacia-editor-runtime/editor-package-acacia-terrain2d"]
 facade_features = ["acacia-terrain2d"]
 facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-2d"]
+editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-terrain2d", "dep:acacia-terrain", "acacia-terrain/render-2d", "acacia-editor-manifest?/editor-package-acacia-terrain2d"]
 
 [[packages]]
 id = "acacia-terrain3d"
@@ -387,6 +406,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-terrain3d", "acacia-run
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-terrain3d", "acacia-editor-host/editor-package-acacia-terrain3d", "acacia-editor-runtime/editor-package-acacia-terrain3d"]
 facade_features = ["acacia-terrain3d"]
 facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-3d"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-terrain3d"]
 
 [[packages]]
 id = "acacia-tilemap3d"
@@ -411,6 +431,7 @@ editor_runtime_feature_entries = ["dep:acacia-tilemap", "acacia-runtime/acacia-t
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-tilemap3d", "acacia-editor-host/editor-package-acacia-tilemap3d", "acacia-editor-runtime/editor-package-acacia-tilemap3d"]
 facade_features = ["acacia-tilemap3d"]
 facade_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/render-3d"]
+editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-tilemap3d", "dep:acacia-tilemap", "acacia-tilemap/render-3d", "acacia-tilemap/tilemap3d-authoring", "acacia-editor-manifest?/editor-package-acacia-tilemap3d"]
 
 [[packages]]
 id = "acacia-ui"
@@ -433,6 +454,7 @@ editor_runtime_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integrat
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-ui", "acacia-editor-host/editor-package-acacia-ui", "acacia-editor-runtime/editor-package-acacia-ui"]
 facade_features = ["acacia-ui"]
 facade_feature_entries = ["dep:acacia-ui", "acacia-render2d?/ui-integration"]
+editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-ui", "dep:acacia-ui", "dep:acacia-ui-paint", "acacia-render2d?/ui-integration", "acacia-editor-manifest?/editor-package-acacia-ui"]
 
 [[packages]]
 id = "acacia-audio"
@@ -456,6 +478,7 @@ editor_runtime_feature_entries = ["dep:acacia-audio", "acacia-runtime/acacia-aud
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-audio", "acacia-editor-host/editor-package-acacia-audio", "acacia-editor-runtime/editor-package-acacia-audio"]
 facade_features = ["acacia-audio"]
 facade_feature_entries = ["dep:acacia-audio"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-audio"]
 
 [[packages]]
 id = "acacia-graph"
@@ -479,6 +502,7 @@ editor_runtime_feature_entries = ["dep:acacia-graph-view", "acacia-runtime/acaci
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-graph", "acacia-editor-host/editor-package-acacia-graph", "acacia-editor-runtime/editor-package-acacia-graph", "acacia-audio-editor?/graph"]
 facade_features = ["acacia-graph"]
 facade_feature_entries = ["dep:acacia-graph-view-ui"]
+editor_host_feature_entries = ["acacia-editor?/editor-package-acacia-graph", "dep:acacia-graph", "acacia-editor-manifest?/editor-package-acacia-graph"]
 
 [[packages]]
 id = "acacia-video"
@@ -501,6 +525,7 @@ editor_runtime_feature_entries = ["dep:acacia-video", "acacia-runtime/acacia-vid
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-video", "acacia-editor-host/editor-package-acacia-video", "acacia-editor-runtime/editor-package-acacia-video"]
 facade_features = ["acacia-video"]
 facade_feature_entries = ["dep:acacia-video", "acacia-rendering"]
+editor_host_feature_entries = ["dep:acacia-video", "dep:acacia-video-ffmpeg", "acacia-editor-manifest?/editor-package-acacia-video"]
 
 [[packages]]
 id = "acacia-physics2d"
@@ -522,6 +547,7 @@ editor_runtime_feature_entries = ["acacia-audio?/physics-2d", "dep:acacia-physic
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-physics2d", "acacia-editor-host/editor-package-acacia-physics2d", "acacia-editor-runtime/editor-package-acacia-physics2d"]
 facade_features = ["acacia-physics2d"]
 facade_feature_entries = ["acacia-audio?/physics-2d", "dep:acacia-physics2d", "dep:acacia-physics2d-rapier", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d", "acacia-tilemap?/physics-2d", "acacia-terrain-runtime?/physics-2d", "acacia-vfx?/physics-2d"]
+editor_host_feature_entries = ["dep:acacia-physics2d-rapier", "acacia-tilemap?/physics-2d", "acacia-terrain?/physics-2d", "acacia-editor-manifest?/editor-package-acacia-physics2d"]
 
 [[packages]]
 id = "acacia-physics3d"
@@ -543,6 +569,7 @@ editor_runtime_feature_entries = ["acacia-audio?/physics-3d", "dep:acacia-physic
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-physics3d", "acacia-editor-host/editor-package-acacia-physics3d", "acacia-editor-runtime/editor-package-acacia-physics3d"]
 facade_features = ["acacia-physics3d"]
 facade_feature_entries = ["acacia-audio?/physics-3d", "dep:acacia-physics3d", "dep:acacia-physics3d-rapier", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-animation3d?/physics", "acacia-vfx?/physics-3d", "acacia-terrain-runtime?/physics-3d", "acacia-water?/physics-3d", "acacia-tilemap?/physics-3d"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-physics3d"]
 
 [[packages]]
 id = "acacia-cloth"
@@ -564,6 +591,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-cloth", "acacia-editor?
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-cloth", "acacia-editor-host/editor-package-acacia-cloth", "acacia-editor-runtime/editor-package-acacia-cloth"]
 facade_features = ["acacia-cloth"]
 facade_feature_entries = ["dep:acacia-cloth-runtime", "acacia-cloth-runtime/runtime-render"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-cloth"]
 
 [[packages]]
 id = "acacia-environment3d"
@@ -586,6 +614,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-environment3d", "acacia
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-environment3d", "acacia-editor-host/editor-package-acacia-environment3d", "acacia-editor-runtime/editor-package-acacia-environment3d"]
 facade_features = ["acacia-environment3d"]
 facade_feature_entries = ["dep:acacia-environment", "acacia-environment/runtime-render"]
+editor_host_feature_entries = ["dep:acacia-environment", "acacia-editor-manifest?/editor-package-acacia-environment3d"]
 
 [[packages]]
 id = "acacia-animation3d"
@@ -608,6 +637,7 @@ editor_runtime_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-animation3d", "acacia-editor-host/editor-package-acacia-animation3d", "acacia-editor-runtime/editor-package-acacia-animation3d", "acacia-graph-editor?/animation3d", "acacia-editor-ui/editor-package-acacia-animation3d"]
 facade_features = ["acacia-animation3d"]
 facade_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime"]
+editor_host_feature_entries = ["dep:acacia-animation3d", "acacia-animation3d/runtime", "acacia-world-hydrate/animation3d", "acacia-editor-manifest?/editor-package-acacia-animation3d", "acacia-editor?/editor-package-acacia-animation3d"]
 
 [[packages]]
 id = "acacia-timeline"
@@ -627,6 +657,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-timeline", "acacia-edit
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-timeline", "acacia-editor-host/editor-package-acacia-timeline", "acacia-editor-runtime/editor-package-acacia-timeline", "acacia-audio-editor?/timeline"]
 facade_features = ["acacia-timeline"]
 facade_feature_entries = []
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-timeline", "acacia-editor?/editor-package-acacia-timeline"]
 
 [[packages]]
 id = "acacia-tweening"
@@ -647,6 +678,7 @@ editor_runtime_feature_entries = ["dep:acacia-tween", "acacia-runtime/acacia-twe
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-tweening", "acacia-editor-host/editor-package-acacia-tweening", "acacia-editor-runtime/editor-package-acacia-tweening"]
 facade_features = ["acacia-tweening"]
 facade_feature_entries = ["dep:acacia-tween"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-tweening"]
 
 [[packages]]
 id = "acacia-cameras"
@@ -667,6 +699,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-cameras", "acacia-edito
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-cameras", "acacia-editor-host/editor-package-acacia-cameras", "acacia-editor-runtime/editor-package-acacia-cameras"]
 facade_features = ["acacia-cameras"]
 facade_feature_entries = []
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-cameras"]
 
 [[packages]]
 id = "acacia-navigation2d"
@@ -688,6 +721,7 @@ editor_runtime_feature_entries = ["dep:acacia-navigation-core", "acacia-runtime/
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-navigation2d", "acacia-editor-host/editor-package-acacia-navigation2d", "acacia-editor-runtime/editor-package-acacia-navigation2d"]
 facade_features = ["acacia-navigation2d"]
 facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d"]
+editor_host_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-editor-manifest?/editor-package-acacia-navigation2d"]
 
 [[packages]]
 id = "acacia-navigation3d"
@@ -709,6 +743,7 @@ editor_runtime_feature_entries = ["dep:acacia-navigation-core", "acacia-runtime/
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-navigation3d", "acacia-editor-host/editor-package-acacia-navigation3d", "acacia-editor-runtime/editor-package-acacia-navigation3d"]
 facade_features = ["acacia-navigation3d"]
 facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d", "acacia-tilemap?/navigation-3d"]
+editor_host_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-editor-manifest?/editor-package-acacia-navigation3d"]
 
 [[packages]]
 id = "acacia-networking"
@@ -728,6 +763,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-networking", "acacia-ed
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-networking", "acacia-editor-host/editor-package-acacia-networking", "acacia-editor-runtime/editor-package-acacia-networking"]
 facade_features = ["acacia-networking"]
 facade_feature_entries = ["dep:acacia-net"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-networking"]
 
 [[packages]]
 id = "acacia-http"
@@ -747,6 +783,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-http", "acacia-editor?/
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-http", "acacia-editor-host/editor-package-acacia-http", "acacia-editor-runtime/editor-package-acacia-http"]
 facade_features = ["acacia-http"]
 facade_feature_entries = ["dep:acacia-http"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-http"]
 
 [[packages]]
 id = "acacia-persistence"
@@ -767,6 +804,7 @@ editor_runtime_feature_entries = ["dep:acacia-storage", "acacia-runtime/acacia-p
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-persistence", "acacia-editor-host/editor-package-acacia-persistence", "acacia-editor-runtime/editor-package-acacia-persistence"]
 facade_features = ["acacia-persistence"]
 facade_feature_entries = ["dep:acacia-storage"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-persistence"]
 
 [[packages]]
 id = "acacia-behavior"
@@ -788,6 +826,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-behavior", "acacia-edit
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-behavior", "acacia-editor-host/editor-package-acacia-behavior", "acacia-editor-runtime/editor-package-acacia-behavior", "acacia-graph-editor?/behavior"]
 facade_features = ["acacia-behavior"]
 facade_feature_entries = ["dep:acacia-behavior"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-behavior"]
 
 [[packages]]
 id = "acacia-collections"
@@ -808,6 +847,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-collections", "acacia-e
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-collections", "acacia-editor-host/editor-package-acacia-collections", "acacia-editor-runtime/editor-package-acacia-collections"]
 facade_features = ["acacia-collections"]
 facade_feature_entries = ["dep:acacia-collections"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-collections"]
 
 [[packages]]
 id = "acacia-particles2d"
@@ -829,6 +869,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-particles2d", "acacia-e
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-particles2d", "acacia-editor-host/editor-package-acacia-particles2d", "acacia-editor-runtime/editor-package-acacia-particles2d"]
 facade_features = ["acacia-particles2d"]
 facade_feature_entries = ["dep:acacia-vfx", "acacia-rendering", "acacia-vfx/particles2d"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-particles2d"]
 
 [[packages]]
 id = "acacia-particles3d"
@@ -850,6 +891,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-particles3d", "acacia-e
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-particles3d", "acacia-editor-host/editor-package-acacia-particles3d", "acacia-editor-runtime/editor-package-acacia-particles3d"]
 facade_features = ["acacia-particles3d"]
 facade_feature_entries = ["dep:acacia-vfx", "acacia-rendering", "acacia-vfx/particles3d"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-particles3d"]
 
 [[packages]]
 id = "acacia-water"
@@ -872,6 +914,7 @@ editor_runtime_feature_entries = ["acacia-runtime/acacia-water", "acacia-editor?
 editor_app_feature_entries = ["acacia-editor?/editor-package-acacia-water", "acacia-editor-host/editor-package-acacia-water", "acacia-editor-runtime/editor-package-acacia-water"]
 facade_features = ["acacia-water"]
 facade_feature_entries = ["dep:acacia-water", "acacia-water/runtime-render"]
+editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-water"]
 
 [[packages]]
 id = "acacia-platform-build"

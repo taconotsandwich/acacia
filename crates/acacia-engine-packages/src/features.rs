@@ -12,6 +12,7 @@ pub enum CargoFeatureContext {
     Editor,
     EditorManifest,
     EditorRuntime,
+    EditorHost,
     EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
@@ -51,6 +52,7 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::Editor => spec.editor_features,
             CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
+            CargoFeatureContext::EditorHost => spec.editor_host_features,
             CargoFeatureContext::EditorApp => spec.editor_app_features,
             CargoFeatureContext::Facade => spec.facade_features,
         })
@@ -78,6 +80,7 @@ fn feature_entries_of(
         CargoFeatureContext::Editor => spec.editor_feature_entries,
         CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
+        CargoFeatureContext::EditorHost => spec.editor_host_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
     }
@@ -106,6 +109,7 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::Editor
         | CargoFeatureContext::EditorManifest
         | CargoFeatureContext::EditorRuntime
+        | CargoFeatureContext::EditorHost
         | CargoFeatureContext::EditorApp => Some(
             generated_cargo_features_for_context(context)
                 .into_iter()

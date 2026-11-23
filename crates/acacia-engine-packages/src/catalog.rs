@@ -69,6 +69,7 @@ pub struct EnginePackageSpec {
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
     pub editor_runtime_features: &'static [&'static str],
+    pub editor_host_features: &'static [&'static str],
     pub editor_app_features: &'static [&'static str],
     /// Features projected into the `acacia` facade crate — the Rust-library
     /// distribution surface for games. Explicit and opt-in like
@@ -83,6 +84,7 @@ pub struct EnginePackageSpec {
     pub editor_feature_entries: &'static [&'static str],
     pub editor_manifest_feature_entries: &'static [&'static str],
     pub editor_runtime_feature_entries: &'static [&'static str],
+    pub editor_host_feature_entries: &'static [&'static str],
     pub editor_app_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
 }
@@ -132,6 +134,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     editor_runtime_features: Vec<String>,
     #[serde(default)]
+    editor_host_features: Vec<String>,
+    #[serde(default)]
     editor_app_features: Vec<String>,
     #[serde(default)]
     facade_features: Vec<String>,
@@ -149,6 +153,8 @@ struct RawEnginePackageSpec {
     editor_manifest_feature_entries: Vec<String>,
     #[serde(default)]
     editor_runtime_feature_entries: Vec<String>,
+    #[serde(default)]
+    editor_host_feature_entries: Vec<String>,
     #[serde(default)]
     editor_app_feature_entries: Vec<String>,
     #[serde(default)]
@@ -180,6 +186,8 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     inherit_features(raw.editor_manifest_features, &editor_features);
                 let editor_runtime_features =
                     inherit_features(raw.editor_runtime_features, &editor_features);
+                let editor_host_features =
+                    inherit_features(raw.editor_host_features, &editor_features);
                 let editor_app_features =
                     inherit_features(raw.editor_app_features, &editor_features);
                 EnginePackageSpec {
@@ -201,6 +209,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
+                    editor_host_features: leak_string_slice(editor_host_features),
                     editor_app_features: leak_string_slice(editor_app_features),
                     facade_features: leak_string_slice(raw.facade_features),
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
@@ -216,6 +225,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_runtime_feature_entries: leak_string_slice(
                         raw.editor_runtime_feature_entries,
                     ),
+                    editor_host_feature_entries: leak_string_slice(raw.editor_host_feature_entries),
                     editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                 }
@@ -448,6 +458,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
+        for feature in spec.editor_host_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
         for feature in spec.editor_app_features {
             feed_hash(&mut hash, feature);
         }
@@ -485,6 +499,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.editor_runtime_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.editor_host_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");

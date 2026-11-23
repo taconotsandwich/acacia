@@ -10,6 +10,7 @@ const ACACIA_EDITOR_MANIFEST_CARGO_TOML: &str =
     include_str!("../../../acacia-editor-manifest/Cargo.toml");
 const ACACIA_EDITOR_RUNTIME_CARGO_TOML: &str =
     include_str!("../../../acacia-editor-runtime/Cargo.toml");
+const ACACIA_EDITOR_HOST_CARGO_TOML: &str = include_str!("../../../acacia-editor-host/Cargo.toml");
 const ACACIA_EDITOR_APP_CARGO_TOML: &str = include_str!("../../../acacia-editor-app/Cargo.toml");
 const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../../acacia-import/Cargo.toml");
 const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../../acacia-runtime/Cargo.toml");
@@ -69,6 +70,7 @@ fn catalog_features(context: CargoFeatureContext) -> BTreeSet<&'static str> {
 }
 
 include!("tests_resolution.rs");
+include!("tests_manifest_features.rs");
 include!("tests_requested_roots.rs");
 include!("tests_catalog.rs");
 include!("tests_terrain.rs");
