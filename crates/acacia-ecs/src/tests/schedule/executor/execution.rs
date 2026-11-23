@@ -56,7 +56,7 @@ fn schedule_thread_node_stays_on_caller_and_overlaps_compatible_worker() {
 
 #[cfg(feature = "parallel")]
 #[test]
-fn parallel_frontier_keeps_one_worker_system_on_the_schedule_thread() {
+fn parallel_frontier_dispatches_every_worker_system() {
     let runs = Arc::new(AtomicUsize::new(0));
     let mut world = World::new();
     let mut executor = PhaseExecutor::new();
@@ -77,8 +77,81 @@ fn parallel_frontier_keeps_one_worker_system_on_the_schedule_thread() {
     assert_eq!(runs.load(Ordering::SeqCst), 2);
     assert_eq!(
         executor.parallel_scratch.get_mut().last_worker_run_counts(),
-        (1, 1)
+        (0, 2)
     );
+}
+
+#[cfg(feature = "parallel")]
+#[test]
+fn lone_frontier_runs_on_the_schedule_thread() {
+    let schedule_thread = std::thread::current().id();
+    let last_thread = Arc::new(Mutex::new(None));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.add_system_to_set("left", Box::new((|| {}).into_system()));
+    executor.add_system_to_set("right", Box::new((|| {}).into_system()));
+    {
+        let last_thread = last_thread.clone();
+        executor.add_system_to_set(
+            "last",
+            Box::new(
+                (move || {
+                    *last_thread.lock().unwrap() = Some(std::thread::current().id());
+                })
+                .into_system(),
+            ),
+        );
+    }
+    executor.configure_set_order("left", "last");
+    executor.configure_set_order("right", "last");
+    executor.initialize(&mut world);
+
+    executor.run(&mut world);
+
+    assert_eq!(*last_thread.lock().unwrap(), Some(schedule_thread));
+    assert_eq!(
+        executor.parallel_scratch.get_mut().last_worker_run_counts(),
+        (1, 2)
+    );
+}
+
+// The independent system waits until the dependent one has started. If the
+// schedule thread ran the independent system itself, the first system's
+// completion would wait behind it, and the dependent could never start.
+#[cfg(feature = "parallel")]
+#[test]
+fn finished_worker_releases_its_dependent_while_another_system_runs() {
+    let (started_sender, started_receiver) = sync_channel(1);
+    let started_receiver = Arc::new(Mutex::new(started_receiver));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.add_system_to_set("first", Box::new((|| {}).into_system()));
+    executor.add_system_to_set(
+        "dependent",
+        Box::new(
+            (move || {
+                let _ = started_sender.send(());
+            })
+            .into_system(),
+        ),
+    );
+    executor.add_system_to_set(
+        "independent",
+        Box::new(
+            (move || {
+                started_receiver
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(2))
+                    .expect("dependent system did not start while another system ran");
+            })
+            .into_system(),
+        ),
+    );
+    executor.configure_set_order("first", "dependent");
+    executor.initialize(&mut world);
+
+    executor.run(&mut world);
 }
 
 #[derive(Clone, Copy)]

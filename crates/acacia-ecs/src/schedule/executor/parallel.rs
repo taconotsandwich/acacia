@@ -150,7 +150,11 @@ impl PhaseExecutor {
                             }
                         }
 
-                        if local_node.is_none() {
+                        // Run a worker system here only when it is the whole
+                        // frontier and no worker is running. Otherwise a
+                        // worker could finish while this thread is busy, and
+                        // its dependents would wait for this system to end.
+                        if local_node.is_none() && active_workers == 0 && ready.len() == 1 {
                             local_node = ready.pop().map(|index| (index, true));
                         }
 
