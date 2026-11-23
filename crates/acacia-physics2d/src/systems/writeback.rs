@@ -1,5 +1,5 @@
-//! Backend → ECS writeback. Mirrors the 3D pattern at
-//! crates/acacia-physics3d/src/systems/writeback.rs:10-51 — writes BOTH
+//! Backend → ECS writeback. Mirrors `physics_writeback` in
+//! crates/acacia-physics3d/src/systems/writeback.rs — writes BOTH
 //! `GlobalTransform2D` (so next sync sees the latest position) AND
 //! `LocalTransform2D` (so propagation renders consistently), plus the
 //! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).
@@ -7,7 +7,7 @@
 use acacia_core::{Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, Mut, World};
 use glam::Vec2;
 
 use crate::components::{BodyType2D, PrevGlobalTransform2D, Rigidbody2D};
@@ -38,8 +38,8 @@ type WritebackQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody2D,
-        &'static mut LocalTransform2D,
-        &'static mut GlobalTransform2D,
+        Mut<LocalTransform2D>,
+        Mut<GlobalTransform2D>,
         Option<&'static mut PrevGlobalTransform2D>,
         Option<&'static Parent>,
     ),
@@ -52,7 +52,9 @@ pub fn physics_writeback_2d(
     parent_transforms: Res<PhysicsParentTransformCache2D>,
     mut commands: Commands,
 ) {
-    for (entity, rb, transform, global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
+    for (entity, rb, mut transform, mut global_transform, maybe_prev, maybe_parent) in
+        query.iter_mut()
+    {
         if rb.body_type == BodyType2D::Static {
             continue;
         }
@@ -67,49 +69,34 @@ pub fn physics_writeback_2d(
         let prev_rot = global_transform.rotation;
         let prev_scale = global_transform.scale;
 
-        // Update GlobalTransform2D so the next FixedUpdate's sync reads the
-        // current rapier-driven position.
-        global_transform.position = world_pos;
-        global_transform.rotation = world_angle;
-
-        // Update LocalTransform2D: parent-relative whenever the entity has an
-        // ECS parent. Prefer the parent rapier body when available, otherwise
+        // LocalTransform2D is parent-relative whenever the entity has an ECS
+        // parent. Prefer the parent rapier body when available, otherwise
         // use the transform snapshot captured before writeback.
-        if let Some(parent) = maybe_parent {
-            if let Some((parent_pos, parent_rot)) = w.body_pose(parent.0) {
-                let (local_pos, local_rot) =
-                    local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
-                transform.position = local_pos;
-                transform.rotation = local_rot;
-                write_prev(
-                    &mut commands,
-                    entity,
-                    maybe_prev,
-                    prev_pos,
-                    prev_rot,
-                    prev_scale,
-                );
-                continue;
-            }
-            if let Some(parent_global) = parent_transforms.get(parent.0) {
-                let (local_pos, local_rot) =
-                    local_from_parent_global(parent_global, world_pos, world_angle);
-                transform.position = local_pos;
-                transform.rotation = local_rot;
-                write_prev(
-                    &mut commands,
-                    entity,
-                    maybe_prev,
-                    prev_pos,
-                    prev_rot,
-                    prev_scale,
-                );
-                continue;
-            }
-        }
+        let parent = maybe_parent.map(|parent| parent.0);
+        let (local_pos, local_rot) = if let Some((parent_pos, parent_rot)) =
+            parent.and_then(|parent| w.body_pose(parent))
+        {
+            local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle)
+        } else if let Some(parent_global) = parent.and_then(|parent| parent_transforms.get(parent))
+        {
+            local_from_parent_global(parent_global, world_pos, world_angle)
+        } else {
+            (world_pos, world_angle)
+        };
 
-        transform.position = world_pos;
-        transform.rotation = world_angle;
+        // A body that did not move keeps both rows unmarked, so propagation
+        // and change filters pass it by. Propagation starts from local
+        // changes, so a moved body writes its local pose with its world pose.
+        if pose_bits(prev_pos, prev_rot) != pose_bits(world_pos, world_angle)
+            || pose_bits(transform.position, transform.rotation) != pose_bits(local_pos, local_rot)
+        {
+            // Update GlobalTransform2D so the next FixedUpdate's sync reads
+            // the current rapier-driven position.
+            global_transform.position = world_pos;
+            global_transform.rotation = world_angle;
+            transform.position = local_pos;
+            transform.rotation = local_rot;
+        }
         write_prev(
             &mut commands,
             entity,
@@ -119,6 +106,12 @@ pub fn physics_writeback_2d(
             prev_scale,
         );
     }
+}
+
+/// A pose's exact bits. `==` takes -0.0 for 0.0 and would skip a write
+/// that changes the stored value.
+fn pose_bits(position: Vec2, rotation: f32) -> [u32; 3] {
+    [position.x, position.y, rotation].map(f32::to_bits)
 }
 
 pub fn cache_parent_transforms_2d(

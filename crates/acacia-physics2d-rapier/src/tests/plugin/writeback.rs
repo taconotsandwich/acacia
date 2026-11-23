@@ -143,6 +143,78 @@ fn writeback_with_no_physics_parent() {
     assert!(cg.position.y < 10.0, "child should have fallen");
 }
 
+/// Entities whose `T` changed since `cursor`.
+fn changed_since<T: acacia_ecs::Component>(
+    app: &App,
+    cursor: acacia_ecs::ChangeCursor,
+) -> Vec<Entity> {
+    let mut reader = acacia_ecs::ChangeReader::from_cursor(cursor);
+    let mut changed = Vec::new();
+    app.world
+        .query_each_tracked::<Entity, acacia_ecs::Active, acacia_ecs::Changed<T>>(
+            &mut reader,
+            |entity| changed.push(entity),
+        );
+    changed
+}
+
+#[test]
+fn writeback_marks_only_bodies_that_moved() {
+    // A body the step leaves where it was keeps its transforms unmarked, so
+    // propagation and change filters pass it by.
+    let mut app = ticking_app();
+    let falling = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    // With no gravity and no velocity, this body rests where it was put.
+    spawn_floating(&mut app, Vec2::new(5.0, 0.0));
+    let fixed = spawn_dynamic(&mut app, Vec2::new(-5.0, 0.0));
+    app.world.insert(
+        fixed,
+        Rigidbody2D {
+            body_type: BodyType2D::Static,
+            ..Rigidbody2D::default()
+        },
+    );
+    app.update();
+
+    let cursor = app.world.change_cursor();
+    app.update();
+
+    assert_eq!(changed_since::<LocalTransform2D>(&app, cursor), [falling]);
+    assert_eq!(changed_since::<GlobalTransform2D>(&app, cursor), [falling]);
+}
+
+#[test]
+fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
+    // The child's world pose stays put while its parent falls away, so only
+    // its local pose changes, and writeback still has to write it.
+    let mut app = ticking_app();
+    let parent = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
+    let child = spawn_floating(&mut app, Vec2::new(5.0, 10.0));
+    app.world.set_parent(child, parent);
+    app.world.insert(child, local(Vec2::new(5.0, 0.0)));
+    app.update();
+
+    let cursor = app.world.change_cursor();
+    app.update();
+
+    assert!(changed_since::<LocalTransform2D>(&app, cursor).contains(&child));
+    let parent_y = app
+        .world
+        .get_component::<GlobalTransform2D>(parent)
+        .map(|transform| transform.position.y)
+        .unwrap();
+    let child_local = app
+        .world
+        .get_component::<LocalTransform2D>(child)
+        .map(|transform| transform.position)
+        .unwrap();
+    assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
+    assert!(
+        (child_local - Vec2::new(5.0, 10.0 - parent_y)).length() < 1e-4,
+        "child local should follow the falling parent. parent y={parent_y} local={child_local:?}"
+    );
+}
+
 #[test]
 fn despawn_cleans_up_rapier_handles() {
     let mut app = make_app();
