@@ -1,5 +1,5 @@
 use acacia_core::PortDirection;
-use acacia_graph::GraphValue;
+use acacia_graph::{GraphValue, descriptor};
 
 use super::NodeKind;
 use super::support::{assert_type, compile, connect, document, graph_with, ir_id, lower_graph, node};
@@ -18,6 +18,16 @@ fn vec2(name: &'static str, default: [f64; 2], value: [f64; 2]) -> InputCase {
         name,
         ty: Keys::TYPE_VEC2,
         default: GraphValue::Vec2(default),
+        value: GraphValue::Vec2(value),
+        constant: NodeKind::ConstVec2(value.map(|component| component as f32)),
+    }
+}
+
+fn uv(value: [f64; 2]) -> InputCase {
+    InputCase {
+        name: "UV",
+        ty: Keys::TYPE_VEC2,
+        default: GraphValue::Enum(descriptor(Keys::DEFAULT_UV0).unwrap().key),
         value: GraphValue::Vec2(value),
         constant: NodeKind::ConstVec2(value.map(|component| component as f32)),
     }
@@ -51,7 +61,7 @@ fn cases() -> Vec<Case> {
             width: 2,
             helper: None,
             inputs: vec![
-                vec2("UV", [0.0, 0.0], [0.125, 0.25]),
+                uv([0.125, 0.25]),
                 vec2("Tiling", [1.0, 1.0], [2.0, 3.0]),
                 vec2("Offset", [0.0, 0.0], [0.25, 0.5]),
             ],
@@ -63,7 +73,7 @@ fn cases() -> Vec<Case> {
             width: 2,
             helper: Some("sg_rotate_uv"),
             inputs: vec![
-                vec2("UV", [0.0, 0.0], [0.125, 0.25]),
+                uv([0.125, 0.25]),
                 vec2("Center", [0.5, 0.5], [0.25, 0.75]),
                 scalar("Angle", 0.0, 0.75),
             ],
@@ -74,7 +84,7 @@ fn cases() -> Vec<Case> {
             category: "Noise",
             width: 1,
             helper: Some("perlin_noise"),
-            inputs: vec![vec2("UV", [0.0, 0.0], [0.125, 0.25]), scalar("Scale", 1.0, 8.0)],
+            inputs: vec![uv([0.125, 0.25]), scalar("Scale", 1.0, 8.0)],
         },
         Case {
             key: Keys::NODE_CHECKERBOARD,
@@ -82,7 +92,7 @@ fn cases() -> Vec<Case> {
             category: "Noise",
             width: 1,
             helper: Some("sg_checker"),
-            inputs: vec![vec2("UV", [0.0, 0.0], [0.125, 0.25]), scalar("Scale", 1.0, 8.0)],
+            inputs: vec![uv([0.125, 0.25]), scalar("Scale", 1.0, 8.0)],
         },
     ]
 }

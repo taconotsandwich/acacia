@@ -1,16 +1,10 @@
 use acacia_graph::{GraphValue, NodeKindDescriptor};
 
-use super::{Keys, fixed, input_default, kind, output, property};
+use super::{Input, Keys, fixed, input_default, kind, output, property};
 
 pub(super) fn vector(key: &str, title: &str, inputs: &[(&str, [f64; 3])], output_type: &str) -> NodeKindDescriptor {
-    let input_types = vec![Keys::TYPE_VEC3; inputs.len()];
-    let mut definition = fixed(key, title, "Vector", &input_types, output_type);
-    for (port, (name, default)) in definition.ports.iter_mut().zip(inputs) {
-        port.display_name = (*name).to_string();
-        port.default_value = Some(GraphValue::Vec3(*default));
-    }
-    definition.ports.last_mut().expect("vector output").display_name = "Result".to_string();
-    definition
+    let inputs: Vec<_> = inputs.iter().map(|(name, value)| Input::vec3(name, *value)).collect();
+    fixed(key, title, "Vector", &inputs, "Result", output_type)
 }
 
 pub(super) fn split() -> NodeKindDescriptor {

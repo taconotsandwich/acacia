@@ -62,7 +62,7 @@ fn palette_graph(definition: &NodeKindDescriptor) -> GraphDocument {
     {
         if input.data_type.key.as_str() == Keys::TYPE_TEXTURE_2D {
             texture_inputs.push(input.id);
-        } else {
+        } else if input.default_value.is_none() {
             input.default_value = Some(default_value(input.data_type.key.as_str()));
         }
     }
@@ -196,4 +196,114 @@ fn custom_function_dynamic_typed_ports_compile_through_the_public_adapter() {
     let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
     assert!(wgsl.contains("(a: vec3<f32>, b: f32) -> vec4<f32>"));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
+}
+
+const UV_DEFAULT_KINDS: [&str; 15] = [
+    Keys::NODE_NOISE_SIMPLEX,
+    Keys::NODE_NOISE_VALUE,
+    Keys::NODE_NOISE_VORONOI,
+    Keys::NODE_NOISE_PERLIN,
+    Keys::NODE_CHECKERBOARD,
+    Keys::NODE_SHAPE_CIRCLE,
+    Keys::NODE_SHAPE_RECT,
+    Keys::NODE_SHAPE_ROUNDED_RECT,
+    Keys::NODE_SHAPE_POLYGON,
+    Keys::NODE_POLAR,
+    Keys::NODE_SPHERIZE,
+    Keys::NODE_FLIPBOOK,
+    Keys::NODE_TILING_OFFSET,
+    Keys::NODE_ROTATE,
+    Keys::NODE_SAMPLE_TEXTURE_2D,
+];
+
+fn mesh_uv_assignments(wgsl: &str) -> usize {
+    wgsl.lines()
+        .filter(|line| {
+            line.trim()
+                .strip_prefix("let n")
+                .and_then(|line| line.strip_suffix(" = in.uv;"))
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()))
+        })
+        .count()
+}
+
+#[test]
+fn every_unconnected_uv_coordinate_input_uses_mesh_uv0() {
+    for key in UV_DEFAULT_KINDS {
+        let graph = palette_graph(&node_kind(key));
+        let candidate = graph.nodes.iter().find(|node| node.kind.key.as_str() == key).unwrap();
+        let inputs: Vec<_> = candidate
+            .ports
+            .iter()
+            .filter(|port| {
+                matches!(
+                    &port.default_value,
+                    Some(GraphValue::Enum(value)) if value.as_str() == Keys::DEFAULT_UV0
+                )
+            })
+            .collect();
+        assert_eq!(inputs.len(), 1, "{key}");
+        assert_eq!(inputs[0].data_type.key.as_str(), Keys::TYPE_VEC2);
+        let (compiled, diagnostics) = compile(&graph).unwrap_or_else(|failure| panic!("{key}: {failure:?}"));
+        let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+        assert_eq!(mesh_uv_assignments(wgsl), 1, "{key}");
+        assert!(diagnostics.is_empty(), "{key}: {diagnostics:?}");
+    }
+}
+
+#[test]
+fn connected_uv_edges_override_mesh_uv0_without_a_fallback_node() {
+    for key in UV_DEFAULT_KINDS {
+        let mut graph = palette_graph(&node_kind(key));
+        let candidate = graph
+            .nodes
+            .iter()
+            .find(|node| node.kind.key.as_str() == key)
+            .unwrap()
+            .clone();
+        let uv = candidate
+            .ports
+            .iter()
+            .find(|port| {
+                matches!(
+                    &port.default_value,
+                    Some(GraphValue::Enum(value)) if value.as_str() == Keys::DEFAULT_UV0
+                )
+            })
+            .unwrap()
+            .id;
+        let mut source = node_kind(Keys::NODE_CONSTANT_VEC2)
+            .instantiate([0.0, 0.0], None)
+            .unwrap();
+        source
+            .properties
+            .insert(reference(Keys::PROPERTY_VALUE).key, GraphValue::Vec2([0.25, 0.75]));
+        graph.edges.push(edge(&source, source.ports[0].id, &candidate, uv));
+        let source_id = source.id;
+        graph.nodes.push(source);
+        let (compiled, diagnostics) = compile(&graph).unwrap_or_else(|failure| panic!("{key}: {failure:?}"));
+        let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+        assert_eq!(mesh_uv_assignments(wgsl), 0, "{key}");
+        let symbol = &compiled.debug_symbols[&GraphElementId::Node(source_id)];
+        assert!(
+            wgsl.lines()
+                .any(|line| !line.trim().starts_with(&format!("let {symbol} = "))
+                    && line
+                        .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                        .any(|token| token == symbol)),
+            "{key}"
+        );
+        assert!(wgsl.contains("vec2<f32>(0.25, 0.75)"), "{key}");
+        assert!(diagnostics.is_empty(), "{key}: {diagnostics:?}");
+    }
+}
+
+#[test]
+fn explicit_constant_uv_defaults_are_preserved() {
+    let mut definition = node_kind(Keys::NODE_NOISE_VALUE);
+    definition.ports[0].default_value = Some(GraphValue::Vec2([0.125, 0.375]));
+    let (compiled, _) = compile(&palette_graph(&definition)).unwrap();
+    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    assert_eq!(mesh_uv_assignments(wgsl), 0);
+    assert!(wgsl.contains("vec2<f32>(0.125, 0.375)"));
 }

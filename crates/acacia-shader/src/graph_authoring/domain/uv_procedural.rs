@@ -1,6 +1,6 @@
 use acacia_graph::{GraphValue, NodeKindDescriptor};
 
-use super::{Keys, input_default, kind, output};
+use super::{Input, Keys, input_default, kind, output};
 
 pub(super) fn tiling_offset() -> NodeKindDescriptor {
     kind(
@@ -8,7 +8,7 @@ pub(super) fn tiling_offset() -> NodeKindDescriptor {
         "Tiling and Offset",
         "UV",
         vec![
-            input_default(Keys::PORT_INPUT_0, "UV", Keys::TYPE_VEC2, GraphValue::Vec2([0.0, 0.0])),
+            Input::uv().port(Keys::PORT_INPUT_0),
             input_default(
                 Keys::PORT_INPUT_1,
                 "Tiling",
@@ -33,7 +33,7 @@ pub(super) fn rotate() -> NodeKindDescriptor {
         "Rotate",
         "UV",
         vec![
-            input_default(Keys::PORT_INPUT_0, "UV", Keys::TYPE_VEC2, GraphValue::Vec2([0.0, 0.0])),
+            Input::uv().port(Keys::PORT_INPUT_0),
             input_default(
                 Keys::PORT_INPUT_1,
                 "Center",
@@ -53,7 +53,7 @@ pub(super) fn procedural(key: &str, title: &str) -> NodeKindDescriptor {
         title,
         "Noise",
         vec![
-            input_default(Keys::PORT_INPUT_0, "UV", Keys::TYPE_VEC2, GraphValue::Vec2([0.0, 0.0])),
+            Input::uv().port(Keys::PORT_INPUT_0),
             input_default(Keys::PORT_INPUT_1, "Scale", Keys::TYPE_FLOAT, GraphValue::F64(1.0)),
             output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_FLOAT),
         ],

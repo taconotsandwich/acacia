@@ -35,3 +35,33 @@ fn numeric_defaults_reject_cross_tags_and_f32_overflow() {
         Err(DefaultValueError::NotFinite)
     ));
 }
+
+#[test]
+fn mesh_uv_default_marker_is_only_valid_on_vec2_inputs() {
+    let mut port = crate::shader_graph_node_kinds()
+        .into_iter()
+        .find(|kind| kind.reference.key.as_str() == Keys::NODE_NOISE_VALUE)
+        .unwrap()
+        .instantiate([0.0, 0.0], None)
+        .unwrap()
+        .ports
+        .remove(0);
+    assert_eq!(port_default(&port, PortType::Vec2).unwrap(), Some(NodeKind::VertexUV));
+    assert_eq!(
+        port_default(&port, PortType::Float).unwrap_err().code,
+        "shader.port_default_type"
+    );
+    port.direction = PortDirection::Output;
+    assert_eq!(
+        port_default(&port, PortType::Vec2).unwrap_err().code,
+        "shader.port_default_direction"
+    );
+    port.direction = PortDirection::Input;
+    port.default_value = Some(GraphValue::Enum(
+        acacia_graph::descriptor("acacia.shader.default.unknown").unwrap().key,
+    ));
+    assert_eq!(
+        port_default(&port, PortType::Vec2).unwrap_err().code,
+        "shader.port_default_type"
+    );
+}

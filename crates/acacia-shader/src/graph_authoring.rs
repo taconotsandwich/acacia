@@ -14,12 +14,14 @@ pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
 pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-alpha-cutoff-backface-shading";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-mesh-uv0-defaults";
 
 /// Stable descriptor keys used by the Shader Graph authoring domain.
 pub struct ShaderGraphDescriptorKeys;
 
 impl ShaderGraphDescriptorKeys {
+    pub const DEFAULT_UV0: &'static str = "acacia.shader.default.uv0";
+
     pub const EDGE_VALUE: &'static str = "acacia.shader.edge.value";
 
     pub const TYPE_FLOAT: &'static str = "acacia.shader.type.float";

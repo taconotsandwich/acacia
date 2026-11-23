@@ -12,6 +12,9 @@ use acacia_graph::{
 use super::ShaderGraphDescriptorKeys as Keys;
 
 mod custom_function;
+mod inputs;
+
+use inputs::Input;
 mod uv_procedural;
 mod vector_channel;
 
@@ -125,14 +128,26 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::NODE_REMAP,
             "Remap",
             "Math",
-            &[Keys::TYPE_FLOAT; 5],
+            &[
+                Input::scalar("In", 0.0),
+                Input::scalar("In Min", 0.0),
+                Input::scalar("In Max", 1.0),
+                Input::scalar("Out Min", 0.0),
+                Input::scalar("Out Max", 1.0),
+            ],
+            "Result",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_REFRACT,
             "Refract",
             "Math",
-            &[Keys::TYPE_VEC3, Keys::TYPE_VEC3, Keys::TYPE_FLOAT],
+            &[
+                Input::vec3("Incident", [0.0, 0.0, -1.0]),
+                Input::vec3("Normal", [0.0, 0.0, 1.0]),
+                Input::scalar("Eta", 1.0),
+            ],
+            "Direction",
             Keys::TYPE_VEC3,
         ),
         vector_channel::vector(
@@ -202,21 +217,29 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::NODE_POLAR,
             "Polar Coordinates",
             "UV",
-            &[Keys::TYPE_VEC2],
+            &[Input::uv()],
+            "UV",
             Keys::TYPE_VEC2,
         ),
         fixed(
             Keys::NODE_SPHERIZE,
             "Spherize",
             "UV",
-            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            &[Input::uv(), Input::scalar("Strength", 0.0)],
+            "UV",
             Keys::TYPE_VEC2,
         ),
         fixed(
             Keys::NODE_FLIPBOOK,
             "Flipbook",
             "UV",
-            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT],
+            &[
+                Input::uv(),
+                Input::scalar("Frame", 0.0),
+                Input::scalar("Columns", 1.0),
+                Input::scalar("Rows", 1.0),
+            ],
+            "UV",
             Keys::TYPE_VEC2,
         ),
         uv_procedural::procedural(Keys::NODE_NOISE_PERLIN, "Perlin Noise"),
@@ -225,49 +248,74 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::NODE_NOISE_SIMPLEX,
             "Simplex Noise",
             "Noise",
-            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            &[Input::uv(), Input::scalar("Scale", 1.0)],
+            "Value",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_NOISE_VALUE,
             "Value Noise",
             "Noise",
-            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            &[Input::uv(), Input::scalar("Scale", 1.0)],
+            "Value",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_NOISE_VORONOI,
             "Voronoi Noise",
             "Noise",
-            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            &[Input::uv(), Input::scalar("Scale", 1.0)],
+            "Value",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_SHAPE_CIRCLE,
             "Circle",
             "Shape",
-            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            &[
+                Input::uv(),
+                Input::vec2("Center", [0.5, 0.5]),
+                Input::scalar("Radius", 0.5),
+            ],
+            "Distance",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_SHAPE_RECT,
             "Rectangle",
             "Shape",
-            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_VEC2],
+            &[
+                Input::uv(),
+                Input::vec2("Center", [0.5, 0.5]),
+                Input::vec2("Half Size", [0.5, 0.5]),
+            ],
+            "Distance",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_SHAPE_ROUNDED_RECT,
             "Rounded Rectangle",
             "Shape",
-            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            &[
+                Input::uv(),
+                Input::vec2("Center", [0.5, 0.5]),
+                Input::vec2("Half Size", [0.5, 0.5]),
+                Input::scalar("Corner Radius", 0.0),
+            ],
+            "Distance",
             Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_SHAPE_POLYGON,
             "Polygon",
             "Shape",
-            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT],
+            &[
+                Input::uv(),
+                Input::vec2("Center", [0.5, 0.5]),
+                Input::scalar("Radius", 0.5),
+                Input::scalar("Sides", 3.0),
+            ],
+            "Distance",
             Keys::TYPE_FLOAT,
         ),
         NodeKindDescriptor {
@@ -281,7 +329,8 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
                 Keys::NODE_COLOR_SPACE_CONVERSION,
                 "Color Space Conversion",
                 "Color",
-                &[Keys::TYPE_VEC3],
+                &[Input::vec3("Color", [0.0; 3])],
+                "Color",
                 Keys::TYPE_VEC3,
             )
         },
@@ -291,7 +340,7 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             "Texture",
             vec![
                 input(Keys::PORT_SAMPLE_TEXTURE, "Texture", Keys::TYPE_TEXTURE_2D),
-                input(Keys::PORT_SAMPLE_UV, "UV", Keys::TYPE_VEC2),
+                Input::uv().port(Keys::PORT_SAMPLE_UV),
                 output(Keys::PORT_SAMPLE_COLOR, "Color", Keys::TYPE_COLOR),
             ],
             Vec::new(),
@@ -300,14 +349,19 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::NODE_GRADIENT,
             "Gradient",
             "Texture",
-            &[Keys::TYPE_TEXTURE_2D, Keys::TYPE_FLOAT],
+            &[
+                Input::required("Texture", Keys::TYPE_TEXTURE_2D),
+                Input::scalar("T", 0.0),
+            ],
+            "Color",
             Keys::TYPE_COLOR,
         ),
         fixed(
             Keys::NODE_TEXTURE_SIZE,
             "Texture Size",
             "Texture",
-            &[Keys::TYPE_TEXTURE_2D],
+            &[Input::required("Texture", Keys::TYPE_TEXTURE_2D)],
+            "Size",
             Keys::TYPE_VEC2,
         ),
         custom_function::node_kind(),
@@ -427,13 +481,28 @@ fn geometry_input(key: &str, title: &str, name: &str, data_type: &str) -> NodeKi
 }
 
 fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {
+    let identity = if matches!(key, Keys::NODE_MULTIPLY | Keys::NODE_DIVIDE) {
+        1.0
+    } else {
+        0.0
+    };
     kind(
         key,
         title,
         "Math",
         vec![
-            input(Keys::PORT_ARITHMETIC_A, "A", Keys::TYPE_FLOAT),
-            input(Keys::PORT_ARITHMETIC_B, "B", Keys::TYPE_FLOAT),
+            input_default(
+                Keys::PORT_ARITHMETIC_A,
+                "A",
+                Keys::TYPE_FLOAT,
+                GraphValue::F64(identity),
+            ),
+            input_default(
+                Keys::PORT_ARITHMETIC_B,
+                "B",
+                Keys::TYPE_FLOAT,
+                GraphValue::F64(identity),
+            ),
             output(Keys::PORT_ARITHMETIC_RESULT, "Result", Keys::TYPE_FLOAT),
         ],
         Vec::new(),
@@ -441,18 +510,19 @@ fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {
 }
 
 fn math(key: &str, title: &str, inputs: &[(&str, f64)]) -> NodeKindDescriptor {
-    let input_types = vec![Keys::TYPE_FLOAT; inputs.len()];
-    let mut definition = fixed(key, title, "Math", &input_types, Keys::TYPE_FLOAT);
-    for (port, (name, default)) in definition.ports.iter_mut().zip(inputs) {
-        port.display_name = (*name).to_string();
-        port.default_value = Some(GraphValue::F64(*default));
-    }
-    definition.ports.last_mut().expect("math output").display_name = "Result".to_string();
-    definition
+    let inputs: Vec<_> = inputs.iter().map(|(name, value)| Input::scalar(name, *value)).collect();
+    fixed(key, title, "Math", &inputs, "Result", Keys::TYPE_FLOAT)
 }
 
-/// A node with positional inputs of `inputs` types and one output.
-fn fixed(key: &str, title: &str, category: &str, inputs: &[&str], output_type: &str) -> NodeKindDescriptor {
+/// A node with named positional inputs and one output.
+fn fixed(
+    key: &str,
+    title: &str,
+    category: &str,
+    inputs: &[Input<'_>],
+    output_name: &str,
+    output_type: &str,
+) -> NodeKindDescriptor {
     const INPUT_KEYS: [&str; 5] = [
         Keys::PORT_INPUT_0,
         Keys::PORT_INPUT_1,
@@ -460,13 +530,12 @@ fn fixed(key: &str, title: &str, category: &str, inputs: &[&str], output_type: &
         Keys::PORT_INPUT_3,
         Keys::PORT_INPUT_4,
     ];
-    const INPUT_NAMES: [&str; 5] = ["Input 1", "Input 2", "Input 3", "Input 4", "Input 5"];
     let mut ports: Vec<_> = inputs
         .iter()
         .enumerate()
-        .map(|(index, data_type)| input(INPUT_KEYS[index], INPUT_NAMES[index], data_type))
+        .map(|(index, input)| input.port(INPUT_KEYS[index]))
         .collect();
-    ports.push(output(Keys::PORT_OUTPUT, "Output", output_type));
+    ports.push(output(Keys::PORT_OUTPUT, output_name, output_type));
     kind(key, title, category, ports, Vec::new())
 }
 

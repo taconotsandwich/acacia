@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use acacia_core::PortDirection;
 use acacia_graph::{GraphCompileContext, GraphDiagnostic, GraphElementId, GraphPort, GraphValue, GraphVariable};
 
+use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
 use crate::graph_compiler::{EdgeIR, NodeId, NodeKind, PortType, PropertyDefault};
 
 #[derive(Clone, Copy, Debug)]
@@ -63,6 +64,9 @@ pub(super) fn port_default(port: &GraphPort, ty: PortType) -> Result<Option<Node
             "shader.port_default_direction",
             "Shader Graph output ports cannot have default values",
         )));
+    }
+    if ty == PortType::Vec2 && matches!(value, GraphValue::Enum(key) if key.as_str() == Keys::DEFAULT_UV0) {
+        return Ok(Some(NodeKind::VertexUV));
     }
     if ty == PortType::Texture2D {
         return Err(Box::new(port_error(
