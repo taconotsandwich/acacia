@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use acacia_asset::{AssetRegistryError, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetState};
 use acacia_ecs::World;
-use acacia_gpu::ShaderModuleStore;
+use acacia_gpu::{PipelineCache, ShaderModuleStore};
 use acacia_loader::AssetServer;
 use acacia_node::ScenePreparers;
 use acacia_render::material::{MaterialInstance, MaterialShader};
@@ -147,11 +147,15 @@ fn install_world_shader_library(
         return Ok(());
     }
     let mut shader_modules = world.remove_resource::<ShaderModuleStore>();
+    let mut pipelines = world.remove_resource::<PipelineCache>();
     world
         .resource_mut::<ShaderVariantCache>()
-        .replace_library(library, shader_modules.as_mut());
+        .replace_library(library, shader_modules.as_mut(), pipelines.as_mut());
     if let Some(shader_modules) = shader_modules {
         world.insert_resource(shader_modules);
+    }
+    if let Some(pipelines) = pipelines {
+        world.insert_resource(pipelines);
     }
     if changed {
         prepare_world_after_shader_swap(world)?;

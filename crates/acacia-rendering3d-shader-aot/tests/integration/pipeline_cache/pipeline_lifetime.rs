@@ -124,25 +124,27 @@ fn invalidation_retires_handles_without_destroying_shared_pipelines() {
     assert!(clone.get_render(first).is_err());
     assert!(cache.get_render(second).is_ok());
     assert!(independent.get_render(separate).is_ok());
-    clone.invalidate_shader(&[first_shader]);
+    clone.invalidate_shader(&[first_shader], &shaders);
     assert!(cache.get_render(first).is_err());
     assert_eq!(cache.get_render(second).unwrap(), pipeline);
     assert_eq!(independent.get_render(separate).unwrap(), pipeline);
     let replacement = create(&mut cache, first_shader, first_layout);
     assert_ne!(replacement, first);
+    let rebuilt = cache.get_render(replacement).unwrap();
+    assert_ne!(rebuilt, pipeline);
     cache.invalidate_layout(&[first_layout]);
     assert!(clone.get_render(replacement).is_err());
     assert!(clone.get_render(first).is_err());
     let final_handle = create(&mut clone, first_shader, first_layout);
     assert_ne!(final_handle, replacement);
     assert!(cache.get_render(first).is_err());
-    assert_eq!(cache.get_render(final_handle).unwrap(), pipeline);
-    assert_eq!(gpu.pipeline_cache().statistics().render_builds, before + 1);
+    assert_eq!(cache.get_render(final_handle).unwrap(), rebuilt);
+    assert_eq!(gpu.pipeline_cache().statistics().render_builds, before + 2);
     shaders.get(first_shader).unwrap().destroy();
     let unaffected = create(&mut independent, second_shader, second_layout);
     assert_eq!(
         independent.get_render(unaffected).unwrap(),
-        pipeline,
+        rebuilt,
         "destroying one shader owner must not invalidate another owner's request"
     );
 }

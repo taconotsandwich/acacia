@@ -570,7 +570,11 @@ impl ComputeShaderRegistry {
         };
         if let Some(module) = entry.module {
             if let Some(pipelines) = pipelines {
-                pipelines.invalidate_shader(&[module]);
+                if let Some(shader_modules) = shader_modules.as_deref() {
+                    pipelines.invalidate_shader(&[module], shader_modules);
+                } else {
+                    pipelines.invalidate_shader_handles(&[module]);
+                }
             }
             if let Some(shader_modules) = shader_modules {
                 let _ = shader_modules.destroy(module);

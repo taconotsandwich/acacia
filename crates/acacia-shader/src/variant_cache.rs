@@ -135,30 +135,46 @@ impl ShaderVariantCache {
 
     pub fn clear(&mut self, store: &mut ShaderModuleStore, pipelines: &mut PipelineCache) {
         let handles = self.entries.drain().map(|(_, handle)| handle).collect::<Vec<_>>();
-        pipelines.invalidate_shader(&handles);
+        pipelines.invalidate_shader(&handles, store);
         for handle in handles {
             let _ = store.destroy(handle);
         }
     }
 
     /// Swap the shader library, invalidating cached entries whose baked package
-    /// changed or disappeared and destroying their GPU modules when `store` is
-    /// present. Unchanged variants keep their cached module handles.
-    pub fn replace_library(&mut self, library: Arc<ShaderLibrary>, mut store: Option<&mut ShaderModuleStore>) {
+    /// changed or disappeared. With a `store` their GPU modules are destroyed,
+    /// and with `pipelines` as well every pipeline using those modules is
+    /// retired. Unchanged variants keep their cached module handles.
+    pub fn replace_library(
+        &mut self,
+        library: Arc<ShaderLibrary>,
+        store: Option<&mut ShaderModuleStore>,
+        pipelines: Option<&mut PipelineCache>,
+    ) {
         if Arc::ptr_eq(&self.library, &library) {
             return;
         }
         let previous = std::mem::replace(&mut self.library, library);
+        let mut retired = Vec::new();
         self.entries.retain(|key, &mut handle| {
             let unchanged = matches!(
                 (previous.package(key), self.library.package(key)),
                 (Ok(old), Ok(new)) if old == new
             );
-            if !unchanged && let Some(store) = store.as_deref_mut() {
-                let _ = store.destroy(handle);
+            if !unchanged {
+                retired.push(handle);
             }
             unchanged
         });
+        let Some(store) = store else {
+            return;
+        };
+        if let Some(pipelines) = pipelines {
+            pipelines.invalidate_shader(&retired, store);
+        }
+        for handle in retired {
+            let _ = store.destroy(handle);
+        }
     }
 
     pub fn len(&self) -> usize {

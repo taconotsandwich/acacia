@@ -49,7 +49,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `GpuShaderModuleId`. `get_or_create` builds the module through
   `ShaderModuleStore` and rebuilds one whose handle went stale; `clear`
   destroys them all; `replace_library` swaps the library and destroys
-  only entries whose baked package changed or disappeared.
+  only entries whose baked package changed or disappeared, with the pipelines built from them.
 - `TargetPipelines`: a renderer's pipelines by target, built on first
   use; a compiling target is asked for again, a failed one never.
 - `ShaderVariantSet`: a root source, its includes and its define sets;

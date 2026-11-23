@@ -558,8 +558,39 @@ impl PipelineCache {
         });
     }
 
-    pub fn invalidate_shader(&mut self, handles: &[GpuShaderModuleId]) {
+    pub(crate) fn invalidate_shader_handles(&mut self, handles: &[GpuShaderModuleId]) {
         self.invalidate(|(shaders, _)| shaders.iter().any(|shader| handles.contains(shader)));
+    }
+
+    pub fn invalidate_shader(&mut self, handles: &[GpuShaderModuleId], shaders: &ShaderModuleStore) {
+        self.invalidate_shader_handles(handles);
+        let identities = handles
+            .iter()
+            .filter_map(|handle| shaders.get(*handle).ok().map(|module| module.identity))
+            .collect::<Vec<_>>();
+        let core = self.core();
+        let mut data = core.lock().expect("pipeline cache poisoned");
+        data.render.retain(|entry| {
+            if entry.key.uses_shaders(&identities) {
+                entry.pipeline.invalidate();
+                false
+            } else {
+                true
+            }
+        });
+        data.compute.retain(|entry| {
+            if entry.key.uses_shaders(&identities) {
+                entry.pipeline.invalidate();
+                false
+            } else {
+                true
+            }
+        });
+        data.shaders
+            .lock()
+            .expect("shader cache poisoned")
+            .entries
+            .retain(|(identity, _)| !identities.contains(identity));
     }
 
     pub fn invalidate_layout(&mut self, handles: &[GpuBindGroupLayoutId]) {

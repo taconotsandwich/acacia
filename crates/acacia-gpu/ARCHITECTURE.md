@@ -68,11 +68,11 @@ Package: `acacia-rendering`. Zone: runtime.
    `GpuError::UnlinkedBackend`.
 2. `RhiError::DeviceLost` from any call sets the flag every clone reads
    through `is_device_lost`; completion queries fail from then on.
-3. Pipelines compile on one process-wide `pipeline-compiler` thread shared
-   by every device, which bounds transient driver memory. A lookup inside
-   `PipelineCache::rendering` returns `GpuError::PipelineNotReady` until
-   the pipeline exists; `warmup` and `with_pipeline_waiting` wait instead.
-   On wasm32 compilation runs inline.
+3. One process-wide `pipeline-compiler` thread (inline on wasm32) serves
+   every device, which bounds transient driver memory. A lookup inside
+   `PipelineCache::rendering` returns `GpuError::PipelineNotReady` until the
+   pipeline exists; `warmup` and `with_pipeline_waiting` wait instead.
+   `invalidate_shader` drops a module's compilations, queued ones included.
 4. A `PipelineCache` serves the first device it is used with and refuses
    any other. Bind group layouts are shared by their sorted entries.
 5. A write to a buffer no submission uses lands in place in host-visible memory; any other write is staged

@@ -133,11 +133,11 @@ fn invalidating_a_shader_or_layout_drops_only_the_pipelines_using_it() {
     let objects = Objects::new(ShaderStage::Vertex);
     let mut cache = PipelineCache::new();
     let pipeline = objects.render(&mut cache);
-    cache.invalidate_shader(&[objects.shader[1]]);
+    cache.invalidate_shader(&[objects.shader[1]], &objects.shaders);
     cache.invalidate_layout(&[objects.layout[1]]);
     assert!(cache.get_render(pipeline).is_ok());
 
-    cache.invalidate_shader(&[objects.shader[0]]);
+    cache.invalidate_shader(&[objects.shader[0]], &objects.shaders);
     assert!(cache.get_render(pipeline).is_err());
     let pipeline = objects.render(&mut cache);
     cache.invalidate_layout(&[objects.layout[0]]);
@@ -149,11 +149,11 @@ fn invalidating_a_shader_or_layout_drops_the_compute_pipelines_using_it() {
     let objects = Objects::new(ShaderStage::Compute);
     let mut cache = PipelineCache::new();
     let pipeline = objects.compute(&mut cache);
-    cache.invalidate_shader(&[objects.shader[1]]);
+    cache.invalidate_shader(&[objects.shader[1]], &objects.shaders);
     cache.invalidate_layout(&[objects.layout[1]]);
     assert!(cache.get_compute(pipeline).is_ok());
 
-    cache.invalidate_shader(&[objects.shader[0]]);
+    cache.invalidate_shader(&[objects.shader[0]], &objects.shaders);
     assert!(cache.get_compute(pipeline).is_err());
     let pipeline = objects.compute(&mut cache);
     cache.invalidate_layout(&[objects.layout[0]]);

@@ -9,7 +9,7 @@ use acacia_asset::{
 };
 use acacia_core::{Asset, AssetId, AssetState};
 use acacia_ecs::{Resource, World};
-use acacia_gpu::{ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
+use acacia_gpu::{PipelineCache, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
 use acacia_loader::{AssetServer, Bytes, BytesLoader, Handle};
 use acacia_node::ScenePreparers;
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
@@ -166,10 +166,12 @@ fn sync_world_shaders_merges_project_library_and_resets_when_empty_or_removed() 
     let mut world = World::new();
     world.insert_resource(ShaderVariantCache::new(Arc::new(ShaderLibrary::new())));
     world.insert_resource(ShaderModuleStore::new());
+    world.insert_resource(PipelineCache::new());
 
     let store = ProjectImportStore::open(project.path()).unwrap();
     sync_world_shaders(&mut world, &store, &target).unwrap();
     assert!(world.get_resource::<ShaderModuleStore>().is_some());
+    assert!(world.get_resource::<PipelineCache>().is_some());
     {
         let cache = world.resource::<ShaderVariantCache>();
         assert_eq!(cache.library().len(), base_count + 1);
