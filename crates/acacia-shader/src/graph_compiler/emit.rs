@@ -54,6 +54,9 @@ pub fn emit(
         out.push_str("#import \"../common/color.wgsl\"\n");
     }
     out.push('\n');
+    if ctx.helpers.contains("ndc_to_uv") {
+        out.push_str("#import \"../common/screen_uv.wgsl\"\n");
+    }
     out.push_str(&emit_bindings(&ctx.layout));
     // Shared helper functions, emitted once, in deterministic order, before the
     // fragment so they are declared before use.

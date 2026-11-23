@@ -123,6 +123,7 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Channel", "Split"),
             ("Channel", "Combine"),
             ("Channel", "Swizzle"),
+            ("Input", "Screen Position"),
             ("Input", "Camera Position"),
             ("Input", "World Position"),
             ("Input", "View Direction"),

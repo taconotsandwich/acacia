@@ -185,6 +185,7 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         vector_channel::split(),
         vector_channel::combine(),
         vector_channel::swizzle(),
+        geometry_input(Keys::NODE_SCREEN_POSITION, "Screen Position", "UV", Keys::TYPE_VEC2),
         geometry_input(
             Keys::NODE_CAMERA_POSITION,
             "Camera Position",

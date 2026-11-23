@@ -224,6 +224,7 @@ pub(super) fn plan_node(
             };
             (NodeKind::Swizzle(mask), fixed(&[PortType::Vec4], output), None)
         }
+        ShaderGraphDescriptorKeys::NODE_SCREEN_POSITION => (NodeKind::ScreenPosition, fixed(&[], PortType::Vec2), None),
         ShaderGraphDescriptorKeys::NODE_CAMERA_POSITION => (NodeKind::CameraPosition, fixed(&[], PortType::Vec3), None),
         ShaderGraphDescriptorKeys::NODE_WORLD_POSITION => (NodeKind::WorldPosition, fixed(&[], PortType::Vec3), None),
         ShaderGraphDescriptorKeys::NODE_VIEW_DIRECTION => (NodeKind::ViewDirection, fixed(&[], PortType::Vec3), None),

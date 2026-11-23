@@ -14,7 +14,7 @@ pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
 pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-normal-maps";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-screen-position";
 
 /// Stable descriptor keys used by the Shader Graph authoring domain.
 pub struct ShaderGraphDescriptorKeys;
@@ -75,6 +75,7 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_SPLIT: &'static str = "acacia.shader.node.channel.split";
     pub const NODE_COMBINE: &'static str = "acacia.shader.node.channel.combine";
     pub const NODE_SWIZZLE: &'static str = "acacia.shader.node.channel.swizzle";
+    pub const NODE_SCREEN_POSITION: &'static str = "acacia.shader.node.screen_position";
     pub const NODE_CAMERA_POSITION: &'static str = "acacia.shader.node.camera_position";
     pub const NODE_WORLD_POSITION: &'static str = "acacia.shader.node.world_position";
     pub const NODE_VIEW_DIRECTION: &'static str = "acacia.shader.node.view_direction";

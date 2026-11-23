@@ -166,6 +166,16 @@ impl<'g> EmitCtx<'g> {
             }
 
             // -- input (world/camera), all nullary --
+            NodeKind::ScreenPosition => {
+                // Fragment builtin(position) holds raster coordinates, not clip
+                // coordinates. Reproject the interpolated world position.
+                self.helpers.insert("ndc_to_uv");
+                let clip = format!("n{id}_clip");
+                let ndc = format!("n{id}_ndc");
+                self.push_let(&clip, "camera.view_proj * vec4<f32>(in.world_position, 1.0)");
+                self.push_let(&ndc, &format!("{clip}.xy / max({clip}.w, 1e-6)"));
+                Some((format!("ndc_to_uv({ndc})"), Vec2))
+            }
             NodeKind::CameraPosition => Some(("camera.camera_position".to_string(), Vec3)),
             NodeKind::WorldPosition => Some(("in.world_position".to_string(), Vec3)),
             NodeKind::ViewDirection => Some((

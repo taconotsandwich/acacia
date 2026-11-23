@@ -187,6 +187,8 @@ pub enum NodeKind {
     CustomFunction(CustomFn),
 
     // -- Input (world/camera) --
+    /// Normalized viewport UV from homogeneous clip position, with y down.
+    ScreenPosition,
     CameraPosition,
     WorldPosition,
     ViewDirection,
@@ -271,6 +273,7 @@ impl NodeKind {
             Gradient => "Gradient",
             TextureSize => "TextureSize",
             CustomFunction(_) => "CustomFunction",
+            ScreenPosition => "ScreenPosition",
             CameraPosition => "CameraPosition",
             WorldPosition => "WorldPosition",
             ViewDirection => "ViewDirection",

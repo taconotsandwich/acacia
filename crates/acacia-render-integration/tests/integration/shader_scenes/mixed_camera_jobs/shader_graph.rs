@@ -230,3 +230,4 @@ fn an_unlit_graph_draws_on_the_forward_path() {
 }
 
 mod normals;
+mod screen_position;
