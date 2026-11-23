@@ -1,5 +1,7 @@
 use super::playback::{boundary, status};
+use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
+use acacia_scripting_core::{abi::ArgError, report};
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -20,19 +22,14 @@ pub struct TweenStatisticsFfi {
     pub pending_notifications: u32,
 }
 
-/// # Safety
-/// `capacity` points to readable, aligned configuration storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_init_capacity(
-    capacity: *const TweenCapacityFfi,
-) -> StatusCode {
+pub extern "C" fn acacia_tween_init_capacity(capacity: In<'_, TweenCapacityFfi>) -> StatusCode {
     boundary(|| {
-        if capacity.is_null() || !capacity.is_aligned() {
-            return StatusCode::InvalidArgument;
-        }
-        // SAFETY: caller guarantees readable aligned storage for this call.
-        let capacity = unsafe { capacity.read() };
+        let capacity = match required(capacity) {
+            Ok(value) => value,
+            Err(err) => return report("capacity", err),
+        };
         write_world(|world| {
             crate::TweenPlugin::initialize(
                 world,
@@ -50,28 +47,21 @@ pub unsafe extern "C" fn acacia_tween_init_capacity(
     })
 }
 
-/// # Safety
-/// `output` points to writable, aligned statistics storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_get_statistics(
-    output: *mut TweenStatisticsFfi,
-) -> StatusCode {
+pub extern "C" fn acacia_tween_get_statistics(output: Out<'_, TweenStatisticsFfi>) -> StatusCode {
     boundary(|| {
-        if output.is_null() || !output.is_aligned() {
-            return StatusCode::InvalidArgument;
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
         }
         write_world(|world| {
             let stats = crate::TweenPlugin::get_statistics(world);
-            // SAFETY: caller guarantees writable aligned output storage.
-            unsafe {
-                output.write(TweenStatisticsFfi {
-                    live_tweens: stats.live_tweens,
-                    live_sequences: stats.live_sequences,
-                    reserved_callbacks: stats.reserved_callbacks,
-                    pending_notifications: stats.pending_notifications,
-                });
-            }
+            output.write(TweenStatisticsFfi {
+                live_tweens: stats.live_tweens,
+                live_sequences: stats.live_sequences,
+                reserved_callbacks: stats.reserved_callbacks,
+                pending_notifications: stats.pending_notifications,
+            });
             StatusCode::Ok
         })
         .unwrap_or(StatusCode::InternalError)
@@ -88,18 +78,19 @@ pub unsafe extern "C" fn acacia_tween_get_statistics(
 pub unsafe extern "C" fn acacia_tween_lease_observe(
     lease: *const u8,
     kind: u8,
-    applied: *mut u8,
+    mut applied: Out<'_, u8>,
 ) -> StatusCode {
     boundary(|| {
         let lease = lease.cast::<crate::handle::PlaybackLease>();
-        if lease.is_null() || !lease.is_aligned() || applied.is_null() || kind > 1 {
+        if applied.is_null() {
+            return report("applied", ArgError::Null { len: None });
+        }
+        if lease.is_null() || !lease.is_aligned() || kind > 1 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller retains the lease and supplies writable output.
-        let lease = unsafe {
-            applied.write(0);
-            &*lease
-        };
+        applied.reborrow().write(0);
+        // SAFETY: caller retains the lease for this shared borrow.
+        let lease = unsafe { &*lease };
         let mut observers = lease.observers.lock().unwrap_or_else(|p| p.into_inner());
         if observers.delivered {
             return StatusCode::Ok;
@@ -111,10 +102,7 @@ pub unsafe extern "C" fn acacia_tween_lease_observe(
             };
             observers.managed_reservations[kind as usize] = Some(reservation);
         }
-        // SAFETY: output was checked above.
-        unsafe {
-            applied.write(1);
-        }
+        applied.write(1);
         StatusCode::Ok
     })
 }

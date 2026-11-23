@@ -1,3 +1,6 @@
+use acacia_scripting_core::abi::slice;
+use acacia_scripting_core::abi::{In, Out, required};
+use acacia_scripting_core::{abi::ArgError, report};
 use std::sync::{Arc, atomic::Ordering};
 
 use acacia_scripting_core::{
@@ -160,35 +163,29 @@ impl TweenStartFfi {
 
 /// Start one tween with no clip object or encoded definition, and write its
 /// identity to `output`.
-///
-/// # Safety
-/// `request` is readable and `output` is writable for this call, both aligned.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_start(
-    request: *const TweenStartFfi,
-    output: *mut TweenIdFfi,
+pub extern "C" fn acacia_tween_start(
+    request: In<'_, TweenStartFfi>,
+    mut output: Out<'_, TweenIdFfi>,
 ) -> StatusCode {
     boundary(|| {
-        if request.is_null() || !request.is_aligned() || output.is_null() || !output.is_aligned() {
-            return StatusCode::InvalidArgument;
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
         }
-        // SAFETY: caller provides valid writable identity storage.
-        unsafe {
-            output.write(TweenIdFfi::default());
-        }
-        // SAFETY: caller provides a valid request for the duration of this call.
-        let request = unsafe { &*request };
+        output.reborrow().write(TweenIdFfi::default());
+
+        let request = match required(request) {
+            Ok(value) => value,
+            Err(err) => return report("request", err),
+        };
         let (start, settings) = match request.parts() {
             Ok(parts) => parts,
             Err(error) => return status(error),
         };
         write_world(|world| match request.start(world, start, settings) {
             Ok(handle) => {
-                // SAFETY: writes the new identity to the checked output storage.
-                unsafe {
-                    output.write(handle.id().into());
-                }
+                output.write(handle.id().into());
                 StatusCode::Ok
             }
             Err(error) => status(error),
@@ -212,7 +209,7 @@ fn identity(session: u64, index: u32, generation: u32) -> TweenId {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct TweenSnapshotFfi {
     pub elapsed: f64,
     pub duration: f64,
@@ -259,11 +256,14 @@ pub unsafe extern "C" fn acacia_tween_clip_validate_definition(
     length: u32,
 ) -> StatusCode {
     boundary(|| {
-        if bytes.is_null() || length == 0 || length > 16 * 1024 * 1024 {
+        if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
         // SAFETY: caller supplies length readable bytes, bounded to fit isize.
-        let bytes = unsafe { core::slice::from_raw_parts(bytes, length as usize) };
+        let bytes = match unsafe { slice(bytes, length) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("bytes", err),
+        };
         crate::TweenClip::deserialize(bytes).map_or_else(status, |_| StatusCode::Ok)
     })
 }
@@ -279,33 +279,29 @@ pub unsafe extern "C" fn acacia_tween_clip_validate_definition(
 pub unsafe extern "C" fn acacia_tween_clip_play(
     bytes: *const u8,
     length: u32,
-    out_id: *mut TweenIdFfi,
+    mut out_id: Out<'_, TweenIdFfi>,
 ) -> StatusCode {
     boundary(|| {
-        if bytes.is_null()
-            || out_id.is_null()
-            || length == 0
-            || length > 16 * 1024 * 1024
-            || !out_id.is_aligned()
-        {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller provides writable aligned identity storage.
-        unsafe {
-            out_id.write(TweenIdFfi::default());
-        }
+        out_id.reborrow().write(TweenIdFfi::default());
+
         // SAFETY: caller provides length readable bytes; the bounded length fits isize.
-        let bytes = unsafe { core::slice::from_raw_parts(bytes, length as usize) };
+        let bytes = match unsafe { slice(bytes, length) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("bytes", err),
+        };
         let clip = match wire::decode(bytes) {
             Ok(clip) => clip,
             Err(error) => return status(error),
         };
         write_world(|world| match clip.play(world) {
             Ok(handle) => {
-                // SAFETY: writable output checked above.
-                unsafe {
-                    out_id.write(handle.id().into());
-                }
+                out_id.write(handle.id().into());
                 StatusCode::Ok
             }
             Err(error) => status(error),
@@ -315,35 +311,29 @@ pub unsafe extern "C" fn acacia_tween_clip_play(
 }
 
 /// Read a live playback's state. `found` is zero once it has retired.
-///
-/// # Safety
-/// `output` points to writable aligned TweenSnapshotFfi storage and `found` to
-/// writable byte storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_playback_snapshot(
+pub extern "C" fn acacia_tween_playback_snapshot(
     session: u64,
     index: u32,
     generation: u32,
-    output: *mut TweenSnapshotFfi,
-    found: *mut u8,
+    output: Out<'_, TweenSnapshotFfi>,
+    mut found: Out<'_, u8>,
 ) -> StatusCode {
     boundary(|| {
-        if output.is_null() || !output.is_aligned() || found.is_null() {
-            return StatusCode::InvalidArgument;
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
         }
-        // SAFETY: caller provides writable byte storage.
-        unsafe {
-            found.write(0);
+        if found.is_null() {
+            return report("found", ArgError::Null { len: None });
         }
+        found.reborrow().write(0);
+
         let id = identity(session, index, generation);
         read_world(|world| {
             if let Some(snapshot) = runtime::snapshot(world, id) {
-                // SAFETY: caller provides writable aligned output and byte storage.
-                unsafe {
-                    output.write(snapshot.into());
-                    found.write(1);
-                }
+                output.write(snapshot.into());
+                found.write(1);
             }
             StatusCode::Ok
         })
@@ -395,27 +385,24 @@ pub extern "C" fn acacia_tween_playback_control(
 
 /// Attach a managed observer to a live playback and return its lease. Writes a
 /// null lease once the playback has retired. Each playback takes one observer.
-///
-/// # Safety
-/// `out_lease` is writable aligned pointer storage. A returned lease must be
-/// released exactly once, and transfers ownership of `observer` to playback.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_playback_observe(
+pub extern "C" fn acacia_tween_playback_observe(
     session: u64,
     index: u32,
     generation: u32,
     observer: u64,
-    out_lease: *mut *mut u8,
+    mut out_lease: Out<'_, *mut u8>,
 ) -> StatusCode {
     boundary(|| {
-        if out_lease.is_null() || !out_lease.is_aligned() || observer == 0 {
+        if out_lease.is_null() {
+            return report("out_lease", ArgError::Null { len: None });
+        }
+        if observer == 0 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller provides writable aligned pointer storage.
-        unsafe {
-            out_lease.write(core::ptr::null_mut());
-        }
+        out_lease.reborrow().write(core::ptr::null_mut());
+
         let id = identity(session, index, generation);
         write_world(|world| match runtime::observe(world, id) {
             Ok(Some(lease)) => {
@@ -426,10 +413,7 @@ pub unsafe extern "C" fn acacia_tween_playback_observe(
                 {
                     return StatusCode::InvalidArgument;
                 }
-                // SAFETY: writable output checked above; into_raw transfers one Arc reference.
-                unsafe {
-                    out_lease.write(Arc::into_raw(lease).cast_mut().cast());
-                }
+                out_lease.write(Arc::into_raw(lease).cast_mut().cast());
                 StatusCode::Ok
             }
             Ok(None) => StatusCode::Ok,
@@ -471,20 +455,20 @@ pub unsafe extern "C" fn acacia_tween_lease_release(lease: *mut u8) -> StatusCod
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_lease_snapshot(
     lease: *const u8,
-    output: *mut TweenSnapshotFfi,
+    output: Out<'_, TweenSnapshotFfi>,
 ) -> StatusCode {
     boundary(|| {
         let lease = lease.cast::<PlaybackLease>();
-        if lease.is_null() || !lease.is_aligned() || output.is_null() || !output.is_aligned() {
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
+        }
+        if lease.is_null() || !lease.is_aligned() {
             return StatusCode::InvalidArgument;
         }
         // SAFETY: live Arc ownership keeps this shared lease valid for the call.
         let lease = unsafe { &*lease };
         let snapshot = lease.snapshot();
-        // SAFETY: caller supplies writable aligned output; no references escape.
-        unsafe {
-            output.write(snapshot.into());
-        }
+        output.write(snapshot.into());
         StatusCode::Ok
     })
 }

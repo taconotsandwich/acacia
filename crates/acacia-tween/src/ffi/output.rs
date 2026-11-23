@@ -4,32 +4,32 @@ use crate::{
     output::{OutputState, registry},
 };
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{abi::ArgError, report};
 use std::sync::Arc;
 
 /// Allocate retained output value storage without accessing an engine world.
-/// # Safety
-/// `lease` and `id` address aligned, writable, disjoint output storage. Release
-/// the returned lease exactly once after all uses of that ownership finish.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_output_create(
+pub extern "C" fn acacia_tween_output_create(
     kind: u8,
     x: f32,
     y: f32,
     z: f32,
     w: f32,
-    lease: *mut *mut u8,
-    id: *mut u64,
+    mut lease: Out<'_, *mut u8>,
+    mut id: Out<'_, u64>,
 ) -> StatusCode {
     boundary(|| {
-        if lease.is_null() || !lease.is_aligned() || id.is_null() || !id.is_aligned() {
-            return StatusCode::InvalidArgument;
+        if lease.is_null() {
+            return report("lease", ArgError::Null { len: None });
         }
-        // SAFETY: caller owns the validated output storage.
-        unsafe {
-            lease.write(core::ptr::null_mut());
-            id.write(0);
+        if id.is_null() {
+            return report("id", ArgError::Null { len: None });
         }
+        lease.reborrow().write(core::ptr::null_mut());
+        id.reborrow().write(0);
+
         let Some(value) = TweenValue::from_components(kind, [x, y, z, w]) else {
             return status(TweenError::InvalidValue);
         };
@@ -38,11 +38,8 @@ pub unsafe extern "C" fn acacia_tween_output_create(
             Err(error) => return status(error),
         };
         registry::register(&state);
-        // SAFETY: transfers one retained Arc ownership through checked output.
-        unsafe {
-            id.write(state.id);
-            lease.write(Arc::into_raw(state).cast_mut().cast());
-        }
+        id.write(state.id);
+        lease.write(Arc::into_raw(state).cast_mut().cast());
         StatusCode::Ok
     })
 }
@@ -74,27 +71,66 @@ mod tests {
     fn output_abi_validates_values_and_rejects_released_ids() {
         let mut lease = core::ptr::null_mut();
         let mut id = 0;
-        // SAFETY: all output pointers below refer to disjoint stack storage.
-        unsafe {
+        {
             assert_eq!(
-                acacia_tween_output_create(5, 2., 0., 0., 1., &mut lease, &mut id),
+                acacia_tween_output_create(
+                    5,
+                    2.,
+                    0.,
+                    0.,
+                    1.,
+                    acacia_scripting_core::abi::Out::from(&mut lease),
+                    acacia_scripting_core::abi::Out::from(&mut id)
+                ),
                 StatusCode::InvalidArgument
             );
             assert!(lease.is_null());
             assert_eq!(
-                acacia_tween_output_create(0, f32::NAN, 0., 0., 0., &mut lease, &mut id),
+                acacia_tween_output_create(
+                    0,
+                    f32::NAN,
+                    0.,
+                    0.,
+                    0.,
+                    acacia_scripting_core::abi::Out::from(&mut lease),
+                    acacia_scripting_core::abi::Out::from(&mut id)
+                ),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_output_create(4, 0., 0., 0., 0., &mut lease, &mut id),
+                acacia_tween_output_create(
+                    4,
+                    0.,
+                    0.,
+                    0.,
+                    0.,
+                    acacia_scripting_core::abi::Out::from(&mut lease),
+                    acacia_scripting_core::abi::Out::from(&mut id)
+                ),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_output_create(9, 0., 0., 0., 1., &mut lease, &mut id),
+                acacia_tween_output_create(
+                    9,
+                    0.,
+                    0.,
+                    0.,
+                    1.,
+                    acacia_scripting_core::abi::Out::from(&mut lease),
+                    acacia_scripting_core::abi::Out::from(&mut id)
+                ),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_output_create(4, 0., 0., 0., 2., &mut lease, &mut id),
+                acacia_tween_output_create(
+                    4,
+                    0.,
+                    0.,
+                    0.,
+                    2.,
+                    acacia_scripting_core::abi::Out::from(&mut lease),
+                    acacia_scripting_core::abi::Out::from(&mut id)
+                ),
                 StatusCode::Ok
             );
         }

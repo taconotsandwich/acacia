@@ -3,7 +3,10 @@ use super::{
     error::{boundary, status},
 };
 use crate::{TweenClip, wire};
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
+use acacia_scripting_core::{abi::ArgError, report};
 
 /// Prepare a reusable symbolic definition independently of a world or playback.
 ///
@@ -15,23 +18,22 @@ use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 pub unsafe extern "C" fn acacia_tween_definition_create(
     bytes: *const u8,
     length: u32,
-    output: *mut *mut u8,
+    mut output: Out<'_, *mut u8>,
 ) -> StatusCode {
     boundary(|| {
-        if bytes.is_null()
-            || length == 0
-            || length > 16 * 1024 * 1024
-            || output.is_null()
-            || !output.is_aligned()
-        {
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
+        }
+        if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller supplies the checked writable pointer and bounded bytes.
-        unsafe {
-            output.write(core::ptr::null_mut());
-        }
+        output.reborrow().write(core::ptr::null_mut());
+
         // SAFETY: caller guarantees length readable bytes for this call.
-        let bytes = unsafe { core::slice::from_raw_parts(bytes, length as usize) };
+        let bytes = match unsafe { slice(bytes, length) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("bytes", err),
+        };
         let clip = match TweenClip::deserialize(bytes) {
             Ok(clip) => clip,
             Err(error) => return status(error),
@@ -39,10 +41,7 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
         if let Err(error) = clip.prepared() {
             return status(error);
         }
-        // SAFETY: the valid output receives one exclusively owned box.
-        unsafe {
-            output.write(Box::into_raw(Box::new(clip)).cast());
-        }
+        output.write(Box::into_raw(Box::new(clip)).cast());
         StatusCode::Ok
     })
 }
@@ -60,28 +59,26 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
     definition: *const u8,
     bytes: *const u8,
     length: u32,
-    output: *mut TweenIdFfi,
+    mut output: Out<'_, TweenIdFfi>,
 ) -> StatusCode {
     boundary(|| {
         let definition = definition.cast::<TweenClip>();
-        if definition.is_null()
-            || !definition.is_aligned()
-            || output.is_null()
-            || !output.is_aligned()
-            || length > 16 * 1024 * 1024
-            || bytes.is_null() && length != 0
-        {
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
+        }
+        if definition.is_null() || !definition.is_aligned() || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller provides valid writable identity storage.
-        unsafe {
-            output.write(TweenIdFfi::default());
-        }
+        output.reborrow().write(TweenIdFfi::default());
+
         let bytes = if length == 0 {
             &[]
         } else {
             // SAFETY: caller guarantees the bounded readable slice.
-            unsafe { core::slice::from_raw_parts(bytes, length as usize) }
+            match unsafe { slice(bytes, length) } {
+                Ok(bytes) => bytes,
+                Err(err) => return report("bytes", err),
+            }
         };
         // SAFETY: the caller retains definition ownership throughout this call.
         let clip = unsafe { &*definition };
@@ -94,10 +91,7 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
         }
         write_world(|world| match clip.play_with(world, &bindings) {
             Ok(handle) => {
-                // SAFETY: writes the new identity to the checked output storage.
-                unsafe {
-                    output.write(handle.id().into());
-                }
+                output.write(handle.id().into());
                 StatusCode::Ok
             }
             Err(error) => status(error),

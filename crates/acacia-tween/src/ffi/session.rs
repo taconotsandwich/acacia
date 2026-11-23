@@ -1,27 +1,21 @@
 use super::playback::boundary;
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
+use acacia_scripting_core::{abi::ArgError, report};
 
 /// Begin a managed reset, retaining the native creation guard until reset_end.
 /// Recursive reset reports started=0; the outer caller retains ownership.
-/// # Safety
-/// `started` points to writable u8 storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_reset_begin(started: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_tween_reset_begin(mut started: Out<'_, u8>) -> StatusCode {
     boundary(|| {
         if started.is_null() {
-            return StatusCode::InvalidArgument;
+            return report("started", ArgError::Null { len: None });
         }
-        // SAFETY: caller supplies writable byte storage.
-        unsafe {
-            started.write(0);
-        }
+        started.reborrow().write(0);
         write_world(|world| {
             let value = crate::runtime::session::begin_reset(world);
-            // SAFETY: checked caller-owned byte storage.
-            unsafe {
-                started.write(u8::from(value));
-            }
+            started.write(u8::from(value));
             StatusCode::Ok
         })
         .unwrap_or(StatusCode::InternalError)

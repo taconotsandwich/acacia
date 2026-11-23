@@ -3,7 +3,10 @@ use crate::{
     TweenBindings,
     runtime::preview::{self, PreviewLease},
 };
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
+use acacia_scripting_core::{abi::ArgError, report};
 use std::sync::Arc;
 
 /// Begin silent sampling. No callback registrations are consumed by preview.
@@ -16,21 +19,21 @@ use std::sync::Arc;
 pub unsafe extern "C" fn acacia_tween_preview_begin(
     bytes: *const u8,
     length: u32,
-    output: *mut *mut u8,
+    mut output: Out<'_, *mut u8>,
 ) -> StatusCode {
     boundary(|| {
-        if bytes.is_null()
-            || length == 0
-            || length > 16 * 1024 * 1024
-            || output.is_null()
-            || !output.is_aligned()
-        {
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
+        }
+        if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
         // SAFETY: caller supplies valid output and readable bounded input.
-        let bytes = unsafe {
-            output.write(core::ptr::null_mut());
-            core::slice::from_raw_parts(bytes, length as usize)
+        output.reborrow().write(core::ptr::null_mut());
+        // SAFETY: caller supplies length readable bytes for this call.
+        let bytes = match unsafe { slice(bytes, length) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("bytes", err),
         };
         let clip = match crate::wire::decode(bytes) {
             Ok(clip) => clip,
@@ -39,10 +42,7 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
         write_world(
             |world| match preview::begin(world, &clip, &TweenBindings::new()) {
                 Ok(lease) => {
-                    // SAFETY: transfers one Arc ownership to the caller's output.
-                    unsafe {
-                        output.write(Arc::into_raw(lease).cast_mut().cast());
-                    }
+                    output.write(Arc::into_raw(lease).cast_mut().cast());
                     StatusCode::Ok
                 }
                 Err(error) => status(error),

@@ -1,8 +1,11 @@
 use acacia_core::ComponentTypeId;
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::{
     StatusCode,
     ffi::access::{read_world, write_world},
 };
+use acacia_scripting_core::{abi::ArgError, report};
 
 use crate::{TweenValueKind, typed_binding};
 
@@ -19,11 +22,17 @@ fn kind(value: u8) -> Option<TweenValueKind> {
 }
 
 unsafe fn path<'a>(bytes: *const u8, length: u32) -> Option<&'a str> {
-    if bytes.is_null() || length == 0 || length > 4096 {
+    if length == 0 || length > 4096 {
         return None;
     }
     // SAFETY: caller guarantees length readable bytes. Length is bounded above.
-    std::str::from_utf8(unsafe { core::slice::from_raw_parts(bytes, length as usize) }).ok()
+    match unsafe { utf8(bytes, length) } {
+        Ok(path) => Some(path),
+        Err(err) => {
+            report("bytes", err);
+            None
+        }
+    }
 }
 
 /// Register a byte-accessible field's immutable metadata.
@@ -76,23 +85,20 @@ pub unsafe extern "C" fn acacia_tween_binding_resolve(
     bytes: *const u8,
     length: u32,
     value_kind: u8,
-    output: *mut u32,
+    output: Out<'_, u32>,
 ) -> StatusCode {
     super::error::boundary(|| {
-        if output.is_null() || !output.is_aligned() {
-            return StatusCode::InvalidArgument;
+        if output.is_null() {
+            return report("output", ArgError::Null { len: None });
         }
-        // SAFETY: forwarded caller guarantee; invalid length/null pointers are rejected.
+        // SAFETY: caller supplies length readable bytes for the call.
         let (Some(path), Some(kind)) = (unsafe { path(bytes, length) }, kind(value_kind)) else {
             return StatusCode::InvalidArgument;
         };
         read_world(|world| {
             match typed_binding::resolve(world, ComponentTypeId(component as usize), path, kind) {
                 Ok(field) => {
-                    // SAFETY: caller provides writable aligned storage.
-                    unsafe {
-                        output.write(field.byte_offset);
-                    }
+                    output.write(field.byte_offset);
                     StatusCode::Ok
                 }
                 Err(error) => super::error::status(error),
