@@ -328,3 +328,14 @@ pub use acacia_audio_mixer::voice::preset::{AudioPreset, EffectDefinition, Effec
 #[cfg(all(test, feature = "dimension-3d"))]
 #[path = "../../acacia-audio-dsp/src/tests/spatial/reflect_fixture.rs"]
 mod test_reflection_support;
+
+#[cfg(any(
+    test,
+    all(
+        not(target_arch = "wasm32"),
+        feature = "benchmarks",
+        feature = "wav",
+        feature = "flac"
+    )
+))]
+pub(crate) mod workloads;

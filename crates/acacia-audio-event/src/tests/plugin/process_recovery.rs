@@ -1,5 +1,3 @@
-use std::time::{Duration, Instant};
-
 use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::*;
@@ -10,18 +8,14 @@ use crate::{
 use acacia_audio_core::VoiceId;
 
 fn until(app: &mut App, mut predicate: impl FnMut(&AudioState) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(4);
-    loop {
+    crate::workloads::wait::wait_until("process output recovery timed out", None, || {
         app.update();
         if predicate(&app.world.resource::<AudioState>()) {
-            return;
+            return Some(());
         }
-        assert!(
-            Instant::now() < deadline,
-            "process output recovery timed out"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+
+        None
+    })
 }
 
 #[test]
@@ -90,7 +84,15 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
             .contains(&AudioNotice::OutputDeviceFailed)
     );
     let paused = clock.current_samples();
-    std::thread::sleep(Duration::from_millis(30));
+    {
+        let process = PROCESS_AUDIO_RUNTIME.lock().unwrap();
+        let output = &process.as_ref().unwrap().output;
+        output.current_route();
+        assert!(
+            output.current_route().is_none(),
+            "failed output still owns a route"
+        );
+    }
     assert_eq!(clock.current_samples(), paused);
     assert_eq!(monitor.read().state, PlaybackState::Playing);
 
@@ -132,7 +134,13 @@ fn a_live_fallback_policy_change_reaches_process_recovery_and_reports_the_effect
     retire_runtime(&control, generation);
     drop(app);
     let stopped = clock.current_samples();
-    std::thread::sleep(Duration::from_millis(50));
+
+    crate::workloads::wait::wait_until(
+        "process output retained renderer access after retirement",
+        None,
+        || (control.output_access().is_none()).then_some(()),
+    );
+    assert!(PROCESS_AUDIO_RUNTIME.lock().unwrap().is_none());
     assert_eq!(clock.current_samples(), stopped);
     eprintln!(
         "Process PHASE recovery acceptance: live_policy_change=true, effective_backend=coreaudio, failure_notice=true, recovery_notice=true, clock_preserved=true, stopped=true"

@@ -405,8 +405,8 @@ fn command_capture_graph_stream_restarts_after_the_recorded_decoder_reaches_eof(
                 .trigger_graph(voice, "play", run.mixer.clock.current_samples())
                 .unwrap();
         }
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        loop {
+
+        crate::workloads::wait::wait_until("decoder did not finish", None, || {
             run.render(127);
             let ends = capture
                 .snapshot()
@@ -439,14 +439,11 @@ fn command_capture_graph_stream_restarts_after_the_recorded_decoder_reaches_eof(
                         )
                     })
                     .count();
-                break;
+                return Some(());
             }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "decoder did not finish"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
+
+            None
+        });
     }
     drop(source);
     let log = super::streams::finish(run, capture);

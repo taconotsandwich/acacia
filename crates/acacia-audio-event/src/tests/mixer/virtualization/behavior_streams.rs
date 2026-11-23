@@ -178,9 +178,10 @@ mod streamed {
     use super::*;
     use acacia_audio_device::state::mix::AudioStateInternal as _;
     use std::path::PathBuf;
-    use std::time::{Duration, Instant};
 
     const STREAM_FRAMES: u64 = 48_000;
+    const VIRTUALIZED_STREAM_REFILL_PATIENCE: std::time::Duration =
+        std::time::Duration::from_secs(30);
 
     fn streamed_clip() -> AudioClip {
         let mut bytes = std::io::Cursor::new(Vec::new());
@@ -209,12 +210,15 @@ mod streamed {
     }
 
     fn until(what: &str, h: &mut Harness, mut done: impl FnMut(&mut Harness) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while !done(h) {
-            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        crate::workloads::wait::wait_until(what, Some(VIRTUALIZED_STREAM_REFILL_PATIENCE), || {
+            if done(h) {
+                return Some(());
+            }
+
             h.render(64);
-            std::thread::sleep(Duration::from_millis(1));
-        }
+
+            None
+        });
     }
 
     #[test]

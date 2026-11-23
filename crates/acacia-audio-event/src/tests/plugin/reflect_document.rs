@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use acacia_asset::{AssetGroupCompressionV1, encode_asset_group_v1};
 use acacia_core::{Asset, AssetId};
@@ -132,15 +131,14 @@ fn change_file(app: &App, id: AssetId, text: &str) -> Result<(), AssetError> {
 
 /// Run frames until `done`, since a document loads off the frame.
 fn run_until(app: &mut App, what: &str, done: impl Fn(&AudioState) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
+    crate::workloads::wait::wait_until(what, None, || {
         app.run_once();
         if done(&app.world.resource::<AudioState>()) {
-            return;
+            return Some(());
         }
-        assert!(Instant::now() < deadline, "never: {what}");
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+        None
+    })
 }
 
 fn level(level_db: f32) -> f32 {
@@ -165,16 +163,15 @@ fn scene() -> (App, VoiceId) {
 }
 
 fn wait_heard_at(app: &mut App, voice: VoiceId, level_db: f32) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !heard_at(app, voice, level_db) {
-        assert!(
-            Instant::now() < deadline,
-            "never heard at {level_db} dB: {:?}",
-            tap_gains(app, voice)
-        );
+    crate::workloads::wait::wait_until(&format!("voice did not reach {level_db} dB"), None, || {
+        if heard_at(app, voice, level_db) {
+            return Some(());
+        }
+
         app.run_once();
-        std::thread::sleep(Duration::from_millis(1));
-    }
+
+        None
+    });
 }
 
 /// The settled mean of each output channel. The voice is constant, so what it

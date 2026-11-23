@@ -208,24 +208,18 @@ fn encoded_stream_layers_reopen_together_at_the_stream_limit() {
     }
     let id = begin(&mut h);
     let wait_ready = |h: &Harness| {
-        let limit = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !h
-            .events
-            .instance(id)
-            .unwrap()
-            .transition
-            .as_ref()
-            .and_then(|request| request.start.as_ref())
-            .or(h.events.instance(id).unwrap().layer_start.as_ref())
-            .unwrap()
-            .primed()
-        {
-            assert!(
-                std::time::Instant::now() < limit,
-                "stream worker failed to prime"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
+        crate::workloads::wait::wait_until("stream worker failed to prime", None, || {
+            (h.events
+                .instance(id)
+                .unwrap()
+                .transition
+                .as_ref()
+                .and_then(|request| request.start.as_ref())
+                .or(h.events.instance(id).unwrap().layer_start.as_ref())
+                .unwrap()
+                .primed())
+            .then_some(())
+        });
     };
     wait_ready(&h);
     level(h.render(32)[0], 1.0);

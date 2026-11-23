@@ -147,13 +147,14 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         .unwrap();
     let monitor = steady.monitor();
     let mut reader = steady.claim();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while monitor.buffered_frames() < 36_000 {
-        assert!(Instant::now() < deadline, "steady stream did not fill");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+
+    crate::workloads::wait::wait_until(
+        "steady stream did not fill",
+        Some(LARGE_CODEC_SEEK_PATIENCE),
+        || (monitor.buffered_frames() >= 36_000).then_some(()),
+    );
     let started = timed.then(Instant::now);
-    let deadline = Instant::now() + Duration::from_secs(45);
+    let deadline = Instant::now() + LARGE_CODEC_SEEK_PATIENCE;
     let (seeked, _) = driver
         .open(StreamOpen {
             memory: acacia_audio_core::AudioMemory::default(),
@@ -182,10 +183,11 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
     while seek_monitor.buffered_frames() < (u64::from(rate) * 375 / 1000) as usize {
         assert!(Instant::now() < deadline, "seek did not finish");
         if !timed {
-            while monitor.buffered_frames() < 512 {
-                assert!(Instant::now() < deadline, "steady PCM did not progress");
-                std::thread::sleep(Duration::from_millis(1));
-            }
+            crate::workloads::wait::wait_until(
+                "steady PCM did not progress",
+                Some(deadline.saturating_duration_since(Instant::now())),
+                || (monitor.buffered_frames() >= 512).then_some(()),
+            );
         }
         if let Some(last) = last_callback {
             let now = Instant::now();
@@ -229,3 +231,5 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         missing_frames: missing,
     }
 }
+
+const LARGE_CODEC_SEEK_PATIENCE: std::time::Duration = std::time::Duration::from_secs(45);

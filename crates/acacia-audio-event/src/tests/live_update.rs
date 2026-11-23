@@ -213,18 +213,14 @@ mod tcp {
         context: &mut AudioLiveContext<'_>,
         predicate: impl Fn(&AudioLiveUpdateStatus) -> bool,
     ) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
+        crate::workloads::wait::wait_until("live-update test timed out", None, || {
             let status = server.poll(context).unwrap();
             if predicate(&status) {
-                return;
+                return Some(());
             }
-            assert!(
-                Instant::now() < deadline,
-                "live-update test timed out: {status:?}"
-            );
-            std::thread::sleep(Duration::from_millis(1));
-        }
+
+            None
+        })
     }
 
     fn read(stream: &mut TcpStream) -> AudioLiveResponse {

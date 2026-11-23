@@ -220,12 +220,14 @@ fn captures_from_the_default_device() {
     assert_eq!(format.sample_rate, 48_000);
     assert_eq!(format.channels, 1);
 
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    crate::workloads::wait::wait_until("capture did not deliver frames", None, || {
+        (input.available_frames() != 0).then_some(())
+    });
     let mut out = vec![0.0; 48_000];
     let frames = input.read(&mut out).unwrap().frames;
     assert!(
         frames > 0,
-        "no frames in 300 ms from {}",
+        "no frames after capture became readable from {}",
         format.device_name
     );
     assert!(input.position().captured >= frames as u64);

@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use crate::config::{AudioConfig, BusConfig};
 use crate::mixer::MixerEngine;
@@ -524,11 +523,9 @@ fn the_file_closes_when_the_tap_is_gone() {
     tap.analyze(&clip(BLOCK), 2, RATE, 0);
     drop(tap);
 
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !mixer.capture_status(bus).unwrap().finished {
-        assert!(Instant::now() < deadline, "the writer noticed the tap went");
-        std::thread::sleep(Duration::from_millis(1));
-    }
+    crate::workloads::wait::wait_until("the writer noticed the tap went", None, || {
+        (mixer.capture_status(bus).unwrap().finished).then_some(())
+    });
     let status = mixer.stop_capture(bus).unwrap().unwrap();
     assert_eq!(status.frames, BLOCK as u64);
     assert!(status.error.is_none());

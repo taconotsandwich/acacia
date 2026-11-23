@@ -116,7 +116,6 @@ fn the_latest_mode_request_supersedes_an_unapplied_mode_or_device_request() {
 #[test]
 #[ignore = "requires a real default output device"]
 fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
-    use std::time::{Duration, Instant};
     let mut app = App::new();
     app.add_plugin(AssetLoaderPlugin);
     app.add_resource(AudioConfig {
@@ -158,21 +157,24 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
             app.world.resource::<AudioState>().output_format()
         );
         let start = clock.current_samples();
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while clock.current_samples() < start + 512 {
-            assert!(Instant::now() < deadline, "realtime output did not advance");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while !switch_audio_output_mode(&mut app.world, AudioOutputMode::Manual).unwrap() {
-            assert!(
-                Instant::now() < deadline,
-                "renderer did not hand back manual ownership"
-            );
-            std::thread::sleep(Duration::from_millis(1));
-        }
+
+        crate::workloads::wait::wait_until("realtime output did not advance", None, || {
+            (clock.current_samples() >= start + 512).then_some(())
+        });
+
+        crate::workloads::wait::wait_until(
+            "renderer did not hand back manual ownership",
+            None,
+            || {
+                (switch_audio_output_mode(&mut app.world, AudioOutputMode::Manual).unwrap())
+                    .then_some(())
+            },
+        );
         let manual_start = clock.current_samples();
-        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(
+            app.world.resource::<AudioState>().output_mode(),
+            Some(AudioOutputMode::Manual)
+        );
         assert_eq!(clock.current_samples(), manual_start);
         let state = app.world.resource::<AudioState>();
         assert!(state.output_format().is_none());
@@ -184,8 +186,13 @@ fn runtime_modes_preserve_a_live_voice_through_repeated_hardware_round_trips() {
         );
         assert_eq!(control.current_generation(), generation);
     }
-    drop(app);
     let stopped = clock.current_samples();
-    std::thread::sleep(Duration::from_millis(20));
+    drop(app);
+
+    crate::workloads::wait::wait_until(
+        "application output retained renderer access after shutdown",
+        None,
+        || (control.output_access().is_none()).then_some(()),
+    );
     assert_eq!(clock.current_samples(), stopped);
 }

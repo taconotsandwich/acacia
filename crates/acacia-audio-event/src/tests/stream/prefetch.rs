@@ -8,7 +8,7 @@ use acacia_audio_mixer::stream::prefetch::{AudioStreamPrefetch, fill};
 use acacia_audio_mixer::stream::worker::StreamDriver;
 use acacia_audio_mixer::stream::worker::StreamOpen;
 use acacia_audio_mixer::voice::stream::{StreamingReadStatus, StreamingVoiceSource};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const RATE: u32 = 1000;
 /// A 256 frame ring at `RATE`, and a block of half that.
@@ -260,20 +260,21 @@ fn a_prefetched_voice_plays_its_block_with_the_worker_locked_out() {
     drop(worker);
 
     // The worker takes over from the block's last frame.
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while position < 1024 {
-        assert!(
-            Instant::now() < deadline,
-            "the worker stopped at {position}"
-        );
-        let ready = monitor.buffered_frames().min(16).min(1024 - position);
-        if ready == 0 {
-            std::thread::sleep(Duration::from_millis(1));
-            continue;
-        }
-        read(&mut stream, position, ready, ready);
-        position += ready;
-    }
+    crate::workloads::wait::wait_until(
+        "the worker stopped prefetching",
+        Some(DECODER_PREFILL_PATIENCE),
+        || {
+            while position < 1024 {
+                let ready = monitor.buffered_frames().min(16).min(1024 - position);
+                if ready == 0 {
+                    return None;
+                }
+                read(&mut stream, position, ready, ready);
+                position += ready;
+            }
+            Some(())
+        },
+    );
 }
 
 struct Render {
@@ -552,3 +553,5 @@ fn a_buffered_clip_has_no_block_to_prefetch() {
         Err(AudioError::InvalidParameter { name: "clip", .. })
     ));
 }
+
+const DECODER_PREFILL_PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
