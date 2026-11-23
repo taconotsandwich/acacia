@@ -531,7 +531,7 @@ fast-test-framework-cli:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli-process:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features test --test integration -- project_test_process::
+    cargo nextest run --locked -p acacia-cli --no-default-features --features test,scripting-rs --test integration -- project_test_process::
 
 # project test App session lifecycle and input delivery
 [private, group("fast"), group("test-framework")]
