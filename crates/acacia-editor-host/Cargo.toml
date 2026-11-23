@@ -61,7 +61,8 @@ editor-package-acacia-animation3d = [
     "acacia-shader-aot?/acacia-animation3d",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
-    "acacia-world-hydrate/animation3d",
+    "acacia-world-hydrate?/animation3d",
+    "acacia-graph-editor?/animation3d",
     "acacia-editor-manifest?/editor-package-acacia-animation3d",
     "acacia-editor?/editor-package-acacia-animation3d",
 ]
@@ -73,6 +74,8 @@ editor-package-acacia-audio = [
 ]
 editor-package-acacia-behavior = [
     "acacia-shader-aot?/acacia-behavior",
+    "dep:acacia-behavior",
+    "acacia-graph-editor?/behavior",
     "acacia-editor-manifest?/editor-package-acacia-behavior",
 ]
 editor-package-acacia-cameras = [
@@ -119,6 +122,7 @@ editor-package-acacia-graph = [
     "acacia-shader-aot?/acacia-graph",
     "acacia-editor?/editor-package-acacia-graph",
     "dep:acacia-graph",
+    "dep:acacia-graph-editor",
     "acacia-editor-manifest?/editor-package-acacia-graph",
 ]
 editor-package-acacia-http = [
@@ -226,6 +230,7 @@ editor-package-acacia-rendering3d = [
     "dep:acacia-material",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
+    "dep:acacia-world-hydrate",
     "acacia-render/immediate",
     "acacia-environment?/runtime-render",
     "acacia-post/post3d",
@@ -326,6 +331,7 @@ acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, fea
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
@@ -346,6 +352,8 @@ acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
+# The graph package's editor, which the tests link the way the editor app does.
+acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-input = { path = "../acacia-input", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
@@ -381,7 +389,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
-acacia-world-hydrate = { path = "../acacia-world-hydrate" }
+acacia-world-hydrate = { path = "../acacia-world-hydrate", optional = true }
 image.workspace = true
 base64.workspace = true
 glam = { workspace = true }
@@ -406,9 +414,6 @@ acacia-play-child = { path = "../acacia-play-child", default-features = false }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host", "plugin"] }
 # A package editor crate the tests link, as the editor app links its packages'.
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
-acacia-graph-editor = { path = "../acacia-graph-editor", features = ["behavior", "animation3d"] }
-acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"] }
-acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
 # Tests author UI documents the way a project does: markup compiled to the
 # bytes an import writes.
 acacia-ui-compiler = { path = "../acacia-ui-compiler" }
