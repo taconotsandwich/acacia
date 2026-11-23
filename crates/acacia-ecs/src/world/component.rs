@@ -335,6 +335,37 @@ impl World {
             .write_rows(component, rows, cursor);
     }
 
+    /// Overwrite `component` on rows of several tables across the worker
+    /// pool, marking every row changed at one cursor. `tables` names each
+    /// table once, in ascending id order.
+    #[cfg(all(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        feature = "parallel",
+        not(target_arch = "wasm32")
+    ))]
+    pub(crate) fn write_tables_rows<T: Copy + Send + Sync + 'static>(
+        &mut self,
+        component: ComponentTypeId,
+        tables: &[(ArchetypeId, Vec<(usize, T)>)],
+    ) {
+        use rayon::prelude::*;
+        let cursor = self.change_clock.next();
+        let mut pending = tables.iter().peekable();
+        let targets: Vec<_> = self
+            .archetypes
+            .tables_mut()
+            .iter_mut()
+            .enumerate()
+            .filter_map(|(index, table)| {
+                let (_, rows) = pending.next_if(|(id, _)| id.0 as usize == index)?;
+                Some((table, rows.as_slice()))
+            })
+            .collect();
+        targets
+            .into_par_iter()
+            .for_each(|(table, rows)| table.write_rows(component, rows, cursor));
+    }
+
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
         self.get_component_mut_by_id(entity, ComponentTypeId::of::<T>())

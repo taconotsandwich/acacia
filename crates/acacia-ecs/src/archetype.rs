@@ -77,6 +77,16 @@ impl Archetypes {
         &mut self.tables[id.0 as usize]
     }
 
+    /// Every table, indexed by id, for writing several at once.
+    #[cfg(all(
+        any(feature = "dimension-2d", feature = "dimension-3d"),
+        feature = "parallel",
+        not(target_arch = "wasm32")
+    ))]
+    pub(crate) fn tables_mut(&mut self) -> &mut [ArchetypeTable] {
+        &mut self.tables
+    }
+
     /// Look up the archetype for the given set of component types, creating a
     /// new table if one does not yet exist.
     ///

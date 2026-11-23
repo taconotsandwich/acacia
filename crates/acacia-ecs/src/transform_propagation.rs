@@ -12,6 +12,8 @@
 
 use alloc::vec::Vec;
 
+use core::ops::Range;
+
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use hashbrown::{HashMap, HashSet};
 
@@ -121,20 +123,67 @@ impl<G> Default for TablePass<G> {
     }
 }
 
+/// Below this many rows in tables whose nodes have parents, the table pass
+/// stays on the calling thread. A root only copies its local transform,
+/// which costs less than waking the pool; composing under a parent pays for
+/// it.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+const PARALLEL_ROWS: usize = 8192;
+/// The most table rows one piece of the table pass covers.
+const PIECE_ROWS: usize = 4096;
+/// Changed world transforms by table: each table once, in id order.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+type TableWrites<G> = Vec<(ArchetypeId, Vec<(usize, G)>)>;
+
+/// A range of one table's rows, scanned and computed as one piece.
+struct Piece {
+    archetype: ArchetypeId,
+    rows: Range<usize>,
+}
+
 /// Propagate every changed node whose transformed ancestors did not change,
-/// table by table.
+/// piece by piece over the tables holding local transforms.
 fn propagate_tables<S: TransformSpace>(
     world: &mut World,
     ids: Ids,
     read: ChangeRead,
     pass: &mut TablePass<S::Global>,
 ) {
-    let tables: Vec<ArchetypeId> = world.archetypes().active_ids().to_vec();
-    for archetype in tables {
-        pass.writes.clear();
-        propagate_table::<S>(world, ids, read, archetype, pass);
-        if !pass.writes.is_empty() {
-            world.write_table_rows(archetype, ids.global, &pass.writes);
+    let mut pieces = Vec::new();
+    let mut parented_rows = 0;
+    for &archetype in world.archetypes().active_ids() {
+        let table = world.archetypes().get(archetype);
+        if !table.has_component(ids.local) {
+            continue;
+        }
+        if table.has_component(ids.parent) {
+            parented_rows += table.len();
+        }
+        for first in (0..table.len()).step_by(PIECE_ROWS) {
+            pieces.push(Piece {
+                archetype,
+                rows: first..(first + PIECE_ROWS).min(table.len()),
+            });
+        }
+    }
+
+    #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+    let pooled = parented_rows >= PARALLEL_ROWS;
+    #[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+    let pooled = {
+        let _ = parented_rows;
+        false
+    };
+    if pooled {
+        #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+        propagate_pieces_pooled::<S>(world, ids, read, &pieces, pass);
+    } else {
+        for piece in &pieces {
+            pass.writes.clear();
+            propagate_piece::<S>(world, ids, read, piece, pass);
+            if !pass.writes.is_empty() {
+                world.write_table_rows(piece.archetype, ids.global, &pass.writes);
+            }
         }
     }
     // Adding a world transform moves the node's row, so it follows the
@@ -144,11 +193,50 @@ fn propagate_tables<S: TransformSpace>(
     }
 }
 
-fn propagate_table<S: TransformSpace>(
+/// Compute every piece across the worker pool, each with its own parent
+/// answers, then write the changed world transforms one table per worker.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn propagate_pieces_pooled<S: TransformSpace>(
+    world: &mut World,
+    ids: Ids,
+    read: ChangeRead,
+    pieces: &[Piece],
+    pass: &mut TablePass<S::Global>,
+) {
+    use rayon::prelude::*;
+    let shared: &World = world;
+    let found: Vec<TablePass<S::Global>> = pieces
+        .par_iter()
+        .map(|piece| {
+            let mut found = TablePass::default();
+            propagate_piece::<S>(shared, ids, read, piece, &mut found);
+            found
+        })
+        .collect();
+    let mut tables: TableWrites<S::Global> = Vec::new();
+    for (piece, found) in pieces.iter().zip(found) {
+        if !found.writes.is_empty() {
+            match tables.last_mut() {
+                Some((archetype, rows)) if *archetype == piece.archetype => {
+                    rows.extend(found.writes);
+                }
+                _ => tables.push((piece.archetype, found.writes)),
+            }
+        }
+        pass.additions.extend(found.additions);
+        pass.deferred.extend(found.deferred);
+        pass.descend.extend(found.descend);
+    }
+    if !tables.is_empty() {
+        world.write_tables_rows(ids.global, &tables);
+    }
+}
+
+fn propagate_piece<S: TransformSpace>(
     world: &World,
     ids: Ids,
     read: ChangeRead,
-    archetype: ArchetypeId,
+    piece: &Piece,
     pass: &mut TablePass<S::Global>,
 ) {
     let TablePass {
@@ -160,17 +248,18 @@ fn propagate_table<S: TransformSpace>(
         descend,
         chain,
     } = pass;
+    let archetype = piece.archetype;
     let table = world.archetypes().get(archetype);
     let Some(local_changes) = table.change_trackers(ids.local) else {
         return;
     };
     rows.clear();
-    for chunk in local_changes.candidate_chunks(read) {
+    for chunk in within(local_changes.candidate_chunks(read), &piece.rows) {
         rows.extend(chunk.filter(|&row| row_changed(local_changes, row, read)));
     }
     let parent_changes = table.change_trackers(ids.parent);
     if let Some(parent_changes) = parent_changes {
-        for chunk in parent_changes.candidate_chunks(read) {
+        for chunk in within(parent_changes.candidate_chunks(read), &piece.rows) {
             rows.extend(chunk.filter(|&row| {
                 row_changed(parent_changes, row, read) && !row_changed(local_changes, row, read)
             }));
@@ -247,6 +336,17 @@ fn propagate_table<S: TransformSpace>(
             descend.push((table.entity_at(row), global));
         }
     }
+}
+
+/// The parts of change chunks that fall inside `rows`.
+fn within<'a>(
+    chunks: impl Iterator<Item = Range<usize>> + 'a,
+    rows: &'a Range<usize>,
+) -> impl Iterator<Item = Range<usize>> + 'a {
+    chunks
+        .skip_while(|chunk| chunk.end <= rows.start)
+        .take_while(|chunk| chunk.start < rows.end)
+        .map(|chunk| chunk.start.max(rows.start)..chunk.end.min(rows.end))
 }
 
 fn row_changed(trackers: &ComponentChangeTrackers, row: usize, read: ChangeRead) -> bool {

@@ -323,3 +323,41 @@ fn grandchild_moved_with_its_grandparent_is_composed_once() {
     let read = world.change_read(&reader);
     assert!(!global_transform_changed(&world, grandchild, read));
 }
+
+/// Enough bodies under one root that, with the worker pool, the table pass
+/// computes and writes them across it: moved bodies compose under the root
+/// and the rest are left unmarked, as with a few bodies.
+#[test]
+fn many_bodies_under_a_root_propagate_like_a_few() {
+    let mut world = setup_world();
+    let root = world.spawn();
+    world.add_component(root, at(Vec3::new(10.0, 0.0, 0.0)));
+    let bodies: Vec<_> = (0..10_000)
+        .map(|index| {
+            let body = world.spawn();
+            world.add_component(body, at(Vec3::new(index as f32, 0.0, 0.0)));
+            world.set_parent(body, root);
+            body
+        })
+        .collect();
+    world.propagate_transforms_3d();
+    let reader = ChangeReader::from_cursor(world.change_cursor());
+
+    for body in bodies.iter().step_by(3) {
+        world
+            .get_component_mut::<LocalTransform3D>(*body)
+            .unwrap()
+            .position
+            .y = 1.0;
+    }
+    world.propagate_transforms_3d();
+
+    let read = world.change_read(&reader);
+    for (index, body) in bodies.iter().enumerate() {
+        let moved = index % 3 == 0;
+        let global = world.get_component::<GlobalTransform3D>(*body).unwrap();
+        assert!(approx_eq(global.position.x, 10.0 + index as f32));
+        assert!(approx_eq(global.position.y, if moved { 1.0 } else { 0.0 }));
+        assert_eq!(global_transform_changed(&world, *body, read), moved);
+    }
+}
