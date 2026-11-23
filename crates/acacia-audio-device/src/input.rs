@@ -475,3 +475,7 @@ pub fn audio_input_watch(
 #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
 #[path = "input/web/storage.rs"]
 pub mod web_storage;
+
+#[cfg(test)]
+#[path = "tests/input_sessions.rs"]
+mod session_tests;

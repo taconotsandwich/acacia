@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_device::session::Session;
+use crate::session::Session;
 
 #[test]
 fn retained_notices_describe_each_activation_attempt_after_current_error_is_cleared() {

@@ -1,8 +1,6 @@
 use super::*;
-use acacia_audio_device::ffi::input::acacia_audio_input_is_suspended;
 #[cfg(feature = "ffi")]
-use acacia_audio_device::input::inspection::AudioInputInternal as _;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal as _;
+use crate::input::inspection::AudioInputInternal as _;
 
 #[test]
 fn manual_mode_suspends_live_delivery_without_closing_or_discarding_queued_capture() {
@@ -57,7 +55,7 @@ fn a_manual_roundtrip_between_callbacks_marks_the_next_capture_span() {
         clock.advance(48_000);
         clock.set_manual_output(false);
         if bind_device_session {
-            let _ = acacia_audio_device::session::Session::for_clock(&clock);
+            let _ = crate::session::Session::for_clock(&clock);
         }
         writer.write(&[0.5]);
         let mut samples = [0.0; 2];
@@ -116,5 +114,3 @@ fn suspension_crosses_the_abi_and_inspection_without_losing_the_session() {
     })
     .expect("no world is bound");
 }
-
-use crate::*;

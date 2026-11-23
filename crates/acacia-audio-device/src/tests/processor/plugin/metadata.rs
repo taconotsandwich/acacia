@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 
 #[test]
 fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();
@@ -36,7 +36,7 @@ fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {
 
 #[test]
 fn plugin_budget_refusal_precedes_path_copies_and_library_initialization() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();
@@ -63,7 +63,7 @@ fn plugin_budget_refusal_precedes_path_copies_and_library_initialization() {
 
 #[test]
 fn partial_plugin_metadata_admission_releases_every_prepared_owner() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();
@@ -102,7 +102,7 @@ fn partial_plugin_metadata_admission_releases_every_prepared_owner() {
 
 #[test]
 fn plugin_library_charge_survives_registry_drop_until_the_last_instance_is_destroyed() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();

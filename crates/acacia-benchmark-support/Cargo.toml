@@ -8,6 +8,7 @@ publish = false
 cc = "=1.11.0"
 
 [dependencies]
+tempfile.workspace = true
 criterion.workspace = true
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 serde_json.workspace = true

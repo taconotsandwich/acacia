@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_existing_entries() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let memory = audio.memory();

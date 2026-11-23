@@ -1,6 +1,9 @@
 use super::*;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_bus;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_inherit_bus;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_inherit_bus;
 use acacia_audio_device::mixer::control::routing::AudioMixerInternal as _;
 

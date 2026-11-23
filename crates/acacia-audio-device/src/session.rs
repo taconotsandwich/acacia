@@ -619,3 +619,7 @@ impl acacia_audio_mixer::clock::dsp_clock::SessionRuntime for Session {
         self.output_mode_changed()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/session.rs"]
+mod tests;

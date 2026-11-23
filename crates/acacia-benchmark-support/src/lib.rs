@@ -239,3 +239,6 @@ fn read_text(path: &Path, label: &str) -> Result<String, String> {
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;
+
+mod audio_plugin;
+pub use audio_plugin::AudioPluginFixture;

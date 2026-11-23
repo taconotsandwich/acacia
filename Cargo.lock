@@ -629,6 +629,7 @@ dependencies = [
  "cc",
  "criterion",
  "serde_json",
+ "tempfile",
  "toml",
 ]
 

@@ -1,14 +1,25 @@
 use super::*;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param_bool;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param_count;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param_data;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param_info;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param_int;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_effect_param_name;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_release;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_effect_param_bool;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_effect_param_data;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_effect_param_int;
 use crate::processor::{AudioProcessorId, test_fixture};
 use crate::test_allocation::measure_memory_operations;

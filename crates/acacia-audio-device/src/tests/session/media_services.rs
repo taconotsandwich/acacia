@@ -1,11 +1,11 @@
 use super::*;
-use acacia_audio_device::session::Session;
+use crate::session::Session;
 
 #[test]
 fn media_loss_invalidates_devices_and_reset_requires_explicit_resume() {
     let clock = DspClock::new(48_000);
     clock.advance(64);
-    let session = &acacia_audio_device::session::Session::for_clock(&clock);
+    let session = &crate::session::Session::for_clock(&clock);
     session.interrupted(crate::AudioSessionReason::Interruption);
     let stale = session.interruption_ended(true).unwrap();
     session.media_services_lost();

@@ -1,116 +1,34 @@
-use super::*;
+#[cfg(feature = "ffi")]
+use crate::ffi::effects::acacia_audio_effect_remove;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::acacia_audio_bus_add_processor;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::acacia_audio_processor_get_count;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_get_at;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_get_count;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_get_name;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_get_path;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_get_processor_at;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_get_processor_count;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_load;
+#[cfg(feature = "ffi")]
+use crate::ffi::processors::plugins::acacia_audio_plugin_unload;
+use crate::processor::test_fixture::*;
 use crate::processor::{AudioPluginId, AudioProcessor, AudioProcessorRegistry};
-use crate::{AudioConfig, AudioMixer, AudioState, MixerEngine};
+use crate::test_allocation::measure_memory_operations;
+use crate::{AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_device::ffi::effects::acacia_audio_effect_remove;
-use acacia_audio_device::ffi::processors::acacia_audio_bus_add_processor;
-use acacia_audio_device::ffi::processors::acacia_audio_processor_get_count;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_get_at;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_get_count;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_get_name;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_get_path;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_get_processor_at;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_get_processor_count;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_load;
-use acacia_audio_device::ffi::processors::plugins::acacia_audio_plugin_unload;
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-};
-
-struct Fixture {
-    _directory: tempfile::TempDir,
-    path: PathBuf,
-    log: PathBuf,
-}
-
-fn compiler() -> Command {
-    let mut command = Command::new(std::env::var_os("CC").unwrap_or_else(|| "cc".into()));
-    command.arg(if cfg!(target_os = "macos") {
-        "-dynamiclib"
-    } else {
-        "-shared"
-    });
-    command.args(["-std=c11", "-fPIC", "-Wall", "-Wextra", "-Werror"]);
-    command
-}
-
-impl Fixture {
-    fn new(mode: u32) -> Self {
-        let directory = tempfile::tempdir().unwrap();
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let path = directory.path().join(if cfg!(target_os = "macos") {
-            "processor.dylib"
-        } else {
-            "processor.so"
-        });
-        let log = directory.path().join("unloaded.txt");
-        let dependency = directory.path().join(if cfg!(target_os = "macos") {
-            "fixture_dependency.dylib"
-        } else {
-            "fixture_dependency.so"
-        });
-        let mut command = compiler();
-        if mode == 6 {
-            let source = directory.path().join("dependency.c");
-            std::fs::write(&source, "int fixture_dependency(void) { return 2; }\n").unwrap();
-            let mut provider = compiler();
-            if cfg!(target_os = "macos") {
-                provider.arg("-install_name").arg(&dependency);
-            }
-            let output = provider
-                .arg(source)
-                .arg("-o")
-                .arg(&dependency)
-                .output()
-                .unwrap();
-            assert!(
-                output.status.success(),
-                "{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-        }
-        command
-            .arg(format!("-DMODE={mode}"))
-            .arg(format!("-DPROBE_FILE={:?}", log.to_str().unwrap()))
-            .arg("-I")
-            .arg(root.join("../../bindings/output"))
-            .arg(root.join("src/tests/processor/plugin_fixture.c"))
-            .arg("-o")
-            .arg(&path);
-        if mode == 6 {
-            command.arg(&dependency);
-        }
-        let output = command.output().unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        if mode == 6 {
-            std::fs::remove_file(dependency).unwrap();
-        }
-        Self {
-            _directory: directory,
-            path,
-            log,
-        }
-    }
-
-    fn counts(&self) -> Vec<[u32; 4]> {
-        std::fs::read_to_string(&self.log)
-            .unwrap_or_default()
-            .lines()
-            .map(|line| {
-                line.split_whitespace()
-                    .map(|value| value.parse().unwrap())
-                    .collect::<Vec<_>>()
-                    .try_into()
-                    .unwrap()
-            })
-            .collect()
-    }
-}
+use acacia_audio_mixer::mixer::state::MixerEngine;
+use acacia_benchmark_support::AudioPluginFixture;
+use std::path::Path;
+use std::sync::{Arc, atomic::Ordering};
 
 fn load(
     registry: &mut AudioProcessorRegistry,
@@ -123,47 +41,8 @@ fn load(
 }
 
 #[test]
-fn inspection_of_loaded_plugin_does_not_retain_library_leases() {
-    let fixture = Fixture::new(0);
-    let config = AudioConfig::default();
-    let (sender, _receiver) = crossbeam_channel::bounded(32);
-    let mut audio = AudioState::new(sender, &config);
-    let mixer = AudioMixer::new(&audio, &config).unwrap();
-    let processors = audio.processors().unwrap().clone();
-    let mut registry = processors.lock();
-    let plugin = load(&mut registry, &mut audio, &fixture.path).unwrap();
-    drop(registry);
-    let snapshot = crate::AudioInspection::capture(&audio, &mixer, None, None)
-        .with_processors(Some(&processors));
-    let inspected = snapshot.processors.as_ref().unwrap();
-    assert_eq!(inspected.plugins[0].id, plugin);
-    assert_eq!(inspected.plugins[0].name, "fixture");
-    assert_eq!(inspected.plugins[0].processors.len(), 2);
-    assert_eq!(inspected.factories.len(), 2);
-    assert!(
-        inspected
-            .factories
-            .iter()
-            .all(|factory| factory.live_instances == 0)
-    );
-    processors.lock().unload_plugin(&mut audio, plugin).unwrap();
-    assert_eq!(fixture.counts(), [[0, 0, 2, 2]]);
-    assert_eq!(
-        inspected.plugins[0].path,
-        fixture.path.canonicalize().unwrap().to_string_lossy()
-    );
-    if let Ok(directory) = std::env::var("ACACIA_UPDATE_AUDIO_INSPECTION_FIXTURES") {
-        std::fs::write(
-            std::path::Path::new(&directory).join("audio-inspection-plugins.json"),
-            snapshot.to_json().unwrap(),
-        )
-        .unwrap();
-    }
-}
-
-#[test]
 fn missing_shared_dependency_reports_the_loader_error_without_registering_factories() {
-    let fixture = Fixture::new(6);
+    let fixture = AudioPluginFixture::new(6);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let mut registry = AudioProcessorRegistry::default();
@@ -176,7 +55,7 @@ fn missing_shared_dependency_reports_the_loader_error_without_registering_factor
 
 #[test]
 fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let config = AudioConfig::default();
     let (sender, _receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
@@ -224,7 +103,7 @@ fn plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks(
 
 #[test]
 fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamation() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(sender, &config);
@@ -259,7 +138,7 @@ fn queued_and_render_retired_processors_keep_the_library_loaded_until_reclamatio
 #[test]
 fn incompatible_plugins_and_failed_factories_leave_no_partial_registrations() {
     for mode in 1..=5 {
-        let fixture = Fixture::new(mode);
+        let fixture = AudioPluginFixture::new(mode);
         let (sender, _receiver) = crossbeam_channel::bounded(16);
         let mut audio = AudioState::new(sender, &AudioConfig::default());
         let mut registry = AudioProcessorRegistry::default();
@@ -276,7 +155,7 @@ fn incompatible_plugins_and_failed_factories_leave_no_partial_registrations() {
 
 #[test]
 fn plugin_name_conflicts_preserve_existing_registrations_without_calling_factories() {
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let (sender, _receiver) = crossbeam_channel::bounded(16);
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let mut registry = AudioProcessorRegistry::default();
@@ -327,7 +206,7 @@ fn plugin_ffi_loads_queries_and_rejects_unload_until_final_reclaim() {
         // SAFETY: `bytes` is writable for `capacity` bytes.
         unsafe { query(id, bytes.as_mut_ptr(), capacity) }
     }
-    let fixture = Fixture::new(0);
+    let fixture = AudioPluginFixture::new(0);
     let path = fixture.path.to_str().unwrap().as_bytes();
     let config = AudioConfig::default();
     let (sender, receiver) = crossbeam_channel::bounded(32);

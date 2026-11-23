@@ -1,8 +1,5 @@
 use super::*;
 use crate::test_allocation::measure_memory_operations;
-use acacia_audio_device::ffi::input::acacia_audio_input_close_all;
-use acacia_audio_device::ffi::input::acacia_audio_input_is_capturing;
-use acacia_audio_device::ffi::input::acacia_audio_input_release;
 
 fn attach(input: &mut AudioInput) -> (CaptureWriter, AudioInputSession) {
     let (writer, reader) = ring(16, 1, &clock(48_000));
@@ -153,5 +150,5 @@ fn a_dropped_monitor_session_keeps_retired_pcm_off_the_audio_thread() {
     );
 }
 
+use crate::input::session::SessionState;
 use crate::*;
-use acacia_audio_device::input::session::SessionState;

@@ -1,9 +1,15 @@
 use super::*;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_asset_reference;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_child;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_parent;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_release;
+#[cfg(feature = "ffi")]
 use crate::ffi::notices::acacia_audio_event_get_marker_name;
+#[cfg(feature = "ffi")]
 use crate::ffi::notices::acacia_audio_poll_notices;
 
 #[path = "nested/children.rs"]

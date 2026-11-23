@@ -1,5 +1,7 @@
 use super::*;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_get_inherit_parameters;
+#[cfg(feature = "ffi")]
 use crate::ffi::event::acacia_audio_event_set_inherit_parameters;
 
 fn continuous(name: &str, default: f32) -> ParameterDefinition {
