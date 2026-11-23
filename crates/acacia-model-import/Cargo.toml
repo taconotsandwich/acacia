@@ -12,11 +12,14 @@ default = []
 # the acacia-fbx crate's gate.
 mesh = ["dep:acacia-mesh", "dep:acacia-xatlas"]
 animation = ["dep:acacia-animation3d", "acacia-animation3d/authoring"]
+# Point and spot light power conversion. The format frontends that read
+# lights turn it on.
+lights = ["dep:acacia-light3d"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-light3d = { path = "../acacia-light3d" }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
@@ -37,7 +40,6 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"] }
 glam = { workspace = true }
 tempfile = { workspace = true }

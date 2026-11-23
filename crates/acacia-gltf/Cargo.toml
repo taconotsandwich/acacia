@@ -12,12 +12,16 @@ default = []
 # gate. Forwards to the shared emitter's `mesh` feature, which owns all geometry
 # encoding.
 mesh = ["acacia-model-import/mesh"]
-animation = ["acacia-model-import/animation"]
+# The animation tests read the clips back through the animation3d runtime.
+animation = ["acacia-model-import/animation", "dep:acacia-animation3d"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-model-import = { path = "../acacia-model-import" }
+# The format carries point and spot lights, and its import package requires
+# 3D rendering, which converts their power.
+acacia-model-import = { path = "../acacia-model-import", features = ["lights"] }
+acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime"], optional = true }
 base64 = { workspace = true }
 glam = { workspace = true }
 gltf = { workspace = true }
@@ -27,7 +31,6 @@ serde_json = { workspace = true }
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary" }
-acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime"] }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }

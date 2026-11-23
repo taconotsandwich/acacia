@@ -1,3 +1,4 @@
+#[cfg(feature = "lights")]
 use std::f32::consts::PI;
 
 use super::*;
@@ -78,6 +79,7 @@ fn imported_light_intensity(light: ModelLight, component_key: &str) -> f64 {
         .expect("light intensity")
 }
 
+#[cfg(feature = "lights")]
 #[test]
 fn point_light_imports_candela_as_lumens() {
     let intensity_cd = 100.0_f32;
@@ -95,6 +97,7 @@ fn point_light_imports_candela_as_lumens() {
     assert_ne!(imported, intensity_cd as f64);
 }
 
+#[cfg(feature = "lights")]
 #[test]
 fn spot_light_imports_less_power_than_point_light_at_same_intensity() {
     let intensity_cd = 100.0_f32;
@@ -137,6 +140,7 @@ fn directional_light_import_preserves_intensity() {
 
 /// A field the light descriptor does not declare fails the node file's load,
 /// so an imported light may write only the fields its descriptor lists.
+#[cfg(feature = "lights")]
 #[test]
 fn imported_lights_write_only_fields_their_descriptors_declare() {
     let mut registry = acacia_node::NodeComponentRegistry::new();
