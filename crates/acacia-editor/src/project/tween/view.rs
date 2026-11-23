@@ -61,6 +61,7 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
                 muted: false,
                 locked: false,
                 clip_count: 0,
+                fields: Vec::new(),
             });
         }
         if index > 0 {
@@ -80,6 +81,7 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
             muted: false,
             locked: false,
             clip_count: 0,
+            fields: Vec::new(),
         });
     }
     for (index, node) in document.nodes().iter().enumerate().skip(1) {
@@ -100,6 +102,14 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
             } else {
                 extent - start
             },
+            // A tween lane holds no keys or timeline fields: its values and
+            // settings are edited in the Inspector.
+            fields: Vec::new(),
+            keys: Vec::new(),
+            curve: false,
+            discrete: false,
+            speed: 1.0,
+            payload: Vec::new(),
         });
     }
     TimelinePanelView {
@@ -113,9 +123,12 @@ fn view(asset: &AssetEntry, document: &TweenDocument) -> TimelinePanelView {
                 .into(),
         editable: true,
         playback_enabled: false,
+        // New lanes come from the tween composition controls, not track types.
+        track_types: Vec::new(),
         duration: finite_display_time(extent),
         tracks,
         clips,
+        markers: Vec::new(),
     }
 }
 
