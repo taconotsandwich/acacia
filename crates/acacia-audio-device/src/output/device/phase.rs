@@ -4,6 +4,7 @@ use objc2_core_audio_types::AudioBufferList;
 
 use super::super::phase::{HostTime, PlanarBuffer, Stream, audio_format, block};
 use super::*;
+use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
 
 pub(super) fn build(
     config: cpal::StreamConfig,

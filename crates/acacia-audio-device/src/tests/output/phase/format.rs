@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::ChannelMixMatrixInternal;
 
 #[test]
 fn native_tags_preserve_the_selected_format_and_speaker_count() {

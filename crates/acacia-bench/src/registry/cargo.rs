@@ -102,7 +102,15 @@ pub(super) fn hydrate(
                 root.display()
             )
         })?;
-        let manifest = package.manifest_path.as_std_path();
+        // Cargo reports paths as reached, so a root behind a symlink, like
+        // macOS's /var in front of /private/var, only matches once both
+        // sides are resolved.
+        let manifest = fs::canonicalize(&package.manifest_path).map_err(|error| {
+            format!(
+                "{}: resolve Cargo manifest {}: {error}",
+                target.id, package.manifest_path
+            )
+        })?;
         let relative = manifest.strip_prefix(&root).map_err(|error| {
             format!(
                 "{}: Cargo manifest {} is outside workspace {}: {error}",

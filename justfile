@@ -2,10 +2,16 @@ set positional-arguments
 
 import ".config/just/environment.just"
 
-# Fetch commit-verified stable C++ Git tags into the ignored root vendor/.
+# Fetch commit-verified C++ Git tags into vendor/ and pinned .NET SDK, Chrome for Testing, Node and jq into the local/ shared by worktrees; sources or tools picks one.
 [group("build")]
 vendor *args:
-    @cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
+    #!/bin/sh
+    set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} vendor "$0" "$@"; done
+    what=all
+    case "${1-}" in sources | tools) what=$1; shift ;; esac
+    case "$what" in all | sources) cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/sources.cmake") }} ;; esac
+    case "$what" in all | tools) cmake "$@" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }} ;; esac
 
 # Fetch the vendored sources only when they are missing or no longer match their pins.
 [private]
@@ -13,6 +19,16 @@ vendor-ready:
     #!/bin/sh
     sources={{ quote(justfile_directory() / ".config/vendor/sources.cmake") }}
     cmake -DACACIA_VENDOR_CHECK_ONLY=ON -P "$sources" >/dev/null 2>&1 || exec cmake -P "$sources"
+
+# Fetch the named local/ tools only when they are missing or no longer match their pins.
+[private]
+local-ready +tools:
+    #!/bin/sh
+    # CI workers bring their own tools.
+    [ "${ACACIA_CHECK_UNIT-}" != 1 ] || exit 0
+    tools=$(printf '%s;' "$@")
+    set -- "-DACACIA_LOCAL_TOOLS=${tools%;}" -P {{ quote(justfile_directory() / ".config/vendor/tools.cmake") }}
+    cmake -DACACIA_LOCAL_CHECK_ONLY=ON "$@" >/dev/null 2>&1 || exec cmake "$@"
 
 import ".config/just/deps.just"
 import ".config/just/lint.just"
@@ -41,9 +57,12 @@ default:
 
 # Check tiers, actions, complexity, toolchain, bindgen, line-cap or external-texture; defaults to fast checks.
 [group("quality")]
-check *args: vendor-ready
+check *args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq")
     #!/usr/bin/env bash
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} check "$0" "$@"; done
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     case "${1-}" in
     actions) exec cargo run --quiet -p acacia-dev-formal --locked -- "$@" ;;
     external-texture) shift; exec cargo run --quiet -p acacia-dev-check --locked -- external-texture "$@" ;;
@@ -66,12 +85,15 @@ check *args: vendor-ready
 
 # Preview fast checks; optionally select tiers (usually dev-only-host host macos linux web no-std) and filters.
 [group("quality")]
-plan *args:
+plan *args: (local-ready "jq")
     #!/usr/bin/env bash
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} plan "$0" "$@"; done
     case "${1-}" in
     "" | -*) set -- fast "$@" ;;
     esac
+    . {{ quote(justfile_directory() / ".config/just/local-env") }}
+    acacia_local_env {{ quote(justfile_directory()) }}
     . {{ quote(justfile_directory() / ".config/just/host-profile") }} {{ quote(justfile_directory()) }}
     exec {{ quote(justfile_directory() / ".config/just/run-steps") }} {{ quote(justfile()) }} plan "$@"
 
@@ -80,6 +102,7 @@ plan *args:
 inspect *args:
     #!/bin/sh
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} inspect "$0" "$@"; done
     case "${1-}" in
     glyph-digest) shift; exec cargo run --quiet -p acacia-ui-text --example glyph_digest --locked -- "$@" ;;
     *) exec cargo run --quiet -p acacia-dev-inspect --locked -- "$@" ;;
@@ -90,14 +113,21 @@ inspect *args:
 bench *args:
     #!/usr/bin/env bash
     set -euo pipefail
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bench "$0" "$@"; done
     exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
 # Build the full development bundle; install/reinstall/uninstall manage the normal app, dev manages slots.
 [group("build")]
 bundle *args:
-    @cargo run --quiet -p acacia-dev-bundle --locked -- "$@"
+    #!/bin/sh
+    set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
+    exec cargo run --quiet -p acacia-dev-bundle --locked -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
 [group("build")]
 packages *args:
-    @cargo run --quiet -p acacia-dev-check --locked -- packages "$@"
+    #!/bin/sh
+    set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} packages "$0" "$@"; done
+    exec cargo run --quiet -p acacia-dev-check --locked -- packages "$@"

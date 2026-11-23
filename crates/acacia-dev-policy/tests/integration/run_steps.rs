@@ -6,6 +6,7 @@ mod environment;
 mod groups;
 mod jobs;
 mod lock;
+mod profile;
 mod setup;
 mod stopping;
 

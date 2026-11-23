@@ -59,7 +59,7 @@ pub mod worker;
 #[cfg(not(feature = "test-support"))]
 mod worker;
 use worker::RenderWorker;
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(any(test, feature = "test-support"), target_os = "macos"))]
 pub(crate) use worker::configure_render_thread;
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]

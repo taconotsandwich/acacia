@@ -8,6 +8,8 @@ use block2::RcBlock;
 use objc2::runtime::Bool;
 use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 
+use acacia_audio_core::memory::AudioMemoryInternal;
+
 use super::framework::RenderHandler;
 
 struct Callback<F, G> {

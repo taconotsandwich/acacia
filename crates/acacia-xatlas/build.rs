@@ -19,9 +19,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         .args(["-DACACIA_VENDOR_CHECK_ONLY=ON", "-DACACIA_VENDOR_SOURCES=xatlas", "-P"])
         .arg(root.join(".config/vendor/sources.cmake"))
         .status()
-        .map_err(|error| format!("native source check needs CMake: {error}; run `just vendor -DACACIA_VENDOR_SOURCES=xatlas`"))?;
+        .map_err(|error| format!("native source check needs CMake: {error}; run `just vendor sources -DACACIA_VENDOR_SOURCES=xatlas`"))?;
     if !status.success() {
-        return Err("xatlas source is missing or stale; run `just vendor -DACACIA_VENDOR_SOURCES=xatlas` at the workspace root".into());
+        return Err("xatlas source is missing or stale; run `just vendor sources -DACACIA_VENDOR_SOURCES=xatlas` at the workspace root".into());
     }
     cc::Build::new()
         .cpp(true)

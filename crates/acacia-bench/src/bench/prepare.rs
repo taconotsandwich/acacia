@@ -482,9 +482,13 @@ fn sample_environment(
 ) -> Result<BTreeMap<String, ProgramValue>, String> {
     let mut samples = BTreeMap::new();
     for id in &target.samples {
+        // Spelled under the artifact like the program's other paths, so
+        // relocating the artifact moves it too. Resolved, it would stay in the
+        // artifact it was prepared in whenever the home is spelled through a
+        // symlink, as macOS's /var is for /private/var.
         let path = sample_root.join(id);
-        let path = fs::canonicalize(&path)
-            .map_err(|e| format!("{}: canonicalize sample {}: {e}", target.id, path.display()))?;
+        fs::metadata(&path)
+            .map_err(|e| format!("{}: inspect sample {}: {e}", target.id, path.display()))?;
         samples.insert(id.clone(), path);
     }
     Ok(BTreeMap::from([(

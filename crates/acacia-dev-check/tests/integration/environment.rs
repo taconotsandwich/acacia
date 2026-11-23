@@ -114,6 +114,6 @@ fn the_subcommand_aggregates_missing_tools_and_always_checks_rustc_and_just() {
         failures[2]["fix"]
             .as_str()
             .unwrap()
-            .contains("install .NET SDK")
+            .contains("run `just vendor tools`")
     );
 }

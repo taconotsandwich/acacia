@@ -3,6 +3,7 @@
 prove +args:
     #!/bin/sh
     set -eu
+    for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} prove "$0" "$@"; done
     action=$1
     shift
     case "$action" in

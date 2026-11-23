@@ -10,6 +10,9 @@
 # Downloaded third-party C++ sources and native setup artifacts.
 /vendor/
 
+# Pinned dev tools from `just vendor tools` and local check settings, shared by worktrees.
+/local/
+
 # C# / .NET
 **/bin/
 **/obj/
