@@ -274,3 +274,18 @@ pub enum TextShadow {
     /// A shadow `x` pixels right of and `y` pixels below the text.
     Offset { x: f32, y: f32, color: super::Color },
 }
+
+/// `font-size-fit`: the sizes a text may be shaped at so its lines fit the
+/// width of its box.
+///
+/// A fitted text is shaped at the largest size from `min` to `max`, in half
+/// pixel steps, at which no line is wider than its box, or at `min` when no
+/// size is. Its `font-size` still decides what its `em` lengths measure.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum FontSizeFit {
+    /// The text is shaped at its `font-size`, the initial value.
+    #[default]
+    None,
+    /// The text is shaped at a size from `min` to `max` pixels.
+    Range { min: f32, max: f32 },
+}

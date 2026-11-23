@@ -6,14 +6,14 @@ use crate::property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundRepeat, BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath,
     Color, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FillRule,
-    FilterList, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
-    ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap,
-    Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
-    ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction,
-    TouchAction, TrackBreadth, TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace,
-    WordBreak, ZIndex,
+    FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow,
+    GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents,
+    Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextShadow, TextSpacing,
+    TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize,
+    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -93,6 +93,9 @@ pub struct ComputedStyle {
     pub text_stroke_color: ColorOrCurrent,
     /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
     pub text_shadow: TextShadow,
+    /// The sizes a text may be shaped at to fit its box's width. Inherited,
+    /// as `font-size` is, so it reaches the text nodes under the element.
+    pub font_size_fit: FontSizeFit,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -363,6 +366,7 @@ impl Default for ComputedStyle {
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
+            font_size_fit: FontSizeFit::None,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,

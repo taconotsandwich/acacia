@@ -3,11 +3,12 @@ use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    ComputedStyle, Direction as AuthoredDirection, FontStyle as AuthoredFontStyle, TextOverflow,
+    ComputedStyle, Direction as AuthoredDirection, FontSizeFit, FontStyle as AuthoredFontStyle,
+    TextOverflow,
 };
 use acacia_ui_text::{
     BreakPolicy, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
-    ShapedText, TextAttributes, TextShaper, prepare_inline_fragments,
+    ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
 };
 use std::collections::{HashMap, hash_map::Entry};
 
@@ -47,6 +48,10 @@ pub(in crate::systems) fn text_measure_key(
         breaks: break_policy(style),
         direction,
         elide_bucket: elide_bucket(overflow),
+        font_size_fit: match style.font_size_fit {
+            FontSizeFit::None => None,
+            FontSizeFit::Range { min, max } => Some([min.to_bits(), max.to_bits()]),
+        },
     }
 }
 
@@ -127,6 +132,17 @@ pub(in crate::systems) fn shaping_width(style: &ComputedStyle, available: f32) -
     }
 }
 
+/// The width that decides a node's shape in a box `box_width` wide, which is
+/// what its measure key buckets: the width it shapes at, or the box width when
+/// `font-size-fit` picks its size against the box, which decides the shape of
+/// text that shapes unbounded too.
+fn deciding_width(style: &ComputedStyle, box_width: f32) -> f32 {
+    match style.font_size_fit {
+        FontSizeFit::None => shaping_width(style, box_width),
+        FontSizeFit::Range { .. } => box_width,
+    }
+}
+
 /// taffy measure hook for a single leaf. Text leaves shape at the candidate
 /// width and report their intrinsic size; everything else reports `ZERO` so
 /// taffy uses the node's own style.
@@ -181,13 +197,12 @@ pub(super) fn measure_text_node(
         };
     };
 
-    let shape_width = shaping_width(style, max_width);
     // Measuring never cuts: `text-overflow` states what a line that does not
     // fit its box looks like, not how wide the text wants to be, so the size
     // reported here is the size of the whole text either way.
     let key = text_measure_key(
         idx,
-        width_bucket(shape_width),
+        width_bucket(deciding_width(style, max_width)),
         text,
         style,
         text_direction(style),
@@ -199,7 +214,7 @@ pub(super) fn measure_text_node(
             font_system,
             style,
             text,
-            shape_width,
+            max_width,
             LineOverflow::Clip,
         )),
     };
@@ -220,18 +235,66 @@ pub(super) fn measure_text_node(
 /// shared inline formatting context is prepared there instead, where
 /// neighbouring fragments decide how white space collapses.
 ///
-/// `max_width` is the width to shape at, already resolved through
-/// [`shaping_width`].
+/// `box_width` is the width of the box the text is laid out in; the width it
+/// shapes at is resolved from it through [`shaping_width`].
+///
+/// Under `font-size-fit` the size is searched for on whole lines, never on
+/// lines `text-overflow` has cut: a cut line always fits its box, which would
+/// pick the largest size every time. A text that overflows even at the
+/// smallest size is shaped at it, and only then cut.
 fn shape_node_text(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
     text: &str,
-    max_width: f32,
+    box_width: f32,
     overflow: LineOverflow,
 ) -> ShapedText {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
-    let font_size = style.font_size;
+    let max_width = shaping_width(style, box_width);
+    let FontSizeFit::Range { min, max } = style.font_size_fit else {
+        return shape_at(
+            font_system,
+            style,
+            text,
+            style.font_size,
+            max_width,
+            overflow,
+        );
+    };
+    let (size, whole) = fitted_size(
+        min,
+        max,
+        |shaped: &ShapedText| shaped.width <= box_width,
+        |size| {
+            shape_at(
+                font_system,
+                style,
+                text,
+                size,
+                max_width,
+                LineOverflow::Clip,
+            )
+        },
+    );
+    match overflow {
+        LineOverflow::Clip => whole,
+        LineOverflow::Ellipsis { .. } => {
+            shape_at(font_system, style, text, size, max_width, overflow)
+        }
+    }
+}
+
+/// Shape `text` at `font_size`, with the line height resolved against that
+/// size, at `max_width`.
+fn shape_at(
+    font_system: &mut FontSystem,
+    style: &ComputedStyle,
+    text: &str,
+    font_size: f32,
+    max_width: f32,
+    overflow: LineOverflow,
+) -> ShapedText {
     let line_height = style.line_height.resolve(font_size);
     let family = style.font_family.clone();
     let weight = style.font_weight;
@@ -286,10 +349,9 @@ pub(super) fn reshape_text_at_final_widths(
         let box_width = state.layout_tree.layout(taffy_id).width;
         let overflow = line_overflow(block_text_overflow(state.view(), idx), box_width);
         let style = &state.nodes[i].computed_style;
-        let final_width = shaping_width(style, box_width);
         let key = text_measure_key(
             idx,
-            width_bucket(final_width),
+            width_bucket(deciding_width(style, box_width)),
             &text,
             style,
             text_direction(style),
@@ -310,7 +372,7 @@ pub(super) fn reshape_text_at_final_widths(
             font_system,
             &state.nodes[i].computed_style,
             &text,
-            final_width,
+            box_width,
             overflow,
         );
         state.measure_cache.insert(key.clone(), shaped.clone());
@@ -357,13 +419,12 @@ pub(super) fn reshape_control_display_text(
                 acacia_ui_style::WhiteSpace::Pre
             };
         let style = &field_style;
-        let final_width = shaping_width(style, box_width);
         // A control is the block container of the text it derives, so it states
         // its own `text-overflow` rather than reading a parent's.
         let overflow = line_overflow(style.text_overflow, box_width);
         let key = text_measure_key(
             control,
-            width_bucket(final_width),
+            width_bucket(deciding_width(style, box_width)),
             &display,
             style,
             text_direction(style),
@@ -372,9 +433,10 @@ pub(super) fn reshape_control_display_text(
         if state.shaped_text_keys.get(&control) == Some(&key) {
             continue;
         }
-        let shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-            shape_node_text(font_system, style, &display, final_width, overflow)
-        });
+        let shaped =
+            state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
+                shape_node_text(font_system, style, &display, box_width, overflow)
+            });
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(control, key);
         state.shaped_text_atlas_keys.remove(&control);
@@ -401,7 +463,7 @@ fn generated_shape_key(
     let text = style.content.text()?;
     Some(text_measure_key(
         owner,
-        width_bucket(shaping_width(style, box_width)),
+        width_bucket(deciding_width(style, box_width)),
         text,
         style,
         text_direction(style),
@@ -443,7 +505,7 @@ pub(super) fn reshape_generated_content(
                     font_system,
                     style,
                     style.content.text().unwrap_or_default(),
-                    shaping_width(style, box_width),
+                    box_width,
                     line_overflow(style.text_overflow, box_width),
                 );
                 measure_cache.insert(key.clone(), shaped.clone());

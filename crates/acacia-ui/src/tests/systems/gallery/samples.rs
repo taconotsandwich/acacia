@@ -127,6 +127,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("text-stroke-width", "2px"),
     ("text-stroke-color", "red"),
     ("text-shadow", "2px 3px red"),
+    ("font-size-fit", "8px 32px"),
     ("opacity", "0.5"),
     ("box-shadow", "0 2px 4px red"),
     ("transition-property", "opacity, margin"),

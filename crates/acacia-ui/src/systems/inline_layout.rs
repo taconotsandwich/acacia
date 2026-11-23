@@ -7,6 +7,7 @@ use crate::canvas_state::{InlineContextState, InlineLayoutState};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 mod cache;
+mod collect;
 mod format;
 mod geometry;
 mod inputs;

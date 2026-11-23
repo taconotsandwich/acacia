@@ -87,6 +87,7 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
     Sides<BorderImageWidthValue>,

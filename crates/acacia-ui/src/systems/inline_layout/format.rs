@@ -1,19 +1,16 @@
 use std::collections::HashMap;
 
 use acacia_ui_layout::LayoutResult;
-use acacia_ui_style::{Display, Position, TextAlign, TextOverflow};
+use acacia_ui_style::{FontSizeFit, TextAlign, TextOverflow};
 use acacia_ui_text::{
     BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow,
     PreparedText, ShapedGlyph, ShapedLine, ShapedText, ShapingSpan, TextShaper, decoration,
-    prepare_inline_fragments,
+    fitted_size, prepare_inline_fragments,
 };
 
 use crate::mounted::MountedUiInstance;
 
-use super::geometry::{
-    expand_inline_rect, extend_bound, resolve_dimension, sides_horizontal, sides_vertical,
-    union_rects,
-};
+use super::geometry::{expand_inline_rect, extend_bound, union_rects};
 use crate::systems::layout::font_style;
 use acacia_ui_core::dom::is_inline_text_element;
 
@@ -77,35 +74,69 @@ struct Formatter<'a> {
     /// `overflow-wrap` and `word-break` decide it for the whole context.
     breaks: BreakPolicy,
     default_line_height: f32,
+    /// What every text size in the context is multiplied by: 1 unless the
+    /// root's `font-size-fit` resized the context's text to fit `width`.
+    scale: f32,
+    /// Whether a line the root's `text-overflow` would cut is cut. A fit is
+    /// searched for on whole lines, since a cut line always fits.
+    elide: bool,
     lines: Vec<LineBox>,
     glyphs: Vec<PlacedGlyph>,
     boxes: Vec<PlacedBox>,
 }
 
-/// What `root`'s lines hold, in source order, with every box at the size it
-/// takes on a line `width` wide.
-pub(super) fn collect_context(state: &MountedUiInstance, root: u32, width: f32) -> Vec<InlineItem> {
-    let mut items = Vec::new();
-    if let Some(text) = state.text_at(root) {
-        items.push(InlineItem::Text {
-            node: root,
-            owners: Vec::new(),
-            text: PreparedText::verbatim(text),
-        });
-    }
-    collect_items(state, root, root, width, &mut Vec::new(), &mut items);
-    items
-}
-
+/// `root`'s lines at `width`.
+///
+/// Under the root's `font-size-fit` every text in the context is scaled by one
+/// factor: the one that puts the root's own size at the largest size in the
+/// range at which the widest line fits `width`, so spans of other sizes keep
+/// their proportion to it. The boxes between the text keep their size.
 pub(super) fn format_context(
     state: &MountedUiInstance,
     root: u32,
     width: f32,
-    mut items: Vec<InlineItem>,
+    items: Vec<InlineItem>,
     font_system: &mut FontSystem,
 ) -> FormattedContext {
     let root_style = state.style(root);
-    let default_line_height = root_style.line_height.resolve(root_style.font_size);
+    let font_size = root_style.font_size;
+    let FontSizeFit::Range { min, max } = root_style.font_size_fit else {
+        return format_scaled(state, root, width, items, 1.0, true, font_system);
+    };
+    if font_size <= 0.0 {
+        return format_scaled(state, root, width, items, 1.0, true, font_system);
+    }
+    let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= width;
+    let (size, whole) = fitted_size(min, max, fits, |size| {
+        let scale = size / font_size;
+        format_scaled(state, root, width, items.clone(), scale, false, font_system)
+    });
+    // Only a text too wide at the smallest size has a line left to cut.
+    if fits(&whole) || root_style.text_overflow == TextOverflow::Clip {
+        return whole;
+    }
+    format_scaled(
+        state,
+        root,
+        width,
+        items,
+        size / font_size,
+        true,
+        font_system,
+    )
+}
+
+fn format_scaled(
+    state: &MountedUiInstance,
+    root: u32,
+    width: f32,
+    mut items: Vec<InlineItem>,
+    scale: f32,
+    elide: bool,
+    font_system: &mut FontSystem,
+) -> FormattedContext {
+    let root_style = state.style(root);
+    let default_line_height = root_style.line_height.resolve(root_style.font_size * scale);
     let mut formatter = Formatter {
         state,
         root,
@@ -116,6 +147,8 @@ pub(super) fn format_context(
             root_style.word_break,
         ),
         default_line_height,
+        scale,
+        elide,
         lines: vec![LineBox {
             y: 0.0,
             width: 0.0,
@@ -198,7 +231,7 @@ impl Formatter<'_> {
                 self.current_line_mut().height = self
                     .current_line()
                     .height
-                    .max(max_item_line_height(self.state, items));
+                    .max(max_item_line_height(self.state, items, self.scale));
             }
             return;
         }
@@ -259,12 +292,13 @@ impl Formatter<'_> {
                     return None;
                 }
                 let style = self.state.style(*node);
+                let font_size = style.font_size * self.scale;
                 Some(ShapingSpan {
                     text,
                     family: (style.font_family != "sans-serif")
                         .then_some(style.font_family.as_str()),
-                    font_size: style.font_size,
-                    line_height: style.line_height.resolve(style.font_size),
+                    font_size,
+                    line_height: style.line_height.resolve(font_size),
                     weight: style.font_weight,
                     style: font_style(style),
                     letter_spacing: style.letter_spacing.resolve(),
@@ -274,10 +308,11 @@ impl Formatter<'_> {
             })
             .collect();
         let root_style = self.state.style(self.root);
+        let root_size = root_style.font_size * self.scale;
         let mut shaper = TextShaper::new(
             font_system,
-            root_style.font_size,
-            root_style.line_height.resolve(root_style.font_size),
+            root_size,
+            root_style.line_height.resolve(root_size),
         );
         let overflow = self.line_overflow(width);
         let width = if self.breaks.breaks == LineBreaks::None {
@@ -301,10 +336,10 @@ impl Formatter<'_> {
     /// states it for the whole context.
     fn line_overflow(&self, width: f32) -> LineOverflow {
         match self.state.style(self.root).text_overflow {
-            TextOverflow::Clip => LineOverflow::Clip,
-            TextOverflow::Ellipsis => LineOverflow::Ellipsis {
+            TextOverflow::Ellipsis if self.elide => LineOverflow::Ellipsis {
                 width: width.max(0.0),
             },
+            _ => LineOverflow::Clip,
         }
     }
 
@@ -480,76 +515,6 @@ impl Formatter<'_> {
     }
 }
 
-fn collect_items(
-    state: &MountedUiInstance,
-    element: u32,
-    root: u32,
-    width: f32,
-    owners: &mut Vec<u32>,
-    items: &mut Vec<InlineItem>,
-) {
-    for &child in state.view().children(element) {
-        if state.style(child).display == Display::None {
-            continue;
-        }
-        if state.inline_layout.context_root(child) == Some(root) {
-            if let Some(text) = state.text_at(child) {
-                items.push(InlineItem::Text {
-                    node: child,
-                    owners: owners.clone(),
-                    text: PreparedText::verbatim(text),
-                });
-            } else {
-                owners.push(child);
-                collect_items(state, child, root, width, owners, items);
-                owners.pop();
-            }
-        } else if state.inline_layout.box_owner.get(&child) == Some(&root) && in_flow(state, child)
-        {
-            items.push(InlineItem::Box {
-                node: child,
-                size: box_size(state, child, width),
-            });
-        }
-    }
-}
-
-fn box_size(state: &MountedUiInstance, node: u32, line_width: f32) -> [f32; 2] {
-    let fallback = state.nodes[node as usize]
-        .taffy_node
-        .map(|node| state.layout_tree.layout(node))
-        .unwrap_or(LayoutResult {
-            x: 0.0,
-            y: 0.0,
-            width: 0.0,
-            height: 0.0,
-        });
-    let style = state.style(node);
-    let intrinsic = state.inline_layout.contexts.get(&node).map(|context| {
-        if line_width.is_finite() {
-            context.intrinsic_size
-        } else {
-            context.max_content_size
-        }
-    });
-    let horizontal = sides_horizontal(style, line_width);
-    let vertical = sides_vertical(style, line_width);
-    let width = resolve_dimension(style.width, line_width)
-        .unwrap_or_else(|| intrinsic.map_or(fallback.width, |size| size[0] + horizontal));
-    let height = resolve_dimension(style.height, line_width)
-        .unwrap_or_else(|| intrinsic.map_or(fallback.height, |size| size[1] + vertical));
-    [width.max(0.0), height.max(0.0)]
-}
-
-/// Whether a box inside a line takes room on it. One that is not displayed
-/// takes none, and one positioned absolutely is laid out against its
-/// containing block instead, the way a closed or open popup written inside a
-/// label is: neither moves the words around it.
-fn in_flow(state: &MountedUiInstance, node: u32) -> bool {
-    let style = state.style(node);
-    style.display != Display::None && style.position != Position::Absolute
-}
-
 /// Replace each text item's prepared form with the collapsed text the shaper
 /// sees, keeping every prepared byte mapped to the authored bytes of its own
 /// node so selection and caret positions stay expressible in source offsets.
@@ -618,13 +583,13 @@ fn prepared_of(item: &InlineItem) -> Option<&PreparedText> {
     }
 }
 
-fn max_item_line_height(state: &MountedUiInstance, items: &[InlineItem]) -> f32 {
+fn max_item_line_height(state: &MountedUiInstance, items: &[InlineItem], scale: f32) -> f32 {
     items
         .iter()
         .filter_map(|item| match item {
             InlineItem::Text { node, .. } => {
                 let style = state.style(*node);
-                Some(style.line_height.resolve(style.font_size))
+                Some(style.line_height.resolve(style.font_size * scale))
             }
             InlineItem::Box { .. } => None,
         })

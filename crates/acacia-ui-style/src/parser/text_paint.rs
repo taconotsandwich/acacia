@@ -8,7 +8,9 @@ use cssparser::Parser;
 
 use super::advanced::parse_px_value;
 use super::values::{parse_color, parse_color_or_current, parse_length_percentage};
-use crate::property::{Color, ColorOrCurrent, CssProperty, LengthPercentage, TextShadow};
+use crate::property::{
+    Color, ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow,
+};
 
 /// `text-stroke-width`: `<length [0,inf]>` in pixels.
 ///
@@ -71,4 +73,22 @@ pub(crate) fn parse_text_shadow<'i>(input: &mut Parser<'i>) -> Result<TextShadow
         None => input.try_parse(parse_color).unwrap_or(Color::BLACK),
     };
     Ok(TextShadow::Offset { x, y, color })
+}
+
+/// `font-size-fit: none | <length [>0]> <length [>0]>`, in pixels, the
+/// smaller first.
+///
+/// A percentage would have to resolve against the size the text is being
+/// fitted for, so the range takes lengths only.
+pub(crate) fn parse_font_size_fit<'i>(input: &mut Parser<'i>) -> Result<FontSizeFit, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(FontSizeFit::None);
+    }
+    let min = parse_px_value(input)?;
+    let max = parse_px_value(input)?;
+    if min > 0.0 && min <= max && max.is_finite() {
+        Ok(FontSizeFit::Range { min, max })
+    } else {
+        Err(())
+    }
 }

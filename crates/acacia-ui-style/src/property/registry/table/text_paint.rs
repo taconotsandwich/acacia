@@ -37,6 +37,16 @@ macro_rules! rows_text_paint {
             inherit yes,
             kinds [ShadowList], editor control::TEXT, damage PAINT;
 
+        // The size a text is shaped at decides how wide and tall it is, so a
+        // fit costs a layout, as `font-size` does. It inherits as `font-size`
+        // does, so it reaches the text nodes under the element it is written
+        // on. A pair of lengths has no typed form yet.
+        363, "font-size-fit", FontSizeFit -> font_size_fit,
+            grammar grammar!(parse_font_size_fit => CssProperty::FontSizeFit),
+            initial "none",
+            inherit yes,
+            kinds [], editor control::TEXT, damage LAYOUT | PAINT;
+
         }
     };
 }

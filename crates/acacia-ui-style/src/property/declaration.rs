@@ -284,4 +284,6 @@ pub enum CssProperty {
     TextStrokeColor(ColorOrCurrent),
     /// `text-shadow`: a hard shadow of the glyphs, offset and in one colour.
     TextShadow(TextShadow),
+    /// `font-size-fit`: the range of sizes a text is fitted to its box from.
+    FontSizeFit(FontSizeFit),
 }

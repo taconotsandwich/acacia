@@ -173,6 +173,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (360, "text-stroke-width", "2px"),
     (361, "text-stroke-color", "red"),
     (362, "text-shadow", "2px 3px red"),
+    (363, "font-size-fit", "8px 32px"),
 ];
 
 #[test]

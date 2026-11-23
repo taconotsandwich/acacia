@@ -1,5 +1,6 @@
-// What the text paint longhands accept: a stroke width in pixels and a stroke
-// colour, alone or through the `text-stroke` shorthand, and one hard shadow.
+// What the text paint and fitting longhands accept: a stroke width in pixels
+// and a stroke colour, alone or through the `text-stroke` shorthand, one hard
+// shadow, and the range of sizes a text is fitted from.
 
 #[test]
 fn a_stroke_width_is_a_non_negative_length() {
@@ -109,6 +110,42 @@ fn a_text_shadow_refuses_blur_lists_and_half_offsets() {
         assert!(
             properties(&format!(".x {{ text-shadow: {refused}; }}")).is_empty(),
             "`text-shadow: {refused}` must be refused"
+        );
+    }
+}
+
+#[test]
+fn a_font_size_fit_is_a_smallest_then_a_largest_size() {
+    assert!(matches!(
+        single_property(".x { font-size-fit: 8px 32px; }"),
+        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) if min == 8.0 && max == 32.0
+    ));
+    assert!(matches!(
+        single_property(".x { font-size-fit: 12px 12px; }"),
+        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) if min == 12.0 && max == 12.0
+    ));
+    assert!(matches!(
+        single_property(".x { font-size-fit: none; }"),
+        CssProperty::FontSizeFit(FontSizeFit::None)
+    ));
+}
+
+/// A size of nothing shapes no glyph, a range written backwards names no
+/// size, and a percentage would resolve against the size being searched for.
+#[test]
+fn a_font_size_fit_refuses_empty_backwards_and_percentage_ranges() {
+    for refused in [
+        "8px",
+        "0 32px",
+        "-4px 32px",
+        "32px 8px",
+        "8px 50%",
+        "8px 16px 32px",
+        "none 8px",
+    ] {
+        assert!(
+            properties(&format!(".x {{ font-size-fit: {refused}; }}")).is_empty(),
+            "`font-size-fit: {refused}` must be refused"
         );
     }
 }

@@ -119,6 +119,7 @@ entry 323b0180-6fee-5f8a-bd4d-426c66c32241 property transition-duration acacia-u
 entry 32f83106-27c9-55ad-95ea-c2180778cf38 property display acacia-ui-style.property.display coverage=ui_style_cascade
 entry 330f2782-b19a-5e6a-ae5c-669a1e2607f5 element table-row acacia-ui-core.element.table-row coverage=ui_collections
 entry 3344cb15-d296-54f1-973a-43b3677dd22e property pointer-events acacia-ui-style.property.pointer-events coverage=ui_style_cascade
+entry 3393de71-52f9-5e7a-83f4-89f335b31256 property font-size-fit acacia-ui-style.property.font-size-fit coverage=ui_style_cascade
 entry 34c6cf72-9653-5ff5-a12c-89c74aef80e1 property bottom acacia-ui-style.property.bottom coverage=ui_style_cascade
 entry 350eb939-002e-5430-aef0-db249bf51f32 keyword stretch acacia-ui-style.keyword.stretch coverage=ui_style_cascade
 entry 3593fd04-bbf7-5564-b0ca-3676cd651459 attribute slot acacia-ui-core.attribute.slot coverage=ui_slots

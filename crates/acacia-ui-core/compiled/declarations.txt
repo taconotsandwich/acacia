@@ -313,3 +313,4 @@ schema_version 1
 360 text-stroke-width e80200000000 0px
 361 text-stroke-color e90200 currentcolor
 362 text-shadow ea0200 none
+363 font-size-fit eb0200 none

@@ -589,6 +589,10 @@ mod id_tests;
 mod descriptor_tests;
 
 #[cfg(test)]
+#[path = "../tests/property/registry/keywords.rs"]
+mod keyword_tests;
+
+#[cfg(test)]
 #[path = "../tests/property/registry/wire.rs"]
 mod wire_tests;
 
