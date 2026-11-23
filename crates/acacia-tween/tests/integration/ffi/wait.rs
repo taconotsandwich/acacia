@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
 use acacia_tween::ffi::{TweenSnapshotFfi, acacia_tween_lease_wait};
 use std::sync::{Arc, Mutex};
 
@@ -19,7 +21,10 @@ unsafe extern "C" fn notify(context: *mut u8, snapshot: *const TweenSnapshotFfi)
     // SAFETY: the test retains the lease until both callback and caller return.
     // This also verifies that notification releases the snapshot/observer locks.
     let status = unsafe {
-        acacia_tween::ffi::acacia_tween_lease_snapshot(context.lease as *const u8, &mut reread)
+        acacia_tween::ffi::acacia_tween_lease_snapshot(
+            context.lease as *const u8,
+            Out::from(&mut reread),
+        )
     };
     context.signals.0.lock().unwrap().push((snapshot, status));
 }
@@ -48,86 +53,99 @@ fn assert_signal(signals: &Signals, outcome: acacia_tween::TweenOutcome) {
 #[test]
 fn wait_bridge_signals_retirement_and_late_registration_without_dispatch() {
     let mut world = make_world(4);
-    let _world = enter(&mut world);
-    let lease = Lease::play(&delay(), 701).unwrap();
-    let signals = Arc::new(Signals::default());
-    let context = context(&lease, &signals);
-    // SAFETY: owned context transfers only on success; lease remains retained.
-    assert_eq!(
-        unsafe { acacia_tween_lease_wait(lease.0, Some(notify), context) },
-        StatusCode::Ok
-    );
-    assert_eq!(Arc::strong_count(&signals), 2);
-    assert!(signals.0.lock().unwrap().is_empty());
-    assert_eq!(lease.control(4, 0.), StatusCode::Ok);
-    assert_signal(&signals, acacia_tween::TweenOutcome::Completed);
-    assert_eq!(Arc::strong_count(&signals), 1);
-    assert_eq!(TweenPlugin::get_statistics(&world).pending_notifications, 1);
+    enter_world(&mut world, |scope| {
+        let lease = Lease::play(&delay(), 701).unwrap();
+        let signals = Arc::new(Signals::default());
+        let context = context(&lease, &signals);
+        assert_eq!(
+            // SAFETY: owned context transfers only on success; lease remains retained.
+            unsafe { acacia_tween_lease_wait(lease.0, Some(notify), context) },
+            StatusCode::Ok
+        );
+        assert_eq!(Arc::strong_count(&signals), 2);
+        assert!(signals.0.lock().unwrap().is_empty());
+        assert_eq!(lease.control(4, 0.), StatusCode::Ok);
+        assert_signal(&signals, acacia_tween::TweenOutcome::Completed);
+        assert_eq!(Arc::strong_count(&signals), 1);
+        assert_eq!(
+            scope
+                .with_mut(|world| TweenPlugin::get_statistics(world))
+                .pending_notifications,
+            1
+        );
 
-    let late = Arc::new(Signals::default());
-    let context = self::context(&lease, &late);
-    // SAFETY: same owned context/lease contract; already retired signals inline.
-    assert_eq!(
-        unsafe { acacia_tween_lease_wait(lease.0, Some(notify), context) },
-        StatusCode::Ok
-    );
-    assert_signal(&late, acacia_tween::TweenOutcome::Completed);
-    assert_eq!(Arc::strong_count(&late), 1);
-    drain();
-    assert_signal(&signals, acacia_tween::TweenOutcome::Completed);
+        let late = Arc::new(Signals::default());
+        let context = self::context(&lease, &late);
+        assert_eq!(
+            // SAFETY: same owned context/lease contract; already retired signals inline.
+            unsafe { acacia_tween_lease_wait(lease.0, Some(notify), context) },
+            StatusCode::Ok
+        );
+        assert_signal(&late, acacia_tween::TweenOutcome::Completed);
+        assert_eq!(Arc::strong_count(&late), 1);
+        drain();
+        assert_signal(&signals, acacia_tween::TweenOutcome::Completed);
+    })
+    .unwrap();
 }
 
 #[test]
 fn invalid_or_duplicate_wait_registration_keeps_context_with_caller() {
     let mut world = make_world(4);
-    let _world = enter(&mut world);
-    let lease = Lease::play(&delay(), 702).unwrap();
-    let signals = Arc::new(Signals::default());
-    let first = context(&lease, &signals);
-    let rejected = context(&lease, &signals);
-    // SAFETY: both contexts are owned Boxes, retained/reclaimed on error.
-    unsafe {
-        assert_eq!(
-            acacia_tween_lease_wait(core::ptr::null(), Some(notify), rejected),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_tween_lease_wait(lease.0, None, rejected),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_tween_lease_wait(lease.0, Some(notify), core::ptr::null_mut()),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_tween_lease_wait(lease.0, Some(notify), first),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_tween_lease_wait(lease.0, Some(notify), rejected),
-            StatusCode::InvalidArgument
-        );
-        drop(Box::from_raw(rejected.cast::<Context>()));
-    }
-    assert_eq!(Arc::strong_count(&signals), 2);
-    assert_eq!(lease.control(2, 0.), StatusCode::Ok);
-    assert_signal(&signals, acacia_tween::TweenOutcome::Killed);
-    assert_eq!(Arc::strong_count(&signals), 1);
+    enter_world(&mut world, |_scope| {
+        let lease = Lease::play(&delay(), 702).unwrap();
+        let signals = Arc::new(Signals::default());
+        let first = context(&lease, &signals);
+        let rejected = context(&lease, &signals);
+        // SAFETY: both contexts are owned Boxes, retained/reclaimed on error.
+        unsafe {
+            assert_eq!(
+                acacia_tween_lease_wait(core::ptr::null(), Some(notify), rejected),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_tween_lease_wait(lease.0, None, rejected),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_tween_lease_wait(lease.0, Some(notify), core::ptr::null_mut()),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_tween_lease_wait(lease.0, Some(notify), first),
+                StatusCode::Ok
+            );
+            assert_eq!(
+                acacia_tween_lease_wait(lease.0, Some(notify), rejected),
+                StatusCode::InvalidArgument
+            );
+            drop(Box::from_raw(rejected.cast::<Context>()));
+        }
+        assert_eq!(Arc::strong_count(&signals), 2);
+        assert_eq!(lease.control(2, 0.), StatusCode::Ok);
+        assert_signal(&signals, acacia_tween::TweenOutcome::Killed);
+        assert_eq!(Arc::strong_count(&signals), 1);
+    })
+    .unwrap();
 }
 
 #[test]
 fn dropping_world_signals_wait_with_a_retained_foreign_lease() {
     let mut world = make_world(4);
-    let active_world = enter(&mut world);
-    let lease = Lease::play(&delay(), 703).unwrap();
-    let signals = Arc::new(Signals::default());
-    let context = context(&lease, &signals);
-    // SAFETY: owned context and retained lease outlive world teardown.
-    assert_eq!(
-        unsafe { acacia_tween_lease_wait(lease.0, Some(notify), context) },
-        StatusCode::Ok
-    );
-    drop(active_world);
+    let (_lease, signals) = enter_world(&mut world, |_scope| {
+        let lease = Lease::play(&delay(), 703).unwrap();
+        let signals = Arc::new(Signals::default());
+        let context = context(&lease, &signals);
+        assert_eq!(
+            // SAFETY: owned context and retained lease outlive world teardown.
+            unsafe { acacia_tween_lease_wait(lease.0, Some(notify), context) },
+            StatusCode::Ok
+        );
+
+        (lease, signals)
+    })
+    .unwrap();
+
     drop(world);
     assert_signal(&signals, acacia_tween::TweenOutcome::SessionReset);
     assert_eq!(Arc::strong_count(&signals), 1);
@@ -137,9 +155,13 @@ fn dropping_world_signals_wait_with_a_retained_foreign_lease() {
 fn concurrent_retirement_registration_and_world_drop_signal_once() {
     for iteration in 0..64 {
         let mut world = make_world(4);
-        let active_world = enter(&mut world);
-        let lease = Lease::play(&delay(), 800 + iteration).unwrap();
-        drop(active_world);
+        let (lease,) = enter_world(&mut world, |_scope| {
+            let lease = Lease::play(&delay(), 800 + iteration).unwrap();
+
+            (lease,)
+        })
+        .unwrap();
+
         let signals = Arc::new(Signals::default());
         let context = context(&lease, &signals) as usize;
         let pointer = lease.0 as usize;

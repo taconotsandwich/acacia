@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::{World, transform3d::LocalTransform3D};
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
-    FfiEntity, StatusCode,
-    domain_ffi::unregistered_domain_ffi_exports,
-    ffi::world_ptr::{clear_world_ptr, set_world_ptr},
+    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
 };
 use acacia_tween::{
     TweenPlugin,
@@ -22,17 +22,6 @@ mod session;
 mod validation;
 mod wait;
 
-struct WorldGuard;
-impl Drop for WorldGuard {
-    fn drop(&mut self) {
-        clear_world_ptr();
-    }
-}
-fn enter(world: &mut World) -> WorldGuard {
-    clear_world_ptr();
-    set_world_ptr(world);
-    WorldGuard
-}
 fn ffi_entity(entity: Entity) -> FfiEntity {
     FfiEntity((u64::from(entity.generation()) << 32) | u64::from(entity.index()))
 }
@@ -55,7 +44,11 @@ impl Lease {
         let mut id = TweenIdFfi::default();
         // SAFETY: the complete byte slice and writable output remain alive throughout.
         let status = unsafe {
-            acacia_tween::ffi::acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, &mut id)
+            acacia_tween::ffi::acacia_tween_clip_play(
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                Out::from(&mut id),
+            )
         };
         if status == StatusCode::Ok {
             Ok(Self::observe(id, observer))
@@ -67,17 +60,14 @@ impl Lease {
     /// Observe a live playback the way the managed bridge does.
     fn observe(id: TweenIdFfi, observer: u64) -> Self {
         let mut pointer = std::ptr::null_mut();
-        // SAFETY: the output is aligned writable pointer storage for the call.
         assert_eq!(
-            unsafe {
-                acacia_tween::ffi::acacia_tween_playback_observe(
-                    id.session,
-                    id.index,
-                    id.generation,
-                    observer,
-                    &mut pointer,
-                )
-            },
+            acacia_tween::ffi::acacia_tween_playback_observe(
+                id.session,
+                id.index,
+                id.generation,
+                observer,
+                Out::from(&mut pointer),
+            ),
             StatusCode::Ok
         );
         assert!(!pointer.is_null());
@@ -94,15 +84,12 @@ impl Lease {
         )
     }
     fn snapshot(&self) -> acacia_tween::ffi::TweenSnapshotFfi {
-        let mut output = std::mem::MaybeUninit::uninit();
-        // SAFETY: live lease and writable/aligned output; successful call initializes it.
-        unsafe {
-            assert_eq!(
-                acacia_tween::ffi::acacia_tween_lease_snapshot(self.0, output.as_mut_ptr()),
-                StatusCode::Ok
-            );
-            output.assume_init()
-        }
+        let (status, snapshot) = acacia_scripting_core::abi::out_value(|output| {
+            // SAFETY: this wrapper retains its owned lease throughout the read.
+            unsafe { acacia_tween::ffi::acacia_tween_lease_snapshot(self.0, output) }
+        });
+        assert_eq!(status, StatusCode::Ok);
+        snapshot
     }
 }
 impl Drop for Lease {
@@ -141,7 +128,7 @@ fn drain() -> Vec<acacia_tween::ffi::TweenCompletedFfi> {
     // SAFETY: the vector and count provide writable storage of the advertised size.
     unsafe {
         assert_eq!(
-            acacia_tween_drain_completions(records.as_mut_ptr(), 16, &mut count),
+            acacia_tween_drain_completions(records.as_mut_ptr(), 16, Out::from(&mut count)),
             StatusCode::Ok
         );
     }

@@ -1,8 +1,7 @@
 use super::*;
-use acacia_scripting_core::{
-    StatusCode,
-    ffi::world_ptr::{clear_world_ptr, set_world_ptr},
-};
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
 
 struct Fixture {
     world: World,
@@ -31,11 +30,12 @@ impl Fixture {
         let mut definition = std::ptr::null_mut();
         // SAFETY: serialized bytes and aligned output pointer remain alive.
         assert_eq!(
+            // SAFETY: serialized bytes and pointer output remain alive for this call.
             unsafe {
                 ffi::acacia_tween_definition_create(
                     bytes.as_ptr(),
                     bytes.len() as u32,
-                    &mut definition,
+                    Out::from(&mut definition),
                 )
             },
             StatusCode::Ok
@@ -67,17 +67,18 @@ impl Fixture {
     fn play(&mut self) {
         assert!(self.playing.is_none());
         let mut id = ffi::TweenIdFfi::default();
-        set_world_ptr(&mut self.world);
-        // SAFETY: definition remains owned; payload and output are valid for the call.
-        let result = unsafe {
-            ffi::acacia_tween_definition_play(
-                self.definition,
-                self.payload.as_ptr(),
-                self.payload.len() as u32,
-                &mut id,
-            )
-        };
-        clear_world_ptr();
+        let result = enter_world(&mut self.world, |_scope| {
+            // SAFETY: definition remains owned; payload and output are valid for the call.
+            unsafe {
+                ffi::acacia_tween_definition_play(
+                    self.definition,
+                    self.payload.as_ptr(),
+                    self.payload.len() as u32,
+                    Out::from(&mut id),
+                )
+            }
+        })
+        .unwrap();
         assert_eq!(result, StatusCode::Ok);
         self.playing = Some(id);
     }
@@ -85,9 +86,10 @@ impl Fixture {
         let Some(id) = self.playing.take() else {
             return;
         };
-        set_world_ptr(&mut self.world);
-        let result = ffi::acacia_tween_playback_control(id.session, id.index, id.generation, 2, 0.);
-        clear_world_ptr();
+        let result = enter_world(&mut self.world, |_scope| {
+            ffi::acacia_tween_playback_control(id.session, id.index, id.generation, 2, 0.)
+        })
+        .unwrap();
         assert_eq!(result, StatusCode::Ok);
         TweenPlugin::drain_callbacks(&mut self.world);
         self.world

@@ -1,3 +1,5 @@
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
@@ -505,10 +507,7 @@ fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy
 #[cfg(feature = "ffi")]
 #[test]
 fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() {
-    use acacia_scripting_core::{
-        StatusCode,
-        ffi::world_ptr::{clear_world_ptr, set_world_ptr},
-    };
+    use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
     use acacia_tween::{
         CompletionQueueFfi, TweenCompletedFfiEntry,
         ffi::{TweenCompletedFfi, acacia_tween_drain_completions},
@@ -528,62 +527,63 @@ fn bridge_batch_draining_preserves_fifo_without_allocating_or_moving_the_tail() 
     }
     let tail_address = &queue.pending[1023] as *const _;
     world.insert_resource(queue);
-    // The world stays uniquely owned on this thread, and is cleared by
-    // the guard before its storage can be destroyed, including on test panic.
-    set_world_ptr(&mut world);
-    struct ClearWorld;
-    impl Drop for ClearWorld {
-        fn drop(&mut self) {
-            clear_world_ptr();
-        }
-    }
-    let _guard = ClearWorld;
-    let mut queued = 0;
-    // Initialize bridge world-borrow bookkeeping without consuming queue entries.
-    // SAFETY: zero capacity permits a null buffer; queued is writable/aligned.
-    assert_eq!(
-        unsafe { acacia_tween_drain_completions(std::ptr::null_mut(), 0, &mut queued) },
-        StatusCode::Ok
-    );
-    assert_eq!(queued, 1024);
-    let mut records = [TweenCompletedFfi {
-        tween_id_index: 0,
-        tween_id_generation: 0,
-        entity: 0,
-        callback_id: 0,
-        invoke: 0,
-        value_kind: 0,
-        value_x: 0.,
-        value_y: 0.,
-        value_z: 0.,
-        value_w: 0.,
-    }; 64];
-    let (_, allocations) = allocations_during(|| {
-        for batch in 0..16 {
-            let mut count = 0;
-            // SAFETY: array and count provide the advertised writable, aligned storage.
-            assert_eq!(
-                unsafe { acacia_tween_drain_completions(records.as_mut_ptr(), 64, &mut count) },
-                StatusCode::Ok
-            );
-            assert_eq!(count, 64);
-            for (index, record) in records.iter().enumerate() {
-                assert_eq!(record.callback_id, batch * 64 + index as u64);
-            }
-            if batch < 15 {
+    enter_world(&mut world, |scope| {
+        let mut queued = 0;
+        // Initialize bridge world-borrow bookkeeping without consuming queue entries.
+        assert_eq!(
+            // SAFETY: zero capacity permits a null buffer; queued is writable/aligned.
+            unsafe {
+                acacia_tween_drain_completions(std::ptr::null_mut(), 0, Out::from(&mut queued))
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(queued, 1024);
+        let mut records = [TweenCompletedFfi {
+            tween_id_index: 0,
+            tween_id_generation: 0,
+            entity: 0,
+            callback_id: 0,
+            invoke: 0,
+            value_kind: 0,
+            value_x: 0.,
+            value_y: 0.,
+            value_z: 0.,
+            value_w: 0.,
+        }; 64];
+        let (_, allocations) = allocations_during(|| {
+            for batch in 0..16 {
+                let mut count = 0;
                 assert_eq!(
-                    world
-                        .resource::<CompletionQueueFfi>()
-                        .pending
-                        .back()
-                        .unwrap() as *const _,
-                    tail_address
+                    // SAFETY: array and count provide the advertised writable, aligned storage.
+                    unsafe {
+                        acacia_tween_drain_completions(
+                            records.as_mut_ptr(),
+                            64,
+                            Out::from(&mut count),
+                        )
+                    },
+                    StatusCode::Ok
                 );
+                assert_eq!(count, 64);
+                for (index, record) in records.iter().enumerate() {
+                    assert_eq!(record.callback_id, batch * 64 + index as u64);
+                }
+                if batch < 15 {
+                    assert_eq!(
+                        scope.with_mut(|world| world
+                            .resource::<CompletionQueueFfi>()
+                            .pending
+                            .back()
+                            .unwrap() as *const _),
+                        tail_address
+                    );
+                }
             }
-        }
-    });
-    assert_eq!(allocations, 0);
-    assert!(world.resource::<CompletionQueueFfi>().pending.is_empty());
+        });
+        assert_eq!(allocations, 0);
+        assert!(scope.with_mut(|world| world.resource::<CompletionQueueFfi>().pending.is_empty()));
+    })
+    .unwrap();
 }
 
 #[test]

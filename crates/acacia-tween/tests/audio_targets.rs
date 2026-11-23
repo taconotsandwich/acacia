@@ -1,4 +1,6 @@
 #![cfg(feature = "audio")]
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use acacia_audio::{AudioClip, AudioCommand, AudioConfig, AudioState, Fade, PlayOptions, VoiceId};
@@ -251,10 +253,7 @@ fn missing_audio_state_and_stopped_voices_are_rejected_without_reservations() {
 #[cfg(feature = "ffi")]
 #[test]
 fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptors() {
-    use acacia_scripting_core::{
-        StatusCode,
-        ffi::world_ptr::{clear_world_ptr, set_world_ptr},
-    };
+    use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
     use acacia_tween::ffi::{acacia_tween_clip_play, acacia_tween_last_error};
     use serde_json::json;
     let mut world = World::new();
@@ -286,11 +285,14 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
         }
         let bytes = serde_json::to_vec(&data).unwrap();
         let mut id = acacia_tween::ffi::TweenIdFfi::default();
-        assert!(set_world_ptr(&mut world));
-        // SAFETY: the byte buffer and output storage remain valid for this call.
-        let status = unsafe { acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, &mut id) };
-        let error = acacia_tween_last_error();
-        clear_world_ptr();
+        enter_world(&mut world, |_scope| {
+            // SAFETY: the byte buffer and output storage remain valid for this call.
+            let status = unsafe {
+                acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id))
+            };
+            let error = acacia_tween_last_error();
+        })
+        .unwrap();
         assert_ne!(status, StatusCode::Ok);
         assert_eq!(error, expected as u8);
         assert_eq!(id, acacia_tween::ffi::TweenIdFfi::default());

@@ -1,9 +1,8 @@
 use super::*;
 use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_scripting_core::{
-    StatusCode,
-    ffi::world_ptr::{clear_world_ptr, set_world_ptr},
-};
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
 use acacia_tween::ffi::{
     TweenCompletedFfi, TweenIdFfi, acacia_tween_advance, acacia_tween_clip_play,
     acacia_tween_drain_completions, acacia_tween_lease_release, acacia_tween_playback_observe,
@@ -16,19 +15,12 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
     TweenPlugin::initialize(&mut world, 1024).unwrap();
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::default());
-    assert!(set_world_ptr(&mut world));
-    struct Clear;
-    impl Drop for Clear {
-        fn drop(&mut self) {
-            clear_world_ptr();
-        }
-    }
-    let _clear = Clear;
+    enter_world(&mut world, |scope| {
     struct Lease(*mut u8);
     impl Drop for Lease {
         fn drop(&mut self) {
-            // SAFETY: this wrapper owns the returned lease exclusively until Drop.
             assert_eq!(
+                // SAFETY: this wrapper owns the returned lease exclusively until Drop.
                 unsafe { acacia_tween_lease_release(self.0) },
                 StatusCode::Ok
             );
@@ -48,7 +40,7 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         // SAFETY: complete readable description and aligned writable outputs.
         unsafe {
             assert_eq!(
-                acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, &mut id),
+                acacia_tween_clip_play(bytes.as_ptr(),  bytes.len() as u32, Out::from(&mut id)),
                 StatusCode::Ok
             );
             assert_eq!(
@@ -56,9 +48,7 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
                     id.session,
                     id.index,
                     id.generation,
-                    index * 2 + 1,
-                    &mut lease,
-                ),
+                    index * 2 + 1, Out::from(&mut lease)),
                 StatusCode::Ok
             );
         }
@@ -82,9 +72,9 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         assert_eq!(acacia_tween::ffi::acacia_tween_dispatch(), StatusCode::Ok);
         loop {
             let mut count = 0;
-            // SAFETY: complete writable batch and aligned count storage.
             assert_eq!(
-                unsafe { acacia_tween_drain_completions(batch.as_mut_ptr(), 64, &mut count) },
+                // SAFETY: complete writable batch and aligned count storage.
+                unsafe { acacia_tween_drain_completions(batch.as_mut_ptr(),  64, Out::from(&mut count)) },
                 StatusCode::Ok
             );
             for record in &batch[..count as usize] {
@@ -97,6 +87,7 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
     });
     assert_eq!(allocations, 0);
     assert_eq!(dispositions, [1024, 0, 1024, 0, 1024]);
-    assert_eq!(runtime::active_count(&world), 0);
+    assert_eq!(scope.with_mut(|world| runtime::active_count(world)), 0);
     drop(leases);
+}).unwrap();
 }

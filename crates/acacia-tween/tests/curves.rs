@@ -1,3 +1,5 @@
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
 use acacia_tween::{
     TweenCurve, TweenCurveInterpolation as Mode, TweenCurveKey as Key, TweenEase, ease::EaseKind,
 };
@@ -173,21 +175,21 @@ fn raw_curve_ownership_and_boundary_validation_do_not_require_a_world() {
     // used only before being released, exactly once, at the end of this scope.
     unsafe {
         assert_eq!(
-            acacia_tween_curve_create(keys.as_ptr(), 2, 1, &mut pointer),
+            acacia_tween_curve_create(keys.as_ptr(), 2, 1, Out::from(&mut pointer)),
             StatusCode::Ok
         );
         assert_eq!(
-            acacia_tween_curve_evaluate(pointer, 0.5, &mut value),
+            acacia_tween_curve_evaluate(pointer, 0.5, Out::from(&mut value)),
             StatusCode::Ok
         );
         assert_eq!(value, 0.25);
         assert_eq!(
-            acacia_tween_curve_evaluate(pointer, f32::NAN, &mut value),
+            acacia_tween_curve_evaluate(pointer, f32::NAN, Out::from(&mut value)),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_tween_curve_release(pointer), StatusCode::Ok);
         assert_eq!(
-            acacia_tween_curve_create(keys.as_ptr(), 2, 99, &mut pointer),
+            acacia_tween_curve_create(keys.as_ptr(), 2, 99, Out::from(&mut pointer)),
             StatusCode::InvalidArgument
         );
         assert!(pointer.is_null());
