@@ -205,7 +205,7 @@ fn readback_ffi_rejects_invalid_arguments() {
 
 #[test]
 fn readback_ffi_gpu_path_roundtrips_unaligned_buffer() {
-    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
     let mut world = setup_world();

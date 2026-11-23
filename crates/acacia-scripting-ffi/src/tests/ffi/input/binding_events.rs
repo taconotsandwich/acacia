@@ -3,7 +3,7 @@ use acacia_scripting_core::abi::Out;
 
 #[test]
 fn managed_rebind_observation_preserves_the_rust_completion_event() {
-    let asset = acacia_input::config::InputConfig::from_asset_toml(
+    let asset = input_asset(
         r#"
 [maps.Gameplay]
 default=true
@@ -12,8 +12,7 @@ type="Button"
 [[maps.Gameplay.actions.Jump.bindings]]
 path="Keyboard/Space"
 "#,
-    )
-    .unwrap();
+    );
     let mut input = InputResource::new();
     let prepared = input.prepare_asset_maps("fixture", &asset).unwrap();
     input.apply_prepared_asset_maps(prepared);
