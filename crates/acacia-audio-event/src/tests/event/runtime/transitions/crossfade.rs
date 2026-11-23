@@ -33,9 +33,10 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
         }
         assert_eq!(phase(&h, id), TransitionPhase::Scheduled);
         let mut output = [0.0; 96];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.engine.render(&mut output, 48, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.render(&mut output, 48, 2, 48_000);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         h.engine.advance_clock(48);
         assert_eq!(h.engine.active_voices.len(), count * 2);
@@ -53,9 +54,10 @@ fn authored_fades_overlap_on_the_boundary_without_a_dip_or_render_allocation() {
             Some(24_000)
         );
         assert_eq!(h.events.instance(id).unwrap().retiring.len(), count);
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.engine.render(&mut output, 48, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.render(&mut output, 48, 2, 48_000);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         h.engine.advance_clock(48);
         h.engine.drain_reclaims();

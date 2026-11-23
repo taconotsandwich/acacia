@@ -53,7 +53,8 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     else {
         panic!("deadline update")
     };
-    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| update.apply());
+    let memory =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| update.apply());
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(recorded.iter().all(|at| at.dsp_sample() == 48000));
     for invalid in ["[]", "[144,60]", "[144,128,1]", "[240,1,2]"] {

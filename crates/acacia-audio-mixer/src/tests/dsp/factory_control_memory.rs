@@ -1,5 +1,5 @@
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::AudioMemory;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn processor_reservation_survives_prepared_control_removal() {

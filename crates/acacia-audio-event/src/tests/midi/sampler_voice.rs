@@ -149,7 +149,9 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         let monitor = audio.midi_sampler_monitor(voice).unwrap();
         send(&audio, voice, &[0x90, 60, 127], 64);
         send(&audio, voice, &[0x90, 62, 127], 64);
-        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            apply(&mut mixer, &rx)
+        });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
         assert_eq!(monitor.read().pending_messages, 1);
         assert_eq!(monitor.read().rejected_messages, 1);
@@ -168,7 +170,9 @@ fn sampler_queue_count_and_bytes_reject_without_retiring_payloads_on_callback() 
         // The message follows the stop in the same command batch: its voice
         // has already gone, so the complete payload must be reclaimed later.
         send(&audio, voice, &[0x90, 65, 127], 0);
-        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
+        let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+            apply(&mut mixer, &rx)
+        });
         assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     }
 }
@@ -295,8 +299,9 @@ fn file_end_clears_live_input_without_allowing_queued_notes_to_revive_playback()
     send(&audio, voice, &[0x90, 64, 127], 25);
     apply(&mut mixer, &rx);
     let mut output = [0.0; 32];
-    let memory =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| render(&mut mixer, &mut output));
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        render(&mut mixer, &mut output)
+    });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     assert!(output[8..16].iter().all(|value| *value > 0.0));
     assert!(output[16..].iter().all(|value| *value == 0.0));

@@ -1,7 +1,7 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{GraphPin, SourceGraphOptions};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn oscillator() -> SourceGraphNodeKind {
     SourceGraphNodeKind::Oscillator {

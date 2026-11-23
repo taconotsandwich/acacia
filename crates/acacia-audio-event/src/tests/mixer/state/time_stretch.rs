@@ -63,10 +63,11 @@ fn tempo_changes_duration_and_transposition_changes_pitch_in_the_mixer() {
         play_ramp(&mut engine, &clip, start);
         let expected = (12_000.0 / f64::from(tempo * playback)).ceil() as usize;
         let mut output = vec![0.0; expected + 64];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            let frames = output.len();
-            engine.render(&mut output, frames, 1, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                let frames = output.len();
+                engine.render(&mut output, frames, 1, 48_000);
+            });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         assert_eq!(monitor.read().state, crate::PlaybackState::Finished);
@@ -304,7 +305,9 @@ fn device_delivery_publishes_only_consumed_processed_audio() {
     assert!(monitor.poll_marker().is_none());
     let mut batch = PlaybackBatch::default();
     delivery.take(&mut batch);
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| batch.consume(0, 64));
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        batch.consume(0, 64)
+    });
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(feed.cursor().unwrap().consumed_frames, 80);

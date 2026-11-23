@@ -96,7 +96,19 @@ pub use acacia_audio_device::ffi::granular::acacia_audio_voice_get_granular_stat
 pub use acacia_audio_device::ffi::granular::acacia_audio_voice_seek_granular;
 pub use acacia_audio_device::ffi::granular::acacia_audio_voice_set_granular;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub use acacia_audio_device::ffi::listener::*;
+#[cfg(feature = "dimension-2d")]
+pub use acacia_audio_device::ffi::listener::{
+    acacia_audio_listener2d_get_index, acacia_audio_listener2d_get_volume,
+    acacia_audio_listener2d_get_weight, acacia_audio_listener2d_set_index,
+    acacia_audio_listener2d_set_volume, acacia_audio_listener2d_set_weight,
+};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+#[cfg(feature = "dimension-3d")]
+pub use acacia_audio_device::ffi::listener::{
+    acacia_audio_listener3d_get_index, acacia_audio_listener3d_get_volume,
+    acacia_audio_listener3d_get_weight, acacia_audio_listener3d_set_index,
+    acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight,
+};
 pub use acacia_audio_device::ffi::listeners::{
     acacia_audio_get_listener, acacia_audio_get_listeners, acacia_audio_set_listener,
     acacia_audio_voice_get_listeners, acacia_audio_voice_set_listeners,

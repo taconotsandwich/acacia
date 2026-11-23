@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[test]
 fn plugin_metadata_and_library_account_for_all_retained_host_allocations() {

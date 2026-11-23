@@ -1,7 +1,7 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{MidiMessage, MidiQueueOptions};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn packet(
     memory: &AudioMemory,

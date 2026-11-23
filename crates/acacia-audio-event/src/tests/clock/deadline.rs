@@ -1,6 +1,6 @@
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::*;
 use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
 struct Harness {

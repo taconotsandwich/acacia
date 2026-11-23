@@ -57,7 +57,8 @@ fn rejected_predecessor_storage_preserves_jump_and_updates_reuse_its_slot() {
         .set_limit(Some(AudioMemoryCategory::Dsp), usage.reserved_bytes)
         .unwrap();
     for _ in 0..3 {
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         assert_eq!(memory.usage(None).reserved_bytes, retained);

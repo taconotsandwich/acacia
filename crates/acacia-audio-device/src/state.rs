@@ -598,7 +598,9 @@ impl AudioStateInternal for AudioState {
 pub mod runtime_control;
 pub use runtime_control::{AudioRuntimeControl, RuntimeControlInner};
 pub mod source_velocity;
-pub use source_velocity::*;
+pub use source_velocity::{AudioSourceVelocityCache, velocity_from_delta};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+pub use source_velocity::{AudioSourceVelocityCacheAccessInternal, CachedVoiceUpdate};
 
 pub trait AudioStateWebInternal: Sized {
     #[cfg(target_arch = "wasm32")]

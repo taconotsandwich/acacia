@@ -50,15 +50,16 @@ impl Fixture {
 
     fn render(&mut self, frames: usize, chunk: usize) -> Vec<f32> {
         let mut output = vec![0.0; frames];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            for command in self.receiver.try_iter() {
-                self.engine.apply_command(command).unwrap();
-            }
-            for block in output.chunks_mut(chunk) {
-                self.engine.render(block, block.len(), 1, 1000);
-                self.engine.advance_clock(block.len() as u64);
-            }
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                for command in self.receiver.try_iter() {
+                    self.engine.apply_command(command).unwrap();
+                }
+                for block in output.chunks_mut(chunk) {
+                    self.engine.render(block, block.len(), 1, 1000);
+                    self.engine.advance_clock(block.len() as u64);
+                }
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         output
     }

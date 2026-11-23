@@ -3,12 +3,12 @@ use crossbeam_channel::Receiver;
 use super::*;
 use crate::config::AudioConfig;
 use crate::state::AudioState;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::source::VoiceState;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const RATE: u32 = 48_000;
 const LATENCY_MS: u32 = 10;

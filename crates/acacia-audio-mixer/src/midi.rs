@@ -1,7 +1,15 @@
 pub mod bank;
 pub mod message;
 pub mod sampler;
-pub use bank::*;
+#[cfg(feature = "wav")]
+#[cfg(feature = "test-support")]
+pub use bank::dls;
+pub use bank::{
+    MidiArticulation, MidiBankOptions, MidiEnvelope, MidiInstrument, MidiKeyRange, MidiRegion,
+    MidiSampleBank, MidiSampleBankInternal, MidiSampleLoop, MidiSampleOptions, storage_bytes,
+};
+#[cfg(feature = "test-support")]
+pub use bank::{articulation, recording};
 pub use message::{MAX_MIDI_MESSAGE_BYTES, MidiMessage};
 pub use sampler::{MidiSamplerMonitor, MidiSamplerOptions, MidiSamplerStatus};
 test_access! {

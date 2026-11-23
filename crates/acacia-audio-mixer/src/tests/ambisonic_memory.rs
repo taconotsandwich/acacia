@@ -1,7 +1,7 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::ChannelMixMatrixInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn ambisonic_storage_is_admitted_before_allocation_and_released_with_the_decoder() {

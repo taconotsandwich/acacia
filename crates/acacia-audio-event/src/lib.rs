@@ -36,14 +36,42 @@ pub use acacia_audio_dsp::reverb_zone::{
     MAX_REVERB_BUSES, MAX_REVERB_ZONES, PreparedReverbZones, ReverbZone, ReverbZoneBounds,
     ReverbZoneId,
 };
-pub use schema::*;
+pub use schema::{
+    AmbisonicOrder, AudioConversionProfile, AudioConversionProfileLoader, AudioConversionSettings,
+    AudioConversionTarget, AudioDiffractionSettings, AudioLanguageVariant, AudioLanguageVariants,
+    AudioLanguageVariantsLoader, AudioObjectConfig, AudioPortal, AudioReflectSettings,
+    AudioReflectSettingsLoader, AudioRoom, AudioStateEntry, AudioStateGroup, AudioStateGroupLoader,
+    AudioStateTransition, AudioSurface, AudioSurfaceMaterial, AudioSurfaceMaterialLoader,
+    CONVERSION_TARGETS, ChildOptions, CurveShape, DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent,
+    HdrConfig, HdrReleaseMode, LayerCrossfade, MidiSamplerDocument, MidiSamplerDocumentLoader,
+    MultiPositionEmitter, MultiPositionMode, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer,
+    MusicSync, MusicTransitionRule, PlaylistItem, SecondaryOutputConfig, SegmentCues, SequenceMode,
+    SequenceSettings, Stinger, StingerTable, SwitchCase, SwitchContainer, TimelineTempo,
+    VirtualBehavior, VirtualSettings,
+};
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod input;
 pub mod inspection;
-pub use inspection::*;
+pub use inspection::{
+    AudioBankAssetInspection, AudioBeatInspection, AudioBuiltinParameterInspection,
+    AudioBusInspection, AudioEffectInspection, AudioEffectParameterInspection,
+    AudioEventInspection, AudioEventParameterInspection, AudioEventsInspection, AudioInspection,
+    AudioListenerInspection, AudioObjectInspection, AudioPluginInspection,
+    AudioProcessorInspection, AudioProcessorsInspection, AudioVcaInspection, AudioVoiceInspection,
+    BusAnalysisInspection, BusHdrInspection, DeliveryInspection, HapticBusInspection,
+    LoudnessInspection, MAX_AUDIO_INSPECTION_BYTES, MAX_SPECTRUM_BANDS, MixInspection,
+    OutputInspection, ReflectInspection, SecondaryOutputInspection, SpectrumInspection,
+    SyncInspection, VoiceContributionInspection, VoicePathInspection,
+};
 pub mod live_update;
-pub use live_update::*;
+pub use live_update::{
+    AudioLiveCaptureHost, AudioLiveCommand, AudioLiveContext, AudioLiveEdit, AudioLiveEditResult,
+    AudioLiveErrorCode, AudioLiveOutcome, AudioLiveRequest, AudioLiveResponse, AudioLiveSession,
+    MAX_AUDIO_LIVE_REQUEST_BYTES,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use live_update::{AudioLiveUpdate, AudioLiveUpdateOptions, AudioLiveUpdateStatus};
 pub mod command_capture;
 pub use command_capture::{
     AudioCheckpointStatus, RecordedMixerState, RecordedMixerVoice, RecordedOcclusionFilter,
@@ -298,7 +326,6 @@ pub use voice::{
     },
     oscillator::OscillatorOptions,
 };
-
 
 #[cfg(feature = "hrtf")]
 pub use acacia_audio_dsp::spatial::hrtf::{HrtfDataset, HrtfMeasurement, MeasuredHrtf};

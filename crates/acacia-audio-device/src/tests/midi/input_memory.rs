@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioConfig;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::AudioMemoryCategory;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn input_budget_covers_storage_through_both_endpoint_lifetimes() {

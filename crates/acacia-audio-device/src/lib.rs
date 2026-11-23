@@ -40,12 +40,27 @@ pub use acacia_audio_dsp::reverb_zone::{
     MAX_REVERB_BUSES, MAX_REVERB_ZONES, PreparedReverbZones, ReverbZone, ReverbZoneBounds,
     ReverbZoneId,
 };
-pub use schema::*;
+pub use schema::{
+    AmbisonicOrder, AudioConversionProfile, AudioConversionProfileLoader, AudioConversionSettings,
+    AudioConversionTarget, AudioDiffractionSettings, AudioLanguageVariant, AudioLanguageVariants,
+    AudioLanguageVariantsLoader, AudioObjectConfig, AudioPortal, AudioReflectSettings,
+    AudioReflectSettingsLoader, AudioRoom, AudioStateEntry, AudioStateGroup, AudioStateGroupLoader,
+    AudioStateTransition, AudioSurface, AudioSurfaceMaterial, AudioSurfaceMaterialLoader,
+    CONVERSION_TARGETS, ChildOptions, CurveShape, DIALOGUE_WILDCARD, DialogueEntry, DialogueEvent,
+    HdrConfig, HdrReleaseMode, LayerCrossfade, MidiSamplerDocument, MidiSamplerDocumentLoader,
+    MultiPositionEmitter, MultiPositionMode, MusicPlaylist, MusicRuleMatch, MusicSwitchContainer,
+    MusicSync, MusicTransitionRule, PlaylistItem, SecondaryOutputConfig, SegmentCues, SequenceMode,
+    SequenceSettings, Stinger, StingerTable, SwitchCase, SwitchContainer, TimelineTempo,
+    VirtualBehavior, VirtualSettings, conversion, loaders, localization, midi_sampler, state_group,
+};
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod input;
 pub mod inspection;
-pub use inspection::*;
+pub use inspection::{
+    AudioBankAssetInspection, AudioBusInspection, AudioEffectInspection,
+    AudioEffectParameterInspection, AudioVcaInspection, AudioVoiceInspection, effect_snapshot,
+};
 pub mod command_capture;
 pub use command_capture::{
     AudioCheckpointStatus, RecordedMixerState, RecordedMixerVoice, RecordedOcclusionFilter,
@@ -289,7 +304,20 @@ pub use acacia_audio_mixer::voice::preset::{AudioPreset, EffectDefinition, Effec
 #[path = "tests/reverb_zone_render.rs"]
 pub(crate) mod reverb_zone_render_tests;
 
-pub use event::*;
+pub use event::{
+    ActiveSnapshot, AudioEventDefinition, AudioEventId, AudioEventLoader, AudioNotice,
+    AudioSnapshotLoader, Automation, AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix,
+    ConcurrencyDecision, ConcurrencyDecisionKind, ConcurrencyDiagnostics, ConcurrencyDucking,
+    ConcurrencyOptions, ConcurrencyPlayback, ConcurrencyReason, ConcurrencyRule, ConcurrencyScope,
+    ConcurrencySettings, DuckingMode, EffectParamMix, EventCommand, EventLayer, EventTransition,
+    Instrument, MASTER_BUS, MAX_EVENT_NESTING, Marker, ParameterDefinition, ParameterFlags,
+    ParameterKind, Region, SelectionMode, SnapshotData, StealingMode, Timeline, TimelineAction,
+    TransitionCondition, TransitionDestination, TransitionLatePolicy, TransitionPhase,
+    TransitionStatus, automation, blend, child_options, command, concurrency, definition, dialogue,
+    ducking, instrument, layer_crossfade, music_switch, notices, parameter, parameter_value,
+    playlist, reference, selection, sequence, stinger, switch, tempo, time_stretch, timeline,
+    transition,
+};
 
 pub use acacia_audio_mixer::BusHdrInspection;
 

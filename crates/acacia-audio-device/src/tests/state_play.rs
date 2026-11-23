@@ -45,11 +45,12 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
             .set_placement(voice, Placement::At3D(Vec3::X))
             .unwrap();
         let command = receiver.recv().unwrap();
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            mixer.apply_command(command).unwrap();
-            mixer.advance_clock(1);
-            mixer.dispatch_scheduled();
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                mixer.apply_command(command).unwrap();
+                mixer.advance_clock(1);
+                mixer.dispatch_scheduled();
+            });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         let spatial = mixer
@@ -77,11 +78,12 @@ fn moving_active_and_scheduled_voices_preserves_spatial_settings_without_callbac
         };
         audio.set_cone(voice, Some(changed_cone)).unwrap();
         audio.set_occlusion(voice, changed_occlusion).unwrap();
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            for command in receiver.try_iter() {
-                mixer.apply_command(command).unwrap();
-            }
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                for command in receiver.try_iter() {
+                    mixer.apply_command(command).unwrap();
+                }
+            });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         let spatial = mixer

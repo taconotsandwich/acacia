@@ -562,9 +562,10 @@ fn rendering_the_departure_and_the_arrival_allocates_nothing() {
         render_to(&mut h, boundary - 480, 480);
         h.render(480 - 16);
         let mut output = [0.0; 128];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.engine.render(&mut output, 64, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.render(&mut output, 64, 2, 48_000);
+            });
         assert_eq!(
             (operations.allocations, operations.deallocations),
             (0, 0),

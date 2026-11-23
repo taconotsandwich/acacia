@@ -1,10 +1,10 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::BusId;
 use acacia_audio_mixer::clock::automation::AutomationCurve;
 use acacia_audio_mixer::clock::automation::AutomationPoint;
 use acacia_audio_mixer::clock::automation::ClockAutomationTarget;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn point(sample: u64, value: f32) -> AutomationPoint {
     AutomationPoint {

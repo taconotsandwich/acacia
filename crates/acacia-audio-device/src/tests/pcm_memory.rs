@@ -1,8 +1,8 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn format() -> AudioPcmFormat {
     AudioPcmFormat {

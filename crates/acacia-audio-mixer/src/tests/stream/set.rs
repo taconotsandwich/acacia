@@ -14,10 +14,10 @@ mod playhead;
 mod profile;
 #[path = "set/reconfigure.rs"]
 mod reconfigure;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::voice::stream::{
     StreamingReadStatus, StreamingVoiceConsumer, streaming_voice_with_latency,
 };
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn source(frames: usize, rate: u32) -> StreamSource {
     let mut bytes = std::io::Cursor::new(Vec::new());

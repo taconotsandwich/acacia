@@ -1,7 +1,7 @@
 use super::*;
 use crate::mixer::analysis::AudioAnalyzer;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::AudioClipData;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn take(frames: u32) -> (Tap, AudioRecording) {
     start(

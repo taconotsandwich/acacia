@@ -1,7 +1,7 @@
 use super::*;
 use crate::memory::AudioMemoryInternal;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCodec, AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::path::Path;
 
 #[test]

@@ -1,11 +1,11 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioConfig, PlaybackState, VoiceMonitor, VoiceSource, VoiceStart};
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "wake.rs"]

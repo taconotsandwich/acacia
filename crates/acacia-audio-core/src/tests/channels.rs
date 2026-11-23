@@ -121,15 +121,16 @@ fn identity_routing_tracks_live_gain_edits_and_survives_serialization() {
         for (diagonal, crossfeed) in [(1.0, 0.0), (0.25, -0.5), (0.25, 0.0), (1.0, 0.0)] {
             matrix.set_gain(0, 0, diagonal).unwrap();
             matrix.set_gain(0, width - 1, crossfeed).unwrap();
-            let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                matrix.process(&input, &mut output).unwrap();
-                for (source, destination) in input
-                    .chunks_exact(width)
-                    .zip(output.chunks_exact_mut(width))
-                {
-                    matrix.process_frame(source, destination);
-                }
-            });
+            let memory =
+                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    matrix.process(&input, &mut output).unwrap();
+                    for (source, destination) in input
+                        .chunks_exact(width)
+                        .zip(output.chunks_exact_mut(width))
+                    {
+                        matrix.process_frame(source, destination);
+                    }
+                });
             assert_eq!((memory.allocations, memory.deallocations), (0, 0));
             for (source, destination) in input.chunks_exact(width).zip(output.chunks_exact(width)) {
                 assert_eq!(

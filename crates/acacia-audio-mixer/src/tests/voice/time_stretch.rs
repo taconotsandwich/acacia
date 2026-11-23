@@ -54,42 +54,43 @@ fn native_processing_and_playback_rate_preserve_finite_clip_duration_and_source_
         let mut output = Vec::with_capacity(100_000);
         let mut phase = 0.0;
         let mut position = 0.0;
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            loop {
-                let requested = streaming_input_frames(1, phase, 48_000.0 * rate, 44_100);
-                source.fill(requested, None, |index, samples| {
-                    buffered_input(index, LENGTH, samples)
-                });
-                if source.available_frames() == 0 && source.ended() {
-                    break;
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                loop {
+                    let requested = streaming_input_frames(1, phase, 48_000.0 * rate, 44_100);
+                    source.fill(requested, None, |index, samples| {
+                        buffered_input(index, LENGTH, samples)
+                    });
+                    if source.available_frames() == 0 && source.ended() {
+                        break;
+                    }
+                    let next = convert_source_format_into(
+                        source.samples(),
+                        ResampleSpec {
+                            mix_matrix: None,
+                            render_samples: true,
+                            history: history.samples(),
+                            input_channels: 1,
+                            source_rate: (48_000.0 * rate).into(),
+                            output_rate: 44_100,
+                            source_phase: phase,
+                            output_channels: 1,
+                            max_output_frames: 1,
+                        },
+                        &mut converted,
+                        &mut resample,
+                    );
+                    assert_eq!(converted.len(), 1);
+                    let native = source.input_position(next);
+                    position = source.mapping.position(native);
+                    let consumed = (next.floor() as usize).min(source.available_frames());
+                    history.advance(source.samples(), consumed, 1);
+                    source.discard(consumed);
+                    phase = next - consumed as f64;
+                    output.push(converted[0]);
+                    assert!(output.len() < 100_000);
                 }
-                let next = convert_source_format_into(
-                    source.samples(),
-                    ResampleSpec {
-                        mix_matrix: None,
-                        render_samples: true,
-                        history: history.samples(),
-                        input_channels: 1,
-                        source_rate: (48_000.0 * rate).into(),
-                        output_rate: 44_100,
-                        source_phase: phase,
-                        output_channels: 1,
-                        max_output_frames: 1,
-                    },
-                    &mut converted,
-                    &mut resample,
-                );
-                assert_eq!(converted.len(), 1);
-                let native = source.input_position(next);
-                position = source.mapping.position(native);
-                let consumed = (next.floor() as usize).min(source.available_frames());
-                history.advance(source.samples(), consumed, 1);
-                source.discard(consumed);
-                phase = next - consumed as f64;
-                output.push(converted[0]);
-                assert!(output.len() < 100_000);
-            }
-        });
+            });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
         let expected_length = LENGTH as f64 / f64::from(tempo) / rate * 44_100.0 / 48_000.0;

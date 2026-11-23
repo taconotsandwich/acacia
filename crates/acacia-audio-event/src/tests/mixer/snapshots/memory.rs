@@ -1,9 +1,9 @@
 use super::*;
 use crate::AudioEventId;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::AudioMemoryCategory;
 use acacia_audio_mixer::mixer::snapshots::SnapshotActivation;
 use acacia_audio_mixer::mixer::snapshots::Snapshots;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn snapshot(name: &str) -> SnapshotData {
     SnapshotData {

@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_mixer::config::{BusConfig, SendConfig, SendTap, VcaConfig};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn config() -> AudioConfig {
     AudioConfig {

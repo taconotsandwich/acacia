@@ -1,8 +1,8 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotLayer;
 use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotMix;
 use acacia_audio_mixer::mixer::snapshot_ramp::SnapshotRamp;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn mix(memory: &AudioMemory) -> Result<SnapshotMix, AudioError> {
     SnapshotMix::new(

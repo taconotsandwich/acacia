@@ -8,10 +8,25 @@ pub mod readings;
 pub mod recordings;
 
 pub mod replay;
-pub use logs::*;
-pub use readings::*;
-pub use recordings::*;
-pub use replay::*;
+pub use logs::{
+    acacia_audio_command_log_import, acacia_audio_command_log_read,
+    acacia_audio_command_log_release, acacia_audio_command_log_size,
+};
+pub use readings::{
+    acacia_audio_command_replay_get_envelope, acacia_audio_command_replay_get_loudness,
+    acacia_audio_command_replay_get_onset, acacia_audio_command_replay_poll_onset,
+    acacia_audio_command_replay_read_constant_q,
+    acacia_audio_command_replay_read_loudness_histogram, acacia_audio_command_replay_read_spectrum,
+};
+pub use recordings::{
+    acacia_audio_command_replay_export_capture, acacia_audio_command_replay_get_pcm_format,
+    acacia_audio_command_replay_get_pcm_status, acacia_audio_command_replay_get_recording_status,
+    acacia_audio_command_replay_read_pcm, acacia_audio_command_replay_take_recording,
+};
+pub use replay::{
+    acacia_audio_command_replay_create, acacia_audio_command_replay_get_progress,
+    acacia_audio_command_replay_release, acacia_audio_command_replay_render,
+};
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock};

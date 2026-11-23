@@ -45,9 +45,10 @@ fn granular_snapshot_rejects_invalid_history_before_mutating_the_source() {
             _ => unreachable!(),
         }
         let invalid = postcard::to_allocvec(&(magic, state)).unwrap();
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                assert!(source.load_snapshot(&invalid).is_err(), "fault {fault}");
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         let mut actual = vec![0; original.len()];
         source.write_snapshot(&mut actual.as_mut_slice()).unwrap();

@@ -9,7 +9,13 @@ use types::{event_info, file_info, timed_info, timeline_info};
 pub mod playback;
 
 pub mod types;
-pub use playback::*;
+pub use playback::{
+    acacia_audio_midi_file_playback_create, acacia_audio_midi_file_playback_loop,
+    acacia_audio_midi_file_playback_pause, acacia_audio_midi_file_playback_peek,
+    acacia_audio_midi_file_playback_read, acacia_audio_midi_file_playback_seek,
+    acacia_audio_midi_file_playback_status, acacia_audio_midi_file_playback_stop,
+    acacia_audio_midi_file_playback_timeline,
+};
 
 fn file<T>(id: u64, f: impl FnOnce(&MidiFile) -> Result<T, StatusCode>) -> Result<T, StatusCode> {
     change(id, |entry| {

@@ -2,8 +2,8 @@
 //! the graph's machinery still works with the node in it.
 
 use crate::mixer::MixerEngine;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::*;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 use acacia_audio_mixer::source_graph::wind::{FULL_LEVEL, STILL_LEVEL, Wind, WindOptions};
 use realfft::RealFftPlanner;

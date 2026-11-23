@@ -34,22 +34,23 @@ fn check_channels<const N: usize>() {
         let mut samples: [Vec<f32>; N] = std::array::from_fn(|_| vec![12345.0; frames + 8]);
         let mut output = buffers(samples.each_mut().map(Vec::as_mut_slice), frames);
         let start = clock;
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            // SAFETY: `output` is a complete list over live channel storage.
-            let missing = unsafe {
-                adapter.output(NonNull::from(&mut output).cast(), frames as u32, |pcm| {
-                    for frame in pcm.as_chunks_mut::<N>().0 {
-                        for (channel, sample) in frame.iter_mut().enumerate() {
-                            *sample = (clock * 100 + channel) as f32;
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                // SAFETY: `output` is a complete list over live channel storage.
+                let missing = unsafe {
+                    adapter.output(NonNull::from(&mut output).cast(), frames as u32, |pcm| {
+                        for frame in pcm.as_chunks_mut::<N>().0 {
+                            for (channel, sample) in frame.iter_mut().enumerate() {
+                                *sample = (clock * 100 + channel) as f32;
+                            }
+                            clock += 1;
                         }
-                        clock += 1;
-                    }
-                    0
-                })
-            }
-            .unwrap();
-            assert_eq!(missing, 0);
-        });
+                        0
+                    })
+                }
+                .unwrap();
+                assert_eq!(missing, 0);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(clock, start + frames);
         for (channel, samples) in samples.iter().enumerate() {

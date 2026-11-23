@@ -11,8 +11,8 @@ pub mod articulation;
 pub mod create;
 
 pub mod types;
-pub use articulation::*;
-pub use create::*;
+pub use articulation::acacia_audio_midi_articulation_validate;
+pub use create::acacia_audio_midi_bank_create;
 
 pub(super) fn bank(id: u64) -> Result<MidiSampleBank, StatusCode> {
     change(id, |entry| {

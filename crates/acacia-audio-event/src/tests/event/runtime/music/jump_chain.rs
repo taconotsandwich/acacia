@@ -26,7 +26,8 @@ fn hop(h: &mut Harness, root: AudioEventId, block: usize) -> u64 {
     let mut worst = 0;
     while h.beat.clock_sample() < boundary + 2 * block as u64 {
         h.render(block);
-        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
     let settled = status(h, root);
@@ -42,7 +43,8 @@ fn idle_tick_allocations(block: usize) -> u64 {
     let mut worst = 0;
     while h.beat.clock_sample() < 2 * SECOND as u64 {
         h.render(block);
-        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
     worst

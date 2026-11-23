@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn wide_resample_history_refuses_before_allocation_and_follows_the_voice_history() {

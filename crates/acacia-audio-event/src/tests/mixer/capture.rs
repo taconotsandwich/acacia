@@ -4,10 +4,10 @@ use std::sync::Arc;
 use crate::config::{AudioConfig, BusConfig};
 use crate::mixer::MixerEngine;
 use crate::mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioMixer, AudioState, VoiceSource, VoiceStart};
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 512;

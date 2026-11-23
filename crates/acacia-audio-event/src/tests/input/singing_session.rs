@@ -1,11 +1,11 @@
 use super::*;
 use crate::mixer::MixerEngine;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{
     AudioConfig, AudioRecordingOptions, AudioState, Fade, PlayOptions, TimeStretchOptions,
 };
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, VoiceId};
 use acacia_audio_mixer::input::AudioInputOptionsInternal as _;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 240;

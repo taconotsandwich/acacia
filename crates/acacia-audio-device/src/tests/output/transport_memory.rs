@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn transport_admission_rejects_before_allocating_queues_or_pcm() {

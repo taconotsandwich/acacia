@@ -14,24 +14,25 @@ fn wide_resampling_matches_independent_mono_channels_at_edges_and_fractional_pha
             for phase in [0.0, 0.37, 950.5] {
                 let mut scratch = ResampleScratch::default();
                 let mut actual = Vec::with_capacity(97 * channels);
-                let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                    convert_source_format_into(
-                        &input,
-                        ResampleSpec {
-                            mix_matrix: None,
-                            render_samples: true,
-                            history: &history,
-                            input_channels: channels,
-                            output_channels: channels,
-                            source_rate: (48_000.0 * ratio).into(),
-                            output_rate: 48_000,
-                            source_phase: phase,
-                            max_output_frames: 97,
-                        },
-                        &mut actual,
-                        &mut scratch,
-                    );
-                });
+                let memory =
+                    acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                        convert_source_format_into(
+                            &input,
+                            ResampleSpec {
+                                mix_matrix: None,
+                                render_samples: true,
+                                history: &history,
+                                input_channels: channels,
+                                output_channels: channels,
+                                source_rate: (48_000.0 * ratio).into(),
+                                output_rate: 48_000,
+                                source_phase: phase,
+                                max_output_frames: 97,
+                            },
+                            &mut actual,
+                            &mut scratch,
+                        );
+                    });
                 assert_eq!((memory.allocations, memory.deallocations), (0, 0));
                 assert!(!actual.is_empty());
                 for channel in 0..channels {

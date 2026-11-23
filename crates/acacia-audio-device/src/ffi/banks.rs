@@ -9,7 +9,7 @@ use crate::{AudioBankAsset, AudioBankId, AudioBankLoadOptions, AudioBanks, Audio
 use acacia_audio_core::{AudioClipLoadType, AudioCodec, AudioError};
 
 pub mod residency;
-pub use residency::*;
+pub use residency::{acacia_audio_bank_release_lease, acacia_audio_bank_retain};
 
 fn read<T>(operation: impl FnOnce(&AudioBanks) -> Result<T, AudioError>) -> Result<T, StatusCode> {
     read_resource::<AudioState, _>(|audio| operation(audio.banks()))

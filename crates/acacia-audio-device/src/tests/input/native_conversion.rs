@@ -234,16 +234,17 @@ fn device_capture_conversion_admits_storage_before_allocating() {
             channels: 2,
         };
         let mut bytes = 0;
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            match CaptureAdapter::new(source, destination, None, Some(&memory)) {
-                Err(acacia_audio_core::AudioError::MemoryBudget {
-                    category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
-                    requested,
-                    available: 0,
-                }) => bytes = requested,
-                _ => panic!("capture adapter did not preserve its admission failure"),
-            }
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                match CaptureAdapter::new(source, destination, None, Some(&memory)) {
+                    Err(acacia_audio_core::AudioError::MemoryBudget {
+                        category: Some(acacia_audio_core::AudioMemoryCategory::Streams),
+                        requested,
+                        available: 0,
+                    }) => bytes = requested,
+                    _ => panic!("capture adapter did not preserve its admission failure"),
+                }
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(bytes > 0);
         memory

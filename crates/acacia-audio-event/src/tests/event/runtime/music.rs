@@ -79,7 +79,8 @@ fn idle_ticks(block: usize, samples: u64) -> u64 {
     let mut worst = 0;
     while h.beat.clock_sample() < samples {
         h.render(block);
-        let measured = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let measured =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         worst = worst.max(measured.allocations);
     }
     worst

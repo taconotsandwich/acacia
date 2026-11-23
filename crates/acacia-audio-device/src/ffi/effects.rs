@@ -21,11 +21,17 @@ macro_rules! with_effect {
 }
 
 pub mod sidechain;
-pub use sidechain::*;
+pub use sidechain::{acacia_audio_effect_get_sidechain, acacia_audio_effect_set_sidechain};
 
 pub mod parameters;
 pub use parameters::encode_parameter;
-pub use parameters::*;
+pub use parameters::{
+    acacia_audio_effect_get_param_bool, acacia_audio_effect_get_param_count,
+    acacia_audio_effect_get_param_data, acacia_audio_effect_get_param_info,
+    acacia_audio_effect_get_param_int, acacia_audio_effect_get_param_name,
+    acacia_audio_effect_set_param_bool, acacia_audio_effect_set_param_data,
+    acacia_audio_effect_set_param_int,
+};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

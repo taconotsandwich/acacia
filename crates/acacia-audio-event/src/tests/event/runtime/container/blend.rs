@@ -385,7 +385,8 @@ fn a_moving_blend_ticks_as_cheaply_as_a_nested_parent() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = Harness::new(256);
     leaf(&mut h, "x", C);

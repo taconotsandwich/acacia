@@ -1,9 +1,9 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioCommand, AudioConfig, AudioMixer, AudioState};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_mixer::analysis::onset::OnsetAnalyzer;
 use acacia_audio_mixer::analysis::onset::OnsetOptions;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn onset_rejection_is_allocation_free_and_failed_preparation_releases_its_charge() {

@@ -1,10 +1,10 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::pcm::recording::start;
 use acacia_audio_mixer::pcm::recording::start_with_capacity;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn create(memory: &AudioMemory) -> (Tap, AudioRecording) {
     start(

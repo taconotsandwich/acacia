@@ -361,13 +361,14 @@ fn ambisonic_listener_paths_preserve_speaker_width_during_tape_playback() {
                 .unwrap();
             let mut output = vec![0.0; channels * 97];
             for _ in 0..16 {
-                let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                    for command in rx.try_iter() {
-                        mixer.apply_command(command).unwrap();
-                    }
-                    mixer.render(&mut output, 97, channels, 48_000);
-                    mixer.advance_clock(97);
-                });
+                let operations =
+                    acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                        for command in rx.try_iter() {
+                            mixer.apply_command(command).unwrap();
+                        }
+                        mixer.render(&mut output, 97, channels, 48_000);
+                        mixer.advance_clock(97);
+                    });
                 assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             }
             for (actual, expected) in output[output.len() - channels..].iter().zip(expected) {

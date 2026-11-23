@@ -18,16 +18,52 @@ mod placement;
 mod routing;
 mod time_stretch;
 mod transition;
-pub use concurrency::*;
-pub use effects::*;
-pub use listeners::*;
-pub use modulation::*;
-pub use nested::*;
-pub use parameters::*;
-pub use placement::*;
-pub use routing::*;
-pub use time_stretch::*;
-pub use transition::*;
+pub use concurrency::{
+    acacia_audio_configure_concurrency, acacia_audio_event_get_concurrency_owner,
+    acacia_audio_event_set_concurrency_owner, acacia_audio_get_concurrency,
+    acacia_audio_remove_concurrency,
+};
+pub use effects::{
+    acacia_audio_event_get_effect_bypass, acacia_audio_event_get_effect_count,
+    acacia_audio_event_get_effect_param, acacia_audio_event_get_effect_param_bool,
+    acacia_audio_event_get_effect_param_count, acacia_audio_event_get_effect_param_data,
+    acacia_audio_event_get_effect_param_info, acacia_audio_event_get_effect_param_int,
+    acacia_audio_event_get_effect_param_name, acacia_audio_event_get_effect_type,
+    acacia_audio_event_set_effect_bypass, acacia_audio_event_set_effect_param,
+    acacia_audio_event_set_effect_param_bool, acacia_audio_event_set_effect_param_data,
+    acacia_audio_event_set_effect_param_int,
+};
+pub use listeners::{
+    acacia_audio_event_get_effective_listeners, acacia_audio_event_get_listeners,
+    acacia_audio_event_set_listeners,
+};
+pub use modulation::{acacia_audio_event_get_modulator, acacia_audio_event_set_modulator};
+pub use nested::{
+    acacia_audio_event_get_asset_reference, acacia_audio_event_get_bus,
+    acacia_audio_event_get_child, acacia_audio_event_get_inherit_bus,
+    acacia_audio_event_get_inherit_parameters, acacia_audio_event_get_parent,
+    acacia_audio_event_set_inherit_bus, acacia_audio_event_set_inherit_parameters,
+};
+pub use parameters::{
+    acacia_audio_event_get_parameter, acacia_audio_event_set_parameter,
+    acacia_audio_event_set_parameter_label, acacia_audio_get_global_parameter,
+    acacia_audio_set_global_parameter,
+};
+pub use placement::acacia_audio_event_attach;
+#[cfg(feature = "dimension-2d")]
+pub use placement::acacia_audio_event_set_position2d;
+#[cfg(feature = "dimension-3d")]
+pub use placement::acacia_audio_event_set_position3d;
+pub use routing::{
+    acacia_audio_event_get_send, acacia_audio_event_remove_send, acacia_audio_event_set_send,
+};
+pub use time_stretch::{
+    acacia_audio_event_get_time_stretch, acacia_audio_event_set_tempo,
+    acacia_audio_event_set_time_stretch, acacia_audio_event_set_transpose_semitones,
+};
+pub use transition::{
+    acacia_audio_event_cancel_transition, acacia_audio_event_get_transition_status,
+};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

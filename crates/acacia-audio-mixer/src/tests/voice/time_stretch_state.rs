@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::voice::time_stretch::{TimeStretchQuality, mapping::StreamFrame};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn save(source: &PreparedTimeStretch) -> Vec<u8> {
     let mut bytes = vec![0; source.snapshot_size().unwrap()];

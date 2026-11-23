@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioPcmOptions;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn input_recording_needs_no_pump_and_keeps_native_pcm_despite_main_reader_overflow() {

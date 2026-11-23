@@ -1,8 +1,8 @@
 use super::*;
 use crate::processor::test_fixture;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_device::state::processors::AudioStateInternal as _;
 use acacia_audio_mixer::processor::shared::Shared;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::atomic::Ordering;
 
 #[test]

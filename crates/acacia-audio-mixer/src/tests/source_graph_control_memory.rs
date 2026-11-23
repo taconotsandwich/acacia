@@ -1,7 +1,7 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{GraphInterfacePin, GraphPin};
 use acacia_audio_core::AudioMemory;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn pins() -> [GraphInterfacePin; 1] {
     [GraphInterfacePin {

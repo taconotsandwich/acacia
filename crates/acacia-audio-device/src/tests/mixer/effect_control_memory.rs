@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::test_effect::TypedEffect;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn effect() -> TypedEffect {
     let mut effect = TypedEffect::new();

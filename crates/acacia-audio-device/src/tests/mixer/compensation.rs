@@ -1,8 +1,8 @@
 use crate::mixer::RenderLimits;
 use crate::state::AudioStateInternal as _;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::*;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[test]
 fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {

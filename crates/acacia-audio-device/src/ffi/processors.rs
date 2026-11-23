@@ -16,10 +16,17 @@ use acacia_scripting_core::{
 };
 
 pub mod parameters;
-pub use parameters::*;
+pub use parameters::{
+    acacia_audio_processor_get_param_data_default, acacia_audio_processor_get_param_info,
+    acacia_audio_processor_get_param_name,
+};
 
 pub mod plugins;
-pub use plugins::*;
+pub use plugins::{
+    acacia_audio_plugin_get_at, acacia_audio_plugin_get_count, acacia_audio_plugin_get_name,
+    acacia_audio_plugin_get_path, acacia_audio_plugin_get_processor_at,
+    acacia_audio_plugin_get_processor_count, acacia_audio_plugin_load, acacia_audio_plugin_unload,
+};
 
 #[cfg(target_arch = "wasm32")]
 pub mod web;

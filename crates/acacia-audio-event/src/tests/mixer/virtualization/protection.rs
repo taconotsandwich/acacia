@@ -121,9 +121,10 @@ fn render_tables_reject_stealing_protected_active_and_scheduled_voices() {
                     ..Default::default()
                 },
             };
-            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.mixer.apply_command(command).unwrap();
-            });
+            let operations =
+                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    h.mixer.apply_command(command).unwrap();
+                });
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         }
         assert_eq!(

@@ -147,15 +147,16 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
     // must remain available even when several intermediate replies are stale.
     for _ in 0..12 {
         let mut actual = [0.0; 8];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            source.restart();
-            for value in &mut actual {
-                let (frame, finished, missing) = source.sample(0, 1.0);
-                assert!(!finished);
-                assert_eq!(missing, 0);
-                *value = frame[0];
-            }
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                source.restart();
+                for value in &mut actual {
+                    let (frame, finished, missing) = source.sample(0, 1.0);
+                    assert!(!finished);
+                    assert_eq!(missing, 0);
+                    *value = frame[0];
+                }
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(actual, expected[..8]);
     }

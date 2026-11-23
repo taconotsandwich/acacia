@@ -1,8 +1,8 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn scratch_budget_refusal_and_unrepresentable_shapes_allocate_nothing() {

@@ -289,10 +289,11 @@ fn snapshot_owners_mix_replacement_and_retirement_have_no_render_memory_operatio
         .unwrap();
     h.tick();
     while let Ok(command) = h.receiver.try_recv() {
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.engine.apply_command(command).unwrap();
-            h.engine.render(&mut [0.0; 128], 64, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.apply_command(command).unwrap();
+                h.engine.render(&mut [0.0; 128], 64, 2, 48_000);
+            });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
     }
@@ -300,10 +301,11 @@ fn snapshot_owners_mix_replacement_and_retirement_have_no_render_memory_operatio
     h.events.stop(second, Fade::NONE).unwrap();
     h.tick();
     while let Ok(command) = h.receiver.try_recv() {
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.engine.apply_command(command).unwrap();
-            h.engine.render(&mut [0.0; 128], 64, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.apply_command(command).unwrap();
+                h.engine.render(&mut [0.0; 128], 64, 2, 48_000);
+            });
         assert_eq!(operations.allocations, 0);
         assert_eq!(operations.deallocations, 0);
     }

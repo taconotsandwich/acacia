@@ -311,7 +311,8 @@ fn stop_reuses_consumed_delivery_storage_without_budget_headroom() {
             },
         })
         .unwrap();
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| producer.pump());
+    let operations =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| producer.pump());
     assert_eq!(operations.allocations, 0);
     assert!(producer.pending_command.is_none());
     assert!(producer.mixer.active_voices.is_empty());

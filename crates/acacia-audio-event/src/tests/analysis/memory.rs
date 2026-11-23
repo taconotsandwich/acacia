@@ -36,9 +36,10 @@ fn fixed_analyzers_keep_shared_results_charged_after_reclamation() {
         let retained = memory.usage(None).reserved_bytes;
         assert!(retained > 0);
         let samples = [0.25; 9600];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            analyzer.analyze(&samples, 2, 48_000, 0);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                analyzer.analyze(&samples, 2, 48_000, 0);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert!(reading.ready());
         drop(analyzer);

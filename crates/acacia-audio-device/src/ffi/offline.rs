@@ -1,7 +1,12 @@
 pub mod options;
 
 pub mod readings;
-pub use readings::*;
+pub use readings::{
+    acacia_audio_analysis_get_envelope, acacia_audio_analysis_get_loudness,
+    acacia_audio_analysis_get_onset, acacia_audio_analysis_poll_onset,
+    acacia_audio_analysis_read_constant_q, acacia_audio_analysis_read_loudness_histogram,
+    acacia_audio_analysis_read_spectrum,
+};
 
 use std::sync::{Arc, Mutex, PoisonError};
 

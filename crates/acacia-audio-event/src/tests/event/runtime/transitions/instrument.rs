@@ -43,9 +43,10 @@ fn transition_instrument_starts_from_zero_on_the_destination_boundary() {
             near(value, base);
         }
         let mut output = [0.0; 128];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.engine.render(&mut output, 64, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.engine.render(&mut output, 64, 2, 48_000);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         for value in output {
             near(value, base + 0.125);

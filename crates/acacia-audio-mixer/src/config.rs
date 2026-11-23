@@ -473,6 +473,6 @@ mod runtime_apply;
 pub use runtime_apply::register as register_runtime_apply;
 
 mod internal;
-pub use internal::*;
+pub use internal::AudioConfigInternal;
 
 pub use runtime_apply::register_event as register_event_apply;

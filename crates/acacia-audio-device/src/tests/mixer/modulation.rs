@@ -1,6 +1,6 @@
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::*;
 use acacia_audio_mixer::config::VcaConfig;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
 #[path = "modulation/sidechain.rs"]

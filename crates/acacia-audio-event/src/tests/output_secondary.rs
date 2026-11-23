@@ -2,11 +2,11 @@ use acacia_app::App;
 use acacia_audio_device::state::output::secondary::CAPACITY_FRAMES;
 use acacia_audio_device::state::output::secondary::SinkKind;
 
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{
     AudioBackend, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, PlayOptions,
 };
 use acacia_audio_core::{AudioClip, ChannelMixMatrix, SpeakerLayout};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 const FRAMES: usize = 256;
 

@@ -1,10 +1,10 @@
 use super::*;
 use crate::MidiQueueOptions;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::memory::arc_storage_bytes;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::midi::sampler::recording::{BorrowedMidiSampler, RecordedMidiSampler};
 use acacia_audio_mixer::sampler::SamplerInternal;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
 fn options(voices: u16, capacity: u32, max_message_bytes: u32) -> MidiSamplerOptions {

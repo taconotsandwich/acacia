@@ -424,7 +424,9 @@ fn voice_matrix_budget_refusal_preserves_control_render_and_queue_state() {
     audio
         .set_voice_mix_matrix(voice, Some(&replacement))
         .unwrap();
-    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| apply(&mut mixer, &rx));
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        apply(&mut mixer, &rx)
+    });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(audio.voice_mix_matrix(voice).unwrap(), Some(&replacement));
     assert_eq!(

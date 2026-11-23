@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[test]
 fn shared_read_limit_refuses_before_allocating_and_keeps_its_final_reader_owner() {

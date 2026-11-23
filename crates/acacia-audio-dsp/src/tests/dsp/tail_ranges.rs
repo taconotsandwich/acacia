@@ -54,10 +54,11 @@ fn parameter_tail_bounds_cover_extrema_without_mutating_audio_state_or_allocatin
             reference.process(&mut second, 64, 1, rate, None);
             let before = measured.tail_samples();
             let mut bound = 0;
-            let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                assert_eq!(measured.tail_samples_with_params(&[]), before);
-                bound = measured.tail_samples_with_params(&ranges);
-            });
+            let memory =
+                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    assert_eq!(measured.tail_samples_with_params(&[]), before);
+                    bound = measured.tail_samples_with_params(&ranges);
+                });
             assert_eq!((memory.allocations, memory.deallocations), (0, 0));
             assert!(bound >= before);
             assert_eq!(measured.tail_samples(), before);

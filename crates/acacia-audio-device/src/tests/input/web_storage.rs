@@ -7,15 +7,16 @@ fn web_transfer_admission_and_pending_owners_share_one_charge() {
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let mut bytes = 0;
-    let operations =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| match reserve(&memory, 512, 2, 47) {
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        match reserve(&memory, 512, 2, 47) {
             Err(AudioError::MemoryBudget {
                 requested,
                 available: 0,
                 ..
             }) => bytes = requested,
             _ => panic!("transfer storage must be admitted before allocation"),
-        });
+        }
+    });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(bytes >= 196_608);
     memory

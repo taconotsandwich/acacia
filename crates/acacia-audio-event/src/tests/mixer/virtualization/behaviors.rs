@@ -385,11 +385,12 @@ fn every_behavior_leaves_and_returns_without_allocating() {
     let highs = [h.tone(255), h.tone(255), h.tone(255), h.tone(255)];
     let measured = |h: &mut Harness| {
         let mut output = [0.0; 32];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            h.commands();
-            h.mixer.render(&mut output, 16, 2, 48_000);
-            h.mixer.advance_clock(16);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                h.commands();
+                h.mixer.render(&mut output, 16, 2, 48_000);
+                h.mixer.advance_clock(16);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     };
     measured(&mut h);

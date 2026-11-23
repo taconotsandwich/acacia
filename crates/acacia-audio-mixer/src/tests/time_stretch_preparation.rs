@@ -1,8 +1,8 @@
 use crate::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use acacia_audio_core::{AudioError, AudioMemory};
 
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::voice::time_stretch::PreparedTimeStretch;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn time_stretch_preparation_admits_mapping_and_releases_partial_preparation() {

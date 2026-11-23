@@ -23,12 +23,22 @@ pub mod web;
 #[cfg(target_arch = "wasm32")]
 #[cfg(not(feature = "test-support"))]
 mod web;
-pub use input::*;
+pub use input::{
+    acacia_audio_midi_input_next_bytes, acacia_audio_midi_input_open, acacia_audio_midi_input_read,
+    acacia_audio_midi_input_status,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use native::Store;
-pub use output::*;
+pub use output::{
+    acacia_audio_midi_output_cancel, acacia_audio_midi_output_clear, acacia_audio_midi_output_open,
+    acacia_audio_midi_output_schedule, acacia_audio_midi_output_send,
+    acacia_audio_midi_output_status,
+};
 test_access! { pub(super) use snapshot::Snapshot; }
-pub use snapshot::*;
+pub use snapshot::{
+    acacia_audio_midi_access_error, acacia_audio_midi_access_snapshot, acacia_audio_midi_port_text,
+    acacia_audio_midi_ports_snapshot, acacia_audio_midi_request_access,
+};
 #[cfg(target_arch = "wasm32")]
 use web::Store;
 test_access! {

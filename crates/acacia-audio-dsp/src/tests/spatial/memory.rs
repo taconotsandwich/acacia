@@ -1,7 +1,7 @@
 use super::renderer_memory::admitted;
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
 
 fn measurements() -> [HrtfMeasurement; 1] {

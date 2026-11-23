@@ -124,11 +124,34 @@ pub use voice::{
 
 pub mod buffering;
 pub use buffering::AudioStreamBuffering;
-pub use schema::*;
+pub use schema::{
+    AmbisonicOrder, AudioObjectConfig, HdrConfig, HdrReleaseMode, SecondaryOutputConfig, hdr,
+    output,
+};
 pub use state::options::{Placement, PlayOptions};
 mod output_mode;
-pub use event::*;
-pub use midi::*;
+pub use event::{
+    ActiveSnapshot, AudioBusBindings, AudioEventId, AudioSnapshotLoader, Automation,
+    AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
+    ConcurrencyOptions, ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix,
+    MAX_CONCURRENCY_GROUPS, ParameterDefinition, ParameterFlags, ParameterKind, SnapshotData,
+    TransitionLatePolicy, VirtualBehavior, VirtualSettings, VirtualSettingsInternal, automation,
+    blend, bus_bindings, bus_meters, concurrency, ducking, labeled_parameter, parameter,
+    transition_status, validate_group, validate_name, virtual_behavior,
+};
+#[cfg(feature = "test-support")]
+pub use midi::articulation;
+#[cfg(feature = "wav")]
+#[cfg(feature = "test-support")]
+pub use midi::dls;
+pub use midi::{
+    MAX_MIDI_MESSAGE_BYTES, MidiArticulation, MidiBankOptions, MidiDecoder, MidiDecoderStatus,
+    MidiEnvelope, MidiFile, MidiFileDivision, MidiFileEvent, MidiFileEventKind, MidiFileFormat,
+    MidiFileOptions, MidiFileTimedEvent, MidiFileTimeline, MidiFileTrack, MidiFrameRate,
+    MidiInstrument, MidiKeyRange, MidiMessage, MidiQueueOptions, MidiRegion, MidiSampleBank,
+    MidiSampleBankInternal, MidiSampleLoop, MidiSampleOptions, MidiSamplerMonitor,
+    MidiSamplerOptions, MidiSamplerStatus, bank, decoder, file, message, sampler, storage_bytes,
+};
 pub use output_mode::AudioOutputMode;
 pub use processor::{
     AudioPlugin, AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind,
@@ -144,7 +167,12 @@ pub mod session;
 pub use acacia_audio_dsp::stream::buffers::{StreamBufferOptions, StreamBufferStatus};
 pub use effect_handle::{EffectHandle, EffectTarget};
 pub use input::{AudioPcmRead, AudioTimestampSource};
-pub use pcm::*;
+#[cfg(feature = "wav")]
+pub use pcm::file_recording;
+pub use pcm::{
+    AudioPcmFormat, AudioPcmOptions, AudioPcmStatus, AudioPcmSubscription, MAX_SUBSCRIPTIONS,
+    Shared, Tap, push, subscribe, validate_format,
+};
 
 pub use event::transition_status::TransitionPhase;
 

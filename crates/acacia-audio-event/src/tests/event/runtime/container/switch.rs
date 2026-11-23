@@ -620,7 +620,8 @@ fn a_stable_label_costs_what_a_nested_parent_costs() {
     nested.render(64);
     nested.tick();
     nested.render(64);
-    let idle = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
+    let idle =
+        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| nested.tick());
 
     let mut h = harness();
     let (root, child) = playing(&mut h);

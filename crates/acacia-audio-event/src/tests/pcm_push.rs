@@ -1,7 +1,7 @@
 use super::*;
 use crate::mixer::MixerEngine;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioCommand, AudioConfig, AudioState, PlaybackState};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn setup(
     capacity: usize,

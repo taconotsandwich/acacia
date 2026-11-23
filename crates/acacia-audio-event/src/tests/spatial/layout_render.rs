@@ -1,5 +1,5 @@
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::*;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
 
 struct Harness {

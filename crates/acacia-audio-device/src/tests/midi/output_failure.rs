@@ -1,7 +1,7 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
 fn output_error_storage_preserves_utf8_and_refuses_without_allocating() {

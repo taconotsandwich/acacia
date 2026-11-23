@@ -1,5 +1,5 @@
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::*;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},

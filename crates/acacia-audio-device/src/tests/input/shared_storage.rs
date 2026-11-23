@@ -68,28 +68,27 @@ fn shared_capture_admits_storage_before_allocating_and_releases_on_drop() {
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let mut bytes = 0;
-    let operations =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            match CaptureBuffers::new(
-                4096,
-                FORMAT,
-                [Destination {
-                    source_channel: None,
-                    format: FORMAT,
-                    callback: &callback,
-                    memory: &memory,
-                }]
-                .into_iter(),
-                size_of::<CaptureBuffers>(),
-            ) {
-                Err(AudioError::MemoryBudget {
-                    requested,
-                    available: 0,
-                    ..
-                }) => bytes = requested,
-                _ => panic!("shared storage must be admitted before allocation"),
-            }
-        });
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        match CaptureBuffers::new(
+            4096,
+            FORMAT,
+            [Destination {
+                source_channel: None,
+                format: FORMAT,
+                callback: &callback,
+                memory: &memory,
+            }]
+            .into_iter(),
+            size_of::<CaptureBuffers>(),
+        ) {
+            Err(AudioError::MemoryBudget {
+                requested,
+                available: 0,
+                ..
+            }) => bytes = requested,
+            _ => panic!("shared storage must be admitted before allocation"),
+        }
+    });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(bytes >= 4096 * 2 * 4 + size_of::<Sink>() as u64);
     memory

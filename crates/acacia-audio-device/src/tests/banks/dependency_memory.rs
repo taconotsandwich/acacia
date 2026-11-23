@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioBankId;
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::AudioClip;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn fixture() -> (AudioBanks, AudioBankId, String, AudioBankAsset) {
     let banks = AudioBanks::default();

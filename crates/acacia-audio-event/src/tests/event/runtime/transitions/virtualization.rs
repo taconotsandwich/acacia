@@ -110,9 +110,10 @@ fn virtual_crossfades_and_bridges_keep_timeline_markers_and_promote_at_the_live_
                 h.engine.apply_command(command).unwrap();
             }
             let mut output = [0.0; 512];
-            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-                h.engine.render(&mut output, 256, 2, 48_000);
-            });
+            let operations =
+                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    h.engine.render(&mut output, 256, 2, 48_000);
+                });
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             h.engine.advance_clock(256);
             h.engine.drain_reclaims();

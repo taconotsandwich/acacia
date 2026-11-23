@@ -77,8 +77,9 @@ fn graph_replacement_crossfades_at_exact_samples_and_defers_old_tail_reclamation
     );
     assert_eq!(mixer.drain_reclaims(), 0);
     let mut ending = [0.0; 2];
-    let operations =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| render(&mut mixer, &mut ending));
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        render(&mut mixer, &mut ending)
+    });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(ending, [0.375; 2]);
     assert_eq!(

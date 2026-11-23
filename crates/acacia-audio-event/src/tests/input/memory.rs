@@ -25,15 +25,16 @@ fn input_ring_and_subscription_queue_admission_roll_back_before_allocating() {
             .set_limit(Some(AudioMemoryCategory::Streams), limit)
             .unwrap();
         let clock = clock(48_000);
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            assert!(matches!(
-                capture_ring(16, 1, 48_000, clock.clone(), &memory),
-                Err(AudioError::MemoryBudget {
-                    category: Some(AudioMemoryCategory::Streams),
-                    ..
-                })
-            ));
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                assert!(matches!(
+                    capture_ring(16, 1, 48_000, clock.clone(), &memory),
+                    Err(AudioError::MemoryBudget {
+                        category: Some(AudioMemoryCategory::Streams),
+                        ..
+                    })
+                ));
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(memory.usage(None).reserved_bytes, 0);
         assert_eq!(memory.usage(None).rejected_allocations, 1);

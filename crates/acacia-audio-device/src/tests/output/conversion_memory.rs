@@ -8,17 +8,16 @@ fn output_history_refuses_before_allocation_and_releases_with_its_owner() {
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let mut bytes = 0;
-    let operations =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            match OutputCursor::new(12, &memory) {
-                Err(AudioError::MemoryBudget {
-                    requested,
-                    available: 0,
-                    ..
-                }) => bytes = requested,
-                _ => panic!("output history must be admitted before allocation"),
-            }
-        });
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        match OutputCursor::new(12, &memory) {
+            Err(AudioError::MemoryBudget {
+                requested,
+                available: 0,
+                ..
+            }) => bytes = requested,
+            _ => panic!("output history must be admitted before allocation"),
+        }
+    });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(bytes >= 12 * 192 * 4);
     memory
@@ -68,17 +67,16 @@ fn output_conversion_admits_all_storage_before_allocating_and_releases_with_adap
         .set_limit(Some(AudioMemoryCategory::Streams), 0)
         .unwrap();
     let mut bytes = 0;
-    let operations =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            match FormatAdapter::new(source, destination, &layout, &memory) {
-                Err(AudioError::MemoryBudget {
-                    requested,
-                    available: 0,
-                    ..
-                }) => bytes = requested,
-                _ => panic!("all conversion storage must be admitted before allocation"),
-            }
-        });
+    let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        match FormatAdapter::new(source, destination, &layout, &memory) {
+            Err(AudioError::MemoryBudget {
+                requested,
+                available: 0,
+                ..
+            }) => bytes = requested,
+            _ => panic!("all conversion storage must be admitted before allocation"),
+        }
+    });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert!(bytes > ResampleScratch::storage_bytes() as u64);
     memory

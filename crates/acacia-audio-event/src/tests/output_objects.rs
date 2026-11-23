@@ -4,13 +4,13 @@ use acacia_loader::AssetLoaderPlugin;
 use crossbeam_channel::Receiver;
 use glam::Vec3;
 
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{
     AudioConfig, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, Fade,
     HrtfSpatializer, MixerEngine, Placement, PlayOptions,
 };
 use acacia_audio_core::{AudioClip, SpeakerLayout};
 use acacia_audio_device::state::output::objects::AudioStateInternal;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 /// Rendered differently from panning, so a mix says which voice took which path.
 #[derive(Debug)]

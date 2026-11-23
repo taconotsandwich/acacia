@@ -1,10 +1,10 @@
 #![cfg(feature = "hrtf")]
 
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{
     AudioCommand, AudioConfig, MixerEngine, SpatialParams, Spatializer, VoiceSource, VoiceStart,
 };
 use acacia_audio_core::VoiceId;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use glam::Vec3;
 use std::sync::Arc;
 

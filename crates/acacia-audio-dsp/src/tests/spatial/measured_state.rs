@@ -46,13 +46,14 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
         }
         let mut invalid = Vec::new();
         snapshot::write(Spatializer::Hrtf, recorded, &mut invalid).unwrap();
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            assert_eq!(
-                original.restore_snapshot(&invalid),
-                Err(DspSnapshotError::InvalidState),
-                "fault {fault}"
-            );
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                assert_eq!(
+                    original.restore_snapshot(&invalid),
+                    Err(DspSnapshotError::InvalidState),
+                    "fault {fault}"
+                );
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(original.as_ref()), bytes);
     }
@@ -101,12 +102,13 @@ fn measured_snapshot_rejects_rate_changes_wrong_kind_and_trailing_or_truncated_d
         extra.as_slice(),
         save(&PanningSpatializer::default()).as_slice(),
     ] {
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            assert_eq!(
-                original.restore_snapshot(invalid),
-                Err(DspSnapshotError::InvalidState)
-            );
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                assert_eq!(
+                    original.restore_snapshot(invalid),
+                    Err(DspSnapshotError::InvalidState)
+                );
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(original.as_ref()), bytes);
     }

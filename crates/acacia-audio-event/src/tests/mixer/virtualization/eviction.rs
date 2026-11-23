@@ -29,7 +29,10 @@ fn capacity_eviction_retires_the_selected_voice_across_active_and_scheduled_tabl
                     },
                 )
                 .unwrap();
-            let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.commands());
+            let operations =
+                acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                    h.commands()
+                });
             assert_eq!((operations.allocations, operations.deallocations), (0, 0));
             assert_eq!(
                 monitor.read().state,

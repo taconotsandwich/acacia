@@ -290,8 +290,9 @@ mod capture_memory;
 fn begin(rx: &crossbeam_channel::Receiver<AudioCommand>, mixer: &mut MixerEngine) {
     let command = rx.recv().unwrap();
     assert!(matches!(&command, AudioCommand::Captured(value) if value.command.is_none()));
-    let memory =
-        acacia_benchmark_support::counting_alloc::measure_memory_operations(|| mixer.apply_command(command).unwrap());
+    let memory = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+        mixer.apply_command(command).unwrap()
+    });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
     mixer.drain_reclaims();
 }

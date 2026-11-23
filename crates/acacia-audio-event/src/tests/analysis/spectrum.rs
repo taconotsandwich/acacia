@@ -4,9 +4,9 @@ use std::sync::Arc;
 use crate::analysis::{
     SpectrumAnalyzer, SpectrumOptions, SpectrumShared, SpectrumSnapshot, SpectrumWindow,
 };
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 const RATE: u32 = 48_000;
 const WINDOW: usize = 2048;

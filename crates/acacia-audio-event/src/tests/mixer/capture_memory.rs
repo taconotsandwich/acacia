@@ -1,9 +1,9 @@
 use super::*;
 use crate::mixer::capture::AudioCaptureOptions;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{AudioConfig, AudioMixer, AudioState, DspClock};
 use acacia_audio_core::{BusId, SpeakerLayout};
 use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 struct FilePath(std::path::PathBuf);
 impl FilePath {

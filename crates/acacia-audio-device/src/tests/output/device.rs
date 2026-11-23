@@ -1,10 +1,10 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use crate::{
     AudioCommand, AudioRecordingOptions, Fade, PlaybackState, VoiceMonitor, VoiceSource, VoiceStart,
 };
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[path = "mode.rs"]
 mod mode;

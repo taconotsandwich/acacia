@@ -82,13 +82,14 @@ impl Harness {
 
     fn render<const N: usize>(&mut self) -> [f32; N] {
         let mut output = [0.0; N];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            for command in self.rx.try_iter() {
-                self.engine.apply_command(command).unwrap();
-            }
-            self.engine.render(&mut output, N, 1, 1_000);
-            self.engine.advance_clock(N as u64);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                for command in self.rx.try_iter() {
+                    self.engine.apply_command(command).unwrap();
+                }
+                self.engine.render(&mut output, N, 1, 1_000);
+                self.engine.advance_clock(N as u64);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         output
     }

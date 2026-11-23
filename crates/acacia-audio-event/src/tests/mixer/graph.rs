@@ -3,12 +3,12 @@ use crate::config::{
 };
 use crate::dsp::DspEffectConfig;
 use crate::mixer::{MixerEngine, RenderLimits};
-use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use crate::{AudioCommand, AudioMixer, AudioState, Fade, VoiceSource, VoiceStart};
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
+use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
 #[path = "solo.rs"]

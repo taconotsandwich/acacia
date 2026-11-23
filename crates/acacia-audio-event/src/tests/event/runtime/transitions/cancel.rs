@@ -35,7 +35,8 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
             h.tick();
         }
         assert!(h.events.cancel_transition(id).unwrap());
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| h.tick());
         assert_eq!(operations.allocations, 0);
         assert_eq!(phase(&h, id), TransitionPhase::Cancelled);
         assert_eq!(
@@ -50,12 +51,13 @@ fn cancelling_before_preparation_or_before_install_keeps_original_voices_and_slo
         );
         assert_eq!(h.audio.voice_pool.virtual_count(), 2);
         let mut output = [0.0; 512];
-        let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            while let Ok(command) = h.receiver.try_recv() {
-                h.engine.apply_command(command).unwrap();
-            }
-            h.engine.render(&mut output, 256, 2, 48_000);
-        });
+        let operations =
+            acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
+                while let Ok(command) = h.receiver.try_recv() {
+                    h.engine.apply_command(command).unwrap();
+                }
+                h.engine.render(&mut output, 256, 2, 48_000);
+            });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         for value in output {
             super::super::layer_seek::level(value, 2.0);

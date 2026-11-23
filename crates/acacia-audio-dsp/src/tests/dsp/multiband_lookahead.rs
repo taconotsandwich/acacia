@@ -1,6 +1,6 @@
 use super::*;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn effect(channels: usize, rate: u32, delay: f32) -> MultibandDynamics {
     let mut effect = MultibandDynamics::new(512, channels, rate, &AudioMemory::default()).unwrap();

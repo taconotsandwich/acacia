@@ -1,7 +1,7 @@
 use super::*;
 use crate::input::AudioTimestampSource;
-use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_mixer::input::ring::capture_ring;
+use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn timestamp() -> CaptureTimestamp {
     CaptureTimestamp {
