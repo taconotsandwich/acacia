@@ -429,7 +429,7 @@ fn authored_id_only_handle_resolves_through_the_asset_server() {
     }
     let id = AssetId::new();
     let mut server = AssetServer::new();
-    server.register_loader(acacia_audio_dsp::stream::wav::WavLoader);
+    server.register_loader(acacia_audio_codec::stream::wav::WavLoader);
     let registered = server.load_from_bytes::<AudioClip>(id, bytes.get_ref());
     assert_eq!(registered.state(), HandleState::Loaded);
     app.add_resource(server);

@@ -1,11 +1,11 @@
 use crate::*;
+use acacia_audio_codec::stream::decoder::AudioDecoder;
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioClipMetadataInternal;
 use acacia_audio_core::{
     AudioError, AudioMemoryCategory, clip::AudioClip, clip::AudioClipData, clip::AudioClipLoadType,
     clip::AudioCodec,
 };
-use acacia_audio_dsp::stream::decoder::AudioDecoder;
-use acacia_audio_dsp::stream::source::StreamSource;
 use std::sync::Arc;
 
 fn wave() -> Arc<[u8]> {
@@ -40,7 +40,7 @@ fn bank_loading_reserves_decode_peak_before_allocating_and_preserves_metadata() 
     let id = banks.create("decoded").unwrap();
     let bytes = wave();
     let working =
-        acacia_audio_dsp::stream::buffered::working_bytes(4, 1).unwrap() + bytes.len() as u64;
+        acacia_audio_codec::stream::buffered::working_bytes(4, 1).unwrap() + bytes.len() as u64;
     let options = AudioBankLoadOptions {
         codec: AudioCodec::Wav,
         load_type: AudioClipLoadType::Buffer,
@@ -209,7 +209,7 @@ impl AudioDecoder for UnreliableDecoder {
 #[test]
 fn bank_loading_never_trusts_advertised_length_to_allow_buffer_growth() {
     let mut decoder = UnreliableDecoder { remaining: 8 };
-    let error = acacia_audio_dsp::stream::buffered::decode_buffered(
+    let error = acacia_audio_codec::stream::buffered::decode_buffered(
         &mut decoder,
         Some(2),
         Default::default(),
@@ -237,29 +237,30 @@ fn bank_loading_supports_each_enabled_codec_for_buffered_and_streamed_residency(
     sources.push((
         AudioCodec::Vorbis,
         Arc::from(
-            &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone.ogg")[..],
+            &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.ogg")[..],
         ),
     ));
     #[cfg(feature = "opus")]
     sources.push((
         AudioCodec::Opus,
         Arc::from(
-            &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone.opus")[..],
+            &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.opus")[..],
         ),
     ));
     #[cfg(feature = "flac")]
     sources.push((
         AudioCodec::Flac,
         Arc::from(
-            &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone.flac")[..],
+            &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone.flac")[..],
         ),
     ));
     #[cfg(feature = "mp3")]
     for bytes in [
-        &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone-cbr.mp3")[..],
-        &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-id3.mp3")[..],
-        &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-no-xing.mp3")
-            [..],
+        &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-cbr.mp3")[..],
+        &include_bytes!("../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3")[..],
+        &include_bytes!(
+            "../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3"
+        )[..],
     ] {
         sources.push((AudioCodec::Mp3, Arc::from(bytes)));
     }
@@ -324,7 +325,7 @@ fn bank_file_loading_reserves_readers_and_releases_them_before_metadata_scan() {
     };
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("file.wav");
-    let prepared = acacia_audio_dsp::stream::decoder::storage::PreparedDecoder::new(
+    let prepared = acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
         options.codec,
         StreamSource::Path(path.clone().into()),
         None,
@@ -381,19 +382,19 @@ fn bank_loading_unknown_stream_length_requires_and_obeys_its_scan_bound() {
     let banks = AudioBanks::default();
     let id = banks.create("unknown length").unwrap();
     let bytes: Arc<[u8]> = Arc::from(
-        &include_bytes!("../../../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-no-xing.mp3")
-            [..],
+        &include_bytes!(
+            "../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-no-xing.mp3"
+        )[..],
     );
     assert_eq!(
-        acacia_audio_dsp::stream::decoder::storage::PreparedDecoder::new(
+        acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
             AudioCodec::Mp3,
             StreamSource::Bytes(bytes.clone()),
             None,
             None,
         )
-        .and_then(
-            |prepared| prepared.open(acacia_audio_dsp::stream::buffers::default_read_chunk_bytes())
-        )
+        .and_then(|prepared| prepared
+            .open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes()))
         .unwrap()
         .total_frames(),
         None

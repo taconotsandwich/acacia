@@ -25,17 +25,17 @@ test-support = ["acacia-audio-device/test-support", "acacia-audio-mixer/test-sup
 # The consequence is that a bare `cargo build -p acacia-audio` has no decoders;
 # any graph containing acacia-runtime picks them up from the runtime's own
 # `default` through feature unification.
-vorbis = ["acacia-audio-device/vorbis", "acacia-audio-mixer/vorbis", "acacia-audio-dsp/vorbis"]
-wav = ["acacia-audio-device/wav", "acacia-audio-mixer/wav", "acacia-audio-dsp/wav", "dep:hound", "acacia-audio-core/wav"]
+vorbis = ["acacia-audio-codec/vorbis"]
+wav = ["acacia-audio-codec/wav", "acacia-audio-device/wav", "acacia-audio-mixer/wav", "dep:hound"]
 convolution = ["acacia-audio-device/convolution", "acacia-audio-mixer/convolution", "acacia-audio-dsp/convolution"]
 # Spectrum taps on buses (`AudioMixer::start_spectrum`); the FFT comes from
 # the crate the convolution reverb already uses.
 analysis = ["acacia-audio-device/analysis", "acacia-audio-mixer/analysis", ]
-flac = ["acacia-audio-device/flac", "acacia-audio-mixer/flac", "acacia-audio-dsp/flac", "symphonia/flac"]
-mp3 = ["acacia-audio-device/mp3", "acacia-audio-mixer/mp3", "acacia-audio-dsp/mp3", "symphonia/mp3"]
-opus = ["acacia-audio-device/opus", "acacia-audio-mixer/opus", "acacia-audio-dsp/opus"]
+flac = ["acacia-audio-codec/flac"]
+mp3 = ["acacia-audio-codec/mp3"]
+opus = ["acacia-audio-codec/opus"]
 # In-house decoder; the format is small enough that no crate is needed.
-qoa = ["acacia-audio-device/qoa", "acacia-audio-mixer/qoa", "acacia-audio-dsp/qoa"]
+qoa = ["acacia-audio-codec/qoa"]
 hrtf = ["acacia-audio-device/hrtf", "acacia-audio-mixer/hrtf", "acacia-audio-dsp/hrtf", "acacia-audio-core/hrtf"]
 asio = ["acacia-audio-device/asio", "acacia-audio-mixer/asio", "cpal/asio"]
 jack = ["acacia-audio-device/jack", "acacia-audio-mixer/jack", "cpal/jack"]
@@ -92,6 +92,7 @@ web-worklet = ["acacia-audio-device/web-worklet", "acacia-audio-mixer/web-workle
 server = ["acacia-audio-device/server", "acacia-audio-mixer/server", ]
 
 [dependencies]
+acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
@@ -111,7 +112,6 @@ serde.workspace             = true
 serde_json.workspace        = true
 postcard.workspace          = true
 hound                       = { workspace = true, optional = true }
-symphonia.workspace          = true
 crossbeam-channel.workspace = true
 rtrb.workspace = true
 realfft.workspace = true

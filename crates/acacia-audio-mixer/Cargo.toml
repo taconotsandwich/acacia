@@ -7,14 +7,14 @@ publish = false
 [features]
 default = []
 test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-dsp/test-support"]
-vorbis = ["acacia-audio-dsp/vorbis"]
-wav = ["acacia-audio-dsp/wav", "dep:hound", "acacia-audio-core/wav"]
+vorbis = ["acacia-audio-codec/vorbis"]
+wav = ["acacia-audio-codec/wav", "dep:hound", "acacia-audio-core/wav"]
 convolution = ["acacia-audio-dsp/convolution"]
 analysis = []
-flac = ["acacia-audio-dsp/flac"]
-mp3 = ["acacia-audio-dsp/mp3"]
-opus = ["acacia-audio-dsp/opus"]
-qoa = ["acacia-audio-dsp/qoa"]
+flac = ["acacia-audio-codec/flac"]
+mp3 = ["acacia-audio-codec/mp3"]
+opus = ["acacia-audio-codec/opus"]
+qoa = ["acacia-audio-codec/qoa"]
 hrtf = ["acacia-audio-dsp/hrtf", "acacia-audio-core/hrtf"]
 asio = ["cpal/asio"]
 jack = ["cpal/jack"]
@@ -31,6 +31,7 @@ web-worklet = []
 server = []
 
 [dependencies]
+acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }

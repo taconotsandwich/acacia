@@ -11,12 +11,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBackend, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
     AudioInspection, AudioMixer, AudioOutputMode, AudioPlugin, AudioState, PlayOptions,
     TimeStretchOptions, VoiceId, VoiceState, switch_audio_output_mode,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_loader::AssetLoaderPlugin;
 
 /// The most frames to scan for the length of a stream that does not say.

@@ -12,11 +12,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankLoadOptions, AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus, AudioClip,
     AudioClipLoadType, AudioConfig, AudioMixer, AudioPcmFormat, AudioState, BusId, PlayOptions,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 
 use super::take::{FinishedTake, discard};
 use crate::media::worker::{Rig, Worker};

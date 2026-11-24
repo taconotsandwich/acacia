@@ -70,7 +70,7 @@ impl AudioState {
                 codec,
                 encoded,
             } => {
-                use acacia_audio_dsp::stream::source::StreamSource;
+                use acacia_audio_codec::stream::source::StreamSource;
                 use acacia_audio_mixer::stream::worker::StreamOpen;
                 let driver = self.stream_driver()?;
                 let source = match encoded {

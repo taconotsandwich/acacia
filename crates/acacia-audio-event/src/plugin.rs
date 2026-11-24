@@ -15,6 +15,16 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
+#[cfg(feature = "opus")]
+use acacia_audio_codec::stream::opus::OpusLoader;
+#[cfg(feature = "qoa")]
+use acacia_audio_codec::stream::qoa::QoaLoader;
+#[cfg(any(feature = "flac", feature = "mp3"))]
+use acacia_audio_codec::stream::symphonia::SymphoniaLoader;
+#[cfg(feature = "vorbis")]
+use acacia_audio_codec::stream::vorbis::VorbisLoader;
+#[cfg(feature = "wav")]
+use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::clock::beat_clock::BeatClock;
@@ -34,16 +44,6 @@ use acacia_audio_device::{
 use acacia_audio_device::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
-#[cfg(feature = "opus")]
-use acacia_audio_dsp::stream::opus::OpusLoader;
-#[cfg(feature = "qoa")]
-use acacia_audio_dsp::stream::qoa::QoaLoader;
-#[cfg(any(feature = "flac", feature = "mp3"))]
-use acacia_audio_dsp::stream::symphonia::SymphoniaLoader;
-#[cfg(feature = "vorbis")]
-use acacia_audio_dsp::stream::vorbis::VorbisLoader;
-#[cfg(feature = "wav")]
-use acacia_audio_dsp::stream::wav::WavLoader;
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;

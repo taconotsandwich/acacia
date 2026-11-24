@@ -49,6 +49,7 @@ _lint-runtime *args:
         -p acacia-aseprite \
         -p acacia-asset \
         -p acacia-audio \
+        -p acacia-audio-codec \
         -p acacia-audio-core \
         -p acacia-audio-device \
         -p acacia-audio-dsp \

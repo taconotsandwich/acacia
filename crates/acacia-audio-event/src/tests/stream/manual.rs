@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;

@@ -50,7 +50,7 @@ impl AudioConfigInternal for AudioConfig {
                 message: "must be greater than or equal to physical_voices".to_string(),
             });
         }
-        acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+        acacia_audio_codec::stream::buffers::StreamBufferOptions {
             ring_ms: self.stream_ring_ms,
             decode_frames: self.stream_decode_frames,
             read_chunk_bytes: self.stream_read_chunk_bytes,

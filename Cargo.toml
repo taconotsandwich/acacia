@@ -59,6 +59,7 @@ members = [
     "crates/acacia-input-macros",
     "crates/acacia-audio",
     "crates/acacia-audio-core",
+    "crates/acacia-audio-codec",
     "crates/acacia-audio-dsp",
     "crates/acacia-audio-mixer",
     "crates/acacia-audio-device",

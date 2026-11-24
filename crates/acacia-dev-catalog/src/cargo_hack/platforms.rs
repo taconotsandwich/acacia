@@ -92,6 +92,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-asset"
         | "acacia-audio"
         | "acacia-audio-core"
+        | "acacia-audio-codec"
         | "acacia-audio-dsp"
         | "acacia-audio-mixer"
         | "acacia-audio-device"

@@ -19,7 +19,7 @@ use acacia_audio_mixer::stream::set::StreamRequest;
 
 #[cfg(test)]
 #[cfg(feature = "wav")]
-use acacia_audio_dsp::stream::source::StreamSource;
+use acacia_audio_codec::stream::source::StreamSource;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 
@@ -35,7 +35,7 @@ use acacia_audio_core::AudioCodec;
 
 #[cfg(test)]
 #[cfg(feature = "wav")]
-use acacia_audio_dsp::StreamBufferOptionsInternal;
+use acacia_audio_codec::StreamBufferOptionsInternal;
 #[cfg(test)]
 use crossbeam_channel::Sender;
 

@@ -1,7 +1,9 @@
 //! QOA encoding into the fixed frames `stream::qoa` decodes. Every slice tries
 //! all sixteen scale factors and keeps the one with the least squared error.
 
-use acacia_audio::stream::qoa::{DEQUANT_TAB, FRAME_LEN, Lms, QOA_MAGIC, SLICE_LEN, frame_size};
+use acacia_audio_codec::stream::qoa::{
+    DEQUANT_TAB, FRAME_LEN, Lms, QOA_MAGIC, SLICE_LEN, frame_size,
+};
 
 const SCALE_FACTORS: [i64; 16] = [
     1, 7, 21, 45, 84, 138, 211, 304, 421, 562, 731, 928, 1157, 1419, 1715, 2048,

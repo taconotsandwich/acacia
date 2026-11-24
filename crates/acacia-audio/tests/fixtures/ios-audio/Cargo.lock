@@ -31,12 +31,26 @@ dependencies = [
 name = "acacia-audio"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
  "acacia-audio-event",
  "acacia-audio-mixer",
  "acacia-ffi-abi",
+]
+
+[[package]]
+name = "acacia-audio-codec"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-core",
+ "acacia-loader",
+ "serde",
+ "symphonia",
+ "symphonia-bundle-mp3",
 ]
 
 [[package]]
@@ -55,6 +69,7 @@ dependencies = [
 name = "acacia-audio-device"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-mixer",
@@ -107,8 +122,6 @@ dependencies = [
  "realfft",
  "serde",
  "serde_json",
- "symphonia",
- "symphonia-bundle-mp3",
  "thiserror 2.0.21",
  "wasm-bindgen",
 ]
@@ -118,6 +131,7 @@ name = "acacia-audio-event"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
@@ -138,7 +152,6 @@ dependencies = [
  "rtrb",
  "serde",
  "serde_json",
- "symphonia",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -163,6 +176,7 @@ name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-plugin-api",

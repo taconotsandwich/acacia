@@ -8,7 +8,6 @@ pub mod processor;
 pub mod reverb_zone;
 pub mod schema;
 pub mod spatial;
-pub mod stream;
 pub mod time_pitch;
 
 mod curve;
@@ -48,7 +47,6 @@ pub use spatial::{
     panning::{compute_pan_angle, constant_power_pan},
 };
 pub use spatial_params::{PreparedSpatialParams, SpatialParams};
-pub use stream::decoder::AudioDecoder;
 
 #[cfg(test)]
 #[global_allocator]
@@ -70,8 +68,6 @@ pub use spatial::listeners::ListenerSelectionInternal;
 pub use spatial::occlusion::RecordedOcclusionFilterInternal;
 pub use spatial::paths::{VoicePathInternal, VoicePathsInternal};
 pub use spatial::renderers::PreparedSpatializersInternal;
-pub use stream::buffers::StreamBufferOptionsInternal;
-pub use stream::source::StreamSourceInternal;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub use spatial::rooms::emitters::RoomGraphInternal;

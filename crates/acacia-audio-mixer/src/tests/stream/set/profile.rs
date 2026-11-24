@@ -20,7 +20,7 @@ fn file_decoding_reports_io_and_memory_decoding_does_not() {
         set.open(
             StreamRequest {
                 restart: None,
-                buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+                buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                     decode_frames: 1024,
                     ..Default::default()
                 },
@@ -115,13 +115,13 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
         #[cfg(feature = "flac")]
         (
             AudioCodec::Flac,
-            include_bytes!("../../../../../acacia-audio-dsp/src/tests/stream/fixtures/tone.flac"),
+            include_bytes!("../../../../../acacia-audio-codec/src/tests/stream/fixtures/tone.flac"),
         ),
         #[cfg(feature = "mp3")]
         (
             AudioCodec::Mp3,
             include_bytes!(
-                "../../../../../acacia-audio-dsp/src/tests/stream/fixtures/tone-vbr-id3.mp3"
+                "../../../../../acacia-audio-codec/src/tests/stream/fixtures/tone-vbr-id3.mp3"
             ),
         ),
     ];
@@ -142,7 +142,7 @@ fn symphonia_file_decoding_and_seeking_report_io_separately_from_memory() {
             set.open(
                 StreamRequest {
                     restart: None,
-                    buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+                    buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                         decode_frames: 1024,
                         ..Default::default()
                     },

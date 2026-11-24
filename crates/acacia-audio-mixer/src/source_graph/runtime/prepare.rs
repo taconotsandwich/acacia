@@ -148,7 +148,7 @@ impl Program {
             }
             if let SourceGraphNodeKind::Clip { clip, .. } = &node.kind
                 && let acacia_audio_core::AudioClipData::Streaming { codec, .. } = clips[clip].data
-                && !acacia_audio_dsp::stream::decoder::codec_enabled(codec)
+                && !acacia_audio_codec::stream::decoder::codec_enabled(codec)
             {
                 return Err(GraphError::new(
                     Some(node.id),

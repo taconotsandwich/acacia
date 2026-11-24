@@ -19,7 +19,7 @@ struct AudioDiagnosticsInner {
     stream: CostGroup<3>,
     // Only decoder/control threads access this snapshot. The realtime mixer
     // never locks it, and readers cannot retain stream buffers or decoders.
-    stream_buffers: std::sync::Mutex<acacia_audio_dsp::stream::buffers::StreamBufferStatus>,
+    stream_buffers: std::sync::Mutex<acacia_audio_codec::stream::buffers::StreamBufferStatus>,
     stream_io_calls: AtomicU64,
     stream_io_bytes: AtomicU64,
     output_starvations: AtomicU64,
@@ -82,7 +82,7 @@ impl AudioDiagnostics {
 
     pub(crate) fn record_stream_buffers(
         &self,
-        value: acacia_audio_dsp::stream::buffers::StreamBufferStatus,
+        value: acacia_audio_codec::stream::buffers::StreamBufferStatus,
     ) {
         *self
             .inner
@@ -91,7 +91,7 @@ impl AudioDiagnostics {
             .expect("stream buffer diagnostics") = value;
     }
 
-    pub fn stream_buffers(&self) -> acacia_audio_dsp::stream::buffers::StreamBufferStatus {
+    pub fn stream_buffers(&self) -> acacia_audio_codec::stream::buffers::StreamBufferStatus {
         *self
             .inner
             .stream_buffers
@@ -178,7 +178,7 @@ impl AudioDiagnostics {
             &self,
             window: u64,
             elapsed: Duration,
-            io: acacia_audio_dsp::stream::io::IoCost,
+            io: acacia_audio_codec::stream::io::IoCost,
         ) {
             self.inner.stream.record_all(
                 window,

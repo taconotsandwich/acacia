@@ -6,9 +6,9 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType,
     ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
 };
-use acacia_audio::stream::imported::write_imported_audio_header;
-use acacia_audio::stream::probe::{AudioProbe, probe};
 use acacia_audio::{AudioClipLoadType, AudioCodec};
+use acacia_audio_codec::stream::imported::write_imported_audio_header;
+use acacia_audio_codec::stream::probe::{AudioProbe, probe};
 use serde::Deserialize;
 
 mod convert;
@@ -290,7 +290,7 @@ impl Importer for AudioImporter {
         }
 
         let mut data: Vec<u8> = Vec::with_capacity(
-            acacia_audio::stream::imported::IMPORTED_AUDIO_HEADER_LEN + audio_bytes.len(),
+            acacia_audio_codec::stream::imported::IMPORTED_AUDIO_HEADER_LEN + audio_bytes.len(),
         );
         write_imported_audio_header(
             metadata.codec,

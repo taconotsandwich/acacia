@@ -40,7 +40,7 @@ fn delayed_refills_preserve_source_frames_and_count_only_post_priming_gaps() {
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                 ring_ms: 64,
                 decode_frames: 128,
                 refill_percent: 100,

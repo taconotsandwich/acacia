@@ -79,11 +79,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-dsp benchmark `pitch_shift` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-audio-dsp",
+        package: "acacia-audio-codec",
         target: "timing_meter",
         target_kind: "example",
         target_class: "example",
-        rationale: "acacia-audio-dsp example `timing_meter` is excluded from libtest correctness evidence because the benchmark registry owns its DSP timing-meter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+        rationale: "acacia-audio-codec example `timing_meter` is excluded from libtest correctness evidence because the benchmark registry owns its DSP timing-meter measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-audio-editor",

@@ -6,8 +6,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioCodec;
-use acacia_audio_dsp::stream::source::StreamSource;
 use acacia_audio_mixer::stream::worker::{StreamDriver, StreamOpen};
 
 pub const FORMATS: [(u32, u16); 3] = [(48_000, 2), (96_000, 8), (192_000, 8)];
@@ -134,7 +134,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
             codec: AudioCodec::Wav,
             source_rate: 48_000,
             channels: 2,
-            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                 ring_ms: 1_500,
                 decode_frames: 1024,
                 ..Default::default()
@@ -162,7 +162,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
             codec: AudioCodec::Flac,
             source_rate: rate,
             channels,
-            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                 ring_ms: 1_500,
                 decode_frames: 1024,
                 ..Default::default()

@@ -66,13 +66,13 @@ pub struct AudioConfig {
     pub virtual_voices: u32,
     pub command_queue_capacity: usize,
     pub stream_ring_ms: u32,
-    #[serde(default = "acacia_audio_dsp::stream::buffers::default_decode_frames")]
+    #[serde(default = "acacia_audio_codec::stream::buffers::default_decode_frames")]
     pub stream_decode_frames: u32,
     /// Maximum bytes per filesystem read for encoded playback streams.
     pub stream_read_chunk_bytes: u32,
-    #[serde(default = "acacia_audio_dsp::stream::buffers::default_refill_percent")]
+    #[serde(default = "acacia_audio_codec::stream::buffers::default_refill_percent")]
     pub stream_refill_percent: u32,
-    #[serde(default = "acacia_audio_dsp::stream::buffers::default_prebuffer_percent")]
+    #[serde(default = "acacia_audio_codec::stream::buffers::default_prebuffer_percent")]
     pub stream_prebuffer_percent: u32,
     pub max_stream_voices: u32,
     pub speed_of_sound: f32,
@@ -133,11 +133,12 @@ impl Default for AudioConfig {
             virtual_voices: 512,
             command_queue_capacity: 4096,
             stream_ring_ms: 1500,
-            stream_decode_frames: acacia_audio_dsp::stream::buffers::default_decode_frames(),
-            stream_read_chunk_bytes: acacia_audio_dsp::stream::buffers::default_read_chunk_bytes(),
-            stream_refill_percent: acacia_audio_dsp::stream::buffers::default_refill_percent(),
-            stream_prebuffer_percent: acacia_audio_dsp::stream::buffers::default_prebuffer_percent(
+            stream_decode_frames: acacia_audio_codec::stream::buffers::default_decode_frames(),
+            stream_read_chunk_bytes: acacia_audio_codec::stream::buffers::default_read_chunk_bytes(
             ),
+            stream_refill_percent: acacia_audio_codec::stream::buffers::default_refill_percent(),
+            stream_prebuffer_percent:
+                acacia_audio_codec::stream::buffers::default_prebuffer_percent(),
             max_stream_voices: 16,
             speed_of_sound: 343.0,
             spatializer: Default::default(),

@@ -293,7 +293,7 @@ pub unsafe extern "C" fn acacia_audio_bank_load_file(
             banks.load_clip(
                 AudioBankId(id),
                 name,
-                acacia_audio_dsp::stream::source::StreamSource::Path(
+                acacia_audio_codec::stream::source::StreamSource::Path(
                     std::path::Path::new(path).into(),
                 ),
                 options,

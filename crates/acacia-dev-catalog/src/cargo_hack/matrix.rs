@@ -131,6 +131,7 @@ fn each_feature(package: &Package<'_>, target: Target) -> Check {
 const DENY_WARNINGS: &[&str] = &[
     "acacia-audio",
     "acacia-audio-core",
+    "acacia-audio-codec",
     "acacia-audio-dsp",
     "acacia-audio-mixer",
     "acacia-audio-device",

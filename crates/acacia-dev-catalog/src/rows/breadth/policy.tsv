@@ -111,6 +111,7 @@ default	-	-	acacia-water	test|-p|acacia-water|--features|ffi,authoring,physics-3
 variant	breadth.acacia-terrain.terrain2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|physics-2d,authoring,ffi	-	600	none	none
 variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain|--no-default-features|--features|render-2d,authoring,shader-authoring	-	600	none	none
 variant	breadth.acacia-audio-core.ffi-hrtf	-	acacia-audio-core	test|-p|acacia-audio-core|--features|ffi,hrtf,wav	-	600	none	none
+variant	breadth.acacia-audio-codec.full	-	acacia-audio-codec	test|-p|acacia-audio-codec|--all-features	-	600	none	none
 variant	breadth.acacia-audio-dsp.full	-	acacia-audio-dsp	test|-p|acacia-audio-dsp|--all-features	-	600	none	none
 variant	breadth.acacia-audio-mixer.full	-	acacia-audio-mixer	test|-p|acacia-audio-mixer|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none

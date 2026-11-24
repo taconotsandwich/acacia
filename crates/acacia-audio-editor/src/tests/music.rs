@@ -19,12 +19,12 @@ use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 use acacia_app::App;
-use acacia_audio::stream::source::StreamSource;
 use acacia_audio::{
     AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig,
     AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioNotice,
     AudioState, BeatClock, Quantization,
 };
+use acacia_audio_codec::stream::source::StreamSource;
 
 use crate::document::{document_table, merge_document, parse_valid};
 use crate::preview::PreviewOutput;

@@ -4,8 +4,8 @@ use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiAudioStreamBufferOptions, FfiAudioStreamBufferStatus, StatusCode};
 
 use crate::AudioState;
+use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::ffi::value;
-use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

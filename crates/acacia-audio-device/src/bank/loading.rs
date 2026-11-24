@@ -1,12 +1,14 @@
 use super::*;
+#[cfg(feature = "wav")]
+use acacia_audio_codec::StreamSourceInternal;
+use acacia_audio_codec::stream::{
+    buffered, decoder::storage::PreparedDecoder, source::StreamSource,
+};
 use acacia_audio_core::AudioClipMetadataInternal;
 #[cfg(feature = "wav")]
 use acacia_audio_core::WavMetadataInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioClipLoadType, AudioCodec};
-#[cfg(feature = "wav")]
-use acacia_audio_dsp::StreamSourceInternal;
-use acacia_audio_dsp::stream::{buffered, decoder::storage::PreparedDecoder, source::StreamSource};
 use acacia_core::AssetId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +82,7 @@ impl Registry {
         }
         let mut decoder =
             PreparedDecoder::new(options.codec, source.clone(), None, Some(&registry.memory))?
-                .open(acacia_audio_dsp::stream::buffers::default_read_chunk_bytes())?;
+                .open(acacia_audio_codec::stream::buffers::default_read_chunk_bytes())?;
         let rate = decoder.sample_rate();
         let channels = decoder.channels();
         if rate == 0
@@ -156,7 +158,7 @@ impl Registry {
                 let mut clip = clip;
                 if options.codec == AudioCodec::Wav {
                     let bytes = source.reader_storage_bytes(true)
-                        + acacia_audio_dsp::stream::source::ReadLimit::storage_bytes();
+                        + acacia_audio_codec::stream::source::ReadLimit::storage_bytes();
                     let _reader_memory = memory.reserve(
                         acacia_audio_core::AudioMemoryCategory::Streams,
                         bytes as u64,

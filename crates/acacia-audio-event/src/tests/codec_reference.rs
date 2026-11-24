@@ -1,10 +1,10 @@
 use std::path::Path;
 
 use crate::codec_seek_workload::{ffmpeg, write_signal, write_signal_with_depth};
+use acacia_audio_codec::stream::decoder::AudioDecoder;
+use acacia_audio_codec::stream::opus::OpusDecoder;
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioCodec;
-use acacia_audio_dsp::stream::decoder::AudioDecoder;
-use acacia_audio_dsp::stream::opus::OpusDecoder;
-use acacia_audio_dsp::stream::source::StreamSource;
 
 fn snr(actual: &[f32], expected: &[f32]) -> f64 {
     assert_eq!(actual.len(), expected.len());
@@ -122,7 +122,7 @@ fn flac_seeks_preserve_another_streams_pcm() {
 #[test]
 #[ignore = "FLAC PCM reference acceptance: requires ffmpeg; run on the build host"]
 fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
-    use acacia_audio_dsp::stream::symphonia::SymphoniaDecoder;
+    use acacia_audio_codec::stream::symphonia::SymphoniaDecoder;
     let directory = tempfile::tempdir().unwrap();
     for (rate, channels, bits) in [
         (44_100, 1, 16),
@@ -175,7 +175,7 @@ fn flac_matches_reference_across_depths_rates_channels_and_seeks() {
 #[test]
 #[ignore = "requires ffmpeg with libmp3lame"]
 fn mp3_matches_ffmpeg_across_rates_channels_gapless_modes_and_seeks() {
-    use acacia_audio_dsp::stream::{probe::probe, symphonia::SymphoniaDecoder};
+    use acacia_audio_codec::stream::{probe::probe, symphonia::SymphoniaDecoder};
     let dir = tempfile::tempdir().unwrap();
     for (rate, channels) in [
         (8_000, 1),

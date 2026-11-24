@@ -28,12 +28,6 @@ dimension-3d = [
 ]
 convolution = []
 hrtf = ["acacia-audio-core/hrtf"]
-wav = ["dep:hound", "acacia-audio-core/wav"]
-vorbis = ["dep:lewton"]
-flac = ["symphonia/flac"]
-mp3 = ["symphonia/mp3"]
-opus = ["dep:ropus", "dep:ogg"]
-qoa = []
 ffi = [
     "dep:acacia-scripting-core",
     "acacia-scripting-core/managed",
@@ -55,12 +49,6 @@ thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
-lewton = { workspace = true, optional = true }
-hound = { workspace = true, optional = true }
-symphonia.workspace = true
-symphonia-bundle-mp3.workspace = true
-ogg = { workspace = true, optional = true }
-ropus = { workspace = true, optional = true }
 realfft.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -75,7 +63,6 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 proptest.workspace = true
 insta.workspace = true
-hound.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 uuid.workspace = true
 tempfile.workspace = true
@@ -100,6 +87,3 @@ harness = false
 [[bench]]
 name = "multiband_transitions"
 harness = false
-
-[[example]]
-name = "timing_meter"

@@ -7,14 +7,14 @@ publish = false
 [features]
 default = []
 test-support = ["acacia-audio-event/test-support"]
-vorbis = ["acacia-audio-event/vorbis"]
-wav = ["acacia-audio-event/wav"]
+vorbis = ["acacia-audio-codec/vorbis", "acacia-audio-event/vorbis"]
+wav = ["acacia-audio-codec/wav", "acacia-audio-event/wav"]
 convolution = ["acacia-audio-event/convolution"]
 analysis = ["acacia-audio-event/analysis"]
-flac = ["acacia-audio-event/flac"]
-mp3 = ["acacia-audio-event/mp3"]
-opus = ["acacia-audio-event/opus"]
-qoa = ["acacia-audio-event/qoa"]
+flac = ["acacia-audio-codec/flac", "acacia-audio-event/flac"]
+mp3 = ["acacia-audio-codec/mp3", "acacia-audio-event/mp3"]
+opus = ["acacia-audio-codec/opus", "acacia-audio-event/opus"]
+qoa = ["acacia-audio-codec/qoa", "acacia-audio-event/qoa"]
 hrtf = ["acacia-audio-event/hrtf"]
 asio = ["acacia-audio-event/asio"]
 jack = ["acacia-audio-event/jack"]
@@ -31,6 +31,7 @@ web-worklet = ["acacia-audio-event/web-worklet"]
 server = ["acacia-audio-event/server"]
 
 [dependencies]
+acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }

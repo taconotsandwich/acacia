@@ -1,9 +1,9 @@
 use super::*;
+use acacia_audio_codec::AudioDecoder;
+use acacia_audio_codec::stream::buffered::decode_buffered;
+use acacia_audio_codec::stream::source::StreamSource;
+use acacia_audio_codec::stream::wav::WavDecoder;
 use acacia_audio_core::AudioClipMetadataInternal;
-use acacia_audio_dsp::AudioDecoder;
-use acacia_audio_dsp::stream::buffered::decode_buffered;
-use acacia_audio_dsp::stream::source::StreamSource;
-use acacia_audio_dsp::stream::wav::WavDecoder;
 test_access! {
 
 pub(super) struct Wave {
@@ -119,7 +119,7 @@ fn read(
         return Err(invalid("DLS sample frame count changed during decoding"));
     }
     let clip = memory.allocate_clip(
-        acacia_audio_dsp::stream::buffered::working_bytes(frames, 1)?,
+        acacia_audio_codec::stream::buffered::working_bytes(frames, 1)?,
         None,
         || {
             decode_buffered(

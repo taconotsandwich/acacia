@@ -302,6 +302,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
@@ -333,6 +334,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-codec"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-audio-dsp",
+ "acacia-benchmark-support",
+ "acacia-core",
+ "acacia-loader",
+ "hound",
+ "lewton",
+ "ogg 0.9.2",
+ "ropus",
+ "serde",
+ "symphonia",
+ "symphonia-bundle-mp3",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-audio-core"
 version = "0.1.0"
 dependencies = [
@@ -355,6 +375,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-mixer",
@@ -419,19 +440,13 @@ dependencies = [
  "acacia-scripting-core",
  "criterion",
  "glam 0.34.2",
- "hound",
  "insta",
- "lewton",
  "libc",
- "ogg 0.9.2",
  "postcard",
  "proptest",
  "realfft",
- "ropus",
  "serde",
  "serde_json",
- "symphonia",
- "symphonia-bundle-mp3",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
@@ -445,6 +460,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-audio",
+ "acacia-audio-codec",
  "acacia-audio-device",
  "acacia-audio-dsp",
  "acacia-audio-mixer",
@@ -476,6 +492,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
@@ -510,7 +527,6 @@ dependencies = [
  "rtrb",
  "serde",
  "serde_json",
- "symphonia",
  "tempfile",
  "toml",
  "uuid",
@@ -527,6 +543,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
  "acacia-audio-plugin-api",
@@ -1919,6 +1936,7 @@ dependencies = [
  "acacia-aseprite",
  "acacia-asset",
  "acacia-audio",
+ "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-mixer",

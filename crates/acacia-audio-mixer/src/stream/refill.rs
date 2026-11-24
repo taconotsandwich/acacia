@@ -3,11 +3,11 @@ use crate::mixer::diagnostics::AudioDiagnosticsInternal;
 use crate::voice::stream::StreamingVoiceProducerInternal;
 use std::ops::Range;
 
-use acacia_audio_dsp::stream::decoder::AudioDecoder;
+use acacia_audio_codec::stream::decoder::AudioDecoder;
 
-use acacia_audio_dsp::stream::decoder::storage::PreparedDecoder;
+use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
 
-use acacia_audio_dsp::stream::source::ReadLimit;
+use acacia_audio_codec::stream::source::ReadLimit;
 
 use super::storage::DecodeInput;
 
@@ -30,7 +30,7 @@ pub(super) struct DecodedStream {
     requested_capacity: usize,
     replacement: Option<crate::voice::stream::resize::PreparedStreamBuffer>,
     restart: Option<(std::sync::Arc<super::restart::RestartSignal>, u64, u64)>,
-    buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
+    buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
     producer: StreamingVoiceProducer,
     decoder: Option<Box<dyn AudioDecoder>>,
     looping: bool,
@@ -50,7 +50,7 @@ impl DecodedStream {
         looping: bool,
         loop_region: Option<Range<u64>>,
         mut producer: StreamingVoiceProducer,
-        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
+        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
         input: DecodeInput,
         diagnostics: &AudioDiagnostics,
     ) -> Self {
@@ -156,7 +156,7 @@ impl DecodedStream {
         let target = if manual {
             self.effective_target_capacity()
         } else {
-            acacia_audio_dsp::stream::buffers::threshold_frames(
+            acacia_audio_codec::stream::buffers::threshold_frames(
                 self.effective_target_capacity(),
                 self.buffers.refill_percent,
             )

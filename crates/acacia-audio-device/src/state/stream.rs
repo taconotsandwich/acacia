@@ -53,8 +53,8 @@ pub(crate) struct StreamPlay {
 }
 
 impl AudioState {
-    pub fn stream_buffers(&self) -> acacia_audio_dsp::stream::buffers::StreamBufferOptions {
-        acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+    pub fn stream_buffers(&self) -> acacia_audio_codec::stream::buffers::StreamBufferOptions {
+        acacia_audio_codec::stream::buffers::StreamBufferOptions {
             ring_ms: self.runtime_config.stream_ring_ms,
             decode_frames: self.runtime_config.stream_decode_frames,
             read_chunk_bytes: self.runtime_config.stream_read_chunk_bytes,
@@ -68,7 +68,7 @@ impl AudioState {
     /// pending until unread frames drain; external PCM writers are independent.
     pub fn set_stream_buffers(
         &mut self,
-        options: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
+        options: acacia_audio_codec::stream::buffers::StreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
         if let Some(driver) = &self.streams {
@@ -82,7 +82,7 @@ impl AudioState {
         Ok(())
     }
 
-    pub fn stream_buffer_status(&self) -> acacia_audio_dsp::stream::buffers::StreamBufferStatus {
+    pub fn stream_buffer_status(&self) -> acacia_audio_codec::stream::buffers::StreamBufferStatus {
         self.diagnostics.stream_buffers()
     }
 

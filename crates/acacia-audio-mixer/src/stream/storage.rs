@@ -1,12 +1,12 @@
-use acacia_audio_dsp::stream::decoder::storage::PreparedDecoder;
+use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
 
 use super::set::StreamRequest;
 
 use crate::voice::stream::StreamingVoiceProducer;
+use acacia_audio_codec::StreamBufferOptionsInternal;
+use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_dsp::StreamBufferOptionsInternal;
-use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 test_access! {
 
 pub(crate) struct DecodeInput {

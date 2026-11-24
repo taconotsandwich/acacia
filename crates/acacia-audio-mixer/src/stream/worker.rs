@@ -1,4 +1,4 @@
-use acacia_audio_dsp::StreamBufferOptionsInternal;
+use acacia_audio_codec::StreamBufferOptionsInternal;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -14,11 +14,11 @@ use crate::{DspClock, RenderLimits};
 
 use acacia_audio_core::{AudioCodec, AudioError};
 
-use acacia_audio_dsp::stream::decoder::codec_enabled;
+use acacia_audio_codec::stream::decoder::codec_enabled;
 
 use super::set::{StreamCounter, StreamPermit, StreamRequest, StreamSet};
 
-use acacia_audio_dsp::stream::source::StreamSource;
+use acacia_audio_codec::stream::source::StreamSource;
 
 use super::storage::PreparedStreamRequest;
 
@@ -36,7 +36,7 @@ pub struct StreamOpen {
     pub codec: AudioCodec,
     pub source_rate: u32,
     pub channels: u16,
-    pub buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
+    pub buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -78,7 +78,7 @@ test_access! {
 
 
 struct DriverState {
-    buffers: Option<acacia_audio_dsp::stream::buffers::StreamBufferOptions>,
+    buffers: Option<acacia_audio_codec::stream::buffers::StreamBufferOptions>,
 #[cfg(feature="test-support")]
     pub receiver: Receiver<PreparedStreamRequest>,
 #[cfg(not(feature="test-support"))]
@@ -244,7 +244,7 @@ impl StreamDriver {
 
     pub fn configure_buffers(
         &self,
-        options: acacia_audio_dsp::stream::buffers::StreamBufferOptions,
+        options: acacia_audio_codec::stream::buffers::StreamBufferOptions,
     ) -> Result<(), AudioError> {
         options.validate()?;
         let mut state = self

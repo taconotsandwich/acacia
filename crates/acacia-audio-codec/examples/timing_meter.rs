@@ -1,9 +1,7 @@
 use std::time::Duration;
 
-use acacia_audio_dsp::{
-    cost::Stopwatch,
-    stream::io::{IoMeasure, measured},
-};
+use acacia_audio_codec::stream::io::{IoMeasure, measured};
+use acacia_audio_dsp::cost::Stopwatch;
 
 fn stopwatch() {
     acacia_benchmark_support::set_case("audio.timer.stopwatch");

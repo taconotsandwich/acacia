@@ -78,6 +78,7 @@ fn domain_table_registers_every_no_mangle_export() {
     for package in [
         "acacia-audio",
         "acacia-audio-core",
+        "acacia-audio-codec",
         "acacia-audio-dsp",
         "acacia-audio-mixer",
         "acacia-audio-device",

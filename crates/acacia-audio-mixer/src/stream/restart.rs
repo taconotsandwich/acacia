@@ -1,6 +1,6 @@
+use acacia_audio_codec::StreamBufferOptionsInternal;
 use acacia_audio_core::AudioClipMetadataInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_dsp::StreamBufferOptionsInternal;
 use std::sync::{
     Arc,
     atomic::{AtomicU64, Ordering},
@@ -8,11 +8,11 @@ use std::sync::{
 
 use super::worker::StreamDriver;
 use super::worker::StreamOpen;
-use acacia_audio_dsp::stream::decoder::storage::PreparedDecoder;
-use acacia_audio_dsp::stream::source::StreamSource;
+use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
+use acacia_audio_codec::stream::source::StreamSource;
 
+use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioCodec, AudioError};
-use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 test_access! {
 
 /// One render-thread writer requests restarts; the worker publishes a matching
@@ -168,7 +168,7 @@ pub(super) fn decode_prefix(
         return Err(AudioError::InvalidClipMetadata);
     }
     let channels = usize::from(clip.channels);
-    let samples = acacia_audio_dsp::stream::buffered::sample_capacity(frames as u64, clip.channels)?;
+    let samples = acacia_audio_codec::stream::buffered::sample_capacity(frames as u64, clip.channels)?;
     let working = (samples as u64)
         .checked_mul(8)
         .ok_or(AudioError::InvalidClipMetadata)?;

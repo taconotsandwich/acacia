@@ -75,6 +75,7 @@ acacia-animation3d = [
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
+    "dep:acacia-audio-codec",
     "dep:acacia-audio-core",
     "dep:acacia-audio-mixer",
     "dep:acacia-audio-device",
@@ -217,6 +218,7 @@ acacia-tilemap3d = [
 ]
 
 [dependencies]
+acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
 acacia-audio-device = { path = "../acacia-audio-device", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-core = { path = "../acacia-audio-core", optional = true }

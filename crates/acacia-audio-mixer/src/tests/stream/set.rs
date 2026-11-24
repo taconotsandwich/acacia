@@ -48,7 +48,7 @@ fn enqueue(
     set.open(
         StreamRequest {
             restart: None,
-            buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+            buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
                 decode_frames: 1024,
                 ..Default::default()
             },

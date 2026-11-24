@@ -58,7 +58,7 @@ fn stop_voice_applies_fade() {
 #[cfg(feature = "vorbis")]
 #[test]
 fn corrupt_ogg_decode_error() {
-    use acacia_audio_dsp::stream::vorbis::VorbisDecoder;
+    use acacia_audio_codec::stream::vorbis::VorbisDecoder;
 
     let garbage = b"this is definitely not a valid ogg vorbis file \x00\xff\xfe";
     let result = VorbisDecoder::new(garbage);
@@ -78,7 +78,7 @@ fn corrupt_ogg_decode_error() {
 #[cfg(feature = "wav")]
 #[test]
 fn unsupported_format_rejection() {
-    use acacia_audio_dsp::stream::wav::WavDecoder;
+    use acacia_audio_codec::stream::wav::WavDecoder;
 
     let fake_ogg = b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     let result = WavDecoder::new(fake_ogg);

@@ -1,8 +1,8 @@
+use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::{AudioError, clip::AudioClip, clip::AudioClipData};
 use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_dsp::stream::buffers::StreamBufferOptions;
 use acacia_audio_mixer::stream::restart::GraphStream;
 use acacia_audio_mixer::stream::restart::GraphStreamContext;
 use acacia_audio_mixer::stream::restart::RestartSignal;
@@ -529,7 +529,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }
 
-use acacia_audio_dsp::stream::decoder::storage::PreparedDecoder;
-use acacia_audio_dsp::stream::source::StreamSource;
+use acacia_audio_codec::stream::decoder::storage::PreparedDecoder;
+use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_mixer::stream::worker::StreamDriver;
 use std::sync::Arc;

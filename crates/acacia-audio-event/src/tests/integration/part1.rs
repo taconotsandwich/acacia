@@ -230,7 +230,7 @@ fn spatial_attenuation_and_pan_end_to_end() {
 #[cfg(feature = "wav")]
 #[test]
 fn wav_clip_loading_from_test_bytes() {
-    use acacia_audio_dsp::stream::wav::WavLoader;
+    use acacia_audio_codec::stream::wav::WavLoader;
     use acacia_core::AssetId;
     use acacia_loader::{AssetLoader, LoadContext};
 

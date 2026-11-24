@@ -8,7 +8,7 @@ use acacia_audio_mixer::stream::worker::StreamDriver;
 use acacia_audio_mixer::stream::worker::StreamOpen;
 
 #[cfg(feature = "wav")]
-use acacia_audio_dsp::StreamBufferOptionsInternal;
+use acacia_audio_codec::StreamBufferOptionsInternal;
 use std::time::Duration;
 
 #[derive(Debug)]
@@ -154,7 +154,7 @@ pub(super) fn wav_open(source: StreamSource, looping: bool) -> StreamOpen {
         codec: AudioCodec::Wav,
         source_rate: 48_000,
         channels: 1,
-        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
             ring_ms: 20,
             decode_frames: 1024,
             ..Default::default()
@@ -243,7 +243,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
         acacia_audio_mixer::voice::stream::streaming_voice_with_latency(48_000, 1, 1).unwrap();
     let request = StreamRequest {
         restart: None,
-        buffers: acacia_audio_dsp::stream::buffers::StreamBufferOptions {
+        buffers: acacia_audio_codec::stream::buffers::StreamBufferOptions {
             decode_frames: 128,
             ..Default::default()
         },
@@ -290,7 +290,7 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
         .capacity_frames(request.source_rate)
         .unwrap();
     let bytes = (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
-    let prepared = acacia_audio_dsp::stream::decoder::storage::PreparedDecoder::new(
+    let prepared = acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
         AudioCodec::Wav,
         wav_source(),
         None,
@@ -363,7 +363,7 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
     };
     let ring_frames = request().buffers.capacity_frames(48_000).unwrap();
     let rings = 2 * (ring_frames + driver.decoded_frames.max(ring_frames)) as u64 * 4;
-    let prepared = acacia_audio_dsp::stream::decoder::storage::PreparedDecoder::new(
+    let prepared = acacia_audio_codec::stream::decoder::storage::PreparedDecoder::new(
         AudioCodec::Wav,
         request().source,
         Some((48_000, 1)),

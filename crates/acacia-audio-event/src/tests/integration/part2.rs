@@ -1,7 +1,7 @@
 // `AudioDecoder` is only reachable through a decoder module, both of which
 // are opt-in.
 #[cfg(feature = "wav")]
-use acacia_audio_dsp::stream::decoder::AudioDecoder;
+use acacia_audio_codec::stream::decoder::AudioDecoder;
 use acacia_audio_mixer::clock::DspClock;
 
 #[cfg(feature = "wav")]
@@ -127,7 +127,7 @@ fn dsp_clock_monotonic_multithread() {
 #[cfg(feature = "wav")]
 #[test]
 fn streaming_vorbis_decode() {
-    use acacia_audio_dsp::stream::wav::WavDecoder;
+    use acacia_audio_codec::stream::wav::WavDecoder;
 
     // Generate a 440 Hz sine wave as WAV and decode it
     let sample_rate = 44100u32;
