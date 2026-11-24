@@ -298,11 +298,20 @@ fn live_source_feature_configurations_are_distinct_and_canonical() {
     assert_eq!(
         identities,
         [
+            "acacia-acceptance:library:lib:acacia_acceptance:source=+harness",
             "acacia-editor-app:library:lib:acacia_editor_app:source=+editor-package-acacia-editor",
             "acacia-net:integration-test:test:managed_play_admission:source=+script-replication",
             "acacia-play-child:integration-test:test:integration:source=+play-backend",
             "acacia-script-cs:integration-test:test:dotnet_hosting:source=+dotnet",
             "acacia-script-cs:integration-test:test:script_lifecycle:source=+dotnet",
+            "acacia-shader-aot:library:lib:acacia_shader_aot:source=+acacia-rendering",
+            "acacia-tween:integration-test:test:admission_storage:source=+dimension-3d",
+            "acacia-tween:integration-test:test:hierarchy_reprovisioning:source=+dimension-3d",
+            "acacia-tween:integration-test:test:material_targets:source=+material",
+            "acacia-tween:integration-test:test:performance:source=+dimension-3d",
+            "acacia-tween:integration-test:test:scale:source=+dimension-3d",
+            "acacia-tween:integration-test:test:ui_image_targets:source=all(+test-fixtures,+ui)",
+            "acacia-tween:integration-test:test:ui_targets:source=all(+test-fixtures,+ui)",
         ],
         "source feature predicates not implied by Cargo required-features"
     );
