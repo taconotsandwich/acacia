@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
 | `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
-| `graph_authoring`, `graph_reflection` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain; `ShaderGraphReflection`: a compiled graph's master, uniforms and textures with their WGSL names (`graph-authoring`) |
+| `graph_authoring`, `graph_reflection` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain; `ShaderGraphReflection`: a compiled graph's master (with the `ShaderGraphPbrLobes` of a PBR one), uniforms and textures with their WGSL names (`graph-authoring`) |
 | `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` behind the surface contract's engine sources and naga validation; `GraphMaterialLayout` for bind group 3 |
 
 ## Key types
@@ -54,15 +54,16 @@ Package: `acacia-rendering`. Zone: runtime.
   use; a compiling target is asked for again, a failed one never.
 - `ShaderVariantSet`: a root source, its includes and its define sets;
   `validate_variant_set` yields one `ComposedVariant` per define set.
-- `SurfaceShaderContract`: the engine pass an authored surface composes with,
-  the define sets it bakes and the flags it may not declare.
+- `SurfaceShaderContract`: the engine pass an authored surface composes with, the define
+  sets it bakes and the flags it may not declare.
 - `SourceMap`: composed-output lines back to file and line, so
   `VariantValidationError` points at the authored file.
-- `CompiledShaderGraph`: `compile_shader_graph`'s result: the surface
-  provider its master's contract composes (`sample_pbr_surface` or
-  `sample_unlit_surface` and the material's bindings, importing nothing),
-  its `ShaderGraphReflection`, never an asset, and each authored
-  element's WGSL name.
+- `CompiledShaderGraph`: `compile_shader_graph`'s result: the surface provider its
+  master's contract composes (`sample_pbr_surface` or `sample_unlit_surface` and the
+  material's bindings, importing nothing), its `ShaderGraphReflection`, never an asset,
+  and each authored element's WGSL name. Each extension lobe of a PBR graph whose
+  output-node inputs an edge feeds is on, as its `material_has_*` hook answers, and its
+  unfed inputs take the built-in PBR material's defaults.
 
 ## Flow
 

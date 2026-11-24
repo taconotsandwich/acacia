@@ -186,6 +186,7 @@ fn an_unlit_graph_draws_on_the_forward_path() {
     assert_eq!(graph_pixels(&gpu, 1, &graph, &[], FORWARD), want);
 }
 
+mod lobes;
 mod normals;
 mod sampling;
 mod screen_position;

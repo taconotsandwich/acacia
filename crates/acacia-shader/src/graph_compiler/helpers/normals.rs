@@ -21,3 +21,30 @@ pub(super) const TANGENT_TO_WORLD: &str = r#"fn sg_tangent_to_world(in: VertexOu
     return normalize(t * normal.x + b * normal.y + n * normal.z);
 }
 "#;
+
+// The built-in PBR material's anisotropy tangent at an identity UV transform:
+// the mesh tangent basis turns the rotated direction into the world, and
+// Gram-Schmidt lays it in the shading normal's plane. A degenerate basis or
+// direction gives the zero vector, which leaves the surface isotropic.
+pub(super) const ANISOTROPY_TANGENT: &str = r#"fn sg_anisotropy_tangent(
+    in: VertexOutput,
+    normal: vec3<f32>,
+    direction: vec2<f32>,
+    rotation: f32,
+) -> vec3<f32> {
+    let basis = uv_tangent_basis_for(in.world_normal, in.world_tangent, vec2<f32>(1.0), 0.0);
+    if (!basis.valid) {
+        return vec3<f32>(0.0);
+    }
+    let c = cos(rotation);
+    let s = sin(rotation);
+    let turned = vec2<f32>(c * direction.x - s * direction.y, s * direction.x + c * direction.y);
+    let along = basis.t * turned.x + basis.b * turned.y;
+    let in_plane = along - normal * dot(normal, along);
+    let len = length(in_plane);
+    if (len <= 1e-4) {
+        return vec3<f32>(0.0);
+    }
+    return in_plane / len;
+}
+"#;

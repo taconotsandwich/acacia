@@ -280,3 +280,62 @@ fn a_pbr_graph_publishes_named_properties_explicit_samplers_and_no_lobes() {
         }
     );
 }
+
+/// A PBR graph whose output takes the palette constant `constant`, a node
+/// kind and its value port, on the input `pin`.
+fn lobe_pin_graph(pin: &str, constant: (&str, &str)) -> GraphDocument {
+    let source = palette_node(constant.0);
+    let value = port_of(&source, constant.1);
+    let output = palette_node(Keys::NODE_OUTPUT_PBR);
+    let input = port_of(&output, pin);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    graph.edges = vec![value_edge((&source, &value), (&output, &input))];
+    graph.nodes = vec![source, output];
+    graph
+}
+
+#[test]
+fn a_pbr_graph_publishes_the_lobe_of_each_fed_lobe_input() {
+    let float = (Keys::NODE_CONSTANT_FLOAT, Keys::PORT_CONSTANT_FLOAT_VALUE);
+    let vec2 = (Keys::NODE_CONSTANT_VEC2, Keys::PORT_CONSTANT_VEC2_VALUE);
+    let vec3 = (Keys::NODE_CONSTANT_VEC3, Keys::PORT_CONSTANT_VEC3_VALUE);
+    let color = (Keys::NODE_CONSTANT_COLOR, Keys::PORT_CONSTANT_COLOR_VALUE);
+    let lobe = |set: fn(&mut MaterialPbrLobes)| {
+        let mut lobes = MaterialPbrLobes::default();
+        set(&mut lobes);
+        lobes
+    };
+    let clearcoat = lobe(|lobes| lobes.clearcoat = true);
+    let sheen = lobe(|lobes| lobes.sheen = true);
+    let specular = lobe(|lobes| lobes.specular = true);
+    let anisotropy = lobe(|lobes| lobes.anisotropy = true);
+    let transmission = lobe(|lobes| lobes.transmission = true);
+    let cases = [
+        (Keys::PORT_PBR_CLEARCOAT_FACTOR, float, clearcoat),
+        (Keys::PORT_PBR_CLEARCOAT_ROUGHNESS, float, clearcoat),
+        (Keys::PORT_PBR_CLEARCOAT_NORMAL, vec3, clearcoat),
+        (Keys::PORT_PBR_SHEEN_COLOR, color, sheen),
+        (Keys::PORT_PBR_SHEEN_ROUGHNESS, float, sheen),
+        (Keys::PORT_PBR_SPECULAR_FACTOR, float, specular),
+        (Keys::PORT_PBR_SPECULAR_COLOR, color, specular),
+        (Keys::PORT_PBR_ANISOTROPY_STRENGTH, float, anisotropy),
+        (Keys::PORT_PBR_ANISOTROPY_ROTATION, float, anisotropy),
+        (Keys::PORT_PBR_ANISOTROPY_DIRECTION, vec2, anisotropy),
+        (Keys::PORT_PBR_TRANSMISSION_FACTOR, float, transmission),
+        (Keys::PORT_PBR_TRANSMISSION_THICKNESS, float, transmission),
+    ];
+
+    let target = GraphTargetProfile::default();
+    let mut resolver = AnyAsset;
+    for (pin, constant, lobes) in cases {
+        let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(AssetId::new());
+        let output = ShaderGraphCompiler::new()
+            .compile(&lobe_pin_graph(pin, constant), &mut context)
+            .unwrap();
+        assert_eq!(
+            material_of(&output).render,
+            MaterialShaderRenderDescriptor::Pbr { lobes },
+            "{pin}"
+        );
+    }
+}

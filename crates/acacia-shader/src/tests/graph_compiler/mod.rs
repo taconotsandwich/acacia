@@ -97,7 +97,7 @@ fn emits_naga_valid_unlit_and_pbr_surface_providers() {
 fn a_provider_imports_nothing_and_has_no_entry_point() {
     for master in [MasterType::Unlit, MasterType::Pbr] {
         let graph = graph(master, vec![node(100, NodeKind::Master)], vec![]);
-        let (provider, _, _) = lowered(&graph);
+        let (provider, ..) = lowered(&graph);
         preprocess(
             GENERATED_ROOT_PATH,
             &provider,
@@ -164,16 +164,17 @@ fn lowering_is_stable_across_ir_declaration_order() {
         edges.into_iter().rev().collect(),
     );
 
-    let (a_wgsl, a_layout, a_warnings) = lowered(&ordered);
-    let (b_wgsl, b_layout, b_warnings) = lowered(&shuffled);
+    let (a_wgsl, a_lobes, a_layout, a_warnings) = lowered(&ordered);
+    let (b_wgsl, b_lobes, b_layout, b_warnings) = lowered(&shuffled);
 
     assert_eq!(a_wgsl, b_wgsl);
+    assert_eq!(a_lobes, b_lobes);
     assert_eq!(a_layout, b_layout);
     assert_eq!(a_warnings, b_warnings);
 }
 
 /// Lowers `graph` through the sort and the emitter.
-fn lowered(graph: &GraphIR) -> (String, layout::GraphMaterialLayout, Vec<String>) {
+fn lowered(graph: &GraphIR) -> (String, ShaderGraphPbrLobes, layout::GraphMaterialLayout, Vec<String>) {
     let master = graph
         .nodes
         .iter()
@@ -366,5 +367,225 @@ fn an_int_property_is_declared_as_a_signed_uniform() {
     assert_eq!(
         material_member(&composed_module(&with_count), "Count"),
         &TypeInner::Scalar(naga::Scalar::I32)
+    );
+}
+
+/// A PBR graph whose master takes each `(constant, input)` feed, the constant
+/// at node `n` for the feed's 1-based position.
+fn pbr_graph(feeds: &[(NodeKind, u32)]) -> GraphIR {
+    let mut nodes = vec![node(100, NodeKind::Master)];
+    let mut edges = Vec::new();
+    for (id, (kind, port)) in (1..).zip(feeds) {
+        nodes.push(node(id, kind.clone()));
+        edges.push(edge(id, 100, *port));
+    }
+    graph(MasterType::Pbr, nodes, edges)
+}
+
+/// Asserts `compiled` carries exactly `lobes`: in its reflection, in the slab
+/// hooks the passes route by, and in the tangent helper only anisotropy calls.
+fn assert_lobes(compiled: &CompiledGraph, lobes: ShaderGraphPbrLobes) {
+    assert_eq!(compiled.lobes, lobes);
+    assert_eq!(compiled.reflection().master, ShaderGraphMaster::Pbr { lobes });
+    for (hook, on) in [
+        ("material_has_clearcoat", lobes.clearcoat),
+        ("material_has_sheen", lobes.sheen),
+        ("material_has_anisotropy", lobes.anisotropy),
+    ] {
+        let answer = format!("fn {hook}() -> bool {{ return {on}; }}");
+        assert!(compiled.wgsl.contains(&answer), "{answer}");
+    }
+    assert_eq!(compiled.wgsl.contains("fn sg_anisotropy_tangent("), lobes.anisotropy);
+}
+
+#[test]
+fn a_pbr_master_without_lobe_feeds_keeps_every_lobe_at_rest() {
+    let graph = pbr_graph(&[(NodeKind::ConstVec3([0.2, 0.4, 0.6]), 0)]);
+    let compiled = compile_graph(&graph, &BTreeSet::new()).expect("PBR graph");
+
+    assert_lobes(&compiled, ShaderGraphPbrLobes::default());
+    for field in ["clearcoat", "sheen", "specular", "transmission", "thickness", "aniso"] {
+        assert!(!compiled.wgsl.contains(&format!("surface.{field}")), "{field}");
+    }
+}
+
+#[test]
+fn each_fed_lobe_input_turns_on_its_lobe_with_the_built_in_defaults() {
+    let lobe = |set: fn(&mut ShaderGraphPbrLobes)| {
+        let mut lobes = ShaderGraphPbrLobes::default();
+        set(&mut lobes);
+        lobes
+    };
+    let clearcoat = lobe(|lobes| lobes.clearcoat = true);
+    let sheen = lobe(|lobes| lobes.sheen = true);
+    let specular = lobe(|lobes| lobes.specular = true);
+    let anisotropy = lobe(|lobes| lobes.anisotropy = true);
+    let transmission = lobe(|lobes| lobes.transmission = true);
+    let float = NodeKind::ConstFloat(0.5);
+    let vec3 = NodeKind::ConstVec3([0.0, 1.0, 0.0]);
+    let cases: [(u32, &NodeKind, ShaderGraphPbrLobes, [&str; 3]); 12] = [
+        (
+            7,
+            &float,
+            clearcoat,
+            [
+                "surface.clearcoat = saturate(n1);",
+                "surface.clearcoat_roughness = 0.0;",
+                "surface.clearcoat_normal = normalize(in.world_normal);",
+            ],
+        ),
+        (
+            8,
+            &float,
+            clearcoat,
+            [
+                "surface.clearcoat = saturate(0.0);",
+                "surface.clearcoat_roughness = n1;",
+                "surface.clearcoat_normal = normalize(in.world_normal);",
+            ],
+        ),
+        (
+            9,
+            &vec3,
+            clearcoat,
+            [
+                "surface.clearcoat = saturate(0.0);",
+                "surface.clearcoat_roughness = 0.0;",
+                "surface.clearcoat_normal = normalize(n1);",
+            ],
+        ),
+        (
+            10,
+            &vec3,
+            sheen,
+            [
+                "surface.sheen_color = max(n1, vec3<f32>(0.0));",
+                "surface.sheen_roughness = saturate(0.0);",
+                "",
+            ],
+        ),
+        (
+            11,
+            &float,
+            sheen,
+            [
+                "surface.sheen_color = max(vec3<f32>(0.0), vec3<f32>(0.0));",
+                "surface.sheen_roughness = saturate(n1);",
+                "",
+            ],
+        ),
+        (
+            12,
+            &float,
+            specular,
+            [
+                "let _out_specular = n1;",
+                "surface.specular_f0 = min(vec3<f32>(0.04) * vec3<f32>(1.0), vec3<f32>(1.0)) * _out_specular;",
+                "surface.specular_f90 = _out_specular;",
+            ],
+        ),
+        (
+            13,
+            &vec3,
+            specular,
+            [
+                "let _out_specular = 1.0;",
+                "surface.specular_f0 = min(vec3<f32>(0.04) * n1, vec3<f32>(1.0)) * _out_specular;",
+                "surface.specular_f90 = _out_specular;",
+            ],
+        ),
+        (
+            14,
+            &float,
+            anisotropy,
+            [
+                "surface.aniso_t = sg_anisotropy_tangent(in, surface.normal, vec2<f32>(1.0, 0.0), 0.0);",
+                "surface.anisotropy = select(0.0, clamp(n1, -1.0, 1.0), dot(surface.aniso_t, surface.aniso_t) > 0.0);",
+                "",
+            ],
+        ),
+        (
+            15,
+            &float,
+            anisotropy,
+            [
+                "surface.aniso_t = sg_anisotropy_tangent(in, surface.normal, vec2<f32>(1.0, 0.0), n1);",
+                "surface.anisotropy = select(0.0, clamp(0.0, -1.0, 1.0), dot(surface.aniso_t, surface.aniso_t) > 0.0);",
+                "",
+            ],
+        ),
+        (
+            16,
+            &NodeKind::ConstVec2([0.0, 1.0]),
+            anisotropy,
+            [
+                "surface.aniso_t = sg_anisotropy_tangent(in, surface.normal, n1, 0.0);",
+                "surface.anisotropy = select(0.0, clamp(0.0, -1.0, 1.0), dot(surface.aniso_t, surface.aniso_t) > 0.0);",
+                "",
+            ],
+        ),
+        (
+            17,
+            &float,
+            transmission,
+            [
+                "surface.transmission = saturate(n1);",
+                "surface.thickness = max(0.0, 0.0);",
+                "",
+            ],
+        ),
+        (
+            18,
+            &float,
+            transmission,
+            [
+                "surface.transmission = saturate(0.0);",
+                "surface.thickness = max(n1, 0.0);",
+                "",
+            ],
+        ),
+    ];
+
+    for (port, kind, lobes, statements) in cases {
+        let graph = pbr_graph(&[((*kind).clone(), port)]);
+        let compiled = compile_graph(&graph, &BTreeSet::new()).expect("lobe graph");
+
+        assert_lobes(&compiled, lobes);
+        let body: Vec<&str> = compiled
+            .wgsl
+            .lines()
+            .map(str::trim)
+            .skip_while(|line| !line.starts_with(");"))
+            .skip(1)
+            .take_while(|line| !line.starts_with("surface.gi_index"))
+            .collect();
+        let expected: Vec<&str> = statements.into_iter().filter(|line| !line.is_empty()).collect();
+        assert_eq!(body, expected, "input {port}");
+    }
+}
+
+#[test]
+fn a_master_fed_on_every_lobe_input_carries_every_lobe() {
+    let feeds: Vec<(NodeKind, u32)> = (7..=18)
+        .map(|port| {
+            let kind = match port {
+                9 | 10 | 13 => NodeKind::ConstVec3([0.25, 0.5, 0.75]),
+                16 => NodeKind::ConstVec2([0.0, 1.0]),
+                _ => NodeKind::ConstFloat(0.5),
+            };
+            (kind, port)
+        })
+        .collect();
+    let compiled = compile_graph(&pbr_graph(&feeds), &BTreeSet::new()).expect("lobed graph");
+
+    assert_lobes(
+        &compiled,
+        ShaderGraphPbrLobes {
+            clearcoat: true,
+            sheen: true,
+            specular: true,
+            anisotropy: true,
+            transmission: true,
+        },
     );
 }

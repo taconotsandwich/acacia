@@ -29,7 +29,7 @@ fn every_palette_node_compiles_deterministically() {
         assert_eq!(first_diagnostics, second_diagnostics, "{}", definition.reference.key);
         let surface = match first.reflection.master {
             ShaderGraphMaster::Unlit => "fn sample_unlit_surface(",
-            ShaderGraphMaster::Pbr => "fn sample_pbr_surface(",
+            ShaderGraphMaster::Pbr { .. } => "fn sample_pbr_surface(",
         };
         assert!(first.wgsl.contains(surface), "{}", definition.reference.key);
     }

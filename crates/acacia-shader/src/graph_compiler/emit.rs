@@ -18,6 +18,7 @@ mod support;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
+use crate::ShaderGraphPbrLobes;
 use crate::graph_compiler::CompileError;
 use crate::graph_compiler::helpers::builtin_helper;
 use crate::graph_compiler::ir::{GraphIR, MasterType, NodeId, PortType};
@@ -26,12 +27,13 @@ use crate::graph_compiler::types::coerce_expr;
 
 use support::{emit_bindings, node_by_id, vec4_literal, wgsl_f32};
 
-/// Emit the surface provider, the property layout, and any non-fatal warnings.
+/// Emit the surface provider, the extension lobes its master turns on, the
+/// property layout, and any non-fatal warnings.
 pub fn emit(
     graph: &GraphIR,
     master_id: NodeId,
     order: &[NodeId],
-) -> Result<(String, GraphMaterialLayout, Vec<String>), CompileError> {
+) -> Result<(String, ShaderGraphPbrLobes, GraphMaterialLayout, Vec<String>), CompileError> {
     let mut ctx = EmitCtx::new(graph, compute_layout(graph));
 
     for &id in order {
@@ -42,8 +44,8 @@ pub fn emit(
         ctx.emit_node(node)?;
     }
 
-    let surface = match graph.master_type {
-        MasterType::Unlit => ctx.emit_unlit_master(master_id)?,
+    let (surface, lobes) = match graph.master_type {
+        MasterType::Unlit => (ctx.emit_unlit_master(master_id)?, ShaderGraphPbrLobes::default()),
         MasterType::Pbr => ctx.emit_pbr_master(master_id)?,
     };
 
@@ -68,7 +70,7 @@ pub fn emit(
     out.push_str(&surface);
 
     let EmitCtx { layout, warnings, .. } = ctx;
-    Ok((out, layout, warnings))
+    Ok((out, lobes, layout, warnings))
 }
 
 /// A WGSL value reference (`let` name) plus its graph type.

@@ -127,9 +127,14 @@ fn material_shader_descriptor(source: AssetId, reflection: &ShaderGraphReflectio
             .collect(),
         render: match reflection.master {
             ShaderGraphMaster::Unlit => MaterialShaderRenderDescriptor::Unlit,
-            ShaderGraphMaster::Pbr => MaterialShaderRenderDescriptor::Pbr {
-                // No graph output is an extension lobe.
-                lobes: MaterialPbrLobes::default(),
+            ShaderGraphMaster::Pbr { lobes } => MaterialShaderRenderDescriptor::Pbr {
+                lobes: MaterialPbrLobes {
+                    clearcoat: lobes.clearcoat,
+                    sheen: lobes.sheen,
+                    specular: lobes.specular,
+                    anisotropy: lobes.anisotropy,
+                    transmission: lobes.transmission,
+                },
             },
         },
     }

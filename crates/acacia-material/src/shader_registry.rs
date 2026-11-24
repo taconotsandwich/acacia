@@ -512,6 +512,7 @@ pub fn surface_shader_contract(
                 "shaders/common/vertex.wgsl",
                 "shaders/common/color.wgsl",
                 "shaders/common/screen_uv.wgsl",
+                "shaders/common/material.wgsl",
                 "shaders/pbr/shading/surface.wgsl",
             ][..],
             "shaders/pbr/passes.wgsl",

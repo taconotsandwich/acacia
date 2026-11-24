@@ -43,7 +43,8 @@ pub use graph_authoring::{
 };
 #[cfg(feature = "graph-authoring")]
 pub use graph_reflection::{
-    ShaderGraphMaster, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform, ShaderGraphValue,
+    ShaderGraphMaster, ShaderGraphPbrLobes, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform,
+    ShaderGraphValue,
 };
 pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 #[cfg(feature = "authoring")]

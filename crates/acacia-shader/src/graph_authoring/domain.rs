@@ -14,6 +14,7 @@ use super::ShaderGraphDescriptorKeys as Keys;
 mod custom_function;
 mod inputs;
 mod normals;
+mod outputs;
 mod textures;
 
 use inputs::Input;
@@ -365,31 +366,8 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         normals::blend(),
         normals::tangent_to_world(),
         custom_function::node_kind(),
-        kind(
-            Keys::NODE_OUTPUT_UNLIT,
-            "Unlit Output",
-            "Output",
-            vec![
-                input(Keys::PORT_UNLIT_COLOR, "Color", Keys::TYPE_COLOR),
-                input(Keys::PORT_UNLIT_ALPHA, "Alpha", Keys::TYPE_FLOAT),
-            ],
-            Vec::new(),
-        ),
-        kind(
-            Keys::NODE_OUTPUT_PBR,
-            "PBR Output",
-            "Output",
-            vec![
-                input(Keys::PORT_PBR_ALBEDO, "Albedo", Keys::TYPE_COLOR),
-                input(Keys::PORT_PBR_NORMAL, "Normal", Keys::TYPE_VEC3),
-                input(Keys::PORT_PBR_METALLIC, "Metallic", Keys::TYPE_FLOAT),
-                input(Keys::PORT_PBR_ROUGHNESS, "Roughness", Keys::TYPE_FLOAT),
-                input(Keys::PORT_PBR_EMISSION, "Emission", Keys::TYPE_COLOR),
-                input(Keys::PORT_PBR_AO, "AO", Keys::TYPE_FLOAT),
-                input(Keys::PORT_PBR_ALPHA, "Alpha", Keys::TYPE_FLOAT),
-            ],
-            Vec::new(),
-        ),
+        outputs::unlit(),
+        outputs::pbr(),
     ]
 }
 

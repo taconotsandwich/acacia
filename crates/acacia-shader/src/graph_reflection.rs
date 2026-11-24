@@ -7,7 +7,18 @@ use acacia_core::{AssetId, TextureColorSpace};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaderGraphMaster {
     Unlit,
-    Pbr,
+    Pbr { lobes: ShaderGraphPbrLobes },
+}
+
+/// The extension lobes a PBR graph's surface carries: each one whose inputs
+/// on the output node any edge feeds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ShaderGraphPbrLobes {
+    pub clearcoat: bool,
+    pub sheen: bool,
+    pub specular: bool,
+    pub anisotropy: bool,
+    pub transmission: bool,
 }
 
 /// The value of a uniform property.

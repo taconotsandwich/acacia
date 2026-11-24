@@ -191,6 +191,7 @@ pub fn builtin_helper(id: &str) -> Option<&'static str> {
     match id {
         "sg_normal_blend" => Some(normals::BLEND),
         "sg_tangent_to_world" => Some(normals::TANGENT_TO_WORLD),
+        "sg_anisotropy_tangent" => Some(normals::ANISOTROPY_TANGENT),
         "perlin_noise" => Some(PERLIN),
         "sg_rotate_uv" => Some(ROTATE_UV),
         "sg_checker" => Some(CHECKER),

@@ -31,7 +31,10 @@ use acacia_rhi::TextureViewDimension;
 use crate::preprocessor::preprocess;
 use crate::source_provider::InMemorySourceProvider;
 
-use crate::{ShaderGraphMaster, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform, ShaderGraphValue};
+use crate::{
+    ShaderGraphMaster, ShaderGraphPbrLobes, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform,
+    ShaderGraphValue,
+};
 pub(crate) use ir::{
     CustomFn, EdgeIR, GraphIR, MasterType, NodeIR, NodeId, NodeKind, PortType, PropertyDefault, PropertyIR,
 };
@@ -51,6 +54,9 @@ pub(crate) struct CompiledGraph {
     pub wgsl: String,
     /// The master/lighting model this graph targets.
     pub master: MasterType,
+    /// The extension lobes a PBR master's fed inputs turn on; none for an
+    /// unlit master.
+    pub lobes: ShaderGraphPbrLobes,
     /// Bind-group-3 layout (uniform members + texture slots) naming each
     /// property's WGSL identifiers.
     pub layout: GraphMaterialLayout,
@@ -63,7 +69,7 @@ impl CompiledGraph {
         ShaderGraphReflection {
             master: match self.master {
                 MasterType::Unlit => ShaderGraphMaster::Unlit,
-                MasterType::Pbr => ShaderGraphMaster::Pbr,
+                MasterType::Pbr => ShaderGraphMaster::Pbr { lobes: self.lobes },
             },
             uniforms: self
                 .layout
@@ -106,6 +112,7 @@ impl CompiledGraph {
             "#import \"../common/screen_uv.wgsl\"\n",
         ));
         if self.master == MasterType::Pbr {
+            root.push_str("#import \"../common/material.wgsl\"\n");
             root.push_str("#import \"../pbr/shading/surface.wgsl\"\n");
         }
         root.push_str(&self.wgsl);
@@ -199,12 +206,13 @@ pub(crate) fn compile_graph(graph: &GraphIR, defines: &BTreeSet<String>) -> Resu
     }
     let live_order: Vec<NodeId> = order.into_iter().filter(|id| reachable.contains(id)).collect();
 
-    let (wgsl, layout, emit_warnings) = emit::emit(graph, master_id, &live_order)?;
+    let (wgsl, lobes, layout, emit_warnings) = emit::emit(graph, master_id, &live_order)?;
     warnings.extend(emit_warnings);
 
     let compiled = CompiledGraph {
         wgsl,
         master: graph.master_type,
+        lobes,
         layout,
         warnings,
     };
@@ -265,6 +273,10 @@ fn common_provider() -> InMemorySourceProvider {
     provider.insert(
         "shaders/common/gbuffer_header.wgsl",
         include_str!("../../../../shaders/common/gbuffer_header.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/material.wgsl",
+        include_str!("../../../../shaders/common/material.wgsl"),
     );
     provider.insert(
         "shaders/pbr/shading/surface.wgsl",

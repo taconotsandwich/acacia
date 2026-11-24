@@ -150,6 +150,18 @@ impl ShaderGraphDescriptorKeys {
     pub const PORT_PBR_EMISSION: &'static str = "acacia.shader.port.pbr.emission";
     pub const PORT_PBR_AO: &'static str = "acacia.shader.port.pbr.ao";
     pub const PORT_PBR_ALPHA: &'static str = "acacia.shader.port.pbr.alpha";
+    pub const PORT_PBR_CLEARCOAT_FACTOR: &'static str = "acacia.shader.port.pbr.clearcoat.factor";
+    pub const PORT_PBR_CLEARCOAT_ROUGHNESS: &'static str = "acacia.shader.port.pbr.clearcoat.roughness";
+    pub const PORT_PBR_CLEARCOAT_NORMAL: &'static str = "acacia.shader.port.pbr.clearcoat.normal";
+    pub const PORT_PBR_SHEEN_COLOR: &'static str = "acacia.shader.port.pbr.sheen.color";
+    pub const PORT_PBR_SHEEN_ROUGHNESS: &'static str = "acacia.shader.port.pbr.sheen.roughness";
+    pub const PORT_PBR_SPECULAR_FACTOR: &'static str = "acacia.shader.port.pbr.specular.factor";
+    pub const PORT_PBR_SPECULAR_COLOR: &'static str = "acacia.shader.port.pbr.specular.color";
+    pub const PORT_PBR_ANISOTROPY_STRENGTH: &'static str = "acacia.shader.port.pbr.anisotropy.strength";
+    pub const PORT_PBR_ANISOTROPY_ROTATION: &'static str = "acacia.shader.port.pbr.anisotropy.rotation";
+    pub const PORT_PBR_ANISOTROPY_DIRECTION: &'static str = "acacia.shader.port.pbr.anisotropy.direction";
+    pub const PORT_PBR_TRANSMISSION_FACTOR: &'static str = "acacia.shader.port.pbr.transmission.factor";
+    pub const PORT_PBR_TRANSMISSION_THICKNESS: &'static str = "acacia.shader.port.pbr.transmission.thickness";
 }
 
 /// Return the canonical Shader Graph domain descriptor.
