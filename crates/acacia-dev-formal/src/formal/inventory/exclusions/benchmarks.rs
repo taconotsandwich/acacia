@@ -192,6 +192,13 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-ecs",
+        target: "schedule_wall",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-ecs benchmark `schedule_wall` is excluded from correctness evidence because Criterion wall-clock scheduler measurements have no qualifying libtest correctness ledger.",
+    },
+    ExclusionRow {
+        package: "acacia-ecs",
         target: "transform_scale",
         target_kind: "bench",
         target_class: "benchmark",
@@ -308,6 +315,13 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-net benchmark `replication_sparse` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-physics3d-rapier",
+        target: "tier_stress",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-physics3d-rapier example `tier_stress` is excluded from correctness evidence because the tier workload reports profiler timing measurements and Cargo test does not execute its main.",
     },
     ExclusionRow {
         package: "acacia-pkg",
@@ -427,6 +441,20 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-tilemap benchmark `collision_regeneration` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-tween",
+        target: "admission_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-tween benchmark `admission_costs` is excluded from correctness evidence because Criterion admission instruction and timing measurements have no qualifying libtest correctness ledger.",
+    },
+    ExclusionRow {
+        package: "acacia-tween",
+        target: "runtime_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-tween benchmark `runtime_costs` is excluded from correctness evidence because Criterion runtime scaling measurements have no qualifying libtest correctness ledger.",
     },
     ExclusionRow {
         package: "acacia-video",
