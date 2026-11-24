@@ -177,6 +177,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (440, "perspective", "400px"),
     (441, "perspective-origin", "left 30%"),
     (442, "backface-visibility", "hidden"),
+    (443, "hit-test-alpha", "0.5"),
 ];
 
 #[test]

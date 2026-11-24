@@ -270,6 +270,9 @@ pub struct ComputedStyle {
     /// CSS `backface-visibility`: whether this box, and everything inside it,
     /// is drawn and hit while its back faces the viewer.
     pub backface_visibility: BackfaceVisibility,
+    /// CSS `hit-test-alpha`: how opaque the image this element shows has to be
+    /// under the pointer for the pointer to hit it. Zero hits the whole box.
+    pub hit_test_alpha: f32,
 
     /// CSS `clip-path`: the shape this box and everything inside it is cut to.
     /// Layout never reads it, so a clipped box takes exactly the room it would
@@ -449,6 +452,7 @@ impl Default for ComputedStyle {
             perspective: Perspective::None,
             perspective_origin: TransformOrigin::default(),
             backface_visibility: BackfaceVisibility::Visible,
+            hit_test_alpha: 0.0,
             clip_path: ClipPath::None,
             mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),

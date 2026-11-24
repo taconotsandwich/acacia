@@ -203,6 +203,7 @@ public enum UiPropertyId : uint
     Perspective = 440,
     PerspectiveOrigin = 441,
     BackfaceVisibility = 442,
+    HitTestAlpha = 443,
 
     Text = 1000,
     Value = 1001,

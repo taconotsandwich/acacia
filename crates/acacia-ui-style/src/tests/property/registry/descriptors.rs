@@ -225,6 +225,7 @@ fn damage_classes_match_documented_css_behavior() {
         ("perspective", UiDamage::PAINT),
         ("perspective-origin", UiDamage::PAINT),
         ("backface-visibility", UiDamage::PAINT),
+        ("hit-test-alpha", UiDamage::NONE),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");
@@ -260,7 +261,8 @@ fn damage_classes_match_documented_css_behavior() {
             "animation-timing-function",
             "scrollbar-button-step",
             "scrollbar-track-press",
-            "scrollbar-transition"
+            "scrollbar-transition",
+            "hit-test-alpha"
         ],
         "a property that rebuilds nothing must be deliberate"
     );

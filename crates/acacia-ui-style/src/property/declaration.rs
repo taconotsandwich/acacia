@@ -248,6 +248,7 @@ pub enum CssProperty {
     /// `backface-visibility`: whether this box is drawn, and hit, while it is
     /// turned away from the viewer.
     BackfaceVisibility(BackfaceVisibility),
+    HitTestAlpha(f32),
 
     BorderImageSource(String),
     /// Sides plus the `fill` keyword.

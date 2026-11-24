@@ -408,6 +408,7 @@ entry db22e466-c686-5a2c-ae36-5326f870c8d1 element tabs acacia-ui-core.element.t
 entry db85a0f0-01d9-505f-83c8-4963b043726f keyword manipulation acacia-ui-style.keyword.manipulation coverage=ui_style_cascade
 entry dc9d9be0-40f3-54a8-8d2e-86b7702dd603 attribute key-claims acacia-ui-core.attribute.key-claims coverage=ui_focus
 entry dd8e8476-e931-533b-8745-a9f9c4d2a868 attribute navigation-right acacia-ui-core.attribute.navigation-right coverage=ui_focus
+entry dde336c2-7070-5145-a5be-9bc86a287e29 property hit-test-alpha acacia-ui-style.property.hit-test-alpha coverage=ui_style_cascade
 entry dde522e4-4956-5b37-8e06-7fa29ca1fe2a attribute data-bind-class acacia-ui-core.attribute.data-bind-class coverage=ui_bindings
 entry de8bba7c-310e-55a8-abdc-28453558389b shorthand border-image acacia-ui-style.shorthand.border-image coverage=ui_style_cascade
 entry df22255c-6183-557e-b661-7f0ffc22c639 property transition-delay acacia-ui-style.property.transition-delay coverage=ui_style_cascade

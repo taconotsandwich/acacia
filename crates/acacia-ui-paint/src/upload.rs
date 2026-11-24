@@ -68,6 +68,8 @@ struct UiImageUploadInput<'a> {
     pipeline_res: &'a UiPipelineRes,
     image_sources: &'a [UiImageSource],
     image_resolvers: Option<&'a UiImageResolvers>,
+    /// Where the alpha of the images some element hit-tests with is kept.
+    coverage: Option<&'a mut crate::UiImageCoverage>,
 }
 
 // ---------------------------------------------------------------------------
@@ -195,6 +197,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let asset_server = resources.borrow::<AssetServer>();
     let image_resolvers = resources.borrow::<UiImageResolvers>();
+    let mut coverage = resources.borrow_mut::<crate::UiImageCoverage>();
     let Some(pipelines) = resources.borrow::<UiPipelines>() else {
         return;
     };
@@ -278,6 +281,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
                 pipeline_res,
                 image_sources: &upload_scratch.image_sources,
                 image_resolvers: image_resolvers.as_deref(),
+                coverage: coverage.as_deref_mut(),
             },
             &mut upload_scratch.resolved_images,
         );

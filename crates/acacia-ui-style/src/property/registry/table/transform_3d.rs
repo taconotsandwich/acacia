@@ -1,9 +1,10 @@
-//! 3D transform rows: identifiers 440-459.
+//! 3D transform and hit shape rows: identifiers 440-459.
 //!
 //! How a box's children are seen when their transforms tilt them out of the
-//! plane. Every one of them changes only what is drawn and hit, never where a
-//! box is laid out, and none inherits: a perspective is the eye one box's
-//! children are seen from, not something each descendant carries.
+//! plane, and which of a box the pointer can hit. Every one of them changes
+//! only what is drawn and hit, never where a box is laid out, and none
+//! inherits: a perspective is the eye one box's children are seen from, not
+//! something each descendant carries.
 //!
 //! The rows expand at the table root, so they read the names it imports.
 
@@ -35,6 +36,14 @@ macro_rules! rows_transform_3d {
             }),
             initial "visible",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
+
+        // How opaque an image element's own picture has to be under the
+        // pointer for the pointer to hit it. Zero, the initial value, hits the
+        // whole box; nothing is drawn differently either way.
+        443, "hit-test-alpha", HitTestAlpha -> hit_test_alpha,
+            grammar grammar!(parse_number => CssProperty::HitTestAlpha),
+            initial "0",
+            kinds [Number], editor control::UNIT, damage NONE;
 
         }
     };

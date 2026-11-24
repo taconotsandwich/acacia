@@ -32,6 +32,7 @@ struct HitTestContext<'a> {
     tree: MountedDom<'a>,
     layout_tree: &'a LayoutTree,
     inline_layout: &'a crate::canvas_state::InlineLayoutState,
+    coverage: &'a acacia_ui_paint::UiCoverageMasks,
     point: [f32; 2],
 }
 
@@ -101,7 +102,14 @@ fn hit_test_node(
         let fragments = context.inline_layout.fragments(idx);
         let contains_point = point.is_some_and(|point| {
             if fragments.is_empty() {
-                return rect.contains(point);
+                return rect.contains(point)
+                    && super::coverage::is_opaque_at(
+                        context.tree,
+                        context.coverage,
+                        idx,
+                        [layout.x, layout.y, layout.width, layout.height],
+                        point,
+                    );
             }
             fragments.iter().any(|fragment| {
                 HitTestRect::of([
@@ -228,6 +236,7 @@ fn walk_boxes_at(
         tree: state.view(),
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
+        coverage: &state.image_coverage,
         point: canvas_position,
     };
     let root = HitTestWalkState {

@@ -188,6 +188,7 @@ fn authored_values_read_back_as_what_writes_them() {
         ("perspective", "none"),
         ("perspective-origin", "10px 80%"),
         ("backface-visibility", "hidden"),
+        ("hit-test-alpha", "0.5"),
         ("filter", "contrast(0.5) brightness(2) blur(3px)"),
         ("box-shadow", "inset 2px 3px 4px -1px red, 1px 1px blue"),
         (

@@ -27,8 +27,12 @@ pub(super) fn resolve_referenced_ui_images_into(
         pipeline_res,
         image_sources,
         image_resolvers,
+        mut coverage,
     } = input;
     resolved_images.clear();
+    if let Some(coverage) = coverage.as_deref_mut() {
+        coverage.retain_wanted();
+    }
     let Some(asset_server) = asset_server else {
         return;
     };
@@ -59,6 +63,9 @@ pub(super) fn resolve_referenced_ui_images_into(
         let Some(image) = handle.get() else {
             continue;
         };
+        if let Some(coverage) = coverage.as_deref_mut() {
+            coverage.record(key, &image);
+        }
         if !gpu_buffers.has_image_source(source) {
             match gpu_buffers.ensure_image_source_texture(gpu, pipeline_res, source, &image) {
                 Ok(_) => {}

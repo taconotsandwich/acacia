@@ -204,6 +204,9 @@ pub struct MountedUiInstance {
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
+    /// The image alpha masks the canvas hit-tests `hit-test-alpha` against,
+    /// handed over by paint each frame.
+    pub(crate) image_coverage: acacia_ui_paint::UiCoverageMasks,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
     pub(crate) structural_readers: crate::systems::style::RelationIndex,
     pub stylesheets: Vec<Stylesheet>,
@@ -388,6 +391,7 @@ impl MountedUiInstance {
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
+            image_coverage: Default::default(),
             pending_layout_structure: Default::default(),
             structural_readers: Default::default(),
             inline_stylesheet_count: seed.stylesheets.len(),

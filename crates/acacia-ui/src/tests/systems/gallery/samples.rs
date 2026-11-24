@@ -154,6 +154,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("perspective", "400px"),
     ("perspective-origin", "left 30%"),
     ("backface-visibility", "hidden"),
+    ("hit-test-alpha", "0.5"),
     ("outline-width", "2px"),
     ("outline-color", "#00ff00"),
     ("outline-style", "dashed"),

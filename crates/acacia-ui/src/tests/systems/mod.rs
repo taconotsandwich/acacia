@@ -112,6 +112,7 @@ include!("replaced_images.rs");
 include!("background_clip.rs");
 include!("transforms.rs");
 include!("transforms_3d.rs");
+include!("hit_test_alpha.rs");
 include!("layers.rs");
 include!("masks.rs");
 include!("filters.rs");

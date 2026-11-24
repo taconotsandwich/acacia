@@ -21,6 +21,14 @@ pub fn ui_paint_system(world: &mut World) {
     if !world.resources().contains::<UiGradientRamps>() {
         world.insert_resource(UiGradientRamps::new());
     }
+    // The image masks `hit-test-alpha` reads are asked for here and built by
+    // the upload, so they too outlive a frame.
+    if !world
+        .resources()
+        .contains::<acacia_ui_paint::UiImageCoverage>()
+    {
+        world.insert_resource(acacia_ui_paint::UiImageCoverage::default());
+    }
     let frame_context = ui_frame_context(world);
     let prepared_world_text = super::world_text::prepare_world_text(world);
     let resources = world.resources();
@@ -47,6 +55,12 @@ pub fn ui_paint_system(world: &mut World) {
     }
     if let Some(server) = resources.borrow::<acacia_loader::AssetServer>() {
         super::vector::resolve_vector_images(&mut store, &server);
+    }
+    if let Some(mut coverage) = resources.borrow_mut::<acacia_ui_paint::UiImageCoverage>() {
+        super::super::input::share_coverage(
+            store.iter_mut().map(|(_, state)| state),
+            &mut coverage,
+        );
     }
 
     // A placed mounted canvas is drawn by its host, at its element, so it is

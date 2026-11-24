@@ -318,3 +318,4 @@ schema_version 1
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible
 442 backface-visibility ba0301 hidden
+443 hit-test-alpha bb0300000000 0
