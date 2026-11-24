@@ -188,6 +188,7 @@ test-support = [
     "acacia-audio?/test-support",
     "acacia-audio-mixer?/test-support",
     "acacia-behavior?/graph-authoring",
+    "acacia-ui-compiler?/authoring",
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
 ]

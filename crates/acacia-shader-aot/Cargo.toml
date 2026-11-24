@@ -229,7 +229,7 @@ acacia-environment = { path = "../acacia-environment", features = ["runtime-rend
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", optional = true }
 acacia-water = { path = "../acacia-water", features = ["runtime-render", "shader-authoring"], optional = true }
 acacia-window = { path = "../acacia-window", optional = true }

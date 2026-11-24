@@ -43,7 +43,7 @@ include!("script_lifecycle/node_reparent.rs");
 #[path = "script_lifecycle/behavior_lifecycle.rs"]
 mod behavior_lifecycle;
 
-#[cfg(feature = "acacia-ui")]
+#[cfg(all(feature = "acacia-ui", feature = "test-support"))]
 #[path = "script_lifecycle/ui_presentation.rs"]
 mod ui_presentation;
 

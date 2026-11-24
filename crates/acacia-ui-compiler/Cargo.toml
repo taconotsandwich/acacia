@@ -4,17 +4,26 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+default = []
+# Compiling and describing documents writes compiled documents, a build-time
+# act. Without it the crate parses source and assembles the authoring
+# manifest, which a game-linked crate may do; the tooling hosts that compile
+# documents turn it on.
+authoring = ["acacia-ui-core/authoring"]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
+acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 html5ever = { workspace = true }
 markup5ever = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 tempfile.workspace = true
 
 [lints]

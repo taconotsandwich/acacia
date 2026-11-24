@@ -477,7 +477,7 @@ acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-validation = { path = "../acacia-validation" }
 acacia-water = { path = "../acacia-water", optional = true }

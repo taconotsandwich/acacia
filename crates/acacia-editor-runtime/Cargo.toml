@@ -535,7 +535,7 @@ acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 # Tests stage UI documents the way a project does: markup compiled to the bytes
 # an import writes.
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # The video presentation readback test drives the UI paint pipeline directly:
 # it builds the pipelines, uploads a frame's planes, and renders one surface.

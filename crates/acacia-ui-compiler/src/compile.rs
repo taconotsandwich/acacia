@@ -9,7 +9,7 @@ mod slot;
 mod styles;
 pub(crate) mod template;
 
-pub use elements::{LOCAL_ID_ATTRIBUTE, is_authoring_identity};
+pub use elements::is_authoring_identity;
 
 use acacia_ui_api::UiAuthoringManifest;
 use acacia_ui_core::compiled::{

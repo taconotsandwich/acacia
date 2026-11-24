@@ -4,7 +4,11 @@ use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui::UiElementId;
 use acacia_ui::script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
+// The mounted driver's test compiles its document from markup, which only a
+// `test-support` build can do.
+#[cfg(feature = "test-support")]
 mod mounted;
+#[cfg(feature = "test-support")]
 pub(crate) use mounted::{script_ui_plugin_mounted_instance, script_ui_plugin_mounted_stage};
 mod quit;
 pub(crate) use quit::script_ui_plugin_quit_count;
@@ -169,6 +173,7 @@ pub(crate) fn script_ui_plugin_first_command() -> u64 {
 
 /// Reset the observations so a test starts from a known baseline.
 pub(crate) fn script_ui_plugin_reset() {
+    #[cfg(feature = "test-support")]
     mounted::reset();
     quit::reset();
     READER_UPDATES.store(0, Ordering::SeqCst);

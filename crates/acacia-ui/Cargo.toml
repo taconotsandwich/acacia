@@ -64,7 +64,7 @@ acacia-loader = { path = "../acacia-loader", features = ["development"] }
 # Tests author documents the way a project does — as HTML and CSS the compiler
 # turns into the bytes the runtime mounts. The compiler is a build-time crate:
 # the runtime never depends on it.
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 # The diagnostic a canvas gets when its document will not load is asserted

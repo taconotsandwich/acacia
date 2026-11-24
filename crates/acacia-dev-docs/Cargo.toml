@@ -24,7 +24,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 tempfile.workspace = true
 
 [lints]

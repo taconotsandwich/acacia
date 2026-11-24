@@ -7,11 +7,15 @@
 //! runtime mounts. Nothing it produces needs parsing again.
 //!
 //! This crate is build-time: the importer and the editor depend on it, the
-//! runtime does not.
+//! runtime does not. Compiling and describing a document sit behind the
+//! `authoring` feature, because they write compiled documents; parsing source
+//! and assembling the authoring manifest do not.
 
 #![forbid(unsafe_code)]
 
+#[cfg(any(feature = "authoring", test))]
 pub mod compile;
+#[cfg(any(feature = "authoring", test))]
 pub mod descriptor;
 pub mod diagnostic;
 pub mod manifest;
@@ -29,9 +33,9 @@ pub use acacia_ui_core::compiled::{
     binding_attributes, bound_property,
 };
 pub use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
-pub use compile::{
-    LOCAL_ID_ATTRIBUTE, compile_ui_document, compile_ui_source, is_authoring_identity,
-};
+#[cfg(any(feature = "authoring", test))]
+pub use compile::{compile_ui_document, compile_ui_source, is_authoring_identity};
+#[cfg(any(feature = "authoring", test))]
 pub use descriptor::{
     UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiComponentDescription,
     UiComponentParamDescription, UiComponentSlotDescription, UiDocumentDescription,
@@ -40,8 +44,8 @@ pub use descriptor::{
 pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 pub use manifest::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};
 pub use source::{
-    UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind, UiSourceRange,
-    parse_ui_source,
+    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNode, UiSourceNodeKind,
+    UiSourceRange, parse_ui_source,
 };
 
 // The crate's two entry points answer for one document: what the editor

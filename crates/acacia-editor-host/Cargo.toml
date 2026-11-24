@@ -416,7 +416,7 @@ acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, fea
 acacia-package-editor-fixture = { path = "../acacia-package-editor-fixture" }
 # Tests author UI documents the way a project does: markup compiled to the
 # bytes an import writes.
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
 # Tests write presentation commands the way managed code writes them.
 acacia-ui-api = { path = "../acacia-ui-api" }

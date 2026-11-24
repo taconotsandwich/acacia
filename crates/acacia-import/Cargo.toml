@@ -255,7 +255,7 @@ acacia-video = { path = "../acacia-video", default-features = false, optional = 
 # The UI compiler and the authoring surface this build selected: build-time
 # only. The package features below pick the fragments.
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
-acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 # Writing compiled documents is what an import does, so it takes the writer
 # half of the schema.
 acacia-ui-core = { path = "../acacia-ui-core", features = [

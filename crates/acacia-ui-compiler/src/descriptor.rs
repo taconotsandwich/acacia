@@ -22,10 +22,12 @@ use acacia_ui_core::compiled::{
 };
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
 
+use crate::compile::compile_ui_source;
 use crate::compile::component::{ComponentDefinition, collect_definitions};
-use crate::compile::{LOCAL_ID_ATTRIBUTE, compile_ui_source};
 use crate::diagnostic::UiCompileError;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source};
+use crate::source::{
+    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange, parse_ui_source,
+};
 
 /// Describe the document authored at `document`.
 ///

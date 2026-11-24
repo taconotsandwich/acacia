@@ -368,7 +368,7 @@ acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 # Nothing in a build parses markup; the UI package's tests stage documents the
 # way a project does, as markup compiled to the bytes an import writes.
-acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 # The rendering package's tests compile the shaders a build validates.
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 camino.workspace = true
