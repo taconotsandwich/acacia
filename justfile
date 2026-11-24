@@ -122,7 +122,7 @@ bundle *args:
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bundle "$0" "$@"; done
-    exec cargo run --quiet -p acacia-dev-bundle --locked -- "$@"
+    exec cargo run --quiet -p acacia-dev-bundle --locked --features acacia-ui,scripting-rs -- "$@"
 
 # Check package contracts; `sync` checks generated features, `plan` prints the editor plan.
 [group("build")]

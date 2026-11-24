@@ -195,6 +195,7 @@ fn build_bundle_with_options(
 
     require_tool_in_path("cargo")?;
     let headed = requires_headed_app(&plan.artifacts);
+    require_headed_app_packages(headed)?;
     validate_packaging_options(&options, platform, headed)?;
     let app_dir = macos_app_dir(&root);
 
@@ -447,6 +448,19 @@ fn requires_dotnet(artifacts: &[BundleArtifact]) -> bool {
 
 fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
     artifacts.contains(&BundleArtifact::EditorApp) || artifacts.contains(&BundleArtifact::Launcher)
+}
+
+/// The editor and launcher projects enable the UI and Rust scripting
+/// packages, which acacia-build compiles only through this tool's features
+/// of the same names. Fail before any cargo build rather than after it.
+fn require_headed_app_packages(headed: bool) -> Result<(), String> {
+    if headed && !cfg!(all(feature = "acacia-ui", feature = "scripting-rs")) {
+        return Err(
+            "the editor and launcher apps need acacia-dev-bundle built with --features acacia-ui,scripting-rs; run it through `just bundle`"
+                .to_string(),
+        );
+    }
+    Ok(())
 }
 
 fn cargo_packages_for_artifacts(artifacts: &[BundleArtifact]) -> Vec<&'static str> {
