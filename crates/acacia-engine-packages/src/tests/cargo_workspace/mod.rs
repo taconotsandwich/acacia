@@ -403,6 +403,59 @@ widgets = { path = "../../widgets" }
 }
 
 #[test]
+fn linked_crates_leave_out_build_dependencies_and_withheld_features() {
+    let workspace = workspace(&[
+        (
+            "app",
+            r#"
+[features]
+default = ["audio", "authoring"]
+audio = ["dep:audio"]
+authoring = ["dep:writer", "core/authoring"]
+generate = ["dep:generator"]
+
+[dependencies]
+core = { path = "../core" }
+audio = { path = "../audio", optional = true }
+writer = { path = "../writer", optional = true }
+
+[build-dependencies]
+generator = { path = "../generator", optional = true }
+"#,
+        ),
+        (
+            "core",
+            r#"
+[features]
+authoring = []
+"#,
+        ),
+        ("audio", ""),
+        ("writer", ""),
+        ("generator", ""),
+    ])
+    .unwrap();
+    let linked = workspace
+        .linked_crates(
+            &["app"],
+            &selection(true, false, &["generate"]),
+            |feature| feature == "authoring",
+        )
+        .unwrap();
+
+    assert_eq!(
+        linked.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["app", "audio", "core"],
+        "a build dependency and what only a withheld feature turns on stay out"
+    );
+    assert_eq!(
+        linked["app"].iter().map(String::as_str).collect::<Vec<_>>(),
+        ["audio", "default", "generate"]
+    );
+    assert!(linked["core"].is_empty(), "{linked:?}");
+}
+
+#[test]
 fn the_live_workspace_reads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let workspace = CargoWorkspace::read(&root).unwrap();

@@ -134,6 +134,11 @@ impl CargoWorkspace {
             .map(|(name, info)| (name.as_str(), info))
     }
 
+    /// The manifest model of the member named `name`.
+    pub(crate) fn member(&self, name: &str) -> Option<&CargoManifestInfo> {
+        self.members.get(name)
+    }
+
     /// The workspace crates Cargo compiles to build `selected` with
     /// `selection`, each with the features on in it. With `dev_dependencies`,
     /// as for tests, benches and examples, the selected crates' development
@@ -143,6 +148,31 @@ impl CargoWorkspace {
         selected: &[&str],
         selection: &FeatureSelection,
         dev_dependencies: bool,
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+        self.resolve(selected, selection, true, dev_dependencies, |_| false)
+    }
+
+    /// The workspace crates linked into what `selected` builds with
+    /// `selection`, each with the features on in it, as if no feature
+    /// `withheld` names existed: such a feature stays off, and so does what
+    /// only it would turn on. Normal edges only: under resolver 2 and 3 a
+    /// build dependency's features resolve apart from the crates it builds.
+    pub(crate) fn linked_crates(
+        &self,
+        selected: &[&str],
+        selection: &FeatureSelection,
+        withheld: fn(&str) -> bool,
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+        self.resolve(selected, selection, false, false, withheld)
+    }
+
+    fn resolve(
+        &self,
+        selected: &[&str],
+        selection: &FeatureSelection,
+        build_dependencies: bool,
+        dev_dependencies: bool,
+        withheld: fn(&str) -> bool,
     ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
         let mut selected_members = Vec::new();
         for name in selected {
@@ -154,6 +184,8 @@ impl CargoWorkspace {
         }
         let mut resolution = Resolution {
             workspace: self,
+            build: build_dependencies,
+            withheld,
             dev: if dev_dependencies {
                 selected_members.iter().copied().collect()
             } else {
@@ -217,7 +249,7 @@ fn normalized(path: &Path) -> PathBuf {
 
 /// The features Cargo makes of optional dependencies that no feature names
 /// with `dep:`.
-fn implicit_features(manifest: &CargoManifestInfo) -> impl Iterator<Item = &str> {
+pub(crate) fn implicit_features(manifest: &CargoManifestInfo) -> impl Iterator<Item = &str> {
     let hidden = manifest
         .features
         .values()
@@ -250,6 +282,10 @@ enum Table {
 
 struct Resolution<'a> {
     workspace: &'a CargoWorkspace,
+    /// Whether build dependencies build with the crates that have them.
+    build: bool,
+    /// The features that never turn on.
+    withheld: fn(&str) -> bool,
     /// The crates whose development dependencies build.
     dev: BTreeSet<&'a str>,
     /// Each compiled crate with the features on in it.
@@ -267,10 +303,10 @@ impl<'a> Resolution<'a> {
     /// The tables of `name` that build.
     fn tables(&self, name: &'a str) -> Vec<(Table, &'a BTreeMap<String, CargoDependencyInfo>)> {
         let manifest = &self.workspace.members[name];
-        let mut tables = vec![
-            (Table::Normal, &manifest.dependencies),
-            (Table::Build, &manifest.build_dependencies),
-        ];
+        let mut tables = vec![(Table::Normal, &manifest.dependencies)];
+        if self.build {
+            tables.push((Table::Build, &manifest.build_dependencies));
+        }
         if self.dev.contains(name) {
             tables.push((Table::Dev, &manifest.dev_dependencies));
         }
@@ -333,10 +369,10 @@ impl<'a> Resolution<'a> {
                 self.link(name, table, key, dependency)?;
             }
         }
+        let manifest = &self.workspace.members[name];
         if found
-            || self.workspace.members[name]
-                .dev_dependencies
-                .contains_key(key)
+            || manifest.build_dependencies.contains_key(key)
+            || manifest.dev_dependencies.contains_key(key)
         {
             Ok(())
         } else {
@@ -352,6 +388,9 @@ impl<'a> Resolution<'a> {
             } else {
                 Err(format!("{name} has no feature {feature}"))
             };
+        }
+        if (self.withheld)(feature) {
+            return Ok(());
         }
         let enabled = self
             .features

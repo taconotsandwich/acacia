@@ -13,7 +13,7 @@ use crate::{
 };
 
 use super::cargo_manifest::{
-    CargoDependencyInfo, CargoManifestInfo, read_cargo_dependencies, read_cargo_manifest_info,
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info,
     read_cargo_manifest_info_optional_features, read_cargo_workspace_members,
     read_target_feature_names,
 };
@@ -496,6 +496,4 @@ pub(super) use profiles::{editor_build_profile_contract_report, managed_define_c
 pub(super) use server_headless::managed_server_headlessness_contract_report;
 
 #[cfg(test)]
-pub(super) use edge_feature_purity::{
-    GraphEdge, GraphNode, edge_feature_purity_mismatches, first_party_edges, is_tooling_feature,
-};
+pub(super) use edge_feature_purity::{edge_feature_purity_mismatches, is_tooling_feature};
