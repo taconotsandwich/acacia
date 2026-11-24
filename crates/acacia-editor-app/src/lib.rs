@@ -36,6 +36,15 @@ use opening::{Opening, OpeningError};
 #[path = "tests/editor_driver.rs"]
 mod test_driver;
 
+#[cfg(all(
+    test,
+    feature = "editor-package-acacia-graph",
+    feature = "editor-package-acacia-rendering",
+    feature = "import-worker-fixtures"
+))]
+#[path = "tests/shader_graphs.rs"]
+mod shader_graph_tests;
+
 #[cfg(feature = "benchmarks")]
 pub mod tearoff_workload;
 

@@ -6,9 +6,11 @@ use std::path::Path;
 
 use acacia_asset::{CompiledOutputState, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use acacia_graph::GraphId;
 use acacia_material::surface_variants::SurfaceShaderKind;
-use acacia_shader::{ShaderLibrary, VariantKey};
+use acacia_shader::{ShaderGraphDescriptorKeys as Keys, ShaderLibrary, VariantKey};
 
+use super::color_output_graph;
 use crate::support;
 
 const UNLIT_DESCRIPTOR: &str = r#"type = "acacia.material.materialshader"
@@ -136,4 +138,65 @@ fn a_surface_material_without_the_3d_package_names_the_package_it_needs() {
         "{failure}"
     );
     service.shutdown().unwrap();
+}
+
+/// Import a graph whose `master` output takes a constant color on `port`,
+/// then edit the color. Each import publishes all `count` variants of `kind`'s
+/// contract for the shader the graph compiles to.
+fn a_graph_publishes_every_variant(master: &str, port: &str, kind: SurfaceShaderKind, count: usize) {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir(project.path().join("assets")).unwrap();
+    let path = project.path().join("assets/surface.acaciadata");
+    let graph = GraphId::new();
+    let service = support::import_service(
+        project.path(),
+        ImportTarget::editor(),
+        &["acacia-graph", "acacia-rendering", "acacia-rendering3d"],
+    );
+    let import = |color| {
+        std::fs::write(&path, color_output_graph(graph, master, port, color).source_bytes()).unwrap();
+        service.import_file(&path).unwrap().asset_id
+    };
+
+    let shader = import([0.2, 0.4, 0.8, 1.0]);
+    let store = ProjectImportStore::open(project.path()).unwrap();
+    assert_eq!(
+        store.registry().lookup(shader).unwrap().type_name(),
+        "acacia.shader.shader"
+    );
+    let material = store
+        .registry()
+        .lookup_by_path("assets/surface.acaciadata#graph/material.acaciadata")
+        .expect("the graph publishes a material shader")
+        .id();
+    for asset in [shader, material] {
+        assert_eq!(compile_failure(project.path(), asset), None);
+    }
+    let first = editor_library(project.path());
+    let expected = contract_variants(shader, kind);
+    assert_eq!(expected.len(), count);
+    assert_eq!(variants(&first), expected);
+
+    assert_eq!(import([0.8, 0.4, 0.2, 1.0]), shader);
+    let edited = editor_library(project.path());
+    assert_eq!(variants(&edited), expected);
+    for key in &expected {
+        assert_ne!(edited.package(key).unwrap(), first.package(key).unwrap(), "{key:?}");
+    }
+    service.shutdown().unwrap();
+}
+
+#[test]
+fn a_pbr_shader_graph_publishes_every_pbr_variant_and_an_edit_replaces_them() {
+    a_graph_publishes_every_variant(Keys::NODE_OUTPUT_PBR, Keys::PORT_PBR_ALBEDO, SurfaceShaderKind::Pbr, 32);
+}
+
+#[test]
+fn an_unlit_shader_graph_publishes_every_unlit_variant_and_an_edit_replaces_them() {
+    a_graph_publishes_every_variant(
+        Keys::NODE_OUTPUT_UNLIT,
+        Keys::PORT_UNLIT_COLOR,
+        SurfaceShaderKind::Unlit,
+        2,
+    );
 }

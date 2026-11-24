@@ -11,6 +11,17 @@ use crate::support;
 mod surface_shaders;
 
 fn shader_graph_source() -> GraphSourceDocument {
+    color_output_graph(
+        GraphId::new(),
+        Keys::NODE_OUTPUT_UNLIT,
+        Keys::PORT_UNLIT_COLOR,
+        [0.2, 0.4, 0.8, 1.0],
+    )
+}
+
+/// Graph `id`: a constant `color` wired into the `port` input of a `master`
+/// output node.
+fn color_output_graph(id: GraphId, master: &str, port: &str, color: [f64; 4]) -> GraphSourceDocument {
     let reference = |key: &str| descriptor(key).expect("static shader descriptor is valid");
     let color_port = GraphPort {
         id: PortId::new(),
@@ -22,7 +33,7 @@ fn shader_graph_source() -> GraphSourceDocument {
         order: 0,
         extensions: Default::default(),
     };
-    let mut color = GraphNode {
+    let mut constant = GraphNode {
         id: NodeId::new(),
         kind: reference(Keys::NODE_CONSTANT_COLOR),
         kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
@@ -34,14 +45,13 @@ fn shader_graph_source() -> GraphSourceDocument {
         ports: vec![color_port.clone()],
         extensions: Default::default(),
     };
-    color.properties.insert(
-        reference(Keys::PROPERTY_VALUE).key,
-        GraphValue::Color([0.2, 0.4, 0.8, 1.0]),
-    );
+    constant
+        .properties
+        .insert(reference(Keys::PROPERTY_VALUE).key, GraphValue::Color(color));
 
     let output_port = GraphPort {
         id: PortId::new(),
-        definition: reference(Keys::PORT_UNLIT_COLOR),
+        definition: reference(port),
         direction: PortDirection::Input,
         data_type: reference(Keys::TYPE_COLOR),
         capacity: PortCapacity::Single,
@@ -51,7 +61,7 @@ fn shader_graph_source() -> GraphSourceDocument {
     };
     let output = GraphNode {
         id: NodeId::new(),
-        kind: reference(Keys::NODE_OUTPUT_UNLIT),
+        kind: reference(master),
         kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [360.0, 80.0],
         authored_size: None,
@@ -66,7 +76,7 @@ fn shader_graph_source() -> GraphSourceDocument {
         id: EdgeId::new(),
         kind: reference(Keys::EDGE_VALUE),
         from: GraphEndpoint {
-            node: color.id,
+            node: constant.id,
             port: Some(color_port.id),
         },
         to: GraphEndpoint {
@@ -77,8 +87,8 @@ fn shader_graph_source() -> GraphSourceDocument {
         properties: Default::default(),
         extensions: Default::default(),
     };
-    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
-    graph.nodes = vec![color, output];
+    let mut graph = GraphDocument::new(id, shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    graph.nodes = vec![constant, output];
     graph.edges = vec![edge];
     GraphSourceDocument::from_graph(graph).expect("valid shader graph source")
 }
@@ -117,11 +127,9 @@ fn dependent_shader_graph_source(
     texture_id: acacia_core::AssetId,
     color: [f64; 4],
 ) -> GraphSourceDocument {
-    let mut source = shader_graph_source().graph().clone();
-    source.id = graph_id;
-    source.nodes[0]
-        .properties
-        .insert(descriptor(Keys::PROPERTY_VALUE).unwrap().key, GraphValue::Color(color));
+    let mut source = color_output_graph(graph_id, Keys::NODE_OUTPUT_UNLIT, Keys::PORT_UNLIT_COLOR, color)
+        .graph()
+        .clone();
     let texture = VariableId::new();
     let mut parameter = GraphNode {
         kind: descriptor(Keys::NODE_PARAMETER).unwrap(),
