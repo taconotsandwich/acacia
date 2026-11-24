@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::{BusId, VoiceId};
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
@@ -70,7 +70,7 @@ fn output_consumer_retains_storage_until_the_last_callback_owner_releases_it() {
 fn bridge() -> (
     prepared::RenderProducer,
     Arc<DeviceConsumer>,
-    RuntimeSender,
+    RuntimeSender<RuntimeAudioCommand>,
     AudioRuntimeControl,
     Arc<DspClock>,
 ) {

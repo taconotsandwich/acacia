@@ -2,6 +2,7 @@
 //! over localized lines, each language in a bank of its own.
 
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
@@ -9,7 +10,6 @@ use acacia_audio_device::{
     AudioBankAsset, schema::AudioLanguageVariant, schema::AudioLanguageVariants,
 };
 use acacia_audio_device::{event::dialogue::DialogueEntry, event::dialogue::DialogueEvent};
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;

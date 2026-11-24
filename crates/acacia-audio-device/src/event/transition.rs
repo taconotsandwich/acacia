@@ -1,9 +1,10 @@
 use super::{AudioEventDefinition, Timeline};
 use crate::event::instrument::InstrumentInternal as _;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::event::parameter::BuiltinParameter;
-use acacia_audio_mixer::{clock::Quantization, voice::fade::Fade};
+use acacia_audio_mixer::voice::fade::Fade;
 use serde::{Deserialize, Serialize};
 
 /// An inclusive range on a local, global, or built-in event parameter.

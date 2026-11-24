@@ -1,5 +1,5 @@
+use acacia_audio_clock::{AudioSessionState, DspClock};
 use acacia_audio_mixer::AudioOutputMode;
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use cpal::traits::{DeviceTrait, HostTrait};
 
@@ -7,7 +7,7 @@ use super::*;
 use crate::AudioSessionReason;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::{
-    backend::AudioBackend, command::AudioCommand, command::VoiceStart, session::AudioSessionState,
+    backend::AudioBackend, command::AudioCommand, command::VoiceStart,
     voice::monitor::PlaybackState, voice::source::VoiceSource,
 };
 

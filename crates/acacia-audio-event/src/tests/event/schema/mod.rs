@@ -272,7 +272,7 @@ fn transition(destination: TransitionDestination) -> EventTransition {
         source_region: None,
         conditions: Vec::new(),
         automatic: false,
-        quantization: acacia_audio_mixer::clock::Quantization::Immediate,
+        quantization: acacia_audio_clock::Quantization::Immediate,
         fade: Fade::linear(0.1),
         late_policy: TransitionLatePolicy::default(),
     }

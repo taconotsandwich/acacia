@@ -7,9 +7,10 @@ use std::sync::Arc;
 use acacia_loader::Handle;
 
 use super::{AudioEvents, EventInstance};
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::{AudioEventDefinition, Instrument, event::sequence::SequenceMode};
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{event::AudioEventId, event::snapshot::SnapshotData};
 
 mod dialogue;

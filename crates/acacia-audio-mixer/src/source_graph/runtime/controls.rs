@@ -45,7 +45,7 @@ pub struct GraphControl {
     inputs: Box<[super::super::GraphInterfacePin]>,
     capture: Option<(
         Arc<crate::command_capture::CaptureSlot>,
-        Arc<crate::DspClock>,
+        Arc<acacia_audio_clock::DspClock>,
     )>,
     _input_storage: MemoryReservation,
 }
@@ -77,7 +77,7 @@ impl GraphControl {
     pub fn bind_capture(
         &mut self,
         capture: Arc<crate::command_capture::CaptureSlot>,
-        clock: Arc<crate::DspClock>,
+        clock: Arc<acacia_audio_clock::DspClock>,
     ) {
         self.capture = Some((capture, clock));
     }

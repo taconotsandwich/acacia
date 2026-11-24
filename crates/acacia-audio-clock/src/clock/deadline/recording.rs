@@ -16,13 +16,11 @@ pub struct RecordedDeadline {
 }
 
 impl RecordedDeadline {
-    test_access! {
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            if self.id == 0 || !self.beat.is_finite() || self.beat < 0.0 {
-                Err(invalid("invalid recorded musical boundary"))
-            } else {
-                Ok(())
-            }
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if self.id == 0 || !self.beat.is_finite() || self.beat < 0.0 {
+            Err(invalid("invalid recorded musical boundary"))
+        } else {
+            Ok(())
         }
     }
 }
@@ -63,13 +61,11 @@ impl From<&ScheduledTime> for RecordedScheduledTime {
 }
 
 impl RecordedScheduledTime {
-    test_access! {
-        pub(crate) fn validate(&self) -> Result<(), AudioError> {
-            if let Self::Musical { deadline, .. } = self {
-                deadline.validate()?;
-            }
-            Ok(())
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if let Self::Musical { deadline, .. } = self {
+            deadline.validate()?;
         }
+        Ok(())
     }
 }
 
@@ -93,25 +89,20 @@ impl Serialize for DeadlineUpdate {
         }))
     }
 }
-test_access! {
-
 /// All references to one recorded deadline share the same replay atomics.
 /// These are created on the replay control thread, before mixer dispatch.
-pub(crate) struct ReplaySchedule {
+pub struct ReplaySchedule {
     clock: Arc<DspClock>,
     points: DspVec<Arc<Deadline>>,
     memory: AudioMemory,
 }
-}
 
 impl ReplaySchedule {
-    test_access! {
-        pub(crate) fn new(clock: Arc<DspClock>, memory: &AudioMemory) -> Self {
-            Self {
-                clock,
-                points: DspVec::default(),
-                memory: memory.clone(),
-            }
+    pub fn new(clock: Arc<DspClock>, memory: &AudioMemory) -> Self {
+        Self {
+            clock,
+            points: DspVec::default(),
+            memory: memory.clone(),
         }
     }
 
@@ -139,10 +130,7 @@ impl ReplaySchedule {
         Ok(Arc::clone(&self.points[index]))
     }
 
-    pub(crate) fn time(
-        &mut self,
-        record: RecordedScheduledTime,
-    ) -> Result<ScheduledTime, AudioError> {
+    pub fn time(&mut self, record: RecordedScheduledTime) -> Result<ScheduledTime, AudioError> {
         Ok(match record {
             RecordedScheduledTime::DspSample { sample } => ScheduledTime::DspSample(sample),
             RecordedScheduledTime::Musical {
@@ -155,7 +143,7 @@ impl ReplaySchedule {
         })
     }
 
-    pub(crate) fn update(
+    pub fn update(
         &mut self,
         updates: Vec<RecordedDeadlineUpdate>,
     ) -> Result<DeadlineUpdate, AudioError> {

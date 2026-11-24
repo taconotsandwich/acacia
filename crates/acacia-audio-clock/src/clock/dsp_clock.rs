@@ -45,10 +45,8 @@ impl DspClock {
     pub fn current_samples(&self) -> u64 {
         self.samples.load(Ordering::Acquire)
     }
-    test_access! {
-        pub(crate) fn set_replay_sample(&self, sample: u64) {
-            self.samples.store(sample, Ordering::Release);
-        }
+    pub fn set_replay_sample(&self, sample: u64) {
+        self.samples.store(sample, Ordering::Release);
     }
 
     /// The clock's sample rate (Hz).
@@ -75,12 +73,12 @@ impl DspClock {
         self.paused.store(paused, Ordering::Release);
     }
 
-    pub(crate) fn session_suspended(&self) -> bool {
+    pub fn session_suspended(&self) -> bool {
         self.session
             .get()
             .is_some_and(|session| session.suspended())
     }
-    pub(crate) fn session_capture_epoch(&self) -> u64 {
+    pub fn session_capture_epoch(&self) -> u64 {
         self.session_epoch.load(Ordering::Acquire)
     }
     pub fn is_paused(&self) -> bool {

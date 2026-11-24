@@ -13,7 +13,7 @@ fn timestamp() -> CaptureTimestamp {
 
 #[test]
 fn server_route_notices_preserve_capture_and_reject_retired_ports() {
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(
         32,
         1,
@@ -66,7 +66,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
     use super::super::convert::CaptureAdapter;
     use crate::{input::AudioInputSession, input::DeviceFormat};
     use acacia_audio_mixer::input::types::AudioInputFormat;
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, reader) = capture_ring(
         4096,
         1,
@@ -168,7 +168,7 @@ fn a_new_hardware_format_keeps_capture_recording_subscriptions_and_monitoring_al
 
 #[test]
 fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(
         32,
         1,
@@ -210,7 +210,7 @@ fn reset_rejects_old_capture_even_if_the_owner_has_not_serviced_its_wakeup() {
 
 #[test]
 fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds() {
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(
         32,
         1,
@@ -258,7 +258,7 @@ fn active_route_change_rejects_old_pcm_and_old_errors_before_the_owner_rebuilds(
 #[test]
 fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_terminal() {
     for interrupted in [false, true] {
-        let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+        let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
         let (writer, _) = capture_ring(
             32,
             1,
@@ -294,7 +294,7 @@ fn capture_failure_during_interruption_is_recoverable_but_live_unplug_is_termina
 
 #[test]
 fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(
         32,
         1,
@@ -395,7 +395,7 @@ fn replacement_keeps_pcm_positions_and_rejects_retired_callbacks_and_errors() {
 
 #[test]
 fn callback_never_waits_for_a_replacement_and_marks_the_gap() {
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, mut reader) = capture_ring(
         8,
         1,
@@ -436,7 +436,7 @@ fn callback_never_waits_for_a_replacement_and_marks_the_gap() {
 #[test]
 fn capture_port_budget_refusal_and_last_callback_owner_release() {
     let memory = acacia_audio_core::AudioMemory::default();
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(48_000));
     let (writer, reader) = capture_ring(32, 1, 48_000, clock.clone(), &memory).unwrap();
     let ring_bytes = memory.usage(None).reserved_bytes;
     memory

@@ -1,6 +1,6 @@
 use super::*;
-use crate::clock::deadline::ScheduledTimeInternal;
 use crate::voice::fade::FadeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
@@ -43,7 +43,7 @@ pub(super) fn refresh(
         .iter()
         .flatten()
         .filter_map(|voice| voice.start_at.as_ref())
-        .map(crate::ScheduledTime::dsp_sample)
+        .map(acacia_audio_clock::ScheduledTime::dsp_sample)
         .max()
         .unwrap_or(group.at);
     for source in scheduled.slots().iter().flatten() {

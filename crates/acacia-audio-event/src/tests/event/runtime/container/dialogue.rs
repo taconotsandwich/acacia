@@ -1,6 +1,7 @@
 //! Dialogue through the engine: which line a start picks, and what it plays.
 
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::dialogue::DialogueEventInternal as _;
@@ -9,7 +10,6 @@ use acacia_audio_device::{
     event::dialogue::DIALOGUE_WILDCARD as WILD, event::dialogue::DialogueEntry,
     event::dialogue::DialogueEvent,
 };
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::event::AudioEventId;

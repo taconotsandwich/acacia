@@ -262,7 +262,7 @@ impl Drop for CaptureHandle {
 pub fn start(
     path: &Path,
     layout: &acacia_audio_core::SpeakerLayout,
-    clock: Arc<crate::DspClock>,
+    clock: Arc<acacia_audio_clock::DspClock>,
     options: &AudioCaptureOptions,
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(CaptureTap, CaptureHandle), AudioError> {

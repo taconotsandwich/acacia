@@ -1,18 +1,22 @@
 use super::*;
-use crate::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use std::sync::mpsc::Receiver;
 use std::thread::Thread;
 
 /// Only an application-driven render may wait on disk. Replay captures have
 /// no disk worker and retain their recorded acceptance decisions instead.
 pub(super) struct WriterWait {
-    clock: Arc<crate::DspClock>,
+    clock: Arc<acacia_audio_clock::DspClock>,
     writer: Thread,
     progress: Receiver<()>,
 }
 
 impl WriterWait {
-    pub(super) fn new(clock: Arc<crate::DspClock>, writer: Thread, progress: Receiver<()>) -> Self {
+    pub(super) fn new(
+        clock: Arc<acacia_audio_clock::DspClock>,
+        writer: Thread,
+        progress: Receiver<()>,
+    ) -> Self {
         Self {
             clock,
             writer,

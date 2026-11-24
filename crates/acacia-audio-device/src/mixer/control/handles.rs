@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_mixer::EffectHandle;
+use acacia_audio_clock::EffectHandle;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
 
 impl AudioMixer {
     pub fn effect(&self, handle: EffectHandle) -> Option<&EffectControl> {
-        let acacia_audio_mixer::EffectTarget::Bus(bus) = handle.target else {
+        let acacia_audio_clock::EffectTarget::Bus(bus) = handle.target else {
             return None;
         };
         let effect = self.bus(bus)?.effects.get(handle.slot)?.as_ref()?;
@@ -14,7 +14,7 @@ impl AudioMixer {
     pub fn effect_handle(&self, bus: BusId, slot: usize) -> Option<EffectHandle> {
         let effect = self.bus(bus)?.effects.get(slot)?.as_ref()?;
         Some(EffectHandle {
-            target: acacia_audio_mixer::EffectTarget::Bus(bus),
+            target: acacia_audio_clock::EffectTarget::Bus(bus),
             slot,
             generation: effect.generation,
         })
@@ -31,8 +31,8 @@ impl AudioMixer {
             ));
         }
         match handle.target {
-            acacia_audio_mixer::EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
-            acacia_audio_mixer::EffectTarget::Voice(_) => unreachable!("validated bus effect"),
+            acacia_audio_clock::EffectTarget::Bus(bus) => Ok((bus, handle.slot)),
+            acacia_audio_clock::EffectTarget::Voice(_) => unreachable!("validated bus effect"),
         }
     }
 

@@ -49,7 +49,7 @@ pub(super) struct EventVoiceOptions {
     pub playback_rate: f32,
     pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub seconds: f64,
-    pub at: acacia_audio_mixer::clock::ScheduledTime,
+    pub at: acacia_audio_clock::ScheduledTime,
     pub fade: Fade,
 }
 

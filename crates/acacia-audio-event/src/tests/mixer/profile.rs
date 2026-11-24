@@ -1,10 +1,10 @@
 use super::*;
+use acacia_audio_clock::SendTap;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::config::SendConfig;
-use acacia_audio_mixer::config::SendTap;
 use acacia_audio_mixer::config::SidechainConfig;
 use acacia_audio_mixer::mixer::BusCpuCost;
 #[cfg(test)]

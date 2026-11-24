@@ -1,7 +1,8 @@
 use super::*;
-use crate::mixer::{limits::RenderLimits, state::MixerEngine};
+use crate::mixer::state::MixerEngine;
 use crate::voice::monitor::VoiceMonitorInternal;
 use crate::{AudioCommand, AudioConfig, VoiceStart};
+use acacia_audio_core::RenderLimits;
 use acacia_audio_core::VoiceId;
 
 const RATE: u32 = 1_000;

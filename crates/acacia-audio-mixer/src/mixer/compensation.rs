@@ -8,7 +8,7 @@ use super::topology::{GraphLayout, MAX_BUSES};
 
 use super::voice_table::{MAX_PHYSICAL_VOICES, VoiceTable};
 
-use crate::SendTap;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};

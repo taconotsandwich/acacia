@@ -2,18 +2,19 @@
 //! length, at the rate it starts with, fixes the sample the next entry starts
 //! on. An event's length is unknown, so the entry after one starts once it ends.
 
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use std::collections::BTreeMap;
 
 use super::EventTick;
 use super::voices::VoiceControls;
 use crate::event::nested::ChildRequest;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::event::sequence::SequenceSettings;
 use acacia_audio_mixer::event::AudioEventId;
-use acacia_audio_mixer::{clock::ScheduledTime, voice::fade::Fade};
+use acacia_audio_mixer::voice::fade::Fade;
 
 impl EventInstance {
     /// When the entry due next starts. Before the event's start, the timeline has

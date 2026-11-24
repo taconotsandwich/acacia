@@ -33,7 +33,7 @@ pub struct AudioCommandReplay {
 impl AudioCommandReplay {
     pub fn new(log: AudioCommandCaptureLog, memory: &AudioMemory) -> Result<Self, AudioError> {
         acacia_audio_mixer::AudioCommandReplay::new(
-            log.rehost::<acacia_audio_mixer::ports::RuntimeHost>(),
+            log.rehost::<acacia_audio_mixer::host::MixerHost>(),
             memory,
         )
         .map(|inner| Self { inner })

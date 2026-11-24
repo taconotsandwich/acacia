@@ -13,6 +13,9 @@ use crate::ffi::event::acacia_audio_event_start;
 use crate::ffi::notices::acacia_audio_event_get_marker_name;
 #[cfg(feature = "ffi")]
 use crate::ffi::notices::acacia_audio_poll_notices;
+#[cfg(feature = "ffi")]
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioEventDefinition;
 #[cfg(feature = "ffi")]
@@ -22,9 +25,6 @@ use acacia_audio_device::Instrument;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::Marker;
 use acacia_audio_device::StealingMode;
-#[cfg(feature = "ffi")]
-use acacia_audio_device::clock::beat_clock::BeatClock;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;

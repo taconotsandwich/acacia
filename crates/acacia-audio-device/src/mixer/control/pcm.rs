@@ -37,7 +37,7 @@ impl AudioMixer {
         bus: BusId,
         create: impl FnOnce(
             AudioPcmFormat,
-            std::sync::Arc<acacia_audio_mixer::clock::DspClock>,
+            std::sync::Arc<acacia_audio_clock::DspClock>,
         ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {
         let index = self.bus_index(bus)?;

@@ -2,13 +2,13 @@
 //! object, a global RTPC on a bus, and a State over the mix.
 
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::schema::ChildOptions;
 use acacia_audio_device::schema::SwitchCase;
 use acacia_audio_device::schema::SwitchContainer;
 use acacia_audio_effects::CurveShape;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;

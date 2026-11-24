@@ -1,9 +1,9 @@
 use super::voice_history::{context, playing, record};
 use super::*;
+use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_mixer::clock::ScheduledTime;
-use acacia_audio_mixer::config::SendTap;
 use acacia_audio_mixer::voice::routing::VoiceSend;
 use acacia_audio_mixer::{
     mixer::state::reverb_zones::ReverbSends,
@@ -17,7 +17,7 @@ use acacia_audio_spatial::{
 fn restore(original: &Run) -> Run {
     let mut restored = Run::new();
     let voice = record(original)
-        .rehost::<RuntimeHost>()
+        .rehost::<MixerHost>()
         .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
         .unwrap();
     restored.mixer.active_voices.insert(voice);
@@ -231,7 +231,7 @@ fn command_capture_voice_transport_rejects_invalid_stops_occlusion_and_reverb() 
         }
         assert!(
             invalid
-                .rehost::<RuntimeHost>()
+                .rehost::<MixerHost>()
                 .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&run))
                 .is_err(),
             "fault {fault}"

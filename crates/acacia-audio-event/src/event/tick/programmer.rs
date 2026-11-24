@@ -1,4 +1,4 @@
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use std::sync::Arc;
 
 use super::EventTick;

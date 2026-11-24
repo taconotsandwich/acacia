@@ -2,8 +2,8 @@ use super::*;
 
 use crate::mixer::reclaim::{Reclaim, Reclaimer};
 
-use crate::voice::fade::FadeShape;
 use crate::voice::stream::{StreamingVoiceConsumer, StreamingVoiceSource};
+use acacia_audio_clock::FadeShape;
 
 /// Gain ramp on either side of a seek. Two milliseconds keeps the jump
 /// inaudible on sustained material and costs less latency than one small

@@ -131,8 +131,8 @@ fn sampler_replay_queue_admits_each_payload_and_releases_partial_failure() {
             .unwrap();
         let recorded: acacia_audio_mixer::midi::sampler::queue::recording::RecordedQueue =
             serde_json::from_value(captured.clone()).unwrap();
-        let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
-            std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(100)),
+        let mut schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
+            std::sync::Arc::new(acacia_audio_clock::DspClock::new(100)),
             &acacia_audio_core::AudioMemory::default(),
         );
         let result = recorded.restore(&mut destination, options, &mut schedule, &memory);

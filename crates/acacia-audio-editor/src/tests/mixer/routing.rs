@@ -1,4 +1,5 @@
-use acacia_audio_mixer::{config::SendTap, config::SidechainConfig};
+use acacia_audio::SendTap;
+use acacia_audio_mixer::config::SidechainConfig;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
 use crate::document::FieldEdit;

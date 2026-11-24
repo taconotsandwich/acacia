@@ -1,7 +1,7 @@
 use super::AudioPlugin;
 use super::AudioPluginId;
-use crate::ports::ControlHost;
-use crate::ports::{SpatializerHost, SpatializerInsertion};
+use acacia_audio_clock::ports::ControlHost;
+use acacia_audio_clock::ports::{SpatializerHost, SpatializerInsertion};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_dsp::processor::NativeDspFactory;
@@ -114,7 +114,10 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
         audio: &mut H::State,
         name: &str,
         descriptor: &sdk::FfiAudioSpatializerDescriptor,
-    ) -> Result<AudioProcessorId, AudioError> {
+    ) -> Result<AudioProcessorId, AudioError>
+    where
+        H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+    {
         audio.validate_native_spatializer_name(name)?;
         let id = self.reserve_id(name)?;
         let memory = audio.memory();
@@ -136,7 +139,10 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
         &mut self,
         audio: &mut H::State,
         id: AudioProcessorId,
-    ) -> Result<AudioProcessor, AudioError> {
+    ) -> Result<AudioProcessor, AudioError>
+    where
+        H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+    {
         let index = self
             .entries
             .iter()

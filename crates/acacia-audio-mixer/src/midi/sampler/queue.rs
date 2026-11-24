@@ -1,5 +1,6 @@
-use crate::clock::deadline::ScheduledTimeInternal;
-use crate::{MidiMessage, MidiQueueOptions, ScheduledTime};
+use crate::{MidiMessage, MidiQueueOptions};
+use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 #[cfg(feature = "test-support")]
 pub mod recording;

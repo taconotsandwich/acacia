@@ -1,8 +1,8 @@
+use acacia_audio_clock::Quantization;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 use acacia_audio_core::AudioCodec;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::{
     voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency,
 };

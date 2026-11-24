@@ -49,14 +49,14 @@ fn replay_matrix_commands_admit_transferred_storage_and_release_on_drop() {
     let layout = SpeakerLayout::stereo();
     assert!(matches!(
         make()
-            .rehost::<RuntimeHost>()
+            .rehost::<MixerHost>()
             .prepare(&layout, 48000, &mut context),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     memory.set_limit(None, u64::MAX).unwrap();
     let command = make()
-        .rehost::<RuntimeHost>()
+        .rehost::<MixerHost>()
         .prepare(&layout, 48000, &mut context)
         .unwrap();
     assert!(memory.usage(None).reserved_bytes > retained);

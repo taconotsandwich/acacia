@@ -1,12 +1,12 @@
 use super::*;
 use crate::MixerEngine;
+#[cfg(test)]
+use acacia_audio_clock::DspClock;
 use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 #[cfg(test)]
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioMemory, AudioMemoryCategory};
 use acacia_audio_device::AudioState;
-#[cfg(test)]
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::stream::prefetch::AudioStreamPrefetchInternal;
 use acacia_audio_mixer::stream::prefetch::{AudioStreamPrefetch, fill};

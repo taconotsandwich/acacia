@@ -1,7 +1,7 @@
 use super::AudioProcessor;
 use super::AudioProcessorId;
 use super::registry::AudioProcessorRegistry;
-use crate::ports::{ControlHost, SpatializerHost};
+use acacia_audio_clock::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::AudioError;
 use acacia_audio_dsp::NativeDspFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
@@ -61,7 +61,10 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
         &mut self,
         audio: &mut H::State,
         path: &Path,
-    ) -> Result<AudioPluginId, AudioError> {
+    ) -> Result<AudioPluginId, AudioError>
+    where
+        H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+    {
         #[cfg(not(target_arch = "wasm32"))]
         {
             // SAFETY: the caller selects a library obeying the SDK contract, as
@@ -83,7 +86,10 @@ impl<H: ControlHost> AudioProcessorRegistry<H> {
         &mut self,
         audio: &mut H::State,
         id: AudioPluginId,
-    ) -> Result<(), AudioError> {
+    ) -> Result<(), AudioError>
+    where
+        H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+    {
         self.take_plugin(audio, id).map(drop)
     }
 }
@@ -94,7 +100,9 @@ pub trait AudioProcessorRegistryInternal: Sized {
         &mut self,
         audio: &mut <Self::Host as ControlHost>::State,
         id: AudioPluginId,
-    ) -> Result<AudioPlugin, AudioError>;
+    ) -> Result<AudioPlugin, AudioError>
+    where
+        <Self::Host as ControlHost>::State: SpatializerHost<AudioProcessorId, AudioProcessor>;
 }
 
 impl<H: ControlHost> AudioProcessorRegistryInternal for AudioProcessorRegistry<H> {
@@ -103,7 +111,10 @@ impl<H: ControlHost> AudioProcessorRegistryInternal for AudioProcessorRegistry<H
         &mut self,
         audio: &mut H::State,
         id: AudioPluginId,
-    ) -> Result<AudioPlugin, AudioError> {
+    ) -> Result<AudioPlugin, AudioError>
+    where
+        H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+    {
         let plugin = self.plugin(id)?;
         for (processor_id, processor) in &plugin.processors {
             let registered = usize::from(

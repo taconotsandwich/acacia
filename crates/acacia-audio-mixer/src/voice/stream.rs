@@ -1,7 +1,7 @@
 use crate::input::drift::{
     AudioInputDriftOptions, AudioInputDriftStatus, DriftController, DriftMeter,
 };
-use crate::transport::Mailbox;
+use acacia_audio_clock::transport::Mailbox;
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};

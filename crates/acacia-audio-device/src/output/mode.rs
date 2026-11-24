@@ -1,7 +1,7 @@
 use super::*;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_mixer::AudioOutputMode;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
 /// The output owner, producer worker and manual caller share one mixer.

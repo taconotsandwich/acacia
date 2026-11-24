@@ -63,10 +63,10 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
-    load_code(acacia_audio_mixer::EffectTarget::Voice(VoiceId(voice)))
+    load_code(acacia_audio_clock::EffectTarget::Voice(VoiceId(voice)))
 }
 
-fn load_code(target: acacia_audio_mixer::EffectTarget) -> i32 {
+fn load_code(target: acacia_audio_clock::EffectTarget) -> i32 {
     use crate::mixer::control::EffectLoadState;
     read_load(target, |state| match state {
         EffectLoadState::Ready => 0,
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(
     // bytes, as this export's contract states.
     unsafe {
         load_error(
-            acacia_audio_mixer::EffectTarget::Voice(VoiceId(voice)),
+            acacia_audio_clock::EffectTarget::Voice(VoiceId(voice)),
             out,
             capacity,
         )
@@ -101,7 +101,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(
 ///
 /// # Safety
 /// `out` must be null or writable for `capacity` bytes.
-unsafe fn load_error(target: acacia_audio_mixer::EffectTarget, out: *mut u8, capacity: i32) -> i32 {
+unsafe fn load_error(target: acacia_audio_clock::EffectTarget, out: *mut u8, capacity: i32) -> i32 {
     read_load(target, |state| {
         let message = match state {
             crate::mixer::control::EffectLoadState::Failed(message) => message.as_ref(),
@@ -116,17 +116,17 @@ unsafe fn load_error(target: acacia_audio_mixer::EffectTarget, out: *mut u8, cap
 }
 
 fn read_load<T>(
-    target: acacia_audio_mixer::EffectTarget,
+    target: acacia_audio_clock::EffectTarget,
     read: impl FnOnce(&crate::mixer::control::EffectLoadState) -> T,
 ) -> Option<T> {
     use acacia_scripting_core::ffi::access::read_resource_optional;
     let value = match target {
-        acacia_audio_mixer::EffectTarget::Voice(voice) => {
+        acacia_audio_clock::EffectTarget::Voice(voice) => {
             read_resource_optional::<crate::AudioState, _>(|audio| {
                 audio.preset_load_state(voice).map(read)
             })
         }
-        acacia_audio_mixer::EffectTarget::Bus(bus) => {
+        acacia_audio_clock::EffectTarget::Bus(bus) => {
             read_resource_optional::<crate::AudioMixer, _>(|mixer| {
                 mixer.preset_load_state(bus).map(read)
             })
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn acacia_audio_bus_apply_preset(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
-    load_code(acacia_audio_mixer::EffectTarget::Bus(
+    load_code(acacia_audio_clock::EffectTarget::Bus(
         acacia_audio_core::BusId(bus),
     ))
 }
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn acacia_audio_bus_get_preset_error(
     // bytes, as this export's contract states.
     unsafe {
         load_error(
-            acacia_audio_mixer::EffectTarget::Bus(acacia_audio_core::BusId(bus)),
+            acacia_audio_clock::EffectTarget::Bus(acacia_audio_core::BusId(bus)),
             out,
             capacity,
         )

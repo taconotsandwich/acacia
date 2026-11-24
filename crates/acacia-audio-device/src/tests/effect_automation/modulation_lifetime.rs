@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::{
     voice::fade::Fade, voice::modulation::LfoWaveform, voice::modulation::ModulatorHandle,
 };

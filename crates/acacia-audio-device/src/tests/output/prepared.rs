@@ -1,9 +1,9 @@
 use super::*;
+use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_mixer::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, config::AudioConfig, voice::monitor::PlaybackState,
@@ -20,7 +20,7 @@ pub(super) fn bridge(
 ) -> (
     RenderProducer,
     PreparedConsumer,
-    RuntimeSender,
+    RuntimeSender<RuntimeAudioCommand>,
     AudioRuntimeControl,
 ) {
     bridge_with_callback(frames, frames)
@@ -32,7 +32,7 @@ fn bridge_with_callback(
 ) -> (
     RenderProducer,
     PreparedConsumer,
-    RuntimeSender,
+    RuntimeSender<RuntimeAudioCommand>,
     AudioRuntimeControl,
 ) {
     let config = AudioConfig {
@@ -95,7 +95,7 @@ fn small_device_quanta_report_their_actual_duration_in_the_latency_estimate() {
 }
 
 pub(super) fn play(
-    sender: &RuntimeSender,
+    sender: &RuntimeSender<RuntimeAudioCommand>,
     control: &AudioRuntimeControl,
     samples: Vec<f32>,
     rate: u32,

@@ -1,7 +1,8 @@
 use super::*;
+use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::config::{BusConfig, SendConfig, SendTap, VcaConfig};
+use acacia_audio_mixer::config::{BusConfig, SendConfig, VcaConfig};
 use acacia_audio_mixer::voice::fade::Fade;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 

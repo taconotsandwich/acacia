@@ -334,7 +334,7 @@ fn paused_and_finished_taps_do_not_allocate_or_accept_more_audio() {
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
+        Arc::new(acacia_audio_clock::DspClock::new(RATE)),
         &float_options(),
         None,
     )
@@ -407,7 +407,7 @@ fn the_tap_never_allocates_on_the_callback() {
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
+        Arc::new(acacia_audio_clock::DspClock::new(RATE)),
         &options,
         None,
     )
@@ -431,7 +431,7 @@ fn a_block_of_another_shape_is_dropped() {
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
+        Arc::new(acacia_audio_clock::DspClock::new(RATE)),
         &float_options(),
         None,
     )

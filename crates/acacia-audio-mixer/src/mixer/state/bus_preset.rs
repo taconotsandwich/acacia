@@ -22,7 +22,7 @@ impl MixerEngine {
         let mut desired = [crate::VoiceSend {
             bus: acacia_audio_core::BusId(0),
             level: 0.0,
-            tap: crate::SendTap::PreFader,
+            tap: acacia_audio_clock::SendTap::PreFader,
         }; crate::voice::routing::MAX_VOICE_SENDS];
         let mut count = 0;
         for send in sends.iter().flatten() {

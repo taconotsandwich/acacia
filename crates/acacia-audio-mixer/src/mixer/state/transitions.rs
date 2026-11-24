@@ -1,4 +1,4 @@
-use crate::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 
 use crate::stream::diagnostics::AudioDiagnosticsInternal;
 

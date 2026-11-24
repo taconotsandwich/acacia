@@ -1,8 +1,8 @@
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::Instrument;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
@@ -133,7 +133,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
         gain(0.5),
         Modulator::send(
             acacia_audio_core::BusId(42),
-            acacia_audio_mixer::config::SendTap::PreFader,
+            acacia_audio_clock::SendTap::PreFader,
             gain(0.25).source,
         ),
         Modulator::playback_rate(envelope(0.01, 0.2).source),
@@ -151,7 +151,7 @@ fn event_modulators_roundtrip_and_reject_invalid_definitions() {
     definition.sends = vec![acacia_audio_mixer::voice::routing::VoiceSend {
         bus: acacia_audio_core::BusId(42),
         level: 0.5,
-        tap: acacia_audio_mixer::config::SendTap::PreFader,
+        tap: acacia_audio_clock::SendTap::PreFader,
     }];
     let decoded: AudioEventDefinition =
         toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();

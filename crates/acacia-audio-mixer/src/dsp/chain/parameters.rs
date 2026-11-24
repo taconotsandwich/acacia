@@ -12,7 +12,7 @@ use acacia_audio_effects::DspSidechainInternal;
 pub(super) struct ParameterState {
     base: Option<f32>,
     modulated: bool,
-    curve: crate::AutomationCurve,
+    curve: acacia_audio_clock::AutomationCurve,
 }
 
 /// Processor and its control state, prepared together outside the callback.
@@ -58,7 +58,7 @@ impl PreparedEffect {
 
     pub(crate) fn parameter_states(
         &self,
-    ) -> impl Iterator<Item = (Option<f32>, bool, &crate::AutomationCurve)> {
+    ) -> impl Iterator<Item = (Option<f32>, bool, &acacia_audio_clock::AutomationCurve)> {
         self.parameters
             .iter()
             .map(|parameter| (parameter.base, parameter.modulated, &parameter.curve))
@@ -69,7 +69,7 @@ impl PreparedEffect {
         index: usize,
         base: f32,
         modulated: bool,
-        curve: crate::AutomationCurve,
+        curve: acacia_audio_clock::AutomationCurve,
     ) {
         self.parameters[index] = ParameterState {
             base: Some(base),
@@ -99,7 +99,7 @@ impl PreparedEffect {
     }
     test_access! {
 
-        pub(crate) fn replace_automation(&mut self, index: usize, curve: &mut crate::AutomationCurve) {
+        pub(crate) fn replace_automation(&mut self, index: usize, curve: &mut acacia_audio_clock::AutomationCurve) {
             if let Some(parameter) = self.parameters.get_mut(index) {
                 std::mem::swap(&mut parameter.curve, curve);
                 if parameter.curve.bounds().is_none()

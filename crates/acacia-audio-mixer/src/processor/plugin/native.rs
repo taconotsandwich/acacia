@@ -1,6 +1,6 @@
 use super::*;
-use crate::ports::SpatializerInsertion;
-use crate::ports::{ControlHost, SpatializerHost};
+use acacia_audio_clock::ports::SpatializerInsertion;
+use acacia_audio_clock::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_dsp::NativeDspFactoryInternal;
@@ -89,7 +89,10 @@ pub(super) unsafe fn load<H: ControlHost>(
     registry: &mut AudioProcessorRegistry<H>,
     audio: &mut H::State,
     path: &Path,
-) -> Result<AudioPluginId, AudioError> {
+) -> Result<AudioPluginId, AudioError>
+where
+    H::State: SpatializerHost<AudioProcessorId, AudioProcessor>,
+{
     let memory = audio.memory();
     let library_storage = memory.reserve(
         acacia_audio_core::AudioMemoryCategory::Dsp,

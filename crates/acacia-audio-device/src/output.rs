@@ -106,15 +106,15 @@ pub use native::RecoveredOutput;
 
 use crate::device_config::select_stream_config;
 use crate::state::AudioRuntimeControl;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 use acacia_audio_effects::cost::Stopwatch;
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_mixer::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 /// The device an open output runs on and the format it delivers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,8 +130,8 @@ pub struct AudioOutputFormat {
 }
 
 pub struct OutputResources {
-    pub clock: std::sync::Arc<acacia_audio_mixer::clock::DspClock>,
-    pub commands: RuntimeSender,
+    pub clock: std::sync::Arc<acacia_audio_clock::DspClock>,
+    pub commands: RuntimeSender<RuntimeAudioCommand>,
     pub reclaims: ReclaimReceiver,
     pub format: Option<AudioOutputFormat>,
 }
@@ -353,7 +353,7 @@ fn synchronize_runtime_generation(
 
 fn drain_runtime_commands(
     mixer: &mut MixerEngine,
-    command_rx: &mut RuntimeReceiver,
+    command_rx: &mut RuntimeReceiver<RuntimeAudioCommand>,
     runtime_control: &AudioRuntimeControl,
     active_generation: &mut u64,
     pending_command: &mut Option<RuntimeAudioCommand>,

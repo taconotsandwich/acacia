@@ -1,8 +1,8 @@
 use super::*;
 #[cfg(test)]
-use acacia_audio_core::RenderLimits;
+use acacia_audio_clock::DspClock;
 #[cfg(test)]
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_core::RenderLimits;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::stream::worker::StreamDriver;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -11,7 +11,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use acacia_audio_mixer::voice::stream::StreamingVoiceConsumerInternal;
 
 #[cfg(feature = "wav")]
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 
 #[test]
 fn worker_storage_rejection_precedes_queues_slots_and_thread_creation() {

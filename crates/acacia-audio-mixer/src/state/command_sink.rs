@@ -4,7 +4,8 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use crate::{DspClock, stream::diagnostics::AudioDiagnostics};
+use crate::stream::diagnostics::AudioDiagnostics;
+use acacia_audio_clock::DspClock;
 
 #[derive(Clone)]
 pub struct CommandSink {
@@ -40,6 +41,19 @@ impl CommandSink {
             &self.capture,
             command,
         )
+    }
+}
+
+impl acacia_audio_clock::ports::DeadlineSink for CommandSink {
+    fn memory(&self) -> &acacia_audio_core::AudioMemory {
+        self.memory()
+    }
+
+    fn publish_deadline_update(
+        &self,
+        update: acacia_audio_clock::clock::deadline::DeadlineUpdate,
+    ) -> Result<(), acacia_audio_core::AudioError> {
+        self.send(AudioCommand::UpdateMusicalDeadlines(update))
     }
 }
 

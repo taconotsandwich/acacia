@@ -1,5 +1,5 @@
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_device::state::play::AudioStateInternal as _;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
 use std::sync::Arc;
 
 use acacia_loader::HandleState;
@@ -103,7 +103,7 @@ impl AudioEvents {
         controls: &VoiceControls,
         clip: &AudioClip,
         markers: bool,
-        at: acacia_audio_mixer::clock::ScheduledTime,
+        at: acacia_audio_clock::ScheduledTime,
     ) -> Result<(), AudioError> {
         let bus = tick
             .mixer

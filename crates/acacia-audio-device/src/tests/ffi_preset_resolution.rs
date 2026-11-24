@@ -1,8 +1,8 @@
 use super::*;
 use crate::ffi::types::FfiAudioEffectParameter;
+use acacia_audio_clock::SendTap;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::dsp::DspValue;
-use acacia_audio_mixer::config::SendTap;
 use acacia_audio_mixer::voice::preset::AudioPreset;
 use acacia_audio_mixer::voice::preset::EffectDefinition;
 use acacia_audio_mixer::voice::preset::EffectPreset;

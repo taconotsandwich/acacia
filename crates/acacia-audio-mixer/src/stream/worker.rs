@@ -9,7 +9,7 @@ use crate::stream::reclaim::ReclaimDrainer;
 
 use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_capacity};
 
-use crate::DspClock;
+use acacia_audio_clock::DspClock;
 
 use acacia_audio_core::{AudioCodec, AudioError, RenderLimits};
 

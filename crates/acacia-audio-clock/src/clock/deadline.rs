@@ -1,6 +1,5 @@
-use crate::clock::beat_clock::BeatClock;
-use crate::clock::beat_clock::BeatClockInternal;
-use crate::ports::ControlHost;
+use crate::clock::beat_clock::{BeatClock, BeatClockInternal};
+use crate::ports::{DeadlineSink, ScheduleHost};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
     Arc,
@@ -8,8 +7,6 @@ use std::sync::{
 };
 
 use super::{DspClock, Quantization};
-
-use crate::{AudioCommand, ports::ScheduleHost, state::command_sink::CommandSink};
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{
@@ -22,7 +19,7 @@ pub mod recording;
 #[cfg(not(feature = "test-support"))]
 mod recording;
 
-pub(crate) use recording::ReplaySchedule;
+pub use recording::ReplaySchedule;
 
 pub use recording::{RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime};
 
@@ -106,7 +103,7 @@ impl Deadline {
 #[derive(Default)]
 pub(super) struct Deadlines {
     points: DspVec<Arc<Deadline>>,
-    sink: Option<CommandSink>,
+    sink: Option<Arc<dyn DeadlineSink>>,
 }
 
 impl std::fmt::Debug for Deadlines {
@@ -124,10 +121,7 @@ impl Deadlines {
         });
     }
 
-    pub(super) fn publish<H: ControlHost>(
-        &mut self,
-        clock: &BeatClock<H>,
-    ) -> Result<(), AudioError> {
+    pub(super) fn publish(&mut self, clock: &BeatClock) -> Result<(), AudioError> {
         self.prune();
         if self.points.is_empty() {
             return Ok(());
@@ -140,7 +134,7 @@ impl Deadlines {
             let point = &self.points[index];
             Ok((Arc::clone(point), clock.sample_for_beat(point.beat)))
         })?;
-        sink.send(AudioCommand::UpdateMusicalDeadlines(DeadlineUpdate(points)))?;
+        sink.publish_deadline_update(DeadlineUpdate(points))?;
         Ok(())
     }
 }
@@ -150,24 +144,22 @@ impl Deadlines {
 pub struct DeadlineUpdate(DspBuffer<(Arc<Deadline>, u64)>);
 
 impl DeadlineUpdate {
-    test_access! {
-        pub(crate) fn apply(&self) {
-            for (point, sample) in &self.0 {
-                if !point.triggered.load(Ordering::Acquire) {
-                    point.sample.store(*sample, Ordering::Release);
-                }
+    pub fn apply(&self) {
+        for (point, sample) in &self.0 {
+            if !point.triggered.load(Ordering::Acquire) {
+                point.sample.store(*sample, Ordering::Release);
             }
         }
     }
 }
 
-impl<H: ControlHost> BeatClock<H> {
+impl BeatClock {
     /// Retain the first grid position at or after now. Tempo edits move its
     /// deadline until first rendered use. Immediate is not a musical grid;
     /// use an absolute sample or omit the playback deadline for that case.
     pub fn schedule_quantized(
         &mut self,
-        state: &H::State,
+        state: &(impl ScheduleHost + ?Sized),
         quantization: Quantization,
     ) -> Result<ScheduledTime, AudioError> {
         let beat = self.quantized_beat(quantization)?;
@@ -179,12 +171,12 @@ impl<H: ControlHost> BeatClock<H> {
     /// an already selected beat. At most 4096 untriggered positions can be held.
     pub fn schedule_beat(
         &mut self,
-        state: &H::State,
+        state: &(impl ScheduleHost + ?Sized),
         beat: f64,
     ) -> Result<ScheduledTime, AudioError> {
         self.retain_beat(
             state.clock_handle(),
-            state.command_sink(),
+            state.deadline_sink(),
             state.schedule_generation(),
             beat,
         )
@@ -247,13 +239,13 @@ pub trait BeatClockSchedulingInternal: Sized {
     fn retain_beat(
         &mut self,
         clock: Arc<DspClock>,
-        sink: CommandSink,
+        sink: Arc<dyn DeadlineSink>,
         generation: u64,
         beat: f64,
     ) -> Result<ScheduledTime, AudioError>;
 }
 
-impl<H: ControlHost> BeatClockSchedulingInternal for BeatClock<H> {
+impl BeatClockSchedulingInternal for BeatClock {
     fn quantized_beat(&self, quantization: Quantization) -> Result<f64, AudioError> {
         if matches!(
             quantization,
@@ -269,7 +261,7 @@ impl<H: ControlHost> BeatClockSchedulingInternal for BeatClock<H> {
     fn retain_beat(
         &mut self,
         clock: Arc<DspClock>,
-        sink: CommandSink,
+        sink: Arc<dyn DeadlineSink>,
         generation: u64,
         beat: f64,
     ) -> Result<ScheduledTime, AudioError> {

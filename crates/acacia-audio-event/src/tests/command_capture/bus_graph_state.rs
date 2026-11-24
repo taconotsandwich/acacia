@@ -1,12 +1,13 @@
 use super::*;
+use acacia_audio_clock::AutomationCurve;
+use acacia_audio_clock::AutomationPoint;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
-use acacia_audio_mixer::clock::AutomationCurve;
-use acacia_audio_mixer::clock::AutomationPoint;
 use acacia_audio_mixer::command_capture::RecordedBusGraph;
 use acacia_audio_mixer::command_capture::analyzers::replay::AnalyzerReplayRegistry;
-use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SendTap, SidechainDuck};
+use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
     graph::{BusGraph, recorded::BorrowedBusGraph},
@@ -204,8 +205,8 @@ fn restore(recorded: RecordedBusGraph) -> Box<BusGraph> {
                 &acacia_audio_core::AudioMemory::default(),
             )
             .unwrap(),
-            &mut acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
-                std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48000)),
+            &mut acacia_audio_clock::clock::deadline::ReplaySchedule::new(
+                std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000)),
                 &acacia_audio_core::AudioMemory::default(),
             ),
         )

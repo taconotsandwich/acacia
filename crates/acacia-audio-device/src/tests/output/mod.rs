@@ -454,7 +454,7 @@ fn autoplay_status_is_shared_with_the_audio_resource() {
     let generation = control.begin_generation();
     let state = crate::AudioState::from_runtime(
         sender,
-        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(config.sample_rate)),
+        std::sync::Arc::new(acacia_audio_clock::DspClock::new(config.sample_rate)),
         AudioDiagnostics::default(),
         reclaim_rx,
         control.clone(),

@@ -133,7 +133,7 @@ impl RecordedMidiSampler {
         pub(crate) fn prepare(
             self,
             rate: u32,
-            schedule: &mut crate::clock::deadline::ReplaySchedule,
+            schedule: &mut acacia_audio_clock::clock::deadline::ReplaySchedule,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<Box<Sampler>, AudioError> {
             self.validate(rate)?;

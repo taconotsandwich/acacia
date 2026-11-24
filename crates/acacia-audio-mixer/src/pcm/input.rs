@@ -1,5 +1,5 @@
 use super::{AudioPcmFormat, AudioPcmRead, MAX_SUBSCRIPTIONS, Shared, Tap};
-use crate::DspClock;
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};

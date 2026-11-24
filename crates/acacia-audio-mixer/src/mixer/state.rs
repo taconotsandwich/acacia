@@ -2,7 +2,7 @@ use crate::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_spatial::PreparedReverbZonesInternal;
 use std::sync::Arc;
 
-use crate::clock::DspClock;
+use acacia_audio_clock::DspClock;
 use acacia_audio_spatial::ListenerSet;
 use acacia_audio_spatial::PreparedSpatialParams;
 
@@ -89,9 +89,11 @@ pub struct ActiveVoice {
     pub(crate) pcm:
         [Option<Box<dyn crate::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "test-support")]
-    pub send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+    pub send_automation:
+        [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     #[cfg(not(feature = "test-support"))]
-    pub(crate) send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+    pub(crate) send_automation:
+        [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     #[cfg(feature = "test-support")]
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
     #[cfg(not(feature = "test-support"))]
@@ -141,17 +143,17 @@ pub struct ActiveVoice {
     pub ducking_fade: FadeState,
     pub ducking_sample: u64,
     #[cfg(feature = "test-support")]
-    pub gain_automation: crate::AutomationCurve,
+    pub gain_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) gain_automation: crate::AutomationCurve,
+    pub(crate) gain_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(feature = "test-support")]
-    pub pan_automation: crate::AutomationCurve,
+    pub pan_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) pan_automation: crate::AutomationCurve,
+    pub(crate) pan_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(feature = "test-support")]
-    pub transpose_automation: crate::AutomationCurve,
+    pub transpose_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) transpose_automation: crate::AutomationCurve,
+    pub(crate) transpose_automation: acacia_audio_clock::AutomationCurve,
     pub playback_rate: f32,
     #[cfg(feature = "test-support")]
     pub tape: FadeState,
@@ -172,9 +174,9 @@ pub struct ActiveVoice {
     #[cfg(not(feature = "test-support"))]
     pub(crate) pending_seek: Option<playhead::PendingSeek>,
     #[cfg(feature = "test-support")]
-    pub start_at: Option<crate::ScheduledTime>,
+    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) start_at: Option<crate::ScheduledTime>,
+    pub(crate) start_at: Option<acacia_audio_clock::ScheduledTime>,
     #[cfg(feature = "test-support")]
     pub pending_stop: Option<stop::PendingStop>,
     #[cfg(not(feature = "test-support"))]
@@ -469,8 +471,10 @@ mod spatial_memory_tests;
 pub trait MixerEngineInternal: Sized {
     fn apply_runtime_update(
         &mut self,
-        receiver: &mut crate::transport::RuntimeReceiver,
-        update: Box<crate::transport::RuntimeUpdate>,
+        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<
+            crate::state::RuntimeAudioCommand,
+        >,
+        update: Box<crate::mixer::runtime_update::RuntimeUpdate>,
         generation: u64,
     );
 
@@ -498,8 +502,10 @@ pub trait MixerEngineInternal: Sized {
 impl MixerEngineInternal for MixerEngine {
     fn apply_runtime_update(
         &mut self,
-        receiver: &mut crate::transport::RuntimeReceiver,
-        mut update: Box<crate::transport::RuntimeUpdate>,
+        receiver: &mut acacia_audio_clock::transport::RuntimeReceiver<
+            crate::state::RuntimeAudioCommand,
+        >,
+        mut update: Box<crate::mixer::runtime_update::RuntimeUpdate>,
         generation: u64,
     ) {
         if update.generation == generation {

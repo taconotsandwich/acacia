@@ -251,7 +251,7 @@ pub(super) fn apply_voice_gains(
 }
 
 fn pan_at(
-    curve: &crate::AutomationCurve,
+    curve: &acacia_audio_clock::AutomationCurve,
     base: f32,
     modulators: Option<&mut crate::voice::effect_modulation::Modulators>,
     shape: RenderCallbackShape,

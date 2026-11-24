@@ -1,7 +1,8 @@
 use super::*;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::VoiceId;
-use acacia_audio_device::{AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_device::AudioState;
 use acacia_audio_mixer::midi::bank::MidiArticulation;
 use acacia_audio_mixer::midi::bank::MidiBankOptions;
 #[cfg(test)]

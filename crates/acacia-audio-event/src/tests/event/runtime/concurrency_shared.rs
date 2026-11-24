@@ -1,11 +1,11 @@
 use super::*;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::EventCommand;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::StealingMode;
 use acacia_audio_device::state::AudioStateInternal as _;
-use acacia_audio_mixer::clock::DspClock;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
@@ -253,7 +253,7 @@ fn runtime_replacement_preserves_remaining_cooldown_at_the_new_clock_rate() {
         ..Default::default()
     };
     let clock = Arc::new(DspClock::new(config.sample_rate));
-    let (sender, _receiver) = acacia_audio_mixer::transport::runtime_channel(16);
+    let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(16);
     let (_, reclaim) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
         16,
         &acacia_audio_core::AudioMemory::default(),

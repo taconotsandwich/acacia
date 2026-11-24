@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::{AudioEvents, EventInstance};
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::invalid;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::{event::AudioEventId, event::parameter::ParameterFlags};
 
 /// Refuse to nest an event under itself.
@@ -34,7 +34,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         refuse_cycle(source, &definition)?;
         self.start_reference(source, definition, reference, parameters, start_at)
@@ -49,7 +49,7 @@ impl AudioEvents {
         definition: Arc<AudioEventDefinition>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
-        start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::ScheduledTime>,
     ) -> Result<AudioEventId, AudioError> {
         // The child nests below the source, which nests below its ancestors.
         if source.nested.ancestors.len() + 2 > MAX_EVENT_NESTING {

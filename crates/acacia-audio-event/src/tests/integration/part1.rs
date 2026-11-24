@@ -1,7 +1,7 @@
 use crate::FadeState;
 use crate::MixerEngine;
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::AudioConfig;

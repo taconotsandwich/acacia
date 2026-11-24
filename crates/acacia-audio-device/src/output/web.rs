@@ -54,7 +54,7 @@ impl OutputLifetime {
         config: &AudioConfig,
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
-        clock: Option<Arc<acacia_audio_mixer::clock::DspClock>>,
+        clock: Option<Arc<acacia_audio_clock::DspClock>>,
     ) -> Result<(Self, OutputResources), String> {
         let window = web_sys::window();
         if config.output_mode == AudioOutputMode::Realtime && window.is_none() {

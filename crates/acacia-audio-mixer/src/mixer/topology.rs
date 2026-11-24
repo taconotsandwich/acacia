@@ -1,6 +1,7 @@
 use std::ops::DerefMut;
 
-use crate::config::{BusSend, SendTap, SidechainDuck};
+use crate::config::{BusSend, SidechainDuck};
+use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, BusId};

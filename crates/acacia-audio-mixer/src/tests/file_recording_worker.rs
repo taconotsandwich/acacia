@@ -58,7 +58,7 @@ fn file_recording_journal_finalize_failure_is_reported_and_audio_is_closed() {
         BufWriter::new(File::open(super::super::AudioFileRecording::timing_path(&path)).unwrap());
     let (mut tap, subscription) = crate::pcm::subscribe(
         format,
-        std::sync::Arc::new(crate::DspClock::new(48_000)),
+        std::sync::Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         crate::AudioPcmOptions::default(),
         None,
     )

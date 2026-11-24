@@ -11,8 +11,8 @@ use crate::device_config::select_stream_config;
 pub(crate) use crate::output::{
     ThreadOwner, requested_stream_buffer_size, should_retry_with_default,
 };
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::clock::DspClock;
 
 use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, capture_ring};

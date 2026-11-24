@@ -1,6 +1,6 @@
 use crate::state::source_tracking::AudioSourceTrackingInternal as _;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use glam::Vec3;
 
@@ -140,7 +140,7 @@ impl AudioState {
     pub fn stop_at(
         &self,
         voice_id: VoiceId,
-        at: acacia_audio_mixer::clock::ScheduledTime,
+        at: acacia_audio_clock::ScheduledTime,
         fade: Fade,
     ) -> Result<(), AudioError> {
         at.validate(self)?;

@@ -323,7 +323,7 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
         channels: 2,
         sample_rate: 48000,
     };
-    let clock = std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48000));
+    let clock = std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000));
     let options = acacia_audio_mixer::pcm::AudioPcmOptions {
         capacity_frames: 13,
     };

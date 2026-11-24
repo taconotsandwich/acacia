@@ -1,4 +1,5 @@
 use crate::*;
+use acacia_audio_clock::{EffectHandle, EffectTarget};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;

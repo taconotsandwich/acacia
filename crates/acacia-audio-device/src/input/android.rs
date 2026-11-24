@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::{self, JoinHandle};
 
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::clock::DspClock;
 
 use super::permission::android::with_activity;
 use super::{DeviceFormat, Opened};

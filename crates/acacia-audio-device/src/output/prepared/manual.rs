@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 
 /// Own both ends of the ordinary output transport when no device consumes it.
 /// Switching back to realtime can return these same ends to their owners.

@@ -1,7 +1,7 @@
 use super::*;
 use crate::event::VirtualBehavior;
-use crate::voice::fade::FadeShape;
 use crate::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_clock::FadeShape;
 use acacia_audio_spatial::PreparedSpatializersInternal;
 use acacia_audio_spatial::VoicePathsInternal;
 

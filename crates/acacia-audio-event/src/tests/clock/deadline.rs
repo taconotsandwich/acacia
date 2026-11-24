@@ -1,11 +1,13 @@
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::{Quantization, ScheduledTime};
 use acacia_audio_core::{AudioError, AudioMemoryCategory, VoiceId, clip::AudioClip};
-use acacia_audio_device::{AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_device::AudioState;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
-    clock::Quantization, clock::ScheduledTime, command::AudioCommand, config::AudioConfig,
-    state::options::PlayOptions, voice::fade::Fade, voice::monitor::PlaybackState,
+    command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+    voice::monitor::PlaybackState,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -394,7 +396,7 @@ fn musical_deadline_budget_follows_the_last_retained_owner() {
     drop(h.clock);
     assert_eq!(
         memory.usage(None).reserved_bytes - baseline,
-        acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_mixer::clock::deadline::Deadline>(
+        acacia_audio_core::memory::arc_storage_bytes::<acacia_audio_clock::clock::deadline::Deadline>(
         ) as u64
     );
     assert_eq!(held.dsp_sample(), 500);

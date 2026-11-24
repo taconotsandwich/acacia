@@ -1,8 +1,10 @@
 use super::*;
+use crate::AudioState;
 use crate::state::AudioStateInternal as _;
-use crate::{AudioState, BeatClock};
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::midi::file::MidiFileEventKind;
-use acacia_audio_mixer::{clock::DspClock, command::AudioCommand, config::AudioConfig};
+use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use std::sync::Arc;
 
 fn audio() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
@@ -263,7 +265,7 @@ fn stopped_and_retired_playback_cannot_dispatch_or_be_revived() {
     let config = AudioConfig::default();
     let control = crate::state::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let (tx, _rx) = acacia_audio_mixer::transport::runtime_channel(4);
+    let (tx, _rx) = acacia_audio_clock::transport::runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
         4,
         &acacia_audio_core::AudioMemory::default(),

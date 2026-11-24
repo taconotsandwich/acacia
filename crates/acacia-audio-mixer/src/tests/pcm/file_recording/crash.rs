@@ -106,7 +106,7 @@ fn recording_crash_child() {
             sample_rate: 48_000,
             channels: 2,
         },
-        Arc::new(crate::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         AudioFileRecordingOptions {
             max_frames: std::env::var("ACACIA_RECORDING_CRASH_MAX_FRAMES")
                 .map(|value| value.parse().unwrap())

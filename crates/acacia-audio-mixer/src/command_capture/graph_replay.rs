@@ -31,9 +31,9 @@ pub(crate) struct ReplayContext {
 #[cfg(not(feature="test-support"))]
     pub(crate) decision_failure: Arc<ReplayFailure>,
 #[cfg(feature="test-support")]
-    pub schedule: crate::clock::deadline::ReplaySchedule,
+    pub schedule: acacia_audio_clock::clock::deadline::ReplaySchedule,
 #[cfg(not(feature="test-support"))]
-    pub(crate) schedule: crate::clock::deadline::ReplaySchedule,
+    pub(crate) schedule: acacia_audio_clock::clock::deadline::ReplaySchedule,
 #[cfg(feature="test-support")]
     pub graphs: GraphReplayRegistry,
 #[cfg(not(feature="test-support"))]

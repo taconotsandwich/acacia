@@ -1,5 +1,5 @@
 use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
-use crate::ports::ControlHost;
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphError;
 use acacia_audio_core::GraphErrorInternal;
 use std::collections::{BTreeMap, BTreeSet};

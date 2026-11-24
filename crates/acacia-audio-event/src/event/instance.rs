@@ -1,15 +1,16 @@
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::definition::AudioEventDefinitionInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use acacia_audio_mixer::event::AudioEventId;
 use std::sync::Arc;
 
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::event::parameter_value::ParameterValue;
-use acacia_audio_mixer::{
-    clock::Quantization, state::options::Placement, voice::fade::Fade, voice::monitor::VoiceMonitor,
-};
 use acacia_audio_mixer::{event::parameter::ParameterDefinition, event::parameter::ParameterFlags};
+use acacia_audio_mixer::{
+    state::options::Placement, voice::fade::Fade, voice::monitor::VoiceMonitor,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]
@@ -81,7 +82,7 @@ pub struct EventInstance {
     pub(super) released: bool,
     pub(super) key_off: bool,
     pub(super) requested_start: Option<Quantization>,
-    pub(super) start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
+    pub(super) start_at: Option<acacia_audio_clock::ScheduledTime>,
     pub(super) last_sample: Option<u64>,
     pub(super) timeline: f64,
     /// A timeline position the game asked for, applied to the voices on the
@@ -112,8 +113,8 @@ impl EventInstance {
     pub(super) fn scheduled_start(
         &self,
         audio: &acacia_audio_device::AudioState,
-        beat: &mut acacia_audio_device::clock::beat_clock::BeatClock,
-    ) -> Result<acacia_audio_mixer::clock::ScheduledTime, AudioError> {
+        beat: &mut acacia_audio_clock::BeatClock,
+    ) -> Result<acacia_audio_clock::ScheduledTime, AudioError> {
         if let Some(at) = &self.start_at {
             return Ok(at.clone());
         }

@@ -1,8 +1,9 @@
 use super::*;
+use acacia_audio_clock::SendTap;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::{
-    config::AudioConfig, config::BusConfig, config::SendConfig, config::SendTap,
-    config::SidechainConfig, config::VcaConfig, config::db_to_linear,
+    config::AudioConfig, config::BusConfig, config::SendConfig, config::SidechainConfig,
+    config::VcaConfig, config::db_to_linear,
 };
 
 mod concurrency;

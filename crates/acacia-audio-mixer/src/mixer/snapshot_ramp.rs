@@ -1,4 +1,4 @@
-use crate::clock::deadline::ScheduledTimeInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, SnapshotCover};
@@ -8,9 +8,9 @@ use std::sync::Arc;
 pub struct SnapshotRamp {
     pub from_weight: f32,
     pub to_weight: f32,
-    pub start_at: crate::ScheduledTime,
+    pub start_at: acacia_audio_clock::ScheduledTime,
     pub duration_samples: u64,
-    pub shape: crate::FadeShape,
+    pub shape: acacia_audio_clock::FadeShape,
 }
 
 impl Default for SnapshotRamp {

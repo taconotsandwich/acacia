@@ -1,4 +1,5 @@
 use crate::AudioEvents;
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::{AudioMemory, VoiceId};
 use acacia_audio_device::event::concurrency::MAX_POLLED_DECISIONS;
 use acacia_audio_device::ffi::concurrency_notices::{
@@ -6,7 +7,7 @@ use acacia_audio_device::ffi::concurrency_notices::{
 };
 use acacia_audio_device::{AudioNotice, AudioState, ConcurrencyDecision, ConcurrencyPlayback};
 use acacia_audio_device::{ConcurrencyDecisionKind, ConcurrencyReason, ConcurrencyScope};
-use acacia_audio_mixer::{clock::DspClock, config::AudioConfig};
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Arc;
 

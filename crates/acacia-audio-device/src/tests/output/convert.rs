@@ -1,14 +1,15 @@
 use super::*;
 use crate::output::prepared::RenderProducer;
 use crate::state::AudioRuntimeControl;
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::{
-    clock::DspClock, command::AudioCommand, command::VoiceStart, config::AudioConfig,
-    voice::monitor::VoiceMonitor, voice::source::VoiceSource,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, voice::monitor::VoiceMonitor,
+    voice::source::VoiceSource,
 };
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::Arc;
@@ -47,7 +48,7 @@ fn speaker_layouts_route_reordered_channels_and_fold_surround_on_device_conversi
                 virtual_voices: 1,
                 ..Default::default()
             };
-            let (sender, receiver) = acacia_audio_mixer::transport::runtime_channel(8);
+            let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(8);
             let control = AudioRuntimeControl::new(Default::default());
             let (reclaim_tx, reclaim_rx) =
                 acacia_audio_mixer::mixer::reclaim::reclaim_channel(1, &control.memory).unwrap();
@@ -154,7 +155,7 @@ fn bridge(
         physical_voices: 2,
         ..Default::default()
     };
-    let (sender, receiver) = acacia_audio_mixer::transport::runtime_channel(32);
+    let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(32);
     let control = AudioRuntimeControl::new(Default::default());
     let (reclaim_tx, reclaim_rx) =
         acacia_audio_mixer::mixer::reclaim::reclaim_channel(2, &control.memory).unwrap();

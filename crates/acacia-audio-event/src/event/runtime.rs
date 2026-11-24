@@ -1,8 +1,9 @@
 use super::{instance::EventInstance, instance::EventState};
+use acacia_audio_clock::BeatTracker;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::{AudioClip, AudioError};
 use acacia_audio_device::AudioNotice;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_device::clock::BeatTracker;
 use acacia_audio_device::event::instrument::InstrumentInternal as _;
 use acacia_audio_device::event::notices::Notices;
 use acacia_audio_device::event::parameter_value::invalid;
@@ -11,7 +12,7 @@ use acacia_audio_device::state::concurrency::AudioStateConcurrencyInternal;
 use acacia_audio_device::{AudioEventDefinition, Instrument};
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
-use acacia_audio_mixer::{clock::Quantization, state::options::Placement, voice::fade::Fade};
+use acacia_audio_mixer::{state::options::Placement, voice::fade::Fade};
 use std::sync::Arc;
 
 pub struct AudioEvents {
@@ -47,7 +48,7 @@ impl AudioEvents {
         acacia_audio_mixer::config::register_event_apply(crate::plugin::apply_event_settings);
         let notices = Notices::new(&audio.memory())?;
         let pending_markers = acacia_audio_core::memory::buffer::DspBuffer::filled(
-            2 * acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES,
+            2 * acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES,
             AudioEventId(0),
             &audio.memory(),
         )?;

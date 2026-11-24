@@ -1,6 +1,7 @@
 use super::{RecordedAnalyzer, RecordedEffectChain, RecordedFade, RecordedSnapshotMix};
 use crate::config::{BusSend, SidechainDuck};
-use crate::{AudioConfig, AutomationPoint, MAX_MODULATORS};
+use crate::{AudioConfig, MAX_MODULATORS};
+use acacia_audio_clock::AutomationPoint;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::RenderLimits;

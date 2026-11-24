@@ -1,6 +1,6 @@
 use super::*;
-use acacia_audio_mixer::clock::AutomationCurve;
-use acacia_audio_mixer::clock::ClockAutomationTarget;
+use acacia_audio_clock::AutomationCurve;
+use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination,

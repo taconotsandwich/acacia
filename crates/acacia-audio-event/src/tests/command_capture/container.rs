@@ -3,6 +3,8 @@
 //! commands and rendering them does not allocate.
 
 use super::*;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioMixer;
@@ -10,14 +12,12 @@ use acacia_audio_device::EventLayer;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::SelectionMode;
 use acacia_audio_device::StealingMode;
-use acacia_audio_device::clock::beat_clock::BeatClock;
 use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
 use acacia_audio_device::schema::SequenceMode;
 use acacia_audio_device::schema::SequenceSettings;
 use acacia_audio_device::schema::SwitchCase;
 use acacia_audio_device::schema::SwitchContainer;
 use acacia_audio_effects::CurveShape;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::config::AudioConfig;
 
 use acacia_audio_mixer::{

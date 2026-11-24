@@ -1,13 +1,14 @@
 use crate::state::command_sink::AudioStateInternal as _;
-use acacia_audio_mixer::clock::deadline::BeatClockSchedulingInternal;
+use acacia_audio_clock::clock::deadline::BeatClockSchedulingInternal;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use super::status_from_audio_error;
-use crate::{AudioState, BeatClock};
+use crate::AudioState;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};

@@ -4,7 +4,8 @@ use crate::voice::modulation::control::ModulatorActionInternal;
 
 use super::effects::{BorrowedEffect, BorrowedEffectChain};
 use super::{RecordedEffect, RecordedEffectChain, RecordedTimeStretch};
-use crate::{AudioCommand, EffectTarget};
+use crate::AudioCommand;
+use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::{AudioError, VoiceId};
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub enum RecordedPreparedCommand<
     E = RecordedEffect,
     C = Box<RecordedEffectChain>,
-    P = Vec<crate::AutomationPoint>,
+    P = Vec<acacia_audio_clock::AutomationPoint>,
     T = RecordedTimeStretch,
     M = Box<super::RecordedMidiSampler>,
     R = Box<[Option<crate::Modulator>; crate::MAX_MODULATORS]>,
@@ -48,7 +49,7 @@ pub enum RecordedPreparedCommand<
         prepared: Option<T>,
     },
     SetAutomation {
-        target: crate::ClockAutomationTarget,
+        target: acacia_audio_clock::ClockAutomationTarget,
         points: P,
         prepared: Option<T>,
     },
@@ -64,7 +65,7 @@ pub enum RecordedPreparedCommand<
 pub(super) type BorrowedPrepared<'a> = RecordedPreparedCommand<
     BorrowedEffect<'a>,
     BorrowedEffectChain<'a>,
-    &'a [crate::AutomationPoint],
+    &'a [acacia_audio_clock::AutomationPoint],
     super::source::BorrowedTimeStretch<'a>,
     crate::midi::sampler::recording::BorrowedMidiSampler<'a>,
     &'a [Option<crate::Modulator>; crate::MAX_MODULATORS],
@@ -246,7 +247,7 @@ impl RecordedPreparedCommand {
                     prepared,
                 } => {
                     target.validate_points(points)?;
-                    if let crate::ClockAutomationTarget::EffectParameter { effect, index } = target
+                    if let acacia_audio_clock::ClockAutomationTarget::EffectParameter { effect, index } = target
                         && (effect.slot >= crate::dsp::chain::MAX_EFFECTS
                             || *index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS)
                     {
@@ -283,7 +284,7 @@ impl RecordedPreparedCommand {
     pub(super) fn prepare(
         self,
         rate: u32,
-        schedule: &mut crate::clock::deadline::ReplaySchedule,
+        schedule: &mut acacia_audio_clock::clock::deadline::ReplaySchedule,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
@@ -363,7 +364,7 @@ impl RecordedPreparedCommand {
                 prepared,
             } => AudioCommand::SetAutomation {
                 target,
-                curve: crate::AutomationCurve::new(&points, memory)?,
+                curve: acacia_audio_clock::AutomationCurve::new(&points, memory)?,
                 prepared: prepared
                     .map(|prepared| prepared.prepare(memory))
                     .transpose()?,

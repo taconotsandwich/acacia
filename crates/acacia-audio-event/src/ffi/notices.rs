@@ -1,7 +1,8 @@
 use super::event;
 use crate::AudioEvents;
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::ffi::value;
-use acacia_audio_device::{AudioNotice, clock::beat_clock::BeatClock};
+use acacia_audio_device::AudioNotice;
 use acacia_scripting_core::FfiAudioNotice;
 use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::report;

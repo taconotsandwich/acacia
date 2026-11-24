@@ -1,7 +1,7 @@
 use super::*;
-use crate::DspClock;
-use crate::clock::dsp_clock::DspClockInternal;
 use crate::stream::worker::SharedDriver;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use std::sync::Weak;
 test_access! {
 

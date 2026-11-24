@@ -1,6 +1,7 @@
 //! The microphone monitor exports over a world holding a capture on the
 //! test ring and a state whose commands land on a receiver.
 
+use acacia_audio_clock::FadeShape;
 use acacia_ecs::world::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -26,8 +27,7 @@ use acacia_audio_device::pcm::ManagedSubscriptions;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::{
-    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings,
-    voice::fade::Fade, voice::fade::FadeShape,
+    event::concurrency::ConcurrencyRule, event::concurrency::ConcurrencySettings, voice::fade::Fade,
 };
 
 fn monitor_voice(session: u64) -> Option<u32> {

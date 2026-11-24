@@ -68,7 +68,7 @@ fn graph_retirement_releases_indexes_but_keeps_shared_meter_storage() {
     let retained = memory.usage(None).reserved_bytes;
     let index_bytes = graph.buses.len() * size_of::<crate::mixer::bus::Bus>()
         + graph.vcas.len() * size_of::<super::super::Vca>()
-        + graph.send_automation.len() * size_of::<crate::AutomationCurve>();
+        + graph.send_automation.len() * size_of::<acacia_audio_clock::AutomationCurve>();
     assert!(retained > index_bytes as u64);
     let observer = std::sync::Arc::clone(&graph.buses[0].meter);
     let meter_bytes = acacia_audio_core::memory::arc_storage_bytes::<

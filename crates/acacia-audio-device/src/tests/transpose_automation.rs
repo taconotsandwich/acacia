@@ -1,12 +1,13 @@
 use crate::*;
+use acacia_audio_clock::FadeShape;
 
+use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, VoiceId, clip::AudioClip};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
 use acacia_audio_mixer::{
-    clock::AutomationHandle, clock::AutomationPoint, clock::ClockAutomationTarget,
     command::AudioCommand, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::FadeShape, voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
+    voice::monitor::PlaybackState, voice::oscillator::OscillatorOptions,
     voice::preset::AudioPreset, voice::time_stretch::TimeStretchOptions,
     voice::time_stretch::TimeStretchQuality,
 };

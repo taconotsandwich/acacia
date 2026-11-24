@@ -30,12 +30,12 @@ impl AudioState {
             .and_then(AudioRuntimeControl::render_resources)
     }
 }
-impl acacia_audio_mixer::ports::ScheduleHost for AudioState {
+impl acacia_audio_clock::ports::ScheduleHost for AudioState {
     fn clock_handle(&self) -> Arc<DspClock> {
         self.clock_handle()
     }
-    fn command_sink(&self) -> CommandSink {
-        self.command_sink()
+    fn deadline_sink(&self) -> Arc<dyn acacia_audio_clock::ports::DeadlineSink> {
+        Arc::new(self.command_sink())
     }
     fn schedule_generation(&self) -> u64 {
         AudioStateInternal::schedule_generation(self)

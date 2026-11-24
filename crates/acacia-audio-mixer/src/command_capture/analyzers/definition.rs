@@ -171,7 +171,7 @@ impl RecordedAnalyzerDefinition {
                 let capacity = (capacity.pcm_frames, capacity.pcm_blocks);
                 let (analyzer, reader) = crate::pcm::subscribe_with_capacity(
                     *format,
-                    Arc::new(crate::DspClock::new(format.sample_rate)),
+                    Arc::new(acacia_audio_clock::DspClock::new(format.sample_rate)),
                     *options,
                     capacity,
                     Some(memory),

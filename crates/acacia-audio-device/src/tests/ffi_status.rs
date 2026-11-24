@@ -4,10 +4,11 @@ use crate::ffi::{
 };
 use crate::state::AudioRuntimeControl;
 use crate::state::AudioStateInternal as _;
+use acacia_audio_clock::DspClock;
+use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
-use acacia_audio_mixer::{clock::DspClock, config::AudioConfig};
 use acacia_ecs::world::World;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -48,7 +49,7 @@ const SENTINEL: FfiAudioDiagnostics = FfiAudioDiagnostics {
 #[test]
 fn status_reads_live_activation_and_all_diagnostics_without_truncating_counts() {
     let config = AudioConfig::default();
-    let (sender, _receiver) = acacia_audio_mixer::transport::runtime_channel(1);
+    let (sender, _receiver) = acacia_audio_clock::transport::runtime_channel(1);
     let (_reclaim_sender, reclaims) =
         reclaim_channel(1, &acacia_audio_core::AudioMemory::default()).unwrap();
     let control = AudioRuntimeControl::new(Default::default());

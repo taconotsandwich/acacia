@@ -1,10 +1,10 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::EventLayer;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::Region;
 use acacia_audio_device::event::stinger::MusicSync;
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 

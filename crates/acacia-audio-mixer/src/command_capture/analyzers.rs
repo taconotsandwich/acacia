@@ -1,7 +1,8 @@
 use super::{
     observations::InputCaptureBuffer, processor_snapshot::BorrowedSnapshot, replay::invalid,
 };
-use crate::{AudioCommand, EffectTarget, analysis::AudioAnalyzer};
+use crate::{AudioCommand, analysis::AudioAnalyzer};
+use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 use std::sync::{

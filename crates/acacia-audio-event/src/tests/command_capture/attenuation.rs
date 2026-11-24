@@ -42,14 +42,14 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
         memory.set_limit(None, before).unwrap();
         assert!(matches!(
             make()
-                .rehost::<RuntimeHost>()
+                .rehost::<MixerHost>()
                 .prepare(&layout, 48000, &mut context),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, before);
         memory.set_limit(None, u64::MAX).unwrap();
         let command = make()
-            .rehost::<RuntimeHost>()
+            .rehost::<MixerHost>()
             .prepare(&layout, 48000, &mut context)
             .unwrap();
         assert!(memory.usage(None).reserved_bytes > before);

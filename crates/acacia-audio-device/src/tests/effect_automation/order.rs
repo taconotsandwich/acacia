@@ -1,8 +1,9 @@
 use super::*;
-use acacia_audio_mixer::EffectHandle;
-use acacia_audio_mixer::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::EffectTarget;
+use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::{
-    EffectTarget, event::snapshot::SnapshotData, voice::fade::Fade, voice::modulation::LfoWaveform,
+    event::snapshot::SnapshotData, voice::fade::Fade, voice::modulation::LfoWaveform,
     voice::preset::AudioPreset,
 };
 

@@ -152,7 +152,7 @@ pub trait AudioMixerInternal: Sized {
         &mut self,
         owner: acacia_audio_mixer::event::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
-        start_at: acacia_audio_mixer::clock::ScheduledTime,
+        start_at: acacia_audio_clock::ScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError>;
@@ -180,7 +180,7 @@ impl AudioMixerInternal for AudioMixer {
         &mut self,
         owner: acacia_audio_mixer::event::AudioEventId,
         data: std::sync::Arc<SnapshotData>,
-        start_at: acacia_audio_mixer::clock::ScheduledTime,
+        start_at: acacia_audio_clock::ScheduledTime,
         intensity: f32,
         fade: Fade,
     ) -> Result<(), AudioError> {

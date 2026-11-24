@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_device::Instrument;
-use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::event::AudioEventId;
 
 fn playing(

@@ -7,8 +7,9 @@ use acacia_scripting_core::{StatusCode, ffi::access::write_world, handle_ids::al
 
 use super::status_from_audio_error;
 use crate::{AudioEvents, AudioLiveContext, AudioLiveSession, MAX_AUDIO_LIVE_REQUEST_BYTES};
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::ffi::value;
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{AudioMixer, AudioState};
 
 #[derive(Default)]
 struct LiveHandles(BTreeMap<u64, Entry>);

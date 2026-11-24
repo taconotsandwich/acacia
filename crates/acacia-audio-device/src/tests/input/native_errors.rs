@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_clock::DspClock;
 #[cfg(any(not(target_os = "ios"), any(test, feature = "test-support")))]
 use acacia_audio_mixer::input::timestamp::AudioTimestampSource;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

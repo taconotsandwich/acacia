@@ -1,0 +1,24 @@
+[package]
+name = "acacia-audio-clock"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+ffi = []
+test-support = []
+
+[dependencies]
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+serde.workspace = true
+crossbeam-utils.workspace = true
+rtrb.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+proptest.workspace = true
+
+[lints]
+workspace = true

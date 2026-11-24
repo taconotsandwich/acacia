@@ -23,8 +23,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::JsFuture;
 
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::clock::DspClock;
 
 use super::{DeviceFormat, Opened};
 use acacia_audio_mixer::input::ring::{CaptureShared, CaptureWriter, capture_ring};

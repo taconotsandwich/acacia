@@ -1,4 +1,4 @@
-use crate::clock::automation::control::ClockAutomationValidationInternal;
+use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
 
 use crate::voice::modulation::ModulatorInternal;
 
@@ -41,14 +41,14 @@ impl MixerEngine {
     /// reads; any other curve carries none.
     fn automation_exceeds_render_limits(
         &self,
-        target: crate::ClockAutomationTarget,
-        curve: &crate::AutomationCurve,
+        target: acacia_audio_clock::ClockAutomationTarget,
+        curve: &acacia_audio_clock::AutomationCurve,
         prepared: Option<&crate::voice::time_stretch::PreparedTimeStretch>,
     ) -> bool {
         if target.validate(curve).is_err() {
             return true;
         }
-        let crate::ClockAutomationTarget::VoiceTransposition(id) = target else {
+        let acacia_audio_clock::ClockAutomationTarget::VoiceTransposition(id) = target else {
             return prepared.is_some();
         };
         self.transposition_preparation_exceeds_limits(&id, curve.bounds().is_some(), prepared)

@@ -1,10 +1,10 @@
 use super::*;
 use crate::AudioPlugin;
 use acacia_app::App;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_loader::AssetLoaderPlugin;
@@ -52,7 +52,7 @@ fn manual_render_captures_every_sample_through_a_ring_smaller_than_one_block() {
 #[test]
 fn an_existing_capture_follows_manual_mode_and_retains_pause_semantics() {
     let file = Scratch::new("manual-transition");
-    let clock = Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE));
+    let clock = Arc::new(acacia_audio_clock::DspClock::new(RATE));
     let (mut tap, handle) = acacia_audio_mixer::mixer::capture::start(
         &file.0,
         &acacia_audio_core::SpeakerLayout::stereo(),

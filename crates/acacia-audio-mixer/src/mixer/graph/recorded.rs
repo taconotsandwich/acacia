@@ -1,6 +1,5 @@
 use super::*;
 use crate::analysis::MAX_BUS_ANALYZERS;
-use crate::clock::deadline::ReplaySchedule;
 use crate::command_capture::{
     RecordedAnalyzer, RecordedBus, RecordedBusGraph, RecordedFade, RecordedVca,
     analyzers::BorrowedAnalyzer, effects::BorrowedEffectChain,
@@ -9,7 +8,8 @@ use crate::command_capture::{
 use crate::mixer::topology::config::GraphLayoutInternal;
 use crate::mixer::{bus::Bus, snapshot_ramp::SnapshotMix};
 use crate::voice::modulation::{ModulatorInternal, RecordedModulator};
-use crate::{AutomationCurve, AutomationPoint};
+use acacia_audio_clock::clock::deadline::ReplaySchedule;
+use acacia_audio_clock::{AutomationCurve, AutomationPoint};
 use acacia_audio_core::AudioError;
 use serde::{Serialize, Serializer, ser::SerializeSeq};
 test_access! {

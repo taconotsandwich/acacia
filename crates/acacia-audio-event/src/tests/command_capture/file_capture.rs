@@ -389,7 +389,7 @@ fn command_capture_file_start_validates_wave_rate_before_allocating_the_ring() {
             acacia_audio_mixer::mixer::capture::start(
                 &scratch.path("invalid.wav"),
                 &SpeakerLayout::stereo(),
-                std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(u32::MAX)),
+                std::sync::Arc::new(acacia_audio_clock::DspClock::new(u32::MAX)),
                 &AudioCaptureOptions {
                     format,
                     buffer_ms: u32::MAX

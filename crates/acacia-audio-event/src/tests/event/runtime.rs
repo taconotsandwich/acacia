@@ -1,18 +1,20 @@
 use crate::*;
 
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::Timeline;
 use acacia_audio_device::{
     AudioEventDefinition, AudioMixer, AudioNotice, AudioState, Instrument, Marker, SelectionMode,
-    StealingMode, clock::beat_clock::BeatClock,
+    StealingMode,
 };
 
+use acacia_audio_clock::Quantization;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
-    clock::Quantization, command::AudioCommand, config::AudioConfig, event::automation::Automation,
+    command::AudioCommand, config::AudioConfig, event::automation::Automation,
     event::automation::AutomationTarget, event::snapshot::SnapshotData, voice::fade::Fade,
 };
 use acacia_audio_mixer::{

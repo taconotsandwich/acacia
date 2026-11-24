@@ -12,7 +12,7 @@ impl crate::AudioEvents {
     ) -> u32 {
         assert!(
             self.notices.polled_device_changes.len()
-                < acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES
+                < acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES
         );
         let index = self.notices.polled_device_changes.len() as u32;
         self.notices.polled_device_changes.push(change);

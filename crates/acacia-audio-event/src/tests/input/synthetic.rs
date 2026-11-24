@@ -6,9 +6,9 @@ use acacia_audio_device::input::testing::{SyntheticDevice, SyntheticMicrophone};
 
 use acacia_audio_core::AudioMemory;
 
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_core::{AudioError, AudioInputPermission};
 use acacia_audio_device::{AudioInput, AudioInputSession, AudioNotice};
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_mixer::input::types::AudioInputOptions;
 
 fn input(microphone: &SyntheticMicrophone) -> AudioInput {

@@ -6,8 +6,9 @@ use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{StatusCode, ffi::access::read_world, handle_ids::alloc_handle};
 
 use crate::{AudioEvents, AudioInspection};
+use acacia_audio_clock::BeatClock;
 use acacia_audio_core::ffi::value;
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{AudioMixer, AudioState};
 
 const MAX_RETAINED_BYTES: usize = 64 * 1024 * 1024;
 static SNAPSHOTS: OnceLock<Mutex<BTreeMap<u64, Vec<u8>>>> = OnceLock::new();

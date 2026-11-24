@@ -1,11 +1,12 @@
 use crate::state::AudioRuntimeControl;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
+use acacia_audio_clock::transport::RuntimeReceiver;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::mixer::state::{MixerEngine, MixerEngineInternal};
-use acacia_audio_mixer::{clock::DspClock, state::RuntimeAudioCommand};
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::{
     mixer::reclaim::{ReclaimReceiver, drain_reclaims},
-    transport::RuntimeReceiver,
     voice::monitor::delivery::DeliveryQueue,
 };
 use std::sync::{Arc, atomic::Ordering};
@@ -68,7 +69,7 @@ pub(super) struct RenderProducer {
     activated: bool,
     mixer: MixerEngine,
     resources: acacia_audio_mixer::mixer::control::RenderResources,
-    commands: RuntimeReceiver,
+    commands: RuntimeReceiver<RuntimeAudioCommand>,
     reclaims: ReclaimReceiver,
     control: AudioRuntimeControl,
     generation: u64,
@@ -94,7 +95,7 @@ impl RenderProducer {
     test_access! {
         pub(super) fn new(
             mut mixer: MixerEngine,
-            commands: RuntimeReceiver,
+            commands: RuntimeReceiver<RuntimeAudioCommand>,
             reclaims: ReclaimReceiver,
             control: AudioRuntimeControl,
             block_frames: usize,

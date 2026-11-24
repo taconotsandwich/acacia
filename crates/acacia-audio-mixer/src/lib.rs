@@ -12,12 +12,12 @@ macro_rules! test_access {
 
 pub mod analysis;
 pub mod backend;
-pub mod clock;
 pub mod command;
 pub mod command_capture;
 pub mod config;
 pub mod dsp;
 pub mod event;
+pub mod host;
 pub mod midi;
 pub mod mixer;
 pub mod pcm;
@@ -28,7 +28,6 @@ pub mod source_graph;
 pub mod spatial;
 pub mod state;
 pub mod stream;
-pub mod transport;
 pub mod voice;
 
 pub use analysis::{
@@ -42,10 +41,6 @@ pub use analysis::{EnvelopeMode, EnvelopeOptions, EnvelopeSnapshot};
 pub use analysis::{LoudnessHistogram, LoudnessSnapshot};
 #[cfg(feature = "analysis")]
 pub use analysis::{OnsetEvent, OnsetOptions, OnsetSnapshot};
-pub use clock::{
-    AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, ClockAutomationTarget, DspClock,
-    MusicalTime, Quantization, ScheduledTime,
-};
 pub use command::AudioCommand;
 pub use command::VoiceStart;
 pub use command_capture::AudioCheckpointStatus;
@@ -63,10 +58,10 @@ pub use command_capture::{
     AudioCommandApplication, AudioCommandCapture, AudioCommandCaptureLog,
     AudioCommandCaptureOptions, AudioCommandCaptureStatus, AudioCommandDisposition,
     AudioCommandRecord, AudioCommandReplay, AudioRecordedRenderBlock, RecordedAudioCommand,
-    RecordedDeadline, RecordedDeadlineUpdate, RecordedEffect, RecordedEffectChain,
-    RecordedEffectParameter, RecordedPlayback, RecordedPreparedCommand, RecordedScheduledTime,
-    RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource,
-    RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
+    RecordedEffect, RecordedEffectChain, RecordedEffectParameter, RecordedPlayback,
+    RecordedPreparedCommand, RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp,
+    RecordedSource, RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand,
+    RecordedVoiceStart,
 };
 pub use command_capture::{
     GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,
@@ -88,7 +83,6 @@ pub use command_capture::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
     RecordedStreamReplacement,
 };
-pub use config::SendTap;
 pub use config::{AudioConfig, BusConfig};
 #[cfg(feature = "wav")]
 pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureStatus};
@@ -123,7 +117,7 @@ pub use voice::preset::{AudioPreset, EffectDefinition, EffectPreset};
 pub use voice::routing::VoiceSend;
 pub use voice::time_stretch::{TimeStretchOptions, TimeStretchQuality};
 pub use voice::{
-    fade::{Fade, FadeShape},
+    fade::Fade,
     granular::{GrainEnvelope, GranularMonitor, GranularOptions, GranularStatus},
     modulation::{
         LfoWaveform, MAX_MODULATORS, ModulationCombination, ModulationTarget, Modulator,
@@ -148,6 +142,7 @@ pub use schema::{
 };
 pub use state::options::{Placement, PlayOptions};
 mod output_mode;
+pub use backend::{AudioBackend, AudioBackendInfo};
 pub use event::{
     ActiveSnapshot, AudioBusBindings, AudioEventId, AudioSnapshotLoader, Automation,
     AutomationTarget, BlendedMix, BuiltinParameter, BusVolumeMix, ConcurrencyDucking,
@@ -170,21 +165,14 @@ pub use midi::{
     MidiSampleBankInternal, MidiSampleLoop, MidiSampleOptions, MidiSamplerMonitor,
     MidiSamplerOptions, MidiSamplerStatus, bank, decoder, file, message, sampler, storage_bytes,
 };
+pub use mixer::BusCpuCost;
 pub use output_mode::AudioOutputMode;
 pub use processor::{
     AudioPlugin, AudioPluginId, AudioProcessor, AudioProcessorId, AudioProcessorKind,
     AudioProcessorRegistry, AudioProcessors,
 };
-pub mod ports;
-
-pub use backend::{AudioBackend, AudioBackendInfo};
-pub use mixer::BusCpuCost;
 pub use stream::diagnostics::AudioDiagnosticsSnapshot;
-mod effect_handle;
 pub mod input;
-pub mod session;
-
-pub use effect_handle::{EffectHandle, EffectTarget};
 pub use input::{AudioPcmRead, AudioTimestampSource};
 #[cfg(feature = "wav")]
 pub use pcm::file_recording;

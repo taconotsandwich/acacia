@@ -1,6 +1,6 @@
 use crate::dsp::chain::EffectChainInternal;
 use crate::dsp::chain::{EffectChain, EffectPreparation, MAX_EFFECTS, PreparedEffect};
-use crate::{AutomationCurve, AutomationPoint};
+use acacia_audio_clock::{AutomationCurve, AutomationPoint};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 use serde::{Serializer, ser::SerializeSeq};

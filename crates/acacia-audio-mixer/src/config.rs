@@ -9,6 +9,7 @@ use acacia_app::{
     AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection,
 };
 use acacia_app::{PreparedSettingsApply, SettingsError, SettingsProvider};
+use acacia_audio_clock::SendTap;
 use acacia_binary::{Table, Value};
 use acacia_ecs::Resource;
 use serde::Serialize;
@@ -80,8 +81,8 @@ pub mod table;
 #[cfg(not(feature = "test-support"))]
 mod table;
 pub use mixer::{
-    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SendTap,
-    SidechainConfig, VcaConfig,
+    BusConfig, ConcurrencyGroupConfig, MasterConfig, RetiredBusConfig, SendConfig, SidechainConfig,
+    VcaConfig,
 };
 use table::AudioConfigTable;
 

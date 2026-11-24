@@ -1,11 +1,11 @@
 use super::*;
+use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspEffectKind;
-use acacia_audio_mixer::EffectHandle;
-use acacia_audio_mixer::EffectTarget;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;

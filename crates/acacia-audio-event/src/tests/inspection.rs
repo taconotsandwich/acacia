@@ -1,9 +1,9 @@
 use acacia_audio_core::{BusId, clip::AudioClip};
 
+use acacia_audio_clock::BeatClock;
 use acacia_audio_device::{
     AudioBankAsset, AudioBankAssetKind, AudioEventDefinition, AudioMixer, AudioState, Instrument,
-    StealingMode, Timeline, clock::beat_clock::BeatClock, source_graph::SourceGraphDefinition,
-    source_graph::SourceGraphNodeKind,
+    StealingMode, Timeline, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{
     dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue,

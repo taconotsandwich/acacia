@@ -21,7 +21,7 @@ fn commands() -> Vec<AudioCommandRecord> {
         application: None,
         command: RecordedAudioCommand::Analyzer {
             command: Box::new(crate::command_capture::RecordedAnalyzerCommand {
-                target: crate::EffectTarget::Bus(acacia_audio_core::BusId(0)),
+                target: acacia_audio_clock::EffectTarget::Bus(acacia_audio_core::BusId(0)),
                 slot: 0,
                 analyzer: Some(recorded()),
             }),

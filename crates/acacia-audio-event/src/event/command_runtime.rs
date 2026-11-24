@@ -1,6 +1,6 @@
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_device::event::command::EventCommandInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
 use std::sync::Arc;
 
 use acacia_loader::HandleState;
@@ -72,7 +72,7 @@ impl AudioEvents {
         instance: &mut EventInstance,
         command: &EventCommand,
         definition: Option<Arc<AudioEventDefinition>>,
-        start_at: Option<acacia_audio_mixer::clock::ScheduledTime>,
+        start_at: Option<acacia_audio_clock::ScheduledTime>,
     ) -> Result<(), AudioError> {
         if let EventCommand::StartEvent { event, parameters } = command {
             let launched = self.start_referenced(

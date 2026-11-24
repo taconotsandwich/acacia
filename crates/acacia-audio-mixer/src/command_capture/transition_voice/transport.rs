@@ -3,13 +3,13 @@ use crate::midi::sampler::SamplerInternal;
 
 use crate::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 
-use crate::SendTap;
 use crate::VoiceSend;
+use acacia_audio_clock::{SendTap, clock::deadline::RecordedScheduledTime};
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPendingStop {
-    pub at: crate::RecordedScheduledTime,
+    pub at: RecordedScheduledTime,
     pub fade: Fade,
     pub started: bool,
 }

@@ -1,8 +1,9 @@
-use acacia_audio_device::clock::beat_clock::BeatClock;
+use acacia_audio_clock::BeatClock;
 #[cfg(test)]
-use acacia_audio_mixer::clock::DspClock;
-use acacia_audio_mixer::clock::beat_clock::floor_sample;
-use acacia_audio_mixer::{clock::beat_clock::TempoMap, clock::beat_clock::TempoSegment};
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::beat_clock::floor_sample;
+use acacia_audio_clock::{TempoMap, TempoSegment};
+
 use proptest::prelude::*;
 use std::sync::Arc;
 

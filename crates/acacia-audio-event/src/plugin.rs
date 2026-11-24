@@ -1,3 +1,4 @@
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_device::state::AudioSourceVelocityCacheAccessInternal as _;
 use acacia_audio_device::state::AudioStateInternal as _;
@@ -7,7 +8,6 @@ use acacia_audio_device::state::output::AudioStateInternal as _;
 use acacia_audio_device::state::output::soundfield::AudioStateInternal as _;
 use acacia_audio_device::state::processors::AudioStateInternal as _;
 use acacia_audio_device::state::source_tracking::AudioSourceTrackingInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -15,6 +15,9 @@ use std::sync::Mutex;
 use acacia_app::{App, Plugin};
 use acacia_loader::server::AssetServer;
 
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::transport::{RuntimeSender, runtime_channel};
 #[cfg(feature = "opus")]
 use acacia_audio_codec::stream::opus::OpusLoader;
 #[cfg(feature = "qoa")]
@@ -27,7 +30,6 @@ use acacia_audio_codec::stream::vorbis::VorbisLoader;
 use acacia_audio_codec::stream::wav::WavLoader;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioMixer;
-use acacia_audio_device::clock::beat_clock::BeatClock;
 use acacia_audio_device::event::definition::AudioEventLoader;
 use acacia_audio_device::output::OutputLifetime;
 use acacia_audio_device::state::AudioRuntimeControl;
@@ -44,12 +46,11 @@ use acacia_audio_device::{
 use acacia_audio_device::{
     register_audio_listener3d_descriptor, register_audio_source3d_descriptor,
 };
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_mixer::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_mixer::voice::fade::Fade;
 
 #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]
@@ -129,7 +130,7 @@ impl Drop for ApplicationAudioRuntime {
 
 #[derive(Clone)]
 struct AudioRuntimeHandles {
-    command_tx: RuntimeSender,
+    command_tx: RuntimeSender<RuntimeAudioCommand>,
     clock: Arc<DspClock>,
     diagnostics: AudioDiagnostics,
     reclaim_rx: ReclaimReceiver,

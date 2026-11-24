@@ -1,5 +1,7 @@
-use crate::{AudioClock, BeatClock};
-use acacia_audio_mixer::{clock::DspClock, clock::Quantization};
+use crate::AudioClock;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::{DspClock, Quantization};
+
 pub use acacia_scripting_core::FfiAudioQuantization;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, ArgError, Out};

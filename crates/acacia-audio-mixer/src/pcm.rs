@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::input::ring::{CaptureReader, CaptureWriter, pcm_ring};
 
 use crate::analysis::AudioAnalyzer;
-use crate::{AudioPcmRead, AudioTimestampSource, DspClock};
+use crate::{AudioPcmRead, AudioTimestampSource};
+use acacia_audio_clock::DspClock;
 use acacia_audio_core::AudioError;
 
 pub const MAX_SUBSCRIPTIONS: usize = 8;

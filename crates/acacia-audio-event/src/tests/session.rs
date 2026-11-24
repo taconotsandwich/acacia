@@ -1,5 +1,6 @@
 #[cfg(feature = "ffi")]
 use crate::ffi::notices::acacia_audio_poll_notices;
+use acacia_audio_clock::AudioSessionState;
 use acacia_audio_device::AudioClock;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_get_session_error;
@@ -8,7 +9,6 @@ use acacia_audio_device::ffi::output::acacia_audio_get_session_state;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::ffi::output::acacia_audio_resume_session;
 use acacia_audio_device::session::Session;
-use acacia_audio_mixer::session::AudioSessionState;
 
 #[cfg(feature = "ffi")]
 #[path = "session/routes.rs"]
@@ -34,7 +34,7 @@ fn background_notices_are_bounded_and_overflow_is_reported() {
             .unwrap();
         acacia_audio_device::session::Session::for_clock(&clock).complete_resume(revision, Ok(()));
     }
-    let retained = acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
+    let retained = acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
     assert_eq!(
         acacia_audio_device::session::Session::for_clock(&clock)
             .inner

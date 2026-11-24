@@ -24,7 +24,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         1,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(1000)),
+        Arc::new(acacia_audio_clock::DspClock::new(1000)),
         acacia_audio_core::RenderLimits::new(128, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
@@ -134,7 +134,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         4,
         diagnostics.clone(),
         reclaims,
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
@@ -200,7 +200,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
         4,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
@@ -338,7 +338,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
         4,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
@@ -455,7 +455,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
         4,
         AudioDiagnostics::default(),
         reclaims,
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )

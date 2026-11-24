@@ -199,7 +199,7 @@ impl ScheduledVoice {
         self.voice
             .start_at
             .as_ref()
-            .map_or(0, crate::ScheduledTime::dsp_sample)
+            .map_or(0, acacia_audio_clock::ScheduledTime::dsp_sample)
     }
 
     fn priority(&self) -> u8 {

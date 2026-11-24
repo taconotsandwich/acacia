@@ -1,6 +1,6 @@
+use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_core::AudioInputPermission;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
 use acacia_audio_mixer::event::AudioEventId;
 use std::collections::VecDeque;
 
@@ -25,7 +25,7 @@ pub enum AudioNotice {
     /// A grid line of a subdivision subscribed on the `BeatClock`; `index`
     /// counts the origin-anchored grid lines within the bar, starting at zero.
     Subdivision {
-        quantization: acacia_audio_mixer::clock::Quantization,
+        quantization: acacia_audio_clock::Quantization,
         index: u32,
         bar: u32,
         beat: f64,

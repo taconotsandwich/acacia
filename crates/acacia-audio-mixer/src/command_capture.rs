@@ -148,8 +148,7 @@ pub mod spatializers;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod spatializers;
 pub use schedule::{
-    RecordedDeadline, RecordedDeadlineUpdate, RecordedScheduledTime, RecordedSnapshotLayer,
-    RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand,
+    RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedTimedCommand,
 };
 pub use spatializers::RecordedSpatializers;
 #[cfg(feature = "test-support")]

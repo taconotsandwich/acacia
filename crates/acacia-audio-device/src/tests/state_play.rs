@@ -162,15 +162,15 @@ fn spatial_controls_reject_invalid_values_and_report_backpressure() {
 fn fade_factories_keep_the_requested_shape() {
     assert_eq!(
         Fade::ease_in(0.5).shape,
-        acacia_audio_mixer::voice::fade::FadeShape::EaseIn
+        acacia_audio_clock::FadeShape::EaseIn
     );
     assert_eq!(
         Fade::ease_out(0.5).shape,
-        acacia_audio_mixer::voice::fade::FadeShape::EaseOut
+        acacia_audio_clock::FadeShape::EaseOut
     );
     assert_eq!(
         Fade::s_curve(0.5).shape,
-        acacia_audio_mixer::voice::fade::FadeShape::SCurve
+        acacia_audio_clock::FadeShape::SCurve
     );
 }
 

@@ -14,7 +14,7 @@ fn file_recording_ffi_consumes_only_valid_finishes_and_rejects_stale_handles() {
             sample_rate: 48_000,
             channels: 1,
         },
-        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        std::sync::Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         AudioFileRecordingOptions::default(),
         None,
     )

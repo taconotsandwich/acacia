@@ -1,7 +1,7 @@
 use crate::SourceGraphDefinition;
+use acacia_audio_clock::AutomationPoint;
 use acacia_audio_core::SpeakerLayout;
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::clock::AutomationPoint;
 use acacia_audio_mixer::{
     command_capture::RecordedAnalyzer, command_capture::RecordedBusGraph,
     command_capture::RecordedGraphClip, command_capture::RecordedGraphClipSource,

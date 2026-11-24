@@ -34,7 +34,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
         })
         .unwrap();
     capture.stop();
-    let log = capture.snapshot().rehost::<RuntimeHost>();
+    let log = capture.snapshot().rehost::<MixerHost>();
     ReplayContext {
         analyzers: AnalyzerReplayRegistry::new(
             &[],
@@ -51,7 +51,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
         )
         .unwrap(),
         graphs: GraphReplayRegistry::new(&log, &acacia_audio_core::AudioMemory::default()).unwrap(),
-        schedule: acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
+        schedule: acacia_audio_clock::clock::deadline::ReplaySchedule::new(
             run.audio.clock_handle(),
             &acacia_audio_core::AudioMemory::default(),
         ),
@@ -174,7 +174,7 @@ fn compare(channels: u16, history: usize, stretch: bool) {
     }
     let mut restored = Run::new();
     let voice = recorded
-        .rehost::<RuntimeHost>()
+        .rehost::<MixerHost>()
         .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&restored))
         .unwrap();
     restored.mixer.active_voices.insert(voice);
@@ -218,7 +218,7 @@ fn command_capture_voice_history_rejects_invalid_samples_phase_and_modulator_def
         }
         assert!(
             broken
-                .rehost::<RuntimeHost>()
+                .rehost::<MixerHost>()
                 .prepare(&SpeakerLayout::stereo(), 48000, &mut context(&run))
                 .is_err(),
             "fault {fault}"

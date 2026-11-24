@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::clock::Quantization;
+use acacia_audio_clock::Quantization;
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
 use acacia_audio_mixer::event::ducking::ConcurrencyDucking;

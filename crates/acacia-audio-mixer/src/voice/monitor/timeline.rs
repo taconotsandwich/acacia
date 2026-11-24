@@ -88,7 +88,7 @@ impl RenderProgress {
 struct Markers {
     positions: acacia_audio_core::memory::buffer::DspBuffer<(f64, u32)>,
     sample_rate: f64,
-    writer: crate::transport::Mailbox<MarkerSender>,
+    writer: acacia_audio_clock::transport::Mailbox<MarkerSender>,
     receiver: Mutex<rtrb::Consumer<VoiceMarker>>,
     dropped: AtomicU64,
     started: AtomicBool,
@@ -138,7 +138,7 @@ impl PlaybackTimeline {
             )?;
             let ring = std::sync::Arc::new(ring);
             let (sender, receiver) = rtrb::RingBuffer::new(capacity);
-            let writer = crate::transport::Mailbox::default();
+            let writer = acacia_audio_clock::transport::Mailbox::default();
             writer.put(Box::new(MarkerSender {
                 producer: sender,
                 _ring: std::sync::Arc::clone(&ring),

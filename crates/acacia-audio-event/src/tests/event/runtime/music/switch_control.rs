@@ -1,9 +1,9 @@
 use super::*;
+use acacia_audio_clock::Quantization;
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::event::stinger::MusicSync;
 use acacia_audio_device::{event::stinger::Stinger, event::stinger::StingerTable};
-use acacia_audio_mixer::clock::Quantization;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;

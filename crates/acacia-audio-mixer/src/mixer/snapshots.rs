@@ -60,7 +60,13 @@ struct SnapshotClaim {
 }
 
 impl SnapshotClaim {
-    fn new(from: f32, target: f32, start_at: crate::ScheduledTime, rate: u32, fade: Fade) -> Self {
+    fn new(
+        from: f32,
+        target: f32,
+        start_at: acacia_audio_clock::ScheduledTime,
+        rate: u32,
+        fade: Fade,
+    ) -> Self {
         Self {
             held: true,
             ramp: SnapshotRamp {

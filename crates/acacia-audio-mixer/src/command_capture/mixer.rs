@@ -64,7 +64,7 @@ impl RecordedMixerCommand {
     pub(crate) fn prepare(
         self,
         analyzers: &mut super::analyzers::AnalyzerReplayRegistry,
-        schedule: &mut crate::clock::deadline::ReplaySchedule,
+        schedule: &mut acacia_audio_clock::clock::deadline::ReplaySchedule,
     ) -> Result<AudioCommand, AudioError> {
         self.validate()?;
         Ok(match self {

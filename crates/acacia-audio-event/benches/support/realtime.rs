@@ -4,10 +4,10 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, MasterConfig};
 use acacia_audio_mixer::mixer::{
-    diagnostics::AudioDiagnostics,
     reclaim::reclaim_channel,
     state::{MixerEngine, MixerEngineInternal},
 };
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::stream::worker::StreamDriver;
 use acacia_audio_mixer::stream::worker::StreamOpen;
 use acacia_audio_mixer::voice::{fade::Fade, source::VoiceSource};
@@ -175,7 +175,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
             PLAYS / 2,
             diagnostics.clone(),
             reclaim_rx,
-            Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
+            Arc::new(acacia_audio_clock::DspClock::new(RATE)),
             acacia_audio_core::RenderLimits::new(FRAMES, 2),
             &acacia_audio_core::AudioMemory::default(),
         )

@@ -1,5 +1,5 @@
 use super::*;
-use crate::ports::ControlHost;
+use acacia_audio_clock::ports::ControlHost;
 use acacia_core::{Asset, Resource};
 /// Construction-time node configuration. Pin names and types are available
 /// through `input_pins` and `output_pins`; DSP parameter pins are `param_N`.
@@ -38,7 +38,7 @@ pub enum SourceGraphNodeKind<H: ControlHost> {
         autoplay: bool,
     },
     Effect {
-        effect: <H as crate::ports::host::GraphTag>::Effect,
+        effect: <H as crate::host::GraphTag>::Effect,
         channels: u16,
     },
     Gain {
@@ -151,6 +151,6 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
 impl<H: ControlHost> SourceGraphDefinition<H> {
     pub(crate) fn runtime_definition(&self) -> super::SourceGraphDefinition {
         use crate::command_capture::host::Rehost;
-        self.clone().rehost::<crate::ports::RuntimeHost>()
+        self.clone().rehost::<crate::host::MixerHost>()
     }
 }

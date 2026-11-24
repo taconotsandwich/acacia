@@ -1,14 +1,14 @@
 use super::AudioMixer;
-use acacia_audio_core::AudioError;
-use acacia_audio_mixer::clock::automation::AutomationCurveInternal;
-use acacia_audio_mixer::clock::automation::AutomationTrack;
-use acacia_audio_mixer::clock::automation::control::AutomationHandleInternal;
-use acacia_audio_mixer::clock::automation::control::ClockAutomationValidationInternal;
-use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
-use acacia_audio_mixer::{
-    clock::AutomationCurve, clock::AutomationHandle, clock::AutomationPoint,
-    clock::ClockAutomationTarget, command::AudioCommand,
+use acacia_audio_clock::clock::automation::AutomationCurveInternal;
+use acacia_audio_clock::clock::automation::AutomationTrack;
+use acacia_audio_clock::clock::automation::control::AutomationHandleInternal;
+use acacia_audio_clock::clock::automation::control::ClockAutomationValidationInternal;
+use acacia_audio_clock::{
+    AutomationCurve, AutomationHandle, AutomationPoint, ClockAutomationTarget,
 };
+use acacia_audio_core::AudioError;
+use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use std::ops::RangeInclusive;
 
 impl AudioMixer {

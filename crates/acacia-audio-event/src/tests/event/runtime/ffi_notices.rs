@@ -1,8 +1,9 @@
 use super::{Harness, definition};
 use crate::AudioEvents;
 use crate::ffi::notices::{acacia_audio_event_get_marker_name, acacia_audio_poll_notices};
+use acacia_audio_clock::Quantization;
 use acacia_audio_device::{AudioNotice, Instrument, Marker};
-use acacia_audio_mixer::{clock::Quantization, event::AudioEventId};
+use acacia_audio_mixer::event::AudioEventId;
 use acacia_ecs::World;
 use acacia_scripting_core::FfiAudioNotice;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -273,7 +274,7 @@ fn device_permission_output_and_subdivision_notices_cross_with_their_kinds_and_f
 
 #[test]
 fn managed_only_notices_share_the_queue_cap_and_the_drop_count() {
-    use acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
+    use acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
     let h = Harness::new(1);
     let mut events = h.events;
     for _ in 0..=MAX_PENDING_NOTICES {

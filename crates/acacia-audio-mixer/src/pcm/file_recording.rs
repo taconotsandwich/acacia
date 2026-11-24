@@ -150,7 +150,7 @@ impl Drop for AudioFileRecording {
 pub fn start(
     path: &Path,
     format: AudioPcmFormat,
-    clock: Arc<crate::DspClock>,
+    clock: Arc<acacia_audio_clock::DspClock>,
     options: AudioFileRecordingOptions,
     memory: Option<&acacia_audio_core::AudioMemory>,
 ) -> Result<(super::Tap, AudioFileRecording), AudioError> {

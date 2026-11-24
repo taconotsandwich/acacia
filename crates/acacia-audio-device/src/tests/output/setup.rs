@@ -1,7 +1,7 @@
 use super::*;
 use crate::output::runtime::OutputPlatform;
+use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::AudioOutputMode;
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 

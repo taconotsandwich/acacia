@@ -54,7 +54,7 @@ pub enum ModulationTarget {
     /// route is absent or solo-muted; adding it later uses the current phase.
     SendLevel {
         bus: acacia_audio_core::BusId,
-        tap: crate::SendTap,
+        tap: acacia_audio_clock::SendTap,
     },
     /// Stereo pan or spatial balance, clamped to -1..1 after all slots.
     /// The phase advances on mono and multichannel output too.
@@ -109,7 +109,7 @@ impl Modulator {
 
     pub fn send(
         bus: acacia_audio_core::BusId,
-        tap: crate::SendTap,
+        tap: acacia_audio_clock::SendTap,
         source: ModulatorSource,
     ) -> Self {
         Self {

@@ -22,7 +22,7 @@ test_access! {
 
 pub(super) struct PreparedRuntime {
     pub(super) access: Arc<OutputAccess>,
-    pub(super) commands: RuntimeSender,
+    pub(super) commands: RuntimeSender<RuntimeAudioCommand>,
     pub(super) reclaims: ReclaimReceiver,
 }
 }

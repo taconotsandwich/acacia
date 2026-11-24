@@ -1,5 +1,5 @@
 use super::*;
-use crate::RecordedScheduledTime;
+use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 test_access! {
@@ -70,7 +70,7 @@ impl RecordedQueue {
             self,
             queue: &mut Queue,
             options: crate::MidiSamplerOptions,
-            schedule: &mut crate::clock::deadline::ReplaySchedule,
+            schedule: &mut acacia_audio_clock::clock::deadline::ReplaySchedule,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<(), AudioError> {
             options.validate()?;

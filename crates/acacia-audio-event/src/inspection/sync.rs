@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AudioBusBindingInspection, AudioEvents, AudioOwnerInspection, AudioStateGroupInspection,
 };
-use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_clock::BeatClock;
+use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::event::bus_meters::AudioBusMeterInspection;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

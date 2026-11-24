@@ -1,3 +1,4 @@
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, RenderLimits, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -10,7 +11,7 @@ use acacia_audio_mixer::{
 };
 use acacia_audio_mixer::{
     config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig,
-    config::SendTap, config::SidechainConfig, config::VcaConfig,
+    config::SidechainConfig, config::VcaConfig,
 };
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
@@ -180,12 +181,8 @@ fn vca_fade_advances_once_per_frame_across_all_member_buses() {
         volume_db: 0.0,
     });
     let mut graph = graph(&config);
-    graph.vcas[0].fade = crate::FadeState::new_transition(
-        0.0,
-        1.0,
-        4,
-        acacia_audio_mixer::voice::fade::FadeShape::EaseIn,
-    );
+    graph.vcas[0].fade =
+        crate::FadeState::new_transition(0.0, 1.0, 4, acacia_audio_clock::FadeShape::EaseIn);
     graph.buses[1].mix_buffer.fill(1.0);
     graph.buses[2].mix_buffer.fill(1.0);
     graph.process(4, 1, 1000, 0, None);

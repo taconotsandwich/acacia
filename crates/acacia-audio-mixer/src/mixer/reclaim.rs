@@ -79,11 +79,11 @@ pub(crate) enum Reclaim {
     Voice(ActiveVoice),
     Command(AudioCommand),
     Spatial(PreparedSpatialParams),
-    AutomationCurve(crate::AutomationCurve),
+    AutomationCurve(acacia_audio_clock::AutomationCurve),
     SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {
         effects: crate::dsp::chain::EffectChain,
-        send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
+        send_automation: [acacia_audio_clock::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     },
     Effect(crate::dsp::chain::PreparedEffect),
     Analyzer(Box<dyn crate::analysis::AudioAnalyzer>),
@@ -91,7 +91,7 @@ pub(crate) enum Reclaim {
     SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),
     Compensation(Box<super::compensation::LatencyCompensation>),
     StreamSource(crate::voice::stream::StreamingVoiceSource),
-    RuntimeUpdate(Box<crate::transport::RuntimeUpdate>),
+    RuntimeUpdate(Box<crate::mixer::runtime_update::RuntimeUpdate>),
 }
 }
 

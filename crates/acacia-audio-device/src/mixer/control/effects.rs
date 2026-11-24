@@ -1,7 +1,7 @@
 use super::*;
 use crate::mixer::control::effect_control::EffectControlInternal as _;
+use acacia_audio_clock::EffectHandle;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 
 impl AudioMixer {

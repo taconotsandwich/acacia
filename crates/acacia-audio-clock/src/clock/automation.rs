@@ -67,14 +67,11 @@ impl AutomationCurve {
             bounds,
         })
     }
-    test_access! {
-
-        pub(crate) fn validate_points(points: &[AutomationPoint]) -> Result<(), AudioError> {
-            inspect(points.iter().copied()).map(|_| ())
-        }
+    pub fn validate_points(points: &[AutomationPoint]) -> Result<(), AudioError> {
+        inspect(points.iter().copied()).map(|_| ())
     }
 
-    pub(crate) fn validate_points_range(
+    pub fn validate_points_range(
         points: &[AutomationPoint],
         min: f32,
         max: f32,
@@ -95,11 +92,8 @@ impl AutomationCurve {
     pub fn bounds(&self) -> Option<(f32, f32)> {
         self.enabled.then_some(self.bounds).flatten()
     }
-    test_access! {
-
-        pub(crate) fn disable(&mut self) {
-            self.enabled = false;
-        }
+    pub fn disable(&mut self) {
+        self.enabled = false;
     }
 
     pub fn with_point(

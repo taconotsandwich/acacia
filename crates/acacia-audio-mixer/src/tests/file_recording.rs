@@ -9,7 +9,7 @@ fn start_at(path: &Path, max_frames: u64) -> (crate::pcm::Tap, AudioFileRecordin
             sample_rate: 48_000,
             channels: 2,
         },
-        Arc::new(crate::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         AudioFileRecordingOptions {
             max_frames,
             ..Default::default()
@@ -144,7 +144,7 @@ fn new_file_recording_preserves_existing_audio_and_timing_files() {
                     sample_rate: 48_000,
                     channels: 1
                 },
-                Arc::new(crate::DspClock::new(48_000)),
+                Arc::new(acacia_audio_clock::DspClock::new(48_000)),
                 AudioFileRecordingOptions::default(),
                 None
             )
@@ -171,7 +171,7 @@ fn file_recording_validates_queue_and_riff_budgets_before_creating_files() {
                     sample_rate: 48_000,
                     channels: 2
                 },
-                Arc::new(crate::DspClock::new(48_000)),
+                Arc::new(acacia_audio_clock::DspClock::new(48_000)),
                 AudioFileRecordingOptions {
                     buffer_ms,
                     max_frames,
@@ -195,7 +195,7 @@ fn file_recording_validates_queue_and_riff_budgets_before_creating_files() {
                 sample_rate: 48_000,
                 channels: 2
             },
-            Arc::new(crate::DspClock::new(48_000)),
+            Arc::new(acacia_audio_clock::DspClock::new(48_000)),
             AudioFileRecordingOptions::default(),
             Some(&memory)
         ),
@@ -218,7 +218,7 @@ fn file_recording_reports_queue_overflow_even_when_there_is_no_later_span() {
     let options = AudioFileRecordingOptions::default();
     let (mut tap, subscription) = crate::pcm::subscribe(
         format,
-        Arc::new(crate::DspClock::new(48_000)),
+        Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         crate::AudioPcmOptions { capacity_frames: 4 },
         None,
     )
@@ -274,7 +274,7 @@ fn file_recording_memory_depends_on_queue_capacity_not_take_duration() {
                 sample_rate: 48_000,
                 channels: 1,
             },
-            Arc::new(crate::DspClock::new(48_000)),
+            Arc::new(acacia_audio_clock::DspClock::new(48_000)),
             AudioFileRecordingOptions {
                 max_frames,
                 ..Default::default()

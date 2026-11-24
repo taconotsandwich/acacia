@@ -1,9 +1,8 @@
 use super::*;
 use crate::state::AudioStateInternal as _;
+use acacia_audio_clock::{BeatClock, DspClock};
 use acacia_audio_mixer::midi::message::MidiMessage;
-use acacia_audio_mixer::{
-    MidiQueueOptions, clock::DspClock, command::AudioCommand, config::AudioConfig,
-};
+use acacia_audio_mixer::{MidiQueueOptions, command::AudioCommand, config::AudioConfig};
 
 fn audio() -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(32);
@@ -188,7 +187,7 @@ fn retired_runtime_refuses_dispatch_and_admission_but_allows_cancellation() {
     let config = AudioConfig::default();
     let control = crate::state::AudioRuntimeControl::new(Default::default());
     let generation = control.begin_generation();
-    let (tx, _rx) = acacia_audio_mixer::transport::runtime_channel(4);
+    let (tx, _rx) = acacia_audio_clock::transport::runtime_channel(4);
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
         4,
         &acacia_audio_core::AudioMemory::default(),

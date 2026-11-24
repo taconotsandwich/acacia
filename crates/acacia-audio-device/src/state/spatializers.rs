@@ -276,12 +276,14 @@ fn validate_name(name: &str) -> Result<(), AudioError> {
 #[path = "../tests/state_spatializers.rs"]
 pub(crate) mod tests;
 
-impl acacia_audio_mixer::ports::SpatializerInsertion for PreparedNativeSpatializers<'_> {
+impl acacia_audio_clock::ports::SpatializerInsertion<AudioProcessorId, AudioProcessor>
+    for PreparedNativeSpatializers<'_>
+{
     fn commit(self, entries: &[(AudioProcessorId, AudioProcessor)]) {
         self.commit(entries)
     }
 }
-impl acacia_audio_mixer::ports::SpatializerHost for AudioState {
+impl acacia_audio_clock::ports::SpatializerHost<AudioProcessorId, AudioProcessor> for AudioState {
     type Insertion<'a> = PreparedNativeSpatializers<'a>;
     fn memory(&self) -> acacia_audio_core::AudioMemory {
         self.memory()

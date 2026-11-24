@@ -26,9 +26,9 @@ pub struct Bus {
     #[cfg(not(feature = "test-support"))]
     pub(crate) fade: FadeState,
     #[cfg(feature = "test-support")]
-    pub gain_automation: crate::AutomationCurve,
+    pub gain_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) gain_automation: crate::AutomationCurve,
+    pub(crate) gain_automation: acacia_audio_clock::AutomationCurve,
     #[cfg(feature = "test-support")]
     pub snapshot: super::snapshot_ramp::SnapshotMix,
     #[cfg(not(feature = "test-support"))]

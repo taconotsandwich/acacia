@@ -16,6 +16,7 @@ pub mod profile;
 #[cfg(not(feature = "test-support"))]
 mod profile;
 pub mod reclaim;
+pub mod runtime_update;
 #[cfg(feature = "test-support")]
 pub mod sidechain;
 #[cfg(not(feature = "test-support"))]

@@ -302,6 +302,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
@@ -332,6 +333,19 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
+]
+
+[[package]]
+name = "acacia-audio-clock"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-benchmark-support",
+ "acacia-ecs",
+ "crossbeam-utils",
+ "proptest",
+ "rtrb",
+ "serde",
 ]
 
 [[package]]
@@ -376,6 +390,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
@@ -492,6 +507,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
@@ -545,6 +561,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",

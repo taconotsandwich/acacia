@@ -5,10 +5,10 @@ use acacia_audio_spatial::reverb_zone::runtime::ZoneMix;
 use crate::voice::fade::FadeState;
 
 use crate::Fade;
-use crate::FadeShape;
-use crate::SendTap;
 use crate::VoiceSend;
 use crate::voice::routing::MAX_VOICE_SENDS;
+use acacia_audio_clock::FadeShape;
+use acacia_audio_clock::SendTap;
 use acacia_audio_spatial::ListenerSet;
 use acacia_audio_spatial::MAX_REVERB_BUSES;
 use acacia_audio_spatial::PreparedReverbZonesInternal;

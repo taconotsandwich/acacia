@@ -11,7 +11,7 @@ use super::java::call;
 use super::record::Record;
 use super::{Ready, device};
 use crate::input::android_recovery::Recovery;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_clock::DspClock;
 use acacia_audio_mixer::input::ring::capture_ring;
 use acacia_audio_mixer::input::timestamp::CaptureTimestamp;
 use acacia_audio_mixer::{

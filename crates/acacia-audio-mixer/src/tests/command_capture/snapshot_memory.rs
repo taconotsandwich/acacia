@@ -20,7 +20,7 @@ fn recorded_mix() -> RecordedSnapshotMix {
 #[test]
 fn replay_snapshot_layers_use_the_replay_budget_and_preserve_fades() {
     let memory = acacia_audio_core::AudioMemory::default();
-    let clock = std::sync::Arc::new(crate::DspClock::new(1_000));
+    let clock = std::sync::Arc::new(acacia_audio_clock::DspClock::new(1_000));
     let mut schedule = ReplaySchedule::new(clock, &acacia_audio_core::AudioMemory::default());
     for category in [None, Some(acacia_audio_core::AudioMemoryCategory::Dsp)] {
         memory.set_limit(category, 0).unwrap();

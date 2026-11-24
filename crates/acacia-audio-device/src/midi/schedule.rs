@@ -3,9 +3,9 @@ use acacia_audio_mixer::MidiQueueOptions;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::AudioState;
+use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::MemoryReservation;
-use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_audio_mixer::midi::message::MidiMessage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

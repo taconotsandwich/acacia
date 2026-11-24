@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioNotice;
@@ -6,7 +7,6 @@ use acacia_audio_device::Instrument;
 use acacia_audio_device::SelectionMode;
 use acacia_audio_device::schema::SequenceMode;
 use acacia_audio_device::schema::SequenceSettings;
-use acacia_audio_mixer::clock::Quantization;
 
 #[path = "sequence_events.rs"]
 mod events;

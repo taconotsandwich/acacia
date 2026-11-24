@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 use std::sync::atomic::AtomicU64;
 use std::sync::{Mutex, PoisonError, TryLockError};
 
@@ -315,7 +315,7 @@ impl DeviceStream {
             // A replacement browser context must start its clock before the
             // observer can confirm activation. Prepared PCM remains paused until then.
             #[cfg(target_arch = "wasm32")]
-            let suspended = suspended && consumer.session.state() != acacia_audio_mixer::session::AudioSessionState::Resuming;
+            let suspended = suspended && consumer.session.state() != acacia_audio_clock::AudioSessionState::Resuming;
             if self.epoch != consumer.session.device_epoch() || suspended {
                 return Err("audio session changed while opening output".into());
             }

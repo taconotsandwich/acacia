@@ -27,8 +27,8 @@ pub(super) fn mix_voice_routes(
                 continue;
             };
             let source = match send.tap {
-                crate::SendTap::PreFader => &scratch.pre_fader,
-                crate::SendTap::PostFader => &scratch.processed,
+                acacia_audio_clock::SendTap::PreFader => &scratch.pre_fader,
+                acacia_audio_clock::SendTap::PostFader => &scratch.processed,
             };
             (bus, source, send.level)
         };

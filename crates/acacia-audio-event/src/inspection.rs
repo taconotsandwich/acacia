@@ -1,3 +1,4 @@
+use acacia_audio_clock::BeatClock;
 use acacia_audio_device::bank::inspection::AudioBanksInternal as _;
 use acacia_audio_device::input::inspection::AudioInputInternal as _;
 use acacia_audio_device::mixer::control::inspection::AudioMixerInternal as _;
@@ -15,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
 use acacia_audio_core::{AudioError, AudioSampleMemory, VoiceId};
-use acacia_audio_device::{AudioBankInfo, AudioMixer, AudioState, clock::beat_clock::BeatClock};
+use acacia_audio_device::{AudioBankInfo, AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspParam;
 use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, stream::diagnostics::AudioDiagnosticsSnapshot,
@@ -149,7 +150,7 @@ pub struct AudioBeatInspection {
     pub signature: (u8, u8),
     pub ticks_per_quarter_note: u16,
     pub origin_sample: u64,
-    pub tempo_map: Vec<acacia_audio_mixer::clock::TempoSegment>,
+    pub tempo_map: Vec<acacia_audio_clock::TempoSegment>,
 }
 
 impl AudioInspection {

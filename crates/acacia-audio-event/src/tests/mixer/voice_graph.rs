@@ -41,7 +41,9 @@ struct Mix {
     audio: AudioState,
     mixer: AudioMixer,
     engine: MixerEngine,
-    receiver: acacia_audio_mixer::transport::RuntimeReceiver,
+    receiver: acacia_audio_clock::transport::RuntimeReceiver<
+        acacia_audio_mixer::state::RuntimeAudioCommand,
+    >,
     _reclaims: acacia_audio_mixer::mixer::reclaim::ReclaimSender,
 }
 
@@ -55,7 +57,7 @@ impl Mix {
         let control = acacia_audio_device::state::AudioRuntimeControl::new(Default::default());
         control.set_render_resources(engine.render_resources().unwrap());
         let generation = control.begin_generation();
-        let (sender, receiver) = acacia_audio_mixer::transport::runtime_channel(64);
+        let (sender, receiver) = acacia_audio_clock::transport::runtime_channel(64);
         let (_reclaims, reclaim_rx) =
             acacia_audio_mixer::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
         let audio = AudioState::from_runtime(

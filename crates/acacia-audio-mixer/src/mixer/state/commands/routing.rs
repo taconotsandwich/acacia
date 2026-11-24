@@ -1,6 +1,6 @@
 use super::*;
-use crate::ClockAutomationTarget;
 use crate::mixer::topology::GraphRoutingInternal;
+use acacia_audio_clock::ClockAutomationTarget;
 
 impl MixerEngine {
     pub(super) fn apply_routing_command(&mut self, command: AudioCommand) {
@@ -22,10 +22,10 @@ impl MixerEngine {
                 let slot = match target {
                     ClockAutomationTarget::EffectParameter { effect, index } => {
                         let chain = match effect.target {
-                            crate::EffectTarget::Voice(voice) => {
+                            acacia_audio_clock::EffectTarget::Voice(voice) => {
                                 self.voice_mut(&voice).map(|voice| &mut voice.effects)
                             }
-                            crate::EffectTarget::Bus(bus) => {
+                            acacia_audio_clock::EffectTarget::Bus(bus) => {
                                 self.find_bus_mut(bus).map(|bus| &mut bus.effects)
                             }
                         };

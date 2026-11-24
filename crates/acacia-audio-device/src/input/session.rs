@@ -131,7 +131,7 @@ impl AudioInputSession {
         &self,
         create: impl FnOnce(
             acacia_audio_mixer::pcm::AudioPcmFormat,
-            Arc<acacia_audio_mixer::clock::DspClock>,
+            Arc<acacia_audio_clock::DspClock>,
             Option<&acacia_audio_core::AudioMemory>,
         ) -> Result<(acacia_audio_mixer::pcm::Tap, T), AudioError>,
     ) -> Result<T, AudioError> {

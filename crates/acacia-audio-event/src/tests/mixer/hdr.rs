@@ -1,3 +1,4 @@
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::config::SendConfig;
@@ -5,7 +6,7 @@ use acacia_audio_mixer::config::SendConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
 use acacia_audio_mixer::{
-    command::AudioCommand, config::AudioConfig, config::SendTap, schema::hdr::HdrConfig,
+    command::AudioCommand, config::AudioConfig, schema::hdr::HdrConfig,
     schema::hdr::HdrReleaseMode, state::options::PlayOptions, voice::fade::Fade,
     voice::oscillator::OscillatorOptions,
 };

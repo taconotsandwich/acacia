@@ -12,7 +12,8 @@ use super::topology::GraphLayout;
 
 use crate::ModulationTarget;
 
-use crate::config::{AudioConfig, SendTap, db_to_linear};
+use crate::config::{AudioConfig, db_to_linear};
+use acacia_audio_clock::SendTap;
 
 use crate::dsp::chain::EffectChain;
 
@@ -72,9 +73,9 @@ pub struct BusGraph {
     #[cfg(not(feature = "test-support"))]
     pub(crate) layout: GraphLayout,
     #[cfg(feature = "test-support")]
-    pub send_automation: DspBuffer<crate::AutomationCurve>,
+    pub send_automation: DspBuffer<acacia_audio_clock::AutomationCurve>,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) send_automation: DspBuffer<crate::AutomationCurve>,
+    pub(crate) send_automation: DspBuffer<acacia_audio_clock::AutomationCurve>,
     #[cfg(feature = "test-support")]
     pub hdr: HdrWindows,
     #[cfg(not(feature = "test-support"))]
@@ -531,7 +532,7 @@ struct BusMix {
 }
 
 struct SendControl<'a> {
-    curve: &'a crate::AutomationCurve,
+    curve: &'a acacia_audio_clock::AutomationCurve,
     modulation: Option<(&'a ModulationBlock, ModulationTarget)>,
     buffer: &'a mut [f32],
 }

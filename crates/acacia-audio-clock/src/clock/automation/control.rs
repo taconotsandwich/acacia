@@ -1,7 +1,6 @@
-use crate::clock::automation::AutomationCurveInternal;
+use crate::{EffectHandle, EffectTarget, SendTap, clock::automation::AutomationCurveInternal};
 
 use super::AutomationCurve;
-use crate::SendTap;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -32,10 +31,7 @@ pub enum ClockAutomationTarget {
     },
     /// Overrides the current base or snapshot value; modulators combine
     /// afterward. Only float parameters with fixed latency qualify.
-    EffectParameter {
-        effect: crate::EffectHandle,
-        index: usize,
-    },
+    EffectParameter { effect: EffectHandle, index: usize },
 }
 
 impl ClockAutomationTarget {
@@ -50,16 +46,10 @@ impl ClockAutomationTarget {
             Self::EffectParameter { .. } => None,
         }
     }
-    test_access! {
-
-        pub(crate) fn validate_points(
-            self,
-            points: &[super::AutomationPoint],
-        ) -> Result<(), AudioError> {
-            match self.range() {
-                Some((min, max)) => AutomationCurve::validate_points_range(points, min, max),
-                None => AutomationCurve::validate_points(points),
-            }
+    pub fn validate_points(self, points: &[super::AutomationPoint]) -> Result<(), AudioError> {
+        match self.range() {
+            Some((min, max)) => AutomationCurve::validate_points_range(points, min, max),
+            None => AutomationCurve::validate_points(points),
         }
     }
 }
@@ -73,6 +63,14 @@ pub struct AutomationHandle {
 }
 
 impl AutomationHandle {
+    pub fn from_parts(id: u64, target: ClockAutomationTarget) -> Self {
+        Self { id, target }
+    }
+
+    pub fn id(self) -> u64 {
+        self.id
+    }
+
     pub fn target(self) -> ClockAutomationTarget {
         self.target
     }
@@ -119,7 +117,10 @@ impl AutomationHandleInternal for AutomationHandle {
 pub trait ClockAutomationTargetInternal: Sized + Copy {
     fn voice(self) -> Result<VoiceId, AudioError>;
 
-    fn voice_slot(self, sends: &[Option<crate::VoiceSend>]) -> Result<usize, AudioError>;
+    fn voice_slot(
+        self,
+        send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>,
+    ) -> Result<usize, AudioError>;
 
     #[cfg(any(feature = "ffi", test, feature = "test-support"))]
     fn is_bus(self) -> bool;
@@ -134,8 +135,8 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
             | Self::VoiceSend { voice, .. } => Ok(voice),
             Self::EffectParameter {
                 effect:
-                    crate::EffectHandle {
-                        target: crate::EffectTarget::Voice(voice),
+                    EffectHandle {
+                        target: EffectTarget::Voice(voice),
                         ..
                     },
                 ..
@@ -144,11 +145,14 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
         }
     }
 
-    fn voice_slot(self, sends: &[Option<crate::VoiceSend>]) -> Result<usize, AudioError> {
+    fn voice_slot(
+        self,
+        send_slot: impl FnOnce(BusId, SendTap) -> Option<usize>,
+    ) -> Result<usize, AudioError> {
         match self {
             Self::VoiceGain(_) => Ok(0),
             Self::VoicePan(_) => Ok(1),
-            Self::VoiceSend { bus, tap, .. } => crate::voice::routing::send_slot(sends, bus, tap)
+            Self::VoiceSend { bus, tap, .. } => send_slot(bus, tap)
                 .map(|slot| slot + 2)
                 .ok_or_else(|| invalid("automation requires an existing send")),
             _ => Err(invalid("use AudioMixer for bus automation")),
@@ -162,8 +166,8 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
             Self::BusGain(_)
                 | Self::BusSend { .. }
                 | Self::EffectParameter {
-                    effect: crate::EffectHandle {
-                        target: crate::EffectTarget::Bus(_),
+                    effect: EffectHandle {
+                        target: EffectTarget::Bus(_),
                         ..
                     },
                     ..

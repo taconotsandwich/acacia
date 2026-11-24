@@ -132,8 +132,8 @@ fn sampler_replay_restores_into_admitted_storage_and_releases_failed_restore() {
     drop(restored_bank);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
     let retained = retained + bank_bytes;
-    let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
-        Arc::new(acacia_audio_mixer::clock::DspClock::new(100)),
+    let mut schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
+        Arc::new(acacia_audio_clock::DspClock::new(100)),
         &acacia_audio_core::AudioMemory::default(),
     );
     memory.set_limit(None, retained - 1).unwrap();

@@ -17,10 +17,10 @@ impl MixerEngine {
             command @ AudioCommand::SetBusPreset { .. } => self.apply_bus_preset(command),
             AudioCommand::SetEffectSidechain { target, slot, key } => {
                 let chain = match target {
-                    crate::EffectTarget::Voice(voice) => {
+                    acacia_audio_clock::EffectTarget::Voice(voice) => {
                         self.voice_mut(&voice).map(|v| &mut v.effects)
                     }
-                    crate::EffectTarget::Bus(bus) => {
+                    acacia_audio_clock::EffectTarget::Bus(bus) => {
                         self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
                     }
                 };
@@ -37,10 +37,10 @@ impl MixerEngine {
                 position,
             } => {
                 let chain = match target {
-                    crate::EffectTarget::Voice(voice) => {
+                    acacia_audio_clock::EffectTarget::Voice(voice) => {
                         self.voice_mut(&voice).map(|v| &mut v.effects)
                     }
-                    crate::EffectTarget::Bus(bus) => {
+                    acacia_audio_clock::EffectTarget::Bus(bus) => {
                         self.graph.find_bus_mut(bus).map(|b| &mut b.effects)
                     }
                 };

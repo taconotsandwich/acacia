@@ -1,14 +1,14 @@
 use super::*;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_device::clock::beat_clock::BeatClock;
 use acacia_audio_device::command_capture::AudioCommandCapture;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_device::command_capture::RecordedSource;
-use acacia_audio_mixer::clock::ScheduledTime;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
 use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::command_capture::RecordedPendingSeek;
@@ -232,7 +232,7 @@ fn midi_checkpoint_keeps_both_samplers_during_seek_and_rebinds_the_monitor() {
         let mut context = super::voice_history::context(&Run::new());
         let prepared = voice
             .clone()
-            .rehost::<RuntimeHost>()
+            .rehost::<MixerHost>()
             .prepare(&SpeakerLayout::stereo(), 48000, &mut context)
             .unwrap();
         let acacia_audio_mixer::mixer::state::VoiceSampleSource::Midi(current) =
@@ -461,8 +461,8 @@ fn midi_checkpoint_retains_shared_pcm_once_and_enforces_its_memory_budget() {
     let RecordedSource::Midi { sampler } = &voice.playback.source else {
         panic!()
     };
-    let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
-        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48000)),
+    let mut schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
+        std::sync::Arc::new(acacia_audio_clock::DspClock::new(48000)),
         &acacia_audio_core::AudioMemory::default(),
     );
     let restored = sampler

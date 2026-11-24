@@ -106,7 +106,7 @@ impl AudioCommandReplay {
         let rate = config.sample_rate;
         let mut mixer = MixerEngine::new_with_diagnostics(&config, Default::default(), memory)?;
         mixer.prepare_render(initial.limits, rate)?;
-        let schedule = crate::clock::deadline::ReplaySchedule::new(
+        let schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
             std::sync::Arc::clone(&mixer.clock),
             memory,
         );

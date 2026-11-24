@@ -44,7 +44,7 @@ impl AudioRuntimeControl {
         capacity: usize,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
-        clock: Arc<acacia_audio_mixer::clock::DspClock>,
+        clock: Arc<acacia_audio_clock::DspClock>,
         limits: acacia_audio_core::RenderLimits,
     ) -> Result<Arc<acacia_audio_mixer::stream::worker::StreamDriver>, acacia_audio_core::AudioError>
     {

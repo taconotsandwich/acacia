@@ -1,5 +1,5 @@
 use super::registry::AudioProcessorRegistry;
-use crate::ports::ControlHost;
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};

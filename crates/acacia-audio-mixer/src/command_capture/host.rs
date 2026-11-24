@@ -1,9 +1,9 @@
 use super::*;
-use crate::AutomationPoint;
-use crate::ports::ControlHost;
 use crate::source_graph::definition::{
     SourceGraphDefinition, SourceGraphNode, SourceGraphNodeKind,
 };
+use acacia_audio_clock::AutomationPoint;
+use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::SpeakerLayout;
 use std::collections::BTreeMap;
 pub trait Rehost {

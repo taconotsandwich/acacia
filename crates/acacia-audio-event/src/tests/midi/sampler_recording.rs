@@ -53,8 +53,8 @@ fn sampler_recording_preserves_fractional_playheads_and_future_audio_exactly() {
         }
         let json = serde_json::to_vec(&BorrowedMidiSampler::capture(&sampler)).unwrap();
         let saved: RecordedMidiSampler = serde_json::from_slice(&json).unwrap();
-        let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
-            Arc::new(acacia_audio_mixer::clock::DspClock::new(48000)),
+        let mut schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
+            Arc::new(acacia_audio_clock::DspClock::new(48000)),
             &acacia_audio_core::AudioMemory::default(),
         );
         let mut restored = saved

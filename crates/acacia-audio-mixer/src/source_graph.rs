@@ -130,9 +130,9 @@ pub struct GraphOutput {
 }
 
 pub mod definition;
-pub type SourceGraphNodeKind = definition::SourceGraphNodeKind<crate::ports::RuntimeHost>;
-pub type SourceGraphNode = definition::SourceGraphNode<crate::ports::RuntimeHost>;
-pub type SourceGraphDefinition = definition::SourceGraphDefinition<crate::ports::RuntimeHost>;
+pub type SourceGraphNodeKind = definition::SourceGraphNodeKind<crate::host::MixerHost>;
+pub type SourceGraphNode = definition::SourceGraphNode<crate::host::MixerHost>;
+pub type SourceGraphDefinition = definition::SourceGraphDefinition<crate::host::MixerHost>;
 #[cfg(test)]
 #[path = "tests/source_graph.rs"]
 mod tests;

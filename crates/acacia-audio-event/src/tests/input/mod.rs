@@ -7,8 +7,8 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_ecs::Phase;
 
+use acacia_audio_clock::DspClock;
 use acacia_audio_device::input::convert::Converter;
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::input::ring::construction::capture_ring;
 use acacia_audio_mixer::input::ring::{CaptureReader, CaptureWriter, ClockStamp};
 

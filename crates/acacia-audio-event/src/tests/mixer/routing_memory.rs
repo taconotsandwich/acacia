@@ -1,9 +1,9 @@
 use super::*;
+#[cfg(test)]
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::config::BusSend;
-#[cfg(test)]
-use acacia_audio_mixer::config::SendTap;
 use acacia_audio_mixer::mixer::topology::BusRoute;
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;

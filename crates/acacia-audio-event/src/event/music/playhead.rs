@@ -32,7 +32,7 @@ impl SegmentPlayhead {
         let started = instance
             .start_at
             .as_ref()
-            .map(acacia_audio_mixer::clock::ScheduledTime::dsp_sample);
+            .map(acacia_audio_clock::ScheduledTime::dsp_sample);
         let (reached, position, speed) = if instance.definition.instrument.timeline_follows_output()
         {
             let reached = match started {

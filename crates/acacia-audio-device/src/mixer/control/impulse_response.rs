@@ -1,8 +1,9 @@
 use super::*;
+use acacia_audio_clock::EffectHandle;
 use acacia_audio_core::AudioClip;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::dsp::chain::PreparedEffect;
-use acacia_audio_mixer::{EffectHandle, dsp::chain::impulse_response::prepare_impulse_clip};
+use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
 
 use acacia_audio_mixer::dsp::chain::parameters::PreparedEffectInternal;
 use acacia_loader::{Handle, HandleState};

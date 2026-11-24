@@ -1,10 +1,11 @@
 use crate::*;
+use acacia_audio_clock::FadeShape;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::{
     command_capture::AudioCommandCaptureOptions, config::AudioConfig, event::AudioEventId,
-    voice::fade::Fade, voice::fade::FadeShape,
+    voice::fade::Fade,
 };
 
 #[path = "live_update_graph.rs"]

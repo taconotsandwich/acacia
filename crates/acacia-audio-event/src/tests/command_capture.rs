@@ -7,7 +7,7 @@ use acacia_audio_device::{
 #[cfg(test)]
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command_capture::host::Rehost;
-use acacia_audio_mixer::ports::RuntimeHost;
+use acacia_audio_mixer::host::MixerHost;
 use acacia_audio_mixer::{
     command_capture::AudioCommandCaptureOptions, command_capture::AudioCommandDisposition,
 };

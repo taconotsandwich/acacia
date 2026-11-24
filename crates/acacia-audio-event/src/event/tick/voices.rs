@@ -2,9 +2,9 @@ use super::EventTick;
 use crate::event::layers::{LayerControl, LayerControls};
 use crate::event::update::offset_placement;
 use crate::{event::AudioEvents, event::EventInstance, event::EventState};
+use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::state::play::AudioStateInternal as _;
-use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::voice::fade::Fade;
 

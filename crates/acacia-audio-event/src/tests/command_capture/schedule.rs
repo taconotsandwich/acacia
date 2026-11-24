@@ -1,10 +1,10 @@
 use super::*;
-use acacia_audio_device::clock::beat_clock::BeatClock;
+use acacia_audio_clock::BeatClock;
+use acacia_audio_clock::ScheduledTime;
+use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
+use acacia_audio_clock::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_mixer::clock::ScheduledTime;
-use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
-use acacia_audio_mixer::command_capture::RecordedScheduledTime;
 use acacia_audio_mixer::command_capture::RecordedTimedCommand;
 use acacia_audio_mixer::state::options::PlayOptions;
 
@@ -13,7 +13,7 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let run = Run::new();
     let mut beats = BeatClock::new(run.audio.clock_handle());
     let at = beats.schedule_beat(&run.audio, 1.0).unwrap();
-    let mut schedule = acacia_audio_mixer::clock::deadline::recording::ReplaySchedule::new(
+    let mut schedule = acacia_audio_clock::clock::deadline::ReplaySchedule::new(
         run.audio.clock_handle(),
         &acacia_audio_core::AudioMemory::default(),
     );

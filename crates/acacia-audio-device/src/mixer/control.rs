@@ -27,7 +27,7 @@ pub mod custom_effect_workload;
 
 #[derive(Debug)]
 pub struct BusInfo {
-    automation: acacia_audio_mixer::clock::automation::AutomationTrack,
+    automation: acacia_audio_clock::clock::automation::AutomationTrack,
     pub id: BusId,
     pub path: String,
     pub parent: Option<BusId>,
@@ -101,11 +101,11 @@ pub struct AudioMixer {
     pending_impulses: std::collections::BTreeMap<(u32, usize), impulse_response::PendingImpulse>,
     snapshots: acacia_audio_mixer::mixer::snapshots::Snapshots,
     compensation: Option<Arc<acacia_audio_mixer::mixer::compensation::CompensationMeter>>,
-    clock: Arc<acacia_audio_mixer::clock::DspClock>,
+    clock: Arc<acacia_audio_clock::DspClock>,
     buses: DspBuffer<BusInfo>,
     vcas: DspBuffer<VcaInfo>,
     layout: GraphLayout,
-    send_automation: DspBuffer<acacia_audio_mixer::clock::automation::AutomationTrack>,
+    send_automation: DspBuffer<acacia_audio_clock::clock::automation::AutomationTrack>,
     sender: CommandSink,
     resources: RenderResources,
 }

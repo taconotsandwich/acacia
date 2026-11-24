@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_clock::DspClock;
 
 #[test]
 #[cfg(not(target_arch = "wasm32"))]

@@ -47,7 +47,7 @@ pub struct PlayOptions {
     pub cone: Option<acacia_audio_spatial::DirectionalCone>,
     pub occlusion: acacia_audio_spatial::OcclusionParams,
     pub placement: Option<Placement>,
-    pub start_at: Option<crate::ScheduledTime>,
+    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
 }
 
 impl Default for PlayOptions {

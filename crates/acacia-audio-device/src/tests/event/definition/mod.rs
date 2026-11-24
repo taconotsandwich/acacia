@@ -89,7 +89,7 @@ fn footstep_event() -> AudioEventDefinition {
         fade_in: acacia_audio_mixer::voice::fade::Fade::default(),
         fade_out: acacia_audio_mixer::voice::fade::Fade {
             seconds: 0.1,
-            shape: acacia_audio_mixer::voice::fade::FadeShape::EaseOut,
+            shape: acacia_audio_clock::FadeShape::EaseOut,
         },
     }
 }
@@ -259,8 +259,9 @@ fn zero_max_instances_is_rejected() {
 fn asset_reference_walks_agree_on_every_instrument() {
     use crate::event::timeline::TimelineAction;
     use crate::{event::EventCommand, event::EventTransition, event::TransitionDestination};
+    use acacia_audio_clock::Quantization;
     use acacia_audio_mixer::event::TransitionLatePolicy;
-    use acacia_audio_mixer::{clock::Quantization, voice::fade::Fade};
+    use acacia_audio_mixer::voice::fade::Fade;
 
     let clips = || vec!["first".to_string(), "second".to_string()];
     let layer = |clip: &str| EventLayer {

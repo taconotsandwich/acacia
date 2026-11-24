@@ -1,8 +1,8 @@
 use super::*;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_device::AudioInput;
 use acacia_audio_device::AudioInputSession;
 use acacia_audio_device::input::inspection::AudioInputInternal as _;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal as _;
 use acacia_audio_mixer::input::processing::AudioInputProcessingStatus;
 
 #[test]

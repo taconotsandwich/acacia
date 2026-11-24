@@ -1,5 +1,5 @@
 use crate::AudioCommand;
-use crate::transport::RuntimeSender;
+use acacia_audio_clock::transport::RuntimeSender;
 use crossbeam_channel::Sender;
 pub mod command_sink;
 pub mod options;
@@ -13,7 +13,7 @@ pub struct RuntimeAudioCommand {
 #[derive(Clone)]
 pub enum AudioCommandSender {
     Direct(Sender<AudioCommand>),
-    Runtime(RuntimeSender),
+    Runtime(RuntimeSender<RuntimeAudioCommand>),
 }
 
 mod format;

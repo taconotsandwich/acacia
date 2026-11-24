@@ -25,7 +25,8 @@ impl MixerEngine {
             std::mem::swap(&mut voice.spatializer, &mut spatializer);
             sounding = voice.physical_slot;
             if sounding.is_some() && !voice.transition_out && voice.pending_seek.is_none() {
-                voice.seek_ramp = FadeState::new_fade_in(ramp, crate::FadeShape::Linear);
+                voice.seek_ramp =
+                    FadeState::new_fade_in(ramp, acacia_audio_clock::FadeShape::Linear);
             }
         }
         if let Some(state) = sounding.and_then(|slot| self.spatial_voices.get_mut(slot)) {

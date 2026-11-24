@@ -16,7 +16,7 @@ test_access! {
 
 pub(super) struct PresetApplication {
     prepared: PreparedPreset,
-    retired_sends: DspBuffer<acacia_audio_mixer::clock::AutomationCurve>,
+    retired_sends: DspBuffer<acacia_audio_clock::AutomationCurve>,
 }
 }
 
@@ -124,7 +124,7 @@ impl AudioMixer {
         let mut sends = [acacia_audio_mixer::voice::routing::VoiceSend {
             bus: BusId(0),
             level: 0.0,
-            tap: acacia_audio_mixer::config::SendTap::PreFader,
+            tap: acacia_audio_clock::SendTap::PreFader,
         }; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS];
         let mut count = 0;
         for send in prepared.sends.iter().flatten() {

@@ -11,13 +11,14 @@ use acacia_core::Entity;
 use crossbeam_channel::Sender;
 use glam::Vec3;
 
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::transport::RuntimeSender;
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+use acacia_audio_mixer::mixer::runtime_update::RuntimeMailbox;
 use acacia_audio_mixer::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
-use acacia_audio_mixer::transport::{RuntimeMailbox, RuntimeSender};
 use acacia_audio_mixer::voice::pool::VoicePool;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_spatial::PreparedSpatialParams;
@@ -67,7 +68,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub(crate) time_stretch_format: Option<(u32, u16)>,
     pub(crate) time_stretch_prepared: bool,
-    pub(crate) transpose_automation: acacia_audio_mixer::clock::automation::AutomationTrack,
+    pub(crate) transpose_automation: acacia_audio_clock::clock::automation::AutomationTrack,
     pub(crate) modulators:
         [Option<acacia_audio_mixer::voice::modulation::control::ModulatorSlot>; acacia_audio_mixer::voice::modulation::MAX_MODULATORS],
     pub(crate) oscillator: Option<acacia_audio_mixer::voice::oscillator::OscillatorOptions>,
@@ -76,7 +77,7 @@ pub(crate) struct TrackedVoice {
     pub(crate) midi: Option<midi::TrackedMidi>,
     pub(crate) tape_speed: f32,
     pub(crate) automation:
-        [acacia_audio_mixer::clock::automation::AutomationTrack; 2 + acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
+        [acacia_audio_clock::clock::automation::AutomationTrack; 2 + acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
     pub(crate) pcm: [Option<Arc<acacia_audio_mixer::pcm::Shared>>; acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS],
     pub(crate) monitor: acacia_audio_mixer::voice::monitor::VoiceMonitor,
     pub(crate) sends: [Option<acacia_audio_mixer::voice::routing::VoiceSend>; acacia_audio_mixer::voice::routing::MAX_VOICE_SENDS],
@@ -469,7 +470,7 @@ pub trait AudioStateInternal: Sized {
 
     #[allow(clippy::too_many_arguments)]
     fn from_runtime(
-        command_tx: RuntimeSender,
+        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
@@ -482,7 +483,7 @@ pub trait AudioStateInternal: Sized {
     #[allow(clippy::too_many_arguments)]
     fn replace_runtime(
         &mut self,
-        command_tx: RuntimeSender,
+        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
@@ -506,7 +507,7 @@ impl AudioStateInternal for AudioState {
 
     #[allow(clippy::too_many_arguments)]
     fn from_runtime(
-        command_tx: RuntimeSender,
+        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
@@ -530,7 +531,7 @@ impl AudioStateInternal for AudioState {
     #[allow(clippy::too_many_arguments)]
     fn replace_runtime(
         &mut self,
-        command_tx: RuntimeSender,
+        command_tx: RuntimeSender<acacia_audio_mixer::state::RuntimeAudioCommand>,
         clock: Arc<DspClock>,
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,

@@ -1,12 +1,12 @@
 //! The capture ring between the device callback and the game thread.
 
-use crate::clock::dsp_clock::DspClockInternal;
 use crate::input::timestamp::AudioPcmReadInternal;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::clock::DspClock;
 use crate::voice::stream::StreamingVoiceProducer;
+use acacia_audio_clock::DspClock;
 
 #[cfg(feature = "test-support")]
 use super::AudioTimestampSource;

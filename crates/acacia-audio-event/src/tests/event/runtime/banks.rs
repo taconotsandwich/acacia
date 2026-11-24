@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioBankId;
@@ -9,7 +10,6 @@ use acacia_audio_device::Instrument;
 use acacia_audio_device::SelectionMode;
 use acacia_audio_device::StealingMode;
 use acacia_audio_device::TimelineAction;
-use acacia_audio_mixer::clock::Quantization;
 
 #[test]
 fn imported_nested_event_ids_pin_the_transitive_banks_before_the_first_update() {

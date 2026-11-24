@@ -5,6 +5,7 @@ use crate::voice::time_stretch::processor::PreparedTimeStretchInternal;
 use serde::{Deserialize, Serialize};
 
 use crate::{AudioCommand, VoiceStart};
+use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_core::AudioError;
 
 #[cfg(feature = "test-support")]
@@ -51,7 +52,7 @@ pub struct RecordedVoiceStart<
     )]
     pub virtualization: crate::event::VirtualSettings,
     pub evicted_voice: Option<acacia_audio_core::VoiceId>,
-    pub start_at: Option<super::RecordedScheduledTime>,
+    pub start_at: Option<RecordedScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -77,7 +78,7 @@ impl<'a>
             let start_at = start
                 .start_at
                 .as_ref()
-                .map(super::RecordedScheduledTime::from);
+                .map(RecordedScheduledTime::from);
             Some(Self {
                 spatializer: match &start.spatializer {
                     Some(prepared) => Some(super::spatializers::BorrowedSpatializers::capture(
@@ -128,7 +129,7 @@ impl RecordedVoiceStart {
         self,
         channels: u16,
         layout: &acacia_audio_core::SpeakerLayout,
-        schedule: &mut crate::clock::deadline::ReplaySchedule,
+        schedule: &mut acacia_audio_clock::clock::deadline::ReplaySchedule,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<VoiceStart, AudioError> {
         let ambisonic = self

@@ -26,7 +26,7 @@ pub(crate) use storage::AdmissionUndo;
 use storage::GroupSettings;
 #[cfg(feature = "ffi")]
 pub const MAX_POLLED_DECISIONS: usize =
-    2 * acacia_audio_mixer::clock::scheduling::MAX_PENDING_NOTICES;
+    2 * acacia_audio_clock::clock::scheduling::MAX_PENDING_NOTICES;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -78,7 +78,7 @@ pub struct SharedConcurrency(Arc<Mutex<Concurrency>>);
 
 impl SharedConcurrency {
     pub fn new(
-        clock: Arc<acacia_audio_mixer::clock::DspClock>,
+        clock: Arc<acacia_audio_clock::DspClock>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         let storage = memory.reserve(
@@ -132,7 +132,7 @@ pub struct Concurrency {
         ConcurrencyDecision,
         Option<acacia_audio_core::memory::MemoryReservation>,
     )>,
-    pub clock: Arc<acacia_audio_mixer::clock::DspClock>,
+    pub clock: Arc<acacia_audio_clock::DspClock>,
     pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSet,
     pub(super) settings: Table<String, GroupSettings>,
     pub members: Table<ConcurrencyPlayback, Member>,

@@ -7,11 +7,13 @@ use crate::command::transition::ActiveVoiceInternal;
 use crate::voice::granular::engine::GranulatorInternal;
 
 use crate::{
-    AutomationCurve, AutomationPoint, Fade,
+    Fade,
     mixer::state::{ActiveVoice, VoiceSampleSource},
     voice::source::VoiceState,
 };
 
+use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
+use acacia_audio_clock::{AutomationCurve, AutomationPoint};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 
@@ -202,7 +204,7 @@ impl<'a> BorrowedPreparedVoice<'a> {
                 start_at: voice
                     .start_at
                     .as_ref()
-                    .map(super::RecordedScheduledTime::from),
+                    .map(RecordedScheduledTime::from),
                 start_frame: voice.playback_position / u64::from(voice.clip_channels),
                 looping: voice.looping,
                 loop_region: voice.loop_region.clone(),

@@ -31,6 +31,7 @@ dependencies = [
 name = "acacia-audio"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
@@ -39,6 +40,17 @@ dependencies = [
  "acacia-audio-mixer",
  "acacia-audio-spatial",
  "acacia-ffi-abi",
+]
+
+[[package]]
+name = "acacia-audio-clock"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-ecs",
+ "crossbeam-utils",
+ "rtrb",
+ "serde",
 ]
 
 [[package]]
@@ -70,6 +82,7 @@ dependencies = [
 name = "acacia-audio-device"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
@@ -136,6 +149,7 @@ name = "acacia-audio-event"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
@@ -183,6 +197,7 @@ name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",

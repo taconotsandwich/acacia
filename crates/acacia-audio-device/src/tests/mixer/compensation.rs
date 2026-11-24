@@ -1,22 +1,23 @@
 use crate::state::AudioStateInternal as _;
 use crate::*;
+use acacia_audio_clock::FadeShape;
+use acacia_audio_clock::SendTap;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 
+use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
-    clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,
-    config::AudioConfig, config::BusConfig, config::SendTap,
+    command::AudioCommand, config::AudioConfig, config::BusConfig,
     mixer::compensation::LatencyCompensationState, mixer::compensation::LatencyCompensationStatus,
-    state::options::PlayOptions, voice::fade::Fade, voice::fade::FadeShape,
-    voice::modulation::LfoWaveform, voice::modulation::Modulator,
-    voice::modulation::ModulatorSource, voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
-    voice::source::VoiceState,
+    state::options::PlayOptions, voice::fade::Fade, voice::modulation::LfoWaveform,
+    voice::modulation::Modulator, voice::modulation::ModulatorSource,
+    voice::monitor::PlaybackState, voice::monitor::VoiceStatus, voice::source::VoiceState,
 };
 use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
@@ -39,7 +40,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
     let control = crate::state::AudioRuntimeControl::new(Default::default());
     control.set_render_resources(engine.render_resources().unwrap());
     let generation = control.begin_generation();
-    let (sender, mut receiver) = acacia_audio_mixer::transport::runtime_channel(32);
+    let (sender, mut receiver) = acacia_audio_clock::transport::runtime_channel(32);
     let (_reclaims, reclaim_rx) =
         acacia_audio_mixer::mixer::reclaim::reclaim_channel(4, &control.memory).unwrap();
     let mut audio = AudioState::from_runtime(

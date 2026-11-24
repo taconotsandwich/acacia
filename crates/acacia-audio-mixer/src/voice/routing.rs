@@ -1,4 +1,4 @@
-use crate::SendTap;
+use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId};
 
 pub const MAX_VOICE_SENDS: usize = 8;

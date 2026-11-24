@@ -1,6 +1,6 @@
 use super::*;
 use crate::session::Session;
-use acacia_audio_mixer::clock::DspClock;
+use acacia_audio_clock::DspClock;
 
 #[test]
 fn media_loss_invalidates_devices_and_reset_requires_explicit_resume() {

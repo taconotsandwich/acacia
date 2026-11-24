@@ -54,7 +54,7 @@ pub struct VoiceStart {
     pub virtualization: crate::event::VirtualSettings,
     /// Retire the controller-selected capacity victim when accepting this start.
     pub evicted_voice: Option<VoiceId>,
-    pub start_at: Option<crate::ScheduledTime>,
+    pub start_at: Option<acacia_audio_clock::ScheduledTime>,
     pub start_frame: u64,
     pub looping: bool,
     pub loop_region: Option<std::ops::Range<u64>>,
@@ -238,7 +238,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         matrix: Option<acacia_audio_core::PreparedMixMatrix>,
     },
-    UpdateMusicalDeadlines(crate::clock::deadline::DeadlineUpdate),
+    UpdateMusicalDeadlines(acacia_audio_clock::clock::deadline::DeadlineUpdate),
     SetVoiceTimeStretch {
         voice_id: VoiceId,
         options: crate::TimeStretchOptions,
@@ -333,7 +333,7 @@ pub enum AudioCommand {
     /// apply immediately; future musical positions follow accepted tempo edits.
     StopVoiceAt {
         voice_id: VoiceId,
-        at: crate::ScheduledTime,
+        at: acacia_audio_clock::ScheduledTime,
         fade: Fade,
     },
     PauseVoice {
@@ -354,8 +354,8 @@ pub enum AudioCommand {
         dsp_sample: u64,
     },
     SetAutomation {
-        target: crate::ClockAutomationTarget,
-        curve: crate::AutomationCurve,
+        target: acacia_audio_clock::ClockAutomationTarget,
+        curve: acacia_audio_clock::AutomationCurve,
         prepared: Option<Box<crate::voice::time_stretch::PreparedTimeStretch>>,
     },
     SetBusModulator {
@@ -455,12 +455,12 @@ pub enum AudioCommand {
         level: f32,
     },
     SetEffectSidechain {
-        target: crate::EffectTarget,
+        target: acacia_audio_clock::EffectTarget,
         slot: usize,
         key: Option<BusId>,
     },
     MoveEffect {
-        target: crate::EffectTarget,
+        target: acacia_audio_clock::EffectTarget,
         slot: usize,
         position: usize,
     },
@@ -491,7 +491,8 @@ pub enum AudioCommand {
         effects: crate::dsp::chain::EffectChain,
         sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
         modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
-        retired_sends: acacia_audio_core::memory::buffer::DspBuffer<crate::AutomationCurve>,
+        retired_sends:
+            acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_clock::AutomationCurve>,
     },
     SetBusEffect {
         bus: BusId,
@@ -521,7 +522,7 @@ pub enum AudioCommand {
         source: BusId,
         target: BusId,
         level: f32,
-        tap: crate::config::SendTap,
+        tap: acacia_audio_clock::SendTap,
     },
     SetBusSidechain {
         bus: BusId,

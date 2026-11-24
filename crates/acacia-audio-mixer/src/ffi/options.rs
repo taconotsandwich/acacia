@@ -2,10 +2,10 @@ use crate::Fade;
 
 pub fn resolve_fade(seconds: f32, shape: u8) -> Result<Fade, acacia_audio_core::AudioError> {
     let shape = match shape {
-        0 => crate::FadeShape::Linear,
-        1 => crate::FadeShape::EaseIn,
-        2 => crate::FadeShape::EaseOut,
-        3 => crate::FadeShape::SCurve,
+        0 => acacia_audio_clock::FadeShape::Linear,
+        1 => acacia_audio_clock::FadeShape::EaseIn,
+        2 => acacia_audio_clock::FadeShape::EaseOut,
+        3 => acacia_audio_clock::FadeShape::SCurve,
         _ => {
             return Err(acacia_audio_core::AudioError::InvalidParameter {
                 name: "fade shape",

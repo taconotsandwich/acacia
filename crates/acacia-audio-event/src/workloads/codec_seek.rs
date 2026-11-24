@@ -122,7 +122,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         2,
         diagnostics.clone(),
         reclaim_rx,
-        std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
+        std::sync::Arc::new(acacia_audio_clock::DspClock::new(48_000)),
         acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )

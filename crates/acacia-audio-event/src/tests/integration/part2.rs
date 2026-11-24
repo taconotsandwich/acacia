@@ -1,8 +1,8 @@
 // `AudioDecoder` is only reachable through a decoder module, both of which
 // are opt-in.
+use acacia_audio_clock::DspClock;
 #[cfg(feature = "wav")]
 use acacia_audio_codec::stream::decoder::AudioDecoder;
-use acacia_audio_mixer::clock::DspClock;
 
 #[cfg(feature = "wav")]
 fn generate_test_wav(sample_rate: u32, channels: u16, frames: usize) -> Vec<u8> {

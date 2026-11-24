@@ -24,7 +24,6 @@ pub use bank::{
     AudioBankLoadOptions, AudioBanks, MAX_AUDIO_BANK_ASSETS, MAX_AUDIO_BANKS,
 };
 
-pub mod clock;
 pub mod components;
 pub mod devices;
 pub mod event;
@@ -95,7 +94,6 @@ pub(crate) mod test_effect;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
-pub use crate::clock::beat_clock::BeatClock;
 pub use components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
     AudioSourceSettings,

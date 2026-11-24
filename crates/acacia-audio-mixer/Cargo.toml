@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-effects/test-support"]
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-clock/test-support", "acacia-audio-effects/test-support"]
 vorbis = ["acacia-audio-codec/vorbis"]
 wav = ["acacia-audio-codec/wav", "dep:hound", "acacia-audio-core/wav"]
 convolution = ["acacia-audio-effects/convolution"]
@@ -26,13 +26,14 @@ authoring = ["acacia-audio-spatial/authoring", "acacia-app/authoring", "acacia-b
 graph-authoring = ["dep:acacia-graph"]
 dimension-2d = ["acacia-audio-spatial/dimension-2d", "acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-audio-spatial/dimension-3d", "acacia-ecs/dimension-3d"]
-ffi = ["acacia-audio-spatial/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
+ffi = ["acacia-audio-clock/ffi", "acacia-audio-spatial/ffi", "dep:acacia-scripting-core", "acacia-audio-core/ffi", "acacia-scripting-core/managed"]
 web-worklet = []
 server = []
 
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
+acacia-audio-clock = { path = "../acacia-audio-clock" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }

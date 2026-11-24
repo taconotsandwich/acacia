@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_mixer::clock::DspClock;
-use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
-use acacia_audio_mixer::session::AudioSessionState;
+use acacia_audio_clock::AudioSessionState;
+use acacia_audio_clock::DspClock;
+use acacia_audio_clock::clock::dsp_clock::DspClockInternal;
 
 #[path = "session/media_services.rs"]
 mod media_services;
