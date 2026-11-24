@@ -1,6 +1,6 @@
 use super::*;
 
-use acacia_audio_dsp::cost::Stopwatch;
+use acacia_audio_effects::cost::Stopwatch;
 
 use acacia_audio_dsp::spatial::doppler::doppler_pitch;
 use acacia_audio_dsp::spatial::panning::constant_power_pan;

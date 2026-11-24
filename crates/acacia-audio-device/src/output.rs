@@ -106,7 +106,7 @@ pub use native::RecoveredOutput;
 
 use crate::device_config::select_stream_config;
 use crate::state::AudioRuntimeControl;
-use acacia_audio_dsp::cost::Stopwatch;
+use acacia_audio_effects::cost::Stopwatch;
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;

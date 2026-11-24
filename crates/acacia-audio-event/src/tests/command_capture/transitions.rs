@@ -6,7 +6,7 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_device::command_capture::RecordedTransition;
 use acacia_audio_device::state::play::transition::AudioStateInternal as _;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;

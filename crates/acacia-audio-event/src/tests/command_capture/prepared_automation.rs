@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::EffectTarget;
 use acacia_audio_mixer::clock::AutomationCurve;

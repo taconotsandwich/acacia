@@ -4,7 +4,7 @@ use crate::RenderLimits;
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::AudioClipData;
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::DspEffectConfig;
+use acacia_audio_effects::DspEffectConfig;
 
 use super::PreparedEffect;
 use acacia_audio_core::memory::AudioMemoryInternal;

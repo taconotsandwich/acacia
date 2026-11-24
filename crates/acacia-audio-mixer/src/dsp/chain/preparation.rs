@@ -1,5 +1,5 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_dsp::DspEffectConfigInternal;
+use acacia_audio_effects::DspEffectConfigInternal;
 use std::ops::Deref;
 
 use serde::{Deserialize, Serialize};
@@ -160,7 +160,7 @@ impl EffectPreparation {
                 return Err(invalid());
             }
             if let Some(impulse) = &self.impulse
-                && (self.config.kind() != acacia_audio_dsp::DspEffectKind::ConvolutionReverb
+                && (self.config.kind() != acacia_audio_effects::DspEffectKind::ConvolutionReverb
                     || (impulse.channels != 1 && impulse.channels != self.channels)
                     || impulse.samples.is_empty()
                     || !impulse.samples.len().is_multiple_of(impulse.channels)

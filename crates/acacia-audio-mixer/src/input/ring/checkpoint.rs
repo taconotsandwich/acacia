@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 test_access! {
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]

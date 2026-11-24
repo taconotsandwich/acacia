@@ -1,7 +1,7 @@
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspValue};
+use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspValue};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -153,7 +153,7 @@ impl DspEffect for CountBlocks {
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
     ) {
         self.0.fetch_add(1, Ordering::Relaxed);
     }

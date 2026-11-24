@@ -1,6 +1,6 @@
 use super::*;
 use crate::command_capture::processor_snapshot::{BorrowedSampleBits, BorrowedSnapshot};
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
 test_access! {
 
@@ -48,7 +48,7 @@ impl GraphClip {
         &self,
         output: &mut dyn std::io::Write,
     ) -> Result<usize, DspSnapshotError> {
-        acacia_audio_dsp::dsp::snapshot::write_value((*b"GCLP", self.snapshot()?), output)
+        acacia_audio_effects::dsp::snapshot::write_value((*b"GCLP", self.snapshot()?), output)
     }
 
     pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {

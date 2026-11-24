@@ -1,6 +1,6 @@
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -163,7 +163,7 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
             vec![Modulator::effect_parameter(
                 0,
                 DspEffectKind::Gate,
-                acacia_audio_dsp::dsp::Gate::HOLD_MS,
+                acacia_audio_effects::dsp::Gate::HOLD_MS,
                 20.0,
                 constant(1.0),
             )],
@@ -260,7 +260,7 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
                 Modulator::effect_parameter(
                     0,
                     DspEffectKind::Delay,
-                    acacia_audio_dsp::dsp::Delay::TIME_MS,
+                    acacia_audio_effects::dsp::Delay::TIME_MS,
                     amount,
                     constant(1.0),
                 )
@@ -316,7 +316,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
     assert!(
         (h.sample()
             - 0.1
-                * db(acacia_audio_dsp::dsp::Gain::PARAMS[0]
+                * db(acacia_audio_effects::dsp::Gain::PARAMS[0]
                     .float_bounds()
                     .unwrap()
                     .1))
@@ -331,13 +331,13 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         (
             0,
             DspEffectKind::Limiter,
-            acacia_audio_dsp::dsp::Limiter::LOOKAHEAD_MS,
+            acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
             1.0,
         ),
         (
             0,
             DspEffectKind::MultibandDynamics,
-            acacia_audio_dsp::dsp::MultibandDynamics::LOOKAHEAD_MS,
+            acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
             1.0,
         ),
     ] {

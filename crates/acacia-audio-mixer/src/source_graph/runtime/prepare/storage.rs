@@ -57,20 +57,21 @@ fn kind_bytes<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> u64 {
         SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => {
             clip.len() as u64
         }
-        SourceGraphNodeKind::Effect { effect, .. } => {
-            array::<(usize, acacia_audio_dsp::DspValue<'static>)>(effect.parameters.len() as u64)
-                .saturating_add(effect.effect.owned_bytes() as u64)
-                .saturating_add(
-                    effect
-                        .parameters
-                        .iter()
-                        .map(|(_, value)| match value {
-                            acacia_audio_dsp::DspValue::Data(data) => data.len() as u64,
-                            _ => 0,
-                        })
-                        .fold(0u64, u64::saturating_add),
-                )
-        }
+        SourceGraphNodeKind::Effect { effect, .. } => array::<(
+            usize,
+            acacia_audio_effects::DspValue<'static>,
+        )>(effect.parameters.len() as u64)
+        .saturating_add(effect.effect.owned_bytes() as u64)
+        .saturating_add(
+            effect
+                .parameters
+                .iter()
+                .map(|(_, value)| match value {
+                    acacia_audio_effects::DspValue::Data(data) => data.len() as u64,
+                    _ => 0,
+                })
+                .fold(0u64, u64::saturating_add),
+        ),
         SourceGraphNodeKind::Modal { options } => {
             array::<crate::source_graph::ModalMode>(options.modes.len() as u64)
         }
@@ -97,7 +98,7 @@ fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
             1 + match &effect.effect {
                 crate::EffectDefinition::BuiltIn(config) => config.kind().params().len() as u64,
                 crate::EffectDefinition::Registered { .. } => {
-                    acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS as u64
+                    acacia_audio_effects::dsp::MAX_DSP_PARAMETERS as u64
                 }
             }
         }
@@ -156,7 +157,7 @@ impl Storage {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let crate::EffectDefinition::BuiltIn(
-                        acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &effect.effect
                     {
                         clips += 1;

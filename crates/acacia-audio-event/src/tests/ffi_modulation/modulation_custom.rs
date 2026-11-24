@@ -4,7 +4,7 @@ use acacia_audio_core::BusId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::state::options::PlayOptions;
 
 use crate::test_effect as fixture;

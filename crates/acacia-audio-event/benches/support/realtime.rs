@@ -1,6 +1,6 @@
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, MasterConfig};
 use acacia_audio_mixer::mixer::{

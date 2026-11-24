@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_core::Waveform;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 
 const SMOOTHING_SECONDS: f64 = 0.02;
 const GUST_HZ: f64 = 2.0;

@@ -15,8 +15,8 @@ pub(super) fn gains(
     previous: &mut f32,
     output: &mut [f32],
 ) {
-    let attack = acacia_audio_dsp::dsp::smoothing_coefficient(duck.attack_ms, rate);
-    let release = acacia_audio_dsp::dsp::smoothing_coefficient(duck.release_ms, rate);
+    let attack = acacia_audio_effects::dsp::smoothing_coefficient(duck.attack_ms, rate);
+    let release = acacia_audio_effects::dsp::smoothing_coefficient(duck.release_ms, rate);
     for (frame, gain) in key.chunks_exact(channels).zip(output) {
         let level = 20.0 * frame_rms(frame).max(1e-10).log10();
         let over = (level - duck.threshold_db).max(0.0);

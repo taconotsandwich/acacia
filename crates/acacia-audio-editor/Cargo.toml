@@ -25,6 +25,7 @@ timeline = ["dep:acacia-editor", "acacia-editor/editor-package-acacia-timeline"]
 
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-device = { path = "../acacia-audio-device" }

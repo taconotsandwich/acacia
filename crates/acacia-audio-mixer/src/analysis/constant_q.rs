@@ -316,16 +316,19 @@ impl ConstantQAnalyzer {
 }
 
 impl AudioAnalyzer for ConstantQAnalyzer {
-    fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
+    fn restore_snapshot(
+        &mut self,
+        input: &[u8],
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
     fn analyze(&mut self, samples: &[f32], channels: usize, sample_rate: u32, start_sample: u64) {

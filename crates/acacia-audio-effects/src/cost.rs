@@ -227,5 +227,5 @@ fn micros(nanos: u64) -> u64 {
 }
 
 #[cfg(test)]
-#[path = "tests/mixer/cost.rs"]
+#[path = "tests/cost.rs"]
 mod tests;

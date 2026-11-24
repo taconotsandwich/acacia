@@ -3,7 +3,7 @@ use super::*;
 use crate::analysis::snapshot;
 use crate::analysis::snapshot::WindowState;
 use crate::command_capture::RecordedAnalyzerDefinition;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
 test_access! {

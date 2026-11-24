@@ -251,16 +251,19 @@ impl AudioAnalyzer for OnsetAnalyzer {
     fn recording_mut(&mut self) -> Option<&mut crate::command_capture::AnalyzerRecording> {
         Some(&mut self.detector.recording)
     }
-    fn snapshot_size(&self) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.saved_size()
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_dsp::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         self.write_saved(output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
+    fn restore_snapshot(
+        &mut self,
+        input: &[u8],
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_saved(input)
     }
 }

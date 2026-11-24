@@ -91,7 +91,7 @@ impl PreparedPreset {
             for modulator in prepared.modulators.iter().flatten() {
                 modulator.validate_custom_target(|slot| {
                     let effect = prepared.chain.slots().get(slot)?.as_ref()?.effect();
-                    (effect.kind() == acacia_audio_dsp::dsp::DspEffectKind::Custom).then(|| effect.params())
+                    (effect.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom).then(|| effect.params())
                 })?;
             }
             Ok(prepared)
@@ -105,7 +105,7 @@ pub(crate) fn needs_assets(preset: &AudioPreset) -> bool {
     preset.effects.iter().any(|effect| {
         matches!(
             effect.effect.builtin(),
-            Some(acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb { .. })
+            Some(acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { .. })
         )
     })
 }

@@ -2,7 +2,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use acacia_audio_core::error::AudioError;
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 
 /// The bus every other bus ends at, which sends to nothing.
 pub const MASTER_BUS: &str = "Master";

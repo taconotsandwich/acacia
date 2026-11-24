@@ -74,8 +74,8 @@ impl SidechainEnvelope {
     pub(crate) fn advance(&mut self, input: f32, rate: u32, attack: f32, release: f32) {
         if self.rate != rate {
             self.rate = rate;
-            self.attack = acacia_audio_dsp::dsp::smoothing_coefficient(attack * 1000.0, rate);
-            self.release = acacia_audio_dsp::dsp::smoothing_coefficient(release * 1000.0, rate);
+            self.attack = acacia_audio_effects::dsp::smoothing_coefficient(attack * 1000.0, rate);
+            self.release = acacia_audio_effects::dsp::smoothing_coefficient(release * 1000.0, rate);
         }
         let input = if input.is_finite() {
             input.max(0.0)

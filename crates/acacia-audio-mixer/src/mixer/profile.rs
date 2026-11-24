@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use super::{bus::Bus, state::ActiveVoice, topology::GraphLayout};
-use acacia_audio_dsp::cost::CpuCost;
+use acacia_audio_effects::cost::CpuCost;
 
 /// Wall time per mixer processing block. Exclusive cost covers this bus's
 /// effects, fader, meters, and outgoing routing. Inclusive cost also covers

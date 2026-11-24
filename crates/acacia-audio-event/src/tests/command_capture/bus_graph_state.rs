@@ -1,6 +1,6 @@
 use super::*;
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::clock::AutomationCurve;
 use acacia_audio_mixer::clock::AutomationPoint;
 use acacia_audio_mixer::command_capture::RecordedBusGraph;

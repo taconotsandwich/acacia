@@ -193,7 +193,7 @@ impl<'a> BorrowedTimeStretch<'a> {
     test_access! {
         pub(super) fn capture(
             prepared: &'a crate::voice::time_stretch::PreparedTimeStretch,
-        ) -> Result<Self, acacia_audio_dsp::DspSnapshotError> {
+        ) -> Result<Self, acacia_audio_effects::DspSnapshotError> {
             Ok(Self {
                 options: prepared.options,
                 channels: prepared.channels as u16,

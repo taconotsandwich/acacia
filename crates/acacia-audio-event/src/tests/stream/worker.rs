@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_device::state::AudioRuntimeControl;
-use acacia_audio_dsp::dsp::DspEffect;
+use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_mixer::mixer::reclaim::{Reclaim, reclaim_channel};
 #[cfg(feature = "wav")]
 use acacia_audio_mixer::stream::worker::StreamDriver;
@@ -27,27 +27,27 @@ impl DspEffect for DropNotice {
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
     ) {
     }
     fn reset(&mut self) {}
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
+    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         None
     }
-    fn params(&self) -> &'static [acacia_audio_dsp::dsp::DspParam] {
+    fn params(&self) -> &'static [acacia_audio_effects::dsp::DspParam] {
         &[]
     }
     fn name(&self) -> &'static str {
         "drop notice"
     }
-    fn kind(&self) -> acacia_audio_dsp::dsp::DspEffectKind {
-        acacia_audio_dsp::dsp::DspEffectKind::Gain
+    fn kind(&self) -> acacia_audio_effects::dsp::DspEffectKind {
+        acacia_audio_effects::dsp::DspEffectKind::Gain
     }
 }
 

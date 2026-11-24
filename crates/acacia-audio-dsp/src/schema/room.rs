@@ -1,9 +1,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::{invalid, non_empty, unit_range};
-use crate::{CurveShape, ReverbZone, ReverbZoneBounds};
+use crate::{ReverbZone, ReverbZoneBounds};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::validation::nested_field;
+use acacia_audio_effects::CurveShape;
 
 const MAX_DIFFRACTION_POINTS: usize = 64;
 

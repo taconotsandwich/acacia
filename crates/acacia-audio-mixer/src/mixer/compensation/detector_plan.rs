@@ -13,7 +13,7 @@ pub(super) struct ChainTiming {
 
 fn processors(
     chain: &EffectChain,
-) -> impl Iterator<Item = (usize, &dyn acacia_audio_dsp::DspEffect)> {
+) -> impl Iterator<Item = (usize, &dyn acacia_audio_effects::DspEffect)> {
     chain.order.slots().iter().filter_map(|&slot| {
         chain.slots[slot]
             .as_ref()

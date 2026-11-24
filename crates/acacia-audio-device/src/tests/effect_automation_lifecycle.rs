@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::{dsp::DspEffect, dsp::DspParam, dsp::DspValue};
+use acacia_audio_effects::{dsp::DspEffect, dsp::DspParam, dsp::DspValue};
 use acacia_audio_mixer::{
     event::snapshot::SnapshotData, voice::fade::Fade, voice::preset::AudioPreset,
 };
@@ -107,7 +107,7 @@ impl Custom {
         for index in 0..12 {
             params.push(DspParam {
                 name: format!("gain{index}").into(),
-                kind: acacia_audio_dsp::dsp::DspParamKind::Float {
+                kind: acacia_audio_effects::dsp::DspParamKind::Float {
                     min: 0.0,
                     max: 2.0,
                     default: 1.0,
@@ -130,7 +130,7 @@ impl DspEffect for Custom {
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
     ) {
         for value in buffer {
             *value *= self.values[11];

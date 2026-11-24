@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::resample::{MAX_FILTER_LOOKAHEAD, snap_source_frame};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_dsp::time_pitch::TimePitchProcessor;
+use acacia_audio_effects::time_pitch::TimePitchProcessor;
 
 use super::TimeStretchOptions;
 use super::mapping::{SourceFrame, SourceMap};

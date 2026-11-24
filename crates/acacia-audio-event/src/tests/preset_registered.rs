@@ -1,7 +1,7 @@
 #[cfg(test)]
 use acacia_audio_device::processor::AudioProcessors;
 #[cfg(test)]
-use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_effects::dsp::DspValue;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
@@ -138,7 +138,7 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
 fn named_and_builtin_presets_round_trip_all_parameter_types() {
     let authored = acacia_audio_mixer::voice::preset::AudioPreset {
         effects: vec![
-            acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
+            acacia_audio_effects::dsp::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
             preset(vec![
                 (0, DspValue::Float(2.0)),
                 (1, DspValue::Integer(3)),

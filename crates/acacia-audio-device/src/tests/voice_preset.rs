@@ -1,7 +1,7 @@
 use crate::*;
 
 use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::{
     config::AudioConfig, config::SendTap, state::options::PlayOptions,
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,

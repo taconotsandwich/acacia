@@ -3,7 +3,9 @@ use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue};
+use acacia_audio_effects::{
+    dsp::DspEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue,
+};
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_mixer::preset::effect::PresetParameters;

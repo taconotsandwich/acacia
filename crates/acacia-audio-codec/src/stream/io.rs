@@ -6,7 +6,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-use acacia_audio_dsp::cost::Stopwatch;
+use acacia_audio_effects::cost::Stopwatch;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct IoCost {

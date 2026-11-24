@@ -67,13 +67,13 @@ impl BusMeterSnapshot {
 #[derive(Debug)]
 pub struct BusMeter {
     #[cfg(feature = "test-support")]
-    pub exclusive_cost: acacia_audio_dsp::cost::CostMeter,
+    pub exclusive_cost: acacia_audio_effects::cost::CostMeter,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) exclusive_cost: acacia_audio_dsp::cost::CostMeter,
+    pub(crate) exclusive_cost: acacia_audio_effects::cost::CostMeter,
     #[cfg(feature = "test-support")]
-    pub inclusive_cost: acacia_audio_dsp::cost::CostMeter,
+    pub inclusive_cost: acacia_audio_effects::cost::CostMeter,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) inclusive_cost: acacia_audio_dsp::cost::CostMeter,
+    pub(crate) inclusive_cost: acacia_audio_effects::cost::CostMeter,
     channels: AtomicU32,
     peak: [AtomicU32; MAX_AUDIO_CHANNELS],
     rms: [AtomicU32; MAX_AUDIO_CHANNELS],
@@ -167,8 +167,8 @@ pub trait BusMeterInternal: Sized {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<std::sync::Arc<Self>, acacia_audio_core::AudioError>;
 
-    fn exclusive_cost(&self) -> &acacia_audio_dsp::cost::CostMeter;
-    fn inclusive_cost(&self) -> &acacia_audio_dsp::cost::CostMeter;
+    fn exclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter;
+    fn inclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter;
     fn effects(&self) -> &[EffectMeter; MAX_EFFECTS];
     fn hdr(&self) -> &super::graph::hdr::HdrMeter;
 }
@@ -187,10 +187,10 @@ impl BusMeterInternal for BusMeter {
         }))
     }
 
-    fn exclusive_cost(&self) -> &acacia_audio_dsp::cost::CostMeter {
+    fn exclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter {
         &self.exclusive_cost
     }
-    fn inclusive_cost(&self) -> &acacia_audio_dsp::cost::CostMeter {
+    fn inclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter {
         &self.inclusive_cost
     }
     fn effects(&self) -> &[EffectMeter; MAX_EFFECTS] {

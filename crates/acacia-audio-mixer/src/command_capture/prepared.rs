@@ -248,7 +248,7 @@ impl RecordedPreparedCommand {
                     target.validate_points(points)?;
                     if let crate::ClockAutomationTarget::EffectParameter { effect, index } = target
                         && (effect.slot >= crate::dsp::chain::MAX_EFFECTS
-                            || *index >= acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS)
+                            || *index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS)
                     {
                         return Err(super::replay::invalid(
                             "automation effect parameter is out of range",

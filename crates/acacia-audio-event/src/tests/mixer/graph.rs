@@ -1,7 +1,7 @@
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{

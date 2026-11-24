@@ -2,7 +2,7 @@ use super::*;
 use crate::AudioCommand;
 use crate::dsp::chain::EffectChainInternal;
 use crate::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_dsp::PreparedDspValueInternal;
+use acacia_audio_effects::PreparedDspValueInternal;
 
 #[path = "bus_preset.rs"]
 #[cfg(feature = "test-support")]

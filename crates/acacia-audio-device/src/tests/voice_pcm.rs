@@ -4,7 +4,7 @@ use acacia_audio_core::{
     clip::AudioClipData,
 };
 
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::pcm::AudioPcmOptions;
 use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;
 use acacia_audio_mixer::{

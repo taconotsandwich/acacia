@@ -82,7 +82,7 @@ impl MixerDeliveryInternal for MixerEngine {
                 // stream generation, so none may be silently discarded.
                 (f64::from(self.render_limits.max_rate_ratio)
                     * f64::from(self.render_limits.max_playback_rate)
-                    * acacia_audio_dsp::time_pitch::MAX_RATE)
+                    * acacia_audio_effects::time_pitch::MAX_RATE)
                     .ceil() as usize
                     + 2
             } else {

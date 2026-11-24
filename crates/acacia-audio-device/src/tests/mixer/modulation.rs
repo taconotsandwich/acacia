@@ -1,7 +1,7 @@
 use crate::*;
 
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
     clock::AutomationPoint, clock::ClockAutomationTarget, command::AudioCommand,

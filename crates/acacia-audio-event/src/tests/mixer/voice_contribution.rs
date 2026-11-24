@@ -5,7 +5,8 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_dsp::SpatialParams;
 
-use acacia_audio_dsp::{dsp::DspEffectConfig, spatial::listeners::AudioListener};
+use acacia_audio_dsp::spatial::listeners::AudioListener;
+use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;

@@ -1,6 +1,6 @@
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::DspSidechainInternal;
+use acacia_audio_effects::DspSidechainInternal;
 test_access! {
 
 #[derive(Debug, Default)]
@@ -150,8 +150,8 @@ impl SidechainHistory {
         }
     }
 
-    pub(crate) fn input(&self, start: u64) -> acacia_audio_dsp::dsp::DspSidechain<'_> {
-        acacia_audio_dsp::dsp::DspSidechain::history(
+    pub(crate) fn input(&self, start: u64) -> acacia_audio_effects::dsp::DspSidechain<'_> {
+        acacia_audio_effects::dsp::DspSidechain::history(
             &self.pcm,
             self.channels,
             self.range.clone(),

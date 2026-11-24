@@ -8,7 +8,6 @@ publish = false
 default = []
 physics-2d = ["dimension-2d"]
 physics-3d = ["dimension-3d"]
-test-support = []
 authoring = [
     "acacia-api-desc?/authoring",
     "acacia-binary/authoring",
@@ -26,7 +25,6 @@ dimension-3d = [
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
 ]
-convolution = []
 hrtf = ["acacia-audio-core/hrtf"]
 ffi = [
     "dep:acacia-scripting-core",
@@ -36,6 +34,7 @@ ffi = [
 
 [dependencies]
 acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-binary = { path = "../acacia-binary" }
@@ -45,18 +44,12 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
-thiserror.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
-realfft.workspace = true
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-wasm-bindgen.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-criterion.workspace = true
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
@@ -75,15 +68,3 @@ workspace = true
 
 [target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
-
-[[bench]]
-name = "pitch_shift"
-harness = false
-
-[[bench]]
-name = "multiband"
-harness = false
-
-[[bench]]
-name = "multiband_transitions"
-harness = false

@@ -7,7 +7,7 @@ use acacia_audio_device::EventLayer;
 use acacia_audio_device::Instrument;
 use acacia_audio_device::Marker;
 use acacia_audio_device::Region;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::AudioEventId;

@@ -2,7 +2,7 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::source_graph::GraphSignal;
 use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::{voice::preset::EffectDefinition, voice::preset::EffectPreset};

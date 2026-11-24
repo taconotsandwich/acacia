@@ -104,7 +104,7 @@ impl AudioEvents {
                     .effects
                     .get(slot)
                     .filter(|effect| {
-                        effect.schema.kind() == acacia_audio_dsp::dsp::DspEffectKind::Custom
+                        effect.schema.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom
                     })
                     .map(|effect| effect.schema.descriptors())
             })?;

@@ -1,5 +1,5 @@
 use super::Spatializer;
-use crate::DspSnapshotError;
+use acacia_audio_effects::{DspSnapshotError, dsp::snapshot};
 use serde::{Deserialize, Serialize};
 
 const MAGIC: [u8; 4] = *b"SPAT";
@@ -14,7 +14,7 @@ pub(super) fn write(
     state: impl Serialize,
     output: &mut dyn std::io::Write,
 ) -> Result<usize, DspSnapshotError> {
-    crate::dsp::snapshot::write_value((MAGIC, kind, state), output)
+    snapshot::write_value((MAGIC, kind, state), output)
 }
 
 pub(super) fn read<'a, T: Deserialize<'a>>(
@@ -30,6 +30,6 @@ pub(super) fn read<'a, T: Deserialize<'a>>(
 pub(super) fn reader(
     kind: Spatializer,
     input: &[u8],
-) -> Result<crate::dsp::snapshot::Reader<'_>, DspSnapshotError> {
-    crate::dsp::snapshot::Reader::with_header((MAGIC, kind), input)
+) -> Result<snapshot::Reader<'_>, DspSnapshotError> {
+    snapshot::Reader::with_header((MAGIC, kind), input)
 }

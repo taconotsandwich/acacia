@@ -1,14 +1,14 @@
 use super::super::mapping::SourceMapState;
 use super::*;
 
-use acacia_audio_dsp::dsp::snapshot::Sequence;
+use acacia_audio_effects::dsp::snapshot::Sequence;
 
-use acacia_audio_dsp::DspSnapshotError;
-use acacia_audio_dsp::time_pitch::TimePitchState;
+use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::time_pitch::TimePitchState;
 use serde::{Deserialize, Serialize};
 
 type ReadState<'a> = State<
-    acacia_audio_dsp::time_pitch::Snapshot<'a>,
+    acacia_audio_effects::time_pitch::Snapshot<'a>,
     SourceMapState<Sequence<'a, SourceFrame>>,
     Sequence<'a, f32>,
     Sequence<'a, f64>,
@@ -63,7 +63,7 @@ impl PreparedTimeStretch {
         &self,
         output: &mut dyn std::io::Write,
     ) -> Result<usize, DspSnapshotError> {
-        acacia_audio_dsp::dsp::snapshot::write_value(self.snapshot_state(), output)
+        acacia_audio_effects::dsp::snapshot::write_value(self.snapshot_state(), output)
     }
 
     pub(crate) fn needs_snapshot(&self) -> bool {
@@ -71,7 +71,7 @@ impl PreparedTimeStretch {
     }
 
     pub(crate) fn restore_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
-        let mut reader = acacia_audio_dsp::dsp::snapshot::Reader::from_bytes(bytes);
+        let mut reader = acacia_audio_effects::dsp::snapshot::Reader::from_bytes(bytes);
         let options = reader.read()?;
         let channels = reader.read()?;
         let sample_rate = reader.read()?;

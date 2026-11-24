@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_device::Instrument;
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;

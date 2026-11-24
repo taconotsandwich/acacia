@@ -5,7 +5,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::analysis::EnvelopeOptions;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::pcm::recording::AudioRecordingOptions;

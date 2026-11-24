@@ -3,7 +3,7 @@ use super::*;
 use crate::RecordedAnalyzerDefinition;
 use crate::analysis::snapshot;
 use crate::command_capture::processor_snapshot::BorrowedSnapshot;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 
 use serde::{Deserialize, Serialize};
 

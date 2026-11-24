@@ -1,6 +1,6 @@
 use acacia_audio_core::ffi::value;
 use acacia_audio_device::ffi::types::FfiAudioDspParam;
-use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::event::AudioEventId;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
@@ -200,7 +200,7 @@ pub unsafe extern "C" fn acacia_audio_event_set_effect_param_data(
     data: *const u8,
     len: i32,
 ) -> StatusCode {
-    if usize::try_from(len).is_ok_and(|len| len > acacia_audio_dsp::dsp::MAX_DSP_DATA_BYTES) {
+    if usize::try_from(len).is_ok_and(|len| len > acacia_audio_effects::dsp::MAX_DSP_DATA_BYTES) {
         return value::invalid("invalid event parameter data buffer");
     }
     // SAFETY: the caller passes `data` readable for `len` bytes, as this

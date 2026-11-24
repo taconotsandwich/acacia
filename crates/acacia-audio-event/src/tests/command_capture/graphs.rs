@@ -5,7 +5,7 @@ use acacia_audio_core::clip::Waveform;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
 use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::command_capture::AudioCommandDisposition;

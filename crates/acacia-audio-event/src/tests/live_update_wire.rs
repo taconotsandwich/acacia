@@ -4,7 +4,7 @@ use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspValue};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
 use acacia_audio_mixer::{
     EffectHandle, EffectTarget, clock::Quantization, config::AudioConfig, config::SendTap,
     event::AudioEventId, source_graph::GraphPin, source_graph::SourceGraphOptions,

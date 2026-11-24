@@ -1,9 +1,9 @@
 use super::invalid;
-use crate::{
+use acacia_audio_core::AudioError;
+use acacia_audio_effects::{
     DspParam, DspParamKind, DspValue,
     dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS},
 };
-use acacia_audio_core::AudioError;
 use acacia_audio_plugin_api as sdk;
 use std::borrow::Cow;
 

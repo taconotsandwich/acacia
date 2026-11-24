@@ -25,8 +25,8 @@ use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::EventLayer;
 use acacia_audio_device::Instrument;
-use acacia_audio_dsp::dsp::DspEffectKind;
-use acacia_audio_dsp::dsp::DspValue;
+use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::clock::Quantization;
 #[cfg(feature = "ffi")]
 use acacia_audio_mixer::config::AudioConfig;

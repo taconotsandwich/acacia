@@ -1,4 +1,4 @@
-use acacia_audio_dsp::cost::CostMeter;
+use acacia_audio_effects::cost::CostMeter;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

@@ -142,7 +142,7 @@ macro_rules! walk_asset_references {
                     .filter_map(|effect| match & $($mutable)? effect.effect {
                         #[cfg(feature = "convolution")]
                         acacia_audio_mixer::voice::preset::EffectDefinition::BuiltIn(
-                            acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
+                            acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
                         ) => Some($reference(ir)),
                         _ => None,
                     })
@@ -251,11 +251,11 @@ impl AudioEventDefinition {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
             if let acacia_audio_mixer::voice::modulation::ModulationTarget::EffectParameter {
                 slot,
-                kind: acacia_audio_dsp::dsp::DspEffectKind::Custom,
+                kind: acacia_audio_effects::dsp::DspEffectKind::Custom,
                 ..
             } = modulator.target
                 && self.effects.get(slot).is_none_or(|effect| {
-                    effect.effect.kind() != acacia_audio_dsp::dsp::DspEffectKind::Custom
+                    effect.effect.kind() != acacia_audio_effects::dsp::DspEffectKind::Custom
                 })
             {
                 return Err(AudioError::InvalidEvent(format!(

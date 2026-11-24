@@ -1,5 +1,6 @@
 use super::panning::constant_power_pan;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
 mod snapshot;
 
@@ -21,17 +22,14 @@ pub trait HrtfSpatializer: Send + 'static {
     fn latency_frames(&self) -> usize {
         0
     }
-    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
-        Err(crate::DspSnapshotError::Unsupported)
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
     }
-    fn write_snapshot(
-        &self,
-        _output: &mut dyn std::io::Write,
-    ) -> Result<usize, crate::DspSnapshotError> {
-        Err(crate::DspSnapshotError::Unsupported)
+    fn write_snapshot(&self, _output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
     }
-    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), crate::DspSnapshotError> {
-        Err(crate::DspSnapshotError::Unsupported)
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), DspSnapshotError> {
+        Err(DspSnapshotError::Unsupported)
     }
 }
 
@@ -74,19 +72,16 @@ impl HrtfSpatializer for PanningSpatializer {
     fn tail_frames(&self) -> usize {
         0
     }
-    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
         snapshot::size(Spatializer::Panning, self.gains)
     }
-    fn write_snapshot(
-        &self,
-        output: &mut dyn std::io::Write,
-    ) -> Result<usize, crate::DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
         snapshot::write(Spatializer::Panning, self.gains, output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
         let gains: [f32; 2] = snapshot::read(Spatializer::Panning, input)?;
         if gains.iter().any(|gain| !(0.0..=1.0).contains(gain)) {
-            return Err(crate::DspSnapshotError::InvalidState);
+            return Err(DspSnapshotError::InvalidState);
         }
         self.gains = gains;
         Ok(())

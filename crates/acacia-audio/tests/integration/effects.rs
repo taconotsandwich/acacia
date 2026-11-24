@@ -479,7 +479,7 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
         match Self::PARAMS.get(index) {
             Some(param) => {
                 let Some(value) = value.float() else {
@@ -494,7 +494,7 @@ impl DspEffect for Scale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         ((index == 0).then_some(self.0)).map(Into::into)
     }
     fn params(&self) -> &'static [DspParam] {

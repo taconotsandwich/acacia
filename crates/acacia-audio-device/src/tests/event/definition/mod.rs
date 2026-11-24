@@ -105,7 +105,7 @@ fn custom_modulation_requires_a_registered_effect_in_its_target_slot() {
     event.modulators.push(
         acacia_audio_mixer::voice::modulation::Modulator::effect_parameter(
             0,
-            acacia_audio_dsp::dsp::DspEffectKind::Custom,
+            acacia_audio_effects::dsp::DspEffectKind::Custom,
             0,
             1.0,
             acacia_audio_mixer::voice::modulation::ModulatorSource::Random {
@@ -370,7 +370,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         #[cfg(feature = "convolution")]
         {
             definition.effects.push(
-                acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb {
+                acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb {
                     ir: "room".into(),
                     mix: 0.5,
                     gain_db: 0.0,
@@ -401,7 +401,7 @@ fn only_the_read_walk_reports_an_unset_impulse_response() {
         name: "speech".into(),
     };
     definition.effects.push(
-        acacia_audio_dsp::dsp::DspEffectConfig::ConvolutionReverb {
+        acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb {
             ir: String::new(),
             mix: 0.5,
             gain_db: 0.0,

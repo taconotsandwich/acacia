@@ -44,14 +44,14 @@ impl History {
     pub(super) fn restore_recorded(
         &mut self,
         saved: RecordedHistory,
-    ) -> Result<(), acacia_audio_dsp::DspSnapshotError> {
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         if saved.signal != self.signal_tag()
             || saved.channels != self.channels
             || saved.samples.len() != self.samples.len()
             || saved.cursor >= self.samples.len()
             || !saved.cursor.is_multiple_of(self.channels)
         {
-            return Err(acacia_audio_dsp::DspSnapshotError::InvalidState);
+            return Err(acacia_audio_effects::DspSnapshotError::InvalidState);
         }
         self.samples.copy_from_slice(&saved.samples);
         self.cursor = saved.cursor;

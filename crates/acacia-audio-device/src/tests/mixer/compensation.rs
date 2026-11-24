@@ -4,7 +4,8 @@ use crate::*;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 
-use acacia_audio_dsp::{dsp::DspEffectConfig, reverb_zone::ReverbZone};
+use acacia_audio_dsp::reverb_zone::ReverbZone;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]

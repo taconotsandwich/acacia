@@ -306,6 +306,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-event",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
@@ -338,7 +339,7 @@ name = "acacia-audio-codec"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-core",
- "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-benchmark-support",
  "acacia-core",
  "acacia-loader",
@@ -378,6 +379,7 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
  "acacia-benchmark-support",
@@ -429,6 +431,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-asset",
  "acacia-audio-core",
+ "acacia-audio-effects",
  "acacia-audio-plugin-api",
  "acacia-benchmark-support",
  "acacia-binary",
@@ -438,20 +441,16 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-scripting-core",
- "criterion",
  "glam 0.34.2",
  "insta",
  "libc",
  "postcard",
  "proptest",
- "realfft",
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
  "toml",
  "uuid",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -463,6 +462,7 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-device",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-benchmark-support",
  "acacia-bindgen",
@@ -487,6 +487,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-audio-effects"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "acacia-benchmark-support",
+ "criterion",
+ "postcard",
+ "proptest",
+ "realfft",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "toml",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "acacia-audio-event"
 version = "0.1.0"
 dependencies = [
@@ -496,6 +513,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
  "acacia-benchmark-support",
@@ -546,6 +564,7 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-plugin-api",
  "acacia-benchmark-support",
  "acacia-binary",

@@ -1,6 +1,6 @@
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{

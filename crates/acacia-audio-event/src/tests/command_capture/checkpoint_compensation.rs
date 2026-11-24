@@ -3,7 +3,7 @@ use super::*;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
 use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::config::AudioConfig;

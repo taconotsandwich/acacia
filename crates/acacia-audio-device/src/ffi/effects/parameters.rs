@@ -1,6 +1,6 @@
 use super::{missing_effect, value};
 use crate::ffi::types::FfiAudioDspParam;
-use acacia_audio_dsp::{dsp::DspParamKind, dsp::DspValue};
+use acacia_audio_effects::{dsp::DspParamKind, dsp::DspValue};
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiAudioEffectHandle, StatusCode};
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
     data: *const u8,
     len: i32,
 ) -> StatusCode {
-    if usize::try_from(len).is_ok_and(|len| len > acacia_audio_dsp::dsp::MAX_DSP_DATA_BYTES) {
+    if usize::try_from(len).is_ok_and(|len| len > acacia_audio_effects::dsp::MAX_DSP_DATA_BYTES) {
         return value::invalid("invalid effect parameter data buffer");
     }
     // SAFETY: the caller passes `data` readable for `len` bytes, as this
@@ -205,7 +205,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
     .unwrap_or(-1)
 }
 
-pub fn encode_parameter(parameter: &acacia_audio_dsp::dsp::DspParam) -> FfiAudioDspParam {
+pub fn encode_parameter(parameter: &acacia_audio_effects::dsp::DspParam) -> FfiAudioDspParam {
     let mut info = FfiAudioDspParam {
         kind: 0,
         float_min: 0.0,

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::AudioClip;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::dsp::chain::PreparedEffect;
 use acacia_audio_mixer::{EffectHandle, dsp::chain::impulse_response::prepare_impulse_clip};
 

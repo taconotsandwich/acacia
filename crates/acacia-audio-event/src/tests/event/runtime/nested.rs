@@ -20,7 +20,7 @@ use acacia_audio_device::Marker;
 use acacia_audio_device::StealingMode;
 #[cfg(feature = "ffi")]
 use acacia_audio_device::clock::beat_clock::BeatClock;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::config::SendTap;
 use acacia_audio_mixer::event::AudioEventId;

@@ -1,6 +1,6 @@
 use super::*;
 use crate::mixer::control::effect_control::EffectControlInternal as _;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 
@@ -107,7 +107,7 @@ impl AudioMixer {
         &mut self,
         handle: EffectHandle,
         index: usize,
-        value: impl Into<acacia_audio_dsp::dsp::DspValue<'a>>,
+        value: impl Into<acacia_audio_effects::dsp::DspValue<'a>>,
     ) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;

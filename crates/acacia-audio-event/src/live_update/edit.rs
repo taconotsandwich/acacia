@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspValue};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspValue};
 use acacia_audio_mixer::{
     EffectHandle, EffectTarget, clock::Quantization, config::SendTap, event::AudioEventId,
     source_graph::GraphValue, voice::fade::Fade,

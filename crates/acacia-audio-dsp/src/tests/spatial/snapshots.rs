@@ -1,5 +1,5 @@
 use super::*;
-use crate::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 pub(super) fn save(processor: &dyn HrtfSpatializer) -> Vec<u8> {

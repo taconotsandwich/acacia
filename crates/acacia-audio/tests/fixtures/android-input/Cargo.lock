@@ -34,6 +34,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-event",
  "acacia-audio-mixer",
  "acacia-ffi-abi",
@@ -55,7 +56,7 @@ name = "acacia-audio-codec"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-core",
- "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-core",
  "acacia-loader",
  "serde",
@@ -82,6 +83,7 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
  "acacia-binary",
@@ -121,6 +123,7 @@ name = "acacia-audio-dsp"
 version = "0.1.0"
 dependencies = [
  "acacia-audio-core",
+ "acacia-audio-effects",
  "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-core",
@@ -129,9 +132,18 @@ dependencies = [
  "acacia-loader",
  "glam",
  "postcard",
- "realfft",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-audio-effects"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-core",
+ "postcard",
+ "realfft",
+ "serde",
  "thiserror 2.0.21",
  "wasm-bindgen",
 ]
@@ -145,6 +157,7 @@ dependencies = [
  "acacia-audio-core",
  "acacia-audio-device",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-binary",
  "acacia-core",
@@ -177,6 +190,7 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-dsp",
+ "acacia-audio-effects",
  "acacia-audio-plugin-api",
  "acacia-binary",
  "acacia-core",

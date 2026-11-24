@@ -367,7 +367,7 @@ fn node_state(
             }
             #[cfg(feature = "convolution")]
             if let crate::EffectDefinition::BuiltIn(
-                config @ acacia_audio_dsp::DspEffectConfig::ConvolutionReverb { ir, .. },
+                config @ acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
             ) = &effect.effect
             {
                 processor = crate::dsp::chain::impulse_response::prepare_impulse_clip(

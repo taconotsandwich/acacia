@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 
 use crate::source_graph::runtime::snapshot::values::SavedSample;
 

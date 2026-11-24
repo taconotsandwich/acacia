@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize};
 test_access! {
 
@@ -29,7 +29,7 @@ impl BorrowedStreamSnapshot<'_> {
     }
 
     pub(crate) fn write(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        acacia_audio_dsp::dsp::snapshot::write_value((*b"STRM", &self.0), output)
+        acacia_audio_effects::dsp::snapshot::write_value((*b"STRM", &self.0), output)
     }
 }
 

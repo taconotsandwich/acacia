@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use acacia_audio_dsp::cost::CostGroup;
+use acacia_audio_effects::cost::CostGroup;
 
 #[derive(Clone, Debug, Default)]
 pub struct AudioDiagnostics {

@@ -189,12 +189,12 @@ fn storage_bytes(instance: &EventInstance, markers: bool) -> Result<u64, AudioEr
             .and_then(|bytes| {
                 bytes.checked_add(
                     effect.values.len()
-                        * size_of::<(usize, acacia_audio_dsp::dsp::DspValue<'static>)>(),
+                        * size_of::<(usize, acacia_audio_effects::dsp::DspValue<'static>)>(),
                 )
             })
             .ok_or_else(invalid_storage)?;
         for value in &effect.values {
-            if let acacia_audio_dsp::dsp::DspValue::Data(data) = value.borrowed() {
+            if let acacia_audio_effects::dsp::DspValue::Data(data) = value.borrowed() {
                 bytes = bytes.checked_add(data.len()).ok_or_else(invalid_storage)?;
             }
         }

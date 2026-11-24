@@ -250,7 +250,7 @@ impl BusGraph {
                 }
             }
             for position in 0..self.buses.len() {
-                let stopwatch = acacia_audio_dsp::cost::Stopwatch::start();
+                let stopwatch = acacia_audio_effects::cost::Stopwatch::start();
                 let index = self.layout.order[position] as usize;
                 let route = self.layout.routes[index];
                 let paused = self.paused(route.id);

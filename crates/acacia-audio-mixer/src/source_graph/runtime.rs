@@ -5,7 +5,7 @@ use super::SourceGraphNodeKind;
 use acacia_audio_core::GraphError;
 
 use crate::GraphMath;
-use acacia_audio_dsp::DspEffect;
+use acacia_audio_effects::DspEffect;
 
 use acacia_audio_core::AudioClip;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};

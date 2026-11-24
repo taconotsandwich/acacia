@@ -8,8 +8,8 @@ pub use spatializer::NativeSpatializerFactory;
 #[path = "../tests/processor/mod.rs"]
 mod tests;
 
-use crate::{DspEffect, DspEffectKind, DspParam, DspValue};
 use acacia_audio_core::AudioError;
+use acacia_audio_effects::{DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue};
 
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
@@ -104,7 +104,7 @@ impl DspEffect for NativeDsp {
         frames: usize,
         channels: usize,
         sample_rate: u32,
-        _sidechain: Option<crate::dsp::DspSidechain<'_>>,
+        _sidechain: Option<DspSidechain<'_>>,
     ) {
         self.instance.process(buffer, frames, channels, sample_rate);
     }

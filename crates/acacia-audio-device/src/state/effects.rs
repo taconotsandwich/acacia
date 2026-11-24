@@ -2,10 +2,10 @@ use super::{AudioState, TrackedVoice};
 use crate::mixer::control::EffectControl;
 use crate::mixer::control::effect_control::EffectControlInternal as _;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::cost::CpuCost;
-use acacia_audio_dsp::dsp::DspEffect;
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_effects::cost::CpuCost;
+use acacia_audio_effects::dsp::DspEffect;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::EffectTarget;
 use acacia_audio_mixer::command::AudioCommand;
@@ -99,11 +99,11 @@ impl AudioState {
         &self,
         handle: EffectHandle,
         index: usize,
-    ) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
+    ) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
-            .map(acacia_audio_dsp::dsp::PreparedDspValue::borrowed)
+            .map(acacia_audio_effects::dsp::PreparedDspValue::borrowed)
     }
 
     pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
@@ -241,7 +241,7 @@ impl AudioState {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect = build(limits.max_frames, limits.out_channels, rate)?;
-        acacia_audio_dsp::dsp::parameter::validate_effect(effect.as_ref())?;
+        acacia_audio_effects::dsp::parameter::validate_effect(effect.as_ref())?;
         if effect.kind() != DspEffectKind::Custom {
             return Err(invalid(
                 "effect",
@@ -317,7 +317,7 @@ impl AudioState {
         &mut self,
         handle: EffectHandle,
         index: usize,
-        value: impl Into<acacia_audio_dsp::dsp::DspValue<'a>>,
+        value: impl Into<acacia_audio_effects::dsp::DspValue<'a>>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let value = self.tracked_voices[&voice].effects[handle.slot]

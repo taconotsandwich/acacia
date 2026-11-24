@@ -6,10 +6,10 @@ publish = false
 
 [features]
 default = []
-test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-dsp/test-support"]
+test-support = ["acacia-app/authoring", "acacia-binary/authoring", "acacia-audio-effects/test-support"]
 vorbis = ["acacia-audio-codec/vorbis"]
 wav = ["acacia-audio-codec/wav", "dep:hound", "acacia-audio-core/wav"]
-convolution = ["acacia-audio-dsp/convolution"]
+convolution = ["acacia-audio-effects/convolution"]
 analysis = []
 flac = ["acacia-audio-codec/flac"]
 mp3 = ["acacia-audio-codec/mp3"]
@@ -32,6 +32,7 @@ server = []
 
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-plugin-api = { path = "../acacia-audio-plugin-api" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }

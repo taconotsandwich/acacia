@@ -474,7 +474,7 @@ fn programmatic_tour(clip: &str) -> SourceGraphDefinition {
         .node(
             19,
             Kind::Effect {
-                effect: acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: -6.0 }.into(),
+                effect: acacia_audio_effects::dsp::DspEffectConfig::Gain { gain_db: -6.0 }.into(),
                 channels: 1,
             },
         )

@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioMemory, channels::SpeakerLayout};
 use acacia_audio_device::{
     AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_dsp::dsp::DspSnapshotError;
+use acacia_audio_effects::dsp::DspSnapshotError;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, source_graph::GraphPin,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::ffi::types::FfiAudioDspParam;
-use acacia_audio_dsp::{dsp::DspParam, dsp::DspParamKind};
+use acacia_audio_effects::{dsp::DspParam, dsp::DspParamKind};
 
 fn parameter<T>(
     id: u64,

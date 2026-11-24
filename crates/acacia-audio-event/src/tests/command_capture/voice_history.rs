@@ -1,7 +1,7 @@
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_device::command_capture::RecordedPreparedVoice;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::voice::modulation::LfoWaveform;

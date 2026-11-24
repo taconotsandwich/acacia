@@ -133,6 +133,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-core",
     "acacia-audio-codec",
     "acacia-audio-dsp",
+    "acacia-audio-effects",
     "acacia-audio-mixer",
     "acacia-audio-device",
     "acacia-audio-event",

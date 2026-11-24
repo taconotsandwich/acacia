@@ -1,21 +1,21 @@
 use crate::dsp::chain::PreparedEffect;
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 use crate::processor::shared::DspLookup;
-use acacia_audio_dsp::dsp::MAX_DSP_DATA_BYTES;
-use acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS;
+use acacia_audio_effects::dsp::MAX_DSP_DATA_BYTES;
+use acacia_audio_effects::dsp::MAX_DSP_PARAMETERS;
 
 use crate::EffectDefinition;
 use crate::EffectPreset;
 use crate::RenderLimits;
-use acacia_audio_dsp::DspParam;
-use acacia_audio_dsp::DspValue;
+use acacia_audio_effects::DspParam;
+use acacia_audio_effects::DspValue;
 
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::DspEffectConfigInternal;
+use acacia_audio_effects::DspEffectConfigInternal;
 
 #[derive(Clone)]
 pub enum PresetParameters {
-    BuiltIn(acacia_audio_dsp::DspEffectKind),
+    BuiltIn(acacia_audio_effects::DspEffectKind),
     Registered(acacia_audio_dsp::processor::NativeDspFactory),
 }
 
@@ -38,10 +38,10 @@ impl PresetParameters {
         }
     }
 
-    pub fn kind(&self) -> acacia_audio_dsp::DspEffectKind {
+    pub fn kind(&self) -> acacia_audio_effects::DspEffectKind {
         match self {
             Self::BuiltIn(kind) => *kind,
-            Self::Registered(_) => acacia_audio_dsp::DspEffectKind::Custom,
+            Self::Registered(_) => acacia_audio_effects::DspEffectKind::Custom,
         }
     }
 }

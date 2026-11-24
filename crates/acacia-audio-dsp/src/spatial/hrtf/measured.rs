@@ -118,16 +118,19 @@ impl HrtfSpatializer for MeasuredHrtf {
     fn tail_frames(&self) -> usize {
         self.history.len().saturating_sub(1)
     }
-    fn snapshot_size(&self) -> Result<usize, crate::DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         super::snapshot::size(super::Spatializer::Hrtf, self.snapshot_state())
     }
     fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, crate::DspSnapshotError> {
+    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
         super::snapshot::write(super::Spatializer::Hrtf, self.snapshot_state(), output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), crate::DspSnapshotError> {
+    fn restore_snapshot(
+        &mut self,
+        input: &[u8],
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
         self.restore_state(input)
     }
 }

@@ -8,7 +8,7 @@ use acacia_audio_device::{
     event::playlist::PlaylistItem, event::stinger::MusicSync, event::stinger::Stinger,
     event::stinger::StingerTable, event::switch::SwitchCase, event::switch::SwitchContainer,
 };
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 
 use acacia_audio_mixer::{
     event::TransitionLatePolicy, event::parameter::ParameterDefinition,

@@ -16,7 +16,7 @@ use acacia_audio_device::schema::SequenceMode;
 use acacia_audio_device::schema::SequenceSettings;
 use acacia_audio_device::schema::SwitchCase;
 use acacia_audio_device::schema::SwitchContainer;
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::config::AudioConfig;
 

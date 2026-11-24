@@ -6,7 +6,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_device::ffi::effects::acacia_audio_bus_add_effect;
 use acacia_audio_device::ffi::effects::acacia_audio_effect_remove;
 use acacia_audio_device::ffi::effects::voice::acacia_audio_voice_add_effect;
-use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_scripting_core::FfiAudioEffectHandle;
 

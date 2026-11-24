@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::cost::CpuCost;
+use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::config::BusConfig;

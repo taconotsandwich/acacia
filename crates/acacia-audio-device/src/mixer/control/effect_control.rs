@@ -1,8 +1,8 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_dsp::dsp::PreparedDspValue;
-use acacia_audio_dsp::dsp::{DspEffect, DspEffectKind, DspParam, DspParamKind, DspValue};
+use acacia_audio_effects::dsp::PreparedDspValue;
+use acacia_audio_effects::dsp::{DspEffect, DspEffectKind, DspParam, DspParamKind, DspValue};
 use acacia_audio_mixer::clock::automation::AutomationTrack;
 use std::borrow::Cow;
 use std::ops::Deref;
@@ -83,7 +83,7 @@ impl EffectControl {
         memory: &AudioMemory,
     ) -> Result<Self, AudioError> {
         let descriptors = effect.params();
-        if descriptors.len() > acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS {
+        if descriptors.len() > acacia_audio_effects::dsp::MAX_DSP_PARAMETERS {
             return Err(invalid("effect", "too many effect parameters"));
         }
         for parameter in descriptors {
@@ -144,9 +144,9 @@ impl EffectControl {
             .and_then(DspParam::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
         if (self.kind == DspEffectKind::Limiter
-            && index == acacia_audio_dsp::dsp::Limiter::LOOKAHEAD_MS)
+            && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
             || (self.kind == DspEffectKind::MultibandDynamics
-                && index == acacia_audio_dsp::dsp::MultibandDynamics::LOOKAHEAD_MS)
+                && index == acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS)
         {
             return Err(invalid(
                 "automation",

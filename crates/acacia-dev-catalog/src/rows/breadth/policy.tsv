@@ -113,6 +113,7 @@ variant	breadth.acacia-terrain.render-2d	-	acacia-terrain	test|-p|acacia-terrain
 variant	breadth.acacia-audio-core.ffi-hrtf	-	acacia-audio-core	test|-p|acacia-audio-core|--features|ffi,hrtf,wav	-	600	none	none
 variant	breadth.acacia-audio-codec.full	-	acacia-audio-codec	test|-p|acacia-audio-codec|--all-features	-	600	none	none
 variant	breadth.acacia-audio-dsp.full	-	acacia-audio-dsp	test|-p|acacia-audio-dsp|--all-features	-	600	none	none
+variant	breadth.acacia-audio-effects.full	-	acacia-audio-effects	test|-p|acacia-audio-effects|--all-features	-	600	none	none
 variant	breadth.acacia-audio-mixer.full	-	acacia-audio-mixer	test|-p|acacia-audio-mixer|--all-features	-	600	none	none
 variant	breadth.acacia-audio-device.full	-	acacia-audio-device	test|-p|acacia-audio-device|--all-features	-	600	none	none
 variant	breadth.acacia-audio-event.full	-	acacia-audio-event	test|-p|acacia-audio-event|--all-features	-	600	none	none

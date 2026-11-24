@@ -5,7 +5,9 @@
 use crate::custom_effect_workload::{Harness, MASTER, Scale, config};
 
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_dsp::{dsp::DspEffect, dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParam};
+use acacia_audio_effects::{
+    dsp::DspEffect, dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParam,
+};
 use acacia_audio_mixer::{event::snapshot::SnapshotData, voice::fade::Fade};
 use std::sync::Arc;
 
@@ -48,7 +50,7 @@ impl DspEffect for NamedScale {
         frames: usize,
         channels: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_dsp::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
     ) {
         for sample in &mut buffer[..frames * channels] {
             *sample *= self.gain;
@@ -58,8 +60,8 @@ impl DspEffect for NamedScale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_dsp::dsp::DspValue<'_>) -> bool {
-        match acacia_audio_dsp::dsp::clamp_param(&self.parameters, index, value) {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
+        match acacia_audio_effects::dsp::clamp_param(&self.parameters, index, value) {
             Some(value) => {
                 self.gain = value;
                 true
@@ -67,7 +69,7 @@ impl DspEffect for NamedScale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_dsp::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
         ((index == 0).then_some(self.gain)).map(Into::into)
     }
     fn params(&self) -> &[DspParam] {
@@ -93,7 +95,7 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
                 name: String::from("registered scale"),
                 parameters: vec![DspParam {
                     name: String::from("registered gain").into(),
-                    kind: acacia_audio_dsp::dsp::DspParamKind::Float {
+                    kind: acacia_audio_effects::dsp::DspParamKind::Float {
                         min: 0.0,
                         max: 4.0,
                         default: 1.0,
@@ -140,7 +142,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(control.values.len(), 1);
     assert_eq!(
         control.values[0].borrowed(),
-        acacia_audio_dsp::dsp::DspValue::Float(1.0)
+        acacia_audio_effects::dsp::DspValue::Float(1.0)
     );
     assert_eq!(h.render(), 1.0);
 

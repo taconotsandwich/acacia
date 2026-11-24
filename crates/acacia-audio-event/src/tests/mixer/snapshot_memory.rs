@@ -144,7 +144,7 @@ fn snapshot_scalar_updates_preserve_priority_and_latest_base_without_allocating(
     let handle = mixer
         .add_effect(
             acacia_audio_core::BusId(0),
-            &acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: 0.0 },
+            &acacia_audio_effects::dsp::DspEffectConfig::Gain { gain_db: 0.0 },
         )
         .unwrap();
     for (name, priority, values) in [("Low", 1, &[-6.0, -9.0][..]), ("High", 2, &[-12.0][..])] {
@@ -206,7 +206,7 @@ fn snapshot_effect_queue_failure_keeps_the_pending_override_for_retry() {
     let handle = mixer
         .add_effect(
             acacia_audio_core::BusId(0),
-            &acacia_audio_dsp::dsp::DspEffectConfig::Gain { gain_db: 0.0 },
+            &acacia_audio_effects::dsp::DspEffectConfig::Gain { gain_db: 0.0 },
         )
         .unwrap();
     mixer

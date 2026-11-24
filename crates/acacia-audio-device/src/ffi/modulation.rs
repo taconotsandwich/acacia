@@ -34,7 +34,7 @@ pub(super) fn resolve(value: FfiAudioModulator) -> Result<Option<Modulator>, Sta
         },
         3 => ModulationTarget::EffectParameter {
             slot: usize::from(value.target_slot),
-            kind: acacia_audio_dsp::dsp::DspEffectKind::try_from(value.target_effect)
+            kind: acacia_audio_effects::dsp::DspEffectKind::try_from(value.target_effect)
                 .map_err(status_from_audio_error)?,
             index: usize::from(value.target_parameter),
             amount: value.amount,

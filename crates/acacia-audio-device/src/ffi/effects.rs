@@ -1,7 +1,7 @@
 use super::mixer;
 use acacia_audio_core::ffi::value;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
 use acacia_audio_mixer::ffi::effects::missing_effect;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::{FfiAudioCpuCost, FfiAudioEffectHandle, StatusCode};

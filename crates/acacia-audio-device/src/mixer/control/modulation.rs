@@ -52,7 +52,9 @@ impl AudioMixer {
             modulator.validate_custom_target(|slot| {
                 self.buses[index].effects[slot]
                     .as_ref()
-                    .filter(|effect| effect.kind == acacia_audio_dsp::dsp::DspEffectKind::Custom)
+                    .filter(|effect| {
+                        effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom
+                    })
                     .map(|effect| &effect.parameters[..])
             })?;
             if let acacia_audio_mixer::voice::modulation::ModulationTarget::SendLevel {

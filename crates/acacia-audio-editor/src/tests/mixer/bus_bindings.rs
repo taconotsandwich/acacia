@@ -11,7 +11,7 @@ use acacia_audio::{
     AudioPlugin, AudioState, Automation, AutomationTarget, ParameterDefinition, ParameterFlags,
     ParameterKind,
 };
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::console::NoGame;

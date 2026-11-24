@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 test_access! {
 
 #[derive(Serialize, Deserialize)]
@@ -48,11 +48,11 @@ impl Granulator {
         &self,
         output: &mut dyn std::io::Write,
     ) -> Result<usize, DspSnapshotError> {
-        acacia_audio_dsp::dsp::snapshot::write_value((*b"GRAN", self.snapshot()), output)
+        acacia_audio_effects::dsp::snapshot::write_value((*b"GRAN", self.snapshot()), output)
     }
 
     pub(crate) fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
-        let mut reader = acacia_audio_dsp::dsp::snapshot::Reader::with_header(*b"GRAN", bytes)?;
+        let mut reader = acacia_audio_effects::dsp::snapshot::Reader::with_header(*b"GRAN", bytes)?;
         let state = State {
             options: reader.read()?,
             channels: reader.read()?,

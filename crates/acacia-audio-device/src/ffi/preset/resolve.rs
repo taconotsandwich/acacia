@@ -2,8 +2,8 @@ use crate::ffi::types::{FfiAudioEffectPreset, FfiAudioPreset, FfiAudioProcessorV
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_dsp::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
-use acacia_audio_dsp::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspValue};
+use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
+use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspValue};
 use acacia_audio_mixer::{
     config::SendTap, voice::preset::AudioPreset, voice::preset::EffectDefinition,
     voice::preset::EffectPreset, voice::routing::VoiceSend,

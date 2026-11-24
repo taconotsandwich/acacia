@@ -4,8 +4,8 @@ use serde::{Serialize, Serializer, ser::SerializeSeq};
 
 use crate::voice::time_stretch::PreparedTimeStretch;
 
-use acacia_audio_dsp::DspEffect;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspEffect;
+use acacia_audio_effects::DspSnapshotError;
 test_access! {
 
 

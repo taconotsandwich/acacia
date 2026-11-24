@@ -3,7 +3,7 @@
 
 use acacia_audio::{AudioEventDefinition, EventLayer, Instrument};
 use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{CurveEdit, CurvePoint, UiAction};
 

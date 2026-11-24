@@ -1,7 +1,7 @@
 //! The marker strip, on an unsorted document: what a gesture does to which marker.
 
 use acacia_audio::{AudioEventDefinition, Marker};
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor, CurvePoint};
 
 use super::super::marker_strip::{MarkerDomain, marker_curve, write_points};

@@ -1,6 +1,7 @@
 use super::*;
 use crate::spatial::paths::VoicePathsInternal;
-use crate::{AudioListener, CurveShape, ListenerState};
+use crate::{AudioListener, ListenerState};
+use acacia_audio_effects::CurveShape;
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);
 const KITCHEN: Vec3 = Vec3::new(10.0, 0.0, 0.0);

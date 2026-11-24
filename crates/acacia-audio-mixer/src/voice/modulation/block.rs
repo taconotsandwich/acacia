@@ -5,7 +5,7 @@ use crate::voice::effect_modulation::{Modulators, Target, target};
 use crate::voice::sidechain::SidechainInputs;
 
 use crate::MAX_MODULATORS;
-use acacia_audio_dsp::DspEffectKind;
+use acacia_audio_effects::DspEffectKind;
 test_access! {
 
 /// Prepared sample-rate control signals, shared by voice inserts and bus chains.

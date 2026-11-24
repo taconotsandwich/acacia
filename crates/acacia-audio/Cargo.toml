@@ -9,7 +9,7 @@ default = []
 test-support = ["acacia-audio-event/test-support"]
 vorbis = ["acacia-audio-codec/vorbis", "acacia-audio-event/vorbis"]
 wav = ["acacia-audio-codec/wav", "acacia-audio-event/wav"]
-convolution = ["acacia-audio-event/convolution"]
+convolution = ["acacia-audio-effects/convolution", "acacia-audio-event/convolution"]
 analysis = ["acacia-audio-event/analysis"]
 flac = ["acacia-audio-codec/flac", "acacia-audio-event/flac"]
 mp3 = ["acacia-audio-codec/mp3", "acacia-audio-event/mp3"]
@@ -32,6 +32,7 @@ server = ["acacia-audio-event/server"]
 
 [dependencies]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
+acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }
@@ -52,7 +53,7 @@ serde_json.workspace        = true
 crossbeam-channel.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
-acacia-audio-dsp = { path = "../acacia-audio-dsp", features = ["test-support"] }
+acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

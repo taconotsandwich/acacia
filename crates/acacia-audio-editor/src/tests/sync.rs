@@ -5,7 +5,7 @@ use acacia_audio::{
     AudioEventDefinition, Automation, AutomationTarget, BuiltinParameter, EventCommand, Instrument,
     ParameterDefinition, ParameterFlags, ParameterKind,
 };
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveDomain, CurveEditor};
 
 use super::automation::{

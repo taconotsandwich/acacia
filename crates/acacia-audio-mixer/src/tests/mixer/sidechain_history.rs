@@ -1,7 +1,7 @@
 use crate::mixer::sidechain::{RecordedSidechainHistory, SidechainHistory};
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::DspSidechainInternal;
-use acacia_audio_dsp::dsp::DspSidechain;
+use acacia_audio_effects::DspSidechainInternal;
+use acacia_audio_effects::dsp::DspSidechain;
 
 #[test]
 fn detector_history_keeps_channel_polarity_and_a_fixed_clock_delay() {

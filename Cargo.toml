@@ -61,6 +61,7 @@ members = [
     "crates/acacia-audio-core",
     "crates/acacia-audio-codec",
     "crates/acacia-audio-dsp",
+    "crates/acacia-audio-effects",
     "crates/acacia-audio-mixer",
     "crates/acacia-audio-device",
     "crates/acacia-audio-event",

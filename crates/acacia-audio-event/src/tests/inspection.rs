@@ -5,7 +5,7 @@ use acacia_audio_device::{
     StealingMode, Timeline, clock::beat_clock::BeatClock, source_graph::SourceGraphDefinition,
     source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_dsp::{
+use acacia_audio_effects::{
     dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue,
 };
 use acacia_audio_mixer::{

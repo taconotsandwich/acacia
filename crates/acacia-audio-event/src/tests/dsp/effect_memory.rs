@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::dsp::chain::EffectChain;
 #[cfg(test)]
 use acacia_audio_mixer::dsp::chain::PreparedEffect;

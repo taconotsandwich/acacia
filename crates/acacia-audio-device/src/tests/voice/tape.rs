@@ -1,7 +1,7 @@
 use crate::*;
 
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,

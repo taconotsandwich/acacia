@@ -70,7 +70,7 @@ fn resolve_target(
         5 | 6 => {
             if target.generation == 0
                 || target.slot as usize >= acacia_audio_mixer::dsp::chain::MAX_EFFECTS
-                || target.index as usize >= acacia_audio_dsp::dsp::MAX_DSP_PARAMETERS
+                || target.index as usize >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS
                 || target.destination != 0
                 || target.tap != 0
             {

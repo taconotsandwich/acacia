@@ -6,7 +6,7 @@ use acacia_audio_device::{
     AudioState, command_capture::AudioCommandCaptureLog, command_capture::AudioCommandReplay,
     command_capture::RecordedAudioCommand, command_capture::RecordedSource,
 };
-use acacia_audio_dsp::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{

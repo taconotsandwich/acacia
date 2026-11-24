@@ -8,7 +8,7 @@ use acacia_audio::{
     ParameterKind,
 };
 use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
 use super::super::blend::{add_crossfade, remove_crossfade, write_points};

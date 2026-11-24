@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 
 use super::{change, processor_name, sdk, value};
 use crate::processor::web::{self, Context};
-use acacia_audio_dsp::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
+use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 
 /// The u64 output a browser registration passed as a Rust-memory address.
 ///

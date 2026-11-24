@@ -1,7 +1,7 @@
 use super::*;
 use ModulationCombination::{Add, Multiply, Replace};
-use acacia_audio_dsp::dsp::DspEffectConfig;
-use acacia_audio_dsp::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::clock::AutomationPoint;
 use acacia_audio_mixer::clock::ClockAutomationTarget;
 use acacia_audio_mixer::config::SendTap;
@@ -161,7 +161,7 @@ fn composed_delay_bounds_keep_the_entire_tail() {
             Modulator::effect_parameter(
                 0,
                 DspEffectKind::Delay,
-                acacia_audio_dsp::dsp::Delay::TIME_MS,
+                acacia_audio_effects::dsp::Delay::TIME_MS,
                 amount,
                 source,
             )

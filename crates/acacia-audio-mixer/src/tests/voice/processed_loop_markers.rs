@@ -1,5 +1,5 @@
 use crate::voice::monitor::VoiceMonitorInternal;
-use acacia_audio_dsp::time_pitch::TimePitchProcessor;
+use acacia_audio_effects::time_pitch::TimePitchProcessor;
 
 #[test]
 fn processed_loop_markers_use_audible_source_time_at_fractional_tempo() {

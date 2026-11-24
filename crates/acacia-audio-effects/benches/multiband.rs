@@ -1,7 +1,7 @@
 use std::hint::black_box;
 
 use acacia_audio_core::AudioMemory;
-use acacia_audio_dsp::{DspEffect, dsp::MAX_CHANNELS, dsp::MultibandDynamics};
+use acacia_audio_effects::{DspEffect, dsp::MAX_CHANNELS, dsp::MultibandDynamics};
 use acacia_benchmark_support::{Instructions, criterion_parameterized_cases, instruction_group};
 use criterion::{Criterion, criterion_main};
 

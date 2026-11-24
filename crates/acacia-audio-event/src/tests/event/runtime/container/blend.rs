@@ -10,7 +10,7 @@ use acacia_audio_device::event::layer_crossfade::LayerCrossfade;
 use acacia_audio_device::layer_crossfade::LayerCrossfadeInternal as _;
 use acacia_audio_device::schema::SequenceMode;
 use acacia_audio_device::schema::SequenceSettings;
-use acacia_audio_dsp::CurveShape;
+use acacia_audio_effects::CurveShape;
 use acacia_audio_mixer::clock::Quantization;
 use acacia_audio_mixer::clock::beat_clock::BeatClockInternal;
 use acacia_audio_mixer::event::AudioEventId;

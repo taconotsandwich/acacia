@@ -1,5 +1,5 @@
 use super::*;
-use crate::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 use serde::{Deserialize, Serialize, Serializer};
 
 #[derive(Serialize, Deserialize)]

@@ -4,7 +4,7 @@ use crate::command_capture::{analyzers::AnalyzerTrace, observations::InputCaptur
 use crate::mixer::analysis::MAX_BUS_ANALYZERS;
 use crate::mixer::topology::MAX_BUSES;
 use crate::mixer::voice_table::MAX_VIRTUAL_VOICES;
-use acacia_audio_dsp::DspSnapshotError;
+use acacia_audio_effects::DspSnapshotError;
 
 #[derive(Debug)]
 pub(super) struct Analyzers {
