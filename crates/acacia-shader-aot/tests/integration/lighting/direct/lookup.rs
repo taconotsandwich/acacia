@@ -285,6 +285,25 @@ fn check(gpu: &GpuDevice, grow: bool) {
             8,
         );
         assert_eq!(bytes, bytemuck::cast_slice::<u16, u8>(map.rgba16_float()));
+        // Every texel outside the lookup blocks and the map is defined as zero.
+        let extent = grown.extent();
+        let all = texture_bytes(gpu, &grown.texture, 0, api::Origin3d::default(), extent, 8);
+        for (index, texel) in all.as_chunks::<8>().0.iter().enumerate() {
+            let index = index as u32;
+            let [x, y, z] = [
+                index % extent.width,
+                index / extent.width % extent.height,
+                index / (extent.width * extent.height),
+            ];
+            let block = z < 3 && x < 256 && y < 256;
+            let mapped = (row.rect[0]..row.rect[0] + row.rect[2]).contains(&x)
+                && (row.rect[1]..row.rect[1] + row.rect[3]).contains(&y)
+                && (row.layers[0]..row.layers[0] + 4).contains(&z);
+            assert!(
+                block || mapped || *texel == [0; 8],
+                "undefined atlas texel {texel:?} at {x},{y},{z}"
+            );
+        }
         grown
     });
     let lookup = grown.as_ref().unwrap_or(lighting.lookup());
