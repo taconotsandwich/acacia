@@ -52,6 +52,9 @@ impl GraphSchemaProvider for ShaderGraphSchema {
                 (Keys::TYPE_VEC3, "Vector 3"),
                 (Keys::TYPE_VEC4, "Vector 4"),
                 (Keys::TYPE_COLOR, "Color"),
+                (Keys::TYPE_INT, "Int"),
+                (Keys::TYPE_UINT, "UInt"),
+                (Keys::TYPE_BOOL, "Bool"),
                 (Keys::TYPE_TEXTURE_2D, "Texture 2D"),
             ]
             .into_iter()

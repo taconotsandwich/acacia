@@ -24,6 +24,9 @@ impl<'g> EmitCtx<'g> {
             )),
             NodeKind::ConstVec4(v) => Some((vec4_literal(v), Vec4)),
             NodeKind::ConstColor(v) => Some((vec4_literal(v), Color)),
+            NodeKind::ConstInt(v) => Some((format!("i32({v})"), Int)),
+            NodeKind::ConstUInt(v) => Some((format!("{v}u"), UInt)),
+            NodeKind::ConstBool(v) => Some((format!("{}u", u32::from(*v)), Bool)),
 
             // -- binary math --
             NodeKind::Add => Some(self.bin_op(id, "+")?),

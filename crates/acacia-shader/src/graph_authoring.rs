@@ -33,6 +33,9 @@ impl ShaderGraphDescriptorKeys {
     pub const TYPE_VEC3: &'static str = "acacia.shader.type.vec3";
     pub const TYPE_VEC4: &'static str = "acacia.shader.type.vec4";
     pub const TYPE_COLOR: &'static str = "acacia.shader.type.color";
+    pub const TYPE_INT: &'static str = "acacia.shader.type.int";
+    pub const TYPE_UINT: &'static str = "acacia.shader.type.uint";
+    pub const TYPE_BOOL: &'static str = "acacia.shader.type.bool";
     pub const TYPE_TEXTURE_2D: &'static str = "acacia.shader.type.texture_2d";
 
     pub const NODE_CONSTANT_FLOAT: &'static str = "acacia.shader.node.constant.float";

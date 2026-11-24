@@ -149,6 +149,30 @@ fn surface_state_reads_the_engine_members_for_every_master() {
 }
 
 #[test]
+fn integer_and_bool_constants_emit_typed_naga_valid_values() {
+    for (kind, value) in [
+        (NodeKind::ConstInt(i32::MIN), "i32(-2147483648)"),
+        (NodeKind::ConstUInt(u32::MAX), "4294967295u"),
+        (NodeKind::ConstBool(true), "1u"),
+        (NodeKind::ConstBool(false), "0u"),
+    ] {
+        let graph = graph(
+            MasterType::Unlit,
+            vec![node(1, kind.clone()), node(100, NodeKind::Master)],
+            vec![edge(1, 100, 1)],
+        );
+        let compiled = compile_graph(&graph, &BTreeSet::new()).expect("constant graph");
+        assert!(compiled.wgsl.contains(&format!("let n1 = {value};")), "{kind:?}");
+        assert!(compiled.wgsl.contains("f32(n1)"), "{kind:?}");
+        let composed = compiled.compose(&BTreeSet::new()).expect("provider composes");
+        let module = naga::front::wgsl::parse_str(&composed).expect("composed module parses");
+        naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("{kind:?}: {error:?}"));
+    }
+}
+
+#[test]
 fn lowering_is_stable_across_ir_declaration_order() {
     let nodes = vec![
         node(1, NodeKind::ConstFloat(0.25)),

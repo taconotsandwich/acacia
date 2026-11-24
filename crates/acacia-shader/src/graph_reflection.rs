@@ -29,6 +29,9 @@ pub enum ShaderGraphValue {
     Vec3([f32; 3]),
     Vec4([f32; 4]),
     Color([f32; 4]),
+    Int(i32),
+    UInt(u32),
+    Bool(bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]

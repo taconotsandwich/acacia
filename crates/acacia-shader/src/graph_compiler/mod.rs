@@ -130,11 +130,17 @@ fn reflected_value(ty: PortType, default: Option<&PropertyDefault>) -> ShaderGra
         (PortType::Vec3, Some(PropertyDefault::Vec3(value))) => ShaderGraphValue::Vec3(*value),
         (PortType::Vec4, Some(PropertyDefault::Vec4(value))) => ShaderGraphValue::Vec4(*value),
         (PortType::Color, Some(PropertyDefault::Color(value))) => ShaderGraphValue::Color(*value),
+        (PortType::Int, Some(PropertyDefault::Int(value))) => ShaderGraphValue::Int(*value),
+        (PortType::UInt, Some(PropertyDefault::UInt(value))) => ShaderGraphValue::UInt(*value),
+        (PortType::Bool, Some(PropertyDefault::Bool(value))) => ShaderGraphValue::Bool(*value),
         (PortType::Float, None) => ShaderGraphValue::Float(0.0),
         (PortType::Vec2, None) => ShaderGraphValue::Vec2([0.0; 2]),
         (PortType::Vec3, None) => ShaderGraphValue::Vec3([0.0; 3]),
         (PortType::Vec4, None) => ShaderGraphValue::Vec4([0.0; 4]),
         (PortType::Color, None) => ShaderGraphValue::Color([0.0; 4]),
+        (PortType::Int, None) => ShaderGraphValue::Int(0),
+        (PortType::UInt, None) => ShaderGraphValue::UInt(0),
+        (PortType::Bool, None) => ShaderGraphValue::Bool(false),
         _ => unreachable!("unsupported reflected uniform type"),
     }
 }

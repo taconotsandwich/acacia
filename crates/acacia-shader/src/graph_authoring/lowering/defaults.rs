@@ -10,6 +10,7 @@ use crate::graph_compiler::{EdgeIR, NodeId, NodeKind, PortType, PropertyDefault}
 enum DefaultValueError {
     WrongType,
     NotFinite,
+    OutOfRange,
     Unsupported,
 }
 
@@ -83,6 +84,9 @@ pub(super) fn port_default(port: &GraphPort, ty: PortType) -> Result<Option<Node
         PropertyDefault::Vec3(value) => NodeKind::ConstVec3(value),
         PropertyDefault::Vec4(value) => NodeKind::ConstVec4(value),
         PropertyDefault::Color(value) => NodeKind::ConstColor(value),
+        PropertyDefault::Int(value) => NodeKind::ConstInt(value),
+        PropertyDefault::UInt(value) => NodeKind::ConstUInt(value),
+        PropertyDefault::Bool(value) => NodeKind::ConstBool(value),
         PropertyDefault::Texture2D(_) => unreachable!("texture defaults were rejected"),
     }))
 }
@@ -117,9 +121,24 @@ fn numeric_default(value: &GraphValue, ty: PortType) -> Result<PropertyDefault, 
         (PortType::Color, GraphValue::Color(value)) => finite_array4(*value)
             .map(PropertyDefault::Color)
             .ok_or(DefaultValueError::NotFinite),
-        (PortType::Float | PortType::Vec2 | PortType::Vec3 | PortType::Vec4 | PortType::Color, _) => {
-            Err(DefaultValueError::WrongType)
-        }
+        (PortType::Int, GraphValue::I64(value)) => i32::try_from(*value)
+            .map(PropertyDefault::Int)
+            .map_err(|_| DefaultValueError::OutOfRange),
+        (PortType::UInt, GraphValue::U64(value)) => u32::try_from(*value)
+            .map(PropertyDefault::UInt)
+            .map_err(|_| DefaultValueError::OutOfRange),
+        (PortType::Bool, GraphValue::Bool(value)) => Ok(PropertyDefault::Bool(*value)),
+        (
+            PortType::Float
+            | PortType::Vec2
+            | PortType::Vec3
+            | PortType::Vec4
+            | PortType::Color
+            | PortType::Int
+            | PortType::UInt
+            | PortType::Bool,
+            _,
+        ) => Err(DefaultValueError::WrongType),
         _ => Err(DefaultValueError::Unsupported),
     }
 }
@@ -131,7 +150,7 @@ fn variable_default_error(
     error: DefaultValueError,
 ) -> GraphDiagnostic {
     let code = match error {
-        DefaultValueError::NotFinite => "shader.parameter_default_value",
+        DefaultValueError::NotFinite | DefaultValueError::OutOfRange => "shader.parameter_default_value",
         DefaultValueError::WrongType | DefaultValueError::Unsupported => "shader.parameter_default_type",
     };
     let reason = default_error(ty, value, error);
@@ -144,7 +163,7 @@ fn variable_default_error(
 
 fn port_default_error(port: &GraphPort, ty: PortType, value: &GraphValue, error: DefaultValueError) -> GraphDiagnostic {
     let code = match error {
-        DefaultValueError::NotFinite => "shader.port_default_value",
+        DefaultValueError::NotFinite | DefaultValueError::OutOfRange => "shader.port_default_value",
         DefaultValueError::WrongType | DefaultValueError::Unsupported => "shader.port_default_type",
     };
     let reason = default_error(ty, value, error);
@@ -157,6 +176,7 @@ fn default_error(ty: PortType, value: &GraphValue, error: DefaultValueError) -> 
             format!("must be {}, found {}", type_name(ty), value_kind(value))
         }
         DefaultValueError::NotFinite => "must contain values representable as finite f32".to_owned(),
+        DefaultValueError::OutOfRange => format!("does not fit in {}", type_name(ty)),
         DefaultValueError::Unsupported => format!("uses unsupported type {}", type_name(ty)),
     }
 }
@@ -176,6 +196,9 @@ fn type_name(ty: PortType) -> &'static str {
         PortType::Vec3 => "vec3",
         PortType::Vec4 => "vec4",
         PortType::Color => "color",
+        PortType::Int => "int (i32)",
+        PortType::UInt => "uint (u32)",
+        PortType::Bool => "bool",
         PortType::Texture2D => "Texture2D",
         _ => "an unsupported Shader Graph type",
     }

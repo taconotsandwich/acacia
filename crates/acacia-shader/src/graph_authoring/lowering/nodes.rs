@@ -363,7 +363,15 @@ pub(super) fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCatego
 pub(super) fn parameter_type_supported(ty: PortType) -> bool {
     matches!(
         ty,
-        PortType::Float | PortType::Vec2 | PortType::Vec3 | PortType::Vec4 | PortType::Color | PortType::Texture2D
+        PortType::Float
+            | PortType::Vec2
+            | PortType::Vec3
+            | PortType::Vec4
+            | PortType::Color
+            | PortType::Int
+            | PortType::UInt
+            | PortType::Bool
+            | PortType::Texture2D
     )
 }
 

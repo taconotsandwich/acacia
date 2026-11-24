@@ -74,6 +74,10 @@ pub enum NodeKind {
     ConstVec3([f32; 3]),
     ConstVec4([f32; 4]),
     ConstColor([f32; 4]),
+    ConstInt(i32),
+    ConstUInt(u32),
+    /// A Bool, held as a `u32` that is 0 or 1 like a Bool property.
+    ConstBool(bool),
 
     // -- Math: binary (polymorphic T) --
     Add,
@@ -230,6 +234,9 @@ impl NodeKind {
             ConstVec3(_) => "ConstVec3",
             ConstVec4(_) => "ConstVec4",
             ConstColor(_) => "ConstColor",
+            ConstInt(_) => "ConstInt",
+            ConstUInt(_) => "ConstUInt",
+            ConstBool(_) => "ConstBool",
             Add => "Add",
             Subtract => "Subtract",
             Multiply => "Multiply",
@@ -323,6 +330,9 @@ pub enum PropertyDefault {
     Vec3([f32; 3]),
     Vec4([f32; 4]),
     Color([f32; 4]),
+    Int(i32),
+    UInt(u32),
+    Bool(bool),
     Texture2D(AssetId),
 }
 
@@ -334,6 +344,9 @@ impl PropertyDefault {
             Self::Vec3(_) => PortType::Vec3,
             Self::Vec4(_) => PortType::Vec4,
             Self::Color(_) => PortType::Color,
+            Self::Int(_) => PortType::Int,
+            Self::UInt(_) => PortType::UInt,
+            Self::Bool(_) => PortType::Bool,
             Self::Texture2D(_) => PortType::Texture2D,
         }
     }

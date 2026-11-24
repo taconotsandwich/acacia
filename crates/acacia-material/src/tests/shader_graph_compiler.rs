@@ -339,3 +339,58 @@ fn a_pbr_graph_publishes_the_lobe_of_each_fed_lobe_input() {
         );
     }
 }
+
+#[test]
+fn int_uint_and_bool_parameters_publish_sint_uint_and_bool_properties() {
+    let (mut count, count_node, count_out) = parameter("Count", Keys::TYPE_INT);
+    count.default_value = Some(GraphValue::I64(-4));
+    let (mut mask, _, _) = parameter("Mask", Keys::TYPE_UINT);
+    mask.default_value = Some(GraphValue::U64(9));
+    mask.order = 1;
+    let (mut flip, _, _) = parameter("Flip", Keys::TYPE_BOOL);
+    flip.default_value = Some(GraphValue::Bool(true));
+    flip.order = 2;
+    let output = palette_node(Keys::NODE_OUTPUT_UNLIT);
+    let alpha = port_of(&output, Keys::PORT_UNLIT_ALPHA);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    graph.edges = vec![value_edge((&count_node, &count_out), (&output, &alpha))];
+    graph.nodes = vec![count_node, output];
+    graph.variables = vec![count, mask, flip];
+
+    let target = GraphTargetProfile::default();
+    let mut resolver = AnyAsset;
+    let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(AssetId::new());
+    let output = ShaderGraphCompiler::new().compile(&graph, &mut context).unwrap();
+
+    let wgsl = String::from_utf8(output.bytes.clone()).unwrap();
+    assert!(wgsl.contains("Count: i32,\n    Mask: u32,\n    Flip: u32,"));
+    assert_eq!(
+        material_of(&output).properties,
+        [
+            MaterialPropertyDescriptor {
+                name: "Count".into(),
+                shader_name: Some("Count".into()),
+                kind: MaterialPropertyKind::Int,
+                default: Some(Value::Int(-4)),
+                sampler: None,
+                color_space: None,
+            },
+            MaterialPropertyDescriptor {
+                name: "Mask".into(),
+                shader_name: Some("Mask".into()),
+                kind: MaterialPropertyKind::UInt,
+                default: Some(Value::Int(9)),
+                sampler: None,
+                color_space: None,
+            },
+            MaterialPropertyDescriptor {
+                name: "Flip".into(),
+                shader_name: Some("Flip".into()),
+                kind: MaterialPropertyKind::Bool,
+                default: Some(Value::Bool(true)),
+                sampler: None,
+                color_space: None,
+            },
+        ]
+    );
+}

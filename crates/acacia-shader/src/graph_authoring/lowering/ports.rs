@@ -141,6 +141,9 @@ pub(super) fn port_type(reference: &DescriptorRef) -> Option<PortType> {
         ShaderGraphDescriptorKeys::TYPE_VEC3 => Some(PortType::Vec3),
         ShaderGraphDescriptorKeys::TYPE_VEC4 => Some(PortType::Vec4),
         ShaderGraphDescriptorKeys::TYPE_COLOR => Some(PortType::Color),
+        ShaderGraphDescriptorKeys::TYPE_INT => Some(PortType::Int),
+        ShaderGraphDescriptorKeys::TYPE_UINT => Some(PortType::UInt),
+        ShaderGraphDescriptorKeys::TYPE_BOOL => Some(PortType::Bool),
         ShaderGraphDescriptorKeys::TYPE_TEXTURE_2D => Some(PortType::Texture2D),
         _ => None,
     }

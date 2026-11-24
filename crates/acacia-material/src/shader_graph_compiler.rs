@@ -95,6 +95,9 @@ fn material_shader_descriptor(source: AssetId, reflection: &ShaderGraphReflectio
             ShaderGraphValue::Color([r, g, b, a]) => {
                 (MaterialPropertyKind::Color, Value::Color(Color::new(r, g, b, a)))
             }
+            ShaderGraphValue::Int(value) => (MaterialPropertyKind::Int, Value::Int(i64::from(value))),
+            ShaderGraphValue::UInt(value) => (MaterialPropertyKind::UInt, Value::Int(i64::from(value))),
+            ShaderGraphValue::Bool(value) => (MaterialPropertyKind::Bool, Value::Bool(value)),
         };
         MaterialPropertyDescriptor {
             name: uniform.name.clone(),

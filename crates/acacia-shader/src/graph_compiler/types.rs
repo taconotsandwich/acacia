@@ -59,6 +59,8 @@ pub fn coerce_expr(expr: &str, from: PortType, to: PortType) -> Option<(String, 
         // narrowing to scalar: extract .x, lossy.
         (Vec2 | Vec3 | Vec4, Float) => (format!("({expr}).x"), true),
         (Int | UInt, Float) => (format!("f32({expr})"), false),
+        // a Bool is a `u32` holding 0 or 1, so it reads as 0.0 or 1.0.
+        (Bool, Float) => (format!("f32({expr})"), false),
         (Float, Int) => (format!("i32({expr})"), true),
         _ => return None,
     };

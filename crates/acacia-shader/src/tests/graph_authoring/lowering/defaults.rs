@@ -22,6 +22,73 @@ fn numeric_defaults_preserve_exact_authored_types() {
         numeric_default(&GraphValue::Color([0.1, 0.2, 0.3, 1.0]), PortType::Color,).unwrap(),
         PropertyDefault::Color([0.1, 0.2, 0.3, 1.0])
     );
+    assert_eq!(
+        numeric_default(&GraphValue::I64(-7), PortType::Int).unwrap(),
+        PropertyDefault::Int(-7)
+    );
+    assert_eq!(
+        numeric_default(&GraphValue::U64(u64::from(u32::MAX)), PortType::UInt).unwrap(),
+        PropertyDefault::UInt(u32::MAX)
+    );
+    assert_eq!(
+        numeric_default(&GraphValue::Bool(true), PortType::Bool).unwrap(),
+        PropertyDefault::Bool(true)
+    );
+}
+
+#[test]
+fn integer_defaults_reject_values_outside_their_word() {
+    for value in [i64::from(i32::MAX) + 1, i64::from(i32::MIN) - 1] {
+        assert!(matches!(
+            numeric_default(&GraphValue::I64(value), PortType::Int),
+            Err(DefaultValueError::OutOfRange)
+        ));
+    }
+    assert!(matches!(
+        numeric_default(&GraphValue::U64(u64::from(u32::MAX) + 1), PortType::UInt),
+        Err(DefaultValueError::OutOfRange)
+    ));
+}
+
+#[test]
+fn integer_and_bool_defaults_reject_other_tags() {
+    for (value, ty) in [
+        (GraphValue::U64(3), PortType::Int),
+        (GraphValue::F64(3.0), PortType::Int),
+        (GraphValue::I64(3), PortType::UInt),
+        (GraphValue::U64(1), PortType::Bool),
+        (GraphValue::Bool(true), PortType::Float),
+    ] {
+        assert!(
+            matches!(numeric_default(&value, ty), Err(DefaultValueError::WrongType)),
+            "{value:?} as {ty:?}"
+        );
+    }
+}
+
+#[test]
+fn integer_and_bool_port_defaults_lower_to_typed_constants() {
+    let mut port = crate::shader_graph_node_kinds()
+        .into_iter()
+        .find(|kind| kind.reference.key.as_str() == Keys::NODE_NOISE_VALUE)
+        .unwrap()
+        .instantiate([0.0, 0.0], None)
+        .unwrap()
+        .ports
+        .remove(0);
+    for (value, ty, kind) in [
+        (GraphValue::I64(-2), PortType::Int, NodeKind::ConstInt(-2)),
+        (GraphValue::U64(9), PortType::UInt, NodeKind::ConstUInt(9)),
+        (GraphValue::Bool(true), PortType::Bool, NodeKind::ConstBool(true)),
+    ] {
+        port.default_value = Some(value);
+        assert_eq!(port_default(&port, ty).unwrap(), Some(kind));
+    }
+    port.default_value = Some(GraphValue::I64(i64::MAX));
+    assert_eq!(
+        port_default(&port, PortType::Int).unwrap_err().code,
+        "shader.port_default_value"
+    );
 }
 
 #[test]
