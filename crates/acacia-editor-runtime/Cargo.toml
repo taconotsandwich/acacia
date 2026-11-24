@@ -568,12 +568,5 @@ test = false
 name = "native_live_fields"
 required-features = ["native-play"]
 
-# The inspection providers the image's packages link, read through the
-# registry a play child serves them from.
-[[test]]
-name = "inspection"
-path = "tests/inspection/main.rs"
-required-features = ["editor-package-acacia-editor"]
-
 [lints]
 workspace = true

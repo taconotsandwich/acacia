@@ -113,7 +113,7 @@ behavior-identity-stale-completion:
 [private, group("behavior")]
 [metadata("id=behavior.identity.graph-revision", "timeout=600", "host=per-host", "kind=libtest")]
 behavior-identity-graph-revision:
-    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-behavior,editor-package-acacia-graph --test inspection behavior::a_command_for_another_revision_is_refused_and_changes_nothing -- --exact
+    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-behavior,editor-package-acacia-graph --test integration inspection::behavior::a_command_for_another_revision_is_refused_and_changes_nothing -- --exact
 
 # Behavior identity: an inspection row of an older revision
 [private, group("behavior")]
