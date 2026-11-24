@@ -4,7 +4,7 @@
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-build-target-profile-contracts:
-    cargo nextest run -p acacia-build --lib platform::tests:: --locked
+    cargo nextest run -p acacia-build --no-default-features --features acacia-core --lib platform::tests:: --locked
 
 # desktop bundle contract tests
 [private, group("release")]
@@ -12,7 +12,7 @@ release-build-target-profile-contracts:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 release-desktop-bundle-contracts:
-    cargo nextest run -p acacia-build --lib bundle::tests::test_bundle_ --locked
+    cargo nextest run -p acacia-build --no-default-features --features acacia-core --lib bundle::tests::test_bundle_ --locked
 
 # real macOS signing and DMG verification
 [private, group("release")]
@@ -40,13 +40,13 @@ release-cli-minimal-build:
 
 # release default-feature CLI build
 [private, group("release")]
-[metadata("id=release.cli-default-build", "timeout=900", "host=per-host")]
+[metadata("id=release.cli-default-build", "timeout=900", "host=per-host", "packages=every")]
 release-cli-default-build:
     cargo build -p acacia-cli --release --locked
 
 # release full CLI build
 [private, group("release")]
-[metadata("id=release.cli-full-build", "timeout=600", "host=dev-only-host")]
+[metadata("id=release.cli-full-build", "timeout=600", "host=dev-only-host", "packages=every")]
 release-cli-full-build:
     cargo build -p acacia-cli --release --no-default-features --features full --locked
 
