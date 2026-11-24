@@ -717,6 +717,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-water/src/tests/gpu_cascades.rs", &["gpu.water-cascades"]),
     ("crates/acacia-winit/src/tests/capture/mod.rs", &["gpu.window-frame-capture"]),
     ("crates/acacia-rendering-editor/src/tests/present.rs", &["gpu.host-play-cpu"]),
+    (
+        "crates/acacia-rendering-editor/src/tests/authored_material_gpu_tests/surfaces.rs",
+        &["gpu.host-play-cpu"],
+    ),
     ("crates/acacia-rendering-editor/src/tests/presented_game_view.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-rendering-editor/src/tests/presented_game_view/shared_frames.rs", &["gpu.host-play-cpu"]),
     ("crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs", &["gpu.host-play-child"]),

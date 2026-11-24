@@ -40,7 +40,7 @@ host = [
     "dep:acacia-editor-shaders",
     "acacia-render/immediate",
 ]
-rendering3d-test-support = ["test-support", "acacia-editor-shaders/acacia-rendering3d", "acacia-runtime/acacia-rendering3d", "dep:acacia-light3d", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d"]
+rendering3d-test-support = ["test-support", "acacia-editor/rendering3d-fixtures", "acacia-editor-shaders/acacia-rendering3d", "acacia-runtime/acacia-rendering3d", "dep:acacia-light3d", "dep:acacia-material", "dep:acacia-mesh", "dep:acacia-render3d"]
 rendering2d-test-support = ["test-support", "dep:acacia-render2d", "acacia-editor-test-support/rendering2d-fixtures"]
 ui-test-support = ["test-support", "dep:acacia-ui-mount", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
 tilemap-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-tilemap-core", "dep:acacia-tilemap", "acacia-tilemap/render", "acacia-editor-test-support/tilemap-fixtures"]

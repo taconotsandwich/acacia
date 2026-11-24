@@ -133,7 +133,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `test-support`: panel snapshot counting, comparable responses and the Play fixtures the package
   editors and `acacia-play-child` test against.
-- `dimension-2d`, `dimension-3d`: forwarded to `acacia-ecs`; `import-worker-fixtures`: forwarded to `acacia-import`.
+- `dimension-2d`, `dimension-3d` (`acacia-ecs`); `import-worker-fixtures`, `rendering3d-fixtures` (`acacia-import`).
 
 ## Testing
 

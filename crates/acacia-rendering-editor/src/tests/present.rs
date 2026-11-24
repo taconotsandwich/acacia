@@ -236,6 +236,8 @@ mod authored_material_gpu_tests {
     use super::GPU_PRESENTER;
     use crate::viewport::ViewportRenderer;
 
+    mod surfaces;
+
     struct WarningCapture {
         warnings: Arc<Mutex<Vec<String>>>,
     }
@@ -385,6 +387,12 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
 
     impl AuthoredProject {
         fn create() -> Self {
+            Self::create_with(&[])
+        }
+
+        /// The project with `files` beside its own, each a path in the
+        /// project and its text.
+        fn create_with(files: &[(&str, &str)]) -> Self {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path().canonicalize().unwrap();
             std::fs::create_dir_all(root.join("assets/shaders")).unwrap();
@@ -416,6 +424,9 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
             )
             .unwrap();
             std::fs::write(root.join("assets/materials/broken_inst.acaciadata"), BROKEN_INST_TOML).unwrap();
+            for (path, text) in files {
+                std::fs::write(root.join(path), text).unwrap();
+            }
 
             crate::initialize_editor_registry();
             let worker = acacia_editor::project::fixture_worker_executable();

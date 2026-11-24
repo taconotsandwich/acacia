@@ -346,6 +346,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-vfx-shader-aot/tests/integration/vfx_particles2d.rs",
     "crates/acacia-vfx-shader-aot/tests/integration/vfx_depth_collision.rs",
     "crates/acacia-rendering-editor/src/tests/present.rs",
+    "crates/acacia-rendering-editor/src/tests/authored_material_gpu_tests/surfaces.rs",
     "crates/acacia-rendering-editor/src/tests/presented_game_view.rs",
     "crates/acacia-rendering-editor/src/tests/presented_game_view/shared_frames.rs",
     "crates/acacia-rendering-editor/src/tests/render_tick_gpu.rs",
