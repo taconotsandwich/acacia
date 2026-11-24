@@ -197,6 +197,7 @@ _lint-runtime *args:
         --features acacia-audio/jack \
         --features acacia-audio/pipewire \
         --features acacia-audio/pulseaudio \
+        --features acacia-bindgen/ui \
         --features acacia-boot-linkcheck/bare \
         {{ if lint_host =~ "^(linux|macos)$" { "--features acacia-boot-linkcheck/desktop" } else { "" } }} \
         --features acacia-cloth/ffi \
@@ -210,6 +211,9 @@ _lint-runtime *args:
         --features acacia-import/acacia-rendering2d \
         --features acacia-import/import-worker \
         --features acacia-import/import-worker-fixtures \
+        --features acacia-import-cli/acacia-import-fbx \
+        --features acacia-import-cli/acacia-import-gltf \
+        --features acacia-import-cli/acacia-import-obj \
         --features acacia-input/action-maps \
         --features acacia-input/authoring \
         --features acacia-light2d/shader-authoring \
@@ -245,6 +249,7 @@ _lint-runtime *args:
         --features acacia-shader/authoring \
         --features acacia-shader/compute \
         --features acacia-shader/graph-authoring \
+        --features acacia-shader-aot/acacia-rendering \
         --features acacia-terrain/ffi \
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
@@ -252,7 +257,6 @@ _lint-runtime *args:
         --features acacia-terrain/source \
         --features acacia-terrain/terrain2d \
         --features acacia-tilemap/ffi \
-        --features acacia-tilemap/physics-3d \
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
@@ -263,10 +267,8 @@ _lint-runtime *args:
         --features acacia-video-fixtures/generator \
         --features acacia-water/ffi \
         --features acacia/acacia-audio \
-        --features acacia/acacia-input \
         --features acacia/acacia-physics2d \
         --features acacia/acacia-physics3d \
-        --features acacia/acacia-rendering3d \
         -- -D warnings
 
 [private]
@@ -294,6 +296,7 @@ _lint-editor *args:
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
         --all-targets --locked \
+        --features acacia-acceptance/harness \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \
@@ -312,11 +315,11 @@ _lint-editor *args:
 
 [private]
 _lint-dev *args:
-    @cargo clippy --locked "$@" -p acacia-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-packages -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table -p acacia-dev-bundle --all-targets --features acacia-bench/cli --features acacia-dev-fixtures/benchmarks --features acacia-dev-inspect/editor-package-acacia-rendering2d --features acacia-dev-inspect/editor-package-acacia-rendering3d -- -D warnings
+    @cargo clippy --locked "$@" -p acacia-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-packages -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table -p acacia-dev-bundle --all-targets --features acacia-bench/cli --features acacia-dev-fixtures/benchmarks -- -D warnings
 
 [private]
 _lint-cli *args:
-    @cargo clippy --locked "$@" -p acacia-cli --all-targets -- -D warnings
+    @cargo clippy --locked "$@" -p acacia-cli --all-targets --features acacia-cli/acacia-rendering -- -D warnings
 
 [private]
 _lint-unsafe:

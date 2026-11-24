@@ -18,7 +18,7 @@ tween-managed-native-ffi:
 
 # Missing native support is a failure; retain machine-readable test evidence.
 [private, group("tween"), group("general")]
-[metadata("id=tween.managed", "timeout=600", "host=per-host", "resource=dotnet-output", "kind=dotnet")]
+[metadata("id=tween.managed", "timeout=600", "host=per-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_NATIVE_FFI", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
