@@ -2,8 +2,6 @@ pub mod application;
 pub mod asset;
 #[cfg(feature = "acacia-behavior")]
 pub mod behavior;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod camera;
 #[cfg(feature = "acacia-collections")]
 pub mod collections;
 pub mod collision_events;
@@ -16,16 +14,8 @@ pub mod entity_ext;
 #[cfg(feature = "acacia-rendering")]
 pub mod graphics;
 pub mod layer;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod light;
 #[cfg(feature = "acacia-lighting2d")]
 pub mod light2d;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod material;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod mesh;
-#[cfg(feature = "acacia-rendering3d")]
-pub mod mesh_renderer;
 #[cfg(feature = "internal-navigation")]
 pub mod navigation;
 #[cfg(feature = "internal-navigation")]

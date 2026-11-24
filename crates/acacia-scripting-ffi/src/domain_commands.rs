@@ -7,8 +7,6 @@ mod types;
 pub use types::DomainCommand;
 #[cfg(feature = "acacia-rendering2d")]
 pub use types::Render2dCommand;
-#[cfg(feature = "acacia-rendering3d")]
-pub use types::Render3dCommand;
 
 thread_local! {
     static COMMANDS: RefCell<Vec<DomainCommand>> = const { RefCell::new(Vec::new()) };
@@ -67,7 +65,7 @@ pub fn flush_domain_commands(world: &mut acacia_ecs::World) {
     apply_domain_commands(world, commands);
 }
 
-#[cfg(all(test, feature = "acacia-rendering3d"))]
+#[cfg(test)]
 #[path = "tests/domain_commands/mod.rs"]
 mod tests;
 

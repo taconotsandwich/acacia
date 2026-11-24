@@ -2933,6 +2933,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-light3d",
+ "acacia-line",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-render",
+ "acacia-render3d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-rhi"
 version = "0.1.0"
 dependencies = [
@@ -3121,6 +3143,7 @@ dependencies = [
  "acacia-node",
  "acacia-persistence-ffi",
  "acacia-physics3d",
+ "acacia-rendering3d-ffi",
  "acacia-script-rs",
  "acacia-scripting-build",
  "acacia-scripting-core",
@@ -3260,10 +3283,8 @@ dependencies = [
  "acacia-image",
  "acacia-light2d",
  "acacia-light3d",
- "acacia-line",
  "acacia-loader",
  "acacia-material",
- "acacia-mesh",
  "acacia-navigation-core",
  "acacia-navigation2d",
  "acacia-navigation3d",

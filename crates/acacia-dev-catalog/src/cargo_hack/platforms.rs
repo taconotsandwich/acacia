@@ -154,6 +154,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-render"
         | "acacia-render2d"
         | "acacia-render3d"
+        | "acacia-rendering3d-ffi"
         | "acacia-rhi"
         | "acacia-rhi-ash"
         | "acacia-rhi-metal"

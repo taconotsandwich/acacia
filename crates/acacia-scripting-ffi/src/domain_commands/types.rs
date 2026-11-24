@@ -1,12 +1,8 @@
 #[cfg(feature = "acacia-rendering2d")]
 mod render2d;
-#[cfg(feature = "acacia-rendering3d")]
-mod render3d;
 
 #[cfg(feature = "acacia-rendering2d")]
 pub use render2d::Render2dCommand;
-#[cfg(feature = "acacia-rendering3d")]
-pub use render3d::Render3dCommand;
 
 pub(super) fn register() {
     static REGISTER: std::sync::Once = std::sync::Once::new();
@@ -14,8 +10,6 @@ pub(super) fn register() {
         crate::domain_commands::register_domain_command::<DomainCommand>(|world, command| {
             command.apply(world);
         });
-        #[cfg(feature = "acacia-rendering3d")]
-        render3d::register();
         #[cfg(feature = "acacia-rendering2d")]
         render2d::register();
     });

@@ -114,12 +114,6 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
         assert_requestable::<acacia_image::Texture>();
         assert_requestable::<acacia_shader::Shader>();
     }
-    #[cfg(feature = "acacia-rendering3d")]
-    {
-        assert_requestable::<acacia_mesh::Mesh>();
-        assert_requestable::<acacia_material::DiffusionProfile>();
-        assert_requestable::<acacia_light3d::LightmapData>();
-    }
     #[cfg(feature = "acacia-rendering2d")]
     {
         assert_requestable::<acacia_render2d::Sprite>();

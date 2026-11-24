@@ -68,8 +68,6 @@ mod physics2d;
 mod physics3d;
 #[path = "component_probe/render2d.rs"]
 mod render2d;
-#[path = "component_probe/render3d.rs"]
-mod render3d;
 
 pub use exports::{
     acacia_component_at, acacia_component_count, acacia_component_exists, acacia_component_first,
@@ -170,8 +168,6 @@ fn register_package_probes() {
         packages::register();
         struct Physics3d;
         register_component_probe::<Physics3d>(physics3d::exists);
-        struct Render3d;
-        register_component_probe::<Render3d>(render3d::exists);
         struct Particles;
         register_component_probe::<Particles>(particles::exists);
         struct Render2d;

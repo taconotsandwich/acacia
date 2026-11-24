@@ -1,4 +1,6 @@
 pub fn register() {
+    #[cfg(feature = "acacia-rendering3d")]
+    acacia_rendering3d_ffi::register();
     #[cfg(feature = "acacia-animation3d")]
     acacia_animation3d_ffi::register();
     #[cfg(feature = "acacia-animation2d")]
