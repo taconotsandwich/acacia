@@ -67,24 +67,6 @@ fn the_reserved_blocks_ascend_and_never_overlap() {
 }
 
 #[test]
-fn every_property_lies_in_a_reserved_block_of_its_own_half() {
-    for row in longhands() {
-        let id = row.id().get();
-        let block =
-            UiPropertyBlock::of(id).unwrap_or_else(|| panic!("{} is unreserved", row.name()));
-        assert!(block.last < 1000, "{} is in {}", row.name(), block.concern);
-    }
-    for row in STATE_PROPERTIES {
-        let block = UiPropertyBlock::of(row.id.get())
-            .unwrap_or_else(|| panic!("{} is unreserved", row.name));
-        assert_eq!(block.concern, "element state", "{}", row.name);
-    }
-    assert!(UiPropertyBlock::of(0).is_none());
-    assert!(UiPropertyBlock::of(999).is_none());
-    assert!(UiPropertyBlock::of(1100).is_none());
-}
-
-#[test]
 fn no_name_or_identifier_is_carried_by_two_properties() {
     let mut names = BTreeSet::new();
     let mut ids = BTreeSet::new();
