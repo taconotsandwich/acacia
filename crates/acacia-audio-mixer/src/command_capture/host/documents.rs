@@ -1,8 +1,8 @@
 use super::*;
 use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 
-impl<H: ControlHost> Rehost for AudioCommandCaptureLog<SourceGraphDefinition<H>> {
-    type Projected<T: ControlHost> = AudioCommandCaptureLog<SourceGraphDefinition<T>>;
+impl<H: ControlHost> Rehost for AudioCommandCaptureLog<super::super::MixerCaptureDocument<H>> {
+    type Projected<T: ControlHost> = AudioCommandCaptureLog<super::super::MixerCaptureDocument<T>>;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         let Self {
             checkpoint,
@@ -17,7 +17,7 @@ impl<H: ControlHost> Rehost for AudioCommandCaptureLog<SourceGraphDefinition<H>>
             graph_inputs,
             render_blocks,
         } = self;
-        AudioCommandCaptureLog::<SourceGraphDefinition<T>> {
+        AudioCommandCaptureLog::<super::super::MixerCaptureDocument<T>> {
             checkpoint: checkpoint.rehost::<T>(),
             analyzer_observations,
             stream_observations,
@@ -33,8 +33,8 @@ impl<H: ControlHost> Rehost for AudioCommandCaptureLog<SourceGraphDefinition<H>>
     }
 }
 
-impl<H: ControlHost> Rehost for AudioCommandRecord<SourceGraphDefinition<H>> {
-    type Projected<T: ControlHost> = AudioCommandRecord<SourceGraphDefinition<T>>;
+impl<H: ControlHost> Rehost for AudioCommandRecord<super::super::MixerCaptureDocument<H>> {
+    type Projected<T: ControlHost> = AudioCommandRecord<super::super::MixerCaptureDocument<T>>;
     fn rehost<T: ControlHost>(self) -> Self::Projected<T> {
         let Self {
             sequence,
@@ -43,7 +43,7 @@ impl<H: ControlHost> Rehost for AudioCommandRecord<SourceGraphDefinition<H>> {
             disposition,
             application,
         } = self;
-        AudioCommandRecord::<SourceGraphDefinition<T>> {
+        AudioCommandRecord::<super::super::MixerCaptureDocument<T>> {
             sequence,
             submitted_dsp_sample,
             command: command.rehost::<T>(),

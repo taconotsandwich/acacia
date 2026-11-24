@@ -53,19 +53,6 @@ impl Fade {
     }
 }
 
-#[cfg(feature = "test-support")]
-pub mod state;
-#[cfg(not(feature = "test-support"))]
-mod state;
-
-pub(crate) use state::FadeState;
-
-pub use state::RecordedFade;
-
-#[cfg(test)]
-#[path = "../tests/voice/fade/mod.rs"]
-mod tests;
-
 pub trait FadeInternal: Sized {
     fn duration_samples(self, sample_rate: u32) -> u32;
 }

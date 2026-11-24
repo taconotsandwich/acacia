@@ -42,7 +42,7 @@ impl AnalyzerRecording {
             {
                 return;
             }
-            replay.failed.value.store(true, Ordering::Relaxed);
+            replay.failed.mark_failed();
             return;
         }
         let observed = write(None);
@@ -76,7 +76,7 @@ impl AnalyzerRecording {
             {
                 return (*closed, *finished);
             }
-            replay.failed.value.store(true, Ordering::Relaxed);
+            replay.failed.mark_failed();
             return (true, true);
         }
         if let Some(capture) = &trace.capture {
@@ -111,7 +111,7 @@ impl AnalyzerRecording {
             {
                 return *accepted;
             }
-            replay.failed.value.store(true, Ordering::Relaxed);
+            replay.failed.mark_failed();
             return 0;
         }
         if let Some(capture) = &trace.capture {

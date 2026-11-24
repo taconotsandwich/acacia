@@ -1,6 +1,7 @@
-use super::analyzers::{RecordedAnalyzerEvent, RecordedAnalyzerObservation};
-use super::stream::event::{Header, RecordedStreamEvent, RecordedStreamObservation};
-use crate::command_capture::timeline::Timeline;
+use acacia_audio_capture_api::{
+    CaptureEventHeader, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedStreamEvent,
+    RecordedStreamObservation, Timeline,
+};
 use std::sync::{
     Arc,
     atomic::{AtomicU32, AtomicUsize, Ordering},
@@ -37,7 +38,7 @@ impl InputCaptureBuffer {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         let count = bytes / size_of::<u32>();
-        let storage = super::storage::reserve::<Self, AtomicU32>(count, memory)?;
+        let storage = acacia_audio_capture_api::storage::reserve::<Self, AtomicU32>(count, memory)?;
         Ok(Self {
             words: (0..bytes / size_of::<u32>())
                 .map(|_| AtomicU32::new(0))
@@ -66,7 +67,7 @@ impl InputCaptureBuffer {
         self.record(observation.analyzer, observation.event.header(), &[], false);
     }
 
-    fn record(&self, id: u64, header: Header, pcm: &[f32], settle: bool) {
+    fn record(&self, id: u64, header: CaptureEventHeader, pcm: &[f32], settle: bool) {
         if !settle && !self.timeline.active() && !self.timeline.has_inflight() {
             return;
         }
@@ -113,7 +114,7 @@ impl InputCaptureBuffer {
                     u64::from(pair[0].load(Ordering::Relaxed))
                         | (u64::from(pair[1].load(Ordering::Relaxed)) << 32)
                 };
-                let header = Header {
+                let header = CaptureEventHeader {
                     kind: slots[1].load(Ordering::Relaxed),
                     values: std::array::from_fn(|index| read_pair(&slots[4 + index * 2..])),
                 };

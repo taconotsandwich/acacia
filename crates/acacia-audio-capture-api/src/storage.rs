@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 
-pub(super) fn reserve<Owner, Element>(
+pub fn reserve<Owner, Element>(
     count: usize,
     memory: &AudioMemory,
 ) -> Result<MemoryReservation, AudioError> {

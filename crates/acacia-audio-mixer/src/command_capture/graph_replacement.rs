@@ -60,7 +60,7 @@ impl RecordedGraphReplacementState {
                     "invalid recorded graph replacement state",
                 ));
             }
-            let mut expected = crate::voice::fade::FadeState::new_fade_in(
+            let mut expected = acacia_audio_capture_api::FadeState::new_fade_in(
                 self.requested_fade.duration_samples(rate),
                 self.requested_fade.shape,
             );

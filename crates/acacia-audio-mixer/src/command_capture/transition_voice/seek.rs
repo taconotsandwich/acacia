@@ -1,6 +1,6 @@
 use super::*;
-use crate::RecordedStream;
 use crate::command_capture::{processor_snapshot::BorrowedSnapshot, stream::StreamReplayRegistry};
+use acacia_audio_capture_api::RecordedStream;
 
 use crate::mixer::state::playhead::{PendingSeek, SeekTarget, StreamReplacement};
 

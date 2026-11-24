@@ -95,6 +95,7 @@ server = ["acacia-audio-device/server", "acacia-audio-mixer/server", ]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }

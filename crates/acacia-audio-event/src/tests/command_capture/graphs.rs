@@ -1,3 +1,6 @@
+use acacia_audio_capture_api::AudioCheckpointStatus;
+use acacia_audio_capture_api::AudioCommandCaptureOptions;
+use acacia_audio_capture_api::AudioCommandDisposition;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_core::clip::AudioClip;
@@ -6,9 +9,6 @@ use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
-use acacia_audio_mixer::command_capture::AudioCommandDisposition;
 use acacia_audio_mixer::command_capture::GraphInputDisposition;
 use acacia_audio_mixer::source_graph::GraphPin;
 use acacia_audio_mixer::source_graph::GraphSignal;
@@ -288,12 +288,14 @@ fn command_capture_graph_receipts_measure_mid_callback_admission_and_retire_off_
             &replay_memory,
         )
         .unwrap();
-    let acacia_audio_mixer::RecordedAudioCommand::Playback { playback } =
+    let acacia_audio_mixer::command_capture::RecordedAudioCommand::Playback { playback } =
         log.commands.remove(0).command
     else {
         panic!("playback")
     };
-    let acacia_audio_mixer::RecordedSource::Graph { graph: recipe, .. } = playback.source else {
+    let acacia_audio_mixer::command_capture::RecordedSource::Graph { graph: recipe, .. } =
+        playback.source
+    else {
         panic!("recipe")
     };
     let registry_storage = replay_memory.usage(None).reserved_bytes;

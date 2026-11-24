@@ -1,4 +1,8 @@
 use super::*;
+use acacia_audio_capture_api::AudioCheckpointStatus;
+use acacia_audio_capture_api::AudioCommandCaptureOptions;
+use acacia_audio_capture_api::RecordedAnalyzerBlock;
+use acacia_audio_capture_api::RecordedAnalyzerEvent;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
@@ -6,11 +10,7 @@ use acacia_audio_device::command_capture::RecordedAudioCommand;
 #[cfg(feature = "analysis")]
 use acacia_audio_mixer::analysis::OnsetOptions;
 use acacia_audio_mixer::analysis::{OnsetAnalyzer, OnsetShared};
-use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
-use acacia_audio_mixer::command_capture::RecordedAnalyzerBlock;
 use acacia_audio_mixer::command_capture::RecordedAnalyzerDefinition;
-use acacia_audio_mixer::command_capture::RecordedAnalyzerEvent;
 use acacia_audio_mixer::state::options::PlayOptions;
 use std::sync::Arc;
 

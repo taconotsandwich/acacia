@@ -6,7 +6,8 @@ use std::sync::{
 
 use super::{GraphRenderer, controls::GraphControl};
 
-use crate::{Fade, GraphReplacementState, voice::fade::FadeState};
+use crate::{Fade, GraphReplacementState};
+use acacia_audio_capture_api::FadeState;
 
 use acacia_audio_core::AudioError;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};

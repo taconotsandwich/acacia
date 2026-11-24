@@ -1,105 +1,65 @@
 use crate::{AudioCommand, StreamingVoiceConsumer};
+use acacia_audio_capture_api::{
+    RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
+    RecordedStreamReplacement,
+};
 use acacia_audio_core::AudioError;
-use serde::{Deserialize, Serialize};
 use std::sync::{
     Arc,
     atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
-#[cfg(feature = "test-support")]
-pub mod event;
-#[cfg(not(feature = "test-support"))]
-pub(super) mod event;
 use super::observations::InputCaptureBuffer;
-pub use event::{RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus};
 #[cfg(feature = "test-support")]
 pub mod replay;
 #[cfg(not(feature = "test-support"))]
 mod replay;
 pub(super) use replay::StreamReplayRegistry;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RecordedStream {
-    pub id: u64,
-    pub sample_rate: u32,
-    pub channels: u16,
-    pub capacity_frames: usize,
-    pub decoded_capacity_frames: usize,
-    pub claimed_cursor: Option<crate::StreamingVoiceCursor>,
+pub(super) fn capture_replacement(command: &AudioCommand) -> Option<RecordedStreamReplacement> {
+    let AudioCommand::ReplaceStream {
+        voice_id,
+        stream,
+        release,
+        start_frame,
+        looping,
+        loop_region,
+        offset_seconds,
+    } = command
+    else {
+        return None;
+    };
+    Some(RecordedStreamReplacement {
+        voice_id: *voice_id,
+        stream: capture_stream(stream)?,
+        release: match release {
+            Some(release) => Some(capture_stream(release)?),
+            None => None,
+        },
+        start_frame: *start_frame,
+        looping: *looping,
+        loop_region: loop_region.clone(),
+        offset_seconds: *offset_seconds,
+    })
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RecordedStreamReplacement {
-    pub voice_id: acacia_audio_core::VoiceId,
-    pub stream: RecordedStream,
-    pub release: Option<RecordedStream>,
-    pub start_frame: u64,
-    pub looping: bool,
-    pub loop_region: Option<std::ops::Range<u64>>,
-    pub offset_seconds: f64,
-}
-
-impl RecordedStreamReplacement {
-    test_access! {
-        pub(super) fn capture(command: &AudioCommand) -> Option<Self> {
-            let AudioCommand::ReplaceStream {
-                voice_id,
-                stream,
-                release,
-                start_frame,
-                looping,
-                loop_region,
-                offset_seconds,
-            } = command
-            else {
-                return None;
-            };
-            Some(Self {
-                voice_id: *voice_id,
-                stream: RecordedStream::capture(stream)?,
-                release: match release {
-                    Some(release) => Some(RecordedStream::capture(release)?),
-                    None => None,
-                },
-                start_frame: *start_frame,
-                looping: *looping,
-                loop_region: loop_region.clone(),
-                offset_seconds: *offset_seconds,
-            })
-        }
-    }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            self.stream.validate()?;
-            if let Some(release) = self.release {
-                release.validate()?;
-            }
-            if !self.offset_seconds.is_finite() {
-                return Err(super::replay::invalid("invalid recorded stream offset"));
-            }
-            Ok(())
-        }
-    }
-
-    pub(super) fn prepare(
-        self,
-        streams: &mut StreamReplayRegistry,
-    ) -> Result<AudioCommand, AudioError> {
-        self.validate()?;
-        Ok(AudioCommand::ReplaceStream {
-            voice_id: self.voice_id,
-            stream: streams.prepare(self.stream)?,
-            release: self
-                .release
-                .map(|release| streams.prepare(release))
-                .transpose()?,
-            start_frame: self.start_frame,
-            looping: self.looping,
-            loop_region: self.loop_region,
-            offset_seconds: self.offset_seconds,
-        })
-    }
+pub(super) fn prepare_replacement(
+    replacement: RecordedStreamReplacement,
+    streams: &mut StreamReplayRegistry,
+) -> Result<AudioCommand, AudioError> {
+    replacement.validate()?;
+    Ok(AudioCommand::ReplaceStream {
+        voice_id: replacement.voice_id,
+        stream: streams.prepare(replacement.stream)?,
+        release: replacement
+            .release
+            .map(|release| streams.prepare(release))
+            .transpose()?,
+        start_frame: replacement.start_frame,
+        looping: replacement.looping,
+        loop_region: replacement.loop_region,
+        offset_seconds: replacement.offset_seconds,
+    })
 }
 test_access! {
 
@@ -115,7 +75,7 @@ pub(crate) struct StreamTrace {
 struct StreamReplay {
     events: acacia_audio_core::memory::buffer::DspBuffer<RecordedStreamEvent>,
     cursor: AtomicUsize,
-    failed: Arc<super::graph_replay::ReplayFailure>,
+    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
     _storage: acacia_audio_core::memory::MemoryReservation,
     _pcm: acacia_audio_core::memory::MemoryReservation,
 }
@@ -154,7 +114,7 @@ impl StreamTrace {
 
     pub(crate) fn fail(&self) {
         if let Some(replay) = &self.replay {
-            replay.failed.value.store(true, Ordering::Relaxed);
+            replay.failed.mark_failed();
         }
     }
 }
@@ -290,39 +250,15 @@ fn trace_graph(
     }
 }
 
-impl RecordedStream {
-    test_access! {
-        pub(super) fn capture(stream: &StreamingVoiceConsumer) -> Option<Self> {
-            let id = stream.recording_id()?;
-            let monitor = stream.monitor();
-            Some(Self {
-                id,
-                sample_rate: monitor.sample_rate(),
-                channels: monitor.channels(),
-                capacity_frames: monitor.capacity_frames(),
-                decoded_capacity_frames: stream.decoded_capacity_frames(),
-                claimed_cursor: None,
-            })
-        }
-    }
-    test_access! {
-
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
-            if self.id == 0
-                || self.sample_rate == 0
-                || self.channels == 0
-                || usize::from(self.channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
-                || self.capacity_frames == 0
-                || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
-                || self.decoded_capacity_frames == 0
-                || self.decoded_capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
-                || self
-                    .claimed_cursor
-                    .is_some_and(|cursor| cursor.generation >= 1 << 62)
-            {
-                return Err(super::replay::invalid("invalid recorded stream format"));
-            }
-            Ok(())
-        }
-    }
+pub(super) fn capture_stream(stream: &StreamingVoiceConsumer) -> Option<RecordedStream> {
+    let id = stream.recording_id()?;
+    let monitor = stream.monitor();
+    Some(RecordedStream {
+        id,
+        sample_rate: monitor.sample_rate(),
+        channels: monitor.channels(),
+        capacity_frames: monitor.capacity_frames(),
+        decoded_capacity_frames: stream.decoded_capacity_frames(),
+        claimed_cursor: None,
+    })
 }

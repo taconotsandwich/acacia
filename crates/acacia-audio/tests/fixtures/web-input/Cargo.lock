@@ -39,6 +39,7 @@ dependencies = [
 name = "acacia-audio"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
@@ -49,6 +50,16 @@ dependencies = [
  "acacia-audio-spatial",
  "acacia-ffi-abi",
  "acacia-scripting-core",
+]
+
+[[package]]
+name = "acacia-audio-capture-api"
+version = "0.1.0"
+dependencies = [
+ "acacia-audio-clock",
+ "acacia-audio-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -93,6 +104,7 @@ dependencies = [
 name = "acacia-audio-device"
 version = "0.1.0"
 dependencies = [
+ "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
@@ -161,6 +173,7 @@ name = "acacia-audio-event"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",
@@ -199,6 +212,7 @@ name = "acacia-audio-mixer"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-audio-capture-api",
  "acacia-audio-clock",
  "acacia-audio-codec",
  "acacia-audio-core",

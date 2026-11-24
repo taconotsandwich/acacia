@@ -3,9 +3,9 @@ use std::sync::{
     atomic::{AtomicU8, AtomicU64, Ordering},
 };
 
-use super::timeline::{AudioRecordedRenderBlock, Timeline};
 use super::{AudioCommandApplication, AudioCommandDisposition};
 use crate::AudioCommand;
+use acacia_audio_capture_api::{AudioRecordedRenderBlock, Timeline};
 test_access! {
 
 #[derive(Debug)]
@@ -24,7 +24,7 @@ impl Receipt {
     pub(crate) fn new(
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let storage = super::storage::reserve::<Self, ()>(0, memory)?;
+        let storage = acacia_audio_capture_api::storage::reserve::<Self, ()>(0, memory)?;
         Ok(Self {
             state: AtomicU8::new(0),
             mixer: AtomicU64::new(0),

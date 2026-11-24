@@ -1,4 +1,5 @@
-use crate::{AudioPcmFormat, Fade, StreamingVoiceCursor, StreamingVoiceProducer, VoiceMonitor};
+use crate::{AudioPcmFormat, Fade, StreamingVoiceProducer, VoiceMonitor};
+use acacia_audio_capture_api::StreamingVoiceCursor;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 
 #[derive(Debug, Clone)]

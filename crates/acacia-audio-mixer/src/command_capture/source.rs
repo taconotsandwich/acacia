@@ -363,9 +363,9 @@ impl<'a> BorrowedPlayback<'a> {
                     *voice_id,
                     start,
                     BorrowedSource::Stream {
-                        stream: super::RecordedStream::capture(stream)?,
+                        stream: super::stream::capture_stream(stream)?,
                         release: match release {
-                            Some(release) => Some(super::RecordedStream::capture(release)?),
+                            Some(release) => Some(super::stream::capture_stream(release)?),
                             None => None,
                         },
                     },

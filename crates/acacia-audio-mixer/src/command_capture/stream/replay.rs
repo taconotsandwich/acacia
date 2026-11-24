@@ -1,7 +1,6 @@
 use super::*;
-use crate::command_capture::{
-    AudioCommandDisposition, AudioCommandRecord, RecordedAudioCommand, RecordedSource,
-};
+use crate::command_capture::{AudioCommandDisposition, RecordedAudioCommand, RecordedSource};
+use acacia_audio_capture_api::AudioCommandRecord;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{arc_storage_bytes, buffer::DspBuffer, vector::DspVec};
 test_access! {
@@ -9,14 +8,14 @@ test_access! {
 pub(in crate::command_capture) struct StreamReplayRegistry {
     memory: acacia_audio_core::AudioMemory,
     traces: DspBuffer<(Option<RecordedStream>, StreamTrace)>,
-    failed: Arc<super::super::graph_replay::ReplayFailure>,
+    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
 }
 }
 
 impl StreamReplayRegistry {
     test_access! {
         pub(in crate::command_capture) fn new(
-            commands: &[AudioCommandRecord],
+            commands: &[AudioCommandRecord<crate::command_capture::MixerCaptureDocument>],
             mut observations: Vec<RecordedStreamObservation>,
             checkpoint: Option<&crate::RecordedMixerState>,
             memory: &acacia_audio_core::AudioMemory,
@@ -87,7 +86,7 @@ impl StreamReplayRegistry {
                     })?;
                 validate(&observation.event, formats[index].1)?;
             }
-            let failed = super::super::graph_replay::ReplayFailure::new(memory)?;
+            let failed = acacia_audio_capture_api::ReplayFailure::new(memory)?;
             let traces = DspBuffer::try_from_fn(formats.len(), memory, |index| {
                 let (id, format) = formats[index];
                 let storage = memory.reserve(
@@ -155,7 +154,7 @@ impl StreamReplayRegistry {
     }
 
     pub(in crate::command_capture) fn failed(&self) -> bool {
-        self.failed.value.load(Ordering::Relaxed)
+        self.failed.failed()
     }
 
     pub(in crate::command_capture) fn complete(&self) -> bool {

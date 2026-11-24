@@ -1,4 +1,18 @@
+use acacia_audio_core::{AudioError, VoiceId};
 use serde::{Deserialize, Serialize};
+
+fn invalid(reason: &'static str) -> AudioError {
+    AudioError::InvalidParameter {
+        name: "command replay",
+        reason,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamingVoiceCursor {
+    pub generation: u64,
+    pub consumed_frames: u64,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -52,17 +66,15 @@ pub struct RecordedStreamObservation {
     pub stream: u64,
     pub event: RecordedStreamEvent,
 }
-test_access! {
 
 #[derive(Clone, Copy)]
-pub(in crate::command_capture) struct Header {
+pub struct CaptureEventHeader {
     pub kind: u32,
     pub values: [u64; 8],
 }
-}
 
 impl<P> RecordedStreamEvent<P> {
-    pub(in crate::command_capture) fn header(&self) -> Header {
+    pub fn header(&self) -> CaptureEventHeader {
         let mut values = [0; 8];
         let kind = match self {
             Self::Claim {
@@ -139,12 +151,12 @@ impl<P> RecordedStreamEvent<P> {
                 6
             }
         };
-        Header { kind, values }
+        CaptureEventHeader { kind, values }
     }
 }
 
 impl RecordedStreamEvent {
-    pub(in crate::command_capture) fn from_header(header: Header, pcm_bits: Vec<u32>) -> Self {
+    pub fn from_header(header: CaptureEventHeader, pcm_bits: Vec<u32>) -> Self {
         let v = header.values;
         match header.kind {
             1 => Self::Claim {
@@ -189,5 +201,59 @@ impl RecordedStreamEvent {
             },
             _ => unreachable!("only native stream observations enter the capture buffer"),
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordedStream {
+    pub id: u64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub capacity_frames: usize,
+    pub decoded_capacity_frames: usize,
+    pub claimed_cursor: Option<StreamingVoiceCursor>,
+}
+
+impl RecordedStream {
+    pub fn validate(&self) -> Result<(), AudioError> {
+        if self.id == 0
+            || self.sample_rate == 0
+            || self.channels == 0
+            || usize::from(self.channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
+            || self.capacity_frames == 0
+            || self.capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
+            || self.decoded_capacity_frames == 0
+            || self.decoded_capacity_frames > 16 * 1024 * 1024 / usize::from(self.channels)
+            || self
+                .claimed_cursor
+                .is_some_and(|cursor| cursor.generation >= 1 << 62)
+        {
+            return Err(invalid("invalid recorded stream format"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecordedStreamReplacement {
+    pub voice_id: VoiceId,
+    pub stream: RecordedStream,
+    pub release: Option<RecordedStream>,
+    pub start_frame: u64,
+    pub looping: bool,
+    pub loop_region: Option<std::ops::Range<u64>>,
+    pub offset_seconds: f64,
+}
+
+impl RecordedStreamReplacement {
+    pub fn validate(&self) -> Result<(), AudioError> {
+        self.stream.validate()?;
+        if let Some(release) = self.release {
+            release.validate()?;
+        }
+        if !self.offset_seconds.is_finite() {
+            return Err(invalid("invalid recorded stream offset"));
+        }
+        Ok(())
     }
 }

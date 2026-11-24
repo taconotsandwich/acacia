@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_capture_api::FadeState;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
@@ -19,7 +20,7 @@ use acacia_audio_mixer::voice::modulation::ModulationCombination;
 use acacia_audio_mixer::voice::modulation::ModulationTarget;
 use acacia_audio_mixer::voice::modulation::Modulator;
 use acacia_audio_mixer::voice::modulation::ModulatorSource;
-use acacia_audio_mixer::voice::{fade::state::FadeState, modulation::ModulatorState};
+use acacia_audio_mixer::voice::modulation::ModulatorState;
 
 fn graph() -> Box<BusGraph> {
     let config = AudioConfig {

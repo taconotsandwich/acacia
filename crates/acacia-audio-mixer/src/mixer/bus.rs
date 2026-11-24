@@ -3,7 +3,7 @@ use crate::analysis::{AnalyzerSlots, empty_slots};
 use crate::dsp::chain::EffectChain;
 use crate::mixer::graph::meter::BusMeterInternal;
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 use acacia_audio_core::BusId;
 use acacia_audio_core::memory::AudioMemoryInternal;

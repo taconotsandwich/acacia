@@ -358,10 +358,9 @@ fn command_capture_transition_decisions_preserve_cancellation_between_check_and_
     assert!(original.try_cancel());
     assert!(!original.commit_fade(90, 100));
     assert!(original.cancellation_won());
-    let failed = acacia_audio_mixer::command_capture::graph_replay::ReplayFailure::new(
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let failed =
+        acacia_audio_capture_api::ReplayFailure::new(&acacia_audio_core::AudioMemory::default())
+            .unwrap();
     let replay = TransitionProgress::replay(
         gate,
         100,
@@ -377,7 +376,7 @@ fn command_capture_transition_decisions_preserve_cancellation_between_check_and_
         assert!(replay.cancellation_won());
     });
     assert_eq!((memory.allocations, memory.deallocations), (0, 0));
-    assert!(!failed.value.load(Ordering::Relaxed));
+    assert!(!failed.failed());
 }
 
 #[test]
@@ -408,7 +407,7 @@ fn command_capture_transition_replay_rejects_missing_or_reversed_runtime_observa
         AudioCommandReplay::new(broken, &acacia_audio_core::AudioMemory::default()).unwrap();
     assert!(replay.render(&mut [0.0; 128]).is_err());
     assert!(replay.render(&mut [0.0; 128]).is_err());
-    let trace = acacia_audio_mixer::command_capture::decision::DecisionTrace::default();
+    let trace = acacia_audio_capture_api::DecisionTrace::default();
     trace.enable();
     assert!(trace.query(|| true));
     assert!(!trace.query(|| false));

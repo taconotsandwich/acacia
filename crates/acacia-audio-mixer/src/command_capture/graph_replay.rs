@@ -6,15 +6,10 @@ use super::{
 use crate::source_graph::runtime::prepare::storage::Storage;
 
 use crate::{GraphSignal, GraphValue};
+use acacia_audio_capture_api::ReplayFailure;
 use acacia_audio_core::AudioError;
-use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_core::memory::{
-    MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec,
-};
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use acacia_audio_core::memory::{buffer::DspBuffer, vector::DspVec};
+use std::sync::Arc;
 test_access! {
 
 pub(crate) struct ReplayContext {
@@ -46,33 +41,7 @@ impl ReplayContext {
         self.graphs.failed()
             || self.analyzers.failed()
             || self.streams.failed()
-            || self.decision_failure.value.load(Ordering::Relaxed)
-    }
-}
-test_access! {
-
-#[derive(Debug)]
-pub(crate) struct ReplayFailure {
-#[cfg(feature="test-support")]
-    pub value: AtomicBool,
-#[cfg(not(feature="test-support"))]
-    pub(crate) value: AtomicBool,
-    _storage: MemoryReservation,
-}
-}
-
-impl ReplayFailure {
-    test_access! {
-        pub(super) fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Arc<Self>, AudioError> {
-            let storage = memory.reserve(
-                acacia_audio_core::AudioMemoryCategory::Dsp,
-                arc_storage_bytes::<Self>() as u64,
-            )?;
-            Ok(Arc::new(Self {
-                value: AtomicBool::new(false),
-                _storage: storage,
-            }))
-        }
+            || self.decision_failure.failed()
     }
 }
 test_access! {
@@ -122,7 +91,7 @@ impl ReplayGraphInputs {
             || next.application.dsp_sample != dsp_sample
             || next.application.order < order
         {
-            self.failed.value.store(true, Ordering::Relaxed);
+            self.failed.mark_failed();
             return None;
         }
         if next.application.order > order {
@@ -153,7 +122,7 @@ impl ReplayGraphInputs {
             .get(self.cursor)
             .is_some_and(|next| next.application.sample_index <= tick)
         {
-            self.failed.value.store(true, Ordering::Relaxed);
+            self.failed.mark_failed();
         }
     }
 
@@ -205,7 +174,7 @@ impl ReplayGraphInputs {
 impl GraphReplayRegistry {
     test_access! {
         pub(super) fn new(
-            log: &AudioCommandCaptureLog,
+            log: &AudioCommandCaptureLog<super::MixerCaptureDocument>,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<Self, AudioError> {
             let mut layouts = DspVec::default();
@@ -356,7 +325,7 @@ impl GraphReplayRegistry {
     }
 
     pub(super) fn failed(&self) -> bool {
-        self.failed.value.load(Ordering::Relaxed)
+        self.failed.failed()
     }
 }
 

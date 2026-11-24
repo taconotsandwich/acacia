@@ -2,12 +2,14 @@ use crate::config::AudioConfigInternal;
 
 use super::*;
 
-pub(super) fn log(log: &AudioCommandCaptureLog) -> Result<(usize, u64, usize), AudioError> {
+pub(super) fn log(
+    log: &AudioCommandCaptureLog<super::super::MixerCaptureDocument>,
+) -> Result<(usize, u64, usize), AudioError> {
     let status = &log.status;
     let initial = log
         .checkpoint
         .as_ref()
-        .filter(|_| status.checkpoint == crate::AudioCheckpointStatus::Ready)
+        .filter(|_| status.checkpoint == acacia_audio_capture_api::AudioCheckpointStatus::Ready)
         .ok_or_else(|| invalid("recording has no complete mixer checkpoint"))?;
     let base = initial.position;
     if status.recording

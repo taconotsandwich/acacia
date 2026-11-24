@@ -1,6 +1,6 @@
 use super::{AudioCommandDisposition, RecordedMixerState, receipt::Receipt};
 use crate::mixer::MixerEngine;
-use serde::{Deserialize, Serialize};
+use acacia_audio_capture_api::AudioCheckpointStatus;
 use std::{
     io::{self, Write},
     sync::{
@@ -40,16 +40,6 @@ mod transitions;
 pub use groups::RecordedGroupCheckpoint;
 pub(crate) use samples::Samples;
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AudioCheckpointStatus {
-    #[default]
-    Pending,
-    Ready,
-    Unavailable,
-    CapacityExceeded,
-    Discarded,
-}
 test_access! {
 
 #[derive(Debug)]
@@ -77,7 +67,8 @@ impl Checkpoint {
         inputs: Arc<super::observations::InputCaptureBuffer>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let storage = super::storage::reserve::<Self, AtomicU8>(capacity, memory)?;
+        let storage =
+            acacia_audio_capture_api::storage::reserve::<Self, AtomicU8>(capacity, memory)?;
         Ok(Self {
             bytes: (0..capacity).map(|_| AtomicU8::new(0)).collect(),
             length: AtomicUsize::new(0),

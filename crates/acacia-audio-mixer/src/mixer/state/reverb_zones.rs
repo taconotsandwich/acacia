@@ -2,7 +2,7 @@ use super::{ActiveVoice, MixerEngine, RenderScratch};
 use crate::voice::fade::FadeInternal;
 use acacia_audio_spatial::reverb_zone::runtime::ZoneMix;
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 use crate::Fade;
 use crate::VoiceSend;

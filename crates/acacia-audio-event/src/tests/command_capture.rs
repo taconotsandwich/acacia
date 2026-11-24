@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_capture_api::{AudioCommandCaptureOptions, AudioCommandDisposition};
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::{
@@ -8,9 +9,6 @@ use acacia_audio_device::{
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command_capture::host::Rehost;
 use acacia_audio_mixer::host::MixerHost;
-use acacia_audio_mixer::{
-    command_capture::AudioCommandCaptureOptions, command_capture::AudioCommandDisposition,
-};
 use acacia_audio_mixer::{config::AudioConfig, mixer::state::MixerEngine};
 
 fn setup(

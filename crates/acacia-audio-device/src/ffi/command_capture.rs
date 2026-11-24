@@ -1,5 +1,5 @@
+use acacia_audio_capture_api::AudioCommandCaptureInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureInternal;
 
 pub mod logs;
 
@@ -39,8 +39,8 @@ use acacia_scripting_core::{
 
 use super::status_from_audio_error;
 use crate::{AudioCommandCapture, AudioState};
+use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::ffi::value;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 test_access! {
 
 type Registry<T> = OnceLock<Mutex<BTreeMap<u64, Arc<Registered<T>>>>>;
@@ -177,16 +177,12 @@ pub extern "C" fn acacia_audio_command_capture_snapshot(
     };
     let result = get(&CAPTURES, handle).and_then(|capture| {
         let memory = capture.memory();
-        let storage =
-            entry_storage::<acacia_audio_mixer::command_capture::json::JsonStorage>(memory)
-                .map_err(status_from_audio_error)?;
+        let storage = entry_storage::<acacia_audio_capture_api::JsonStorage>(memory)
+            .map_err(status_from_audio_error)?;
         let log = capture.snapshot();
-        let bytes = acacia_audio_mixer::command_capture::json::JsonStorage::encode(
-            &log,
-            isize::MAX as usize,
-            memory,
-        )
-        .map_err(status_from_audio_error)?;
+        let bytes =
+            acacia_audio_capture_api::JsonStorage::encode(&log, isize::MAX as usize, memory)
+                .map_err(status_from_audio_error)?;
         Ok(insert(&logs::LOGS, bytes, storage))
     });
     value::write(out, result)

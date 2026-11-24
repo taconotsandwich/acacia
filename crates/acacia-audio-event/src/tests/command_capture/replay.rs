@@ -1,5 +1,8 @@
 use super::*;
 use crate::*;
+use acacia_audio_capture_api::{
+    AudioCommandCaptureOptions, AudioCommandDisposition, AudioRecordedRenderBlock,
+};
 use acacia_audio_clock::FadeShape;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip, clip::Waveform};
 
@@ -13,9 +16,8 @@ use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
     channels::soundfield::AmbisonicOptions, command::AudioCommand, command::VoiceStart,
-    command_capture::AudioCommandCaptureOptions, command_capture::AudioCommandDisposition,
-    command_capture::AudioRecordedRenderBlock, config::AudioConfig, state::options::PlayOptions,
-    voice::fade::Fade, voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
+    config::AudioConfig, state::options::PlayOptions, voice::fade::Fade,
+    voice::granular::GranularOptions, voice::oscillator::OscillatorOptions,
     voice::time_stretch::TimeStretchOptions, voice::time_stretch::TimeStretchQuality,
 };
 
@@ -408,11 +410,9 @@ fn command_capture_replay_reconstructs_time_stretch_soundfield_and_initial_bus_e
 
 #[test]
 fn command_capture_timeline_stop_seals_admission_and_publishes_inflight_blocks() {
-    let timeline = acacia_audio_mixer::command_capture::timeline::Timeline::new(
-        1,
-        &acacia_audio_core::AudioMemory::default(),
-    )
-    .unwrap();
+    let timeline =
+        acacia_audio_capture_api::Timeline::new(1, &acacia_audio_core::AudioMemory::default())
+            .unwrap();
     let ticket = timeline.claim().unwrap();
     timeline.stop();
     assert!(timeline.claim().is_none());

@@ -71,7 +71,7 @@ test_access! {
 )]
 pub(crate) enum Reclaim {
     Midi(Box<crate::midi::sampler::Sampler>),
-    CommandTimeline(Arc<crate::command_capture::timeline::Timeline>),
+    CommandTimeline(Arc<acacia_audio_capture_api::Timeline>),
     ReverbZones(Box<acacia_audio_spatial::PreparedReverbZones>),
     MixMatrix(acacia_audio_core::PreparedMixMatrix),
     TimeStretch(Box<crate::voice::time_stretch::PreparedTimeStretch>),

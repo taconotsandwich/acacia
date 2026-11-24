@@ -22,7 +22,7 @@ use crate::mixer::reclaim::{
 
 use crate::mixer::voice_table::{ScheduledTable, VoiceTable};
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 use crate::voice::source::VoiceState;
 use crate::voice::stream::StreamingVoiceSource;

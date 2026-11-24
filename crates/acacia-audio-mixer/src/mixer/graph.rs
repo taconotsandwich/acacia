@@ -17,7 +17,7 @@ use acacia_audio_clock::SendTap;
 
 use crate::dsp::chain::EffectChain;
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 use crate::voice::modulation::block::ModulationBlock;
 

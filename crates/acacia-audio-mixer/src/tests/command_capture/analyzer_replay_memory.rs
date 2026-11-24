@@ -1,4 +1,5 @@
 use super::*;
+use crate::command_capture::MixerCaptureDocument;
 use acacia_audio_core::AudioMemory;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -13,7 +14,7 @@ fn recorded() -> RecordedAnalyzer {
     }
 }
 
-fn commands() -> Vec<AudioCommandRecord> {
+fn commands() -> Vec<AudioCommandRecord<MixerCaptureDocument>> {
     vec![AudioCommandRecord {
         sequence: 0,
         submitted_dsp_sample: 0,
@@ -71,11 +72,11 @@ fn analyzer_history_storage_follows_its_trace_without_callback_allocations() {
     });
     let operations = measure_memory_operations(|| {
         assert!(!recording.observe(2, 2, 48_000, 0, false));
-        assert!(!trace.failed.value.load(Ordering::Relaxed));
+        assert!(!trace.failed.failed());
         assert!(!recording.observe(2, 2, 48_000, 1, false));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert!(trace.failed.value.load(Ordering::Relaxed));
+    assert!(trace.failed.failed());
     drop(recording);
     drop(trace);
     assert_eq!(memory.usage(None).reserved_bytes, 0);

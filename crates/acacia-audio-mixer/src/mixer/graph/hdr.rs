@@ -10,7 +10,7 @@ use super::{BusGraph, RenderLimits};
 
 use crate::mixer::topology::BusRoute;
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 use crate::{BusHdrInspection, HdrConfig, HdrReleaseMode};
 use acacia_audio_core::memory::buffer::DspBuffer;

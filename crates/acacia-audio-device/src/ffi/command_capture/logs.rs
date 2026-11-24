@@ -6,7 +6,7 @@ use acacia_scripting_core::error_buffer::report;
 
 use super::{Registry, entry_storage, get, insert, release, status_from_audio_error, value};
 use crate::AudioCommandCaptureLog;
-use acacia_audio_mixer::command_capture::json::JsonStorage;
+use acacia_audio_capture_api::JsonStorage;
 
 pub(super) static LOGS: Registry<JsonStorage> = OnceLock::new();
 

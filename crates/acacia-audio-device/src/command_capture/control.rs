@@ -21,10 +21,10 @@ impl AudioCommandCapture {
         self.inner.snapshot().rehost::<DeviceHost>()
     }
 }
-impl acacia_audio_mixer::command_capture::AudioCommandCaptureInternal for AudioCommandCapture {
+impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCapture {
     #[cfg(feature = "ffi")]
     fn memory(&self) -> &AudioMemory {
-        acacia_audio_mixer::command_capture::AudioCommandCaptureInternal::memory(&self.inner)
+        acacia_audio_capture_api::AudioCommandCaptureInternal::memory(&self.inner)
     }
 }
 pub struct AudioCommandReplay {

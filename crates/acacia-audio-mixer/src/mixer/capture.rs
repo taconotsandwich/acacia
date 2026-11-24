@@ -13,7 +13,8 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use crate::analysis::AudioAnalyzer;
-use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
+use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition};
+use acacia_audio_capture_api::RecordedFileWrite;
 use acacia_audio_core::AudioError;
 
 #[cfg(feature = "test-support")]

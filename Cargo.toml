@@ -64,6 +64,7 @@ members = [
     "crates/acacia-audio-effects",
     "crates/acacia-audio-spatial",
     "crates/acacia-audio-clock",
+    "crates/acacia-audio-capture-api",
     "crates/acacia-audio-mixer",
     "crates/acacia-audio-device",
     "crates/acacia-audio-event",

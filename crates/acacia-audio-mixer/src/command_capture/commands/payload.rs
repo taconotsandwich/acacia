@@ -2,9 +2,7 @@ use serde::Serialize;
 
 use super::RecordedAudioCommand;
 
-use crate::command_capture::json::JsonStorage;
-
-pub(crate) use crate::command_capture::json::encoded_size;
+use acacia_audio_capture_api::JsonStorage;
 
 use acacia_audio_core::{AudioError, AudioMemory};
 test_access! {

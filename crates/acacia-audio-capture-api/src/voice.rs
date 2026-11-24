@@ -1,4 +1,14 @@
-use super::FadeShape;
+use acacia_audio_clock::FadeShape;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum RecordedGroupGate {
+    Waiting,
+    Started { dsp_sample: u64, render_frame: u64 },
+    Cancelled { render_frame: Option<u64> },
+    Rejected { render_frame: Option<u64> },
+}
 
 #[derive(Debug, Clone)]
 pub struct FadeState {
@@ -50,7 +60,7 @@ impl FadeState {
         self.advance_frames(1)
     }
 
-    pub(crate) fn advance_frames(&mut self, frames: u32) -> f32 {
+    pub fn advance_frames(&mut self, frames: u32) -> f32 {
         if !self.active {
             return self.current;
         }
@@ -71,7 +81,7 @@ impl FadeState {
         !self.active
     }
 
-    pub(crate) fn remaining_samples(&self) -> u32 {
+    pub fn remaining_samples(&self) -> u32 {
         if self.active {
             self.duration.saturating_sub(self.elapsed)
         } else {
@@ -80,7 +90,7 @@ impl FadeState {
     }
 }
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct RecordedFade {
     pub current: f32,
     pub target: f32,
@@ -92,39 +102,35 @@ pub struct RecordedFade {
 }
 
 impl RecordedFade {
-    test_access! {
-        pub(crate) fn capture(fade: &FadeState) -> Option<Self> {
-            let result = Self {
-                current: fade.current,
-                target: fade.target,
-                active: fade.active,
-                shape: fade.shape,
-                start: fade.start,
-                elapsed: fade.elapsed,
-                duration: fade.duration,
-            };
-            result.validate().ok().map(|()| result)
-        }
+    pub fn capture(fade: &FadeState) -> Option<Self> {
+        let result = Self {
+            current: fade.current,
+            target: fade.target,
+            active: fade.active,
+            shape: fade.shape,
+            start: fade.start,
+            elapsed: fade.elapsed,
+            duration: fade.duration,
+        };
+        result.validate().ok().map(|()| result)
     }
-    test_access! {
 
-        pub(crate) fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
-            if [self.current, self.target, self.start]
-                .iter()
-                .all(|value| value.is_finite())
-                && (!self.active || self.elapsed < self.duration)
-            {
-                Ok(())
-            } else {
-                Err(acacia_audio_core::AudioError::InvalidParameter {
-                    name: "recorded fade",
-                    reason: "invalid fade levels or cursor",
-                })
-            }
+    pub fn validate(self) -> Result<(), acacia_audio_core::AudioError> {
+        if [self.current, self.target, self.start]
+            .iter()
+            .all(|value| value.is_finite())
+            && (!self.active || self.elapsed < self.duration)
+        {
+            Ok(())
+        } else {
+            Err(acacia_audio_core::AudioError::InvalidParameter {
+                name: "recorded fade",
+                reason: "invalid fade levels or cursor",
+            })
         }
     }
 
-    pub(crate) fn prepare(self) -> FadeState {
+    pub fn prepare(self) -> FadeState {
         FadeState {
             current: self.current,
             target: self.target,
@@ -136,3 +142,7 @@ impl RecordedFade {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/fade.rs"]
+mod tests;

@@ -9,7 +9,7 @@ use crate::mixer::reclaim::Reclaim;
 
 use crate::mixer::voice_table::{ScheduledVoice, TableInsert};
 
-use crate::voice::fade::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 #[cfg(feature = "test-support")]
 pub mod capture;

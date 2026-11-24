@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 
 use super::*;
 use crate::GraphValue;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -46,7 +47,7 @@ pub(crate) struct GraphInputReceipt {
 
 impl GraphInputReceipt {
     fn new(memory: &acacia_audio_core::AudioMemory) -> Result<Self, AudioError> {
-        let storage = super::storage::reserve::<Self, ()>(0, memory)?;
+        let storage = acacia_audio_capture_api::storage::reserve::<Self, ()>(0, memory)?;
         Ok(Self {
             state: AtomicU8::new(0),
             sample_index: AtomicU64::new(0),
@@ -134,7 +135,7 @@ impl CaptureSlot {
             record.sequence = data.status.accepted_graph_inputs;
             let size = (data.records.len() + data.graph_inputs.len() < data.options.max_commands)
                 .then(|| {
-                    commands::encoded_size(
+                    acacia_audio_capture_api::json::encoded_size(
                         &record,
                         data.options.max_payload_bytes - data.status.payload_bytes,
                     )

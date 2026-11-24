@@ -79,7 +79,7 @@ dimension-3d = ["acacia-audio-mixer/dimension-3d",
 # unconditional here. The listener and source halves are layered on
 # `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
 # so a 3D-only game carries the 3D ABI and none of the 2D one.
-ffi = ["acacia-audio-clock/ffi", "acacia-audio-mixer/ffi",
+ffi = ["acacia-audio-clock/ffi", "acacia-audio-capture-api/ffi", "acacia-audio-mixer/ffi",
     "acacia-audio-spatial/ffi",
     "dep:acacia-scripting-core",
     "acacia-audio-core/ffi",
@@ -102,6 +102,7 @@ server = ["acacia-audio-mixer/server", ]
 acacia-audio-codec = { path = "../acacia-audio-codec" }
 acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-clock = { path = "../acacia-audio-clock" }
+acacia-audio-capture-api = { path = "../acacia-audio-capture-api" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-spatial = { path = "../acacia-audio-spatial" }

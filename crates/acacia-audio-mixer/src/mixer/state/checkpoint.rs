@@ -8,9 +8,9 @@ use crate::spatial::voice::RecordedSpatialVoice;
 use crate::spatial::voice::SpatialVoiceState;
 use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
-use crate::AudioCommandApplication;
 use crate::RecordedBusGraph;
 use crate::RecordedPreparedVoice;
+use acacia_audio_capture_api::AudioCommandApplication;
 use acacia_audio_core::{AudioError, SpeakerLayout};
 use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,7 @@ pub struct RecordedMixerState<
     pub paused: bool,
 }
 
-impl<D> crate::command_capture::Checkpoint<D> {
+impl<D> crate::command_capture::MixerCheckpoint<D> {
     pub(crate) fn voices(
         &self,
     ) -> impl Iterator<Item = &RecordedPreparedVoice<crate::RecordedPlayback<D>>> {

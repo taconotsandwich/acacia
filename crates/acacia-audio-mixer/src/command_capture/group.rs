@@ -3,11 +3,10 @@ use super::graph_replay::ReplayContext;
 use super::source::BorrowedPlayback;
 use crate::AudioCommand;
 use crate::command::VoiceGroupStorageInternal;
+use acacia_audio_capture_api::RecordedGroupGate;
 use acacia_audio_core::{AudioError, SpeakerLayout};
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 use std::sync::Arc;
-
-pub use crate::voice::group::RecordedGroupGate;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedVoiceGroup<V = Vec<RecordedPlayback>> {

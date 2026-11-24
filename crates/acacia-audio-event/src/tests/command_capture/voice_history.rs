@@ -1,9 +1,9 @@
+use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_device::command_capture::RecordedPreparedVoice;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::voice::modulation::LfoWaveform;
 use acacia_audio_mixer::voice::modulation::MAX_MODULATORS;
 use acacia_audio_mixer::voice::modulation::Modulator;
@@ -55,7 +55,7 @@ pub(super) fn context(run: &Run) -> ReplayContext {
             run.audio.clock_handle(),
             &acacia_audio_core::AudioMemory::default(),
         ),
-        decision_failure: acacia_audio_mixer::command_capture::graph_replay::ReplayFailure::new(
+        decision_failure: acacia_audio_capture_api::ReplayFailure::new(
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap(),

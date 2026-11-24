@@ -1,9 +1,8 @@
 use super::definition::AnalyzerReader;
 
 use super::*;
-use crate::command_capture::{
-    AudioCommandDisposition, AudioCommandRecord, RecordedAudioCommand, RecordedMixerCommand,
-};
+use crate::command_capture::{AudioCommandDisposition, RecordedAudioCommand, RecordedMixerCommand};
+use acacia_audio_capture_api::AudioCommandRecord;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{
     MemoryReservation, arc_storage_bytes, buffer::DspBuffer, vector::DspVec,
@@ -21,7 +20,7 @@ test_access! {
 pub(crate) struct AnalyzerReplayRegistry {
     memory: acacia_audio_core::AudioMemory,
     entries: DspVec<ReplayAnalyzer>,
-    failed: Arc<super::super::graph_replay::ReplayFailure>,
+    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
 }
 }
 
@@ -44,7 +43,7 @@ impl AnalyzerReplayRegistry {
 
 
         pub(in crate::command_capture) fn new(
-            commands: &[AudioCommandRecord],
+            commands: &[AudioCommandRecord<crate::command_capture::MixerCaptureDocument>],
             observations: Vec<RecordedAnalyzerObservation>,
             initial: Option<&crate::RecordedMixerState>,
             memory: &acacia_audio_core::AudioMemory,
@@ -118,9 +117,9 @@ impl AnalyzerReplayRegistry {
                 let index = entries
                     .binary_search_by_key(&observation.analyzer, |entry| entry.id)
                     .map_err(|_| invalid("analyzer observation requires an unrecorded resource"))?;
-                observation.event.validate(&entries[index].definition)?;
+                super::event::validate_event(observation.event, &entries[index].definition)?;
             }
-            let failed = super::super::graph_replay::ReplayFailure::new(memory)?;
+            let failed = acacia_audio_capture_api::ReplayFailure::new(memory)?;
             for entry in entries.iter_mut() {
                 let storage = memory.reserve(
                     acacia_audio_core::AudioMemoryCategory::Dsp,
@@ -149,7 +148,7 @@ impl AnalyzerReplayRegistry {
     }
 
     pub(in crate::command_capture) fn failed(&self) -> bool {
-        self.failed.value.load(Ordering::Relaxed)
+        self.failed.failed()
     }
     pub(in crate::command_capture) fn complete(&self) -> bool {
         self.entries.iter().all(|entry| {

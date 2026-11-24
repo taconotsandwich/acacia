@@ -12,12 +12,11 @@ use crate::{
     voice::source::VoiceState,
 };
 
+use acacia_audio_capture_api::RecordedFade;
 use acacia_audio_clock::clock::deadline::RecordedScheduledTime;
 use acacia_audio_clock::{AutomationCurve, AutomationPoint};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
-
-pub use crate::voice::fade::RecordedFade;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPreparedVoice<

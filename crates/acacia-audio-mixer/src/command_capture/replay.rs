@@ -1,12 +1,10 @@
+use acacia_audio_capture_api::AudioRecordedRenderBlock;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::collections::VecDeque;
 
 use super::RecordedAudioCommand;
 use super::commands::EncodedCommand;
-use super::{
-    AudioCommandApplication, AudioCommandCaptureLog, AudioCommandDisposition,
-    AudioRecordedRenderBlock,
-};
+use super::{AudioCommandApplication, AudioCommandCaptureLog, AudioCommandDisposition};
 use crate::mixer::MixerEngine;
 use acacia_audio_core::AudioError;
 
@@ -44,7 +42,7 @@ pub struct AudioCommandReplay {
 
 impl AudioCommandReplay {
     pub fn new(
-        mut log: AudioCommandCaptureLog,
+        mut log: AudioCommandCaptureLog<super::MixerCaptureDocument>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, AudioError> {
         let (channels, total_frames, max_frames) = validation::log(&log)?;
@@ -115,7 +113,7 @@ impl AudioCommandReplay {
             streams,
             schedule,
             graphs,
-            decision_failure: super::graph_replay::ReplayFailure::new(memory)?,
+            decision_failure: acacia_audio_capture_api::ReplayFailure::new(memory)?,
         };
         mixer.restore_checkpoint(initial, &mut context)?;
         Ok(Self {

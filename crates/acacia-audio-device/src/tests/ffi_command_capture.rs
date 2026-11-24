@@ -274,11 +274,8 @@ fn command_capture_ffi_rejects_bad_pointers_offsets_and_wrong_handle_kinds() {
         unsafe { acacia_audio_command_log_import(0, std::ptr::null(), 3, Out::from(&mut handle)) };
     assert_eq!(status, StatusCode::InvalidArgument);
     let memory = acacia_audio_core::AudioMemory::default();
-    let bytes =
-        acacia_audio_mixer::command_capture::json::JsonStorage::copy_from(&[1, 2, 3], &memory)
-            .unwrap();
-    let storage =
-        entry_storage::<acacia_audio_mixer::command_capture::json::JsonStorage>(&memory).unwrap();
+    let bytes = acacia_audio_capture_api::JsonStorage::copy_from(&[1, 2, 3], &memory).unwrap();
+    let storage = entry_storage::<acacia_audio_capture_api::JsonStorage>(&memory).unwrap();
     let log = insert(&logs::LOGS, bytes, storage);
     let mut output = [9; 4];
     let mut read = 99;

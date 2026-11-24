@@ -1,4 +1,5 @@
 use super::*;
+use crate::command_capture::MixerCaptureDocument;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
@@ -13,14 +14,14 @@ fn format() -> RecordedStream {
     }
 }
 
-fn commands() -> Vec<AudioCommandRecord> {
+fn commands() -> Vec<AudioCommandRecord<MixerCaptureDocument>> {
     vec![AudioCommandRecord {
         sequence: 0,
         submitted_dsp_sample: 0,
         disposition: AudioCommandDisposition::Dispatched,
         application: None,
         command: RecordedAudioCommand::StreamReplacement {
-            replacement: Box::new(crate::command_capture::RecordedStreamReplacement {
+            replacement: Box::new(acacia_audio_capture_api::RecordedStreamReplacement {
                 voice_id: acacia_audio_core::VoiceId(0),
                 stream: format(),
                 release: None,
@@ -81,15 +82,7 @@ fn stream_history_storage_follows_the_last_trace_and_reads_without_allocating() 
         assert!(trace.next().is_none());
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
-    assert!(
-        trace
-            .replay
-            .as_ref()
-            .unwrap()
-            .failed
-            .value
-            .load(Ordering::Relaxed)
-    );
+    assert!(trace.replay.as_ref().unwrap().failed.failed());
     drop(trace);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

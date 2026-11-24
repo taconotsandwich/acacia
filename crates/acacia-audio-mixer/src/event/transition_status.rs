@@ -45,13 +45,13 @@ pub struct RecordedTransitionProgress {
 #[derive(Debug)]
 pub struct TransitionProgress {
     #[cfg(feature = "test-support")]
-    pub cancellation: crate::command_capture::decision::DecisionTrace,
+    pub cancellation: acacia_audio_capture_api::DecisionTrace,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) cancellation: crate::command_capture::decision::DecisionTrace,
+    pub(crate) cancellation: acacia_audio_capture_api::DecisionTrace,
     #[cfg(feature = "test-support")]
-    pub fade_commit: crate::command_capture::decision::DecisionTrace,
+    pub fade_commit: acacia_audio_capture_api::DecisionTrace,
     #[cfg(not(feature = "test-support"))]
-    pub(crate) fade_commit: crate::command_capture::decision::DecisionTrace,
+    pub(crate) fade_commit: acacia_audio_capture_api::DecisionTrace,
     replaying: bool,
     _storage: acacia_audio_core::memory::MemoryReservation,
     pub start: Arc<GroupStart>,
@@ -196,17 +196,17 @@ impl TransitionProgress {
         pub(crate) fn replay(
             start: Arc<GroupStart>,
             sample: u64,
-            cancellation: crate::command_capture::RecordedDecision,
-            fade: crate::command_capture::RecordedDecision,
-            failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
+            cancellation: acacia_audio_capture_api::RecordedDecision,
+            fade: acacia_audio_capture_api::RecordedDecision,
+            failed: Arc<acacia_audio_capture_api::ReplayFailure>,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<Self, AudioError> {
             Ok(Self {
-                cancellation: crate::command_capture::decision::DecisionTrace::replay(
+                cancellation: acacia_audio_capture_api::DecisionTrace::replay(
                     cancellation,
                     Arc::clone(&failed),
                 )?,
-                fade_commit: crate::command_capture::decision::DecisionTrace::replay(fade, failed)?,
+                fade_commit: acacia_audio_capture_api::DecisionTrace::replay(fade, failed)?,
                 replaying: true,
                 ..Self::new(start, sample, memory)?
             })

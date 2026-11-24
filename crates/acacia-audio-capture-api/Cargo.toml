@@ -1,0 +1,22 @@
+[package]
+name = "acacia-audio-capture-api"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+ffi = []
+test-support = []
+
+[dependencies]
+acacia-audio-core = { path = "../acacia-audio-core" }
+acacia-audio-clock = { path = "../acacia-audio-clock" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+
+[lints]
+workspace = true

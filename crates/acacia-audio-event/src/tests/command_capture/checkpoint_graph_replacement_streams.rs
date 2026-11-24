@@ -1,8 +1,8 @@
+use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_device::command_capture::RecordedSource;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
 use acacia_audio_mixer::command_capture::RecordedGraphClipSource;
 use acacia_audio_mixer::voice::stream::{StreamingVoiceProducer, streaming_voice_with_latency};
 

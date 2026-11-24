@@ -1,10 +1,11 @@
 use super::*;
-use crate::command_capture::{AudioCommandRecord, RecordedGraph, RecordedGraphReplacement};
+use crate::command_capture::{MixerCaptureDocument, RecordedGraph, RecordedGraphReplacement};
 use crate::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
+use acacia_audio_capture_api::AudioCommandRecord;
 use acacia_audio_core::AudioMemory;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn fixture() -> AudioCommandCaptureLog {
+fn fixture() -> AudioCommandCaptureLog<MixerCaptureDocument> {
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(
@@ -114,7 +115,7 @@ fn replay_input_storage_follows_the_last_consumer_without_callback_allocations()
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(actual, Some((0, Some(GraphValue::Float(0.25)))));
     assert_eq!(order, 3);
-    assert!(!inputs.failed.value.load(Ordering::Relaxed));
+    assert!(!inputs.failed.failed());
     drop(inputs);
     assert_eq!(memory.usage(None).reserved_bytes, 0);
 }

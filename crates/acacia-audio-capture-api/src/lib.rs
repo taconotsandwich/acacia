@@ -1,0 +1,37 @@
+pub mod analyzer;
+pub mod decision;
+pub mod document;
+pub mod json;
+pub mod storage;
+pub mod stream;
+pub mod timeline;
+pub mod types;
+pub mod voice;
+
+pub use analyzer::{
+    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
+    RecordedFileWrite,
+};
+pub use decision::{DecisionTrace, RecordedDecision, ReplayFailure};
+pub use document::{AudioCommandCaptureLog, AudioCommandRecord, CaptureDocument};
+pub use json::JsonStorage;
+pub use stream::{
+    CaptureEventHeader, RecordedStream, RecordedStreamEvent, RecordedStreamObservation,
+    RecordedStreamReadStatus, RecordedStreamReplacement, StreamingVoiceCursor,
+};
+pub use timeline::{AudioRecordedRenderBlock, Timeline};
+pub use types::{
+    AudioCheckpointStatus, AudioCommandApplication, AudioCommandCaptureOptions,
+    AudioCommandCaptureStatus, AudioCommandDisposition,
+};
+pub use voice::{FadeState, RecordedFade, RecordedGroupGate};
+
+pub trait AudioCommandCaptureInternal: Sized {
+    #[cfg(feature = "ffi")]
+    fn memory(&self) -> &acacia_audio_core::AudioMemory;
+}
+
+#[cfg(test)]
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;

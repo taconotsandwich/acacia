@@ -83,7 +83,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     let monitor = consumer.monitor();
     assert_eq!(
         monitor.cursor(),
-        Some(acacia_audio_mixer::voice::stream::StreamingVoiceCursor {
+        Some(acacia_audio_capture_api::StreamingVoiceCursor {
             generation: producer.generation(),
             consumed_frames: 0,
         })
@@ -134,7 +134,7 @@ fn streaming_voice_monitoring_tracks_buffered_and_underrun_frames_from_either_ha
     assert_eq!(monitor.ended_generation(), None);
     assert_eq!(
         monitor.cursor(),
-        Some(acacia_audio_mixer::voice::stream::StreamingVoiceCursor {
+        Some(acacia_audio_capture_api::StreamingVoiceCursor {
             generation,
             consumed_frames: 0,
         })

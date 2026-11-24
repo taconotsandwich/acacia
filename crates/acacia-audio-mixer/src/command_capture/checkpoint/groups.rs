@@ -2,9 +2,11 @@ use super::queue::CapturedQueue;
 
 use super::*;
 
-use crate::{RecordedGroupGate, voice::group::GroupStart};
+use crate::voice::group::GroupStart;
+use acacia_audio_capture_api::RecordedGroupGate;
 
 use acacia_audio_core::AudioError;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,7 +135,7 @@ pub(crate) fn prepare(
     recorded: &[RecordedGroupCheckpoint],
     frame: u64,
     transitions: &[Option<crate::RecordedTransition>],
-    failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
+    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<BTreeMap<u64, Arc<GroupStart>>, AudioError> {
     if recorded.len() > crate::mixer::voice_table::MAX_VIRTUAL_VOICES * 4 {
@@ -168,7 +170,7 @@ pub(crate) fn prepare(
         let mut gate = GroupStart::from_checkpoint(group.initial, group.outcome, frame, memory)?;
         if let Some(decision) = decisions.remove(&group.id) {
             gate.readiness =
-                super::super::decision::DecisionTrace::replay(decision, Arc::clone(&failed))?;
+                acacia_audio_capture_api::DecisionTrace::replay(decision, Arc::clone(&failed))?;
         }
         result.insert(group.id, Arc::new(gate));
     }

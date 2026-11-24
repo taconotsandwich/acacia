@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use super::{AudioPcmFormat, Shared, Sink, Tap};
 
 use crate::AudioPcmRead;
-use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedClipWrite};
+use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition};
+use acacia_audio_capture_api::RecordedClipWrite;
 use acacia_audio_core::{AudioClip, AudioError};
 #[cfg(feature = "test-support")]
 pub mod memory;

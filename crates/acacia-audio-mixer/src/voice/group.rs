@@ -1,4 +1,5 @@
 use crate::voice::monitor::VoiceMonitorInternal;
+use acacia_audio_capture_api::RecordedGroupGate;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{
     Arc,
@@ -8,15 +9,6 @@ use std::sync::{
 const WAITING: u64 = u64::MAX;
 const CANCELLED: u64 = u64::MAX - 1;
 const REJECTED: u64 = u64::MAX - 2;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
-pub enum RecordedGroupGate {
-    Waiting,
-    Started { dsp_sample: u64, render_frame: u64 },
-    Cancelled { render_frame: Option<u64> },
-    Rejected { render_frame: Option<u64> },
-}
 
 pub enum GroupStartState {
     Waiting,
@@ -30,7 +22,7 @@ pub enum GroupStartState {
 #[derive(Debug)]
 pub struct GroupStart {
     pub(crate) id: u64,
-    pub(crate) readiness: crate::command_capture::decision::DecisionTrace,
+    pub(crate) readiness: acacia_audio_capture_api::DecisionTrace,
     producers:
         [Option<crate::voice::stream::manual::PrimingSignal>; crate::command::MAX_GROUP_VOICES + 1],
     _storage: acacia_audio_core::memory::MemoryReservation,
@@ -193,12 +185,12 @@ impl GroupStart {
     }
 
     pub(crate) fn replay_readiness(
-        decision: crate::command_capture::RecordedDecision,
-        failed: Arc<crate::command_capture::graph_replay::ReplayFailure>,
+        decision: acacia_audio_capture_api::RecordedDecision,
+        failed: Arc<acacia_audio_capture_api::ReplayFailure>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
         Ok(Self {
-            readiness: crate::command_capture::decision::DecisionTrace::replay(decision, failed)?,
+            readiness: acacia_audio_capture_api::DecisionTrace::replay(decision, failed)?,
             ..Self::new(std::iter::empty(), memory)?
         })
     }

@@ -123,7 +123,7 @@ pub use plugin::{
 };
 
 #[cfg(test)]
-use acacia_audio_mixer::voice::fade::state::FadeState;
+use acacia_audio_capture_api::FadeState;
 
 #[cfg(test)]
 #[path = "tests/integration/mod.rs"]

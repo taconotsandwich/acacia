@@ -43,13 +43,11 @@ impl JsonStorage {
         &self.bytes
     }
 }
-test_access! {
 
-pub(crate) fn encoded_size(value: &impl Serialize, limit: usize) -> Option<usize> {
+pub fn encoded_size(value: &impl Serialize, limit: usize) -> Option<usize> {
     let mut writer = CountWriter { count: 0, limit };
     serde_json::to_writer(&mut writer, value).ok()?;
     Some(writer.count)
-}
 }
 
 struct CountWriter {
@@ -65,6 +63,7 @@ impl std::io::Write for CountWriter {
         self.count += bytes.len();
         Ok(bytes.len())
     }
+
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
@@ -83,6 +82,7 @@ impl std::io::Write for FixedWriter {
         self.bytes.extend_from_slice(bytes);
         Ok(bytes.len())
     }
+
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }

@@ -40,7 +40,7 @@ pub mod spatial;
 #[path = "spatial.rs"]
 #[cfg(not(feature = "test-support"))]
 mod spatial;
-pub(super) use payload::{EncodedCommand, Kind, encoded_size};
+pub(super) use payload::{EncodedCommand, Kind};
 
 macro_rules! value_commands {
     (lanes: [$($lane:ident: $module:ident),* $(,)?], $($name:ident { $($field:ident: $ty:ty),* $(,)? }),* $(,)?) => {
@@ -123,7 +123,7 @@ macro_rules! value_commands {
                                         Some(transition) => BorrowedCommand::Transition { transition },
                                         None => match super::mixer::BorrowedMixer::capture(other) {
                                             Some(command) => BorrowedCommand::Mixer { command },
-                                            None => match super::RecordedStreamReplacement::capture(other) {
+                                            None => match super::stream::capture_replacement(other) {
                                                 Some(replacement) => BorrowedCommand::StreamReplacement { replacement },
                                                 None => BorrowedCommand::Unavailable { command: unavailable_kind(other) },
                                             },
@@ -165,7 +165,7 @@ macro_rules! value_commands {
                     Self::Transition { transition } => return transition.prepare(layout, rate, context),
                     Self::Mixer { command } => return command.prepare(&mut context.analyzers, &mut context.schedule),
                     Self::Analyzer { command } => return command.prepare(&mut context.analyzers),
-                    Self::StreamReplacement { replacement } => return replacement.prepare(&mut context.streams),
+                    Self::StreamReplacement { replacement } => return super::stream::prepare_replacement(*replacement, &mut context.streams),
                     $(Self::$lane { command } => return command.prepare(layout, rate, context),)*
                     Self::Unavailable { .. } => return Err(super::replay::invalid("recording contains an unavailable replay recipe")),
                 })

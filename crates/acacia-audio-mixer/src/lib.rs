@@ -43,7 +43,6 @@ pub use analysis::{LoudnessHistogram, LoudnessSnapshot};
 pub use analysis::{OnsetEvent, OnsetOptions, OnsetSnapshot};
 pub use command::AudioCommand;
 pub use command::VoiceStart;
-pub use command_capture::AudioCheckpointStatus;
 pub use command_capture::RecordedBus;
 pub use command_capture::RecordedBusGraph;
 pub use command_capture::RecordedMixerCommand;
@@ -55,33 +54,23 @@ pub use command_capture::RecordedSpatialListener;
 pub use command_capture::RecordedSpatialVoice;
 pub use command_capture::RecordedVca;
 pub use command_capture::{
-    AudioCommandApplication, AudioCommandCapture, AudioCommandCaptureLog,
-    AudioCommandCaptureOptions, AudioCommandCaptureStatus, AudioCommandDisposition,
-    AudioCommandRecord, AudioCommandReplay, AudioRecordedRenderBlock, RecordedAudioCommand,
-    RecordedEffect, RecordedEffectChain, RecordedEffectParameter, RecordedPlayback,
-    RecordedPreparedCommand, RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp,
-    RecordedSource, RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand,
-    RecordedVoiceStart,
+    AudioCommandCapture, AudioCommandReplay, RecordedAudioCommand, RecordedEffect,
+    RecordedEffectChain, RecordedEffectParameter, RecordedPlayback, RecordedPreparedCommand,
+    RecordedSnapshotLayer, RecordedSnapshotMix, RecordedSnapshotRamp, RecordedSource,
+    RecordedSpatializers, RecordedTimeStretch, RecordedTimedCommand, RecordedVoiceStart,
 };
 pub use command_capture::{
     GraphInputApplication, GraphInputDisposition, RecordedGraph, RecordedGraphAsset,
     RecordedGraphClip, RecordedGraphClipSource, RecordedGraphInput, RecordedGraphReplacement,
     RecordedGraphReplacementState, RecordedGroupCheckpoint,
 };
+pub use command_capture::{RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition};
+pub use command_capture::{RecordedMidiSampler, RecordedVoiceGroup};
 pub use command_capture::{
-    RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
-    RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite, RecordedFileWrite,
-};
-pub use command_capture::{
-    RecordedDecision, RecordedFade, RecordedPendingSeek, RecordedPendingStop,
-    RecordedPreparedVoice, RecordedReverbSends, RecordedStreamRoute, RecordedTransition,
-    RecordedTransitionBridge, RecordedTransitionBridgeState, RecordedTransitionCheckpoint,
-    RecordedTransitionProgress, RecordedVoiceTransport,
-};
-pub use command_capture::{RecordedGroupGate, RecordedMidiSampler, RecordedVoiceGroup};
-pub use command_capture::{
-    RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
-    RecordedStreamReplacement,
+    RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
+    RecordedStreamRoute, RecordedTransition, RecordedTransitionBridge,
+    RecordedTransitionBridgeState, RecordedTransitionCheckpoint, RecordedTransitionProgress,
+    RecordedVoiceTransport,
 };
 pub use config::{AudioConfig, BusConfig};
 #[cfg(feature = "wav")]
@@ -128,9 +117,8 @@ pub use voice::{
     scoring::VirtualVoice,
     source::{VoiceSource, VoiceState},
     stream::{
-        STREAMING_VOICE_LATENCY_MS, StreamingVoiceConsumer, StreamingVoiceCursor,
-        StreamingVoiceMonitor, StreamingVoiceProducer, streaming_voice,
-        streaming_voice_with_latency,
+        STREAMING_VOICE_LATENCY_MS, StreamingVoiceConsumer, StreamingVoiceMonitor,
+        StreamingVoiceProducer, streaming_voice, streaming_voice_with_latency,
     },
 };
 

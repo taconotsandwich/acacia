@@ -1,6 +1,6 @@
 use super::*;
+use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
 use acacia_audio_mixer::command_capture::GraphInputDisposition;
 use acacia_audio_mixer::source_graph::GraphValue;
 use acacia_audio_mixer::source_graph::runtime::replacement::GraphVoice;

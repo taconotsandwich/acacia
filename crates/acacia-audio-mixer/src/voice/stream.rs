@@ -1,6 +1,7 @@
 use crate::input::drift::{
     AudioInputDriftOptions, AudioInputDriftStatus, DriftController, DriftMeter,
 };
+use acacia_audio_capture_api::StreamingVoiceCursor;
 use acacia_audio_clock::transport::Mailbox;
 use std::fmt;
 use std::sync::Arc;
@@ -17,12 +18,6 @@ const CONTROL_FLUSHING: u64 = 1 << 62;
 const CONTROL_FLAGS: u64 = CONTROL_ACTIVE | CONTROL_FLUSHING;
 const GENERATION_MASK: u64 = !CONTROL_FLAGS;
 const INITIAL_GENERATION: u64 = 1;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct StreamingVoiceCursor {
-    pub generation: u64,
-    pub consumed_frames: u64,
-}
 
 #[cfg(feature = "test-support")]
 pub mod buffer;

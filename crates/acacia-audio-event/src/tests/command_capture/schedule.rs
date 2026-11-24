@@ -34,7 +34,9 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
             &run.audio.memory(),
         )
         .unwrap();
-        let acacia_audio_mixer::RecordedAudioCommand::Timed { command } = encoded.decode() else {
+        let acacia_audio_mixer::command_capture::RecordedAudioCommand::Timed { command } =
+            encoded.decode()
+        else {
             panic!("timed MIDI command")
         };
         let AudioCommand::SendMidi { voice_id, packet } =
@@ -52,7 +54,9 @@ fn midi_capture_preserves_message_bytes_and_shared_musical_deadline_retiming() {
     let (encoded, _) =
         acacia_audio_mixer::command_capture::commands::encode(&update, 4096, &run.audio.memory())
             .unwrap();
-    let acacia_audio_mixer::RecordedAudioCommand::Timed { command } = encoded.decode() else {
+    let acacia_audio_mixer::command_capture::RecordedAudioCommand::Timed { command } =
+        encoded.decode()
+    else {
         panic!("timed update")
     };
     let AudioCommand::UpdateMusicalDeadlines(update) =

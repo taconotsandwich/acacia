@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
@@ -10,7 +11,6 @@ use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::command_capture::RecordedMixerCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
@@ -101,18 +101,10 @@ fn command_capture_replays_bus_graph_replacement_with_prepared_effects_fades_and
     )
     .unwrap();
     graph.buses[1].volume = 0.713;
-    graph.buses[1].fade = acacia_audio_mixer::voice::fade::state::FadeState::new_transition(
-        0.25,
-        0.713,
-        37,
-        FadeShape::Linear,
-    );
-    graph.vcas[0].fade = acacia_audio_mixer::voice::fade::state::FadeState::new_transition(
-        0.1,
-        0.7,
-        29,
-        FadeShape::Linear,
-    );
+    graph.buses[1].fade =
+        acacia_audio_capture_api::FadeState::new_transition(0.25, 0.713, 37, FadeShape::Linear);
+    graph.vcas[0].fade =
+        acacia_audio_capture_api::FadeState::new_transition(0.1, 0.7, 29, FadeShape::Linear);
     graph.buses[2].effects.bypass[0] = true;
     run.audio
         .try_send(AudioCommand::SetBusGraph { graph })

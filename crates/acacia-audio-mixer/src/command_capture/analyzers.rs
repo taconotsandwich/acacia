@@ -2,6 +2,10 @@ use super::{
     observations::InputCaptureBuffer, processor_snapshot::BorrowedSnapshot, replay::invalid,
 };
 use crate::{AudioCommand, analysis::AudioAnalyzer};
+use acacia_audio_capture_api::{
+    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedAnalyzerObservation, RecordedClipWrite,
+    RecordedFileWrite,
+};
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
@@ -23,13 +27,7 @@ mod definition;
 pub(super) use definition::AnalyzerReader;
 
 pub use definition::RecordedAnalyzerDefinition;
-#[cfg(feature = "test-support")]
-pub mod event;
-#[cfg(not(feature = "test-support"))]
 mod event;
-pub use event::{
-    RecordedAnalyzerBlock, RecordedAnalyzerEvent, RecordedClipWrite, RecordedFileWrite,
-};
 #[cfg(feature = "test-support")]
 pub mod pcm;
 #[cfg(not(feature = "test-support"))]
@@ -47,12 +45,6 @@ pub(crate) type BorrowedAnalyzer<'a> =
     RecordedAnalyzer<&'a RecordedAnalyzerDefinition, BorrowedSnapshot<'a>>;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RecordedAnalyzerObservation {
-    pub analyzer: u64,
-    pub event: RecordedAnalyzerEvent,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedAnalyzerCommand {
     pub target: EffectTarget,
@@ -64,7 +56,7 @@ pub struct RecordedAnalyzerCommand {
 struct AnalyzerReplay {
     observations: acacia_audio_core::memory::buffer::DspBuffer<RecordedAnalyzerObservation>,
     cursor: AtomicUsize,
-    failed: Arc<super::graph_replay::ReplayFailure>,
+    failed: Arc<acacia_audio_capture_api::ReplayFailure>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 test_access! {
@@ -146,7 +138,7 @@ impl AnalyzerRecording {
             {
                 return expected.reset;
             }
-            replay.failed.value.store(true, Ordering::Relaxed);
+            replay.failed.mark_failed();
             return false;
         }
         if let Some(capture) = &trace.capture {
@@ -186,7 +178,7 @@ impl AnalyzerRecording {
                         return true;
                     }
                 }
-                replay.failed.value.store(true, Ordering::Relaxed);
+                replay.failed.mark_failed();
                 return false;
             }
             let accepted = send();

@@ -12,11 +12,13 @@ use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 use acacia_audio_mixer::mixer::state::RecordedReflections;
 use std::collections::BTreeMap;
 
-pub type AudioCommandRecord =
-    acacia_audio_mixer::command_capture::AudioCommandRecord<crate::SourceGraphDefinition>;
+pub type AudioCommandRecord = acacia_audio_capture_api::AudioCommandRecord<
+    acacia_audio_mixer::command_capture::MixerCaptureDocument<crate::control_host::DeviceHost>,
+>;
 
-pub type AudioCommandCaptureLog =
-    acacia_audio_mixer::command_capture::AudioCommandCaptureLog<crate::SourceGraphDefinition>;
+pub type AudioCommandCaptureLog = acacia_audio_capture_api::AudioCommandCaptureLog<
+    acacia_audio_mixer::command_capture::MixerCaptureDocument<crate::control_host::DeviceHost>,
+>;
 
 pub type RecordedAudioCommand =
     acacia_audio_mixer::command_capture::RecordedAudioCommand<crate::SourceGraphDefinition>;

@@ -1,9 +1,9 @@
 use super::*;
+use acacia_audio_capture_api::AudioCheckpointStatus;
+use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_mixer::analysis::AudioAnalyzer;
-use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::TransitionLatePolicy;
 use acacia_audio_mixer::state::options::PlayOptions;

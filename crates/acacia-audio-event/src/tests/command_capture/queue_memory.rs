@@ -68,7 +68,7 @@ fn replay_charges_spare_render_block_capacity_and_releases_it_with_the_owner() {
     log.render_blocks.reserve(4096);
     let capacity = log.render_blocks.capacity();
     let spare_bytes = (capacity - log.render_blocks.len())
-        * size_of::<acacia_audio_mixer::command_capture::AudioRecordedRenderBlock>();
+        * size_of::<acacia_audio_capture_api::AudioRecordedRenderBlock>();
     let mut replay = AudioCommandReplay::new(log, &memory).unwrap();
     let expected = baseline + spare_bytes as u64;
     assert_eq!(

@@ -1,7 +1,6 @@
 use super::*;
-use crate::command_capture::stream::{
-    RecordedStreamEvent as Event, RecordedStreamReadStatus as Status, StreamTrace,
-};
+use crate::command_capture::stream::StreamTrace;
+use acacia_audio_capture_api::{RecordedStreamEvent as Event, RecordedStreamReadStatus as Status};
 
 impl StreamingVoiceConsumer {
     pub(crate) fn capture_reads(&mut self, trace: StreamTrace) {
@@ -58,15 +57,17 @@ impl StreamingVoiceSource {
         self.trace = None;
     }
 
-    pub(crate) fn recorded_initial_stream(&self) -> Option<crate::command_capture::RecordedStream> {
+    pub(crate) fn recorded_initial_stream(
+        &self,
+    ) -> Option<acacia_audio_capture_api::RecordedStream> {
         if self.read_started || self.decoded_frames != 0 || self.input_ended {
             return None;
         }
         self.recorded_stream()
     }
 
-    pub(crate) fn recorded_stream(&self) -> Option<crate::command_capture::RecordedStream> {
-        Some(crate::command_capture::RecordedStream {
+    pub(crate) fn recorded_stream(&self) -> Option<acacia_audio_capture_api::RecordedStream> {
+        Some(acacia_audio_capture_api::RecordedStream {
             id: self.trace.as_ref()?.id,
             sample_rate: self.ring.sample_rate,
             channels: self.ring.channels,

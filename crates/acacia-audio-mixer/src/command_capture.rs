@@ -1,7 +1,10 @@
+use acacia_audio_capture_api::document::CaptureDocument;
+use acacia_audio_capture_api::{
+    AudioCommandApplication, AudioCommandCaptureLog, AudioCommandCaptureOptions,
+    AudioCommandCaptureStatus, AudioCommandDisposition, AudioCommandRecord, Timeline,
+};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
-
-use serde::{Deserialize, Serialize};
 
 use crate::AudioCommand;
 use acacia_audio_core::AudioError;
@@ -18,45 +21,33 @@ pub(crate) mod checkpoint;
 pub mod observations;
 #[cfg(not(feature = "test-support"))]
 mod observations;
-#[cfg(feature = "test-support")]
-pub mod storage;
-#[cfg(not(feature = "test-support"))]
-mod storage;
 pub use crate::mixer::state::checkpoint::{RecordedMixerState, RecordedMixerVoice};
 pub use crate::spatial::voice::RecordedSpatialListener;
 pub use crate::spatial::voice::RecordedSpatialVoice;
-pub use checkpoint::{AudioCheckpointStatus, RecordedGroupCheckpoint};
+pub use checkpoint::RecordedGroupCheckpoint;
 #[cfg(feature = "test-support")]
 pub mod stream;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod stream;
 pub use analyzers::{
-    AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerBlock, RecordedAnalyzerCommand,
-    RecordedAnalyzerDefinition, RecordedAnalyzerEvent, RecordedAnalyzerObservation,
-    RecordedClipWrite, RecordedFileWrite,
-};
-pub use stream::{
-    RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus,
-    RecordedStreamReplacement,
+    AnalyzerRecording, RecordedAnalyzer, RecordedAnalyzerCommand, RecordedAnalyzerDefinition,
 };
 
 #[cfg(feature = "test-support")]
 pub mod commands;
 #[cfg(not(feature = "test-support"))]
 mod commands;
-#[cfg(feature = "test-support")]
-pub mod decision;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod decision;
-pub mod json;
-pub use decision::RecordedDecision;
+use acacia_audio_capture_api::{
+    RecordedAnalyzerObservation, RecordedDecision, RecordedFade, RecordedStream,
+    RecordedStreamObservation, RecordedStreamReplacement,
+};
 #[cfg(feature = "test-support")]
 pub mod transition_voice;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod transition_voice;
 pub use transition_voice::{
-    RecordedFade, RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice,
-    RecordedReverbSends, RecordedStreamRoute, RecordedVoiceTransport,
+    RecordedPendingSeek, RecordedPendingStop, RecordedPreparedVoice, RecordedReverbSends,
+    RecordedStreamRoute, RecordedVoiceTransport,
 };
 #[cfg(feature = "test-support")]
 pub mod transition;
@@ -73,11 +64,6 @@ pub mod receipt;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod receipt;
 pub use receipt::CapturedCommand;
-#[cfg(feature = "test-support")]
-pub mod timeline;
-#[cfg(not(feature = "test-support"))]
-pub(crate) mod timeline;
-pub use timeline::AudioRecordedRenderBlock;
 #[cfg(feature = "test-support")]
 pub mod source;
 #[cfg(not(feature = "test-support"))]
@@ -114,7 +100,7 @@ pub use mixer::RecordedMixerCommand;
 pub mod group;
 #[cfg(not(feature = "test-support"))]
 mod group;
-pub use group::{RecordedGroupGate, RecordedVoiceGroup};
+pub use group::RecordedVoiceGroup;
 #[cfg(feature = "test-support")]
 pub mod graph_inputs;
 #[cfg(not(feature = "test-support"))]
@@ -157,73 +143,32 @@ pub mod replay;
 mod replay;
 pub use replay::AudioCommandReplay;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct AudioCommandCaptureOptions {
-    pub max_checkpoint_bytes: usize,
-    pub max_input_bytes: usize,
-    pub max_commands: usize,
-    pub max_payload_bytes: usize,
-    pub max_render_blocks: usize,
-}
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[serde(bound = "")]
+pub struct MixerCaptureDocument<H: acacia_audio_clock::ports::ControlHost = crate::host::MixerHost>(
+    std::marker::PhantomData<H>,
+);
 
-impl Default for AudioCommandCaptureOptions {
-    fn default() -> Self {
-        Self {
-            max_checkpoint_bytes: 16 * 1024 * 1024,
-            max_input_bytes: 16 * 1024 * 1024,
-            max_commands: 4096,
-            max_payload_bytes: 16 * 1024 * 1024,
-            max_render_blocks: 65536,
-        }
-    }
-}
+type MixerCheckpointVoice<GraphDefinition> =
+    RecordedPreparedVoice<RecordedPlayback<GraphDefinition>>;
+pub(crate) type MixerCheckpoint<GraphDefinition> = RecordedMixerState<
+    RecordedBusGraph,
+    Vec<Option<RecordedMixerVoice<MixerCheckpointVoice<GraphDefinition>>>>,
+    Vec<Option<RecordedSpatialVoice>>,
+    acacia_audio_spatial::reverb_zone::RecordedReverbZones,
+    acacia_audio_core::SpeakerLayout,
+    Vec<u8>,
+    Vec<RecordedGroupCheckpoint>,
+    Vec<Option<RecordedTransition<Vec<MixerCheckpointVoice<GraphDefinition>>>>>,
+>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AudioCommandDisposition {
-    Queued,
-    /// The mixer dispatched the command; a voice may still reject its start.
-    Dispatched,
-    /// The mixer rejected the command's prepared shape before dispatch.
-    Rejected,
-    /// The queue/runtime dropped the command before dispatch.
-    Discarded,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AudioCommandApplication {
-    pub mixer: u64,
-    pub order: u64,
-    pub render_block: u64,
-    /// Valid output frames requested, including blocks rendered while paused.
-    pub render_frame: u64,
-    pub dsp_sample: u64,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct AudioCommandCaptureStatus {
-    pub checkpoint: AudioCheckpointStatus,
-    pub checkpoint_bytes: usize,
-    pub input_bytes: usize,
-    pub missed_input_observations: usize,
-    pub pending_input_observations: bool,
-    pub recording: bool,
-    pub accepted_commands: u64,
-    pub missed_commands: u64,
-    pub accepted_graph_inputs: u64,
-    pub missed_graph_inputs: u64,
-    pub queued_graph_inputs: usize,
-    pub applied_graph_inputs: usize,
-    pub discarded_graph_inputs: usize,
-    pub payload_bytes: usize,
-    pub queued: usize,
-    pub dispatched: usize,
-    pub rejected: usize,
-    pub discarded: usize,
-    pub unavailable: usize,
-    pub runtime_changed: bool,
-    pub pending_render_blocks: usize,
-    pub missed_render_blocks: usize,
+impl<H: acacia_audio_clock::ports::ControlHost> CaptureDocument for MixerCaptureDocument<H> {
+    type AnalyzerObservation = RecordedAnalyzerObservation;
+    type Checkpoint = MixerCheckpoint<crate::source_graph::definition::SourceGraphDefinition<H>>;
+    type Command = RecordedAudioCommand<crate::source_graph::definition::SourceGraphDefinition<H>>;
+    type Config = crate::AudioConfig;
+    type GraphInput = RecordedGraphInput;
+    type StreamObservation = RecordedStreamObservation;
 }
 
 /// Control-thread capture. Stopping seals new commands and render blocks;
@@ -245,7 +190,7 @@ impl AudioCommandCapture {
         self.slot.stop(&self.shared, false);
     }
 
-    pub fn snapshot(&self) -> AudioCommandCaptureLog {
+    pub fn snapshot(&self) -> AudioCommandCaptureLog<MixerCaptureDocument> {
         let data = self
             .shared
             .data
@@ -277,7 +222,7 @@ impl AudioCommandCapture {
                 {
                     observed.update(transition);
                 }
-                AudioCommandRecord {
+                AudioCommandRecord::<MixerCaptureDocument> {
                     sequence: record.sequence,
                     submitted_dsp_sample: record.sample,
                     command,
@@ -341,9 +286,9 @@ struct Shared {
     inputs: Arc<observations::InputCaptureBuffer>,
     config: crate::mixer::graph::config::PreparedConfig,
 #[cfg(feature="test-support")]
-    pub timeline: Arc<timeline::Timeline>,
+    pub timeline: Arc<Timeline>,
 #[cfg(not(feature="test-support"))]
-    timeline: Arc<timeline::Timeline>,
+    timeline: Arc<Timeline>,
     sample_rate: u32,
     start_sample: u64,
     generation: u64,
@@ -389,16 +334,16 @@ impl CaptureSlot {
                 reason: "a capture is recording or finishing an in-flight render block",
             });
         }
-        let storage = storage::reserve::<Shared, (PendingRecord, graph_inputs::PendingGraphInput)>(
-            options.max_commands,
-            memory,
-        )?;
+        let storage = acacia_audio_capture_api::storage::reserve::<
+            Shared,
+            (PendingRecord, graph_inputs::PendingGraphInput),
+        >(options.max_commands, memory)?;
         let begin_storage = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Recording,
             size_of::<CapturedCommand>() as u64,
         )?;
         let config = crate::mixer::graph::config::PreparedConfig::new(config, memory)?;
-        let timeline = Arc::new(timeline::Timeline::new(options.max_render_blocks, memory)?);
+        let timeline = Arc::new(Timeline::new(options.max_render_blocks, memory)?);
         let inputs = Arc::new(observations::InputCaptureBuffer::new(
             options.max_input_bytes,
             Arc::clone(&timeline),
@@ -563,12 +508,7 @@ impl CaptureSlot {
     }
 }
 
-pub trait AudioCommandCaptureInternal: Sized {
-    #[cfg(feature = "ffi")]
-    fn memory(&self) -> &acacia_audio_core::AudioMemory;
-}
-
-impl AudioCommandCaptureInternal for AudioCommandCapture {
+impl acacia_audio_capture_api::AudioCommandCaptureInternal for AudioCommandCapture {
     #[cfg(feature = "ffi")]
     fn memory(&self) -> &acacia_audio_core::AudioMemory {
         &self.shared.memory
@@ -576,7 +516,3 @@ impl AudioCommandCaptureInternal for AudioCommandCapture {
 }
 
 pub mod host;
-
-mod document;
-pub(crate) use document::Checkpoint;
-pub use document::{AudioCommandCaptureLog, AudioCommandRecord};
