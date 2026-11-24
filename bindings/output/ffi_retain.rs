@@ -3030,6 +3030,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_texture2d_create();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_texture2d_create_from_image();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_texture2d_destroy();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_texture2d_get_height();
@@ -3339,6 +3341,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_canvas_set();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_render_texture_set();
+        #[cfg(feature = "acacia-ui")]
+        fn acacia_ui_element_texture_set();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_presentation_actions_read();
         #[cfg(feature = "acacia-ui")]
@@ -6503,6 +6507,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_texture2d_create as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_texture2d_create_from_image as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_texture2d_destroy as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_texture2d_get_height as *const () as usize);
@@ -6812,6 +6818,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_canvas_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_render_texture_set as *const () as usize);
+    #[cfg(feature = "acacia-ui")]
+    black_box(acacia_ui_element_texture_set as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_presentation_actions_read as *const () as usize);
     #[cfg(feature = "acacia-ui")]

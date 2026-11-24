@@ -1,20 +1,22 @@
-//! Canvases drawn into a render texture, and render textures shown in an
-//! element of a canvas.
+//! Canvases drawn into a render texture, and render textures and runtime
+//! textures shown in an element of a canvas.
 
 use std::collections::HashMap;
 
 use acacia_core::Entity;
+use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, Handle, RenderTexture, RenderTextureFormat, RenderTextureRegistry, TextureFormat,
-    TextureStore,
+    GpuDevice, Handle, RenderTexture, RenderTextureFormat, RenderTextureRegistry,
+    RuntimeTextureFormat, Tex2DRegistry, TextureFormat, TextureStore,
 };
+use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraViewport, CameraViewportProviders};
 use acacia_ui::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui::systems::*;
 use acacia_ui::{
-    UiDocumentStore, UiElementImage, UiElementImages, set_element_image, ui_element_image_pump,
-    ui_element_image_system,
+    UiDocumentStore, UiElementId, UiElementImage, UiElementImages, set_element_image,
+    ui_element_image_pump, ui_element_image_system,
 };
 use acacia_ui_paint::batch::{UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::{UiDrawList, UiDynamicFramePumps, UiDynamicImageSources};
@@ -195,6 +197,39 @@ fn draw_into(
     .unwrap();
 }
 
+/// The gallery's `#image` element, by its canvas and handle.
+fn image_element(authored: &World) -> (Entity, UiElementId) {
+    let store = authored.resource::<UiDocumentStore>();
+    let (canvas, state) = store.iter().next().expect("the gallery canvas is mounted");
+    (*canvas, state.element_handle("image").unwrap())
+}
+
+/// The world that draws the gallery `authored` holds, its `#image` element
+/// showing the image it was handed from the registry `R`, with `prepare` run
+/// before that image is first copied.
+fn showing<R: Resource>(
+    gpu: &GpuDevice,
+    authored: &mut World,
+    prepare: impl FnOnce(&mut World),
+) -> (World, Box<dyn RenderFeature>) {
+    settle(authored);
+    let list = authored.remove_resource::<UiDrawList>().unwrap();
+    configured_world(gpu, list, OUTPUT, CanvasMode::Overlay, |world| {
+        world.insert_resource(authored.remove_resource::<UiOverlayDrawList>().unwrap());
+        world.insert_resource(authored.remove_resource::<UiDocumentStore>().unwrap());
+        world.insert_resource(authored.remove_resource::<UiDynamicImageSources>().unwrap());
+        world.insert_resource(authored.remove_resource::<UiElementImages>().unwrap());
+        world.insert_resource(authored.remove_resource::<R>().unwrap());
+        world.insert_resource(authored.remove_resource::<TextureStore>().unwrap());
+        world.insert_resource(acacia_loader::AssetServer::new());
+        let mut pumps = UiDynamicFramePumps::new();
+        pumps.register(ui_element_image_pump);
+        world.insert_resource(pumps);
+        prepare(world);
+        ui_element_image_system(world);
+    })
+}
+
 /// An element handed a render texture draws what the texture held when it
 /// was copied, and a later copy replaces it.
 #[test]
@@ -210,11 +245,7 @@ fn an_element_shows_the_render_texture_it_was_handed() {
         .expect("a render texture with area is created");
     authored.insert_resource(targets);
     authored.insert_resource(textures);
-    let (canvas, element) = {
-        let store = authored.resource::<UiDocumentStore>();
-        let (canvas, state) = store.iter().next().expect("the gallery canvas is mounted");
-        (*canvas, state.element_handle("image").unwrap())
-    };
+    let (canvas, element) = image_element(&authored);
     set_element_image(
         &mut authored,
         canvas,
@@ -222,21 +253,8 @@ fn an_element_shows_the_render_texture_it_was_handed() {
         Some(UiElementImage::RenderTexture(target.to_bits())),
     )
     .unwrap();
-    settle(&mut authored);
-    let list = authored.remove_resource::<UiDrawList>().unwrap();
-    let (mut world, feature) = configured_world(&gpu, list, OUTPUT, CanvasMode::Overlay, |world| {
-        world.insert_resource(authored.remove_resource::<UiOverlayDrawList>().unwrap());
-        world.insert_resource(authored.remove_resource::<UiDocumentStore>().unwrap());
-        world.insert_resource(authored.remove_resource::<UiDynamicImageSources>().unwrap());
-        world.insert_resource(authored.remove_resource::<UiElementImages>().unwrap());
-        world.insert_resource(authored.remove_resource::<RenderTextureRegistry>().unwrap());
-        world.insert_resource(authored.remove_resource::<TextureStore>().unwrap());
-        world.insert_resource(acacia_loader::AssetServer::new());
-        let mut pumps = UiDynamicFramePumps::new();
-        pumps.register(ui_element_image_pump);
-        world.insert_resource(pumps);
+    let (mut world, feature) = showing::<RenderTextureRegistry>(&gpu, &mut authored, |world| {
         draw_into(&gpu, world, target, [255, 0, 0, 255], [0, 0, 255, 255]);
-        ui_element_image_system(world);
     });
     let draw = |world: &World| {
         render_prepared(
@@ -261,4 +279,71 @@ fn an_element_shows_the_render_texture_it_was_handed() {
     let redrawn = draw(&world);
     assert_pixel(&redrawn, [24, 16], [0, 255, 0, 255], 1);
     assert_pixel(&redrawn, [24, 32], [0, 255, 0, 255], 1);
+}
+
+/// A 4x2 image, `top` over `bottom`, encoded as a 24-bit BMP. Its rows are
+/// stored bottom-up, in blue, green, red order, and 12 bytes need no padding.
+fn bmp(top: [u8; 3], bottom: [u8; 3]) -> Vec<u8> {
+    let pixels: Vec<u8> = [bottom, top]
+        .iter()
+        .flat_map(|[r, g, b]| [*b, *g, *r].repeat(4))
+        .collect();
+    let mut bytes = b"BM".to_vec();
+    bytes.extend_from_slice(&(54 + pixels.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(&[0; 4]);
+    bytes.extend_from_slice(&54u32.to_le_bytes());
+    bytes.extend_from_slice(&40u32.to_le_bytes());
+    bytes.extend_from_slice(&4i32.to_le_bytes());
+    bytes.extend_from_slice(&2i32.to_le_bytes());
+    bytes.extend_from_slice(&1u16.to_le_bytes());
+    bytes.extend_from_slice(&24u16.to_le_bytes());
+    bytes.extend_from_slice(&[0; 24]);
+    bytes.extend_from_slice(&pixels);
+    bytes
+}
+
+/// An element handed a runtime texture draws the encoded image decoded into
+/// it.
+#[test]
+fn an_element_shows_the_image_decoded_into_a_texture() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let image =
+        acacia_image::decode_image(&bmp([255, 255, 0], [0, 255, 255])).expect("a BMP decodes");
+    assert_eq!((image.width, image.height), (4, 2));
+    let mut authored = gallery::authored("", "", false, SIZE);
+    let mut registry = Tex2DRegistry::new();
+    let mut textures = TextureStore::new();
+    let texture = registry
+        .create(image.width, image.height, RuntimeTextureFormat::RGBA8Srgb)
+        .expect("a texture with area is created");
+    assert!(registry.set_pixels(texture, &image.data));
+    registry
+        .ensure_gpu_texture(texture, &gpu, &mut textures)
+        .expect("the texture uploads");
+    authored.insert_resource(registry);
+    authored.insert_resource(textures);
+    let (canvas, element) = image_element(&authored);
+    set_element_image(
+        &mut authored,
+        canvas,
+        element,
+        Some(UiElementImage::Texture(texture.to_bits())),
+    )
+    .unwrap();
+    let (world, feature) = showing::<Tex2DRegistry>(&gpu, &mut authored, |_| {});
+    let shown = render_prepared(
+        &gpu,
+        &world,
+        feature.as_ref(),
+        OUTPUT,
+        CanvasMode::Overlay,
+        [SIZE; 2],
+    );
+    // The 32px image stretches the image's two rows over [8, 24] and
+    // [24, 40] down.
+    assert_pixel(&shown, [24, 16], [255, 255, 0, 255], 1);
+    assert_pixel(&shown, [24, 32], [0, 255, 255, 255], 1);
+    assert_pixel(&shown, [4, 4], [0, 0, 0, 255], 1);
 }

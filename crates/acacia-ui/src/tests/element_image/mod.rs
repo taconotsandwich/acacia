@@ -1,14 +1,18 @@
-//! A script hands an element a render texture to show, and takes it back.
+//! A script hands an element a render texture or a runtime texture to show,
+//! and takes it back.
 //!
 //! Nothing here draws: what is pinned is which source the element draws, the
 //! refusals, and that a source never outlives the element, the canvas or the
-//! render texture it belongs to.
+//! texture it belongs to.
 
 use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
+use acacia_gpu::{
+    Handle, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry,
+    TextureHandle, TextureStore,
+};
 use acacia_ui_core::{CompiledUiDocument, DomTree};
 use acacia_ui_paint::{UiDynamicImageSources, UiDynamicSourceId, UiImageSource};
 
@@ -31,7 +35,8 @@ fn built() -> Arc<CompiledUiDocument> {
     Arc::new(crate::tests::from_dom(dom, Vec::new()))
 }
 
-/// One mounted canvas, an empty render texture registry and no GPU.
+/// One mounted canvas, empty render texture and runtime texture registries,
+/// and no GPU.
 struct Harness {
     world: World,
     canvas: Entity,
@@ -48,6 +53,7 @@ impl Harness {
         store.insert(canvas, instance);
         world.insert_resource(store);
         world.insert_resource(RenderTextureRegistry::new());
+        world.insert_resource(Tex2DRegistry::new());
         Self {
             world,
             canvas,
@@ -68,6 +74,30 @@ impl Harness {
             self.world
                 .resource_mut::<RenderTextureRegistry>()
                 .destroy(acacia_gpu::Handle::from_bits(bits))
+        );
+    }
+
+    /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture
+    /// when `uploaded`: nothing here draws, so none has to exist.
+    fn texture(&mut self, format: RuntimeTextureFormat, uploaded: bool) -> u64 {
+        let registry = self.world.resource_mut::<Tex2DRegistry>();
+        let handle = registry
+            .create(4, 2, format)
+            .expect("a texture with area is created");
+        if uploaded {
+            registry
+                .get_mut(handle)
+                .expect("the texture was just created")
+                .gpu_texture = Some(TextureHandle::from_bits(7));
+        }
+        handle.to_bits()
+    }
+
+    fn destroy_texture(&mut self, bits: u64) {
+        assert!(
+            self.world
+                .resource_mut::<Tex2DRegistry>()
+                .destroy_with_gpu_texture(Handle::from_bits(bits), &mut TextureStore::new())
         );
     }
 
@@ -264,6 +294,63 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
         .resource_mut::<UiDocumentStore>()
         .remove(harness.canvas);
     ui_element_image_system(&mut harness.world);
+    assert_eq!(harness.sources(), 0);
+    assert_eq!(harness.shown(), None);
+}
+
+#[test]
+fn an_element_shows_an_uploaded_texture_until_the_texture_is_destroyed() {
+    let mut harness = Harness::new();
+    let target = harness.target(RenderTextureFormat::Default);
+    let texture = harness.texture(RuntimeTextureFormat::RGBA8Srgb, true);
+
+    // A texture replaces a render texture through the same source.
+    assert_eq!(harness.show(target), Ok(()));
+    let drawn = harness.drawn();
+    assert_eq!(harness.set(Some(UiElementImage::Texture(texture))), Ok(()));
+    assert_eq!(harness.drawn(), drawn);
+    assert_eq!(
+        harness.drawn(),
+        Some(UiImageSource::Dynamic(harness.source()))
+    );
+    assert_eq!(harness.sources(), 1);
+    assert_eq!(harness.shown(), Some(UiElementImage::Texture(texture)));
+
+    ui_element_image_system(&mut harness.world);
+    assert_eq!(harness.shown(), Some(UiElementImage::Texture(texture)));
+
+    harness.destroy_texture(texture);
+    ui_element_image_system(&mut harness.world);
+    assert_eq!(harness.drawn(), None);
+    assert_eq!(harness.sources(), 0);
+    assert_eq!(harness.shown(), None);
+}
+
+#[test]
+fn a_texture_paint_cannot_show_is_refused() {
+    let mut harness = Harness::new();
+    let destroyed = harness.texture(RuntimeTextureFormat::RGBA8Srgb, true);
+    harness.destroy_texture(destroyed);
+    let linear = harness.texture(RuntimeTextureFormat::RGBA8, true);
+    let half = harness.texture(RuntimeTextureFormat::RGBA16F, true);
+    let pending = harness.texture(RuntimeTextureFormat::RGBA8Srgb, false);
+    for (bits, refusal) in [
+        (destroyed, UiElementImageRefusal::UnknownTexture),
+        (linear, UiElementImageRefusal::UnsupportedFormat),
+        (half, UiElementImageRefusal::UnsupportedFormat),
+        (pending, UiElementImageRefusal::NotUploaded),
+    ] {
+        assert_eq!(
+            harness.set(Some(UiElementImage::Texture(bits))),
+            Err(refusal)
+        );
+    }
+    harness.world.remove_resource::<Tex2DRegistry>();
+    assert_eq!(
+        harness.set(Some(UiElementImage::Texture(pending))),
+        Err(UiElementImageRefusal::UnknownTexture)
+    );
+    assert_eq!(harness.drawn(), None);
     assert_eq!(harness.sources(), 0);
     assert_eq!(harness.shown(), None);
 }

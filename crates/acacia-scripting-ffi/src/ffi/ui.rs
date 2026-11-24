@@ -33,7 +33,7 @@ pub use presentation::*;
 
 #[path = "ui/render_texture.rs"]
 mod render_texture;
-pub use render_texture::acacia_ui_element_render_texture_set;
+pub use render_texture::{acacia_ui_element_render_texture_set, acacia_ui_element_texture_set};
 
 // ---------------------------------------------------------------------------
 // Tests

@@ -1,4 +1,5 @@
 use super::gpu_resources::RemovedTextureGpuResources;
+use acacia_ecs::World;
 use acacia_gpu::handle::Handle;
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
 use acacia_scripting_core::StatusCode;
@@ -53,18 +54,7 @@ pub extern "C" fn acacia_texture2d_create(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
-        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
-        let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
-        let world = &mut *gpu_resources.world;
-        let destroyed = {
-            let reg = world.resource_mut::<Tex2DRegistry>();
-            if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
-                reg.destroy_with_gpu_texture(h, texture_store)
-            } else {
-                reg.destroy(h)
-            }
-        };
-        if destroyed {
+        if destroy(world, Handle::from_bits(handle)) {
             StatusCode::Ok
         } else {
             set_last_error("invalid texture handle");
@@ -83,40 +73,55 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
-    match with_world_mut(|world| {
-        let h: Handle<RuntimeTexture> = Handle::from_bits(handle);
-        let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
-        let world = &mut *gpu_resources.world;
-        {
-            let reg = world.resource_mut::<Tex2DRegistry>();
-            if let (Some(gpu), Some(texture_store)) = (
-                gpu_resources.gpu.as_ref(),
-                gpu_resources.texture_store.as_mut(),
-            ) {
-                if reg.ensure_gpu_texture(h, gpu, texture_store).is_some() {
-                    StatusCode::Ok
-                } else {
-                    set_last_error("invalid texture handle or GPU upload failed");
-                    StatusCode::InvalidArgument
-                }
-            } else {
-                match reg.get_mut(h) {
-                    Some(tex) => {
-                        tex.gpu_dirty = true;
-                        StatusCode::Ok
-                    }
-                    None => {
-                        set_last_error("invalid texture handle");
-                        StatusCode::InvalidArgument
-                    }
-                }
-            }
-        }
-    }) {
+    match with_world_mut(|world| apply(world, Handle::from_bits(handle))) {
         Some(status) => status,
         None => {
             set_last_error("no world pointer set");
             StatusCode::InternalError
+        }
+    }
+}
+
+/// Destroy `handle` and the GPU texture backing it, if any. False when no
+/// texture lives under the handle.
+pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool {
+    let mut gpu_resources = RemovedTextureGpuResources::take(world, false);
+    let world = &mut *gpu_resources.world;
+    let reg = world.resource_mut::<Tex2DRegistry>();
+    if let Some(texture_store) = gpu_resources.texture_store.as_mut() {
+        reg.destroy_with_gpu_texture(handle, texture_store)
+    } else {
+        reg.destroy(handle)
+    }
+}
+
+/// Upload `handle`'s pixels to its GPU texture, creating that texture first,
+/// when the world has a GPU; without one, mark the pixels for the upload that
+/// follows once it does.
+pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> StatusCode {
+    let mut gpu_resources = RemovedTextureGpuResources::take(world, true);
+    let world = &mut *gpu_resources.world;
+    let reg = world.resource_mut::<Tex2DRegistry>();
+    if let (Some(gpu), Some(texture_store)) = (
+        gpu_resources.gpu.as_ref(),
+        gpu_resources.texture_store.as_mut(),
+    ) {
+        if reg.ensure_gpu_texture(handle, gpu, texture_store).is_some() {
+            StatusCode::Ok
+        } else {
+            set_last_error("invalid texture handle or GPU upload failed");
+            StatusCode::InvalidArgument
+        }
+    } else {
+        match reg.get_mut(handle) {
+            Some(tex) => {
+                tex.gpu_dirty = true;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("invalid texture handle");
+                StatusCode::InvalidArgument
+            }
         }
     }
 }

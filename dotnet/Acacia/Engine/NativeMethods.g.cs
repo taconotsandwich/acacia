@@ -35048,6 +35048,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new runtime Texture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create_from_image")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_texture2d_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
+
+    internal static StatusCode acacia_texture2d_create_from_image(IntPtr data, int len, byte srgb, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create_from_image", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Destroy a runtime Texture, freeing its CPU buffer and GPU texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -39175,6 +39199,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_render_texture_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Show an applied RGBA8Srgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_texture_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
+
+    internal static StatusCode acacia_ui_element_texture_set(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_texture_set", __ffiStart);
         }
     }
 
