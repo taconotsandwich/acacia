@@ -505,6 +505,14 @@ fn bench_managed_script_cases(c: &mut Criterion<Instructions>, sample_seed: u64)
                 "scripting-rs.managed.two-fixed-16.1024",
                 (SCRIPT_CASES[2], 1_024_usize)
             ),
+            (
+                "scripting-rs.managed.empty-fields.10240",
+                (SCRIPT_CASES[0], 10_240_usize)
+            ),
+            (
+                "scripting-rs.managed.fixed-16.10240",
+                (SCRIPT_CASES[1], 10_240_usize)
+            ),
         ],
         |case_group: &mut BenchmarkGroup<'_, Instructions>, &(case, entity_count)| {
             case_group.throughput(Throughput::Elements(expected_managed_operations(
