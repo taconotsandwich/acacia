@@ -32,7 +32,7 @@ tilemap-viewport-end-to-end:
 
 # tilemap collision integration tests
 [private, group("tilemap")]
-[metadata("id=tilemap.collision-integration", "timeout=240", "host=per-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=tilemap.collision-integration", "timeout=240", "host=per-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest", "packages=acacia-tilemap,acacia-physics2d")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-integration:
