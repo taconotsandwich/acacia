@@ -319,3 +319,49 @@ fn source_inventory_errors_are_not_replaced_with_a_cache_identity() {
     assert!(error.contains("git ls-files failed"), "{error}");
     assert!(error.contains(root.path().to_str().unwrap()), "{error}");
 }
+
+#[test]
+fn instruction_runners_build_with_the_callgrind_shim() {
+    let registry = crate::test_support::registry(
+        r#"
+schema_version = 1
+sets = ["core"]
+[[targets]]
+id = "instructions"
+sets = ["core"]
+runner = "cargo-instructions"
+package = "package"
+bench = "bench"
+cases = ["core.instructions"]
+[[targets]]
+id = "callgrind"
+sets = ["core"]
+runner = "cargo-callgrind"
+package = "package"
+bench = "bench"
+cases = ["core.callgrind"]
+[[targets]]
+id = "criterion"
+sets = ["core"]
+runner = "cargo-criterion"
+package = "package"
+bench = "bench"
+metric = "nanoseconds"
+cases = ["core.criterion"]
+"#,
+    )
+    .unwrap();
+    let features = |id: &str| {
+        let mut target = registry.targets[id].clone();
+        target.features = vec!["required".to_owned()];
+        cargo_features(&target)
+    };
+    for id in ["instructions", "callgrind"] {
+        assert_eq!(
+            features(id),
+            ["required", "acacia-benchmark-support/callgrind"],
+            "{id}"
+        );
+    }
+    assert_eq!(features("criterion"), ["required"]);
+}

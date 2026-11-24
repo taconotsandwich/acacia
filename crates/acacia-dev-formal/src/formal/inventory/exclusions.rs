@@ -61,7 +61,7 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
-        rationale: "acacia-benchmark-support build script compiles the native Callgrind client-request bridge on Linux; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+        rationale: "acacia-benchmark-support build script compiles the native Callgrind client-request bridge on Linux when the callgrind feature is on; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-boot-linkcheck",
