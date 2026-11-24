@@ -2422,6 +2422,7 @@ dependencies = [
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-tools",
+ "acacia-shader",
  "acacia-spline",
  "acacia-tracing-test-support",
  "acacia-ui-api",

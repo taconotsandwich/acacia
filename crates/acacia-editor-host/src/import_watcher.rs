@@ -159,22 +159,30 @@ impl ImportWatcher {
     }
 
     pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
-        if self.has_work() {
+        if self.immediate_work() {
             return Some(now);
         }
-        if self.manifest_dirty {
-            return Some(self.manifest_retry_at.unwrap_or(now));
-        }
-        None
+        let pending = self.pending_imports.due(now);
+        let manifest = self.manifest_dirty.then(|| self.manifest_retry_at.unwrap_or(now));
+        crate::background_work::sooner(pending, manifest)
     }
 
-    /// Drive one tick: absorb events, resolve completed workers, and spawn the
-    /// next batch when the slot is free.
-    pub fn tick(&mut self, session: &mut EditorSession) -> ImportWatchUpdate {
-        self.tick_at(session, Instant::now())
+    fn immediate_work(&self) -> bool {
+        self.in_flight.is_some()
+            || self.dependency_index_retry_in_flight
+            || self.reconciliation.is_pending()
+            || self.ignore_dirty
+            || !self.requested_imports.is_empty()
+            || !self.handoff_changes.is_empty()
+            || self
+                .build_handoff
+                .as_ref()
+                .is_some_and(|ready| ready.strong_count() > 0)
     }
 
-    pub(crate) fn tick_at(&mut self, session: &mut EditorSession, now: Instant) -> ImportWatchUpdate {
+    /// Drive one tick at `now`: absorb events, resolve completed workers, and
+    /// spawn the next batch once the slot is free and the queue went quiet.
+    pub fn tick(&mut self, session: &mut EditorSession, now: Instant) -> ImportWatchUpdate {
         reap_finished_threads(&mut self.worker_threads);
         let mut changes = std::mem::take(&mut self.handoff_changes);
         changes.extend(self.drain_worker_messages(session));
@@ -196,7 +204,7 @@ impl ImportWatcher {
         if !busy {
             self.spawn_requested_import();
         }
-        if let Some(batch) = self.pending_imports.next_batch(busy || self.in_flight.is_some()) {
+        if let Some(batch) = self.pending_imports.next_batch(busy || self.in_flight.is_some(), now) {
             let batch = self.held_retries.merge_if_intersects(batch);
             if !batch.is_empty() {
                 self.spawn_batch(session, batch);
@@ -340,18 +348,9 @@ impl ImportWatcher {
 
     /// Whether an import is under way, or one waits for a tick to start it
     /// or to hand its result over.
+    #[cfg(test)]
     pub(crate) fn has_work(&self) -> bool {
-        self.in_flight.is_some()
-            || self.dependency_index_retry_in_flight
-            || self.reconciliation.is_pending()
-            || self.ignore_dirty
-            || self.pending_imports.has_pending()
-            || !self.requested_imports.is_empty()
-            || !self.handoff_changes.is_empty()
-            || self
-                .build_handoff
-                .as_ref()
-                .is_some_and(|ready| ready.strong_count() > 0)
+        self.immediate_work() || self.pending_imports.has_pending()
     }
 
     fn owns_flight(&self, job_id: EditorJobId) -> bool {
@@ -648,6 +647,9 @@ mod project_materials_tests;
 #[cfg(test)]
 #[path = "tests/import_watcher/queue_tests/mod.rs"]
 mod queue_tests;
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "tests/import_watcher/shader_bursts.rs"]
+mod shader_bursts;
 #[cfg(test)]
 #[path = "tests/import_watcher/test_support/mod.rs"]
 mod test_support;

@@ -119,7 +119,7 @@ fn an_import_under_way_is_work_until_a_tick_took_its_result() {
     let deadline = Instant::now() + Duration::from_secs(30);
     while watcher.has_work() {
         assert!(Instant::now() < deadline, "the import did not end");
-        watcher.tick(&mut session);
+        watcher.tick(&mut session, Instant::now());
         std::thread::sleep(Duration::from_millis(5));
     }
 }

@@ -606,7 +606,7 @@ impl BackgroundWorkCoordinator {
         let imports = state
             .import_watcher
             .as_mut()
-            .map(|watcher| watcher.tick(session))
+            .map(|watcher| watcher.tick(session, now))
             .unwrap_or_default();
         if !imports.observed_paths.is_empty() || imports.rescan {
             let from_assets = state.project_files.absorb_asset_updates(

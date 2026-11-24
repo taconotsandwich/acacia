@@ -3,15 +3,28 @@ use std::time::{Duration, Instant};
 
 pub(super) type ImportDependencyIndex = BTreeMap<String, Vec<String>>;
 
+/// How long the queue goes without a new source before its sources leave as
+/// one batch. The watch already settles each path for 400 ms, which folds
+/// repeated saves of one file; this window joins the different files of one
+/// burst, which settle up to a debouncer tick (100 ms) apart plus the spread
+/// of the saves. Every batch commits one generation and compiles the project's
+/// changed shaders once, so a burst compiles them once.
+pub(super) const BATCH_QUIET: Duration = Duration::from_millis(250);
+
 /// Settled project-relative source paths waiting for the single import worker.
 #[derive(Default)]
 pub(super) struct PendingImports {
     pending: BTreeSet<String>,
+    /// A source was noted since the last [`Self::next_batch`].
+    joined: bool,
+    /// The tick that last saw a source join.
+    joined_at: Option<Instant>,
 }
 
 impl PendingImports {
     pub(super) fn note(&mut self, path: String) {
         self.pending.insert(path);
+        self.joined = true;
     }
 
     pub(super) fn forget(&mut self, path: &str) {
@@ -22,11 +35,31 @@ impl PendingImports {
         self.pending.retain(|path| keep(path));
     }
 
-    pub(super) fn next_batch(&mut self, in_flight: bool) -> Option<Vec<String>> {
-        if in_flight || self.pending.is_empty() {
+    /// Take every queued source once the worker is free and none has joined
+    /// for [`BATCH_QUIET`]. A tick notes its sources before it asks, so a
+    /// source noted since the last call joined at `now`.
+    pub(super) fn next_batch(&mut self, in_flight: bool, now: Instant) -> Option<Vec<String>> {
+        if std::mem::take(&mut self.joined) {
+            self.joined_at = Some(now);
+        }
+        let settling = self
+            .joined_at
+            .is_some_and(|joined| now.saturating_duration_since(joined) < BATCH_QUIET);
+        if in_flight || settling || self.pending.is_empty() {
             return None;
         }
         Some(std::mem::take(&mut self.pending).into_iter().collect())
+    }
+
+    pub(super) fn due(&self, now: Instant) -> Option<Instant> {
+        if self.pending.is_empty() {
+            return None;
+        }
+        if self.joined {
+            return Some(now);
+        }
+        let ready_at = self.joined_at.map_or(now, |joined| joined + BATCH_QUIET);
+        Some(ready_at.max(now))
     }
 
     pub(super) fn has_pending(&self) -> bool {
