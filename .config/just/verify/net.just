@@ -132,13 +132,13 @@ net-browser-bindings:
 
 # headless Rust server with networking
 [private, group("network-integration"), group("network-fast")]
-[metadata("id=net.headless-native-sdk", "timeout=600", "host=per-host")]
+[metadata("id=net.headless-native-sdk", "timeout=600", "host=per-host", "packages=acacia-networking")]
 net-headless-native-sdk:
     cargo check --locked -p acacia-runtime --no-default-features --features server,scripting-rs,acacia-networking,dimension-2d
 
 # Rust-only server installs world replication
 [private, group("network-integration"), group("network-fast")]
-[metadata("id=net.headless-runtime", "timeout=600", "host=per-host", "kind=libtest")]
+[metadata("id=net.headless-runtime", "timeout=600", "host=per-host", "kind=libtest", "packages=acacia-networking")]
 net-headless-runtime:
     cargo test --locked -p acacia-runtime --no-default-features --features server,scripting-rs,acacia-networking,dimension-2d --lib network_package_installs_an_inert_world_session
 
@@ -146,7 +146,7 @@ net-headless-runtime:
 [private, group("network-integration"), group("network-fast")]
 [metadata("id=net.native-host-assets", "timeout=600", "host=per-host", "kind=libtest")]
 net-native-host-assets:
-    cargo test --locked -p acacia-runtime --no-default-features --features server,scripting-rs,acacia-networking,dimension-2d --lib native_host_loads_assets_through_its_installed_seam
+    cargo test --locked -p acacia-runtime --no-default-features --features server,scripting-rs,dimension-2d --lib native_host_loads_assets_through_its_installed_seam
 
 # WebSocket world bridge without QUIC
 [private, group("network-integration"), group("network-fast")]
@@ -284,31 +284,31 @@ net-transport-regressions:
 # pinned builder and reusable server runtime bases
 [private, metadata("id=net.server-base-images", "timeout=0", "host=net", "probe=oci-engine", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-server-base-images:
-    cargo test --locked -p acacia-cli --test integration server_images::server_base_images -- --ignored --exact --nocapture
+    cargo test --locked -p acacia-cli --no-default-features --test integration server_images::server_base_images -- --ignored --exact --nocapture
 
 # publish tested images through a temporary local registry
 [private, metadata("id=net.image-publish", "timeout=0", "host=net", "probe=oci-engine", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images")]
 net-image-publish:
-    cargo test --locked -p acacia-cli --test integration server_images::registry::tested_images_publish_by_digest -- --ignored --exact --nocapture
+    cargo test --locked -p acacia-cli --no-default-features --test integration server_images::registry::tested_images_publish_by_digest -- --ignored --exact --nocapture
 
 # Rust, CoreCLR, and mixed images with WebAssembly gameplay
 [private, metadata("id=net.server-images", "timeout=0", "host=net", "probe=oci-engine,chrome-for-testing", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images", "needs=chrome-for-testing,dotnet")]
 net-server-images:
-    cargo test --locked -p acacia-cli --test integration server_images::server_images -- --ignored --exact --nocapture
+    cargo test --locked -p acacia-cli --no-default-features --test integration server_images::server_images -- --ignored --exact --nocapture
 
 # packaged server Kubernetes lifecycle
 [private, metadata("id=net.kubernetes", "timeout=0", "host=net", "probe=oci-engine,kind,kubectl", "kind=libtest", "resource=dotnet-output,acacia-cli-bin,server-images", "needs=dotnet")]
 net-kubernetes:
-    cargo test --locked -p acacia-cli --test integration server_images::server_kubernetes -- --ignored --exact --nocapture
+    cargo test --locked -p acacia-cli --no-default-features --test integration server_images::server_kubernetes -- --ignored --exact --nocapture
 
 # network impairment conformance
 [private, group("network-extended")]
-[metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation,gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest", "needs=dotnet")]
+[metadata("id=net.impairment", "timeout=1800", "host=linux-x86_64", "probe=linux-network-isolation,gpu-adapter-any", "resource=dotnet-output,gpu,acacia-cli-bin", "kind=libtest", "needs=dotnet", "packages=acacia-rendering")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 net-impairment:
-    cargo test --locked -p acacia-cli --test net_impairment net_impairment -- --ignored --exact --nocapture
+    cargo test --locked -p acacia-cli --no-default-features --features acacia-rendering --test net_impairment net_impairment -- --ignored --exact --nocapture
 
 # Native plugin fields traverse the actual canonical replication codec.
 [private, group("network-integration"), group("network-fast")]
