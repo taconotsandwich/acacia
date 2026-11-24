@@ -13,6 +13,7 @@ use super::defaults::{finite_array2, finite_array3, finite_array4, finite_f32};
 pub(super) enum NodeCategory {
     Constant(PortType),
     Parameter(PortType),
+    Boundary(PortType),
     Arithmetic,
     Custom,
     VertexUV,
@@ -40,6 +41,9 @@ pub(super) fn plan_node(
     let key = node.kind.key.as_str();
     if let Some(plan) = super::textures::plan_node(key) {
         return Ok(plan);
+    }
+    if let Some(plan) = super::boundary::plan_node(node) {
+        return plan;
     }
     let (kind, category, master) = match key {
         ShaderGraphDescriptorKeys::NODE_CONSTANT_FLOAT => {
@@ -365,7 +369,7 @@ pub(super) fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCatego
     NodeCategory::Fixed { inputs, output }
 }
 
-fn property<'a>(node: &'a GraphNode, key: &str) -> Option<&'a GraphValue> {
+pub(in crate::graph_authoring) fn property<'a>(node: &'a GraphNode, key: &str) -> Option<&'a GraphValue> {
     node.properties
         .iter()
         .find(|(property, _)| property.as_str() == key)

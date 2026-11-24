@@ -1,9 +1,10 @@
+pub(super) mod boundary;
 mod custom;
-mod defaults;
+pub(super) mod defaults;
 pub(super) mod errors;
-mod nodes;
+pub(super) mod nodes;
 mod parameters;
-mod ports;
+pub(super) mod ports;
 mod textures;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

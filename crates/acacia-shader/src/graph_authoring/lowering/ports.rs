@@ -38,6 +38,11 @@ pub(super) fn port_semantic(
         NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_PARAMETER_VALUE => {
             Some((Output, 0, Exact(ty)))
         }
+        NodeCategory::Boundary(ty) => match key {
+            super::boundary::PORT_BOUNDARY_INPUT => Some((Input, 0, Exact(ty))),
+            super::boundary::PORT_BOUNDARY_OUTPUT => Some((Output, 0, Exact(ty))),
+            _ => None,
+        },
         NodeCategory::Arithmetic => match key {
             ShaderGraphDescriptorKeys::PORT_ARITHMETIC_A => Some((Input, 0, Exact(PortType::Float))),
             ShaderGraphDescriptorKeys::PORT_ARITHMETIC_B => Some((Input, 1, Exact(PortType::Float))),
@@ -134,7 +139,7 @@ fn constant_output_port(ty: PortType) -> &'static str {
     }
 }
 
-pub(super) fn port_type(reference: &DescriptorRef) -> Option<PortType> {
+pub(in crate::graph_authoring) fn port_type(reference: &DescriptorRef) -> Option<PortType> {
     match reference.key.as_str() {
         ShaderGraphDescriptorKeys::TYPE_FLOAT => Some(PortType::Float),
         ShaderGraphDescriptorKeys::TYPE_VEC2 => Some(PortType::Vec2),

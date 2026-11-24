@@ -4,18 +4,23 @@
 mod compiler;
 mod domain;
 mod lowering;
+mod subgraphs;
 
 use acacia_graph::{DescriptorRef, GraphCompileError, GraphDiagnostic, GraphDiagnostics, descriptor};
 
-pub use compiler::{CompiledShaderGraph, compile_shader_graph};
+pub use compiler::{CompiledShaderGraph, compile_shader_graph, compile_shader_subgraph};
 pub use domain::{shader_graph_node_is_polymorphic, shader_graph_node_kinds, shader_graph_port_is_polymorphic};
+pub use subgraphs::{
+    ShaderSubgraphDefault, ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortType,
+    shader_graph_is_subgraph,
+};
 
 /// Canonical descriptor key for Shader Graph source documents.
 pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
 pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-surface";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-subgraphs";
 
 /// Stable descriptor keys used by the Shader Graph authoring domain.
 pub struct ShaderGraphDescriptorKeys;
@@ -113,8 +118,24 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_CUSTOM_FUNCTION: &'static str = "acacia.shader.node.custom_function";
     pub const NODE_OUTPUT_UNLIT: &'static str = "acacia.shader.node.output.unlit";
     pub const NODE_OUTPUT_PBR: &'static str = "acacia.shader.node.output.pbr";
+    /// The output of a subgraph: one input port per interface output.
+    pub const NODE_OUTPUT_SUBGRAPH: &'static str = "acacia.shader.node.output.subgraph";
+    /// Reads one of a subgraph's interface inputs, which are its Input
+    /// variables.
+    pub const NODE_SUBGRAPH_INPUT: &'static str = "acacia.shader.node.subgraph.input";
+    /// Uses the subgraph its asset property names, with one port per
+    /// interface input and output.
+    pub const NODE_SUBGRAPH: &'static str = "acacia.shader.node.subgraph";
 
     pub const PROPERTY_FUNCTION_BODY: &'static str = "acacia.shader.property.function_body";
+    pub const PROPERTY_SUBGRAPH: &'static str = "acacia.shader.property.subgraph";
+    /// Prefix of a Subgraph node's input ports, followed by `.` and the
+    /// interface input's name.
+    pub const PORT_SUBGRAPH_INPUT_PREFIX: &'static str = "acacia.shader.port.subgraph.input";
+    /// Prefix of a Subgraph node's output ports and of a Subgraph Output
+    /// node's input ports, followed by `.` and the interface output's name.
+    pub const PORT_SUBGRAPH_OUTPUT_PREFIX: &'static str = "acacia.shader.port.subgraph.output";
+    pub const PORT_SUBGRAPH_INPUT_VALUE: &'static str = "acacia.shader.port.subgraph_input.value";
     pub const PORT_CUSTOM_INPUT_PREFIX: &'static str = "acacia.shader.port.custom.input";
     pub const PORT_CUSTOM_INPUT_A: &'static str = "acacia.shader.port.custom.input.a";
     pub const PROPERTY_VALUE: &'static str = "acacia.shader.property.value";

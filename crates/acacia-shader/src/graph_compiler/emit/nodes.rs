@@ -63,6 +63,7 @@ impl<'g> EmitCtx<'g> {
             NodeKind::Clamp => Some(self.ternary_call(id, "clamp")?),
             NodeKind::SmoothStep => Some(self.ternary_call(id, "smoothstep")?),
             NodeKind::Branch => Some(self.branch(id)?),
+            NodeKind::Convert(to) => Some((self.req_coerced(id, 0, *to)?, *to)),
             NodeKind::Lerp => {
                 let (a, at) = self.req(id, 0)?;
                 let (b, bt) = self.req(id, 1)?;

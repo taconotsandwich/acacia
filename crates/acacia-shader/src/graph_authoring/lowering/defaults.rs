@@ -91,6 +91,11 @@ pub(super) fn port_default(port: &GraphPort, ty: PortType) -> Result<Option<Node
     }))
 }
 
+/// The authored default `value` of a `ty` value, or why it cannot be one.
+pub(in crate::graph_authoring) fn checked_default(value: &GraphValue, ty: PortType) -> Result<PropertyDefault, String> {
+    numeric_default(value, ty).map_err(|error| default_error(ty, value, error))
+}
+
 pub(super) fn authored_nodes_reaching_master(master: NodeId, edges: &[EdgeIR]) -> HashSet<NodeId> {
     let mut reachable = HashSet::from([master]);
     let mut pending = vec![master];

@@ -110,6 +110,10 @@ pub enum NodeKind {
     // -- Logic --
     /// `cond: Bool, true: T, false: T -> T`; both branches are evaluated.
     Branch,
+    /// Its one input converted to the given type, as an edge into a port of
+    /// that type converts it. Stands where an inlined subgraph's interface
+    /// was, so its ports keep their declared types.
+    Convert(PortType),
 
     // -- Vector ops --
     Dot,
@@ -264,6 +268,7 @@ impl NodeKind {
             Clamp => "Clamp",
             SmoothStep => "SmoothStep",
             Branch => "Branch",
+            Convert(_) => "Convert",
             Dot => "Dot",
             Cross => "Cross",
             Normalize => "Normalize",
