@@ -1,35 +1,38 @@
+//! One sample's check: open it, play a frame, read its world back, and stop.
+
 use std::path::Path;
 
-use acacia_editor::host::EditorHost;
-use acacia_editor::session::EditorSession;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
-
-use super::fail_if_error;
-use crate::error::EditorCliError as CliError;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::api};
 
 const NODE_FILE_FORMAT_VERSION: u64 = 1;
 
-pub(super) fn inspect_project(
-    host: &EditorHost,
-    session: &mut EditorSession,
-    project: &Path,
-) -> Result<usize, CliError> {
+fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), String> {
+    match &response.error {
+        Some(error) => Err(format!("{action} failed: {}", error.message)),
+        None => Ok(()),
+    }
+}
+
+pub(super) fn inspect_project(project: &Path) -> Result<(), String> {
+    let (host, mut session) =
+        acacia_editor_cli::open_in_process(Some(project)).map_err(|err| err.to_string())?;
+
     let enter = host.dispatch(
-        session,
+        &mut session,
         EditorHostRequest::new(api::EDITOR_APPLICATION_ENTER_PLAY_MODE),
     );
     fail_if_error("enter play mode", &enter)?;
 
     let result = (|| {
         let step = host.dispatch(
-            session,
+            &mut session,
             EditorHostRequest::new(api::EDITOR_APPLICATION_STEP_FRAME)
                 .with_argument("frames", 1_u64.into()),
         );
         fail_if_error("step frame", &step)?;
 
         let snapshot = host.dispatch(
-            session,
+            &mut session,
             EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_STATE_SNAPSHOT),
         );
         fail_if_error("read play snapshot", &snapshot)?;
@@ -37,32 +40,27 @@ pub(super) fn inspect_project(
     })();
 
     let exit = host.dispatch(
-        session,
+        &mut session,
         EditorHostRequest::new(api::EDITOR_APPLICATION_EXIT_PLAY_MODE),
     );
     fail_if_error("exit play mode", &exit)?;
     let state = host.dispatch(
-        session,
+        &mut session,
         EditorHostRequest::new(api::EDITOR_APPLICATION_PLAY_MODE_STATE),
     );
     fail_if_error("read final play state", &state)?;
     if state.value.as_ref().and_then(EditorHostValue::as_str) != Some("Edit") {
-        return Err(CliError::Other(
-            "editor inspect did not return to edit mode".to_string(),
-        ));
+        return Err("inspection did not return to edit mode".to_string());
     }
     result
 }
 
-fn validate_snapshot(
-    snapshot: Option<&EditorHostValue>,
-    project: &Path,
-) -> Result<usize, CliError> {
+fn validate_snapshot(snapshot: Option<&EditorHostValue>, project: &Path) -> Result<(), String> {
     let Some(EditorHostValue::Object(fields)) = snapshot else {
-        return Err(CliError::Other(format!(
-            "editor inspect returned no world for {}",
+        return Err(format!(
+            "inspection returned no world for {}",
             project.display()
-        )));
+        ));
     };
     let version = fields
         .get("node_file")
@@ -72,28 +70,21 @@ fn validate_snapshot(
         })
         .and_then(EditorHostValue::as_u64);
     if version != Some(NODE_FILE_FORMAT_VERSION) {
-        return Err(CliError::Other(format!(
-            "editor inspect expected node file format version {} for {}",
+        return Err(format!(
+            "inspection expected node file format version {} for {}",
             NODE_FILE_FORMAT_VERSION,
             project.display()
-        )));
+        ));
     }
-    let node_count = fields
-        .get("node")
-        .and_then(|value| match value {
-            EditorHostValue::List(nodes) => Some(nodes.len()),
-            _ => None,
-        })
-        .unwrap_or_default();
-    if node_count == 0 {
-        return Err(CliError::Other(format!(
-            "editor inspect found an empty world for {}",
+    let has_nodes = matches!(
+        fields.get("node"),
+        Some(EditorHostValue::List(nodes)) if !nodes.is_empty()
+    );
+    if !has_nodes {
+        return Err(format!(
+            "inspection found an empty world for {}",
             project.display()
-        )));
+        ));
     }
-    Ok(node_count)
+    Ok(())
 }
-
-#[cfg(test)]
-#[path = "../tests/editor/inspect/mod.rs"]
-mod tests;

@@ -5,7 +5,7 @@ use tokio::sync::mpsc;
 fn send_tool(id: u64, route: &str) -> Value {
     json!({
         "jsonrpc": "2.0", "id": id, "method": "tools/call",
-        "params": { "name": "editor.dispatch", "arguments": { "api": route } }
+        "params": { "name": "editor.run", "arguments": { "operation": route } }
     })
 }
 
@@ -38,11 +38,12 @@ fn stalled_editor(path: &Path) -> (mpsc::UnboundedReceiver<Seen>, JoinHandle<()>
                 let mut stream = AsyncBufReader::new(stream);
                 let mut line = String::new();
                 stream.read_line(&mut line).await.unwrap();
-                let api = serde_json::from_str::<Value>(&line).unwrap()["api"]
-                    .as_str()
-                    .unwrap()
-                    .to_owned();
-                if api == api::HEADLESS_SNAPSHOT {
+                let operation =
+                    serde_json::from_str::<Value>(&line).unwrap()["arguments"]["operation"]
+                        .as_str()
+                        .unwrap()
+                        .to_owned();
+                if operation == api::HEADLESS_SNAPSHOT {
                     let reply = success_reply(json!({ "freshConnection": true }));
                     stream
                         .get_mut()
@@ -51,12 +52,12 @@ fn stalled_editor(path: &Path) -> (mpsc::UnboundedReceiver<Seen>, JoinHandle<()>
                         .unwrap();
                     return;
                 }
-                seen.send(Seen::Edit(api.clone())).unwrap();
+                seen.send(Seen::Edit(operation.clone())).unwrap();
                 line.clear();
                 // An interrupted request must close its connection. Reusing it
                 // could consume a late mutation reply as another call's reply.
                 assert_eq!(stream.read_line(&mut line).await.unwrap(), 0);
-                seen.send(Seen::Closed(api)).unwrap();
+                seen.send(Seen::Closed(operation)).unwrap();
             });
         }
     });
@@ -75,14 +76,14 @@ async fn assert_recovered(client: &mut McpClient) {
         .request(
             "tools/call",
             json!({
-                "name": "editor.dispatch", "arguments": { "api": api::HEADLESS_SNAPSHOT }
+                "name": "editor.run", "arguments": { "operation": api::HEADLESS_SNAPSHOT }
             }),
         )
         .await;
     assert_eq!(reply["result"]["isError"], false, "{reply}");
     let value: Value =
         serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(value["value"]["freshConnection"], true);
+    assert_eq!(value["freshConnection"], true);
 }
 
 #[tokio::test]
@@ -90,7 +91,7 @@ async fn timed_out_edits_release_the_connection_without_replay() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
-    let (mut client, _) = McpClient::connect(ShellProxy::new(path)).await;
+    let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
     client
         .send(&send_tool(100, api::WORLD_WORLD_NODES_CREATE_NODE))
         .await;
@@ -122,7 +123,7 @@ async fn cancellation_drops_every_edit_in_flight() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("editor.sock");
     let (mut events, shell) = stalled_editor(&path);
-    let (mut client, _) = McpClient::connect(ShellProxy::new(path)).await;
+    let (mut client, _) = McpClient::connect(EditorClient::new(path)).await;
     let create = api::WORLD_WORLD_NODES_CREATE_NODE.to_owned();
     let select = api::WORLD_SELECTION_SET.to_owned();
     client.send(&send_tool(100, &create)).await;

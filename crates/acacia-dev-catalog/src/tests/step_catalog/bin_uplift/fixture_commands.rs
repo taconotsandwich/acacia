@@ -229,6 +229,36 @@ fn cli_breadth_waits_for_the_play_child_its_tests_launch() {
 }
 
 #[test]
+fn cli_session_breadth_waits_for_the_managed_editor_its_sessions_load() {
+    use crate::step_catalog::EnvValue;
+
+    let steps = live_catalog_steps();
+    let sessions = steps
+        .iter()
+        .find(|step| step.id == "breadth.acacia-cli.editor-sessions")
+        .unwrap();
+    for producer in [
+        "import.fixture-worker",
+        "editor.play-child-fixture",
+        "editor.managed-declarations",
+    ] {
+        assert!(sessions.dependencies.iter().any(|id| id == producer));
+    }
+    assert_eq!(
+        sessions.env.get("ACACIA_EDITOR_DOTNET_DIR"),
+        Some(&EnvValue::Workspace(
+            "target/acacia-dev/editor-declarations/bin/Acacia.Editor/debug".to_owned()
+        ))
+    );
+    assert!(
+        sessions
+            .resources
+            .iter()
+            .any(|resource| resource == "dotnet-output")
+    );
+}
+
+#[test]
 fn ui_breadth_waits_for_the_worker_and_managed_editor_its_tests_read() {
     use crate::step_catalog::EnvValue;
 

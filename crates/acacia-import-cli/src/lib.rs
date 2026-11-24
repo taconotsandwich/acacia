@@ -9,5 +9,5 @@ pub use import::cmd_import;
 #[cfg(feature = "import-worker-fixtures")]
 pub use import_model::cmd_import_model_with_service;
 pub use import_model::{
-    ImportModelReport, StagedDependency, StagedDependencyKind, StagedModel, cmd_import_model,
+    ImportModelReport, StagedDependency, StagedDependencyKind, StagedModel, cmd_import_source,
 };

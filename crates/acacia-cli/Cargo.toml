@@ -9,16 +9,18 @@ name = "acacia"
 path = "src/main.rs"
 
 [dependencies]
-ctrlc = { workspace = true, optional = true }
-serde = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
+ctrlc = { workspace = true }
+serde.workspace = true
+serde_json.workspace = true
 acacia-test = { path = "../acacia-test", default-features = false, optional = true }
 acacia-test-runner = { path = "../acacia-test-runner", default-features = false, optional = true }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
+acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-build = { path = "../acacia-build", optional = true }
 acacia-project = { path = "../acacia-project" }
+acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-import-cli = { path = "../acacia-import-cli", optional = true }
 acacia-lightbake = { path = "../acacia-lightbake", features = ["scene"], optional = true }
 acacia-editor-cli = { path = "../acacia-editor-cli", optional = true }
@@ -38,7 +40,7 @@ acacia-browser-test-support = { path = "../acacia-browser-test-support" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-light3d = { path = "../acacia-light3d", features = ["authoring"] }
-acacia-process-supervisor = { path = "../acacia-process-supervisor" }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true
 tempfile.workspace = true
 toml = { workspace = true, features = ["parse"] }
@@ -52,14 +54,15 @@ libc = "=0.2.191"
 wayland-client = "=0.31.15"
 
 [features]
-test = ["dep:acacia-test", "dep:acacia-test-runner", "dep:serde", "dep:serde_json", "dep:ctrlc", "acacia-test-runner/build"]
+test = ["dep:acacia-test", "dep:acacia-test-runner", "acacia-test-runner/build"]
 default = ["build", "run", "test", "lighting"]
 full = ["build", "run", "import", "editor", "test", "lighting"]
 build = ["dep:acacia-build"]
 run = ["build", "dep:acacia-run"]
 import = ["dep:acacia-import-cli"]
 editor = ["dep:acacia-editor-cli"]
-lighting = ["dep:acacia-lightbake"]
+import-worker-fixtures = ["editor", "acacia-editor-cli/import-worker-fixtures"]
+lighting = ["build", "dep:acacia-lightbake"]
 dotnet-sdk-acceptance = ["acacia-build/dotnet-sdk-acceptance"]
 
 [lints]

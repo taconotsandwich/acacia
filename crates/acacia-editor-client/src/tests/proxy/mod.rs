@@ -7,7 +7,7 @@
 use super::*;
 use acacia_editor_protocol::routes::api;
 
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tokio::net::UnixListener;
 
 /// A success envelope in the editor session wire shape, tagged with `message`
@@ -55,7 +55,7 @@ async fn a_dead_connection_reconnects_and_retries_the_request_once() {
         vec![None, Some(success_line("second connection"))],
     ));
 
-    let proxy = ShellProxy::new(socket);
+    let mut proxy = EditorClient::new(socket);
     let response = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
@@ -77,7 +77,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
         vec![None, None, Some(success_line("third connection"))],
     ));
 
-    let proxy = ShellProxy::new(socket);
+    let mut proxy = EditorClient::new(socket);
     let error = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
         .await
@@ -91,7 +91,7 @@ async fn a_second_failure_surfaces_the_error_instead_of_retrying_again() {
 async fn a_missing_socket_fails_without_a_retry_and_names_the_path() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("absent.sock");
-    let proxy = ShellProxy::new(socket.clone());
+    let mut proxy = EditorClient::new(socket.clone());
 
     let error = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
@@ -114,6 +114,7 @@ async fn unacknowledged_mutations_are_not_replayed() {
         api::WORLD_WORLD_NODES_CREATE_NODE,
         api::GAME_VIEW_SEND_INPUT,
         "unknown.extension.command",
+        "agentic.run",
     ] {
         let dir = tempfile::tempdir().unwrap();
         let (socket, listener) = stub_socket(&dir);
@@ -121,7 +122,7 @@ async fn unacknowledged_mutations_are_not_replayed() {
             listener,
             vec![None, Some(success_line("next request"))],
         ));
-        let proxy = ShellProxy::new(socket);
+        let mut proxy = EditorClient::new(socket);
         let error = proxy
             .request(&EditorHostRequest::new(route))
             .await
@@ -141,11 +142,79 @@ async fn unacknowledged_mutations_are_not_replayed() {
 }
 
 #[tokio::test]
+async fn waiting_reconnects_by_job_id_and_returns_retained_failures_without_events() {
+    let dir = tempfile::tempdir().unwrap();
+    let (socket, listener) = stub_socket(&dir);
+    let server = tokio::spawn(async move {
+        for status in ["running", "failed"] {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut conn = BufReader::new(stream);
+            let mut line = String::new();
+            conn.read_line(&mut line).await.unwrap();
+            let request: Value = serde_json::from_str(&line).unwrap();
+            assert_eq!(request["api"], "agentic.observe");
+            assert_eq!(request["arguments"]["jobId"], "session:1");
+            let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected"}}});
+            let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
+            conn.get_mut()
+                .write_all(format!("{reply}\n").as_bytes())
+                .await
+                .unwrap();
+            // Closing the connection forces a query reconnect. A submission
+            // here would duplicate work and fail the request assertion above.
+        }
+    });
+    let mut client = EditorClient::new(socket);
+    let response = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        client.wait_for_job("session:1"),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(!response.is_success());
+    let job = serde_json::to_value(response.value).unwrap();
+    assert_eq!(job["result"]["error"]["code"], "fixture");
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_wait_ends_at_every_terminal_status() {
+    for status in [
+        "succeeded",
+        "failed",
+        "cancelled",
+        "abandoned",
+        "interrupted",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let (socket, listener) = stub_socket(&dir);
+        let job = json!({"jobId":"session:1","status":status,"cancellationRequested":false});
+        let reply = json!({"value":{"events":[],"cursor":"session:2","gap":false,"job":job},"error":null,"message":"","refreshHints":[]});
+        let server = tokio::spawn(serve(listener, vec![Some(format!("{reply}\n"))]));
+        let mut client = EditorClient::new(socket);
+        // No event to report, so only the status can end this wait early.
+        let response = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            client.invoke(
+                "agentic.observe",
+                json!({"jobId":"session:1","waitMs":30000}),
+            ),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("a {status} job left the wait running"))
+        .unwrap();
+        assert!(response.is_success(), "{status}: {response:?}");
+        server.await.unwrap();
+    }
+}
+
+#[tokio::test]
 async fn malformed_mutation_replies_are_not_replayed() {
     let dir = tempfile::tempdir().unwrap();
     let (socket, listener) = stub_socket(&dir);
     let shell = tokio::spawn(serve(listener, vec![Some("invalid JSON\n".to_string())]));
-    let proxy = ShellProxy::new(socket);
+    let mut proxy = EditorClient::new(socket);
     let error = proxy
         .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
         .await
@@ -168,8 +237,8 @@ async fn a_socket_another_user_serves_gets_no_request() {
         BufReader::new(stream).read_line(&mut line).await.unwrap();
         line
     });
-    let stranger = acacia_paths::runtime::current_user().wrapping_add(1);
-    let proxy = ShellProxy::for_user(socket, stranger);
+    let mut proxy = EditorClient::new(socket);
+    proxy.user = acacia_paths::runtime::current_user().wrapping_add(1);
 
     let error = proxy
         .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
@@ -185,77 +254,58 @@ async fn a_socket_another_user_serves_gets_no_request() {
     );
 }
 
-/// A Session reply naming the project an editor has open.
-fn session_line(project: &str) -> String {
-    let mut line = json!({
-        "value": { "projectPath": project },
-        "error": Value::Null,
-        "message": "",
-        "refreshHints": []
-    })
-    .to_string();
-    line.push('\n');
-    line
-}
-
-fn only_editor_in(dir: &tempfile::TempDir) -> ShellProxy {
-    ShellProxy::new(EditorTarget::OnlyEditorIn(dir.path().to_path_buf()))
-}
-
 #[tokio::test]
-async fn the_one_serving_editor_is_found_past_a_socket_left_behind() {
+async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
     let dir = tempfile::tempdir().unwrap();
-    drop(UnixListener::bind(dir.path().join("editor-0000000000000000.sock")).unwrap());
-    let listener = UnixListener::bind(dir.path().join("editor-1111111111111111.sock")).unwrap();
-    let shell = tokio::spawn(serve(listener, vec![Some(success_line("the only editor"))]));
-
-    let response = only_editor_in(&dir)
-        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
-        .await
-        .expect("the serving editor answers");
-
-    assert_eq!(response.message, "the only editor");
-    shell.await.unwrap();
-}
-
-#[tokio::test]
-async fn with_no_editor_serving_the_call_says_how_to_start_one() {
-    let dir = tempfile::tempdir().unwrap();
-
-    let error = only_editor_in(&dir)
-        .request(&EditorHostRequest::new(api::HEADLESS_SNAPSHOT))
-        .await
-        .unwrap_err();
-
-    assert!(error.contains("no editor is serving"), "{error}");
-    assert!(error.contains("--serve"), "{error}");
-}
-
-#[tokio::test]
-async fn several_serving_editors_are_named_instead_of_guessed() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut editors = Vec::new();
-    for (name, project) in [
-        ("editor-aaaaaaaaaaaaaaaa.sock", "/projects/first"),
-        ("editor-bbbbbbbbbbbbbbbb.sock", "/projects/second"),
-    ] {
-        let listener = UnixListener::bind(dir.path().join(name)).unwrap();
-        editors.push(tokio::spawn(serve(
-            listener,
-            vec![Some(session_line(project))],
-        )));
-    }
-
-    let error = only_editor_in(&dir)
-        .request(&EditorHostRequest::new(api::WORLD_WORLD_NODES_CREATE_NODE))
+    let (socket, listener) = stub_socket(&dir);
+    let project = std::env::current_dir().unwrap().canonicalize().unwrap();
+    let expected_project = project.clone();
+    let server = tokio::spawn(async move {
+        for session in ["first", "replacement"] {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut conn = BufReader::new(stream);
+            let mut line = String::new();
+            conn.read_line(&mut line).await.unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&line).unwrap()["api"],
+                "agentic.session"
+            );
+            let reply = json!({"value":{"session":session,"mode":"live","project":project},"error":null,"message":"","refreshHints":[]});
+            conn.get_mut()
+                .write_all(format!("{reply}\n").as_bytes())
+                .await
+                .unwrap();
+            if session == "first" {
+                line.clear();
+                conn.read_line(&mut line).await.unwrap();
+                let request: EditorHostRequest = serde_json::from_str(&line).unwrap();
+                assert_eq!(request.api, "agentic.run");
+                let target = request.target.unwrap();
+                assert_eq!(target.session, "first");
+                assert_eq!(target.mode, "live");
+                assert_eq!(target.project.as_ref(), Some(&expected_project));
+                // The operation was submitted but its acknowledgement is lost.
+            }
+        }
+    });
+    let mut client = EditorClient::targeted(
+        socket,
+        Target {
+            mode: HostMode::Live,
+            project: Some(".".into()),
+            session: None,
+        },
+    );
+    let error = client
+        .invoke("agentic.run", json!({"operation":"fixture.edit"}))
         .await
         .unwrap_err();
-
-    assert!(error.starts_with("2 editors are serving"), "{error}");
-    for expected in ["/projects/first", "/projects/second", "--project"] {
-        assert!(error.contains(expected), "{error}");
-    }
-    for editor in editors {
-        editor.await.unwrap();
-    }
+    assert!(error.contains("uncertain"), "{error}");
+    let error = client
+        .fork()
+        .invoke("agentic.list", json!({}))
+        .await
+        .unwrap_err();
+    assert!(error.contains("session changed"), "{error}");
+    server.await.unwrap();
 }

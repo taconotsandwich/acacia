@@ -278,6 +278,7 @@ _lint-editor *args:
         -p acacia-editor-build \
         -p acacia-editor-cdylib \
         -p acacia-editor-cli \
+        -p acacia-editor-client \
         -p acacia-editor-host \
         -p acacia-editor-mcp \
         -p acacia-editor-runtime \

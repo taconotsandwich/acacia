@@ -10,10 +10,7 @@ fn help_and_version_work_without_a_project_or_external_tools() {
     let directory = tempfile::tempdir().unwrap();
     for (arguments, usage) in [
         (&["--help"][..], "Usage: acacia <COMMAND>"),
-        (
-            &["validate-node", "--help"][..],
-            "Usage: acacia validate-node",
-        ),
+        (&["check", "--help"][..], "Usage: acacia check"),
         (&["pkg", "--help"][..], "Usage: acacia pkg <COMMAND>"),
     ] {
         let (stdout, stderr) = finished(run_cli(directory.path(), arguments), 0, arguments);
@@ -66,7 +63,7 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
     fs::write(&path, source).unwrap();
 
     let arguments = [
-        "validate-node",
+        "check",
         "staged node.acacia",
         "--path-label",
         "assets/world.acacia",
@@ -80,6 +77,75 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
 
     assert_eq!(fs::read(path).unwrap(), source);
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn project_check_collects_node_errors_and_returns_a_json_report() {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(
+        directory.path().join("acacia.toml"),
+        r#"
+[project]
+name = "check-fixture"
+[engine.packages]
+enabled = []
+"#,
+    )
+    .unwrap();
+    fs::create_dir_all(directory.path().join("assets/nested")).unwrap();
+    fs::write(directory.path().join("assets/first.acacia"), "invalid node").unwrap();
+    fs::write(
+        directory.path().join("assets/nested/second.acacia"),
+        "invalid node",
+    )
+    .unwrap();
+    fs::write(directory.path().join("assets/texture.png"), "not a node").unwrap();
+    let arguments = ["check", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["checked"], 3);
+    let errors = report["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 2, "{report}");
+    assert!(errors[0].as_str().unwrap().contains("first.acacia"));
+    assert!(errors[1].as_str().unwrap().contains("second.acacia"));
+}
+
+#[test]
+fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
+    let directory = tempfile::tempdir().unwrap();
+    let arguments = ["check", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["checked"], 1);
+    assert!(
+        report["errors"][0]
+            .as_str()
+            .unwrap()
+            .contains("acacia.toml")
+    );
+    assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
+}
+
+#[test]
+fn doctor_reports_missing_required_tools_without_modifying_the_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let arguments = ["doctor", "--json"];
+    let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["ready"], false);
+    let checks = report["checks"].as_array().unwrap();
+    let cargo = checks
+        .iter()
+        .find(|check| check["name"] == "cargo")
+        .unwrap();
+    assert_eq!(cargo["available"], false);
+    assert_eq!(cargo["required"], true);
+    let dotnet = checks
+        .iter()
+        .find(|check| check["name"] == "dotnet")
+        .unwrap();
+    assert_eq!(dotnet["required"], false);
+    assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
 /// Checks the exit code and returns stdout and stderr as text.
@@ -109,4 +175,65 @@ fn run_cli(directory: &Path, arguments: &[&str]) -> Output {
         &|| false,
     )
     .unwrap_or_else(|error| panic!("{error}"))
+}
+
+#[cfg(unix)]
+#[test]
+fn check_watch_checks_again_on_a_change_and_stops_cleanly_on_ctrl_c() {
+    use std::os::unix::process::CommandExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'watched'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    fs::create_dir(project.join("assets")).unwrap();
+    let log = project.join("watch.log");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_acacia"))
+        .current_dir(project)
+        .args(["check", "--watch"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(fs::File::create(&log).unwrap())
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    let checks = || {
+        fs::read_to_string(&log)
+            .unwrap()
+            .matches("checked ")
+            .count()
+    };
+    let eventually = |what: &str, done: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while !done() {
+            assert!(
+                Instant::now() < deadline,
+                "{what}: {}",
+                fs::read_to_string(&log).unwrap()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    eventually("the first check never ran", &|| checks() == 1);
+    fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = 'renamed'\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    eventually("a saved manifest did not check again", &|| checks() == 2);
+
+    // SAFETY: `kill` is given the id of a child this test owns and has not reaped.
+    assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGINT) }, 0);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "Ctrl-C did not stop the watch");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    assert!(status.success(), "{status}");
 }

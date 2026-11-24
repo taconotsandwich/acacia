@@ -16,6 +16,7 @@ use acacia_project::{
 };
 use wait_timeout::ChildExt;
 
+mod project;
 mod staging;
 
 use staging::stage_inspection_project;
@@ -90,11 +91,7 @@ pub(super) fn inspect_one(args: Vec<String>) -> Result<(), String> {
     let [project] = args.as_slice() else {
         return Err("internal inspect child requires one project path".to_string());
     };
-    acacia_editor_cli::cmd_editor(
-        Some(Path::new(project)),
-        acacia_editor_cli::EditorAction::Inspect,
-    )
-    .map_err(|err| err.to_string())
+    project::inspect_project(Path::new(project))
 }
 
 fn select_ids(selector: &str, presets: &[TemplatePreset]) -> Result<Vec<String>, String> {

@@ -22,7 +22,6 @@ use tokio::time::timeout;
 mod agent_tasks;
 mod options;
 mod requests;
-mod world_authoring;
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -38,14 +37,14 @@ struct McpClient {
 }
 
 impl McpClient {
-    async fn connect(proxy: ShellProxy) -> (Self, Value) {
+    async fn connect(proxy: EditorClient) -> (Self, Value) {
         let version = ProtocolVersion::V_2025_06_18;
         Self::connect_with(proxy, version.as_str()).await
     }
 
     /// [`McpClient::connect`] naming the protocol version the client asks for,
     /// for the tests that are about the handshake itself.
-    async fn connect_with(proxy: ShellProxy, protocol_version: &str) -> (Self, Value) {
+    async fn connect_with(proxy: EditorClient, protocol_version: &str) -> (Self, Value) {
         let (server_end, client_end) = tokio::io::duplex(1 << 16);
         let server = tokio::spawn(async move {
             let running = EditorMcpServer::new(proxy)
@@ -184,26 +183,18 @@ fn success_reply(value: Value) -> String {
     json!({ "value": value, "error": Value::Null, "message": "", "refreshHints": [] }).to_string()
 }
 
-fn unused_proxy() -> ShellProxy {
-    ShellProxy::new(PathBuf::from("/unused.sock"))
+fn unused_proxy() -> EditorClient {
+    EditorClient::new(PathBuf::from("/unused.sock"))
 }
 
-/// The seven tools `tools/list` advertises, in order. Naming them here is what
+/// The three tools `tools/list` advertises, in order. Naming them here is what
 /// makes the assertion one about the surface an agent is given, rather than one
 /// about whatever [`crate::tools::tool_list`] happens to hold.
-const ADVERTISED_TOOLS: [&str; 7] = [
-    "editor.dispatch",
-    "editor.describe",
-    "editor.viewport.render_frame",
-    "editor.game_view.render_frame",
-    "editor.game_view.play",
-    "editor.select",
-    "editor.set_property",
-];
+const ADVERTISED_TOOLS: [&str; 3] = ["editor.list", "editor.run", "editor.observe"];
 
 /// The handshake as a client sees it: a protocol revision this server serves is
 /// echoed back rather than replaced, the capabilities on the wire are the
-/// handler's own, and `tools/list` then advertises the seven tools with the
+/// handler's own, and `tools/list` then advertises the three tools with the
 /// schemas the route registry generates.
 #[tokio::test]
 async fn initialize_echoes_protocol_version_and_advertises_tools() {
@@ -303,16 +294,16 @@ async fn tools_call_forwards_to_the_socket_and_shapes_the_result() {
             let parsed: Value = serde_json::from_str(request).unwrap();
             assert_eq!(parsed.as_object().unwrap().len(), 2);
             assert!(parsed["arguments"].is_object());
-            success_reply(json!({ "echoedApi": parsed["api"] }))
+            success_reply(json!({ "echoedApi": parsed["arguments"]["operation"] }))
         }
     });
-    let (mut client, _) = McpClient::connect(ShellProxy::new(socket)).await;
+    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
     let response = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.dispatch",
-                "arguments": { "api": api::HEADLESS_SNAPSHOT }
+                "name": "editor.run",
+                "arguments": { "operation": api::HEADLESS_SNAPSHOT }
             }),
         )
         .await;
@@ -339,13 +330,13 @@ async fn render_frame_returns_an_image_block_and_meta_without_the_payload() {
             }))
         }
     });
-    let (mut client, _) = McpClient::connect(ShellProxy::new(socket)).await;
+    let (mut client, _) = McpClient::connect(EditorClient::new(socket)).await;
     let response = client
         .request(
             "tools/call",
             json!({
-                "name": "editor.viewport.render_frame",
-                "arguments": { "width": 4, "height": 4 }
+                "name": "editor.run",
+                "arguments": { "operation": api::VIEWPORT_RENDER_FRAME, "args": { "width": 4, "height": 4 } }
             }),
         )
         .await;
@@ -363,7 +354,7 @@ async fn render_frame_returns_an_image_block_and_meta_without_the_payload() {
         meta,
         json!({
             "width": 4, "height": 4, "nonBlank": true,
-            "pngBase64": "<returned as image content>"
+            "imageContentIndex": 0
         })
     );
     client.shutdown().await;
@@ -384,14 +375,14 @@ async fn editor_failures_are_is_error_results_not_protocol_errors() {
     assert_eq!(
         unknown["result"],
         json!({
-            "content": [{ "type": "text", "text": "unknown tool 'editor.nope'" }],
+            "content": [{ "type": "text", "text": "Unknown tool 'editor.nope'" }],
             "isError": true
         })
     );
 
     // A tool the registry knows, with no editor to reach: still a tool result.
     let unreachable = client
-        .request("tools/call", json!({ "name": "editor.describe" }))
+        .request("tools/call", json!({ "name": "editor.list" }))
         .await;
     assert!(unreachable.get("error").is_none(), "{unreachable}");
     assert_eq!(unreachable["result"]["isError"], true);

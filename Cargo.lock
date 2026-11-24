@@ -789,6 +789,7 @@ dependencies = [
  "acacia-editor-cli",
  "acacia-engine-identity",
  "acacia-file-lock",
+ "acacia-fs",
  "acacia-gpu-test-support",
  "acacia-import-cli",
  "acacia-light3d",
@@ -799,6 +800,7 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-project",
  "acacia-run",
+ "acacia-scripting-build",
  "acacia-test",
  "acacia-test-runner",
  "clap",
@@ -1013,6 +1015,7 @@ dependencies = [
  "acacia-dev-fixtures",
  "acacia-dev-support",
  "acacia-editor-cli",
+ "acacia-editor-protocol",
  "acacia-project",
  "libc",
  "tempfile",
@@ -1257,15 +1260,30 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-editor",
+ "acacia-editor-client",
  "acacia-editor-host",
  "acacia-editor-manifest",
  "acacia-editor-play",
  "acacia-editor-protocol",
+ "acacia-file-lock",
  "acacia-project",
  "clap",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "acacia-editor-client"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor-protocol",
+ "acacia-paths",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -1407,14 +1425,21 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-editor",
+ "acacia-editor-client",
  "acacia-editor-protocol",
  "acacia-editor-test-support",
  "acacia-paths",
  "axum",
+ "hyper",
+ "hyper-util",
+ "rcgen",
  "rmcp",
+ "rustls",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-rustls",
+ "tower",
 ]
 
 [[package]]
@@ -2927,9 +2952,12 @@ version = "0.1.0"
 dependencies = [
  "acacia-build",
  "acacia-fs",
+ "acacia-process-supervisor",
  "acacia-project",
+ "ctrlc",
  "tempfile",
  "thiserror 2.0.21",
+ "wait-timeout",
 ]
 
 [[package]]

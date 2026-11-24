@@ -5,7 +5,7 @@
 //! --target android` emits, installs it over `adb`, and starts the
 //! `NativeActivity`. iOS Simulator builds the generated Xcode project, installs
 //! the `.app` with `simctl`, and launches it. Web serves the generated browser
-//! bundle on localhost. Other targets return a clear unsupported-target error.
+//! bundle on localhost. Desktop targets launch the packaged application.
 
 use std::path::Path;
 use std::process::Command;
@@ -17,6 +17,7 @@ use acacia_build::{BuildOptions, EnvOverrides, cmd_build_with_options};
 use crate::error::RunError as CliError;
 
 mod android;
+mod desktop;
 mod ios;
 mod web;
 
@@ -43,8 +44,11 @@ pub fn cmd_run(
         TargetPlatform::Android => run_android(project_dir, profile, smoke),
         TargetPlatform::IosSimulator => run_ios_simulator(project_dir, profile, smoke),
         TargetPlatform::Web => web::run_web(project_dir, profile, smoke, web_port, open_browser),
+        target if target.supports_server_build() => {
+            desktop::run_desktop(project_dir, profile, target, smoke)
+        }
         other => Err(CliError::Other(format!(
-            "`acacia run` does not support target `{}` yet (Android, iOS Simulator, and Web only)",
+            "`acacia run` does not support target `{}` (use a native desktop, Android, iOS Simulator, or Web target)",
             other.as_str()
         ))),
     }

@@ -1,39 +1,46 @@
-//! What the command line and the environment select: which editor, and
-//! whether the streamable HTTP transport is served and where it binds.
+//! What the command line and the environment select: which host, and whether
+//! the streamable HTTP transport is served and where it binds.
 
-use std::ffi::OsString;
-use std::net::{Ipv4Addr, SocketAddr};
-use std::path::{Path, PathBuf};
-
-use crate::proxy::EditorTarget;
-use crate::{DEFAULT_HTTP_ADDR, parse_options};
+use super::*;
 
 fn arguments(list: &[&str]) -> Vec<String> {
     list.iter().map(|argument| argument.to_string()).collect()
 }
 
-/// `parse_options` with nothing in the environment but the HTTP variable.
+/// `parse_options` for a live host on a socket, with nothing in the environment
+/// but the HTTP variable.
 fn parse(list: &[&str], http_env: Option<&str>) -> Result<crate::Options, String> {
-    parse_options(arguments(list), None, None, http_env.map(str::to_string))
+    let mut all = arguments(&["--host=live", "--socket=/host.sock"]);
+    all.extend(arguments(list));
+    parse_options(all, None, None, http_env.map(str::to_string))
 }
 
-fn socket(path: &str) -> EditorTarget {
-    EditorTarget::Socket(PathBuf::from(path))
-}
-
-fn project_socket(project: &Path) -> EditorTarget {
-    EditorTarget::Socket(acacia_paths::runtime::editor_control_socket(project))
+#[test]
+fn host_mode_and_target_are_explicit() {
+    assert!(parse_options(Vec::new(), None, None, None).is_err());
+    assert!(parse_options(arguments(&["--host", "headless"]), None, None, None).is_err());
+    let options = parse_options(
+        arguments(&[
+            "--host=headless",
+            "--project=./game",
+            "--session=known",
+            "--http=127.0.0.1:0",
+        ]),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(options.target.mode, HostMode::Headless);
+    assert_eq!(options.target.project, Some(PathBuf::from("./game")));
+    assert_eq!(options.target.session.as_deref(), Some("known"));
+    assert_eq!(options.http.unwrap().port(), 0);
+    assert!(options.socket.is_none());
 }
 
 #[test]
 fn without_http_the_transport_stays_stdio() {
-    let options = parse(&[], None).unwrap();
-    assert_eq!(options.http, None);
-    assert_eq!(
-        options.editor,
-        EditorTarget::OnlyEditorIn(acacia_paths::runtime::runtime_dir()),
-        "without a flag or the environment, calls go to the only editor serving"
-    );
+    assert_eq!(parse(&[], None).unwrap().http, None);
 }
 
 /// A transport that drives a live editor must not listen on every interface
@@ -58,11 +65,15 @@ fn a_bare_http_flag_binds_loopback() {
 #[test]
 fn an_explicit_http_address_is_honored() {
     assert_eq!(
-        parse(&["--http=0.0.0.0:9123"], None).unwrap().http,
+        parse(&["--http=0.0.0.0:9123", "--allow-plain-http"], None)
+            .unwrap()
+            .http,
         Some(SocketAddr::from(([0, 0, 0, 0], 9123)))
     );
     assert_eq!(
-        parse(&[], Some("192.168.4.7:1234")).unwrap().http,
+        parse(&["--allow-plain-http"], Some("192.168.4.7:1234"))
+            .unwrap()
+            .http,
         Some(SocketAddr::from(([192, 168, 4, 7], 1234)))
     );
     assert_eq!(
@@ -74,76 +85,138 @@ fn an_explicit_http_address_is_honored() {
 }
 
 #[test]
-fn the_socket_comes_from_the_flag_then_the_environment() {
-    assert_eq!(
-        parse(&["--socket", "/one.sock"], None).unwrap().editor,
-        socket("/one.sock")
-    );
-    assert_eq!(
-        parse(&["--socket=/two.sock"], None).unwrap().editor,
-        socket("/two.sock")
-    );
-    let environment = parse_options(
-        arguments(&[]),
+fn plain_http_off_loopback_needs_asking_for() {
+    for (list, environment) in [
+        (&["--http=0.0.0.0:9123"][..], None),
+        (&[][..], Some("192.168.4.7:1234")),
+    ] {
+        let error = parse(list, environment).err().unwrap();
+        assert!(error.contains("--allow-plain-http"), "{error}");
+    }
+    let tls = parse(
+        &[
+            "--http=0.0.0.0:9123",
+            "--tls-cert=/cert.pem",
+            "--tls-key=/key.pem",
+        ],
         None,
-        Some(OsString::from("/three.sock")),
+    )
+    .unwrap()
+    .tls;
+    assert_eq!(
+        tls,
+        Some(http::TlsFiles {
+            cert: "/cert.pem".into(),
+            key: "/key.pem".into(),
+        })
+    );
+    assert!(parse(&["--http=127.0.0.1:1"], None).unwrap().tls.is_none());
+}
+
+#[test]
+fn tls_needs_both_its_files_and_the_http_transport() {
+    for list in [
+        &["--http", "--tls-cert=/cert.pem"][..],
+        &["--http", "--tls-key=/key.pem"],
+        &["--tls-cert=/cert.pem", "--tls-key=/key.pem"],
+    ] {
+        let error = parse(list, None).err().unwrap();
+        assert!(error.contains("--tls-"), "{error}");
+    }
+}
+
+#[test]
+fn the_socket_comes_from_the_flag_then_the_environment() {
+    let host = ["--host", "live"];
+    let separate = parse_options(
+        arguments(&["--host", "live", "--socket", "/one.sock"]),
+        None,
+        None,
         None,
     )
     .unwrap();
-    assert_eq!(environment.editor, socket("/three.sock"));
+    assert_eq!(separate.socket, Some(PathBuf::from("/one.sock")));
+    let joined = parse_options(
+        arguments(&["--host=live", "--socket=/two.sock"]),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(joined.socket, Some(PathBuf::from("/two.sock")));
+    let environment = parse_options(
+        arguments(&host),
+        None,
+        Some(OsString::from("/three.sock")),
+        Some(String::new()),
+    )
+    .unwrap();
+    assert_eq!(environment.socket, Some(PathBuf::from("/three.sock")));
+    assert_eq!(environment.http, Some(DEFAULT_HTTP_ADDR));
     let both = parse_options(
-        arguments(&["--socket=/flag.sock"]),
+        arguments(&["--host=live", "--socket=/flag.sock"]),
         None,
         Some(OsString::from("/env.sock")),
         None,
     )
     .unwrap();
-    assert_eq!(both.editor, socket("/flag.sock"));
+    assert_eq!(both.socket, Some(PathBuf::from("/flag.sock")));
 }
 
 #[test]
-fn a_project_names_the_socket_its_editor_opens() {
-    let project = tempfile::tempdir().unwrap();
-    let path = project.path().to_str().unwrap();
-
-    assert_eq!(
-        parse(&["--project", path], None).unwrap().editor,
-        project_socket(project.path())
-    );
-    assert_eq!(
-        parse(&[&format!("--project={path}")], None).unwrap().editor,
-        project_socket(project.path())
-    );
-    let environment =
-        parse_options(arguments(&[]), Some(OsString::from(path)), None, None).unwrap();
-    assert_eq!(environment.editor, project_socket(project.path()));
-}
-
-/// The command line outranks the environment, but one source naming the
-/// editor twice over is a mistake to report, not a tie to break.
-#[test]
-fn a_project_and_a_socket_from_one_source_are_refused() {
-    let project = tempfile::tempdir().unwrap();
-    let path = project.path().to_str().unwrap();
-
-    assert!(parse(&["--project", path, "--socket=/one.sock"], None).is_err());
-    assert!(
-        parse_options(
-            arguments(&[]),
-            Some(OsString::from(path)),
-            Some(OsString::from("/env.sock")),
-            None,
-        )
-        .is_err()
-    );
-    let flag_over_environment = parse_options(
-        arguments(&["--socket=/flag.sock"]),
-        Some(OsString::from(path)),
+fn the_project_comes_from_the_flag_then_the_environment() {
+    let separate = parse_options(
+        arguments(&["--host", "live", "--project", "/one"]),
+        None,
         None,
         None,
     )
     .unwrap();
-    assert_eq!(flag_over_environment.editor, socket("/flag.sock"));
+    assert_eq!(separate.target.project, Some(PathBuf::from("/one")));
+    let joined = parse_options(
+        arguments(&["--host=live", "--project=/two"]),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(joined.target.project, Some(PathBuf::from("/two")));
+    let environment = parse_options(
+        arguments(&["--host=live"]),
+        Some(OsString::from("/three")),
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(environment.target.project, Some(PathBuf::from("/three")));
+}
+
+/// A project and a socket together pin a session to the project it must have
+/// open, but the environment's choice never mixes with the command line's.
+#[test]
+fn the_command_line_replaces_the_environments_whole_target() {
+    let pinned = parse_options(
+        arguments(&["--host=live", "--project=/game", "--socket=/flag.sock"]),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(pinned.target.project, Some(PathBuf::from("/game")));
+    assert_eq!(pinned.socket, Some(PathBuf::from("/flag.sock")));
+
+    let flag_over_environment = parse_options(
+        arguments(&["--host=live", "--socket=/flag.sock"]),
+        Some(OsString::from("/env-project")),
+        Some(OsString::from("/env.sock")),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        flag_over_environment.socket,
+        Some(PathBuf::from("/flag.sock"))
+    );
+    assert_eq!(flag_over_environment.target.project, None);
 }
 
 /// A mistyped transport flag has to fail rather than silently serve stdio.
@@ -154,4 +227,5 @@ fn a_bad_address_or_unknown_argument_is_refused() {
     assert!(parse(&["--htp"], None).is_err());
     assert!(parse(&["--socket"], None).is_err());
     assert!(parse(&["--project"], None).is_err());
+    assert!(parse_options(arguments(&["--host=wrong", "--socket=x"]), None, None, None).is_err());
 }

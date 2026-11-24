@@ -8,18 +8,20 @@ use acacia_asset::ImportRole;
 use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
-    BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options, validate_dlc,
+    BuildOptions, ManagedRuntimeRequest, SizeReportOptions, cmd_build_with_options,
 };
+#[cfg(feature = "lighting")]
+use acacia_cli::bake_lighting::BuildAction;
+use acacia_cli::check::{CheckArgs, cmd_check};
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
 use acacia_cli::merge_tool::cmd_merge_tool;
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
-use acacia_cli::validate_node::cmd_validate_node;
 #[cfg(feature = "editor")]
 use acacia_editor_cli::{EditorAction, cmd_editor};
 #[cfg(feature = "import")]
-use acacia_import_cli::{cmd_import, cmd_import_model};
+use acacia_import_cli::{cmd_import, cmd_import_source};
 #[cfg(feature = "run")]
 use acacia_run::{cmd_run, cmd_run_server};
 
@@ -32,6 +34,14 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Diagnose the local project and development toolchain.
+    Doctor {
+        /// Project to diagnose; defaults to the current directory when it contains a project.
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
     /// Discover and run authored project tests.
     #[cfg(feature = "test")]
     Test {
@@ -40,7 +50,13 @@ enum Commands {
     },
     /// Build an Acacia project for a target platform.
     #[cfg(feature = "build")]
+    #[command(args_conflicts_with_subcommands = true)]
     Build {
+        /// Build something other than the player.
+        #[cfg(feature = "lighting")]
+        #[command(subcommand)]
+        action: Option<BuildAction>,
+
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
         project: PathBuf,
@@ -60,14 +76,6 @@ enum Commands {
         /// Build the dedicated server instead of the normal client project.
         #[arg(long)]
         server: bool,
-
-        /// Path to a DLC catalog to validate. Requires --validate-against.
-        #[arg(long)]
-        dlc: Option<PathBuf>,
-
-        /// Path to the base catalog to validate the DLC against. Requires --dlc.
-        #[arg(long, requires = "dlc")]
-        validate_against: Option<PathBuf>,
 
         /// Print the per-component bundle size report after the build.
         #[arg(long)]
@@ -100,8 +108,8 @@ enum Commands {
 
     /// Build and run an Acacia project.
     ///
-    /// Android assembles a debug APK, installs it over `adb`, and launches the
-    /// NativeActivity. iOS Simulator builds the generated Xcode project,
+    /// Desktop launches the packaged application. Android installs an APK
+    /// over adb and launches its NativeActivity. iOS Simulator builds the generated Xcode project,
     /// installs the `.app`, and launches it via `simctl`. Web serves the bundle
     /// on localhost and opens it in the default browser.
     #[cfg(feature = "run")]
@@ -114,8 +122,7 @@ enum Commands {
         #[arg(long, default_value = "dev")]
         profile: String,
 
-        /// Target platform. Defaults to Android, or the host with --server.
-        /// Also supports `ios-sim` and `web`.
+        /// Target platform. Defaults to the native host.
         #[arg(long)]
         target: Option<String>,
 
@@ -135,6 +142,10 @@ enum Commands {
         /// Serve a Web target without opening the default browser.
         #[arg(long, default_value_t = false)]
         no_open: bool,
+
+        /// Build and launch again whenever the project changes, until Ctrl-C.
+        #[arg(long, conflicts_with = "smoke_seconds")]
+        watch: bool,
     },
 
     /// Create a new Acacia project.
@@ -154,51 +165,26 @@ enum Commands {
         no_git: bool,
     },
 
-    /// Three-way merge driver for .acacia node files.
-    MergeTool {
-        /// Base (ancestor) file.
-        base: PathBuf,
-
-        /// Ours (current) file.
-        ours: PathBuf,
-
-        /// Theirs (other) file.
-        theirs: PathBuf,
-
-        /// Path label for diagnostics.
-        #[arg(long)]
-        path_label: Option<String>,
+    /// Internal integrations.
+    #[command(hide = true)]
+    Internal {
+        #[command(subcommand)]
+        action: InternalAction,
     },
 
-    /// Validate an .acacia node file without modifying it.
-    ValidateNode {
-        /// Node file to validate, or - to read the staged contents from stdin.
-        #[arg(default_value = "-")]
-        path: PathBuf,
-
-        /// Path label used in validation diagnostics.
-        #[arg(long)]
-        path_label: Option<String>,
-    },
-
-    /// Import an external model file (.fbx, .gltf, .glb, .obj) into this
-    /// project's assets/imported folder with its discovered dependencies.
-    #[cfg(feature = "import")]
-    ImportModel {
-        /// Path to an external .fbx, .gltf, .glb, or .obj source file.
-        path: PathBuf,
-
-        /// Path to the project directory.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
-    },
+    /// Check a project, node file, staged input, or DLC catalog without modifying it.
+    Check(CheckArgs),
 
     /// Import every asset in `<project>/assets` for the exact target.
     /// Publishes the registry, target manifests, and artifacts as one project
     /// import-store generation under `<project>/caches/imports/`.
     #[cfg(feature = "import")]
     Import {
+        /// External model source to stage with its dependencies before importing.
+        source: Option<PathBuf>,
+
         /// Path to the project directory (must contain an `assets/` folder).
+        #[arg(long, default_value = ".")]
         project: PathBuf,
 
         /// Exact target platform to import for.
@@ -215,41 +201,46 @@ enum Commands {
         publish_baseline: bool,
     },
 
-    /// Bake a scene's probe volumes and lightmap targets. Import the project
-    /// first.
-    ///
-    /// Writes `<scene>.lighting-probes-<node>.acaciadata` and
-    /// `<scene>.lighting-lightmap-<node>.acaciadata` beside the scene.
-    #[cfg(feature = "lighting")]
-    BakeLighting {
-        /// The scene's `.acacia` node file.
-        scene: PathBuf,
-
-        /// Path to the project directory.
-        #[arg(long, default_value = ".")]
-        project: PathBuf,
-
-        /// A `LightingBakeProfile` `.acaciadata` file. Defaults to 256
-        /// samples and 3 bounces.
-        #[arg(long)]
-        profile: Option<PathBuf>,
-    },
-
     /// Manage package dependencies.
     Pkg {
         #[command(subcommand)]
         action: PkgAction,
     },
 
-    /// Run the editor backend without starting a UI.
+    /// Invoke tools in a live editor or an independent headless authoring session.
     #[cfg(feature = "editor")]
     Editor {
-        /// Project path to open before running the editor action.
-        #[arg(long)]
-        project: Option<PathBuf>,
-
         #[command(subcommand)]
         action: EditorAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum InternalAction {
+    #[cfg(feature = "editor")]
+    Editor {
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[command(subcommand)]
+        action: acacia_editor_cli::InternalEditorAction,
+    },
+    #[cfg(feature = "editor")]
+    EditorHost {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long)]
+        socket: PathBuf,
+        /// Stop after this many seconds with no client and no work.
+        #[arg(long)]
+        idle_timeout: Option<u64>,
+    },
+    /// Three-way merge driver for .acacia node files.
+    MergeDriver {
+        base: PathBuf,
+        ours: PathBuf,
+        theirs: PathBuf,
+        #[arg(long)]
+        path_label: Option<String>,
     },
 }
 
@@ -370,14 +361,14 @@ enum PkgAction {
 }
 
 #[cfg(any(feature = "build", feature = "run"))]
-fn default_server_target() -> Result<TargetPlatform, CliError> {
+fn default_native_target() -> Result<TargetPlatform, CliError> {
     if let Some(target) = TargetPlatform::detect_native_host() {
         return Ok(target);
     }
 
     let os_target = TargetPlatform::detect_host();
     Err(CliError::Other(format!(
-        "default server target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
+        "default native target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
         os_target.package_token(),
         os_target
             .fixed_architecture()
@@ -396,17 +387,31 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
+        Commands::Doctor { project, json } => {
+            acacia_cli::doctor::cmd_doctor(project.as_deref(), json)
+        }
         #[cfg(feature = "test")]
         Commands::Test { action } => acacia_cli::project_test::cmd_test(action),
+        #[cfg(feature = "lighting")]
+        Commands::Build {
+            action:
+                Some(BuildAction::Lighting {
+                    scene,
+                    project,
+                    profile,
+                }),
+            ..
+        } => acacia_cli::bake_lighting::cmd_bake_lighting(&project, &scene, profile.as_deref()),
+
         #[cfg(feature = "build")]
         Commands::Build {
+            #[cfg(feature = "lighting")]
+                action: None,
             project,
             profile,
             target,
             host,
             server,
-            dlc,
-            validate_against,
             size_report,
             size_reference,
             managed_mode,
@@ -414,80 +419,71 @@ fn main() {
             startup_node_asset,
             aot,
         } => {
-            if let (Some(dlc_path), Some(base_path)) = (dlc, validate_against) {
-                match validate_dlc(&dlc_path, &base_path) {
-                    Ok(errors) if errors.is_empty() => {
-                        eprintln!("DLC validation passed: no errors found");
-                        Ok(())
-                    }
-                    Ok(errors) => {
-                        for err in &errors {
-                            eprintln!("error: {err}");
-                        }
-                        eprintln!("{} validation error(s) found", errors.len());
-                        std::process::exit(1);
-                    }
-                    Err(e) => Err(e.into()),
+            let profile = match profile.parse() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
                 }
-            } else {
-                let profile = match profile.parse() {
-                    Ok(p) => p,
+            };
+            let target = match target {
+                Some(t) => match t.parse() {
+                    Ok(t) => t,
                     Err(e) => {
                         eprintln!("error: {e}");
                         std::process::exit(1);
                     }
-                };
-                let target = match target {
-                    Some(t) => match t.parse() {
-                        Ok(t) => t,
-                        Err(e) => {
-                            eprintln!("error: {e}");
-                            std::process::exit(1);
-                        }
-                    },
-                    None if server => match default_server_target() {
-                        Ok(target) => target,
-                        Err(error) => {
-                            eprintln!("error: {error}");
-                            std::process::exit(1);
-                        }
-                    },
-                    None => TargetPlatform::detect_host(),
-                };
-                let role = if server {
-                    ImportRole::Server
-                } else {
-                    ImportRole::Client
-                };
-                let managed_mode = match managed_mode {
-                    Some(value) => match value.parse::<ManagedRuntimeRequest>() {
-                        Ok(mode) => Some(mode),
-                        Err(e) => {
-                            eprintln!("error: {e}");
-                            std::process::exit(1);
-                        }
-                    },
-                    None => None,
-                };
-                let build_options = BuildOptions {
-                    size_report: size_report.then_some(SizeReportOptions {
-                        reference_bytes: size_reference,
-                    }),
-                    managed_mode,
-                    bundle_dir: output_path,
-                    startup_node_asset,
-                    aot,
-                    host,
-                    overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
-                    ..Default::default()
-                };
-                cmd_build_with_options(&project, profile, target, role, build_options)
-                    .map_err(Into::into)
-            }
+                },
+                None if server => match default_native_target() {
+                    Ok(target) => target,
+                    Err(error) => {
+                        eprintln!("error: {error}");
+                        std::process::exit(1);
+                    }
+                },
+                None => TargetPlatform::detect_host(),
+            };
+            let role = if server {
+                ImportRole::Server
+            } else {
+                ImportRole::Client
+            };
+            let managed_mode = match managed_mode {
+                Some(value) => match value.parse::<ManagedRuntimeRequest>() {
+                    Ok(mode) => Some(mode),
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        std::process::exit(1);
+                    }
+                },
+                None => None,
+            };
+            let build_options = BuildOptions {
+                size_report: size_report.then_some(SizeReportOptions {
+                    reference_bytes: size_reference,
+                }),
+                managed_mode,
+                bundle_dir: output_path,
+                startup_node_asset,
+                aot,
+                host,
+                overrides: acacia_build::EnvOverrides::read(|name| std::env::var_os(name)),
+                ..Default::default()
+            };
+            cmd_build_with_options(&project, profile, target, role, build_options)
+                .map_err(Into::into)
         }
 
         #[cfg(feature = "run")]
         Commands::Run {
+            watch: true,
+            project,
+            ..
+        } => acacia_cli::watch::rerun_on_change(&acacia_cli::watch::project_inputs(&project)),
+
+        #[cfg(feature = "run")]
+        Commands::Run {
+            watch: false,
             project,
             profile,
             target,
@@ -511,19 +507,18 @@ fn main() {
                         std::process::exit(1);
                     }
                 },
-                None if server => match default_server_target() {
+                None => match default_native_target() {
                     Ok(target) => target,
                     Err(error) => {
                         eprintln!("error: {error}");
                         std::process::exit(1);
                     }
                 },
-                None => TargetPlatform::Android,
             };
             if server {
                 if smoke_seconds.is_some() {
                     Err(CliError::Other(
-                        "--smoke-seconds is only available for device runs".to_string(),
+                        "--smoke-seconds is not available for dedicated server runs".to_string(),
                     ))
                 } else {
                     let overrides = acacia_build::EnvOverrides::read(|name| std::env::var_os(name));
@@ -542,51 +537,64 @@ fn main() {
             no_git,
         } => cmd_new(&name, force, &template, no_git),
 
-        Commands::MergeTool {
-            base,
-            ours,
-            theirs,
-            path_label,
-        } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+        Commands::Internal { action } => match action {
+            #[cfg(feature = "editor")]
+            InternalAction::Editor { project, action } => {
+                acacia_editor_cli::cmd_internal_editor(project.as_deref(), action)
+                    .map_err(Into::into)
+            }
+            #[cfg(feature = "editor")]
+            InternalAction::EditorHost {
+                project,
+                socket,
+                idle_timeout,
+            } => acacia_editor_cli::serve_headless(
+                &project,
+                &socket,
+                idle_timeout.map(std::time::Duration::from_secs),
+            )
+            .map_err(Into::into),
+            InternalAction::MergeDriver {
+                base,
+                ours,
+                theirs,
+                path_label,
+            } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+        },
 
-        Commands::ValidateNode { path, path_label } => {
-            cmd_validate_node(&path, path_label.as_deref())
-        }
+        Commands::Check(args) => cmd_check(args),
 
         #[cfg(feature = "import")]
         Commands::Import {
+            source,
             project,
             target,
             role,
             publish_baseline,
-        } => cmd_import(&project, &target, role, publish_baseline).map_err(Into::into),
-
-        #[cfg(feature = "import")]
-        Commands::ImportModel { path, project } => cmd_import_model(&project, &path)
-            .map_err(Into::into)
-            .map(|report| {
-                eprintln!("imported model: {}", report.staged_path.display());
-                eprintln!("  asset id: {}", report.asset_id);
-                if !report.staged_dependencies.is_empty() {
-                    eprintln!(
-                        "  staged {} dependency file(s)",
-                        report.staged_dependencies.len()
-                    );
-                }
-                if !report.imported_texture_ids.is_empty() {
-                    eprintln!(
-                        "  imported {} texture asset(s)",
-                        report.imported_texture_ids.len()
-                    );
-                }
-            }),
-
-        #[cfg(feature = "lighting")]
-        Commands::BakeLighting {
-            scene,
-            project,
-            profile,
-        } => acacia_cli::bake_lighting::cmd_bake_lighting(&project, &scene, profile.as_deref()),
+        } => {
+            if let Some(path) = source {
+                cmd_import_source(&project, &path, &target, role, publish_baseline)
+                    .map_err(Into::into)
+                    .map(|report| {
+                        eprintln!("imported model: {}", report.staged_path.display());
+                        eprintln!("  asset id: {}", report.asset_id);
+                        if !report.staged_dependencies.is_empty() {
+                            eprintln!(
+                                "  staged {} dependency file(s)",
+                                report.staged_dependencies.len()
+                            );
+                        }
+                        if !report.imported_texture_ids.is_empty() {
+                            eprintln!(
+                                "  imported {} texture asset(s)",
+                                report.imported_texture_ids.len()
+                            );
+                        }
+                    })
+            } else {
+                cmd_import(&project, &target, role, publish_baseline).map_err(Into::into)
+            }
+        }
 
         Commands::Pkg { action } => match action {
             PkgAction::Add {
@@ -614,9 +622,7 @@ fn main() {
         },
 
         #[cfg(feature = "editor")]
-        Commands::Editor { project, action } => {
-            cmd_editor(project.as_deref(), action).map_err(Into::into)
-        }
+        Commands::Editor { action } => cmd_editor(action).map_err(Into::into),
     };
 
     if let Err(e) = result {

@@ -142,7 +142,7 @@ fast-windows-jobserver:
 fast-cli-command-output:
     cargo nextest run --locked -p acacia-cli --no-default-features --test integration -- command_output::
 
-# acacia bake-lighting writes probe volume data beside the scene
+# acacia build lighting writes probe volume data beside the scene
 [private, group("fast")]
 [metadata("id=fast.cli-bake-lighting", "timeout=1200", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]

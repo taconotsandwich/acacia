@@ -32,10 +32,17 @@ impl EditorSocket {
         // all, which is what a client sees of an editor that exits.
         let task = tokio::spawn(async move {
             let mut served = tokio::task::JoinSet::new();
+            let identity = format!(
+                "session-{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            );
             loop {
                 let (stream, _) = listener.accept().await.unwrap();
                 let connection = observed.fetch_add(1, Ordering::SeqCst) + 1;
-                served.spawn(serve_connection(stream, connection));
+                served.spawn(serve_connection(stream, connection, identity.clone()));
             }
         });
         Self { task, connections }
@@ -53,7 +60,7 @@ impl Drop for EditorSocket {
 }
 
 /// Answer one connection's requests until its client hangs up.
-async fn serve_connection(stream: tokio::net::UnixStream, connection: usize) {
+async fn serve_connection(stream: tokio::net::UnixStream, connection: usize, identity: String) {
     let mut stream = BufReader::new(stream);
     let mut line = String::new();
     loop {
@@ -62,7 +69,21 @@ async fn serve_connection(stream: tokio::net::UnixStream, connection: usize) {
             break;
         }
         let request: Value = serde_json::from_str(&line).unwrap();
-        let value = if request["api"] == api::VIEWPORT_RENDER_FRAME {
+        let value = if request["api"] == "agentic.session" {
+            json!({ "mode": "live", "session": identity, "project": null })
+        } else if request["arguments"]["operation"] == "fixture.async" {
+            json!({"jobId":"fixture:1","status":"queued","cancellationRequested":false})
+        } else if request["api"] == "agentic.observe"
+            && request["arguments"]["jobId"] == "fixture:1"
+        {
+            json!({"events":[],"cursor":"fixture:2","gap":false,"job":{"jobId":"fixture:1","status":"succeeded","cancellationRequested":false,"result":{"value":{"pngBase64":PNG}}}})
+        } else if let Some(status) = request["arguments"]["jobId"]
+            .as_str()
+            .and_then(|id| id.strip_prefix("fixture:"))
+            .filter(|_| request["api"] == "agentic.observe")
+        {
+            json!({"events":[],"cursor":"fixture:3","gap":false,"job":{"jobId":request["arguments"]["jobId"],"status":status,"cancellationRequested":false,"result":{"error":{"code":"fixture","message":"Expected failure"}}}})
+        } else if request["arguments"]["operation"] == api::VIEWPORT_RENDER_FRAME {
             json!({ "width": 1, "height": 1, "pngBase64": PNG })
         } else {
             json!({ "request": request, "connection": connection })
@@ -89,20 +110,36 @@ impl McpProcess {
 
     /// [`Self::start`] with `ACACIA_EDITOR_MCP_HTTP_TOKEN` set to `token`.
     pub fn start_with_token(socket: &Path, options: &[&str], token: Option<&str>) -> Self {
+        Self::start_with_tokens(socket, options, token, None)
+    }
+
+    /// [`Self::start_with_token`], with `ACACIA_EDITOR_MCP_HTTP_READ_TOKEN` too.
+    pub fn start_with_tokens(
+        socket: &Path,
+        options: &[&str],
+        token: Option<&str>,
+        read_token: Option<&str>,
+    ) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_acacia-editor-mcp"));
         command
+            .args(["--host", "live"])
             .arg("--socket")
             .arg(socket)
             .args(options)
+            .env_remove("ACACIA_EDITOR_MCP_PROJECT")
             .env_remove("ACACIA_EDITOR_MCP_SOCKET")
             .env_remove("ACACIA_EDITOR_MCP_HTTP")
             .env_remove("ACACIA_EDITOR_MCP_HTTP_TOKEN")
+            .env_remove("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
         if let Some(token) = token {
             command.env("ACACIA_EDITOR_MCP_HTTP_TOKEN", token);
+        }
+        if let Some(token) = read_token {
+            command.env("ACACIA_EDITOR_MCP_HTTP_READ_TOKEN", token);
         }
         Self {
             child: command.spawn().unwrap(),
@@ -215,6 +252,11 @@ impl StdioClient {
 
 pub fn tool_value(result: &Value) -> Value {
     assert_eq!(result["isError"], false, "{result}");
-    serde_json::from_str::<Value>(result["content"][0]["text"].as_str().unwrap()).unwrap()["value"]
-        .clone()
+    let text = result["content"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|block| block["text"].as_str())
+        .unwrap();
+    serde_json::from_str::<Value>(text).unwrap()
 }

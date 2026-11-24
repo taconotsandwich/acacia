@@ -11,5 +11,5 @@ files=$(git diff --cached --name-only --diff-filter=ACM -- '*.acacia') || exit 1
 [ -z "$files" ] && exit 0
 
 printf '%s\n' "$files" | while IFS= read -r file; do
-    git show ":$file" | acacia validate-node - --path-label "$file" || exit 1
+    git show ":$file" | acacia check - --path-label "$file" || exit 1
 done
