@@ -138,7 +138,7 @@ fn import_as(
     .unwrap();
     let importer = importer();
     let analysis = importer.analyze(&request)?;
-    let base = crate::test_support::execute_request(
+    let base = acacia_import_test_support::requests::execute_request(
         asset,
         source,
         dir.join("cache").to_str().unwrap(),
@@ -555,7 +555,7 @@ fn audio_documents_need_the_audio_package() {
     ] {
         let source = dir.path().join(name);
         fs::write(&source, text).unwrap();
-        let request = crate::test_support::execute_request(
+        let request = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             source.to_str().unwrap(),
             dir.path().join("cache").to_str().unwrap(),

@@ -30,7 +30,7 @@ fn lighting_sources_publish_validated_typed_payloads() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("baked.acaciadata");
         fs::write(&path, &source).unwrap();
-        let request = crate::test_support::execute_request(
+        let request = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             path.to_string_lossy().into_owned(),
             directory

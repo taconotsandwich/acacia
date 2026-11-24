@@ -76,7 +76,7 @@ fn unsupported_atlas_options_are_rejected_instead_of_ignored() {
             [(source_key, asset_id)].into_iter().collect(),
         )
         .unwrap();
-        let execute_request = crate::test_support::execute_request_for(
+        let execute_request = acacia_import_test_support::requests::execute_request_for(
             asset_id,
             atlas_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -126,7 +126,7 @@ fn atlas_sprite_pixels_per_unit(atlas_body: &str) -> Result<f32, AssetRegistryEr
     )
     .expect("write atlas");
 
-    let ctx = crate::test_support::execute_request_for(
+    let ctx = acacia_import_test_support::requests::execute_request_for(
         AssetId::new(),
         atlas_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -199,7 +199,7 @@ path = "ui/*.png"
     .expect("write atlas");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request_for(
+    let ctx = acacia_import_test_support::requests::execute_request_for(
         asset_id,
         atlas_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

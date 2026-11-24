@@ -145,6 +145,7 @@ acacia-import-gltf = [
     "dep:acacia-gltf",
     "dep:acacia-model-import",
     "acacia-gltf/mesh",
+    "acacia-import-core/model-textures",
 ]
 acacia-import-fbx = [
     "acacia-rendering3d",
@@ -152,12 +153,14 @@ acacia-import-fbx = [
     "dep:acacia-model-import",
     "acacia-fbx/mesh",
     "dep:acacia-mesh",
+    "acacia-import-core/model-textures",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
     "dep:acacia-obj",
     "dep:acacia-model-import",
     "acacia-obj/mesh",
+    "acacia-import-core/model-textures",
 ]
 acacia-import-aseprite = [
     "acacia-rendering2d",
@@ -221,6 +224,7 @@ acacia-tilemap3d = [
 ]
 
 [dependencies]
+acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
 acacia-audio-device = { path = "../acacia-audio-device", optional = true }
 acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
@@ -317,6 +321,7 @@ libc = { version = "=0.2.191", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 
 [dev-dependencies]
+acacia-import-test-support = { path = "../acacia-import-test-support" }
 crossbeam-channel.workspace = true
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

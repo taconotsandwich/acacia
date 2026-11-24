@@ -29,7 +29,7 @@ fn a_cancelled_video_import_leaves_no_destination_or_temporary_sibling() {
         max_import_seconds: 0.0,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

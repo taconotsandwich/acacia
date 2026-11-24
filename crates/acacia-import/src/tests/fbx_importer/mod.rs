@@ -65,7 +65,7 @@ fn direct_import_emits_loadable_canonical_mesh() {
     fs::write(&source, TRIANGLE_FBX).expect("write fbx");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -111,7 +111,7 @@ fn disabled_animation_package_suppresses_animation_outputs() {
     let cache_dir = make_temp_dir("static-cache");
     let source =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-fbx/tests/fixtures/skinned.fbx");
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

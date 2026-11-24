@@ -18,10 +18,11 @@ use acacia_import_protocol::{
     write_worker_frame, write_worker_hello,
 };
 
-use super::builtins::{self, BuiltinImporterRegistry};
+use super::builtins;
 use super::capabilities::validate_engine_package_capabilities;
 use crate::managed_importer::{LoadedManagedImporter, load_managed_importers};
 use crate::pipeline::failure::with_import_field;
+use acacia_import_core::ImporterRegistry;
 
 mod builtin_catalog;
 mod coordinator_input;
@@ -598,7 +599,7 @@ impl WorkerRuntime {
     }
 }
 
-impl BuiltinImporterRegistry for WorkerRuntime {
+impl ImporterRegistry for WorkerRuntime {
     fn register_builtin(&mut self, importer: impl Importer) {
         self.register(importer, ImporterImplementation::BuiltIn)
             .expect("built-in importers must form a valid collision-free catalog");

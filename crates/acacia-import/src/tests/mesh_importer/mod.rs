@@ -11,7 +11,7 @@ fn mesh_importer_copies_bytes_typed_as_mesh() {
     fs::write(&source, &bytes).unwrap();
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source.to_string_lossy().to_string(),
         cache.to_string_lossy().to_string(),

@@ -51,7 +51,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     let mut expected_inputs = vec![expected_metadata.clone(), expected_image.clone()];
     expected_inputs.sort();
     let analysis = TilesetImporter
-        .analyze(&crate::test_support::analyze_request(
+        .analyze(&acacia_import_test_support::requests::analyze_request(
             descriptor_path.to_string_lossy(),
             dir.to_string_lossy(),
         ))
@@ -59,7 +59,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     assert_eq!(analysis.source_inputs(), expected_inputs.as_slice());
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -164,7 +164,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -242,7 +242,7 @@ fn tiled_metadata_no_op_reimport_keeps_ids_and_hashes_stable() {
 
     let asset_id = AssetId::new();
     let import = || {
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             asset_id,
             descriptor_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -298,7 +298,7 @@ fn standalone_image_collection_error_is_explicit() {
     )
     .expect("write descriptor");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -344,7 +344,7 @@ fn tiled_metadata_tileset_honors_descriptor_pixels_per_unit() {
         )
         .expect("write descriptor");
 
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             descriptor_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),

@@ -14,6 +14,7 @@ use acacia_core::AssetId;
 use std::fs;
 use std::path::Path;
 
+#[cfg(feature = "acacia-animation3d")]
 mod authored_values;
 #[cfg(feature = "acacia-animation3d")]
 mod clip_compression;
@@ -33,7 +34,7 @@ fn importer_rejects_untyped_acaciadata() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("untyped.acaciadata");
     fs::write(&source, "value = 1\n").unwrap();
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -68,7 +69,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     ] {
         let source = dir.path().join(format!("{type_name}.acaciadata"));
         fs::write(&source, format!("type = \"{type_name}\"\n")).unwrap();
-        let context = crate::test_support::execute_request(
+        let context = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             source.to_string_lossy().to_string(),
             dir.path().join("cache").to_string_lossy().to_string(),
@@ -88,7 +89,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     let source = dir.path().join("material.acaciadata");
     let contents = "type = \"MaterialAsset\"\n";
     fs::write(&source, contents).unwrap();
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -421,7 +422,7 @@ fn sprite_animation_clip_importer_rejects_noncanonical_schema_identity() {
          duration = 0.1\n",
     )
     .unwrap();
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -447,7 +448,7 @@ fn graph_remains_reserved_when_package_support_is_not_compiled() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("graph.acaciadata");
     fs::write(&source, b"type = \"Graph\"\nschema = \"acacia.graph.v1\"\n").unwrap();
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),

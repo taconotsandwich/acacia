@@ -39,7 +39,7 @@ fn a_document_bakes_its_references_to_ids_for_the_runtime_loader() {
 
     let (english, german, french) = (AssetId::new(), AssetId::new(), AssetId::new());
     let asset = AssetId::new();
-    let base = crate::test_support::execute_request(
+    let base = acacia_import_test_support::requests::execute_request(
         asset,
         source.to_str().unwrap(),
         dir.path().join("cache").to_str().unwrap(),

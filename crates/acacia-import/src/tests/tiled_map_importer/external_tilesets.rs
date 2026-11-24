@@ -72,7 +72,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let mut expected_inputs = vec![expected_metadata.clone(), expected_image.clone()];
     expected_inputs.sort();
     let analysis = TiledMapImporter
-        .analyze(&crate::test_support::analyze_request(
+        .analyze(&acacia_import_test_support::requests::analyze_request(
             map_path.to_string_lossy(),
             dir.to_string_lossy(),
         ))

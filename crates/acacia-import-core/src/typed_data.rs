@@ -8,14 +8,15 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
-use super::ACACIADATA_IMPORTER_ALGORITHM;
-use super::source::AcaciaDataSource;
+use crate::source::AcaciaDataSource;
+
+pub const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting-streamable-clips";
 
 /// Imports the `.acaciadata` sources whose `type` header names it. The
 /// `.acaciadata` importer reads and parses each source once, reads its header
 /// and hands the parsed source to the importer of its type; a type with none
 /// bakes as generic typed data.
-pub(crate) trait TypedDataImporter: Send + Sync {
+pub trait TypedDataImporter: Send + Sync {
     /// The `type` header of the sources it imports.
     fn type_name(&self) -> &'static str;
 
@@ -57,7 +58,7 @@ pub(crate) trait TypedDataImporter: Send + Sync {
 
 /// An analysis whose import action is `action`, under the `.acaciadata`
 /// importer's algorithm.
-pub(crate) fn import_analysis(action: &str) -> Result<ImportAnalysis, AssetRegistryError> {
+pub fn import_analysis(action: &str) -> Result<ImportAnalysis, AssetRegistryError> {
     Ok(ImportAnalysis::new(format!(
         "{ACACIADATA_IMPORTER_ALGORITHM}|{action}"
     ))?)
@@ -65,25 +66,25 @@ pub(crate) fn import_analysis(action: &str) -> Result<ImportAnalysis, AssetRegis
 
 /// The typed data importers, one per `type` header.
 #[derive(Default)]
-pub(super) struct TypedDataImporters(HashMap<&'static str, Arc<dyn TypedDataImporter>>);
+pub struct TypedDataImporters(HashMap<&'static str, Arc<dyn TypedDataImporter>>);
 
 impl TypedDataImporters {
     /// Import the sources of `importer`'s type with it, in place of the
     /// importer of that type before.
-    pub(super) fn insert(&mut self, importer: Arc<dyn TypedDataImporter>) {
+    pub fn insert(&mut self, importer: Arc<dyn TypedDataImporter>) {
         self.0.insert(importer.type_name(), importer);
     }
 
-    pub(super) fn get(&self, type_name: &str) -> Option<&Arc<dyn TypedDataImporter>> {
+    pub fn get(&self, type_name: &str) -> Option<&Arc<dyn TypedDataImporter>> {
         self.0.get(type_name)
     }
 }
 
 /// A type an engine package imports, where that package is not enabled or
 /// not built: its sources fail to import rather than bake as generic data.
-pub(super) struct UnavailableTypedData {
-    pub(super) type_name: &'static str,
-    pub(super) package: &'static str,
+pub struct UnavailableTypedData {
+    pub type_name: &'static str,
+    pub package: &'static str,
 }
 
 impl TypedDataImporter for UnavailableTypedData {
@@ -107,13 +108,13 @@ impl TypedDataImporter for UnavailableTypedData {
 
 /// An asset reference a typed source names, with the path of the field that
 /// names it, such as `frames[2].sprite`.
-pub(crate) struct FieldReference {
-    pub(super) field: String,
-    pub(super) reference: String,
+pub struct FieldReference {
+    pub field: String,
+    pub reference: String,
 }
 
 impl FieldReference {
-    pub(super) fn new(field: impl Into<String>, reference: impl Into<String>) -> Self {
+    pub fn new(field: impl Into<String>, reference: impl Into<String>) -> Self {
         Self {
             field: field.into(),
             reference: reference.into(),
@@ -122,10 +123,7 @@ impl FieldReference {
 }
 
 /// An import error about the source field at `field`.
-pub(super) fn field_error(
-    field: impl Into<String>,
-    message: impl Into<String>,
-) -> AssetRegistryError {
+pub fn field_error(field: impl Into<String>, message: impl Into<String>) -> AssetRegistryError {
     AssetRegistryError::ImportField {
         field: field.into(),
         message: message.into(),
@@ -134,7 +132,7 @@ pub(super) fn field_error(
 
 /// `analysis` with `references` resolved and recorded as dependencies. A
 /// reference that names no asset fails on its field.
-pub(super) fn resolve_references(
+pub fn resolve_references(
     request: &ImportAnalyzeRequest,
     analysis: ImportAnalysis,
     references: Vec<FieldReference>,
@@ -156,7 +154,7 @@ pub(super) fn resolve_references(
 
 /// The asset `reference`, named by the source field `field`, as analysis
 /// resolved it.
-pub(super) fn resolved_reference(
+pub fn resolved_reference(
     request: &ImportExecuteRequest,
     field: &str,
     reference: &str,

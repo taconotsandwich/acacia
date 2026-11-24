@@ -55,7 +55,7 @@ fn obj_texture_is_compressed_to_atex_through_wrapper() {
     fs::write(source_dir.join("diffuse.png"), tiny_png()).expect("write png");
 
     let source = source_dir.join("cube.obj");
-    let ctx = crate::test_support::execute_request_for(
+    let ctx = acacia_import_test_support::requests::execute_request_for(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

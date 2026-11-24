@@ -143,7 +143,7 @@ fn importer_with_animation_graph_compiler() -> AcaciaDataImporter {
 fn graph_context_with_source(temp: &TempDir, bytes: &[u8]) -> ImportExecuteRequest {
     let source = temp.path().join("material.acaciadata");
     fs::write(&source, bytes).unwrap();
-    crate::test_support::execute_request(
+    acacia_import_test_support::requests::execute_request(
         AssetId::from_stable_name("asset://test/material"),
         source.to_string_lossy(),
         temp.path().join("cache").to_string_lossy(),
@@ -302,8 +302,10 @@ fn graph_action_variant_includes_selected_domain_compiler_version() {
         authoring_type: false,
     });
 
-    let request =
-        crate::test_support::analyze_request(source.to_string_lossy(), context.asset_root());
+    let request = acacia_import_test_support::requests::analyze_request(
+        source.to_string_lossy(),
+        context.asset_root(),
+    );
     let one_analysis = one.analyze(&request).unwrap();
     let two_analysis = two.analyze(&request).unwrap();
     let one_salt = one_analysis.action_variant();

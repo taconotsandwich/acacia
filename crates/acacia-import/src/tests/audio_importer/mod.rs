@@ -82,7 +82,7 @@ fn import_audio(
     let source_file = source_dir.join(file_name);
     fs::write(&source_file, source_bytes).expect("write source audio");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -175,7 +175,7 @@ fn import_wav_writes_header() {
     fs::write(&source_file, generate_wav_bytes(48_000, 2, 256)).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -216,7 +216,7 @@ fn import_accepts_uppercase_wav_extension() {
     let source_file = source_dir.join("sound.WAV");
     fs::write(&source_file, generate_wav_bytes(44_100, 1, 16)).expect("write source");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -239,7 +239,7 @@ fn import_wav_settings_force_streaming() {
     let source_file = source_dir.join("music.wav");
     fs::write(&source_file, generate_wav_bytes(48_000, 2, 256)).expect("write source");
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -267,7 +267,7 @@ fn import_ogg_rejects_invalid_payload() {
     fs::write(&source_file, b"OggS\x00\x02\x00\x00").expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -363,7 +363,7 @@ fn import_flac_garbage_returns_an_import_error() {
     let source_file = source_dir.join("garbage.flac");
     fs::write(&source_file, b"fLaCgarbage").expect("write source");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -390,7 +390,7 @@ fn auto_load_type_uses_the_configured_threshold() {
     let source_file = source_dir.join("threshold.wav");
     fs::write(&source_file, generate_wav_bytes(48_000, 1, 256)).expect("write source");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -415,7 +415,7 @@ fn import_rejects_empty_audio() {
     fs::write(&source_file, b"").expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -460,7 +460,7 @@ fn mp3_extension_rejects_other_codecs_and_truncated_frames() {
         let cache_dir = tempfile::tempdir().unwrap();
         let path = source_dir.path().join("bad.mp3");
         fs::write(&path, bytes).unwrap();
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             path.to_string_lossy().to_string(),
             cache_dir.path().to_string_lossy().to_string(),

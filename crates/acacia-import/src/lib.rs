@@ -3,15 +3,6 @@ mod acaciadata_graph;
 #[cfg(any(test, feature = "import-worker"))]
 mod acaciadata_importer;
 pub(crate) mod action_cache;
-#[cfg(all(
-    any(
-        feature = "acacia-import-gltf",
-        feature = "acacia-import-fbx",
-        feature = "acacia-import-obj"
-    ),
-    any(test, feature = "import-worker")
-))]
-mod atex_texture_encoder;
 #[cfg(all(feature = "acacia-audio", any(test, feature = "import-worker")))]
 mod audio_importer;
 #[cfg(any(test, feature = "import-worker"))]
@@ -52,7 +43,7 @@ mod sprite_sheet_importer;
 pub mod systems;
 #[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
 mod terrain_data_importer;
-#[cfg(test)]
+#[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/test_support/mod.rs"]
 pub(crate) mod test_support;
 #[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]

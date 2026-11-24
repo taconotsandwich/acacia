@@ -44,7 +44,7 @@ fn grid_tileset_pixels_per_unit(texture_body: &str) -> Result<f32, AssetRegistry
     )
     .expect("write descriptor");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -112,7 +112,7 @@ cell_size = [16, 16]
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         descriptor_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -197,7 +197,7 @@ walkable = false
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         dir.join("tiles.tilesetimport")
             .to_string_lossy()
@@ -269,7 +269,7 @@ anchor = [32.0, 176.0]
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         dir.join("tiles.tilesetimport")
             .to_string_lossy()
@@ -322,7 +322,7 @@ rect = [0, 0, 16, 16]
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         dir.join("tiles.tilesetimport")
             .to_string_lossy()
@@ -363,7 +363,7 @@ fn source_image_is_declared_as_an_action_input() {
     .expect("write descriptor");
 
     let analysis = TilesetImporter
-        .analyze(&crate::test_support::analyze_request(
+        .analyze(&acacia_import_test_support::requests::analyze_request(
             descriptor_path.to_string_lossy(),
             dir.to_string_lossy(),
         ))
@@ -398,7 +398,7 @@ tileset.source = "inactive.tsj"
     .expect("write descriptor");
 
     let analysis = TilesetImporter
-        .analyze(&crate::test_support::analyze_request(
+        .analyze(&acacia_import_test_support::requests::analyze_request(
             descriptor_path.to_string_lossy(),
             dir.to_string_lossy(),
         ))
@@ -429,7 +429,7 @@ fn missing_mode_returns_required_error() {
     .expect("write descriptor");
 
     let descriptor = dir.join("terrain.tilesetimport");
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         descriptor.to_string_lossy(),
         cache_dir.to_string_lossy(),
@@ -466,7 +466,7 @@ fn missing_source_image_returns_error() {
     .expect("write descriptor");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         dir.join("ghost.tilesetimport")
             .to_string_lossy()
@@ -510,7 +510,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 
     let asset_id = AssetId::new();
     let make_ctx = || {
-        crate::test_support::execute_request(
+        acacia_import_test_support::requests::execute_request(
             asset_id,
             dir.join("tiles.tilesetimport")
                 .to_string_lossy()

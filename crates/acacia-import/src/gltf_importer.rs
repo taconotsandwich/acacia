@@ -6,7 +6,7 @@ use acacia_asset::{
 /// Importer for glTF and GLB files.
 ///
 /// Delegates to [`acacia_gltf::GltfImporter`], injecting an
-/// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) so
+/// [`AtexTextureEncoder`](acacia_import_core::atex_texture_encoder::AtexTextureEncoder) so
 /// embedded textures are compressed through the same ATEX pipeline standalone
 /// image files get, keyed to the exact import target.
 #[derive(Debug, Clone, Copy)]
@@ -52,7 +52,8 @@ impl Importer for GltfImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
+        let encoder =
+            acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         acacia_gltf::GltfImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,

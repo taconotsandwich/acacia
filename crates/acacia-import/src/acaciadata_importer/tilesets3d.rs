@@ -5,9 +5,11 @@
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 
 use super::materials::is_nil_reference;
-use super::registry::{FieldReference, TypedDataImporter, field_error, resolved_reference};
-use super::source::AcaciaDataSource;
-use super::typed;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed;
+use acacia_import_core::typed_data::{
+    FieldReference, TypedDataImporter, field_error, resolved_reference,
+};
 
 pub(super) const TILESET_3D_TYPE_NAME: &str = "acacia.tilemap.tileset3d";
 pub(super) const TILESET_3D_ACTION: &str = "resolved-mesh-material-and-preview-references";

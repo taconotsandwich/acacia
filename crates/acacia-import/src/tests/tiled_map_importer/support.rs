@@ -21,7 +21,7 @@ pub(super) fn make_ctx(
     cache_dir: &std::path::Path,
 ) -> ImportExecuteRequest {
     let asset_id = AssetId::new();
-    crate::test_support::execute_request(
+    acacia_import_test_support::requests::execute_request(
         asset_id,
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

@@ -119,6 +119,7 @@ _lint-runtime *args:
         -p acacia-http-cdylib \
         -p acacia-image \
         -p acacia-import \
+        -p acacia-import-core \
         -p acacia-import-cli \
         -p acacia-import-protocol \
         -p acacia-import-support \

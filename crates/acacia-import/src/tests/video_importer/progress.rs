@@ -17,7 +17,7 @@ fn a_video_import_reports_stages_and_monotonic_frame_progress() {
     let cache_dir = make_temp_dir("progress-cache");
     let source_file = source_dir.join("clip.mp4");
     fs::write(&source_file, MP4_AAC).expect("write source");
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

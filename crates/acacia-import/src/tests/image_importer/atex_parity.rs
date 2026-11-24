@@ -1,9 +1,12 @@
-use super::*;
 use crate::image_importer::ImageImporter;
 use acacia_asset::Importer;
+use acacia_asset::{ImportTarget, TextureFormatOverride};
 use acacia_core::AssetId;
 use acacia_image::{ImageFormat, ImageLoader};
+use acacia_import_core::atex_texture_encoder::AtexTextureEncoder;
+use acacia_import_support::compression::{InputColorSpace, target_texture_format};
 use acacia_loader::{AssetLoader, LoadContext};
+use acacia_model_import::{ColorSpace, EncodedTexture, TextureEncodeRequest, TextureEncoder};
 use image::{ExtendedColorType, ImageEncoder};
 use std::fs;
 use std::path::PathBuf;
@@ -74,7 +77,7 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) ->
         ),
     );
     let settings = acacia_asset::ImporterSettings::new(root).expect("valid image settings");
-    let ctx = crate::test_support::execute_request_for(
+    let ctx = acacia_import_test_support::requests::execute_request_for(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -142,26 +145,4 @@ fn embedded_linear_matches_standalone_and_differs_from_srgb() {
     // skips the sRGB linearise round-trip and tags the compressor
     // differently, so the two containers are not identical.
     assert_ne!(linear.bytes, srgb.bytes);
-}
-
-#[test]
-fn packed_lobe_alpha_does_not_premultiply_color_channels() {
-    let mut png = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut png)
-        .write_image(&[211, 127, 63, 37], 1, 1, ExtendedColorType::Rgba8)
-        .unwrap();
-    let target = ImportTarget::standard("macos", acacia_asset::ImportRole::Client).unwrap();
-    let encoded = AtexTextureEncoder::from_target(&target)
-        .encode(TextureEncodeRequest {
-            preserve_channels: true,
-            bytes: &png,
-            color_space: ColorSpace::Srgb,
-            suggested_name: None,
-        })
-        .unwrap();
-    let mut ctx = LoadContext::new(AssetId::new());
-    ctx.extension = Some("acaciadata".to_string());
-    let texture = ImageLoader.load(&encoded.bytes, &mut ctx).unwrap();
-    assert_eq!(texture.format, ImageFormat::Rgba8);
-    assert_eq!(texture.data, [211, 127, 63, 37]);
 }

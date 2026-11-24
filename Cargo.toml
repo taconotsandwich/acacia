@@ -33,6 +33,7 @@ members = [
     "crates/acacia-graph-view-build",
     "crates/acacia-graph-view-ui",
     "crates/acacia-aseprite",
+    "crates/acacia-import-core",
     "crates/acacia-import-support",
     "crates/acacia-import-test-support",
     "crates/acacia-import-protocol",

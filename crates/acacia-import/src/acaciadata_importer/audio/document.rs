@@ -21,12 +21,12 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use toml::de::{DeTable, DeValue};
 
-use super::super::registry::{
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed::write_typed_acaciadata;
+use acacia_import_core::typed_data::{
     FieldReference, TypedDataImporter, field_error, import_analysis, resolve_references,
     resolved_reference,
 };
-use super::super::source::AcaciaDataSource;
-use super::super::typed::write_typed_acaciadata;
 
 pub(super) fn importers() -> Vec<Arc<dyn TypedDataImporter>> {
     vec![

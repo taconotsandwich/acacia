@@ -17,7 +17,7 @@ fn no_op_reimport_is_silent_when_nothing_changed() {
 
     let asset_id = AssetId::new();
     let make_ctx_fn = || {
-        crate::test_support::execute_request(
+        acacia_import_test_support::requests::execute_request(
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -83,7 +83,7 @@ fn external_tileset_no_op_reimport_keeps_ids_and_hashes_stable() {
 
     let asset_id = AssetId::new();
     let import = || {
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             asset_id,
             map_path.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),

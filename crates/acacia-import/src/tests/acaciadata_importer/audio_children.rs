@@ -58,7 +58,7 @@ fn imported_segment(dir: &Path, name: &str, text: &str) -> (AssetId, std::path::
     let source = dir.join(name);
     fs::write(&source, text).unwrap();
     let asset = AssetId::new();
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         asset,
         source.to_str().unwrap(),
         dir.join("cache").to_str().unwrap(),
@@ -101,7 +101,7 @@ fn import_switch(
     let source = dir.path().join("music.acaciadata");
     fs::write(&source, SWITCH).unwrap();
     let asset = AssetId::new();
-    let base = crate::test_support::execute_request(
+    let base = acacia_import_test_support::requests::execute_request(
         asset,
         source.to_str().unwrap(),
         dir.path().join("cache").to_str().unwrap(),

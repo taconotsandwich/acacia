@@ -155,6 +155,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-editor",
     "acacia-editor",
     "acacia-import",
+    "acacia-import-core",
 ];
 
 fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {

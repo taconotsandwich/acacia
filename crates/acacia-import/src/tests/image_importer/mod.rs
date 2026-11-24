@@ -136,7 +136,7 @@ fn import_copies_png_to_cache() {
     fs::write(&source_file, &png_data).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -173,7 +173,7 @@ fn import_copies_jpg_to_cache() {
     fs::write(&source_file, &jpg_data).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -202,7 +202,7 @@ fn import_generates_mip_chain() {
     fs::write(&source_file, &png_data).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -234,7 +234,7 @@ fn import_respects_disabled_mip_generation() {
     fs::write(&source_file, make_png(2, 2)).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -263,7 +263,7 @@ fn imported_texture_loads_as_runtime_image() {
     fs::write(&source_file, &png_data).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -301,7 +301,7 @@ fn import_downscales_oversized_image() {
     fs::write(&source_file, &png_data).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -332,7 +332,7 @@ fn import_writes_compressed_pixel_format() {
     fs::write(&source_file, &png_data).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -409,7 +409,7 @@ fn import_source(
     fs::write(&source_file, bytes).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request_for(
+    let ctx = acacia_import_test_support::requests::execute_request_for(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -527,3 +527,10 @@ fn a_block_format_profile_still_bakes_whole_block_textures_to_bc7() {
     assert_eq!((texture.width, texture.height), (16, 12));
     assert!(uploads(&texture));
 }
+
+#[cfg(any(
+    feature = "acacia-import-gltf",
+    feature = "acacia-import-fbx",
+    feature = "acacia-import-obj"
+))]
+mod atex_parity;

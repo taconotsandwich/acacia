@@ -73,7 +73,7 @@ fn an_import_writes_the_drawing_the_runtime_loads() {
     let output_dir = tempfile::tempdir().unwrap();
     let source = source_dir.path().join("icon.svg");
     fs::write(&source, DRAWING).unwrap();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy(),
         output_dir.path().to_string_lossy(),

@@ -14,15 +14,9 @@ use acacia_asset::{
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
 
-use registry::TypedDataImporters;
-#[cfg(feature = "acacia-graph")]
-pub(crate) use registry::{TypedDataImporter, import_analysis};
-#[cfg(feature = "acacia-graph")]
-pub(crate) use source::AcaciaDataSource;
-#[cfg(not(feature = "acacia-graph"))]
-use source::AcaciaDataSource;
-
-const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output-material-binding-visibility-tiledata3d-source-lighting-streamable-clips";
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed;
+use acacia_import_core::typed_data::{self, ACACIADATA_IMPORTER_ALGORITHM, TypedDataImporters};
 
 pub struct AcaciaDataImporter {
     typed: TypedDataImporters,
@@ -63,7 +57,7 @@ impl AcaciaDataImporter {
             GraphCompilerRegistry::new(),
         )));
         #[cfg(not(feature = "acacia-graph"))]
-        typed.insert(Arc::new(registry::UnavailableTypedData {
+        typed.insert(Arc::new(typed_data::UnavailableTypedData {
             type_name: "Graph",
             package: "acacia-graph",
         }));
@@ -115,7 +109,7 @@ impl Importer for AcaciaDataImporter {
         let type_name = source.type_name()?;
         match self.typed.get(&type_name) {
             Some(importer) => importer.analyze(request, source),
-            None => registry::import_analysis(&format!("type:{type_name}")),
+            None => typed_data::import_analysis(&format!("type:{type_name}")),
         }
     }
 
@@ -150,11 +144,8 @@ mod lighting;
 mod materials;
 mod montage;
 mod motion_database;
-mod registry;
 mod retarget;
 mod shape_profile;
-mod source;
 mod tiledata3d;
 mod tilesets3d;
 mod timeline;
-mod typed;

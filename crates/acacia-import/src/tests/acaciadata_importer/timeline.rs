@@ -1,11 +1,11 @@
 use super::*;
-use crate::acaciadata_importer::source::AcaciaDataSource;
 use crate::acaciadata_importer::timeline::TIMELINE_TYPE_NAME;
-use crate::acaciadata_importer::typed::bake_typed_acaciadata;
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget,
     ImporterActionIdentity, ImporterImplementation, ImporterSettings, hash_file,
 };
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed::bake_typed_acaciadata;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -378,7 +378,7 @@ fn dangling_references_fail_naming_their_field() {
         |error: &str| error.contains(".sound: ") && error.contains(&format!("'{CUE}'"));
     assert!(names_the_sound(&error), "{error}");
 
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         fixture.source_path(),
         fixture

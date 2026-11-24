@@ -29,7 +29,8 @@ use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
 
 use view::append_graph_view_output;
 
-use crate::acaciadata_importer::{AcaciaDataSource, TypedDataImporter, import_analysis};
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed_data::{TypedDataImporter, import_analysis};
 
 const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "1";

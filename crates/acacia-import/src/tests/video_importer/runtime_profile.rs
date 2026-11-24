@@ -34,7 +34,7 @@ fn import_modes_publish_only_playable_soundtrack_layouts() {
             VideoImportMode::Preserve,
             VideoImportMode::Transcode,
         ] {
-            let request = crate::test_support::execute_request(
+            let request = acacia_import_test_support::requests::execute_request(
                 AssetId::new(),
                 source.to_string_lossy().into_owned(),
                 directory.path().to_string_lossy().into_owned(),
@@ -124,7 +124,7 @@ fn preserved_metadata_respects_the_runtime_boundary_before_publication() {
         let inspection = acacia_video_ffmpeg::inspect_path(&source).unwrap();
         assert!(inspection.metadata_bytes < 1024 * 1024);
         for mode in [VideoImportMode::Preserve, VideoImportMode::Auto] {
-            let request = crate::test_support::execute_request(
+            let request = acacia_import_test_support::requests::execute_request(
                 AssetId::new(),
                 source.to_string_lossy().into_owned(),
                 directory.path().to_string_lossy().into_owned(),

@@ -120,7 +120,7 @@ fn missing_decoder_codec(
 fn audio_only_webm_is_refused_with_its_container_and_codec_named() {
     let fixture = author_fixture("author/audio_only.webm");
     let cache = make_temp_dir("author-audio-only-cache");
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         fixture.to_string_lossy().into_owned(),
         cache.to_string_lossy().into_owned(),
@@ -166,7 +166,7 @@ fn preserving_ten_bit_av1_is_refused_with_the_codec_and_pixel_format_named() {
         mode: VideoImportMode::Preserve,
         ..VideoImportSettings::default()
     });
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         fixture.to_string_lossy().into_owned(),
         cache.to_string_lossy().into_owned(),
@@ -232,7 +232,7 @@ fn an_mp4_suffix_with_webm_content_is_judged_by_the_content() {
         mode: VideoImportMode::Preserve,
         ..VideoImportSettings::default()
     });
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         fixture.to_string_lossy().into_owned(),
         cache.to_string_lossy().into_owned(),
@@ -311,7 +311,7 @@ fn import_without_engine_backend(
     source: &Path,
 ) -> Result<ImportedAuthorSource, AssetRegistryError> {
     let cache = make_temp_dir("author-media-cache");
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().into_owned(),
         cache.to_string_lossy().into_owned(),

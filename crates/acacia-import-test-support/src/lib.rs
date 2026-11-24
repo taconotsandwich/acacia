@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod requests;
+
 use std::path::Path;
 
 use acacia_asset::{

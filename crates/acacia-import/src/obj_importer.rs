@@ -8,7 +8,7 @@ use acacia_asset::{
 /// Delegates to [`acacia_obj::ObjImporter`], which parses `.obj` geometry with
 /// ufbx, resolves the companion `.mtl` and its texture maps, and emits assets
 /// through the shared model-import pipeline. An
-/// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
+/// [`AtexTextureEncoder`](acacia_import_core::atex_texture_encoder::AtexTextureEncoder) is
 /// injected so a model's textures are compressed through the same ATEX pipeline
 /// standalone image files get, keyed to the exact import target.
 pub struct ObjImporter;
@@ -29,7 +29,8 @@ impl Importer for ObjImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
+        let encoder =
+            acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         acacia_obj::ObjImporter.import_with_encoder(ctx, &encoder)
     }
 

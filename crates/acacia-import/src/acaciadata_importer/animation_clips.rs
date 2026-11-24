@@ -24,15 +24,15 @@ use serde::Deserialize;
 
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use super::authored_enum;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_import_core::source::AcaciaDataSource;
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
+use acacia_import_core::typed::write_single_output;
 #[cfg(feature = "acacia-animation2d")]
-use super::registry::resolved_reference;
+use acacia_import_core::typed_data::resolved_reference;
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-use super::registry::{FieldReference, field_error};
-use super::registry::{TypedDataImporter, UnavailableTypedData};
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-use super::source::AcaciaDataSource;
-#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
-use super::typed::write_single_output;
+use acacia_import_core::typed_data::{FieldReference, field_error};
+use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 
 const SPRITE_ANIMATION_CLIP_TYPE_NAME: &str = "acacia.animation2d.spriteanimationclip";
 const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";

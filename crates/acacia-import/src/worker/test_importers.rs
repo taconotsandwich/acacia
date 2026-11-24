@@ -1,6 +1,6 @@
 use acacia_asset::{ImportStage, ImporterMetadata};
 
-use super::builtins::BuiltinImporterRegistry;
+use acacia_import_core::ImporterRegistry;
 
 mod actions;
 mod basic;
@@ -71,7 +71,7 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
 }
 
 pub(super) fn register_enabled_importers(
-    registry: &mut impl BuiltinImporterRegistry,
+    registry: &mut impl ImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_MULTI_OUTPUT) {

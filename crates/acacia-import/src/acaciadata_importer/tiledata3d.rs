@@ -6,11 +6,11 @@ use std::sync::Arc;
 #[cfg(feature = "acacia-tilemap3d")]
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 
-use super::registry::{TypedDataImporter, UnavailableTypedData};
 #[cfg(feature = "acacia-tilemap3d")]
-use super::source::AcaciaDataSource;
+use acacia_import_core::source::AcaciaDataSource;
 #[cfg(feature = "acacia-tilemap3d")]
-use super::typed::write_single_output;
+use acacia_import_core::typed::write_single_output;
+use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 
 pub(super) const TILE_DATA_3D_TYPE_NAME: &str = "acacia.tilemap.tiledata3d";
 

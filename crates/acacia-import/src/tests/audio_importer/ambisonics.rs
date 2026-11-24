@@ -37,7 +37,7 @@ fn soundfield_import_rejects_stereo_payload_before_writing_an_output() {
         let source = source_dir.join("room_ambix.wav");
         fs::write(&source, generate_wav_bytes(48_000, 2, 32)).unwrap();
         let asset_id = AssetId::new();
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             asset_id,
             source.to_string_lossy(),
             cache_dir.to_string_lossy(),

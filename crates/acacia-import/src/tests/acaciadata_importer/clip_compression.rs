@@ -219,7 +219,7 @@ fn authored_clips_without_a_skeleton_accept_only_clip_level_morph_overrides() {
     let import = |name: &str, compression: &str| -> Result<bool, String> {
         let path = dir.path().join(format!("{name}.acaciadata"));
         fs::write(&path, source(&format!("{smile}{compression}"))).unwrap();
-        let request = crate::test_support::execute_request(
+        let request = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             path.to_string_lossy().into_owned(),
             dir.path().join(name).to_string_lossy().into_owned(),
@@ -256,7 +256,7 @@ fn invalid_authored_compression_reports_the_field_and_setting() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("invalid.acaciadata");
     fs::write(&path, source("[compression]\ndefault_morph = -1.0")).unwrap();
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         path.to_string_lossy().into_owned(),
         dir.path().join("output").to_string_lossy().into_owned(),
@@ -279,7 +279,7 @@ fn authored_streaming_emits_lazy_segments_with_canonical_subasset_ids() {
         source("[streaming]\nenabled = true\nsegment_seconds = 0.25"),
     )
     .unwrap();
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         path.to_string_lossy().into_owned(),
         dir.path().join("output").to_string_lossy().into_owned(),
@@ -328,7 +328,7 @@ fn invalid_authored_streaming_names_the_field_and_setting() {
         source("[streaming]\nenabled = true\nsegment_seconds = -0.25"),
     )
     .unwrap();
-    let request = crate::test_support::execute_request(
+    let request = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         path.to_string_lossy().into_owned(),
         dir.path().join("output").to_string_lossy().into_owned(),

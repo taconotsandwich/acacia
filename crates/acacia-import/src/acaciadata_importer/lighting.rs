@@ -10,9 +10,9 @@ use acacia_core::Asset;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::{LightmapData, ProbeVolumeData, ReflectionProbeData};
 
-use super::registry::{TypedDataImporter, UnavailableTypedData};
 #[cfg(feature = "acacia-rendering3d")]
-use super::source::AcaciaDataSource;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 
 const LIGHTING_DATA_TYPE_NAMES: [&str; 3] = [
     "acacia.light3d.reflectionprobedata",
@@ -76,7 +76,7 @@ fn import(
         _ => return Err(invalid("unsupported lighting data type".to_owned())),
     }
     .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", request.source_path())))?;
-    super::typed::write_payload(request, type_name.to_owned(), &bytes)
+    acacia_import_core::typed::write_payload(request, type_name.to_owned(), &bytes)
 }
 
 #[cfg(all(test, feature = "acacia-rendering3d"))]

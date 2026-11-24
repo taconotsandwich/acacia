@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use super::registry::{TypedDataImporter, UnavailableTypedData};
+use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 
 #[cfg(feature = "acacia-audio")]
 mod document;

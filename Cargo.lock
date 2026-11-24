@@ -2404,8 +2404,10 @@ dependencies = [
  "acacia-graph-view",
  "acacia-graph-view-build",
  "acacia-image",
+ "acacia-import-core",
  "acacia-import-protocol",
  "acacia-import-support",
+ "acacia-import-test-support",
  "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
@@ -2470,6 +2472,24 @@ dependencies = [
  "acacia-project",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-import-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "acacia-model-import",
+ "image",
+ "serde",
+ "tempfile",
+ "toml",
 ]
 
 [[package]]

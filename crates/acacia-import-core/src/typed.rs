@@ -3,9 +3,9 @@ use std::path::Path;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 
-use super::source::AcaciaDataSource;
+use crate::source::AcaciaDataSource;
 
-pub(super) fn bake_typed_acaciadata(
+pub fn bake_typed_acaciadata(
     ctx: &ImportExecuteRequest,
     type_name: String,
     source: AcaciaDataSource<'_>,
@@ -13,7 +13,7 @@ pub(super) fn bake_typed_acaciadata(
     write_typed_acaciadata(ctx, type_name, source.deserialize()?)
 }
 
-pub(super) fn write_typed_acaciadata(
+pub fn write_typed_acaciadata(
     ctx: &ImportExecuteRequest,
     type_name: String,
     value: acacia_binary::Value,
@@ -54,7 +54,7 @@ fn require_finite_numbers(
     }
 }
 
-pub(super) fn write_payload(
+pub fn write_payload(
     ctx: &ImportExecuteRequest,
     type_name: String,
     bytes: &[u8],
@@ -76,12 +76,7 @@ pub(super) fn write_payload(
     ))
 }
 
-#[cfg(any(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "acacia-tilemap3d"
-))]
-pub(super) fn write_single_output(
+pub fn write_single_output(
     ctx: &ImportExecuteRequest,
     type_name: &str,
     bytes: &[u8],
@@ -103,3 +98,7 @@ pub(super) fn write_single_output(
         }],
     })
 }
+
+#[cfg(test)]
+#[path = "tests/typed/mod.rs"]
+mod tests;

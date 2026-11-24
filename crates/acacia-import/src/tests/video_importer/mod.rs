@@ -147,7 +147,7 @@ fn default_mode_preserves_a_canonical_container_byte_for_byte() {
     let source_file = source_dir.join("clip.webm");
     fs::write(&source_file, WEBM).expect("write source");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -184,7 +184,7 @@ fn default_mode_transcodes_unplayable_media_into_the_engine_profile() {
     let source_file = source_dir.join("clip.mp4");
     fs::write(&source_file, MP4_AAC).expect("write source");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -218,7 +218,7 @@ fn a_zero_import_budget_allows_a_forced_transcode() {
         max_import_seconds: 0.0,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -275,7 +275,7 @@ fn an_expired_import_budget_names_its_value_source_and_stage() {
             max_import_seconds: budget_seconds,
             ..VideoImportSettings::default()
         });
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),
@@ -313,7 +313,7 @@ fn a_transcode_failure_after_opening_output_publishes_nothing() {
         max_import_seconds: 0.0,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -347,7 +347,7 @@ fn transcode_mode_does_not_apply_the_source_profile_refusal() {
         mode: VideoImportMode::Transcode,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -380,7 +380,7 @@ fn a_transcode_may_strip_the_soundtrack() {
         keep_audio: false,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -408,7 +408,7 @@ fn auto_transcodes_a_canonical_source_above_an_output_ceiling() {
         max_output_width: 32,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -442,7 +442,7 @@ fn import_rejects_empty_file() {
     let source_file = source_dir.join("empty.avi");
     fs::write(&source_file, b"").expect("write source");
 
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -477,7 +477,7 @@ fn import_refuses_a_soundtrack_no_engine_backend_can_play() {
         mode: VideoImportMode::Preserve,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -510,7 +510,7 @@ fn a_lowered_ceiling_refuses_a_clip_the_defaults_accept() {
         max_width: 32,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -544,7 +544,7 @@ fn a_project_may_take_the_profile_question_on_itself() {
         reject_unsupported_profile: false,
         ..VideoImportSettings::default()
     });
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -597,7 +597,7 @@ fn unchecked_header_validation_accepts_a_container_the_full_pass_refuses() {
             reject_unsupported_profile: false,
             ..VideoImportSettings::default()
         });
-        let ctx = crate::test_support::execute_request(
+        let ctx = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             source_file.to_string_lossy().to_string(),
             cache_dir.to_string_lossy().to_string(),

@@ -5,9 +5,9 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_binary::Value;
 use acacia_core::AssetId;
 
-use super::registry::{FieldReference, TypedDataImporter, resolved_reference};
-use super::source::AcaciaDataSource;
-use super::typed::write_typed_acaciadata;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed::write_typed_acaciadata;
+use acacia_import_core::typed_data::{FieldReference, TypedDataImporter, resolved_reference};
 
 pub(super) const TIMELINE_TYPE_NAME: &str = "TimelineAsset";
 

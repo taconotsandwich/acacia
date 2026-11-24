@@ -17,12 +17,12 @@ use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 
 #[cfg(feature = "acacia-animation3d")]
-use super::registry::FieldReference;
-use super::registry::{TypedDataImporter, UnavailableTypedData};
+use acacia_import_core::source::AcaciaDataSource;
 #[cfg(feature = "acacia-animation3d")]
-use super::source::AcaciaDataSource;
+use acacia_import_core::typed::write_single_output;
 #[cfg(feature = "acacia-animation3d")]
-use super::typed::write_single_output;
+use acacia_import_core::typed_data::FieldReference;
+use acacia_import_core::typed_data::{TypedDataImporter, UnavailableTypedData};
 
 pub(super) const MOTION_DATABASE_TYPE_NAME: &str = "acacia.animation3d.motiondatabase";
 #[cfg(feature = "acacia-animation3d")]

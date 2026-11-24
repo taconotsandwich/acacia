@@ -79,7 +79,7 @@ fn import_extracts_mesh_from_glb() {
     fs::write(&source_file, build_triangle_glb()).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -110,7 +110,7 @@ fn import_rejects_invalid_glb() {
     fs::write(&source_file, b"not valid glb data").expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -129,7 +129,7 @@ fn disabled_animation_package_suppresses_animation_outputs() {
     let cache_dir = make_temp_dir();
     let source_file = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../acacia-gltf/tests/fixtures/SimpleSkinEmbedded.gltf");
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -257,7 +257,7 @@ fn embedded_texture_is_compressed_to_atex_through_wrapper() {
     let source_file = source_dir.join("textured.glb");
     fs::write(&source_file, build_textured_glb(&tiny_png())).expect("write source");
 
-    let ctx = crate::test_support::execute_request_for(
+    let ctx = acacia_import_test_support::requests::execute_request_for(
         AssetId::new(),
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

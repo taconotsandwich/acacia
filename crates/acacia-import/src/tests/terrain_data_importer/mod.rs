@@ -7,7 +7,7 @@ fn make_ctx(
     source: &Path,
     settings: acacia_asset::ImporterSettings,
 ) -> ImportExecuteRequest {
-    crate::test_support::execute_request(
+    acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy(),
         cache_dir.to_string_lossy(),

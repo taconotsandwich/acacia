@@ -13,7 +13,7 @@ fn tile_data3d_source_bakes_runtime_payload_without_changing_cells() {
     .unwrap();
     let text = data.to_source().unwrap();
     fs::write(&source, &text).unwrap();
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),
@@ -35,7 +35,7 @@ fn tile_data3d_source_rejects_invalid_cells_and_disabled_package_without_output(
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("cells.acaciadata");
     fs::write(&source, TileData3D::new().to_source().unwrap()).unwrap();
-    let context = crate::test_support::execute_request(
+    let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
         dir.path().join("cache").to_string_lossy().to_string(),

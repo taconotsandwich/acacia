@@ -1,13 +1,9 @@
-use acacia_asset::Importer;
+use acacia_import_core::ImporterRegistry;
 
 mod packages;
 
-pub(super) trait BuiltinImporterRegistry {
-    fn register_builtin(&mut self, importer: impl Importer);
-}
-
 pub(super) fn register_enabled_importers(
-    registry: &mut impl BuiltinImporterRegistry,
+    registry: &mut impl ImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
     registry.register_builtin(crate::copy_importer::CopyImporter);

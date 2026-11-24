@@ -51,7 +51,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
     fs::write(&map_path, serde_json::to_vec(&map).expect("serialize map")).expect("write map");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         map_path.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

@@ -86,7 +86,7 @@ impl Project {
             dependencies.push(ImportAssetDependency::new(*id, digest, named).unwrap());
         }
         let id = self.ids[name];
-        let base = crate::test_support::execute_request(
+        let base = acacia_import_test_support::requests::execute_request(
             id,
             self.path(name).to_str().unwrap(),
             self.dir.path().join("cache").to_str().unwrap(),

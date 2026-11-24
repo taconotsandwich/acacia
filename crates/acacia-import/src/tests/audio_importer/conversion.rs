@@ -112,7 +112,7 @@ impl Project {
         settings: ImporterSettings,
         target: ImportTarget,
     ) -> Result<PathBuf, AssetRegistryError> {
-        let ctx = crate::test_support::execute_request_for(
+        let ctx = acacia_import_test_support::requests::execute_request_for(
             self.asset_id,
             self.source.to_string_lossy().into_owned(),
             self.cache.to_string_lossy().into_owned(),

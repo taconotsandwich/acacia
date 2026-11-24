@@ -51,6 +51,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-graph-view-build"
         | "acacia-import"
         | "acacia-import-cli"
+        | "acacia-import-core"
         | "acacia-import-protocol"
         | "acacia-import-support"
         | "acacia-import-test-support"

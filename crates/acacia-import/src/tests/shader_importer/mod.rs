@@ -24,7 +24,7 @@ fn import_copies_wgsl_to_cache() {
     fs::write(&source_file, shader_src).expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),
@@ -52,7 +52,7 @@ fn import_rejects_empty_shader() {
     fs::write(&source_file, "   ").expect("write source");
 
     let asset_id = AssetId::new();
-    let ctx = crate::test_support::execute_request(
+    let ctx = acacia_import_test_support::requests::execute_request(
         asset_id,
         source_file.to_string_lossy().to_string(),
         cache_dir.to_string_lossy().to_string(),

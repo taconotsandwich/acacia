@@ -36,7 +36,7 @@ fn import_and_the_runtime_refuse_what_the_audio_editor_refuses() {
         let type_name = header["type"].as_str().unwrap();
         let source = dir.path().join(name);
         fs::write(&source, text).unwrap();
-        let request = crate::test_support::execute_request(
+        let request = acacia_import_test_support::requests::execute_request(
             AssetId::new(),
             source.to_str().unwrap(),
             dir.path().join("cache").to_str().unwrap(),

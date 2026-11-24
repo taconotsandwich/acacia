@@ -7,7 +7,7 @@ use acacia_asset::{
 ///
 /// Delegates to [`acacia_fbx::FbxImporter`], which extracts meshes, skeletons,
 /// skins, animation clips, and materials into typed import outputs. An
-/// [`AtexTextureEncoder`](crate::atex_texture_encoder::AtexTextureEncoder) is
+/// [`AtexTextureEncoder`](acacia_import_core::atex_texture_encoder::AtexTextureEncoder) is
 /// injected so embedded textures are compressed through the same ATEX pipeline
 /// standalone image files get, keyed to the exact import target.
 #[derive(Debug, Clone, Copy)]
@@ -53,7 +53,8 @@ impl Importer for FbxImporter {
         ctx: &ImportExecuteRequest,
         _progress: &mut dyn acacia_asset::ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
-        let encoder = crate::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
+        let encoder =
+            acacia_import_core::atex_texture_encoder::AtexTextureEncoder::from_target(ctx.target());
         acacia_fbx::FbxImporter.import_with_encoder_and_animation(
             ctx,
             &encoder,
