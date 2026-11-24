@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 
 use acacia_editor_protocol::{
     EditorHostValue,
-    routes::{LiveArguments, RouteKind, api, job_start_value, route_spec, validate_live_arguments},
+    routes::{
+        LiveArguments, RouteKind, api, job_finished_value, job_start_value, route_spec,
+        validate_live_arguments,
+    },
 };
 
 #[test]
@@ -91,12 +94,49 @@ fn job_routes_answer_with_one_shape_on_every_surface() {
         assert_eq!(value.get("jobId"), Some(&expected));
         assert_eq!(value.get("message"), Some(&"started".into()));
     }
-    for api in [api::BUILD_BUILD_SCRIPTS, api::BUILD_BUILD_PLAYER] {
+    for api in [
+        api::BUILD_BUILD_SCRIPTS,
+        api::BUILD_BUILD_PLAYER,
+        api::ASSETS_EDITOR_ASSETS_IMPORT,
+        api::ASSETS_EDITOR_ASSETS_REIMPORT,
+        api::AUTHORING_NAVIGATION_BAKE,
+    ] {
         let spec = route_spec(api).unwrap();
         assert_eq!(spec.kind, RouteKind::Job, "{api}");
-        assert_eq!(
-            spec.result, "object { jobId: u64 | null, message: string }",
-            "{api}"
+        assert!(
+            spec.result
+                .starts_with("object { jobId: u64 | null, message: string"),
+            "{api}: {}",
+            spec.result
         );
+    }
+    let EditorHostValue::Object(value) = job_finished_value("done", 7_u64.into()) else {
+        panic!("a job route's result must be an object");
+    };
+    assert_eq!(value.get("jobId"), Some(&EditorHostValue::Null));
+    assert_eq!(value.get("message"), Some(&"done".into()));
+    assert_eq!(value.get("result"), Some(&7_u64.into()));
+}
+
+#[test]
+fn atomic_batches_admit_queries_and_undoable_routes_only() {
+    for api in [
+        api::WORLD_WORLD_NODES_CREATE_NODE,
+        api::INSPECTION_INSPECTOR_SET_VALUE,
+        api::ASSETS_EDITOR_ASSETS_WRITE_BYTES,
+        api::WORLD_WORLD_NODES_GET_NODE,
+    ] {
+        assert!(route_spec(api).unwrap().rolls_back(), "{api}");
+    }
+    for api in [
+        api::WORLD_SELECTION_SET,
+        api::WORLD_WORLD_DOCUMENT_SAVE,
+        api::UNDO_EDITOR_UNDO_UNDO,
+        api::UNDO_EDITOR_UNDO_CLEAR,
+        api::ASSETS_EDITOR_ASSETS_DELETE,
+        api::BUILD_BUILD_PLAYER,
+        api::ASSETS_EDITOR_ASSETS_IMPORT,
+    ] {
+        assert!(!route_spec(api).unwrap().rolls_back(), "{api}");
     }
 }

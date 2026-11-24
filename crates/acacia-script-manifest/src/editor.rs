@@ -22,6 +22,8 @@ pub use shortcut::ShortcutChord;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ManagedEditorDeclarations {
     #[serde(default)]
+    pub agentic_tools: Vec<AgenticToolDeclaration>,
+    #[serde(default)]
     pub windows: Vec<EditorWindowDeclaration>,
     #[serde(default)]
     pub commands: Vec<CommandDeclaration>,
@@ -94,6 +96,7 @@ impl ManagedEditorDeclarations {
         self.component_editors = component_editors;
         self.field_drawers = field_drawers;
         self.windows.extend(other.windows);
+        self.agentic_tools.extend(other.agentic_tools);
         self.commands.extend(other.commands);
         self.menu_items.extend(other.menu_items);
         self.shortcuts.extend(other.shortcuts);
@@ -115,6 +118,14 @@ impl ManagedEditorDeclarations {
         self.loaded_plugin_assemblies.dedup();
         Ok(())
     }
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgenticToolDeclaration {
+    pub name: String,
+    pub description: String,
+    pub kind: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -407,6 +418,20 @@ pub fn window_opens_error(data_type: &str, extension: &str) -> Option<&'static s
 fn validate_declaration_values(
     declarations: &ManagedEditorDeclarations,
 ) -> Result<(), DeclarationError> {
+    for tool in &declarations.agentic_tools {
+        if tool.name.is_empty()
+            || tool.name.len() > 160
+            || !tool
+                .name
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+            || !matches!(tool.kind.as_str(), "query" | "mutation")
+        {
+            return Err(DeclarationError::InvalidAgenticTool {
+                name: tool.name.clone(),
+            });
+        }
+    }
     for declaration in &declarations.node_creations {
         if !matches!(declaration.dimension.as_str(), "general" | "2d" | "3d") {
             return Err(DeclarationError::UnsupportedDimension {
@@ -503,6 +528,8 @@ fn validate_declaration_values(
 
 #[derive(Debug, thiserror::Error)]
 pub enum DeclarationError {
+    #[error("invalid agentic tool declaration '{name}'")]
+    InvalidAgenticTool { name: String },
     #[error("editor declaration JSON was invalid: {0}")]
     Json(#[from] serde_json::Error),
     #[error("editor declaration '{id}' has unsupported node dimension '{dimension}'")]

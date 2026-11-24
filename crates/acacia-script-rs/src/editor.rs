@@ -42,6 +42,7 @@
 //! compile it, or linkme's duplicate-slice guard rejects the merged binary.
 
 use ::linkme::distributed_slice;
+pub use acacia_script_rs_derive::{AgenticSchema, agentic_tool};
 mod gizmo;
 pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoInput, GizmoTarget, GizmoType};
 
@@ -84,6 +85,7 @@ pub struct EditorDeclaration {
 /// startup declaration document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorDeclarationKind {
+    AgenticTool(EditorAgenticTool),
     /// A dockable editor window.
     Window(EditorWindow),
     /// An invocable editor command.
@@ -117,6 +119,13 @@ pub enum EditorDeclarationKind {
     SettingsPage(EditorSettingsPage),
     /// The schema of a graph domain.
     GraphSchema(EditorGraphSchema),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EditorAgenticTool {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub query: bool,
 }
 
 /// A dockable editor window.

@@ -466,14 +466,13 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
         options.headless,
         "a headless request builds the server player"
     );
-    let status = services
-        .session()
-        .borrow()
-        .jobs()
-        .into_iter()
-        .find(|snapshot| snapshot.id == job)
-        .map(|snapshot| snapshot.status);
-    assert_eq!(status, Some(EditorJobStatus::Failed));
+    let ended = services.session().borrow().job(job).expect("the job");
+    assert_eq!(ended.status, EditorJobStatus::Failed);
+    assert_eq!(
+        ended.message,
+        acacia_editor::project::PlatformBuildError::Failed { code: Some(1) }.to_string(),
+        "whoever follows the job learns why it failed"
+    );
     services.shutdown_with_host();
 }
 

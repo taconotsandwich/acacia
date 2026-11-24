@@ -19,7 +19,8 @@ public static partial class EditorPluginBootstrap
         IReadOnlyList<SettingsPageEntry> settingsPages,
         ComponentEditorRegistry inspectors,
         IReadOnlyList<Type> buildProcessors,
-        IReadOnlyList<Type> assetPostprocessors) =>
+        IReadOnlyList<Type> assetPostprocessors,
+        IReadOnlyList<Agentic.AgenticDeclaration> agenticTools) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
@@ -40,7 +41,7 @@ public static partial class EditorPluginBootstrap
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
-                .ToArray());
+                .ToArray(), agenticTools);
 
     private static EditorWindowDeclaration ToDto(EditorWindowDescriptor descriptor) =>
         new(
@@ -192,7 +193,8 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorHookDeclaration> Hooks,
     IReadOnlyList<GizmoDrawerDeclaration> Gizmos,
     IReadOnlyList<SettingsPageDeclaration> SettingsPages,
-    IReadOnlyList<string> LoadedPluginAssemblies);
+    IReadOnlyList<string> LoadedPluginAssemblies,
+    IReadOnlyList<Agentic.AgenticDeclaration> AgenticTools);
 
 internal sealed record EditorWindowDeclaration(
     string Id,

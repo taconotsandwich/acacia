@@ -6,7 +6,10 @@ use crate::render_coordinator::tick::EditorSurfaceMetrics;
 use acacia_editor::{host::EditorHost, protocol};
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostResponse, EditorHostValue,
-    routes::{AuthoringRoute, BuildRoute, HostRoute, LauncherRoute, viewport_active_tool_value},
+    routes::{
+        AssetsRoute, AuthoringRoute, BuildRoute, HostRoute, LauncherRoute,
+        viewport_active_tool_value,
+    },
 };
 
 pub struct LiveOutcome {
@@ -49,6 +52,20 @@ pub fn dispatch_request(
     metrics: EditorSurfaceMetrics,
     request: &EditorHostRequest,
 ) -> RequestOutcome {
+    if let Some(target) = &request.target
+        && let Err(error) = crate::agentic::validate_target(services, target)
+    {
+        return RequestOutcome {
+            response: EditorHostResponse::error(EditorHostErrorKind::State, error),
+            dock_changed: false,
+        };
+    }
+    if let Some(response) = crate::agentic::dispatch(services, metrics, request) {
+        return RequestOutcome {
+            response,
+            dock_changed: false,
+        };
+    }
     let mut dock_changed = false;
     let response =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(
@@ -171,6 +188,12 @@ fn dispatch_host(
         HostRoute::Build(BuildRoute::BuildBuildPlayer) => {
             services.build_player_route(host, spec, request)
         }
+        HostRoute::Assets(
+            AssetsRoute::AssetsEditorAssetsImport | AssetsRoute::AssetsEditorAssetsReimport,
+        ) => services.import_asset_route(host, spec, request),
+        HostRoute::Authoring(AuthoringRoute::AuthoringNavigationBake) => {
+            services.bake_navmesh_route(request)
+        }
         HostRoute::Application(route) => dispatch_play_application_route(
             services.play_presentation(),
             play_surface(services, metrics),
@@ -253,6 +276,10 @@ fn capture(
     width: Option<u32>,
     height: Option<u32>,
 ) -> EditorHostResponse {
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    if let Err(message) = services.ensure_offscreen_renderers() {
+        return EditorHostResponse::error(EditorHostErrorKind::State, message);
+    }
     render_frame(
         &mut services.session().borrow_mut(),
         services.render(),

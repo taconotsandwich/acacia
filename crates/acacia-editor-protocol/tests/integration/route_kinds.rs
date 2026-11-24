@@ -26,14 +26,14 @@ const OVERRIDE_ROUTES: usize = 2;
 /// Host-bound routes per kind.
 const HOST_QUERY: usize = 55;
 const HOST_COMMAND: usize = 70;
-const HOST_COMMAND_VALUE: usize = 65;
-const HOST_JOB: usize = 2;
+const HOST_COMMAND_VALUE: usize = 62;
+const HOST_JOB: usize = 5;
 
 /// Every route per kind, live-only routes included.
 const TOTAL_QUERY: usize = 58;
 const TOTAL_COMMAND: usize = 71;
-const TOTAL_COMMAND_VALUE: usize = 74;
-const TOTAL_JOB: usize = 2;
+const TOTAL_COMMAND_VALUE: usize = 71;
+const TOTAL_JOB: usize = 5;
 
 /// Managed route ids carry no spec; `route_ids` chains them after the specs.
 const MANAGED_ROUTE_IDS: usize = 72;

@@ -21,11 +21,15 @@ use crate::render_coordinator::{
 use crate::viewport_contract::ViewportRenderer;
 use crate::viewport_input::ViewportInput;
 
+mod asset_import;
 mod asset_preview;
 mod build_pipeline;
 mod component_guis;
 mod extensions;
 mod native_plugins;
+mod navigation_bake;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+mod offscreen;
 mod overlays;
 mod panel_providers;
 mod player_build;
@@ -49,6 +53,17 @@ pub struct EditorServiceInputs {
 }
 
 pub struct EditorServices {
+    pub(crate) agentic_board: std::sync::Arc<crate::agentic::Board>,
+    #[cfg(test)]
+    pub(crate) agentic_test_provider:
+        RefCell<Option<Rc<dyn acacia_scripting_tools::AgenticProvider>>>,
+    pub(crate) agentic_jobs: RefCell<crate::agentic::jobs::Jobs>,
+    pub(crate) agentic_pumping: Cell<bool>,
+    pub(crate) agentic_project: RefCell<Option<PathBuf>>,
+    pub(crate) agentic_stop: Cell<bool>,
+    pub(crate) agentic_atomic: Cell<bool>,
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    pub(crate) offscreen_renderers: std::cell::OnceCell<Result<(), String>>,
     session: Rc<RefCell<EditorSession>>,
     managed_editor: Rc<RefCell<ManagedEditorDeclarations>>,
     project_windows: Rc<ProjectWindowCoordinator>,
@@ -98,6 +113,50 @@ pub struct EditorServices {
 }
 
 impl EditorServices {
+    pub(crate) fn accepting_agentic(&self) -> bool {
+        !self.agentic_stopping() && !self.extension_reload_pending()
+    }
+    pub(crate) fn agentic_stopping(&self) -> bool {
+        self.shut_down.get() || self.agentic_stop.get()
+    }
+    pub(crate) fn extension_reload_pending(&self) -> bool {
+        self.pending_extension_reload.borrow().is_some()
+    }
+    pub fn stop_requested(&self) -> bool {
+        self.agentic_stop.get() && !self.agentic_jobs.borrow().pending()
+    }
+    pub(crate) fn uses_managed_extensions(&self) -> bool {
+        self.extensions_active.get() && self.extension_invocations.borrow().uses_coreclr()
+    }
+
+    pub fn headless(session: EditorSession) -> Result<Self, String> {
+        let (_, logs) = acacia_console::LogCollector::channel();
+        let renderer = || {
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
+            {
+                ViewportRenderer::new_without_gpu(1, 1)
+            }
+            #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+            {
+                ViewportRenderer::new(1, 1)
+            }
+        };
+        let services = Self::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(session)),
+            managed_editor: Rc::default(),
+            dock: DockState::new(),
+            renderers: VisibleRenderers {
+                viewport: renderer(),
+                asset_preview: renderer(),
+                game_view: renderer(),
+            },
+            thumbnail_renderer: renderer(),
+            logs,
+        })?;
+        services.agentic_board.set_headless(true);
+        Ok(services)
+    }
+
     pub fn new(inputs: EditorServiceInputs) -> Result<Self, String> {
         let project_windows = Rc::new(
             ProjectWindowCoordinator::from_current_process().map_err(|error| error.to_string())?,
@@ -126,6 +185,16 @@ impl EditorServices {
         let play_presentation =
             PlayPresentation::new(&inputs.session, &render, &dock, &editor_events);
         let services = Self {
+            agentic_board: Default::default(),
+            #[cfg(test)]
+            agentic_test_provider: RefCell::default(),
+            agentic_jobs: RefCell::default(),
+            agentic_pumping: Cell::new(false),
+            agentic_project: RefCell::default(),
+            agentic_stop: Cell::new(false),
+            agentic_atomic: Cell::new(false),
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
+            offscreen_renderers: std::cell::OnceCell::new(),
             session: inputs.session,
             managed_editor: inputs.managed_editor,
             project_windows,
@@ -190,6 +259,9 @@ impl EditorServices {
             self.refresh_settings_page();
         }
         self.sync_settings_page();
+        self.agentic_board
+            .events()
+            .sample(&self.session.borrow().snapshot());
     }
 
     /// Deliver where no `Rc` is at hand to refresh the managed windows
@@ -233,9 +305,33 @@ impl EditorServices {
                 "editor route dispatch cannot be reentered",
             );
         }
+        if self.agentic_pumping.get() && *self.agentic_project.borrow() != self.project_root() {
+            return acacia_editor_protocol::EditorHostResponse::error(
+                acacia_editor_protocol::EditorHostErrorKind::State,
+                "The invocation's project changed; editor access is unavailable while its old task retires",
+            );
+        }
+        if self.agentic_atomic.get()
+            && !acacia_editor_protocol::routes::route_spec(&request.api)
+                .is_some_and(|spec| spec.rolls_back())
+        {
+            return acacia_editor_protocol::EditorHostResponse::error(
+                acacia_editor_protocol::EditorHostErrorKind::State,
+                format!(
+                    "{} cannot be undone, so an atomic batch cannot call it",
+                    request.api
+                ),
+            );
+        }
         self.route_dispatches.set(self.route_dispatches.get() + 1);
-        let mut response =
-            crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        let dispatch =
+            || crate::live_routes::dispatch_request(host, self, metrics, request).response;
+        // An invocation's steps are timed and named by the invocation.
+        let mut response = if self.agentic_pumping.get() {
+            dispatch()
+        } else {
+            self.agentic_board.timed(None, &request.api, dispatch)
+        };
         let hints = acacia_editor::protocol::refresh_hints(&response);
         let refresh = self
             .render

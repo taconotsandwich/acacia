@@ -20,7 +20,7 @@ fn host_describes_one_registry_spec_for_agent_discovery() {
         string_field(&value, "api"),
         api::ASSETS_EDITOR_ASSETS_IMPORT
     );
-    assert_eq!(string_field(&value, "kind"), "command+value");
+    assert_eq!(string_field(&value, "kind"), "job");
     let EditorHostValue::Object(fields) = &value else {
         panic!("route descriptor must be an object");
     };

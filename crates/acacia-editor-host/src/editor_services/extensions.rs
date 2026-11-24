@@ -115,6 +115,7 @@ impl EditorServices {
         self: &Rc<Self>,
         assembly: Option<&std::path::Path>,
     ) -> Result<Option<acacia_api_manifest::DescriptorManifest>, ManagedEditorLoadError> {
+        self.agentic_jobs.borrow_mut().cancel_handlers();
         if self.extension_reload_blocked() {
             *self.pending_extension_reload.borrow_mut() =
                 Some(crate::builds::EditorExtensionReload {
@@ -148,7 +149,10 @@ impl EditorServices {
     }
 
     fn extension_reload_blocked(&self) -> bool {
-        self.background.is_building() || self.editor_events.build_pending()
+        self.background.is_building()
+            || self.editor_events.build_pending()
+            || self.agentic_pumping.get()
+            || self.agentic_jobs.borrow().handlers_pending()
     }
 
     pub(crate) fn take_pending_extension_reload(
@@ -161,6 +165,9 @@ impl EditorServices {
     }
 
     pub fn install_extensions(&self, mut loaded: LoadedEditorDeclarations) -> Result<(), String> {
+        if self.agentic_pumping.get() || self.agentic_jobs.borrow().handlers_pending() {
+            return Err("Agentic invocations must settle before replacing extensions".into());
+        }
         self.add_native_commands(&mut loaded);
         let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.retire_rust_editor_for_reload()
@@ -323,6 +330,15 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
+        let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        };
+        self.agentic_jobs.borrow_mut().cancel_all();
+        crate::agentic::jobs::pump(self, metrics);
+        self.agentic_jobs.borrow_mut().abandon_all();
+        crate::agentic::jobs::pump(self, metrics);
         self.retire_asset_previews();
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
@@ -338,10 +354,6 @@ impl EditorServices {
         self.stop_native_plugins();
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    ))]
     fn shutdown_managed_session(&self) {
         if let Err(error) = crate::managed_editor::shutdown_startup_session() {
             self.session
@@ -352,13 +364,6 @@ impl EditorServices {
                 ));
         }
     }
-
-    /// Without the managed editor packages there is no session to stop.
-    #[cfg(not(all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-ui"
-    )))]
-    fn shutdown_managed_session(&self) {}
 }
 
 #[cfg(test)]

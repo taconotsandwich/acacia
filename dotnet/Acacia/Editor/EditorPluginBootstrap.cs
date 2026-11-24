@@ -91,8 +91,10 @@ public static partial class EditorPluginBootstrap
 
                 FreeResultHandle();
                 var previous = startupSession;
-                startupSession = null;
+                // Stop can refuse while agentic tasks are cancelling; the
+                // running session stays until it succeeds.
                 stoppedWindows = previous?.Stop();
+                startupSession = null;
                 stoppedSession = previous;
             }
 
@@ -251,15 +253,21 @@ public static partial class EditorPluginBootstrap
     }
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
-    public static void ShutdownStartupSession()
+    public static int ShutdownStartupSession()
     {
-        lock (StartupGate)
+        try
         {
-            pendingSession?.Dispose();
-            pendingSession = null;
-            startupSession?.Dispose();
-            startupSession = null;
+            startupError = null;
+            lock (StartupGate)
+            {
+                pendingSession?.Dispose();
+                pendingSession = null;
+                startupSession?.Dispose();
+                startupSession = null;
+            }
+            return 0;
         }
+        catch (Exception error) { startupError = Encoding.UTF8.GetBytes(error.ToString()); return -2; }
     }
 
     /// <summary>

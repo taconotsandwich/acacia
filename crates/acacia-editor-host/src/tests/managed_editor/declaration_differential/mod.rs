@@ -147,6 +147,7 @@ fn added_declarations(
     builtin: &ManagedEditorDeclarations,
 ) -> ManagedEditorDeclarations {
     ManagedEditorDeclarations {
+        agentic_tools: Vec::new(),
         windows: added(&with_fixture.windows, &builtin.windows, |entry| {
             entry.id.clone()
         }),

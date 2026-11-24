@@ -413,6 +413,7 @@ fn editor_request(api: impl Into<String>, arguments: Value) -> Result<EditorHost
             .into_iter()
             .map(|(name, value)| (name, EditorHostValue::from_json(value)))
             .collect(),
+        target: None,
     })
 }
 

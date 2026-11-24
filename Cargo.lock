@@ -1292,6 +1292,7 @@ dependencies = [
  "acacia-editor-rs",
  "acacia-engine-packages",
  "acacia-environment",
+ "acacia-file-lock",
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
@@ -1325,6 +1326,7 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-scripting-build",
+ "acacia-scripting-tools",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-terrain",
@@ -1442,6 +1444,7 @@ name = "acacia-editor-protocol"
 version = "0.1.0"
 dependencies = [
  "acacia-bindgen",
+ "acacia-scripting-tools",
  "serde",
  "serde_json",
 ]
@@ -1458,10 +1461,12 @@ dependencies = [
  "acacia-graph",
  "acacia-script-manifest",
  "acacia-script-rs",
+ "acacia-scripting-tools",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui-api",
  "glam 0.34.2",
+ "schemars",
  "serde",
  "serde_json",
  "trybuild",
@@ -3226,6 +3231,14 @@ dependencies = [
  "uuid",
  "web-time",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-scripting-tools"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

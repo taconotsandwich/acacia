@@ -7,6 +7,7 @@ use serde_json::json;
 
 fn request(arguments: serde_json::Value) -> EditorHostRequest {
     EditorHostRequest {
+        target: None,
         api: crate::routes::api::BUILD_BUILD_PIPELINE_BUILD.into(),
         arguments: serde_json::from_value(arguments).unwrap(),
     }

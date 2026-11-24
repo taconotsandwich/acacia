@@ -63,7 +63,22 @@ extern crate proc_macro;
 
 use proc_macro::TokenStream;
 
+mod agentic;
 mod editor;
+
+#[proc_macro_attribute]
+pub fn agentic_tool(attr: TokenStream, item: TokenStream) -> TokenStream {
+    agentic::tool(attr.into(), item.into())
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
+
+#[proc_macro_derive(AgenticSchema, attributes(serde, schemars))]
+pub fn agentic_schema(item: TokenStream) -> TokenStream {
+    agentic::schema(item.into())
+        .unwrap_or_else(|error| error.to_compile_error())
+        .into()
+}
 mod editor_inspectors;
 mod editor_panels;
 

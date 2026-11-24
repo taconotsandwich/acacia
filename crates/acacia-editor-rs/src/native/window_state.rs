@@ -17,6 +17,14 @@ pub struct SavedWindow {
 }
 
 impl SavedWindow {
+    #[cfg(feature = "plugin")]
+    pub(crate) fn decode_state(state: &serde_json::Value) -> Result<Vec<Self>, String> {
+        if state.is_null() {
+            return Ok(Vec::new());
+        }
+        serde_json::from_value(state["windows"].clone()).map_err(|error| error.to_string())
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         acacia_binary::binary_value::decode_table(&self.fields)
             .map_err(|error| format!("Invalid saved Rust window fields: {error}"))?;

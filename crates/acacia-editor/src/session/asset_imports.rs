@@ -156,6 +156,18 @@ impl EditorSession {
         }
     }
 
+    /// Check an import before a worker takes it, answering with the source
+    /// file it will read.
+    pub fn asset_import_source(&mut self, path: &str) -> Result<String, EditorCommandResult> {
+        project::project_asset_import_source(&self.workspace.state, path)
+            .map_err(|error| self.report_project_error("Asset import failed", "assets", error))
+    }
+
+    pub fn asset_reimport_source(&mut self, asset_id: &str) -> Result<String, EditorCommandResult> {
+        project::project_asset_reimport_source(&self.workspace.state, asset_id)
+            .map_err(|error| self.report_project_error("Asset reimport failed", "assets", error))
+    }
+
     pub fn reimport_asset(&mut self, asset_id: &str) -> EditorCommandResult {
         let service = match self.project_import_service() {
             Ok(service) => service,

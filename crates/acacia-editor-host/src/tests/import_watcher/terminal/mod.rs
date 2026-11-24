@@ -96,7 +96,7 @@ fn apply_failure_emits_no_renderer_changes_or_success_terminal() {
         vec![EditorRefreshHint::Console],
     );
 
-    let apply = reduce_background_import_apply(result, &outcomes);
+    let apply = reduce_background_import_apply(result, &outcomes, false);
 
     assert!(apply.changes.is_empty());
     assert_eq!(

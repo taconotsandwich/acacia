@@ -1193,6 +1193,10 @@ files = [
 requirements = [["acacia-rendering"], ["acacia-ui"]]
 files = [
   "AssetImportWorkerBootstrap.cs",
+  "Agentic/AgenticJsonResolver.cs",
+  "Agentic/AgenticTool.cs",
+  "Agentic/AgenticInvocations.cs",
+  "EditorPluginBootstrap.Agentic.cs",
   "AssetImporter.cs",
   "Authoring.cs",
   "CallbackEditorHostTransport.cs",

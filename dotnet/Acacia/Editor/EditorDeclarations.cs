@@ -161,6 +161,12 @@ public sealed class EditorDeclarationTable
     private readonly List<FieldDrawerEntry> fieldDrawers = new();
     private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
     private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
+    private readonly List<Agentic.AgenticToolEntry> agenticTools = new();
+    internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => agenticTools;
+
+    public void AgenticTool<TArguments, TResult>(string name, string description,
+        Agentic.AgenticToolKind kind, Func<TArguments, CancellationToken, ValueTask<TResult>> invoke, bool returnsVoid = false) =>
+        agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
 
     private readonly bool engine;
     private readonly IReadOnlySet<string>? enginePackages;

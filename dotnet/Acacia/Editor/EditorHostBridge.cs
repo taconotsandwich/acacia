@@ -35,6 +35,16 @@ internal interface IEditorHost
 internal sealed class EditorHostBridge : IEditorBridge
 {
     private readonly IEditorHost host;
+    private readonly int ownerThread = Environment.CurrentManagedThreadId;
+    private bool retired;
+
+    internal void Retire() => retired = true;
+
+    private void VerifyAccess()
+    {
+        if (retired || Environment.CurrentManagedThreadId != ownerThread)
+            throw new EditorBridgeUnavailableException("Editor access requires the active session's owning thread");
+    }
 
     public EditorHostBridge(IEditorHost host)
     {
@@ -43,6 +53,7 @@ internal sealed class EditorHostBridge : IEditorBridge
 
     public T Invoke<T>(string api, IReadOnlyDictionary<string, object?> arguments)
     {
+        VerifyAccess();
         var response = host.Dispatch(new EditorHostRequest(api, arguments, typeof(T)));
         ThrowIfFailed(response);
         if (response.Value is T typed)
@@ -61,6 +72,7 @@ internal sealed class EditorHostBridge : IEditorBridge
 
     public void Invoke(string api, IReadOnlyDictionary<string, object?> arguments)
     {
+        VerifyAccess();
         var response = host.Dispatch(new EditorHostRequest(api, arguments, ExpectedResultType: null));
         ThrowIfFailed(response);
     }

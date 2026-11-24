@@ -269,7 +269,9 @@ pub fn load_project_editor_declarations(
         feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     )))]
-    let managed = None;
+    let managed = assembly
+        .as_ref()
+        .map(|_| super::default_declaration_producer());
     super::load_project_startup_declarations(
         project_root,
         managed,

@@ -262,6 +262,11 @@ internal static partial class NativeEditorHostWire
             return AssetRefreshResultValue(value);
         }
 
+        if (nonNullableExpectedType == typeof(EditorJobStart))
+        {
+            return EditorJobStartValue(value);
+        }
+
         if (nonNullableExpectedType == typeof(ConsoleCommandResult))
         {
             return ConsoleCommandResultValue(value);

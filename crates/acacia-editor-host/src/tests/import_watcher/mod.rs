@@ -294,7 +294,8 @@ fn labels_and_messages_read_naturally() {
         executed: true,
         artifacts: Vec::new(),
     }];
-    assert_eq!(completed_message(&single), "Auto-imported hero.fbx.");
+    assert_eq!(completed_message(&single, false), "Auto-imported hero.fbx.");
+    assert_eq!(completed_message(&single, true), "Imported hero.fbx.");
 }
 
 #[test]

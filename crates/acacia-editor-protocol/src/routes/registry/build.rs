@@ -11,7 +11,7 @@ route_group! {
         result: "object { jobId: u64 | null, message: string }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Scripts],
-        notes: ["The headless host waits for completion and returns jobId null; the visible editor queues an asynchronous job and returns its id. A synchronous failure carries dotnet diagnostics in the error message; visible job completion is reported through the editor jobs/console state. Requires the dotnet toolchain."],
+        notes: ["A running editor or headless session starts the build as a job and answers at once with its id; follow it through Session.Jobs.List, whose final message says how it ended. An agentic run waits for that job before it finishes. A bare session with no background services builds before it answers and returns jobId null. A failure to start carries dotnet diagnostics in the error message. Requires the dotnet toolchain."],
     }
     SCRIPTING_SCRIPT_RELOAD_STATE => ScriptingScriptReloadState {
         api: "Acacia.Editor.Scripting.ScriptReloadState",
@@ -90,7 +90,7 @@ route_group! {
         result: "object { jobId: u64 | null, message: string }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Scripts],
-        notes: ["Long-running: invokes the cargo + dotnet toolchains as a subprocess. The visible editor starts the build as a job and answers at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. The headless host builds before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains."],
+        notes: ["Long-running: invokes the cargo + dotnet toolchains as a subprocess. A running editor or headless session starts the build as a job and answers at once with its id; follow it through Session.Jobs.List, whose final message carries the build output. An agentic run waits for that job before it finishes. A bare session with no background services builds before it answers, returns jobId null, and its message is the build output summary. A failure to start carries the reason in the error message. Requires the cargo and dotnet toolchains."],
     }
     BUILD_CREATE_SCRIPT => BuildCreateScript {
         api: "Acacia.Editor.Build.CreateScript",

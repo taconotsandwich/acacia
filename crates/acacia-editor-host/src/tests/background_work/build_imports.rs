@@ -91,10 +91,10 @@ fn pack_imported_content_child() {
     std::fs::write(root.join("built.group"), group.as_bytes()).unwrap();
 }
 
-struct Fixture {
-    temp: tempfile::TempDir,
-    session: RefCell<EditorSession>,
-    background: BackgroundWorkCoordinator,
+pub(super) struct Fixture {
+    pub(super) temp: tempfile::TempDir,
+    pub(super) session: RefCell<EditorSession>,
+    pub(super) background: BackgroundWorkCoordinator,
     render: RenderCoordinator,
     thumbnails: ThumbnailCache<image::RgbaImage>,
 }
@@ -106,7 +106,7 @@ impl Drop for Fixture {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir(temp.path().join("assets")).unwrap();
         std::fs::write(
@@ -143,7 +143,7 @@ impl Fixture {
         }
     }
 
-    fn hold_import(&self) -> mpsc::Sender<()> {
+    pub(super) fn hold_import(&self) -> mpsc::Sender<()> {
         std::fs::write(
             self.temp.path().join("assets/late.txt"),
             b"imported content",
@@ -160,7 +160,7 @@ impl Fixture {
             .hold_test_import(&mut self.session.borrow_mut(), "assets/late.txt")
     }
 
-    fn tick(&self) -> BackgroundWorkUpdate {
+    pub(super) fn tick(&self) -> BackgroundWorkUpdate {
         self.background.tick(
             &mut self.session.borrow_mut(),
             &self.render,
@@ -169,7 +169,7 @@ impl Fixture {
         )
     }
 
-    fn until(&self, mut ready: impl FnMut() -> bool) {
+    pub(super) fn until(&self, mut ready: impl FnMut() -> bool) {
         let deadline = Instant::now() + Duration::from_secs(30);
         while !ready() {
             assert!(Instant::now() < deadline, "background work did not settle");
@@ -383,6 +383,9 @@ fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
     let result = finished_rx.recv_timeout(Duration::from_secs(30)).unwrap();
     assert!(result.is_ok(), "{result:?}");
     assert_eq!(report.result, crate::builds::PlayerBuildResult::Succeeded);
+    let job = fixture.session.borrow().job(start.job_id.unwrap());
+    let job = job.expect("the session holds the finished job");
+    assert!(job.message.starts_with("Build succeeded: "), "{job:?}");
     let update = fixture.tick();
     let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
     let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();

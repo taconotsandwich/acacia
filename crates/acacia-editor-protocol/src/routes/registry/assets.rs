@@ -3,17 +3,17 @@ route_group! {
     pub static ROUTES;
     ASSETS_EDITOR_ASSETS_IMPORT => AssetsEditorAssetsImport {
         api: "Acacia.Editor.Assets.EditorAssets.Import",
-        kind: CommandValue,
+        kind: Job,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsImport)),
         description: "Import one project asset and refresh editor asset state.",
         arguments: [
             ("path", "string", true, "Project-relative asset path, with or without assets/ prefix."),
             ("force", "bool", false, "Force import even if cache is fresh."),
         ],
-        result: "string AssetId | null",
+        result: "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Returns the imported asset id when import succeeds and the asset can be resolved by path."],
+        notes: ["A running editor or headless session imports on a background worker and answers at once with the job's id; follow it through Session.Jobs.List, where the finished job's result names the asset. An agentic run waits for that job before it finishes and reports that result. A bare session with no background services imports before it answers, with jobId null and the result in the reply."],
     }
     ASSETS_EDITOR_ASSETS_CREATE_PRIMITIVE_MESH => AssetsEditorAssetsCreatePrimitiveMesh {
         api: "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
@@ -230,16 +230,16 @@ route_group! {
     }
     ASSETS_EDITOR_ASSETS_REIMPORT => AssetsEditorAssetsReimport {
         api: "Acacia.Editor.Assets.EditorAssets.Reimport",
-        kind: CommandValue,
+        kind: Job,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsReimport)),
         description: "Reimport one registered asset by id.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
         ],
-        result: "string AssetId",
+        result: "object { jobId: u64 | null, message: string, result?: { assetId: string } }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: [],
+        notes: ["Runs as Import does, always rerunning the importer."],
     }
     ASSETS_EDITOR_ASSETS_RENAME => AssetsEditorAssetsRename {
         api: "Acacia.Editor.Assets.EditorAssets.Rename",

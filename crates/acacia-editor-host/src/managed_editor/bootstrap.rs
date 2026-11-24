@@ -18,7 +18,7 @@ pub(super) type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
 /// [`StartupResultFn`] does.
 pub(super) type StartupStringResultFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
-pub(super) type StartupShutdownFn = extern "C" fn();
+pub(super) type StartupShutdownFn = extern "C" fn() -> i32;
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());

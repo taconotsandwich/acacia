@@ -1,10 +1,14 @@
 mod live;
 mod registry;
+mod route_type;
 mod similar;
+mod undoable;
 
 use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
+
+pub use route_type::{RouteField, RouteType};
 
 pub use live::{
     LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments,
@@ -317,6 +321,16 @@ pub fn job_start_value(job_id: Option<u64>, message: impl Into<String>) -> Edito
     ])
 }
 
+/// The reply of a [`RouteKind::Job`] route whose work finished before it
+/// answered, with what the job would have left as its result.
+pub fn job_finished_value(message: impl Into<String>, result: EditorHostValue) -> EditorHostValue {
+    object([
+        ("jobId", EditorHostValue::Null),
+        ("message", EditorHostValue::String(message.into())),
+        ("result", result),
+    ])
+}
+
 pub fn validate_argument_shape(
     spec: &RouteSpec,
     arguments: &BTreeMap<String, EditorHostValue>,
@@ -339,6 +353,33 @@ pub fn validate_argument_shape(
             "Route '{}' requires argument '{}'.",
             spec.api, argument.name
         ));
+    }
+    Ok(())
+}
+
+/// Check `arguments` against the types `spec` declares, on top of their shape.
+/// A route's own checks still answer whoever calls it directly, with messages that
+/// know more about it than a type does; this lets an invocation refuse a whole
+/// batch before any step runs.
+pub fn validate_argument_types(
+    spec: &RouteSpec,
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<(), String> {
+    validate_argument_shape(spec, arguments)?;
+    for argument in spec.arguments {
+        let Some(value) = arguments.get(argument.name) else {
+            continue;
+        };
+        // Passing null for an optional argument is leaving it out.
+        if !argument.required && matches!(value, EditorHostValue::Null) {
+            continue;
+        }
+        if !RouteType::parse(argument.ty).accepts(value) {
+            return Err(format!(
+                "Route '{}' needs argument '{}' to be {}.",
+                spec.api, argument.name, argument.ty
+            ));
+        }
     }
     Ok(())
 }

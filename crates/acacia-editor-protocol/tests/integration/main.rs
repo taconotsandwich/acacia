@@ -5,6 +5,7 @@ mod registry_architecture;
 mod registry_contract;
 mod route_kinds;
 mod route_names;
+mod route_types;
 mod similar_routes;
 mod wire;
 mod wire_ownership;

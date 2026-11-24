@@ -89,6 +89,8 @@ editor-package-acacia-editor = [
     "dep:acacia-editor-rs",
     "dep:acacia-editor",
     "dep:acacia-editor-protocol",
+    "dep:acacia-file-lock",
+    "dep:acacia-scripting-tools",
     "dep:acacia-editor-manifest",
     "acacia-editor-manifest?/editor-package-acacia-editor",
     "dep:acacia-import",
@@ -284,8 +286,10 @@ acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-scripting-tools = { path = "../acacia-scripting-tools", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-environment = { path = "../acacia-environment", default-features = false, features = ["runtime"], optional = true }
+acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional = true }

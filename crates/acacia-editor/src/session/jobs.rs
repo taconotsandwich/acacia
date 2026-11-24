@@ -49,6 +49,8 @@ pub struct EditorJobSnapshot {
     pub progress_percent: u8,
     pub message: String,
     pub error_kind: Option<EditorCommandErrorKind>,
+    /// What a finished job produced, for whoever follows it.
+    pub result: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -111,6 +113,10 @@ impl JobDomain {
         self.snapshots.clone()
     }
 
+    fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
+        self.snapshots.iter().find(|job| job.id == id).cloned()
+    }
+
     fn enqueue(&mut self, request: EditorJobRequest) -> EditorJobId {
         let id = EditorJobId(self.next_id);
         self.next_id += 1;
@@ -123,6 +129,7 @@ impl JobDomain {
             progress_percent: 0,
             message: format!("Queued {label}."),
             error_kind: None,
+            result: None,
         });
         self.operations.push((id, request.operation));
         id
@@ -273,6 +280,22 @@ impl JobDomain {
         )
     }
 
+    fn forget_finished(&mut self, id: EditorJobId, label: &str) {
+        if self.snapshots.iter().any(|job| {
+            job.id == id
+                && job.label == label
+                && matches!(
+                    job.status,
+                    EditorJobStatus::Succeeded
+                        | EditorJobStatus::Failed
+                        | EditorJobStatus::Cancelled
+                )
+        }) {
+            self.snapshots.retain(|job| job.id != id);
+            self.operations.retain(|(job_id, _)| *job_id != id);
+        }
+    }
+
     fn clear_finished(&mut self) -> EditorCommandResult {
         let active: HashSet<EditorJobId> = self
             .snapshots
@@ -319,6 +342,11 @@ impl JobDomain {
 impl EditorSession {
     pub fn jobs(&self) -> Vec<EditorJobSnapshot> {
         self.jobs.snapshots()
+    }
+
+    /// One job as it stands now, while the session still holds it.
+    pub fn job(&self, id: EditorJobId) -> Option<EditorJobSnapshot> {
+        self.jobs.job(id)
     }
 
     pub fn enqueue_job(&mut self, kind: EditorJobKind, label: impl Into<String>) -> EditorJobId {
@@ -443,6 +471,21 @@ impl EditorSession {
         self.jobs.complete(id, message)
     }
 
+    pub fn complete_job_with_result(
+        &mut self,
+        id: EditorJobId,
+        message: impl Into<String>,
+        result: serde_json::Value,
+    ) -> EditorCommandResult {
+        let completed = self.jobs.complete(id, message);
+        if completed.status == EditorCommandStatus::Succeeded
+            && let Some(job) = self.jobs.job_mut(id)
+        {
+            job.result = Some(result);
+        }
+        completed
+    }
+
     pub fn fail_job(
         &mut self,
         id: EditorJobId,
@@ -454,6 +497,11 @@ impl EditorSession {
 
     pub fn cancel_job(&mut self, id: EditorJobId) -> EditorCommandResult {
         self.jobs.cancel(id)
+    }
+
+    /// Release one retained terminal job without touching other services' history.
+    pub fn forget_finished_job(&mut self, id: EditorJobId, label: &str) {
+        self.jobs.forget_finished(id, label);
     }
 
     /// Drop every terminal job (Succeeded / Failed / Cancelled) from the queue,

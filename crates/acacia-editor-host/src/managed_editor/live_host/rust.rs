@@ -90,7 +90,11 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
             return services.dispatch(
                 &EditorHost,
                 metrics,
-                &acacia_editor_protocol::EditorHostRequest { api, arguments },
+                &acacia_editor_protocol::EditorHostRequest {
+                    api,
+                    arguments,
+                    target: None,
+                },
             );
         }
         HostRequest::ClaimToken => {

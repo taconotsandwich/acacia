@@ -35,6 +35,10 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="AssetImportWorkerBootstrap.cs" />
+    <Compile Include="Agentic/AgenticJsonResolver.cs" />
+    <Compile Include="Agentic/AgenticTool.cs" />
+    <Compile Include="Agentic/AgenticInvocations.cs" />
+    <Compile Include="EditorPluginBootstrap.Agentic.cs" />
     <Compile Include="AssetImporter.cs" />
     <Compile Include="Authoring.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />

@@ -72,6 +72,7 @@ members = [
     "crates/acacia-scripting-core",
     "crates/acacia-scripting-ffi",
     "crates/acacia-scripting-build",
+    "crates/acacia-scripting-tools",
     "crates/acacia-dylib",
     "crates/acacia-bindgen",
     "crates/acacia-engine-packages",

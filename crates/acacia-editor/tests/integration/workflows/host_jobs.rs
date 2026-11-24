@@ -83,12 +83,11 @@ fn host_route_asset_job_undo_workflow() {
             .with_argument("path", "assets/custom/dependency.txt".into()),
     );
     assert!(imported_dependency.is_success());
-    let dependency_id = imported_dependency
-        .value
-        .as_ref()
-        .and_then(EditorHostValue::as_str)
-        .unwrap()
-        .to_string();
+    let dependency_id =
+        serde_json::to_value(&imported_dependency.value).unwrap()["result"]["assetId"]
+            .as_str()
+            .unwrap()
+            .to_string();
     let target = acacia_asset::ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(&project_dir).unwrap();
     let host_asset_id = asset_id.parse().unwrap();

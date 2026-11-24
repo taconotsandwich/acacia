@@ -9,7 +9,20 @@ use crate::{
 };
 use acacia_editor_protocol::{
     EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
+    routes::{job_finished_value, job_start_value},
 };
+
+/// A bare session imports before it answers, so the job is already over.
+fn finished_import(result: EditorCommandResult, asset_id: Option<String>) -> EditorHostResponse {
+    let value = match asset_id.filter(|_| result.status != EditorCommandStatus::Failed) {
+        Some(asset_id) => job_finished_value(
+            result.message.clone(),
+            EditorHostValue::from_json(serde_json::json!({ "assetId": asset_id })),
+        ),
+        None => job_start_value(None, result.message.clone()),
+    };
+    command_response(result, Some(value))
+}
 
 impl EditorSession {
     pub(super) fn import_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -23,12 +36,8 @@ impl EditorSession {
             .and_then(EditorHostValue::as_bool)
             .unwrap_or(false);
         let result = self.import_asset_with_options(&path, force);
-        let value = if result.status == EditorCommandStatus::Failed {
-            None
-        } else {
-            asset_by_path(&self.snapshot(), &path).map(|asset| asset.id.into())
-        };
-        command_response(result, value)
+        let asset_id = asset_by_path(&self.snapshot(), &path).map(|asset| asset.id);
+        finished_import(result, asset_id)
     }
 
     pub(super) fn refresh_assets_route(
@@ -133,7 +142,7 @@ impl EditorSession {
             Err(response) => return response,
         };
         let result = self.reimport_asset(&id);
-        command_response(result, Some(id.into()))
+        finished_import(result, Some(id))
     }
 
     pub(super) fn rename_asset_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
