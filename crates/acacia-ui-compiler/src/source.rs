@@ -5,6 +5,8 @@
 //! attached, so the same tree serves compilation, diagnostics, and the editor.
 
 mod composition;
+// Rebasing an imported file's links onto the entry happens as its styles compile.
+#[cfg(any(feature = "authoring", test))]
 pub(crate) mod resources;
 mod sink;
 
@@ -13,6 +15,13 @@ pub use composition::{load_ui_source, resolve_ui_source};
 use std::fmt;
 
 use crate::source::sink::parse_source;
+
+/// The authored attribute that names an element inside its document.
+///
+/// One statement of the identity attribute: the compiler reads it here, and
+/// every reader that stamps or preserves an identity -- the editor included --
+/// names it from here rather than spelling the string again.
+pub const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
 
 /// One authored document, as written.
 #[derive(Clone, Debug, PartialEq)]

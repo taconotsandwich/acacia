@@ -3,6 +3,29 @@
 // component keys the node importer preserves never reach a player that
 // decodes descriptor ids only.
 
+fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
+    let bytes = std::fs::read(path).unwrap();
+    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
+    let compression = match group.compression() {
+        acacia_asset::AssetGroupCompressionV1::None => Compression::None,
+        acacia_asset::AssetGroupCompressionV1::Lz4 => Compression::Lz4,
+        acacia_asset::AssetGroupCompressionV1::Zstd => Compression::Zstd,
+    };
+    let ids = group
+        .records()
+        .iter()
+        .map(|record| record.asset_id)
+        .collect();
+    let payload = acacia_loader::decompress(
+        group
+            .encoded_asset(asset_id)
+            .expect("asset must be present in group"),
+        compression,
+    )
+    .unwrap();
+    (ids, payload)
+}
+
 /// The 2D camera fixture, authored with the human-readable `Camera2D`
 /// component name exactly as `samples/sample-2d-minimal` writes it. `zoom` is
 /// parameterized so a test can prove the authored value survives staging.

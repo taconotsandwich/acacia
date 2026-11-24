@@ -5,9 +5,8 @@
 //! body with its parameters resolved, so a runtime mounts ordinary elements
 //! and has no idea a component was written.
 
-use crate::compile::elements::LOCAL_ID_ATTRIBUTE;
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
+use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceRange};
 
 /// The tag that declares a component.
 pub(crate) const COMPONENT_TAG: &str = "ui-component";

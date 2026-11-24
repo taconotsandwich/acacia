@@ -20,6 +20,11 @@ enabled = ["acacia-compute"]
     ensure_import_target(project_dir, &test_target());
 }
 
+#[cfg(any(
+    feature = "acacia-particles2d",
+    feature = "acacia-particles3d",
+    feature = "acacia-rendering3d"
+))]
 /// One `[[assets]]` registry block with an explicit type name, for asset
 /// kinds whose canonical type is stamped at import time (particle effects)
 /// rather than derived from the path.
@@ -32,6 +37,7 @@ fn registry_entry_with_type(id: AssetId, path: &str, type_name: &str) -> String 
 const CLEAN_WGSL: &str =
     "@compute @workgroup_size(8, 4, 1)\nfn main(@builtin(global_invocation_id) id: vec3<u32>) {\n    _ = id;\n}\n";
 
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 const EFFECT_TOML: &str = r#"
 type = "acacia.vfx.particleeffect"
 schema = 1
@@ -55,32 +61,14 @@ type = "LinearDrag"
 drag = 0.1
 "#;
 
+#[cfg(any(
+    feature = "acacia-particles2d",
+    feature = "acacia-particles3d",
+    feature = "acacia-rendering3d"
+))]
 fn bake_acaciadata(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
     acacia_binary::binary_value::encode(&value).unwrap()
-}
-
-fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
-    let bytes = std::fs::read(path).unwrap();
-    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
-    let compression = match group.compression() {
-        acacia_asset::AssetGroupCompressionV1::None => Compression::None,
-        acacia_asset::AssetGroupCompressionV1::Lz4 => Compression::Lz4,
-        acacia_asset::AssetGroupCompressionV1::Zstd => Compression::Zstd,
-    };
-    let ids = group
-        .records()
-        .iter()
-        .map(|record| record.asset_id)
-        .collect();
-    let payload = acacia_loader::decompress(
-        group
-            .encoded_asset(asset_id)
-            .expect("asset must be present in group"),
-        compression,
-    )
-    .unwrap();
-    (ids, payload)
 }
 
 /// The engine corpus gate itself: every registry variant composes and
@@ -477,6 +465,7 @@ fn pack_fails_on_unresolved_wgsl_import() {
 }
 
 /// Pack a project holding one particle-effect document baked from `toml`.
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 fn pack_particle_effect(
     project_dir: &std::path::Path,
     toml: &str,
@@ -507,6 +496,7 @@ fn pack_particle_effect(
 
 /// A packed particle-effect document is validated and adds no shader
 /// variant: the particle kernels interpret every effect at runtime.
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 #[test]
 fn pack_validates_binary_particle_effects_without_content_variants() {
     let dir = tempfile::tempdir().unwrap();
@@ -524,6 +514,7 @@ fn pack_validates_binary_particle_effects_without_content_variants() {
 
 /// A packed particle effect with an authoring error fails the build, naming
 /// the asset.
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 #[test]
 fn pack_fails_on_an_invalid_particle_effect() {
     let dir = tempfile::tempdir().unwrap();
@@ -543,6 +534,7 @@ speed = { mode = "Binding", parameter = "missing" }
     assert!(message.contains("missing"), "{message}");
 }
 
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 #[test]
 fn particle_effect_filter_matches_runtime_type_names() {
     assert!(
@@ -564,6 +556,7 @@ fn particle_effect_filter_matches_runtime_type_names() {
 
 /// An invalid binary particle-effect output fails the pack step with a
 /// diagnostic naming the asset file.
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 #[test]
 fn pack_fails_on_invalid_particle_effect_import_output() {
     let dir = tempfile::tempdir().unwrap();

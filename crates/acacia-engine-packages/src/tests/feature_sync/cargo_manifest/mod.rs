@@ -69,6 +69,7 @@ acacia-host-tool = { path = "../acacia-host-tool", optional = true }
         features: BTreeMap::new(),
         dependencies: read_cargo_dependencies(path, &manifest).unwrap(),
         build_dependencies,
+        dev_dependencies: BTreeMap::new(),
     };
     assert!(
         info.dependencies

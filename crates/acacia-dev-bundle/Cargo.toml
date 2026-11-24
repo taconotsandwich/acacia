@@ -4,9 +4,17 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[features]
+# The editor and launcher application projects enable the UI and Rust
+# scripting packages, so a bundle with a headed app needs acacia-build to
+# compile both. Headless and CLI-only bundles do not; `just bundle` turns
+# them on for every selection.
+acacia-ui = ["acacia-build/acacia-ui"]
+scripting-rs = ["acacia-build/scripting-rs"]
+
 [dependencies]
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-build = { path = "../acacia-build" }
+acacia-build = { path = "../acacia-build", default-features = false }
 acacia-project = { path = "../acacia-project" }
 acacia-engine-identity = { path = "../acacia-engine-identity", features = ["capture"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

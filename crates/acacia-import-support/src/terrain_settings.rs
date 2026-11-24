@@ -1,7 +1,15 @@
 use serde::Deserialize;
 use thiserror::Error;
 
-pub use acacia_terrain::{MAX_GRID_AXIS, MAX_RESOLUTION};
+/// The largest terrain tile resolution the runtime loader accepts, pinned
+/// to `acacia_terrain::MAX_RESOLUTION`. Every image import carries these
+/// settings, also in builds without a terrain package, so this crate keeps
+/// its own copy; the terrain importer's tests check that the two agree.
+pub const MAX_RESOLUTION: u32 = 8192;
+
+/// The most tiles on one terrain grid axis, pinned to
+/// `acacia_terrain::MAX_GRID_AXIS` like [`MAX_RESOLUTION`].
+pub const MAX_GRID_AXIS: u32 = 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -66,7 +74,8 @@ pub fn validate_terrain_image_settings(
             maximum: MAX_RESOLUTION,
         });
     }
-    if !acacia_terrain::is_power_of_two_plus_one_resolution(settings.resolution) {
+    // The checks above keep `resolution - 1` from underflowing.
+    if !(settings.resolution - 1).is_power_of_two() {
         return Err(TerrainImageSettingsError::ResolutionNotPowerOfTwoPlusOne);
     }
     if !settings.tile_world_size.is_finite() || settings.tile_world_size <= 0.0 {

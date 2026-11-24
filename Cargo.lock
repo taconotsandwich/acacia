@@ -76,9 +76,12 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia",
  "acacia-acceptance-native-script-probe",
+ "acacia-animation3d",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio",
  "acacia-binary",
  "acacia-build",
  "acacia-core",
@@ -93,22 +96,36 @@ dependencies = [
  "acacia-import-cli",
  "acacia-input",
  "acacia-loader",
+ "acacia-material",
  "acacia-mesh",
  "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
  "acacia-paths",
+ "acacia-physics2d",
+ "acacia-physics2d-rapier",
+ "acacia-physics3d",
+ "acacia-physics3d-rapier",
  "acacia-pkg",
+ "acacia-post",
  "acacia-process-supervisor",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-render3d",
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",
  "acacia-scripting-core",
  "acacia-storage",
  "acacia-terrain",
+ "acacia-tilemap",
  "acacia-ui",
  "acacia-ui-compiler",
+ "acacia-ui-paint",
  "acacia-validation",
+ "acacia-water",
  "acacia-window",
  "base64 0.23.1",
  "cucumber",
@@ -148,23 +165,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-animation-inspection"
-version = "0.1.0"
-dependencies = [
- "acacia-animation2d",
- "acacia-animation3d",
- "acacia-app",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor-play",
- "acacia-editor-runtime",
- "acacia-loader",
- "linkme",
- "uuid",
-]
-
-[[package]]
 name = "acacia-animation2d"
 version = "0.1.0"
 dependencies = [
@@ -194,7 +194,6 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-gpu",
- "acacia-gpu-test-support",
  "acacia-graph",
  "acacia-loader",
  "acacia-mesh",
@@ -584,23 +583,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-behavior-inspection"
-version = "0.1.0"
-dependencies = [
- "acacia-behavior",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-editor-play",
- "acacia-editor-runtime",
- "acacia-graph",
- "base64 0.23.1",
- "linkme",
- "serde_json",
- "uuid",
-]
-
-[[package]]
 name = "acacia-bench"
 version = "0.1.0"
 dependencies = [
@@ -924,6 +906,7 @@ dependencies = [
  "acacia-bench",
  "acacia-dev-fixtures",
  "acacia-dev-support",
+ "acacia-engine-packages",
  "acacia-module-files",
  "cargo_metadata",
  "roxmltree 0.21.2",
@@ -1508,6 +1491,7 @@ dependencies = [
  "acacia-asset",
  "acacia-audio",
  "acacia-audio-device",
+ "acacia-behavior",
  "acacia-binary",
  "acacia-console",
  "acacia-core",
@@ -1523,6 +1507,7 @@ dependencies = [
  "acacia-fbx",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-graph",
  "acacia-graph-view",
  "acacia-input",
  "acacia-light3d",
@@ -1561,6 +1546,7 @@ dependencies = [
  "acacia-video",
  "acacia-window",
  "acacia-world-hydrate",
+ "base64 0.23.1",
  "glam 0.34.2",
  "image",
  "linkme",
@@ -1797,13 +1783,7 @@ name = "acacia-gpu-test-support"
 version = "0.1.0"
 dependencies = [
  "acacia-gpu",
- "acacia-post",
- "acacia-render3d",
- "acacia-shader",
- "acacia-vfx",
- "pollster 1.0.1",
  "toml",
- "wgpu",
 ]
 
 [[package]]
@@ -2014,6 +1994,7 @@ dependencies = [
  "acacia-gltf",
  "acacia-import",
  "acacia-loader",
+ "acacia-model-import",
  "acacia-obj",
  "acacia-project",
  "tempfile",
@@ -2041,7 +2022,6 @@ dependencies = [
  "acacia-core",
  "acacia-image",
  "acacia-render2d",
- "acacia-terrain",
  "ctt",
  "earcutr",
  "glam 0.34.2",
@@ -2309,11 +2289,9 @@ dependencies = [
  "acacia-post",
  "acacia-profiler",
  "acacia-render",
- "acacia-render2d",
  "acacia-render3d",
  "acacia-rhi-wgpu",
  "acacia-shader",
- "acacia-ui-paint",
  "acacia-wgsl-minify",
  "acacia-zone",
  "bytemuck",
@@ -2412,7 +2390,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-navigation-core",
- "acacia-navigation3d",
  "acacia-node",
  "acacia-scripting-core",
  "glam 0.34.2",
@@ -2637,12 +2614,10 @@ dependencies = [
 name = "acacia-physics3d-rapier"
 version = "0.1.0"
 dependencies = [
- "acacia-animation3d",
  "acacia-app",
  "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
- "acacia-loader",
  "acacia-node",
  "acacia-physics3d",
  "acacia-scripting-core",
@@ -2682,15 +2657,8 @@ dependencies = [
 name = "acacia-play-child"
 version = "0.1.0"
 dependencies = [
- "acacia-animation-inspection",
- "acacia-animation2d",
- "acacia-animation3d",
- "acacia-api-desc",
  "acacia-asset",
- "acacia-behavior-inspection",
  "acacia-benchmark-support",
- "acacia-binary",
- "acacia-core",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-play",
@@ -2700,8 +2668,6 @@ dependencies = [
  "acacia-script-manifest",
  "acacia-script-rs",
  "acacia-test-host",
- "glam 0.34.2",
- "serde",
  "serde_json",
  "tempfile",
  "uuid",
@@ -2711,7 +2677,6 @@ dependencies = [
 name = "acacia-post"
 version = "0.1.0"
 dependencies = [
- "acacia-app",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -2719,12 +2684,9 @@ dependencies = [
  "acacia-light3d",
  "acacia-loader",
  "acacia-render",
- "acacia-render2d",
  "acacia-render3d",
  "acacia-shader",
- "acacia-ui-paint",
  "acacia-wgsl-minify",
- "acacia-window",
  "acacia-zone",
  "encase",
  "glam 0.34.2",
@@ -3017,7 +2979,6 @@ dependencies = [
  "acacia-ui",
  "acacia-ui-api",
  "acacia-ui-compiler",
- "acacia-ui-core",
  "acacia-ui-paint",
  "acacia-vfx",
  "acacia-video",
@@ -3208,7 +3169,6 @@ dependencies = [
  "acacia-environment",
  "acacia-ffi-abi",
  "acacia-gpu",
- "acacia-gpu-test-support",
  "acacia-image",
  "acacia-input",
  "acacia-light2d",
@@ -3224,7 +3184,6 @@ dependencies = [
  "acacia-paths",
  "acacia-physics2d",
  "acacia-physics3d",
- "acacia-physics3d-rapier",
  "acacia-post",
  "acacia-profiler",
  "acacia-render",
@@ -3236,9 +3195,6 @@ dependencies = [
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
- "acacia-ui-api",
- "acacia-ui-compiler",
- "acacia-ui-core",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-vfx",
@@ -3395,7 +3351,6 @@ dependencies = [
  "acacia-material",
  "acacia-node",
  "acacia-physics2d",
- "acacia-physics2d-rapier",
  "acacia-physics3d",
  "acacia-render",
  "acacia-render2d",
@@ -3538,9 +3493,7 @@ dependencies = [
  "acacia-navigation-core",
  "acacia-node",
  "acacia-physics2d",
- "acacia-physics2d-rapier",
  "acacia-physics3d",
- "acacia-physics3d-rapier",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
@@ -3641,6 +3594,8 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "acacia-ui-api",
  "acacia-ui-compiler",
  "acacia-ui-controls",
@@ -3831,6 +3786,7 @@ dependencies = [
  "toml",
  "tracing",
  "uuid",
+ "wgpu",
 ]
 
 [[package]]
@@ -3850,6 +3806,7 @@ dependencies = [
  "acacia-project",
  "acacia-ui",
  "acacia-ui-api",
+ "acacia-ui-authoring",
  "acacia-ui-compiler",
  "acacia-ui-layout",
  "acacia-ui-paint",
@@ -3941,7 +3898,6 @@ dependencies = [
  "acacia-material",
  "acacia-node",
  "acacia-physics3d",
- "acacia-physics3d-rapier",
  "acacia-render",
  "acacia-scripting-core",
  "acacia-shader",
@@ -4015,6 +3971,7 @@ dependencies = [
  "acacia-render3d",
  "glam 0.34.2",
  "image",
+ "serde",
  "toml",
  "tracing",
 ]

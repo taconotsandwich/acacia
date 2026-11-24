@@ -90,6 +90,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 "resource=gpu,ui-session",
                 "kind=libtest",
                 "optional=true",
+                "packages=acacia-audio,acacia-ui",
             ] },
         ],
         "body": [
@@ -123,6 +124,7 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 probes: owned(&["macos-gui", "gpu-adapter-hardware"]),
                 resources: owned(&["gpu", "ui-session"]),
                 kind: Some("libtest".to_owned()),
+                packages: owned(&["acacia-audio", "acacia-ui"]),
                 env: BTreeMap::from([
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
                     (
@@ -270,6 +272,18 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "kind=junit"]) }),
             "kind `junit` is not one of",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=acacia-moon"]) }),
+            "package `acacia-moon` is neither a catalog package nor `every`",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=every,acacia-audio"]) }),
+            "`packages=every` names no other package",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "packages=acacia-ui,acacia-ui"]) }),
+            "package `acacia-ui` is named twice",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "rows=breadth"]) }),

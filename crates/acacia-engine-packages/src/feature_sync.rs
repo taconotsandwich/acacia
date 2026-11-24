@@ -1,4 +1,4 @@
-mod cargo_manifest;
+pub(crate) mod cargo_manifest;
 mod contracts;
 
 use std::{
@@ -109,6 +109,26 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-build/Cargo.toml",
     },
     EnginePackageFeatureContext {
+        name: "run",
+        context: CargoFeatureContext::Run,
+        manifest: "crates/acacia-run/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
+        name: "test-runner",
+        context: CargoFeatureContext::TestRunner,
+        manifest: "crates/acacia-test-runner/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
+        name: "cli",
+        context: CargoFeatureContext::Cli,
+        manifest: "crates/acacia-cli/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
+        name: "shader-aot",
+        context: CargoFeatureContext::ShaderAot,
+        manifest: "crates/acacia-shader-aot/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
         name: "editor-app",
         context: CargoFeatureContext::EditorApp,
         manifest: "crates/acacia-editor-app/Cargo.toml",
@@ -117,6 +137,11 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         name: "facade",
         context: CargoFeatureContext::Facade,
         manifest: "crates/acacia/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
+        name: "acceptance",
+        context: CargoFeatureContext::Acceptance,
+        manifest: "crates/acacia-acceptance/Cargo.toml",
     },
 ];
 

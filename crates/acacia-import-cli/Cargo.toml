@@ -109,14 +109,20 @@ acacia-rendering3d = [
 acacia-import-gltf = [
     "acacia-rendering3d",
     "acacia-import/acacia-import-gltf",
+    "dep:acacia-gltf",
+    "dep:acacia-model-import",
 ]
 acacia-import-fbx = [
     "acacia-rendering3d",
     "acacia-import/acacia-import-fbx",
+    "dep:acacia-fbx",
+    "dep:acacia-model-import",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
     "acacia-import/acacia-import-obj",
+    "dep:acacia-obj",
+    "dep:acacia-model-import",
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
@@ -228,9 +234,11 @@ acacia-water = [
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-fbx = { path = "../acacia-fbx", features = ["mesh"] }
-acacia-gltf = { path = "../acacia-gltf", features = ["mesh"] }
-acacia-obj = { path = "../acacia-obj", features = ["mesh"] }
+# Each model format's parser comes with its import package.
+acacia-fbx = { path = "../acacia-fbx", features = ["mesh"], optional = true }
+acacia-gltf = { path = "../acacia-gltf", features = ["mesh"], optional = true }
+acacia-obj = { path = "../acacia-obj", features = ["mesh"], optional = true }
+acacia-model-import = { path = "../acacia-model-import", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-project = { path = "../acacia-project" }
@@ -241,3 +249,9 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
+
+# Imports a model of every format it accepts.
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["acacia-import-fbx", "acacia-import-gltf", "acacia-import-obj"]

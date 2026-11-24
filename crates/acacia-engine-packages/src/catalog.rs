@@ -88,8 +88,24 @@ pub struct EnginePackageSpec {
     /// What a package's feature turns on in acacia-build besides forwarding
     /// the package to the importer: the package's build-side crates.
     pub build_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-import-cli besides
+    /// forwarding the package to the importer: the package's importer crates.
+    pub import_cli_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-test-runner besides
+    /// forwarding the package to the build: the package's test-side crates.
+    pub test_runner_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-cli besides forwarding the
+    /// package to its host commands: the package's test-side crates.
+    pub cli_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-shader-aot: the crates
+    /// whose shader registries the package bakes.
+    pub shader_aot_feature_entries: &'static [&'static str],
     pub editor_app_feature_entries: &'static [&'static str],
     pub facade_feature_entries: &'static [&'static str],
+    /// What a package's feature turns on in acacia-acceptance besides
+    /// forwarding the package to the hosts it drives: the package's crates
+    /// its acceptance tests link.
+    pub acceptance_feature_entries: &'static [&'static str],
 }
 
 const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
@@ -161,9 +177,19 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     build_feature_entries: Vec<String>,
     #[serde(default)]
+    import_cli_feature_entries: Vec<String>,
+    #[serde(default)]
+    test_runner_feature_entries: Vec<String>,
+    #[serde(default)]
+    cli_feature_entries: Vec<String>,
+    #[serde(default)]
+    shader_aot_feature_entries: Vec<String>,
+    #[serde(default)]
     editor_app_feature_entries: Vec<String>,
     #[serde(default)]
     facade_feature_entries: Vec<String>,
+    #[serde(default)]
+    acceptance_feature_entries: Vec<String>,
 }
 
 fn parsed_catalog() -> &'static [EnginePackageSpec] {
@@ -232,8 +258,13 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     ),
                     editor_host_feature_entries: leak_string_slice(raw.editor_host_feature_entries),
                     build_feature_entries: leak_string_slice(raw.build_feature_entries),
+                    import_cli_feature_entries: leak_string_slice(raw.import_cli_feature_entries),
+                    test_runner_feature_entries: leak_string_slice(raw.test_runner_feature_entries),
+                    cli_feature_entries: leak_string_slice(raw.cli_feature_entries),
+                    shader_aot_feature_entries: leak_string_slice(raw.shader_aot_feature_entries),
                     editor_app_feature_entries: leak_string_slice(raw.editor_app_feature_entries),
                     facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
+                    acceptance_feature_entries: leak_string_slice(raw.acceptance_feature_entries),
                 }
             })
             .collect::<Vec<_>>();
@@ -516,11 +547,31 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
+        for entry in spec.import_cli_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.test_runner_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.cli_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.shader_aot_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
         for entry in spec.editor_app_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
         for entry in spec.facade_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.acceptance_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "\n");

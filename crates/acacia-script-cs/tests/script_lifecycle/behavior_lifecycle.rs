@@ -11,6 +11,7 @@ const BRAIN: &str = "ScriptTestAssembly.BehaviorLifecycleBrain";
 const HELPER: &str = "ScriptTestAssembly.TestHelper, ScriptTestAssembly";
 const DELTA: f32 = 0.016;
 
+#[cfg(all(feature = "acacia-graph", feature = "test-support"))]
 #[path = "behavior_authored.rs"]
 mod behavior_authored;
 #[path = "behavior_regions.rs"]

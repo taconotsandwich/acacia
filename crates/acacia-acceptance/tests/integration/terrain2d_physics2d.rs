@@ -1,3 +1,5 @@
+//! 2D shape terrain colliders in a live rapier world.
+
 use acacia_app::{App, ControlledClock};
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};

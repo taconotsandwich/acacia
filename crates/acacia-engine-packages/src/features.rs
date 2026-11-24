@@ -22,12 +22,26 @@ pub enum CargoFeatureContext {
     /// acacia-import-cli: its package features forward to the importer.
     ImportCli,
     /// acacia-build: its package features turn on the package's build-side
-    /// crates and forward the package to the importer.
+    /// crates and forward the package to the importer and the shader baker.
     Build,
+    /// acacia-run: its package features forward to the build it runs.
+    Run,
+    /// acacia-test-runner: its package features forward to the build its
+    /// project tests run, and turn on the package's test-side crates.
+    TestRunner,
+    /// acacia-cli: its package features forward to every host command it
+    /// links, and turn on the package's test-side crates.
+    Cli,
+    /// acacia-shader-aot: its package features turn on the crates whose
+    /// shader registries the package bakes.
+    ShaderAot,
     EditorApp,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
     Facade,
+    /// acacia-acceptance: one feature per package, named by its id, so each
+    /// test target builds only the packages it names in `required-features`.
+    Acceptance,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,7 +76,7 @@ pub fn cargo_features_for_package(
 /// A package's features in a context's crate.
 pub(crate) fn features_of(
     context: CargoFeatureContext,
-    spec: &EnginePackageSpec,
+    spec: &'static EnginePackageSpec,
 ) -> &'static [&'static str] {
     match context {
         CargoFeatureContext::Runtime => spec.runtime_features,
@@ -75,9 +89,15 @@ pub(crate) fn features_of(
         CargoFeatureContext::EditorHost => spec.editor_host_features,
         CargoFeatureContext::EditorCli => spec.editor_features,
         CargoFeatureContext::PlayChild => spec.editor_runtime_features,
-        CargoFeatureContext::ImportCli | CargoFeatureContext::Build => spec.import_features,
+        CargoFeatureContext::ImportCli
+        | CargoFeatureContext::Build
+        | CargoFeatureContext::Run
+        | CargoFeatureContext::TestRunner
+        | CargoFeatureContext::Cli
+        | CargoFeatureContext::ShaderAot => spec.import_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
         CargoFeatureContext::Facade => spec.facade_features,
+        CargoFeatureContext::Acceptance => std::slice::from_ref(&spec.id),
     }
 }
 
@@ -105,10 +125,15 @@ fn feature_entries_of(
         CargoFeatureContext::EditorHost => spec.editor_host_feature_entries,
         CargoFeatureContext::EditorCli
         | CargoFeatureContext::PlayChild
-        | CargoFeatureContext::ImportCli => &[],
+        | CargoFeatureContext::Run => &[],
+        CargoFeatureContext::ImportCli => spec.import_cli_feature_entries,
         CargoFeatureContext::Build => spec.build_feature_entries,
+        CargoFeatureContext::TestRunner => spec.test_runner_feature_entries,
+        CargoFeatureContext::Cli => spec.cli_feature_entries,
+        CargoFeatureContext::ShaderAot => spec.shader_aot_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
+        CargoFeatureContext::Acceptance => spec.acceptance_feature_entries,
     }
 }
 
@@ -140,7 +165,12 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::PlayChild
         | CargoFeatureContext::ImportCli
         | CargoFeatureContext::Build
-        | CargoFeatureContext::EditorApp => Some(
+        | CargoFeatureContext::Run
+        | CargoFeatureContext::TestRunner
+        | CargoFeatureContext::Cli
+        | CargoFeatureContext::ShaderAot
+        | CargoFeatureContext::EditorApp
+        | CargoFeatureContext::Acceptance => Some(
             default_members_of(context)
                 .iter()
                 .map(|member| (*member).to_string())
@@ -171,6 +201,12 @@ pub fn generated_cargo_feature_entries_for_package(
 fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
     match context {
         CargoFeatureContext::PlayChild => &["play-backend"],
+        CargoFeatureContext::TestRunner => &["build"],
+        CargoFeatureContext::Cli => &["build", "run", "test", "lighting"],
+        // The crates the GPU scene tests, benches and examples drive beside
+        // the baked packages; the baking hosts leave them off.
+        CargoFeatureContext::ShaderAot => &["render-tests"],
+        CargoFeatureContext::Acceptance => &["harness", "facade"],
         _ => &[],
     }
 }
@@ -220,11 +256,83 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             context: CargoFeatureContext::EditorRuntime,
             optional: true,
         }],
-        CargoFeatureContext::ImportCli | CargoFeatureContext::Build => &[Forward {
+        CargoFeatureContext::ImportCli => &[Forward {
             krate: "acacia-import",
             context: CargoFeatureContext::Import,
             optional: false,
         }],
+        CargoFeatureContext::Run => &[Forward {
+            krate: "acacia-build",
+            context: CargoFeatureContext::Build,
+            optional: false,
+        }],
+        CargoFeatureContext::TestRunner => &[Forward {
+            krate: "acacia-build",
+            context: CargoFeatureContext::Build,
+            optional: true,
+        }],
+        CargoFeatureContext::Cli => &[
+            Forward {
+                krate: "acacia-build",
+                context: CargoFeatureContext::Build,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-run",
+                context: CargoFeatureContext::Run,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-test-runner",
+                context: CargoFeatureContext::TestRunner,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-import-cli",
+                context: CargoFeatureContext::ImportCli,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-editor-cli",
+                context: CargoFeatureContext::EditorCli,
+                optional: true,
+            },
+        ],
+        CargoFeatureContext::Build => &[
+            Forward {
+                krate: "acacia-import",
+                context: CargoFeatureContext::Import,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-shader-aot",
+                context: CargoFeatureContext::ShaderAot,
+                optional: false,
+            },
+        ],
+        // Their build scripts bake the selected packages' shaders.
+        CargoFeatureContext::EditorHost | CargoFeatureContext::EditorRuntime => &[Forward {
+            krate: "acacia-shader-aot",
+            context: CargoFeatureContext::ShaderAot,
+            optional: true,
+        }],
+        CargoFeatureContext::Acceptance => &[
+            Forward {
+                krate: "acacia-editor-runtime",
+                context: CargoFeatureContext::EditorRuntime,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia-import",
+                context: CargoFeatureContext::Import,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia",
+                context: CargoFeatureContext::Facade,
+                optional: true,
+            },
+        ],
         _ => &[],
     }
 }

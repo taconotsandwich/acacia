@@ -293,8 +293,6 @@ _lint-editor *args:
         -p acacia-play-child \
         -p acacia-terrain-editor \
         -p acacia-tilemap-editor \
-        -p acacia-animation-inspection \
-        -p acacia-behavior-inspection \
         --all-targets --locked \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
@@ -314,7 +312,7 @@ _lint-editor *args:
 
 [private]
 _lint-dev *args:
-    @cargo clippy --locked "$@" -p acacia-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-packages -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table -p acacia-dev-bundle --all-targets --features acacia-bench/cli --features acacia-dev-fixtures/benchmarks -- -D warnings
+    @cargo clippy --locked "$@" -p acacia-bench -p acacia-dev-catalog -p acacia-dev-check -p acacia-dev-docs -p acacia-dev-fixtures -p acacia-dev-formal -p acacia-dev-inspect -p acacia-dev-packages -p acacia-dev-policy -p acacia-dev-probe -p acacia-dev-support -p acacia-ltc-table -p acacia-dev-bundle --all-targets --features acacia-bench/cli --features acacia-dev-fixtures/benchmarks --features acacia-dev-inspect/editor-package-acacia-rendering2d --features acacia-dev-inspect/editor-package-acacia-rendering3d -- -D warnings
 
 [private]
 _lint-cli *args:

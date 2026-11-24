@@ -10,6 +10,7 @@ fn weak_forward_keeps_feature_escalation_on_an_existing_data_dependency() {
         ]),
         dependencies: BTreeMap::new(),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert_eq!(
         incremental_feature_dependencies(
@@ -40,6 +41,7 @@ fn weak_forward_attributes_new_edges_beyond_its_owners_data_features() {
         ]),
         dependencies: BTreeMap::new(),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert_eq!(
         incremental_feature_dependencies(
@@ -78,14 +80,16 @@ fn unconditional(
 #[test]
 fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
     let owners = crate_ownership_map();
+    let workspace = crate::cargo_workspace::CargoWorkspace::fixture("", &[]).unwrap();
     let dependencies = BTreeMap::from([
         ("acacia-editor".into(), unconditional(None, false, &[])),
         ("acacia-ui-style".into(), unconditional(None, true, &[])),
     ]);
     assert_eq!(
         crate_ownership_mismatches(
+            &workspace,
             "acacia-audio-editor",
-            &["acacia-audio"],
+            "dependencies",
             &dependencies,
             &owners
         ),
@@ -93,14 +97,28 @@ fn an_editor_crate_reaches_the_editor_package_and_nothing_further() {
         "an editor crate only ever links beside the editor package",
     );
     assert_eq!(
-        crate_ownership_mismatches("acacia-audio", &["acacia-audio"], &dependencies, &owners).len(),
+        crate_ownership_mismatches(
+            &workspace,
+            "acacia-audio",
+            "dependencies",
+            &dependencies,
+            &owners
+        )
+        .len(),
         2,
         "a runtime crate of the same package does not",
     );
 
     let graph = BTreeMap::from([("acacia-graph".into(), unconditional(None, true, &[]))]);
     assert_eq!(
-        crate_ownership_mismatches("acacia-audio-editor", &["acacia-audio"], &graph, &owners).len(),
+        crate_ownership_mismatches(
+            &workspace,
+            "acacia-audio-editor",
+            "dependencies",
+            &graph,
+            &owners
+        )
+        .len(),
         1,
         "another feature package stays out of an editor crate's reach",
     );
@@ -123,7 +141,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
                     "editor-package-acacia-timeline".into(),
                     vec![
                         "editor-package-acacia-animation3d".into(),
-                        "acacia-import/acacia-timeline".into(),
+                        "acacia-editor-manifest/editor-package-acacia-timeline".into(),
                     ],
                 ),
                 (
@@ -133,6 +151,7 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
             ]),
             dependencies: BTreeMap::new(),
             build_dependencies: BTreeMap::new(),
+            dev_dependencies: BTreeMap::new(),
         },
     )]);
     let consumer = |default_features| CargoManifestInfo {
@@ -146,18 +165,19 @@ fn an_unconditional_edge_brings_in_what_its_features_switch_on() {
             ),
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
 
     assert_eq!(
         edge_feature_engine_dependencies(&consumer(false), &targets, &package_ids),
-        BTreeSet::from(["acacia-animation3d".into(), "acacia-import".into()]),
+        BTreeSet::from(["acacia-animation3d".into(), "acacia-editor-manifest".into()]),
     );
     assert_eq!(
         edge_feature_engine_dependencies(&consumer(true), &targets, &package_ids),
         BTreeSet::from([
             "acacia-animation3d".into(),
             "acacia-graph".into(),
-            "acacia-import".into(),
+            "acacia-editor-manifest".into(),
         ]),
         "an edge that keeps its target's defaults brings those in too",
     );

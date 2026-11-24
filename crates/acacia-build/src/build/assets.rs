@@ -52,6 +52,15 @@ pub(super) fn step_validate_project_audio_buses(ctx: &BuildContext) -> Result<()
 pub(super) fn project_import_service_for_build(
     ctx: &BuildContext,
 ) -> Result<ProjectImportService, CliError> {
+    project_import_service_with_worker(ctx, ctx.import_worker.clone())
+}
+
+/// Open the build's import service with `worker` as the import worker
+/// executable, or the one beside the running tool when `None`.
+pub(super) fn project_import_service_with_worker(
+    ctx: &BuildContext,
+    worker: Option<PathBuf>,
+) -> Result<ProjectImportService, CliError> {
     let role = if ctx.is_server() {
         HostPluginRole::Server
     } else {
@@ -66,7 +75,7 @@ pub(super) fn project_import_service_for_build(
         acacia_import::ImportPreparationControl {
             deadline: ctx.process_deadline,
             canceled: ctx.process_cancellation.clone().unwrap_or_default(),
-            worker: ctx.import_worker.clone(),
+            worker,
         },
     )?)
 }
@@ -499,28 +508,6 @@ impl ProjectRegistryResolver {
             cache: HashMap::new(),
         })
     }
-}
-
-#[cfg(test)]
-pub(super) fn project_import_service_for_build_with_worker(
-    ctx: &BuildContext,
-    executable: &Path,
-) -> Result<ProjectImportService, CliError> {
-    let role = if ctx.is_server() {
-        HostPluginRole::Server
-    } else {
-        HostPluginRole::Client
-    };
-    let target = ctx.import_target()?;
-    Ok(
-        ProjectImportService::open_with_worker_and_registry_validation_mode(
-            &ctx.project_dir,
-            role,
-            &target,
-            executable,
-            registry_validation_mode(ctx),
-        )?,
-    )
 }
 
 fn registry_validation_mode(ctx: &BuildContext) -> RegistryValidationMode {

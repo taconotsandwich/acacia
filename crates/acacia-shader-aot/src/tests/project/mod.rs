@@ -131,6 +131,7 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     assert!(composed.wgsl.contains("fn acacia_surface_vertex_at"));
 }
 
+#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn public_shader_struct_layouts_match_runtime_buffers() {
     // The camera module, imported on its own and again through the surface

@@ -16,5 +16,10 @@ mod hud_corpus_round_trip;
     feature = "editor-package-acacia-navigation3d"
 ))]
 mod ux_snapshots;
-#[cfg(feature = "import-worker-fixtures")]
+// The workflows open projects from the default 3D template, whose camera and
+// light come from the 3D rendering package.
+#[cfg(all(
+    feature = "import-worker-fixtures",
+    feature = "editor-package-acacia-rendering3d"
+))]
 mod workflows;

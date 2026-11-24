@@ -106,7 +106,7 @@ fast-dev-tests-formal:
 [metadata("id=fast.dev-tests-inspect", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-inspect:
-    cargo test -p acacia-dev-inspect --locked
+    cargo test -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked
 
 # LTC table generator unit tests
 [private, group("fast")]
@@ -148,7 +148,7 @@ fast-cli-command-output:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-cli-bake-lighting:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features lighting --lib --bin acacia -- bake_lighting
+    cargo nextest run --locked -p acacia-cli --no-default-features --features lighting,acacia-rendering3d --lib --bin acacia -- bake_lighting
 
 # ECS ordinary tests
 [private, group("fast")]
@@ -199,7 +199,7 @@ fast-script-rs-persistence-tests:
 [private, group("fast")]
 [metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest")]
 fast-import-format-contracts:
-    cargo test -p acacia-import-cli --no-default-features --locked
+    cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked
 
 # import CLI model imports through the fixture worker
 [private, group("fast")]
@@ -410,13 +410,14 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 [private, group("fast")]
 [metadata("id=fast.bindgen-consistency", "timeout=1200", "host=dev-only-host", "resource=acacia-bindgen-bin")]
 fast-bindgen-consistency:
-    cargo run -p acacia-bindgen --locked -- --check
+    cargo run -p acacia-bindgen --features ui --locked -- --check
 
-# engine package catalog consistency
+# the engine package contract, and the engine packages each step turns on
 [private, group("fast")]
 [metadata("id=fast.engine-package-sync", "timeout=1200", "host=dev-only-host", "resource=acacia-dev-packages-bin")]
 fast-engine-package-sync:
-    cargo run -p acacia-dev-packages --locked -- sync --check
+    cargo run -p acacia-dev-packages --locked
+    cargo run -p acacia-dev-catalog --locked -- package-steps
 
 # coroutine behavior runtime tests
 [private, group("fast")]
@@ -530,7 +531,7 @@ fast-test-framework-cli:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-test-framework-cli-process:
-    cargo nextest run --locked -p acacia-cli --no-default-features --features test --test integration -- project_test_process::
+    cargo nextest run --locked -p acacia-cli --no-default-features --features test,scripting-rs --test integration -- project_test_process::
 
 # project test App session lifecycle and input delivery
 [private, group("fast"), group("test-framework")]

@@ -1,7 +1,7 @@
 #[cfg(feature = "acacia-rendering2d")]
 use super::*;
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(all(feature = "acacia-rendering2d", feature = "test-support"))]
 fn authored_2d_runtime_config() -> RuntimeConfig {
     let pipeline = acacia_render::PipelineConfig {
         asset_type: Some("AcaciaRendererAsset2D".to_string()),
@@ -23,7 +23,13 @@ fn authored_2d_runtime_config() -> RuntimeConfig {
     }
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(all(
+    feature = "acacia-rendering2d",
+    any(
+        feature = "test-support",
+        all(feature = "acacia-rendering3d", not(feature = "server"))
+    )
+))]
 fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
@@ -32,7 +38,7 @@ fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     app
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(all(feature = "acacia-rendering2d", feature = "test-support"))]
 #[test]
 fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
     let config = authored_2d_runtime_config();

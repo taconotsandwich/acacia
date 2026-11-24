@@ -16,6 +16,7 @@ internal-window = ["acacia-scripting-ffi/internal-window"]
 acacia-input = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-input",
+    "dep:acacia-input",
 ]
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
 dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
@@ -23,6 +24,8 @@ acacia-ui = [
     "acacia-input",
     "acacia-window",
     "acacia-scripting-ffi/acacia-ui",
+    "dep:acacia-ui",
+    "dep:acacia-ui-compiler",
 ]
 internal-physics = ["acacia-scripting-ffi/internal-physics"]
 acacia-physics2d = [
@@ -32,10 +35,14 @@ acacia-physics2d = [
 acacia-physics3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-physics3d",
+    "dep:acacia-physics3d",
 ]
 acacia-audio = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-audio",
+    "dep:acacia-audio",
+    "acacia-audio/ffi",
+    "dep:acacia-audio-mixer",
 ]
 acacia-animation3d = [
     "acacia-core",
@@ -78,6 +85,7 @@ acacia-video = [
 acacia-behavior = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-behavior",
+    "dep:acacia-behavior",
 ]
 acacia-collections = [
     "acacia-core",
@@ -91,6 +99,7 @@ acacia-cloth = [
 acacia-window = [
     "acacia-rendering",
     "acacia-scripting-ffi/acacia-window",
+    "dep:acacia-window",
 ]
 acacia-http = [
     "acacia-core",
@@ -101,6 +110,7 @@ scripting-rs = ["acacia-core"]
 acacia-graph = [
     "acacia-ui",
     "acacia-scripting-ffi/acacia-graph",
+    "dep:acacia-graph",
 ]
 acacia-tilemap = [
     "dimension-2d",
@@ -134,6 +144,9 @@ acacia-lighting2d = [
 acacia-terrain3d = [
     "dimension-3d",
     "acacia-scripting-ffi/acacia-terrain3d",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain3d",
+    "acacia-terrain/ffi",
 ]
 acacia-tweening = [
     "acacia-core",
@@ -142,6 +155,8 @@ acacia-tweening = [
 acacia-networking = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-networking",
+    "dep:acacia-net",
+    "acacia-net/ffi",
 ]
 acacia-persistence = [
     "acacia-core",
@@ -165,11 +180,33 @@ acacia-tilemap3d = [
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
 test-fixtures = ["acacia-scripting-ffi/test-fixtures"]
+# What this crate's own tests and benches need from the package crates its
+# package features link. Off in shipped builds, and kept apart from
+# `test-fixtures`, which the managed engine test build turns on.
+test-support = [
+    "acacia-audio?/dimension-3d",
+    "acacia-audio?/test-support",
+    "acacia-audio-mixer?/test-support",
+    "acacia-behavior?/graph-authoring",
+    "acacia-ui-compiler?/authoring",
+    "acacia-net?/ffi-quic",
+    "acacia-net?/native-script-replication",
+]
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
+acacia-behavior = { path = "../acacia-behavior", optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-input = { path = "../acacia-input", default-features = false, optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 serde = { workspace = true }
@@ -178,32 +215,22 @@ serde_json = { workspace = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"], optional = true }
 libloading = { workspace = true, optional = true }
+acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 
 [dev-dependencies]
-acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
 sha2.workspace = true
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
 acacia-app = { path = "../acacia-app" }
-acacia-audio = { path = "../acacia-audio", features = ["ffi", "test-support", "dimension-3d"] }
-acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"] }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-graph = { path = "../acacia-graph" }
 acacia-core = { path = "../acacia-core" }
-acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
-acacia-net = { path = "../acacia-net", default-features = false, features = ["ffi-quic", "native-script-replication"] }
 acacia-script-rs = { path = "../acacia-script-rs" }
-acacia-physics3d = { path = "../acacia-physics3d" }
-acacia-terrain = { path = "../acacia-terrain", features = ["ffi", "terrain3d"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
-acacia-ui = { path = "../acacia-ui" }
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
-acacia-window = { path = "../acacia-window" }
 crossbeam-channel.workspace = true
 glam.workspace = true
 xxhash-rust.workspace = true
@@ -218,7 +245,7 @@ workspace = true
 [[bench]]
 name = "audio_processors"
 harness = false
-required-features = ["acacia-audio", "dotnet"]
+required-features = ["acacia-audio", "dotnet", "test-support"]
 
 [[example]]
 name = "managed-audio"

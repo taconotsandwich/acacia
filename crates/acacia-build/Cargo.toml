@@ -51,45 +51,59 @@ default = [
     "acacia-particles3d",
     "acacia-water",
 ]
-acacia-core = ["acacia-import/acacia-core"]
+acacia-core = [
+    "acacia-import/acacia-core",
+    "acacia-shader-aot/acacia-core",
+]
 scripting = [
     "acacia-core",
     "acacia-import/scripting",
+    "acacia-shader-aot/scripting",
 ]
 scripting-rs = [
     "acacia-core",
     "acacia-import/scripting-rs",
+    "acacia-shader-aot/scripting-rs",
 ]
 acacia-input = [
     "acacia-core",
     "acacia-import/acacia-input",
+    "acacia-shader-aot/acacia-input",
     "dep:acacia-input",
 ]
 acacia-rendering = [
     "acacia-core",
     "acacia-import/acacia-rendering",
+    "acacia-shader-aot/acacia-rendering",
+    "dep:acacia-render",
+    "dep:acacia-shader",
 ]
 acacia-compute = [
     "acacia-rendering",
     "acacia-import/acacia-compute",
+    "acacia-shader-aot/acacia-compute",
 ]
 acacia-window = [
     "acacia-rendering",
     "acacia-import/acacia-window",
+    "acacia-shader-aot/acacia-window",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
     "acacia-import/acacia-rendering2d",
+    "acacia-shader-aot/acacia-rendering2d",
     "dep:acacia-render2d",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-animation2d",
+    "acacia-shader-aot/acacia-animation2d",
     "dep:acacia-animation2d",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
     "acacia-import/acacia-tilemap",
+    "acacia-shader-aot/acacia-tilemap",
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap2d",
 ]
@@ -97,47 +111,58 @@ acacia-import-aseprite = [
     "acacia-rendering2d",
     "acacia-tilemap",
     "acacia-import/acacia-import-aseprite",
+    "acacia-shader-aot/acacia-import-aseprite",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-lighting2d",
+    "acacia-shader-aot/acacia-lighting2d",
     "dep:acacia-light2d",
 ]
 acacia-post = [
     "acacia-rendering",
     "acacia-import/acacia-post",
+    "acacia-shader-aot/acacia-post",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
     "acacia-import/acacia-rendering3d",
+    "acacia-shader-aot/acacia-rendering3d",
     "dep:acacia-render3d",
     "dep:acacia-light3d",
+    "dep:acacia-material",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",
     "acacia-import/acacia-import-gltf",
+    "acacia-shader-aot/acacia-import-gltf",
 ]
 acacia-import-fbx = [
     "acacia-rendering3d",
     "acacia-import/acacia-import-fbx",
+    "acacia-shader-aot/acacia-import-fbx",
 ]
 acacia-import-obj = [
     "acacia-rendering3d",
     "acacia-import/acacia-import-obj",
+    "acacia-shader-aot/acacia-import-obj",
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-terrain2d",
+    "acacia-shader-aot/acacia-terrain2d",
 ]
 acacia-terrain3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-terrain3d",
+    "acacia-shader-aot/acacia-terrain3d",
     "dep:acacia-terrain",
 ]
 acacia-tilemap3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-tilemap3d",
+    "acacia-shader-aot/acacia-tilemap3d",
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap3d",
 ]
@@ -145,47 +170,59 @@ acacia-ui = [
     "acacia-input",
     "acacia-window",
     "acacia-import/acacia-ui",
+    "acacia-shader-aot/acacia-ui",
     "dep:acacia-ui",
+    "dep:acacia-ui-core",
+    "dep:acacia-ui-compiler",
+    "acacia-bindgen/ui",
 ]
 acacia-audio = [
     "acacia-core",
     "acacia-import/acacia-audio",
+    "acacia-shader-aot/acacia-audio",
     "dep:acacia-audio",
 ]
 acacia-graph = [
     "acacia-ui",
     "acacia-import/acacia-graph",
+    "acacia-shader-aot/acacia-graph",
     "dep:acacia-graph-view-ui",
 ]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "acacia-import/acacia-video",
+    "acacia-shader-aot/acacia-video",
 ]
 acacia-physics2d = [
     "acacia-core",
     "acacia-import/acacia-physics2d",
+    "acacia-shader-aot/acacia-physics2d",
     "dep:acacia-physics2d",
 ]
 acacia-physics3d = [
     "acacia-core",
     "acacia-import/acacia-physics3d",
+    "acacia-shader-aot/acacia-physics3d",
     "dep:acacia-physics3d",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
     "acacia-import/acacia-cloth",
+    "acacia-shader-aot/acacia-cloth",
     "dep:acacia-cloth",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-environment3d",
+    "acacia-shader-aot/acacia-environment3d",
     "dep:acacia-environment",
 ]
 acacia-animation3d = [
     "acacia-core",
     "acacia-import/acacia-animation3d",
+    "acacia-shader-aot/acacia-animation3d",
     "dep:acacia-animation3d",
 ]
 acacia-timeline = [
@@ -193,59 +230,75 @@ acacia-timeline = [
     "acacia-audio",
     "acacia-tweening",
     "acacia-import/acacia-timeline",
+    "acacia-shader-aot/acacia-timeline",
 ]
 acacia-tweening = [
     "acacia-core",
     "acacia-import/acacia-tweening",
+    "acacia-shader-aot/acacia-tweening",
 ]
 acacia-cameras = [
     "acacia-core",
     "acacia-tweening",
     "acacia-import/acacia-cameras",
+    "acacia-shader-aot/acacia-cameras",
 ]
 acacia-navigation2d = [
     "acacia-core",
     "acacia-import/acacia-navigation2d",
+    "acacia-shader-aot/acacia-navigation2d",
     "dep:acacia-navigation2d",
 ]
 acacia-navigation3d = [
     "acacia-core",
     "acacia-import/acacia-navigation3d",
+    "acacia-shader-aot/acacia-navigation3d",
     "dep:acacia-navigation3d",
 ]
 acacia-networking = [
     "acacia-core",
     "acacia-import/acacia-networking",
+    "acacia-shader-aot/acacia-networking",
 ]
 acacia-http = [
     "acacia-core",
     "acacia-import/acacia-http",
+    "acacia-shader-aot/acacia-http",
 ]
 acacia-persistence = [
     "acacia-core",
     "acacia-import/acacia-persistence",
+    "acacia-shader-aot/acacia-persistence",
+    "dep:acacia-storage",
 ]
 acacia-behavior = [
     "acacia-core",
     "acacia-import/acacia-behavior",
+    "acacia-shader-aot/acacia-behavior",
 ]
 acacia-collections = [
     "acacia-core",
     "acacia-import/acacia-collections",
+    "acacia-shader-aot/acacia-collections",
 ]
 acacia-particles2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-particles2d",
+    "acacia-shader-aot/acacia-particles2d",
+    "dep:acacia-vfx",
     "acacia-vfx/particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-particles3d",
+    "acacia-shader-aot/acacia-particles3d",
+    "dep:acacia-vfx",
     "acacia-vfx/particles3d",
 ]
 acacia-water = [
     "acacia-rendering3d",
     "acacia-import/acacia-water",
+    "acacia-shader-aot/acacia-water",
     "dep:acacia-water",
 ]
 
@@ -256,7 +309,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
-acacia-bindgen = { path = "../acacia-bindgen" }
+acacia-bindgen = { path = "../acacia-bindgen", default-features = false }
 acacia-core = { path = "../acacia-core" }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"], optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
@@ -271,9 +324,9 @@ acacia-project = { path = "../acacia-project" }
 # Build-tool side only: compiles the project's authored camera renderer into the
 # binary pipeline payload baked into runtime.bin. The `authoring` feature enables
 # the config codec (`PipelineConfig::to_binary`); no GPU device is created here.
-acacia-render = { path = "../acacia-render", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring"], optional = true }
 acacia-render3d = { path = "../acacia-render3d", features = ["authoring"], optional = true }
-acacia-material = { path = "../acacia-material" }
+acacia-material = { path = "../acacia-material", optional = true }
 # The published script-manifest document the inspection image writes and this
 # build reads back; the renderer beside it turns a registry into one.
 acacia-script-manifest = { path = "../acacia-script-manifest" }
@@ -283,7 +336,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 # Build-tool side only: pack-time shader corpus + project shader validation.
 # acacia-build is CLI-side (acacia-cli/acacia-run), never part of the shipped
 # runtime graph, so pulling the wgpu-bearing tool crate here is acceptable.
-acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false }
 # Build-tool side only: node packing rewrites authored component names into
 # the descriptor-id form players decode, which needs each compiled engine
 # package's descriptor schema (see build/authoring_registry.rs). Each crate
@@ -306,14 +359,18 @@ acacia-terrain = { path = "../acacia-terrain", default-features = false, optiona
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-water = { path = "../acacia-water", features = ["runtime"], optional = true }
-# Every build decodes particle effects for the shader library and the emitter
-# check; each particle package's feature registers its emitters.
-acacia-vfx = { path = "../acacia-vfx", default-features = false }
+# A build with a particle package decodes its effects for the shader library
+# and the emitter check; each particle package's feature registers its emitters.
+acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", features = ["authoring"] }
-acacia-storage = { path = "../acacia-storage" }
-# Content-group packing reads the compiled UI documents the import wrote;
-# nothing in a build parses markup, so the compiler stays out of the graph.
-acacia-ui-core = { path = "../acacia-ui-core" }
+acacia-storage = { path = "../acacia-storage", optional = true }
+# Content-group packing reads the compiled UI documents the import wrote.
+acacia-ui-core = { path = "../acacia-ui-core", optional = true }
+# Nothing in a build parses markup; the UI package's tests stage documents the
+# way a project does, as markup compiled to the bytes an import writes.
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
+# The rendering package's tests compile the shaders a build validates.
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 camino.workspace = true
 dunce = "=1.0.5"
 cargo_metadata = { workspace = true }
@@ -335,14 +392,6 @@ libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
-
-[dev-dependencies]
-acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
-# Tests stage UI documents the way a project does: markup compiled to the
-# bytes an import writes.
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
-acacia-ui-core = { path = "../acacia-ui-core", features = ["authoring"] }
-acacia-shader = { path = "../acacia-shader", default-features = false }
 
 [lints]
 workspace = true

@@ -19,14 +19,9 @@ use crate::compile::template::{
     ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG,
 };
 use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
-
-/// The authored attribute that names an element inside its document.
-///
-/// One statement of the identity attribute: the compiler reads it here, and
-/// every reader that stamps or preserves an identity -- the editor included --
-/// names it from here rather than spelling the string again.
-pub const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
+use crate::source::{
+    LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange,
+};
 
 impl DocumentBuilder<'_> {
     /// Compile the node at `index` and everything under it.

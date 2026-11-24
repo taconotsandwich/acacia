@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
+#[cfg(feature = "lights")]
 use acacia_light3d::luminous_power;
 use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
@@ -354,10 +355,7 @@ fn add_light_component(
                 "acacia.render3d.PointLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    (
-                        "intensity",
-                        acacia_binary::Value::Float(luminous_power(*intensity, -1.0) as f64),
-                    ),
+                    ("intensity", local_light_power(*intensity, -1.0)?),
                     ("range", acacia_binary::Value::Float(*range as f64)),
                 ],
             )?;
@@ -376,9 +374,7 @@ fn add_light_component(
                     ("color", vec3_value(*color)),
                     (
                         "intensity",
-                        acacia_binary::Value::Float(
-                            luminous_power(*intensity, outer_angle.cos()) as f64
-                        ),
+                        local_light_power(*intensity, outer_angle.cos())?,
                     ),
                     ("range", acacia_binary::Value::Float(*range as f64)),
                     (
@@ -395,6 +391,28 @@ fn add_light_component(
         }
     }
     Ok(())
+}
+
+/// A point or spot light's luminous power in lumens, from its intensity in
+/// candela.
+#[cfg(feature = "lights")]
+fn local_light_power(
+    intensity_cd: f32,
+    cos_outer: f32,
+) -> Result<acacia_binary::Value, AssetRegistryError> {
+    Ok(acacia_binary::Value::Float(
+        luminous_power(intensity_cd, cos_outer) as f64,
+    ))
+}
+
+#[cfg(not(feature = "lights"))]
+fn local_light_power(
+    _intensity_cd: f32,
+    _cos_outer: f32,
+) -> Result<acacia_binary::Value, AssetRegistryError> {
+    Err(AssetRegistryError::Import(
+        "point and spot lights need the acacia-model-import lights feature, which this build does not compile".to_string(),
+    ))
 }
 
 fn vec3_value(value: [f32; 3]) -> acacia_binary::Value {

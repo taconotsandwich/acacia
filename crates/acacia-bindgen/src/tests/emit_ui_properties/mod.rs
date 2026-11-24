@@ -81,7 +81,7 @@ fn check_surface(path: &Path, emitted: &str) {
          first difference at line {}:\n\
            registry:  {}\n\
            committed: {}\n\
-         regenerate with: {UPDATE}=1 cargo test -p acacia-bindgen",
+         regenerate with: {UPDATE}=1 cargo test -p acacia-bindgen --features ui",
         path.display(),
         difference + 1,
         emitted_lines.get(difference).unwrap_or(&"<end of file>"),

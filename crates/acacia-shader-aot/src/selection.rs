@@ -15,6 +15,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_render::shader_registry::SHARED_VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-rendering3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering3d"]],
         registry: (
@@ -22,6 +23,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_render::shader_registry::RENDER3D_VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-rendering3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering3d"]],
         registry: (
@@ -29,6 +31,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_render3d::shader_registry::VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-rendering3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering3d"]],
         registry: (
@@ -36,10 +39,12 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_light3d::shader_registry::VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-rendering3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering3d"]],
         registry: ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     },
+    #[cfg(feature = "acacia-rendering3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering3d"]],
         registry: (
@@ -47,6 +52,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-post")]
     PlayerShaderGroup {
         requirements: &[&["acacia-post"]],
         registry: (
@@ -54,6 +60,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_post::shader_registry::SHARED_VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-rendering3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering3d"]],
         registry: (
@@ -61,10 +68,12 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_post::shader_registry::POST3D_VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-rendering2d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-rendering2d"]],
         registry: ("acacia-render2d", acacia_render2d::SPRITE_SHADER_VARIANTS),
     },
+    #[cfg(feature = "acacia-lighting2d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-lighting2d"]],
         registry: (
@@ -72,6 +81,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_render2d::SPRITE_LIT_SHADER_VARIANTS,
         ),
     },
+    #[cfg(feature = "acacia-tilemap")]
     PlayerShaderGroup {
         requirements: &[&["acacia-tilemap"]],
         registry: (
@@ -80,6 +90,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         ),
     },
     // A lit 2D pass draws tiles among the lit sprites.
+    #[cfg(all(feature = "acacia-tilemap", feature = "acacia-lighting2d"))]
     PlayerShaderGroup {
         requirements: &[&["acacia-tilemap"], &["acacia-lighting2d"]],
         registry: (
@@ -87,6 +98,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_tilemap::TILEMAP_LIT_SHADER_VARIANTS,
         ),
     },
+    #[cfg(feature = "acacia-lighting2d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-lighting2d"]],
         registry: (
@@ -94,10 +106,12 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_light2d::shader_registry::VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-terrain3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-terrain3d"]],
         registry: ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     },
+    #[cfg(feature = "acacia-terrain2d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-terrain2d"]],
         registry: (
@@ -105,6 +119,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_terrain::terrain2d::SHAPE_SHADER_VARIANTS,
         ),
     },
+    #[cfg(feature = "acacia-ui")]
     PlayerShaderGroup {
         requirements: &[&["acacia-ui"]],
         registry: (
@@ -112,10 +127,12 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             acacia_ui_paint::shader_registry::VARIANT_SETS,
         ),
     },
+    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     PlayerShaderGroup {
         requirements: &[&["acacia-particles2d", "acacia-particles3d"]],
         registry: ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
     },
+    #[cfg(feature = "acacia-environment3d")]
     PlayerShaderGroup {
         requirements: &[&["acacia-environment3d"]],
         registry: (
@@ -123,6 +140,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
             crate::environment_registry::VARIANT_SETS,
         ),
     },
+    #[cfg(feature = "acacia-water")]
     PlayerShaderGroup {
         requirements: &[&["acacia-water"]],
         registry: ("acacia-water", crate::water_registry::VARIANT_SETS),

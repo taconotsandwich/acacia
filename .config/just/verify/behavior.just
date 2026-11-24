@@ -111,9 +111,9 @@ behavior-identity-stale-completion:
 
 # Behavior identity: a command for another graph revision
 [private, group("behavior")]
-[metadata("id=behavior.identity.graph-revision", "timeout=600", "host=any", "kind=libtest")]
+[metadata("id=behavior.identity.graph-revision", "timeout=600", "host=per-host", "kind=libtest")]
 behavior-identity-graph-revision:
-    cargo test --locked -p acacia-behavior-inspection --lib tests::a_command_for_another_revision_is_refused_and_changes_nothing -- --exact
+    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-behavior,editor-package-acacia-graph --test integration inspection::behavior::a_command_for_another_revision_is_refused_and_changes_nothing -- --exact
 
 # Behavior identity: an inspection row of an older revision
 [private, group("behavior")]
@@ -167,4 +167,4 @@ behavior-native-managed-task-exit:
 [private, group("behavior")]
 [metadata("id=behavior.editor.authored-graph-runs", "timeout=1800", "host=per-host", "kind=libtest", "resource=dotnet-output", "needs=dotnet")]
 behavior-editor-authored-graph-runs:
-    cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior --test script_lifecycle behavior_lifecycle::behavior_authored::agent_brain_runs_a_graph_authored_from_the_editor_schema -- --exact --test-threads=1
+    cargo test --locked -p acacia-script-cs --features dotnet,acacia-behavior,acacia-graph,test-support --test script_lifecycle behavior_lifecycle::behavior_authored::agent_brain_runs_a_graph_authored_from_the_editor_schema -- --exact --test-threads=1

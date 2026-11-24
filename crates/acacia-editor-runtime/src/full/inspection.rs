@@ -11,8 +11,19 @@ use acacia_editor_play::{
 
 use super::RuntimePlayBackend;
 
-/// The providers a play child serves every session with. A domain's crate adds
-/// its own here, so linking that crate is all a child does about the domain.
+// The domains of the packages this image carries. Each is compiled in with its
+// package's feature, so an image without the package links no provider for it.
+#[cfg(any(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-animation3d"
+))]
+mod animation;
+#[cfg(feature = "editor-package-acacia-behavior")]
+mod behavior;
+
+/// The providers a play child serves every session with. A package's domain
+/// adds its own here, so carrying the package is all a child does about the
+/// domain.
 #[linkme::distributed_slice]
 pub static INSPECTION_PROVIDERS: [fn() -> Box<dyn InspectionProvider>];
 

@@ -3,9 +3,9 @@ use std::path::Path;
 
 use super::cargo_manifest::{CargoDependencyInfo, CargoManifestInfo, read_target_feature_names};
 use super::contracts::{
-    CrateActivation, activated_crate_target, activated_engine_dependencies, crate_ownership_map,
-    crate_ownership_mismatches, engine_dependency_reachable, package_dependency_closure,
-    package_dependency_closure_for_context,
+    CrateActivation, FeatureLeaks, activated_crate_target, activated_engine_dependencies,
+    crate_ownership_map, crate_ownership_mismatches, engine_dependency_reachable,
+    package_dependency_closure, package_dependency_closure_for_context,
 };
 use super::*;
 use crate::features::features_of;
@@ -161,6 +161,7 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &pre_fix_tilemap,
@@ -213,6 +214,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &pre_fix_tilemap,
@@ -251,6 +253,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert!(
         activated_engine_dependencies(
@@ -294,6 +297,7 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     assert!(
         activated_engine_dependencies(
@@ -355,6 +359,7 @@ fn activated_engine_dependencies_attributes_weak_forward_to_owned_crate() {
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &vfx_manifest,
@@ -412,6 +417,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
             },
         )]),
         build_dependencies: BTreeMap::new(),
+        dev_dependencies: BTreeMap::new(),
     };
     let activated = activated_engine_dependencies(
         &manifest,
@@ -439,128 +445,6 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     assert!(
         !engine_dependency_reachable("acacia-mesh", &navigation2d_allowed, &owners),
         "acacia-navigation2d's closure reaches neither owner of acacia-mesh"
-    );
-}
-
-#[test]
-fn crate_ownership_closure_allows_edges_within_reach() {
-    // acacia-rendering3d requires acacia-rendering, so a crate owned by
-    // render3d may unconditionally depend on a crate owned by render,
-    // on an unowned crate, and (weakly) on a crate owned by an
-    // unrelated package.
-    let owners = BTreeMap::from([
-        ("acacia-fake-leaf", vec!["acacia-rendering3d"]),
-        ("acacia-fake-base", vec!["acacia-rendering"]),
-    ]);
-    let dependencies = BTreeMap::from([
-        (
-            "acacia-fake-base".to_string(),
-            CargoDependencyInfo {
-                optional: false,
-                default_features: true,
-                path: None,
-                features: Vec::new(),
-            },
-        ),
-        (
-            "acacia-fake-unowned".to_string(),
-            CargoDependencyInfo {
-                optional: false,
-                default_features: true,
-                path: None,
-                features: Vec::new(),
-            },
-        ),
-        (
-            "acacia-audio".to_string(),
-            CargoDependencyInfo {
-                optional: true,
-                default_features: true,
-                path: None,
-                features: Vec::new(),
-            },
-        ),
-    ]);
-
-    let mismatches = crate_ownership_mismatches(
-        "acacia-fake-leaf",
-        &["acacia-rendering3d"],
-        &dependencies,
-        &owners,
-    );
-
-    assert!(
-        mismatches.is_empty(),
-        "expected no mismatches: {mismatches:?}"
-    );
-}
-
-#[test]
-fn crate_ownership_closure_flags_unconditional_edges_outside_reach() {
-    // acacia-audio requires only acacia-core, so it never reaches
-    // render3d: an unconditional dependency from a render3d-owned crate
-    // onto an audio-owned crate must be flagged.
-    let owners = BTreeMap::from([
-        ("acacia-fake-leaf", vec!["acacia-rendering3d"]),
-        ("acacia-fake-unreachable", vec!["acacia-audio"]),
-    ]);
-    let dependencies = BTreeMap::from([(
-        "acacia-fake-unreachable".to_string(),
-        CargoDependencyInfo {
-            optional: false,
-            default_features: true,
-            path: None,
-            features: Vec::new(),
-        },
-    )]);
-
-    let mismatches = crate_ownership_mismatches(
-        "acacia-fake-leaf",
-        &["acacia-rendering3d"],
-        &dependencies,
-        &owners,
-    );
-
-    assert_eq!(
-        mismatches.len(),
-        1,
-        "expected exactly one mismatch: {mismatches:?}"
-    );
-    assert!(mismatches[0].contains("acacia-fake-unreachable"));
-}
-
-#[test]
-fn crate_ownership_closure_allows_shared_crate_via_any_co_owner() {
-    // A crate co-owned by two packages (an ALLOWED_SHARED_CRATES entry)
-    // satisfies closure through whichever co-owner the dependent's
-    // owner can reach, even if the other co-owner is unrelated.
-    let owners = BTreeMap::from([
-        ("acacia-fake-leaf", vec!["acacia-rendering2d"]),
-        (
-            "acacia-fake-shared",
-            vec!["acacia-audio", "acacia-rendering2d"],
-        ),
-    ]);
-    let dependencies = BTreeMap::from([(
-        "acacia-fake-shared".to_string(),
-        CargoDependencyInfo {
-            optional: false,
-            default_features: true,
-            path: None,
-            features: Vec::new(),
-        },
-    )]);
-
-    let mismatches = crate_ownership_mismatches(
-        "acacia-fake-leaf",
-        &["acacia-rendering2d"],
-        &dependencies,
-        &owners,
-    );
-
-    assert!(
-        mismatches.is_empty(),
-        "shared-crate co-ownership should satisfy closure: {mismatches:?}"
     );
 }
 
@@ -613,4 +497,5 @@ fn editor_build_plan_resolves_catalog_package_selection() {
 
 include!("tests_facade.rs");
 include!("tests_edge_purity.rs");
+include!("tests_ownership.rs");
 include!("tests_writer.rs");

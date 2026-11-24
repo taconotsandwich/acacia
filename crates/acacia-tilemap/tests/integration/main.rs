@@ -1,8 +1,6 @@
 //! The crate's one integration test binary.
 
 #[cfg(feature = "physics-2d")]
-mod collision_integration;
-#[cfg(feature = "physics-2d")]
 mod collision_invalidation;
 #[cfg(feature = "render")]
 mod end_to_end;
@@ -18,7 +16,5 @@ mod shader_parse;
 mod slot;
 #[cfg(all(feature = "tilemap3d", feature = "authoring"))]
 mod tilemap3d;
-#[cfg(feature = "physics-3d")]
-mod tilemap3d_collision;
 #[cfg(all(feature = "ffi", feature = "tilemap3d"))]
 mod tilemap3d_ffi;

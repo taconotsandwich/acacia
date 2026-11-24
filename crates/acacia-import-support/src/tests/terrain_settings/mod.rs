@@ -27,7 +27,7 @@ fn maximum_grid_axis_split_is_valid_for_two_vertex_tiles() {
 }
 
 #[test]
-fn resolution_contract_matches_the_runtime_loader() {
+fn resolution_above_the_cap_or_off_power_of_two_plus_one_is_rejected() {
     assert_eq!(
         validate_terrain_image_settings(&settings(MAX_RESOLUTION + 1, 1)),
         Err(TerrainImageSettingsError::ResolutionTooLarge {

@@ -19,6 +19,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
     assert_eq!(
         projected,
         [
+            "acacia-acceptance:acacia_acceptance:+harness",
             "acacia-audio:asio_driver:+asio",
             "acacia-audio:asio_runtime:+asio",
             "acacia-audio:jack_driver:+jack",
@@ -31,7 +32,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-cli:backend_conformance:none",
             "acacia-cli:net_impairment:none",
             "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",
-            "acacia-editor-runtime:integration:all(+editor-package-acacia-rendering,+editor-package-acacia-video)",
             "acacia-light3d:integration:+shader-authoring",
             "acacia-net:managed_play_admission:+script-replication",
             "acacia-net:native_script_rpc:+native-script-replication",
@@ -39,6 +39,7 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-process-supervisor:integration:none",
             "acacia-script-cs:dotnet_hosting:+dotnet",
             "acacia-script-cs:script_lifecycle:+dotnet",
+            "acacia-shader-aot:acacia_shader_aot:+acacia-rendering",
             "acacia-video-vulkan:acacia_video_vulkan:none",
         ]
     );
@@ -57,14 +58,5 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             .find(|(package, target, _)| { package == "acacia-cli" && target == "net_impairment" })
             .map(|(_, _, predicate)| predicate.as_ref()),
         Some(None)
-    );
-    let video_presentation = roots
-        .iter()
-        .find(|(package, target, _)| package == "acacia-editor-runtime" && target == "integration")
-        .and_then(|(_, _, predicate)| predicate.as_ref())
-        .expect("video presentation source predicate");
-    assert_eq!(
-        video_presentation.canonical(),
-        "all(+editor-package-acacia-rendering,+editor-package-acacia-video)"
     );
 }

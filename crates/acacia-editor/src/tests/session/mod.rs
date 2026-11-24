@@ -37,6 +37,10 @@ mod architecture;
 #[path = "asset_history.rs"]
 mod asset_history;
 mod camera_asset_fields;
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
 mod camera_renderers;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "clip_preview.rs"]

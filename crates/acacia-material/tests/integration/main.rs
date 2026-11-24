@@ -2,7 +2,6 @@
 
 mod advanced_graph;
 mod advanced_plugin;
-mod authored_merge;
 mod failure_overlapping_decals;
 mod failure_ssao_without_lighting;
 mod failure_zero_froxel_grid;

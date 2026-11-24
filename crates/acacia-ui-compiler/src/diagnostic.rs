@@ -311,7 +311,7 @@ impl UiCompileErrorKind {
             | Self::InvalidItemField { attribute, .. }
             | Self::UnreadableItemSource { attribute, .. } => Some(attribute),
             Self::EmptyLocalId | Self::InvalidLocalId { .. } | Self::DuplicateLocalId { .. } => {
-                Some(crate::compile::LOCAL_ID_ATTRIBUTE)
+                Some(crate::source::LOCAL_ID_ATTRIBUTE)
             }
             _ => None,
         }

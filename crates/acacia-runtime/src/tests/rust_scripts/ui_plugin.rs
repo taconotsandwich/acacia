@@ -18,6 +18,7 @@ use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 const READER: &str = "acacia_runtime::Reader";
 const DRIVER: &str = "acacia_runtime::Driver";
 
+#[cfg(feature = "test-support")]
 #[path = "ui_plugin/mounted.rs"]
 mod mounted;
 #[path = "ui_plugin/quit.rs"]

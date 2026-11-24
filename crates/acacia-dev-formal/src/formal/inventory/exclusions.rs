@@ -71,6 +71,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-boot-linkcheck build script retains the external host ABI symbols in the bare linkcheck image under LTO; it has no independent Cargo target selector and the bare_link integration tests inspect that image's exported ABI.",
     },
     ExclusionRow {
+        package: "acacia-build",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-build build script reports the engine packages the build tool is compiled with, so it refuses a project that needs one it lacks; it has no independent Cargo target selector and is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
         package: "acacia-cli",
         target: "build-script-build",
         target_kind: "custom-build",
@@ -118,6 +125,13 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "custom-build",
         target_class: "custom-build",
         rationale: "acacia-graph-view-ui build script compiles the embedded HTML and CSS into graph-view.uic during Cargo package builds; it has no independent target selector and is excluded from target-level test coverage.",
+    },
+    ExclusionRow {
+        package: "acacia-import",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: "acacia-import build script reports the engine packages the import worker is compiled with, so it refuses a project that needs one it lacks; it has no independent Cargo target selector and is excluded from target-level test coverage.",
     },
     ExclusionRow {
         package: "acacia-light2d",

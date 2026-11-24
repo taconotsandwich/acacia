@@ -1,8 +1,6 @@
 //! What a running Play session tells the editor about its brains: every VM's own account of itself
-//! as inspection records, and the commands the panel sends back. Linking this crate registers the
-//! provider with the slice a play child serves its sessions from.
-
-#![forbid(unsafe_code)]
+//! as inspection records, and the commands the panel sends back. The provider registers with the
+//! slice when the behavior package is in this image.
 
 use acacia_behavior::inspection::{
     BEHAVIOR_INSPECTION_DOMAIN, BehaviorCommand, identified_records,
@@ -10,8 +8,9 @@ use acacia_behavior::inspection::{
 use acacia_behavior::{BehaviorInstance, BehaviorInstanceId, BehaviorRuntimeSet, GraphSource};
 use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionIdentity, InspectionRecord};
-use acacia_editor_runtime::{INSPECTION_PROVIDERS, InspectionProvider};
 use uuid::Uuid;
+
+use super::{INSPECTION_PROVIDERS, InspectionProvider};
 
 #[linkme::distributed_slice(INSPECTION_PROVIDERS)]
 static LINKED_PROVIDER: fn() -> Box<dyn InspectionProvider> = linked_provider;
@@ -103,6 +102,3 @@ fn brain_records(
         })
         .collect()
 }
-
-#[cfg(test)]
-mod tests;

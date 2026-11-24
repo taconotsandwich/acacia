@@ -57,6 +57,12 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
     let owners = crate_ownership_map();
     for context in ENGINE_PACKAGE_FEATURE_CONTEXTS {
         let consumer = read_cargo_manifest_info(&root.join(context.manifest))?;
+        // A feature of the consumer is only ever on where the consumer is
+        // built, so the consumer's own packages are there beside the
+        // activating one: the editor package wherever an editor crate's
+        // feature turns another crate on.
+        let consumer_reach =
+            crate_ownership_reach(&target_crate_name(&root.join(context.manifest))?, &owners);
         let generated = generated_cargo_features_for_context(context.context)
             .into_iter()
             .map(|feature| (feature.name.to_string(), feature.entries.clone()))
@@ -64,6 +70,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
         for spec in catalog() {
             let mut allowed = package_dependency_closure(spec.id);
             allowed.insert(spec.id);
+            allowed.extend(&consumer_reach);
             for feature in features_of(context.context, spec) {
                 let Some(entries) = generated.get(*feature) else {
                     continue;

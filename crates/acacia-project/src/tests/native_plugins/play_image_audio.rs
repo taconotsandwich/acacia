@@ -1,5 +1,5 @@
 use super::{ProjectImageBuild, ProjectImageBuildOptions, ScriptImageMode, render};
-use crate::manifest::BuildFeaturesSection;
+use crate::manifest::{BuildFeaturesSection, BuildSection, ProjectManifest};
 
 #[test]
 fn project_backend_flags_reach_the_generated_app_runtime() {
@@ -43,13 +43,17 @@ fn project_backend_flags_reach_the_generated_app_runtime() {
 
 #[test]
 fn backend_selection_does_not_expand_inspection_or_server_images() {
-    for flags in [
-        BuildFeaturesSection::default(),
-        BuildFeaturesSection {
-            audio_asio: true,
+    for audio_asio in [false, true] {
+        let project = ProjectManifest {
+            build: BuildSection {
+                features: BuildFeaturesSection {
+                    audio_asio,
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
             ..Default::default()
-        },
-    ] {
+        };
         for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {
             for server in [false, true] {
                 for tests in [false, true] {
@@ -60,12 +64,12 @@ fn backend_selection_does_not_expand_inspection_or_server_images() {
                         server,
                         mode,
                         tests,
-                        &flags,
+                        &project,
                     )
                     .unwrap();
                     let manifest: toml::Table = toml::from_str(&manifest).unwrap();
                     let runtime = manifest["dependencies"].get("acacia-runtime");
-                    let selected = flags.audio_asio && mode == ScriptImageMode::Play && !server;
+                    let selected = audio_asio && mode == ScriptImageMode::Play && !server;
                     assert_eq!(runtime.is_some(), selected);
                     if let Some(runtime) = runtime {
                         assert_eq!(

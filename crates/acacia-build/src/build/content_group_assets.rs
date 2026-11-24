@@ -3,7 +3,6 @@ use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
-use acacia_ui_core::CompiledUiDocument;
 
 use crate::error::BuildError as CliError;
 
@@ -13,11 +12,42 @@ pub(super) fn validate_ui_payload(
     bytes: &[u8],
 ) -> Result<(), CliError> {
     if type_name == "acacia.uicore.compileduidocument" {
-        CompiledUiDocument::from_bytes(bytes).map_err(|error| CliError::Other(format!(
-            "UI document '{path}' is incompatible with this runtime: {error}. Rebuild acacia-import-worker with this engine checkout and import the project again."
-        )))?;
+        compiled_ui_stylesheet_links("UI document", path, bytes, |error| {
+            CliError::Other(format!(
+                "UI document '{path}' is incompatible with this runtime: {error}. Rebuild acacia-import-worker with this engine checkout and import the project again."
+            ))
+        })?;
     }
     Ok(())
+}
+
+/// Decode a compiled UI document and return the stylesheets it links.
+/// `decode_error` reports bytes that do not decode.
+#[cfg(feature = "acacia-ui")]
+fn compiled_ui_stylesheet_links(
+    _kind: &str,
+    _path: &str,
+    bytes: &[u8],
+    decode_error: impl FnOnce(String) -> CliError,
+) -> Result<Vec<String>, CliError> {
+    let compiled = acacia_ui_core::CompiledUiDocument::from_bytes(bytes)
+        .map_err(|error| decode_error(error.to_string()))?;
+    Ok(compiled.stylesheet_links().map(str::to_string).collect())
+}
+
+/// acacia-build links acacia-ui-core only with the acacia-ui package; a build
+/// without it fails on a compiled UI document. `kind` and `path` name the
+/// asset in diagnostics.
+#[cfg(not(feature = "acacia-ui"))]
+fn compiled_ui_stylesheet_links(
+    kind: &str,
+    path: &str,
+    _bytes: &[u8],
+    _decode_error: impl FnOnce(String) -> CliError,
+) -> Result<Vec<String>, CliError> {
+    Err(CliError::Other(format!(
+        "{kind} '{path}' needs the acacia-ui engine package, which this build does not compile"
+    )))
 }
 
 /// Return every asset a player build leaves out: the assets in editor
@@ -64,19 +94,20 @@ pub(super) fn editor_only_graph_view_asset_ids(
                 output_index.target.cache_key()
             ))
         })?;
-        let compiled = CompiledUiDocument::from_bytes(&compiled).map_err(|error| {
-            CliError::Other(format!(
-                "Graph view '{}' is not a compiled UI document: {error}",
-                entry.path()
-            ))
-        })?;
+        let stylesheet_links =
+            compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, |error| {
+                CliError::Other(format!(
+                    "Graph view '{}' is not a compiled UI document: {error}",
+                    entry.path()
+                ))
+            })?;
         let source_path = entry
             .path()
             .split_once('#')
             .map(|(path, _)| path)
             .unwrap_or(entry.path());
         let source_dir = Path::new(source_path).parent().unwrap_or(Path::new(""));
-        for href in compiled.stylesheet_links() {
+        for href in &stylesheet_links {
             if href.contains("://") || Path::new(href).is_absolute() {
                 return Err(CliError::Other(format!(
                     "Graph view '{}' links non-project stylesheet '{href}'",

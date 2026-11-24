@@ -15,57 +15,9 @@ use acacia_import::{HostPluginRole, ImportOptions, ProjectImportService};
 
 use crate::error::ImportCliError as CliError;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ModelFormat {
-    Fbx,
-    Gltf,
-    Glb,
-    Obj,
-}
+mod format;
 
-impl ModelFormat {
-    fn from_path(path: &Path) -> Option<Self> {
-        let ext = path.extension().and_then(|ext| ext.to_str())?;
-        match ext.to_ascii_lowercase().as_str() {
-            "fbx" => Some(Self::Fbx),
-            "gltf" => Some(Self::Gltf),
-            "glb" => Some(Self::Glb),
-            "obj" => Some(Self::Obj),
-            _ => None,
-        }
-    }
-
-    fn dependencies(self, source: &Path) -> Result<Vec<ModelDependency>, CliError> {
-        let source_dir = source.parent().ok_or_else(|| {
-            CliError::Other(format!(
-                "model source has no parent directory: {}",
-                source.display()
-            ))
-        })?;
-        let discovered = match self {
-            Self::Fbx => acacia_fbx::fbx_model_dependencies(source, source_dir),
-            Self::Obj => acacia_obj::obj_model_dependencies(source, source_dir),
-            Self::Gltf | Self::Glb => acacia_gltf::gltf_model_dependencies(source, source_dir),
-        }?;
-        let mut dependencies = Vec::with_capacity(discovered.len());
-        for dependency in discovered {
-            let reference = dependency.reference().to_owned();
-            validate_model_reference(&reference)?;
-            let source_path = dependency.source_path().to_owned();
-            dependencies.push(ModelDependency {
-                reference,
-                source_relative_path: source_relative_path(source_dir, &source_path)?,
-                source_path,
-                kind: if dependency.is_texture() {
-                    StagedDependencyKind::Texture
-                } else {
-                    StagedDependencyKind::Auxiliary
-                },
-            });
-        }
-        Ok(dependencies)
-    }
-}
+use format::ModelFormat;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StagedDependencyKind {

@@ -8,6 +8,7 @@ publish = false
 acacia-bench = { path = "../acacia-bench", default-features = false }
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-module-files = { path = "../acacia-module-files" }
 cargo_metadata = { workspace = true }
 serde.workspace = true

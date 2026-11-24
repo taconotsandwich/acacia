@@ -4,10 +4,17 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# One feature per engine package with an authoring fragment, all off by
+# default: this crate belongs to the UI package, which reaches none of them.
+# `just docs` turns every one on, so the site documents what a default build
+# compiles documents against.
+[features]
+acacia-video = ["acacia-ui-authoring/acacia-video"]
+
 [dependencies]
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-ui-api = { path = "../acacia-ui-api" }
-acacia-ui-authoring = { path = "../acacia-ui-authoring" }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 cargo_metadata = { workspace = true }
@@ -17,7 +24,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 tempfile.workspace = true
 
 [lints]

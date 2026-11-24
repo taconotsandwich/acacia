@@ -399,20 +399,19 @@ enabled = []
 /// provider only with its package; every linked provider must still own its key.
 #[test]
 fn linked_settings_providers_own_their_literal_keys() {
-    use acacia_app::SettingsProvider;
-
     let keys: &[&str] = &[
-        <acacia_render::settings::RenderPipelineSettings as SettingsProvider>::KEY,
+        #[cfg(feature = "acacia-rendering")]
+        <acacia_render::settings::RenderPipelineSettings as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-input")]
-        <acacia_input::InputSettings as SettingsProvider>::KEY,
+        <acacia_input::InputSettings as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-audio")]
-        <acacia_audio::AudioConfig as SettingsProvider>::KEY,
+        <acacia_audio::AudioConfig as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics3d")]
-        <acacia_physics3d::PhysicsConfig3D as SettingsProvider>::KEY,
+        <acacia_physics3d::PhysicsConfig3D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-physics2d")]
-        <acacia_physics2d::PhysicsConfig2D as SettingsProvider>::KEY,
+        <acacia_physics2d::PhysicsConfig2D as acacia_app::SettingsProvider>::KEY,
         #[cfg(feature = "acacia-navigation3d")]
-        <acacia_navigation3d::NavigationConfig as SettingsProvider>::KEY,
+        <acacia_navigation3d::NavigationConfig as acacia_app::SettingsProvider>::KEY,
     ];
     for key in keys {
         assert!(

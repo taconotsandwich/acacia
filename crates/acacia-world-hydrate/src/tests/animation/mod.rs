@@ -5,9 +5,17 @@ use acacia_animation3d::graph::parameter::ParameterLayout;
 use acacia_animation3d::morph::{MorphTarget, MorphTargetData};
 use acacia_animation3d::skeleton::{BoneTransform, Skeleton};
 use acacia_animation3d::skinning::{Skin, SkinInfluence};
+use acacia_binary::{BinaryError, typed_payload};
 use glam::Mat4;
+use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::HashMap;
+
+/// Bake an animation asset as the importers do: the typed payload envelope
+/// under the asset's declared type name, which the loaders here decode.
+fn encode<T: Asset + Serialize>(value: &T) -> Result<Vec<u8>, BinaryError> {
+    typed_payload::encode(T::TYPE_NAME, value)
+}
 
 fn skeleton(names: &[&str]) -> Skeleton {
     Skeleton::new(
@@ -45,22 +53,10 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     };
     let first_clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
     let cache = RefCell::new(HashMap::from([
-        (
-            skeleton_id,
-            acacia_animation3d::asset_codec::encode(&first_skeleton).unwrap(),
-        ),
-        (
-            skin_id,
-            acacia_animation3d::asset_codec::encode(&skin).unwrap(),
-        ),
-        (
-            morph_id,
-            acacia_animation3d::asset_codec::encode(&morph).unwrap(),
-        ),
-        (
-            clip_id,
-            acacia_animation3d::asset_codec::encode(&first_clip).unwrap(),
-        ),
+        (skeleton_id, encode(&first_skeleton).unwrap()),
+        (skin_id, encode(&skin).unwrap()),
+        (morph_id, encode(&morph).unwrap()),
+        (clip_id, encode(&first_clip).unwrap()),
         (graph_id, encode_clip_graph_descriptor(skeleton_id, clip_id)),
     ]));
 
@@ -70,10 +66,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     let runtime_clip = AnimationClip3D::new(skeleton_id, 3.0, 30.0);
     assert_eq!(
         server
-            .load_from_bytes::<AnimationClip3D>(
-                runtime_clip_id,
-                &acacia_animation3d::asset_codec::encode(&runtime_clip).unwrap(),
-            )
+            .load_from_bytes::<AnimationClip3D>(runtime_clip_id, &encode(&runtime_clip).unwrap())
             .state(),
         HandleState::Loaded
     );
@@ -219,14 +212,12 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
 
     let second_skeleton = skeleton(&["root", "child"]);
     let second_clip = AnimationClip3D::new(skeleton_id, 2.0, 30.0);
-    cache.borrow_mut().insert(
-        skeleton_id,
-        acacia_animation3d::asset_codec::encode(&second_skeleton).unwrap(),
-    );
-    cache.borrow_mut().insert(
-        clip_id,
-        acacia_animation3d::asset_codec::encode(&second_clip).unwrap(),
-    );
+    cache
+        .borrow_mut()
+        .insert(skeleton_id, encode(&second_skeleton).unwrap());
+    cache
+        .borrow_mut()
+        .insert(clip_id, encode(&second_clip).unwrap());
 
     refresh_animation_assets(
         &mut world,
@@ -266,10 +257,9 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
 
     let replacement_clip_id = AssetId::new();
     let replacement_clip = AnimationClip3D::new(skeleton_id, 4.0, 30.0);
-    cache.borrow_mut().insert(
-        replacement_clip_id,
-        acacia_animation3d::asset_codec::encode(&replacement_clip).unwrap(),
-    );
+    cache
+        .borrow_mut()
+        .insert(replacement_clip_id, encode(&replacement_clip).unwrap());
     cache.borrow_mut().insert(
         graph_id,
         encode_clip_graph_descriptor(skeleton_id, replacement_clip_id),
@@ -407,10 +397,9 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
             .contains(&clip_id)
     );
 
-    cache.borrow_mut().insert(
-        clip_id,
-        acacia_animation3d::asset_codec::encode(&valid_clip).unwrap(),
-    );
+    cache
+        .borrow_mut()
+        .insert(clip_id, encode(&valid_clip).unwrap());
     hydrate_animation_assets(&mut world, |id| cache.borrow().get(&id).cloned());
     assert_eq!(
         world
@@ -444,10 +433,9 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
             .contains(&clip_id)
     );
 
-    cache.borrow_mut().insert(
-        clip_id,
-        acacia_animation3d::asset_codec::encode(&valid_clip).unwrap(),
-    );
+    cache
+        .borrow_mut()
+        .insert(clip_id, encode(&valid_clip).unwrap());
     refresh_animation_assets(
         &mut world,
         &HashSet::from([clip_id]),
@@ -473,8 +461,7 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
     let cache = HashMap::from([
         (
             clip_id,
-            acacia_animation3d::asset_codec::encode(&AnimationClip3D::new(skeleton_id, 2.0, 30.0))
-                .unwrap(),
+            encode(&AnimationClip3D::new(skeleton_id, 2.0, 30.0)).unwrap(),
         ),
         (graph_id, encode_clip_graph_descriptor(skeleton_id, clip_id)),
     ]);

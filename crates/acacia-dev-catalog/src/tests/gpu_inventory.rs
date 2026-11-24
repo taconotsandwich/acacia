@@ -152,7 +152,7 @@ fn every_discovered_gpu_source_has_one_required_step() {
     // Exactly one step runs on each source's supported host.
     for (source, ids) in GPU_SOURCE_BINDINGS {
         if !source.starts_with("crates/acacia-rhi-wgpu/")
-            && !source.starts_with("crates/acacia-gpu-test-support/")
+            && *source != "crates/acacia-vfx/tests/integration/downlevel_storage_buffers.rs"
         {
             assert_eq!(ids.len(), 1, "{source} needs one GPU correctness step");
             let step = steps.iter().find(|step| step.id == ids[0]).unwrap();

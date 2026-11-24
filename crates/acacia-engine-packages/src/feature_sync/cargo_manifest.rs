@@ -4,24 +4,25 @@ use std::{
 };
 
 #[derive(Debug)]
-pub(super) struct CargoDependencyInfo {
-    pub(super) optional: bool,
-    pub(super) default_features: bool,
-    pub(super) path: Option<PathBuf>,
+pub(crate) struct CargoDependencyInfo {
+    pub(crate) optional: bool,
+    pub(crate) default_features: bool,
+    pub(crate) path: Option<PathBuf>,
     /// Features the consumer enables on this dependency edge (the
     /// `features = [...]` array). Unioned across `[target.*]` variants of the
     /// same entry, matching cargo's per-crate feature unification.
-    pub(super) features: Vec<String>,
+    pub(crate) features: Vec<String>,
 }
 
 #[derive(Debug)]
-pub(super) struct CargoManifestInfo {
-    pub(super) features: BTreeMap<String, Vec<String>>,
-    pub(super) dependencies: BTreeMap<String, CargoDependencyInfo>,
-    pub(super) build_dependencies: BTreeMap<String, CargoDependencyInfo>,
+pub(crate) struct CargoManifestInfo {
+    pub(crate) features: BTreeMap<String, Vec<String>>,
+    pub(crate) dependencies: BTreeMap<String, CargoDependencyInfo>,
+    pub(crate) build_dependencies: BTreeMap<String, CargoDependencyInfo>,
+    pub(crate) dev_dependencies: BTreeMap<String, CargoDependencyInfo>,
 }
 
-pub(super) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo, String> {
+pub(crate) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo, String> {
     let text =
         std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
     let manifest = toml::from_str::<toml::Value>(&text)
@@ -30,22 +31,32 @@ pub(super) fn read_cargo_manifest_info(path: &Path) -> Result<CargoManifestInfo,
         features: read_cargo_features_from_text(path, &text)?,
         dependencies: read_cargo_dependencies(path, &manifest)?,
         build_dependencies: read_cargo_build_dependencies(path, &manifest)?,
+        dev_dependencies: read_cargo_dev_dependencies(path, &manifest)?,
     })
 }
 
-pub(super) fn read_cargo_manifest_info_optional_features(
+pub(crate) fn read_cargo_manifest_info_optional_features(
     path: &Path,
 ) -> Result<CargoManifestInfo, String> {
     let text =
         std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
-    let manifest = toml::from_str::<toml::Value>(&text)
+    read_cargo_manifest_info_from_text(path, &text)
+}
+
+/// The model of `text`, the manifest at `path`, which may have no
+/// `[features]`.
+pub(crate) fn read_cargo_manifest_info_from_text(
+    path: &Path,
+    text: &str,
+) -> Result<CargoManifestInfo, String> {
+    let manifest = toml::from_str::<toml::Value>(text)
         .map_err(|err| format!("parse {}: {err}", path.display()))?;
     let features = if manifest
         .get("features")
         .and_then(toml::Value::as_table)
         .is_some()
     {
-        read_cargo_features_from_text(path, &text)?
+        read_cargo_features_from_text(path, text)?
     } else {
         BTreeMap::new()
     };
@@ -53,10 +64,58 @@ pub(super) fn read_cargo_manifest_info_optional_features(
         features,
         dependencies: read_cargo_dependencies(path, &manifest)?,
         build_dependencies: read_cargo_build_dependencies(path, &manifest)?,
+        dev_dependencies: read_cargo_dev_dependencies(path, &manifest)?,
     })
 }
 
-pub(super) fn read_cargo_dependencies(
+/// The `[package]` name of the manifest at `path`.
+pub(crate) fn read_cargo_package_name(path: &Path, text: &str) -> Result<String, String> {
+    let manifest = toml::from_str::<toml::Value>(text)
+        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    manifest
+        .get("package")
+        .and_then(|package| package.get("name"))
+        .and_then(toml::Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{} names no package", path.display()))
+}
+
+/// The member folders the root manifest at `path` lists. Members are listed
+/// one by one, and `[workspace.dependencies]` gives them no local paths: the
+/// manifest model follows only a member's own `path` edges.
+pub(crate) fn read_cargo_workspace_members(path: &Path, text: &str) -> Result<Vec<String>, String> {
+    let manifest = toml::from_str::<toml::Value>(text)
+        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let workspace = manifest
+        .get("workspace")
+        .ok_or_else(|| format!("{} has no [workspace]", path.display()))?;
+    if let Some(inherited) = workspace
+        .get("dependencies")
+        .and_then(toml::Value::as_table)
+        .and_then(|table| table.iter().find(|(_, value)| value.get("path").is_some()))
+    {
+        return Err(format!(
+            "workspace dependency {} in {} has a local path, which members would inherit unseen",
+            inherited.0,
+            path.display()
+        ));
+    }
+    workspace
+        .get("members")
+        .and_then(toml::Value::as_array)
+        .ok_or_else(|| format!("{} lists no workspace members", path.display()))?
+        .iter()
+        .map(|member| match member.as_str() {
+            Some(member) if !member.contains(['*', '?', '[']) => Ok(member.to_owned()),
+            _ => Err(format!(
+                "workspace member {member:?} in {} is not one folder",
+                path.display()
+            )),
+        })
+        .collect()
+}
+
+pub(crate) fn read_cargo_dependencies(
     path: &Path,
     manifest: &toml::Value,
 ) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
@@ -69,11 +128,20 @@ pub(super) fn read_cargo_dependencies(
 /// the feature-entry contract needs them in the manifest model. They stay in
 /// their own map: build edges never link into the produced artifact, so the
 /// dependency-attribution walks must not see them.
-pub(super) fn read_cargo_build_dependencies(
+pub(crate) fn read_cargo_build_dependencies(
     path: &Path,
     manifest: &toml::Value,
 ) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
     read_cargo_dependency_table(path, manifest, "build-dependencies")
+}
+
+/// Development dependencies build only with a crate's own tests, benches and
+/// examples, so they stay in their own map too.
+pub(crate) fn read_cargo_dev_dependencies(
+    path: &Path,
+    manifest: &toml::Value,
+) -> Result<BTreeMap<String, CargoDependencyInfo>, String> {
+    read_cargo_dependency_table(path, manifest, "dev-dependencies")
 }
 
 fn read_cargo_dependency_table(
@@ -174,7 +242,7 @@ fn merge_cargo_dependencies(
     Ok(())
 }
 
-pub(super) fn read_target_feature_names(
+pub(crate) fn read_target_feature_names(
     target_manifest: &Path,
     cache: &mut BTreeMap<PathBuf, BTreeSet<String>>,
 ) -> Result<BTreeSet<String>, String> {
@@ -193,7 +261,7 @@ pub(super) fn read_target_feature_names(
     Ok(features)
 }
 
-pub(super) fn read_cargo_features_from_text(
+pub(crate) fn read_cargo_features_from_text(
     path: &Path,
     text: &str,
 ) -> Result<BTreeMap<String, Vec<String>>, String> {

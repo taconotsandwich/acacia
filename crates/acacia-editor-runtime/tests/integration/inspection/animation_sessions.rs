@@ -3,8 +3,6 @@
 //! A playback needs a game to start it, and this one has no scripts, so that row is
 //! asked of the same backend in process, with a provider standing in for the game.
 
-extern crate acacia_animation_inspection as _;
-
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 

@@ -18,8 +18,6 @@ members = [
     "crates/acacia-asset",
     "crates/acacia-storage",
     "crates/acacia-behavior",
-    "crates/acacia-animation-inspection",
-    "crates/acacia-behavior-inspection",
     "crates/acacia-mesh",
     "crates/acacia-xatlas",
     "crates/acacia-world-hydrate",

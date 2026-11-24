@@ -4,10 +4,21 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+# The packages the canonical samples enable on top of the editor package.
+# `just inspect` turns both on, so the inspected editor describes every
+# component the samples seed.
+[features]
+editor-package-acacia-rendering2d = ["acacia-editor-cli/editor-package-acacia-rendering2d"]
+editor-package-acacia-rendering3d = ["acacia-editor-cli/editor-package-acacia-rendering3d"]
+
 [dependencies]
 acacia-dev-fixtures = { path = "../acacia-dev-fixtures" }
 acacia-dev-support = { path = "../acacia-dev-support" }
-acacia-editor-cli = { path = "../acacia-editor-cli", features = ["import-worker-fixtures"] }
+# The editor package alone; the features above add the samples' packages.
+acacia-editor-cli = { path = "../acacia-editor-cli", default-features = false, features = [
+    "import-worker-fixtures",
+    "editor-package-acacia-editor",
+] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-project = { path = "../acacia-project" }
 tempfile.workspace = true

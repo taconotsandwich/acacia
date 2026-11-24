@@ -31,11 +31,15 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
         };
         std::fs::write(full, contents).unwrap();
     }
-    let editor = acacia_import::ProjectImportService::open_with_worker(
+    let editor = acacia_import::ProjectImportService::open_with_registry_validation_mode(
         root,
         acacia_import::HostPluginRole::Client,
         &acacia_asset::ImportTarget::editor(),
-        &fixture_import_worker_path(),
+        acacia_import::RegistryValidationMode::Strict,
+        acacia_import::ImportPreparationControl {
+            worker: Some(fixture_import_worker_path()),
+            ..Default::default()
+        },
     )
     .unwrap();
     editor.import_all().unwrap();
@@ -51,7 +55,7 @@ fn player_build_without_the_ui_package_ignores_editor_folder_documents() {
     let ctx = BuildContext::new(root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_import(&ctx).unwrap();
     let player =
-        assets::project_import_service_for_build_with_worker(&ctx, &fixture_import_worker_path())
+        assets::project_import_service_with_worker(&ctx, Some(fixture_import_worker_path()))
             .unwrap();
     let catalog = player.catalog_snapshot().unwrap();
     assets::validate_registry_for_build(&ctx, &catalog, store.registry()).unwrap();

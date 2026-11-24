@@ -17,7 +17,9 @@ use sha2::{Digest, Sha256};
 
 use crate::{CrateRegistry, ENGINE_SHADER_REGISTRIES, ProjectShaderSource, compose_project_shader};
 
-pub(crate) use metadata::{PreparedVariant, prepare_variant};
+pub(crate) use metadata::PreparedVariant;
+#[cfg(feature = "acacia-rendering3d")]
+pub(crate) use metadata::prepare_variant;
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
 use metal::compile_metal_variants;
 

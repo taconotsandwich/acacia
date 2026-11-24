@@ -1,4 +1,5 @@
 use super::*;
+use crate::cargo_workspace::{FeatureSelection, implicit_features};
 
 /// The one bare tooling feature name a game-linkable edge must never enable.
 /// The predicates below widen it to the `<domain>-authoring` family; keeping a
@@ -31,120 +32,82 @@ pub(crate) fn is_tooling_feature(feature: &str) -> bool {
     is_authoring_feature(feature) || is_editor_feature(feature)
 }
 
-/// A workspace crate as the edge-feature-purity walk sees it: its display name
-/// and its first-party dependency edges under `crates/`.
-pub(crate) struct GraphNode {
-    pub(crate) name: String,
-    pub(crate) edges: Vec<GraphEdge>,
+/// True for a feature that builds a crate for its own tests (`test-support`,
+/// `test-fixtures`), which no shipped game turns on.
+fn is_test_feature(feature: &str) -> bool {
+    feature.starts_with("test-")
 }
 
-/// One first-party dependency edge and the features the consumer enables on it.
-pub(crate) struct GraphEdge {
-    /// Graph key (workspace directory) the edge resolves to, used for closure
-    /// traversal so a renamed entry (e.g. `acacia-cloth-runtime`) still reaches
-    /// the real crate (`acacia-cloth`).
-    pub(crate) target: String,
-    /// Dependency name as declared on the edge, named in violation text.
-    pub(crate) name: String,
-    /// Whether Cargo activates this dependency only through a feature.
-    pub(crate) optional: bool,
-    /// Features the consumer enables on the edge (optional edges included).
-    pub(crate) features: Vec<String>,
-}
-
-/// Projects a manifest's read dependency table into the graph's first-party
-/// edges: path dependencies under `crates/` become edges; registry and vendored
-/// third-party dependencies are dropped. Optional edges are kept — unlike the
-/// ownership contract, this payload check does not exempt them: an optional edge
-/// can still be switched on by a package selection and would then unify its
-/// features into the game.
-pub(crate) fn first_party_edges(
-    crates: &Path,
-    dependencies: &BTreeMap<String, CargoDependencyInfo>,
-) -> Result<Vec<GraphEdge>, String> {
-    let mut edges = Vec::new();
-    for (name, info) in dependencies {
-        let Some(path) = &info.path else {
-            continue;
-        };
-        let manifest = path
-            .canonicalize()
-            .map_err(|err| format!("resolve {}: {err}", path.display()))?;
-        let Some(directory) = manifest.parent() else {
-            continue;
-        };
-        if directory.parent() != Some(crates) {
-            continue;
-        }
-        let target = directory
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .into_owned();
-        edges.push(GraphEdge {
-            target,
-            name: name.clone(),
-            optional: info.optional,
-            features: info.features.clone(),
-        });
-    }
-    Ok(edges)
-}
-
-/// Every direct first-party dependency of a game-linkable root represents a
-/// selectable engine package, so the walk considers those entry points even
-/// when Cargo declares them optional. Once inside a selected package, only
-/// non-optional dependencies extend its active graph; dormant transitive
-/// optional dependencies cannot contribute their own downstream edges.
-fn should_traverse_edge(source: &str, roots: &[&str], edge: &GraphEdge) -> bool {
-    !edge.optional || roots.contains(&source)
-}
-
-/// Flags every first-party dependency edge whose consumer sits inside the
-/// game-linkable dependency closure of `roots` and enables a tooling-domain
-/// feature. Direct optional edges from a root are selectable package entry
-/// points; transitive optional edges remain outside the closure. Every edge on
-/// an in-closure source still has its own feature payload checked.
+/// Flags every tooling-domain feature a game build of `roots` turns on. A
+/// root's other features, its optional dependencies among them, are the
+/// options a game selects, so the resolution turns them all on; a tooling or
+/// test feature of a root belongs to a tooling or test build of it. The
+/// workspace resolves that build the way Cargo does with every tooling feature
+/// withheld, so each one is reported where it is turned on and not again for
+/// what it would turn on. Every first-party edge of a resolved crate, on or
+/// not, still has its own feature payload checked.
 pub(crate) fn edge_feature_purity_mismatches(
-    graph: &BTreeMap<String, GraphNode>,
+    workspace: &CargoWorkspace,
     roots: &[&str],
-) -> Vec<String> {
-    let mut in_closure = BTreeSet::<String>::new();
-    let mut stack = roots
-        .iter()
-        .map(|root| root.to_string())
-        .collect::<Vec<_>>();
-    while let Some(crate_id) = stack.pop() {
-        if !in_closure.insert(crate_id.clone()) {
-            continue;
-        }
-        let Some(node) = graph.get(&crate_id) else {
-            continue;
-        };
-        for edge in &node.edges {
-            if should_traverse_edge(&crate_id, roots, edge) {
-                stack.push(edge.target.clone());
-            }
-        }
+) -> Result<Vec<String>, String> {
+    let mut selection = FeatureSelection::default();
+    for &root in roots {
+        let manifest = workspace
+            .member(root)
+            .ok_or_else(|| format!("{root} is not a workspace member"))?;
+        selection.features.extend(
+            manifest
+                .features
+                .keys()
+                .map(String::as_str)
+                .chain(implicit_features(manifest))
+                .filter(|feature| !is_tooling_feature(feature) && !is_test_feature(feature))
+                .map(|feature| format!("{root}/{feature}")),
+        );
     }
-
-    let mut mismatches = Vec::new();
-    for crate_id in &in_closure {
-        let Some(node) = graph.get(crate_id) else {
-            continue;
+    let mut mismatches = BTreeSet::new();
+    for (name, features) in workspace.linked_crates(roots, &selection, is_tooling_feature)? {
+        let manifest = workspace
+            .member(&name)
+            .expect("the workspace resolves only its own members");
+        let first_party = |key: &str| {
+            manifest
+                .dependencies
+                .get(key)
+                .is_some_and(|dependency| workspace.edge_target(dependency).is_some())
         };
-        for edge in &node.edges {
-            for feature in &edge.features {
-                if is_tooling_feature(feature) {
-                    mismatches.push(format!(
-                        "game-linkable crate {} enables tooling feature {feature} on first-party dependency {}",
-                        node.name, edge.name
+        for feature in &features {
+            for value in manifest.features.get(feature).into_iter().flatten() {
+                if let Some((key, forwarded)) = value.split_once('/') {
+                    let key = key.strip_suffix('?').unwrap_or(key);
+                    if is_tooling_feature(forwarded) && first_party(key) {
+                        mismatches.insert(format!(
+                            "game-linkable crate {name} enables tooling feature {forwarded} on first-party dependency {key} through its feature {feature}"
+                        ));
+                    }
+                } else if !value.starts_with("dep:") && is_tooling_feature(value) {
+                    mismatches.insert(format!(
+                        "game-linkable crate {name} turns on its own tooling feature {value} through its feature {feature}"
                     ));
                 }
             }
         }
+        for (key, dependency) in &manifest.dependencies {
+            if !first_party(key) {
+                continue;
+            }
+            for feature in dependency
+                .features
+                .iter()
+                .filter(|feature| is_tooling_feature(feature))
+            {
+                mismatches.insert(format!(
+                    "game-linkable crate {name} enables tooling feature {feature} on first-party dependency {key}"
+                ));
+            }
+        }
     }
-    mismatches
+    Ok(mismatches.into_iter().collect())
 }
 
 /// The two roots cargo links into a shipped game: the runtime staticlib/bin and
@@ -157,21 +120,25 @@ const GAME_LINKABLE_ROOTS: &[&str] = &["acacia-runtime", "acacia"];
 /// they police which crate an edge pulls in, never which features it turns on,
 /// so a `features = ["authoring"]` array rode into shipped players unchecked.
 ///
-/// Build-dependency edges are exempt: the walk reads only `[dependencies]` and
-/// `[target.*.dependencies]`, never `[build-dependencies]`. The workspace pins
-/// `resolver = "3"`, under which, as under "2", cargo resolves the build
-/// graph's features independently of the target graph, so a build tool's
-/// features cannot unify into the shipped game. [`verify_build_dependency_isolation`] re-checks that
-/// pin so the exemption cannot silently rot. Dev-dependencies are likewise
-/// invisible (the reader never returns them, and they never propagate) — which
-/// is exactly why moving the incident edge into dev-dependencies fixed it.
+/// Build-dependency edges are exempt: the resolution follows only
+/// `[dependencies]` and `[target.*.dependencies]`, never
+/// `[build-dependencies]`. The workspace pins `resolver = "3"`, under which, as
+/// under "2", cargo resolves the build graph's features independently of the
+/// target graph, so a build tool's features cannot unify into the shipped game.
+/// [`verify_build_dependency_isolation`] re-checks that pin so the exemption
+/// cannot silently rot. Dev-dependencies are likewise invisible (they never
+/// build into a dependent) — which is exactly why moving the incident edge
+/// into dev-dependencies fixed it.
 pub(crate) fn edge_feature_purity_contract_report(
     root: &Path,
 ) -> Result<EnginePackageContextReport, String> {
     let mut mismatches = Vec::new();
     verify_build_dependency_isolation(root, &mut mismatches)?;
-    let graph = read_game_linkable_graph(root)?;
-    mismatches.extend(edge_feature_purity_mismatches(&graph, GAME_LINKABLE_ROOTS));
+    let workspace = CargoWorkspace::read(root)?;
+    mismatches.extend(edge_feature_purity_mismatches(
+        &workspace,
+        GAME_LINKABLE_ROOTS,
+    )?);
     Ok(EnginePackageContextReport {
         name: "edge-feature-purity",
         manifest: root.join("crates"),
@@ -204,47 +171,4 @@ fn verify_build_dependency_isolation(
         ));
     }
     Ok(())
-}
-
-/// Reads every crate reachable from the game-linkable roots through first-party
-/// `[dependencies]`/`[target.*.dependencies]` edges into the graph the purity
-/// check walks. Direct root dependencies are selectable package entry points;
-/// below those roots, dormant optional dependencies are not traversed. Only
-/// reachable crates are read, so tooling crates outside the game graph never
-/// enter the model.
-fn read_game_linkable_graph(root: &Path) -> Result<BTreeMap<String, GraphNode>, String> {
-    let crates = root
-        .join("crates")
-        .canonicalize()
-        .map_err(|err| format!("resolve {}/crates: {err}", root.display()))?;
-    let mut graph = BTreeMap::<String, GraphNode>::new();
-    let mut stack = GAME_LINKABLE_ROOTS
-        .iter()
-        .map(|id| id.to_string())
-        .collect::<Vec<_>>();
-    while let Some(crate_id) = stack.pop() {
-        if graph.contains_key(&crate_id) {
-            continue;
-        }
-        let manifest_path = crates.join(&crate_id).join("Cargo.toml");
-        let text = std::fs::read_to_string(&manifest_path)
-            .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-        let manifest = toml::from_str::<toml::Value>(&text)
-            .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
-        let name = manifest
-            .get("package")
-            .and_then(|package| package.get("name"))
-            .and_then(toml::Value::as_str)
-            .unwrap_or(crate_id.as_str())
-            .to_string();
-        let dependencies = read_cargo_dependencies(&manifest_path, &manifest)?;
-        let edges = first_party_edges(&crates, &dependencies)?;
-        for edge in &edges {
-            if should_traverse_edge(&crate_id, GAME_LINKABLE_ROOTS, edge) {
-                stack.push(edge.target.clone());
-            }
-        }
-        graph.insert(crate_id, GraphNode { name, edges });
-    }
-    Ok(graph)
 }

@@ -189,7 +189,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-audio")]
+#[cfg(all(feature = "editor-package-acacia-audio", feature = "test-support"))]
 #[test]
 fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     use acacia_audio::state::track_source;

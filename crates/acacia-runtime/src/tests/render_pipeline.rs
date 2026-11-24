@@ -72,10 +72,10 @@ fn present_payload_without_constructor_registry_is_an_error() {
 
 /// A feature that only has to be present: the merge tests check which
 /// pipeline holds it.
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 struct PresenceFeature(&'static str);
 
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 impl acacia_render::RenderFeature for PresenceFeature {
     fn id(&self) -> &'static str {
         self.0
@@ -86,7 +86,7 @@ impl acacia_render::RenderFeature for PresenceFeature {
     fn build(&self, _graph: &mut acacia_render::RenderGraph, _world: &acacia_ecs::World) {}
 }
 
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 fn baked_renderer(name: &str, asset_type: &str, feature: &str) -> acacia_loader::BakedRenderer {
     let config = acacia_render::PipelineConfig {
         asset_type: Some(asset_type.to_string()),
@@ -104,7 +104,7 @@ fn baked_renderer(name: &str, asset_type: &str, feature: &str) -> acacia_loader:
     }
 }
 
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 #[test]
 fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseline() {
     // The default 3D renderer adds bloom to the live pipeline and a second 3D
@@ -157,7 +157,7 @@ fn other_baked_renderers_of_the_drawn_camera_kind_compose_onto_the_plugin_baseli
     );
 }
 
-#[cfg(feature = "acacia-rendering")]
+#[cfg(all(feature = "acacia-rendering", feature = "test-support"))]
 #[test]
 fn camera_renderer_defaults_use_each_kinds_actual_pipeline() {
     use acacia_core::AssetReferenceResolution;

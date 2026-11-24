@@ -34,8 +34,9 @@ fn light_struct_layouts(wgsl: &str) -> Vec<(u32, Vec<(String, u32)>)> {
         .collect()
 }
 
-#[test]
-fn engine_light_structs_match_the_uploaded_light_layout() {
+/// Asserts every `GpuLight3D` the named registries declare has the uploaded
+/// layout, and returns the `crate/set` names that declare one.
+pub(super) fn light_declaring_sets(crate_names: &[&str]) -> BTreeSet<String> {
     let runtime_size = std::mem::size_of::<acacia_material::GpuLight3D>() as u32;
     let expected: Vec<(String, u32)> = LIGHT_MEMBERS
         .iter()
@@ -43,8 +44,8 @@ fn engine_light_structs_match_the_uploaded_light_layout() {
         .collect();
     let mut declaring_sets = BTreeSet::new();
 
-    for (crate_name, sets) in ENGINE_SHADER_REGISTRIES {
-        for set in *sets {
+    for (crate_name, sets) in super::corpus::package_registries(crate_names) {
+        for set in sets {
             let variants = validate_variant_set(set).unwrap_or_else(|e| panic!("{e}"));
             for variant in variants {
                 for (size, members) in light_struct_layouts(&variant.wgsl) {
@@ -56,20 +57,33 @@ fn engine_light_structs_match_the_uploaded_light_layout() {
             }
         }
     }
+    declaring_sets
+}
 
+#[test]
+fn material_lit_passes_declare_the_uploaded_light_record() {
+    let declaring_sets = light_declaring_sets(&["acacia-material"]);
     for set in [
         "acacia-material/lit_forward",
         "acacia-material/pbr_gbuffer",
         "acacia-material/pbr_deferred_lighting",
         "acacia-material/light_clusters",
         "acacia-material/stylized_forward",
-        "acacia-post/volumetric_scatter",
     ] {
         assert!(
             declaring_sets.contains(set),
             "{set} declares GpuLight3D; found {declaring_sets:?}"
         );
     }
+}
+
+#[test]
+fn volumetric_scatter_declares_the_uploaded_light_record() {
+    let declaring_sets = light_declaring_sets(&["acacia-post"]);
+    assert!(
+        declaring_sets.contains("acacia-post/volumetric_scatter"),
+        "acacia-post/volumetric_scatter declares GpuLight3D; found {declaring_sets:?}"
+    );
 }
 
 #[test]

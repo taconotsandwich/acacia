@@ -15,6 +15,10 @@ use acacia_gpu_test_support::{GpuRequirement, gpu_requirement};
 use acacia_node::NodeFile;
 
 // Rendering worlds whose geometry only the project's import store can serve.
+#[cfg(all(
+    feature = "editor-package-acacia-import-fbx",
+    feature = "editor-package-acacia-animation3d"
+))]
 #[path = "render_frame/imported_fbx.rs"]
 mod imported_fbx;
 

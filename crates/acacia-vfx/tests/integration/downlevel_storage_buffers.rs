@@ -1,3 +1,7 @@
+//! Every production compute pipeline the particle executor, GPU culling and
+//! volumetric lighting build validates on a device limited to four storage
+//! buffers per stage, and a fifth buffer is rejected.
+
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 

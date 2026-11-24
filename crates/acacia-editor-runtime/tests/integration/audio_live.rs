@@ -3,8 +3,8 @@
 //! exchange steps the backend.
 //!
 //! Play opens the process's single audio output and a later session takes it
-//! over, so the sessions here take turns. Nothing else in this binary starts
-//! Play.
+//! over, so the sessions here take turns. The other Play sessions in this
+//! binary, in `inspection`, enable no audio package, so they open no output.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};

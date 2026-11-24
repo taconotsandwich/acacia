@@ -22,7 +22,8 @@ mod assets;
     feature = "acacia-audio",
     feature = "audio-convolution",
     feature = "dimension-2d",
-    feature = "dimension-3d"
+    feature = "dimension-3d",
+    feature = "test-support"
 ))]
 mod audio;
 mod behaviors;

@@ -17,6 +17,9 @@ fn main() -> ExitCode {
         [command] if command == "build-groups" => {
             acacia_dev_catalog::step_catalog::print_build_groups()
         }
+        [command] if command == "package-steps" => {
+            acacia_dev_catalog::package_steps::package_steps()
+        }
         _ => acacia_dev_catalog::rows::rows(args),
     })
 }

@@ -32,11 +32,11 @@ tilemap-viewport-end-to-end:
 
 # tilemap collision integration tests
 [private, group("tilemap")]
-[metadata("id=tilemap.collision-integration", "timeout=240", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=tilemap.collision-integration", "timeout=240", "host=per-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-integration:
-    cargo nextest run -p acacia-tilemap --test integration --features physics-2d --locked -- collision_integration::
+    cargo nextest run -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap,acacia-physics2d --locked -- tilemap_physics2d::
 
 # tilemap collision invalidation tests
 [private, group("tilemap")]
@@ -72,11 +72,11 @@ tilemap-tilemap3d-node:
 
 # Tilemap3D chunk colliders under rapier
 [private, group("tilemap")]
-[metadata("id=tilemap.tilemap3d-collision", "timeout=240", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=tilemap.tilemap3d-collision", "timeout=240", "host=per-host", "resource=acacia-acceptance-bin", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-collision:
-    cargo nextest run -p acacia-tilemap --test integration --features physics-3d --locked -- tilemap3d_collision::
+    cargo nextest run -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap3d,acacia-physics3d --locked -- tilemap3d_physics3d::
 
 # Tilemap3D scripting FFI and the TileData3D codec
 [private, group("tilemap")]

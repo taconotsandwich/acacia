@@ -6,7 +6,7 @@ publish = false
 
 [features]
 counter-benchmarks = ["benchmarks"]
-benchmarks = ["audio", "ui", "dep:acacia-benchmark-support", "dep:acacia-ui-compiler"]
+benchmarks = ["audio", "ui", "dep:acacia-benchmark-support", "dep:acacia-ui-compiler", "acacia-ui-compiler/authoring"]
 # `ui` wires video playback into the acacia-ui paint pipeline (the `<Video>`
 # element). Default on. Disable for a headless decode-only build.
 default = ["ui", "audio"]
@@ -74,7 +74,8 @@ acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-window = { path = "../acacia-window" }
 # Tests author `<video>` documents the way a project does: markup compiled
 # against the manifest a video-selecting build assembles.
-acacia-ui-compiler = { path = "../acacia-ui-compiler" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+acacia-ui-authoring = { path = "../acacia-ui-authoring", features = ["acacia-video"] }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 crossbeam-channel.workspace = true

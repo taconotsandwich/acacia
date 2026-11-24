@@ -3,17 +3,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::cargo_workspace::CargoWorkspace;
 use crate::features::{features_of, package_requires_for_context};
 use crate::{
-    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageSpec, catalog, catalog_hash,
-    editor_build_profile_root, editor_cargo_features_for_packages,
+    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog,
+    catalog_hash, editor_build_profile_root, editor_cargo_features_for_packages,
     generated_cargo_features_for_context, list_editor_build_profiles,
     managed_engine_package_define, managed_engine_package_defines, package_spec,
 };
 
 use super::cargo_manifest::{
-    CargoDependencyInfo, CargoManifestInfo, read_cargo_dependencies, read_cargo_manifest_info,
-    read_cargo_manifest_info_optional_features, read_target_feature_names,
+    CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info,
+    read_cargo_manifest_info_optional_features, read_cargo_workspace_members,
+    read_target_feature_names,
 };
 use super::{
     ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan,
@@ -87,7 +89,11 @@ fn validate_generated_feature_entry(
         let (dep, weak) = dep
             .strip_suffix('?')
             .map_or((dep, false), |dep| (dep, true));
-        match manifest.dependencies.get(dep) {
+        match manifest
+            .dependencies
+            .get(dep)
+            .or_else(|| manifest.build_dependencies.get(dep))
+        {
             Some(info) => {
                 if weak && !info.optional {
                     mismatches.push(format!(
@@ -236,6 +242,9 @@ fn validate_source_crate_dependencies_match_catalog(
 }
 
 mod activation;
+mod default_leaks;
+
+pub(super) use default_leaks::FeatureLeaks;
 
 #[cfg(test)]
 pub(super) use activation::{
@@ -280,35 +289,58 @@ fn package_dependency_closure_with(
 
 /// Catch ownership drift the activation walk cannot see: that walk only
 /// follows crates a package's *generated feature entries* reach, so a crate
-/// the catalog owns outright (via `crates = [...]`) but never activates
-/// through a `dep:`/`crate?/feature` entry — because it is unconditionally
-/// linked instead — is invisible to it. This report closes that gap by
-/// reading every owned crate's real `[dependencies]` table directly and
-/// checking each first-party edge against its owner's requires closure.
+/// that links another package's crate unconditionally is invisible to it.
+/// This report reads every workspace member's dependency tables directly and
+/// checks each non-optional first-party edge against the member's reach (see
+/// [`crate_ownership_reach`]), so a broken package only breaks the crates
+/// that need it.
 pub(super) fn crate_ownership_dependency_closure_contract_report(
     root: &Path,
 ) -> Result<EnginePackageContextReport, String> {
     let owners = crate_ownership_map();
     let mut mismatches = Vec::new();
-    for (&crate_name, owning_packages) in &owners {
-        let manifest_path = root.join("crates").join(crate_name).join("Cargo.toml");
-        if !manifest_path.exists() {
+    for &crate_name in owners.keys() {
+        if !root
+            .join("crates")
+            .join(crate_name)
+            .join("Cargo.toml")
+            .exists()
+        {
             mismatches.push(format!(
                 "owned crate {crate_name} has no crates/{crate_name}/Cargo.toml"
             ));
-            continue;
         }
-        let text = std::fs::read_to_string(&manifest_path)
-            .map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-        let manifest_value = toml::from_str::<toml::Value>(&text)
-            .map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
-        let dependencies = read_cargo_dependencies(&manifest_path, &manifest_value)?;
-        mismatches.extend(crate_ownership_mismatches(
-            crate_name,
-            owning_packages,
-            &dependencies,
-            &owners,
-        ));
+    }
+    let workspace = CargoWorkspace::read(root)?;
+    let member = |manifest: &Path| {
+        workspace
+            .member_at(manifest)
+            .ok_or_else(|| format!("{} is not a workspace member", manifest.display()))
+    };
+    let hosts = ENGINE_PACKAGE_FEATURE_CONTEXTS
+        .iter()
+        .map(|context| member(&root.join(context.manifest)).map(|(name, _)| name))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let mut leaks = FeatureLeaks::new(&workspace, &owners);
+    for manifest_path in workspace_member_manifests(root)? {
+        let (crate_name, manifest) = member(&manifest_path)?;
+        for (table, dependencies) in [
+            ("dependencies", &manifest.dependencies),
+            ("build-dependencies", &manifest.build_dependencies),
+            ("dev-dependencies", &manifest.dev_dependencies),
+        ] {
+            mismatches.extend(crate_ownership_mismatches(
+                &workspace,
+                crate_name,
+                table,
+                dependencies,
+                &owners,
+            ));
+            mismatches.extend(leaks.edge_mismatches(crate_name, table, dependencies)?);
+        }
+        if !hosts.contains(crate_name) {
+            mismatches.extend(leaks.own_default_mismatches(crate_name)?);
+        }
     }
 
     Ok(EnginePackageContextReport {
@@ -318,10 +350,21 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
     })
 }
 
+/// The manifests of the root `Cargo.toml`'s `[workspace] members`.
+fn workspace_member_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
+    let path = root.join("Cargo.toml");
+    let text =
+        std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    Ok(read_cargo_workspace_members(&path, &text)?
+        .into_iter()
+        .map(|member| root.join(member).join("Cargo.toml"))
+        .collect())
+}
+
 /// Maps every catalog-owned crate to the package id(s) that list it in
-/// their `crates` field. A crate absent from this map is unowned infra: it
-/// carries no catalog feature-forwarding surface, so a dependency on one is
-/// always legal — there is nothing to police it against. Crates present
+/// their `crates` field. A crate absent from this map belongs to no package:
+/// a dependency on one carries no package, and its own edges are held to the
+/// required packages (see [`crate_ownership_reach`]). Crates present
 /// under more than one package are exactly the `ALLOWED_SHARED_CRATES`
 /// entries; `validate_raw_catalog` already rejects any other collision at
 /// parse time, so this map does not need to re-check that invariant.
@@ -371,48 +414,80 @@ pub(super) fn engine_dependency_reachable(
             .is_some_and(|target_owners| target_owners.iter().any(|owner| allowed.contains(owner)))
 }
 
-/// A non-optional first-party dependency edge is legal iff some package
-/// that owns the source crate also reaches (via `requires`, or by being) a
-/// package that owns the target crate, the editor package's reach included
-/// for an editor crate (see [`extend_reach_of_editor_crate`]). Optional
-/// dependencies are the sanctioned weak-edge pattern this catalog uses
-/// throughout (an `acacia-X?/feat` forward activates them only when another package
+/// The packages a crate may link unconditionally: every package that owns it
+/// with their `requires` closures, the editor package's reach for an editor
+/// crate (see [`extend_reach_of_editor_crate`]). A crate no package owns,
+/// tool hosts included, is built whatever the selection, so it reaches only
+/// the required packages every build has; it takes an optional package
+/// through an optional dependency.
+fn crate_ownership_reach(
+    crate_name: &str,
+    owners: &BTreeMap<&'static str, Vec<&'static str>>,
+) -> BTreeSet<&'static str> {
+    let mut reach = BTreeSet::new();
+    let base = match owners.get(crate_name) {
+        Some(owning_packages) => owning_packages.clone(),
+        None => catalog()
+            .iter()
+            .filter(|spec| spec.kind == EnginePackageKind::Required)
+            .map(|spec| spec.id)
+            .collect(),
+    };
+    for package in base {
+        reach.insert(package);
+        reach.extend(package_dependency_closure(package));
+    }
+    extend_reach_of_editor_crate(crate_name, &mut reach);
+    reach
+}
+
+/// A non-optional first-party dependency edge, in any table, is legal iff
+/// some package that owns the target crate is within the source crate's
+/// reach ([`crate_ownership_reach`]). Optional dependencies are the
+/// sanctioned weak-edge pattern this catalog uses throughout (an
+/// `acacia-X?/feat` forward activates them only when another package
 /// selection has already turned the crate on, e.g. commits
 /// `29d77a1a`/`ad4b3167`/`a5048276`); that activation path is policed
 /// separately by the engine-dependency-model contract's feature-activation
 /// walk (`validate_activated_crate_dependencies_match_catalog`, which
 /// resolves a forwarded crate through `crate_ownership_map` when the
 /// forward target is not itself a package id), so weak edges are exempt
-/// here.
+/// here. An edge is held by the crate its `path` names in `workspace`, so a
+/// renamed edge (`audio = { package = "acacia-audio", .. }`) is held the
+/// same; an edge without a path is held by its key.
 pub(super) fn crate_ownership_mismatches(
+    workspace: &CargoWorkspace,
     crate_name: &str,
-    owning_packages: &[&'static str],
+    table: &str,
     dependencies: &BTreeMap<String, CargoDependencyInfo>,
     owners: &BTreeMap<&'static str, Vec<&'static str>>,
 ) -> Vec<String> {
+    let reach = crate_ownership_reach(crate_name, owners);
     let mut mismatches = Vec::new();
-    for (dependency, info) in dependencies {
-        if info.optional || dependency.as_str() == crate_name {
+    for (key, info) in dependencies {
+        let dependency = workspace.edge_target(info).unwrap_or(key);
+        if info.optional || dependency == crate_name {
             continue;
         }
-        let Some(target_owners) = owners.get(dependency.as_str()) else {
+        let Some(target_owners) = owners.get(dependency) else {
             continue;
         };
-        let legal = owning_packages.iter().any(|&owner_source| {
-            let mut closure = package_dependency_closure(owner_source);
-            closure.insert(owner_source);
-            extend_reach_of_editor_crate(crate_name, &mut closure);
-            target_owners
-                .iter()
-                .any(|owner_target| closure.contains(owner_target))
-        });
-        if !legal {
-            mismatches.push(format!(
-                "owned crate {crate_name} (owned by {}) depends on {dependency} (owned by {}), but no package that owns {crate_name} reaches a package that owns {dependency} in the catalog requires graph",
-                owning_packages.join(", "),
-                target_owners.join(", "),
-            ));
+        if target_owners.iter().any(|owner| reach.contains(owner)) {
+            continue;
         }
+        let source = match owners.get(crate_name) {
+            Some(owning_packages) => format!(
+                "{crate_name} (owned by {}) reaches only its packages and their requirements",
+                owning_packages.join(", ")
+            ),
+            None => format!(
+                "{crate_name} belongs to no package, so it reaches only the required packages"
+            ),
+        };
+        mismatches.push(format!(
+            "{crate_name} [{table}] links {dependency} (owned by {}) unconditionally, but {source}: take {dependency} through an optional dependency behind a package feature, or move the code that needs it into a crate whose package reaches it",
+            target_owners.join(", "),
+        ));
     }
     mismatches
 }
@@ -426,6 +501,4 @@ pub(super) use profiles::{editor_build_profile_contract_report, managed_define_c
 pub(super) use server_headless::managed_server_headlessness_contract_report;
 
 #[cfg(test)]
-pub(super) use edge_feature_purity::{
-    GraphEdge, GraphNode, edge_feature_purity_mismatches, first_party_edges, is_tooling_feature,
-};
+pub(super) use edge_feature_purity::{edge_feature_purity_mismatches, is_tooling_feature};

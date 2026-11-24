@@ -10,17 +10,17 @@ use acacia_video::{
 use super::harness::FIXTURE;
 
 pub(crate) const LIMITED_RANGE: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/limited_range.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/limited_range.webm");
 pub(crate) const FULL_RANGE: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/full_range.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/full_range.webm");
 pub(crate) const BT601_PRIMARIES: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/bt601_primaries.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/bt601_primaries.webm");
 pub(crate) const BT709_PRIMARIES: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/bt709_primaries.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/bt709_primaries.webm");
 pub(crate) const NON_SQUARE_PIXELS: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/non_square_pixels.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/non_square_pixels.webm");
 pub(crate) const TEN_BIT: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/author/ten_bit_av1.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/author/ten_bit_av1.webm");
 
 /// A frame of one colour, with deliberately padded rows.
 ///

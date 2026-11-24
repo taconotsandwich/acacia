@@ -18,6 +18,18 @@ fn feature_members(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// A feature's command families: its members other than the engine package
+/// features `just packages sync` generates, which each forward the package to
+/// the build tool's feature of the same name.
+fn command_families(manifest: &toml::Table, feature: &str) -> BTreeSet<String> {
+    feature_members(manifest, feature)
+        .into_iter()
+        .filter(|member| {
+            !feature_members(manifest, member).contains(&format!("acacia-build?/{member}"))
+        })
+        .collect()
+}
+
 #[test]
 fn build_validation_is_owned_by_build_crate() {
     let manifest = manifest();
@@ -41,7 +53,7 @@ fn default_features_expose_project_commands() {
     let manifest = manifest();
 
     assert_eq!(
-        feature_members(&manifest, "default"),
+        command_families(&manifest, "default"),
         BTreeSet::from([
             "build".to_string(),
             "lighting".to_string(),
@@ -62,6 +74,17 @@ fn full_feature_exposes_every_optional_command_family() {
 
     assert_eq!(
         feature_members(&manifest, "full"),
+        BTreeSet::from([
+            "default".to_string(),
+            "editor".to_string(),
+            "import".to_string(),
+        ]),
+    );
+    let mut families = command_families(&manifest, "default");
+    families.extend(command_families(&manifest, "full"));
+    families.remove("default");
+    assert_eq!(
+        families,
         BTreeSet::from([
             "build".to_string(),
             "editor".to_string(),

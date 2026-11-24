@@ -18,6 +18,14 @@ fn setup_world_with_input() -> World {
     world
 }
 
+/// The config an input asset authored as `source` loads as: the TOML baked to
+/// the binary bytes an import writes, then decoded the way a data load does.
+fn input_asset(source: &str) -> acacia_input::config::InputConfig {
+    let table = toml::from_str::<acacia_binary::Table>(source).expect("test source parses");
+    let bytes = acacia_binary::binary_value::encode_table(&table).unwrap();
+    crate::ffi::data_asset::input_config_from_binary(&bytes).unwrap()
+}
+
 fn setup_world_with_typed_action(action_name: &str, action_type: &str) -> (World, u64) {
     setup_world_with_typed_value_action(action_name, action_type, None)
 }
@@ -58,7 +66,7 @@ type = "{action_type}"
 path = "Keyboard/Space"
 "#
     );
-    let config = acacia_input::config::InputConfig::from_asset_toml(&toml_str).unwrap();
+    let config = input_asset(&toml_str);
     let mut res = InputResource::new();
     let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
     res.apply_prepared_asset_maps(prepared);
@@ -85,7 +93,7 @@ value = "{value_name}"
 path = "Keyboard/Space"
 "#
     );
-    let config = acacia_input::config::InputConfig::from_asset_toml(&toml_str).unwrap();
+    let config = input_asset(&toml_str);
     let mut res = InputResource::new();
     let prepared = res.prepare_asset_maps("fixture", &config).unwrap();
     res.apply_prepared_asset_maps(prepared);

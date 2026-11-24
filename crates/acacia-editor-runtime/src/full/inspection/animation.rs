@@ -1,38 +1,42 @@
 //! What a running Play session tells the editor about its animators. Each provider records from
 //! the start of a session and answers with the latest reading: one record per animator and one,
-//! under the nil entity, for the history. Linking this crate registers both with the slice a play
-//! child serves its sessions from.
+//! under the nil entity, for the history. Each registers with the slice when its package is in
+//! this image.
 
-#![forbid(unsafe_code)]
-
+#[cfg(feature = "editor-package-acacia-animation2d")]
 use acacia_animation2d::inspection::{
     SpriteAnimationInspectionRecorder, install_sprite_animation_inspection,
 };
+#[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::inspection::{
     ANIMATION3D_INSPECTION_DOMAIN, ANIMATOR_INSPECTION_PAYLOAD, AnimationInspectionRecorder,
     install_animation_inspection,
 };
 use acacia_app::App;
 use acacia_binary::typed_payload;
-use acacia_core::playback::{
-    PLAYBACK_HISTORY_PAYLOAD, PLAYBACK_ROWS_PAYLOAD, PlaybackHistory,
-    SPRITE_PLAYBACK_INSPECTION_DOMAIN,
-};
+use acacia_core::playback::{PLAYBACK_HISTORY_PAYLOAD, PlaybackHistory};
+#[cfg(feature = "editor-package-acacia-animation2d")]
+use acacia_core::playback::{PLAYBACK_ROWS_PAYLOAD, SPRITE_PLAYBACK_INSPECTION_DOMAIN};
 use acacia_ecs::World;
 use acacia_editor_play::{GraphRevision, InspectionIdentity, InspectionRecord};
-use acacia_editor_runtime::{INSPECTION_PROVIDERS, InspectionProvider};
 use uuid::Uuid;
 
+use super::{INSPECTION_PROVIDERS, InspectionProvider};
+
+#[cfg(feature = "editor-package-acacia-animation3d")]
 #[linkme::distributed_slice(INSPECTION_PROVIDERS)]
 static LINKED_ANIMATORS: fn() -> Box<dyn InspectionProvider> = linked_animators;
 
+#[cfg(feature = "editor-package-acacia-animation2d")]
 #[linkme::distributed_slice(INSPECTION_PROVIDERS)]
 static LINKED_SPRITES: fn() -> Box<dyn InspectionProvider> = linked_sprites;
 
+#[cfg(feature = "editor-package-acacia-animation3d")]
 fn linked_animators() -> Box<dyn InspectionProvider> {
     Box::new(AnimatorInspectionProvider)
 }
 
+#[cfg(feature = "editor-package-acacia-animation2d")]
 fn linked_sprites() -> Box<dyn InspectionProvider> {
     Box::new(SpriteInspectionProvider)
 }
@@ -54,8 +58,10 @@ fn history_record(history: &PlaybackHistory) -> Result<InspectionRecord, String>
     })
 }
 
+#[cfg(feature = "editor-package-acacia-animation3d")]
 struct AnimatorInspectionProvider;
 
+#[cfg(feature = "editor-package-acacia-animation3d")]
 impl InspectionProvider for AnimatorInspectionProvider {
     fn domain(&self) -> &str {
         ANIMATION3D_INSPECTION_DOMAIN
@@ -88,8 +94,10 @@ impl InspectionProvider for AnimatorInspectionProvider {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-animation2d")]
 struct SpriteInspectionProvider;
 
+#[cfg(feature = "editor-package-acacia-animation2d")]
 impl InspectionProvider for SpriteInspectionProvider {
     fn domain(&self) -> &str {
         SPRITE_PLAYBACK_INSPECTION_DOMAIN
@@ -117,6 +125,3 @@ impl InspectionProvider for SpriteInspectionProvider {
         Ok(records)
     }
 }
-
-#[cfg(test)]
-mod tests;

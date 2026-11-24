@@ -9,12 +9,19 @@
 //! is where the author can still act on it. A node carries at most one
 //! particle system per dimension: a CPU and a GPU one together fail the
 //! build too.
+//!
+//! acacia-build links acacia-vfx only with a particle package. A build that
+//! compiles neither holds no emitters, and fails on a particle effect asset.
 
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+use std::path::PathBuf;
 
 use acacia_core::AssetId;
 use acacia_node::{NodeComponentRegistry, NodeFile};
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 use acacia_vfx::{ParticleDimension, ParticleEffect, ValidationTarget};
 
 use super::CliError;
@@ -22,13 +29,47 @@ use super::CliError;
 /// The packed particle effects, by asset id.
 #[derive(Debug, Default)]
 pub(super) struct ParticleEffects {
+    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     effects: HashMap<AssetId, (String, ParticleEffect)>,
 }
 
 impl ParticleEffects {
+    /// Decode one imported particle effect, check it on its own and keep it
+    /// for the emitter check. `path` names the asset in diagnostics.
+    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+    pub(super) fn decode(
+        &mut self,
+        id: AssetId,
+        path: String,
+        imported: &[u8],
+    ) -> Result<(), CliError> {
+        let decode_error = |error: &dyn std::fmt::Display| {
+            CliError::Other(format!(
+                "particle effect '{path}' ({id}) failed to decode imported binary output: {error}"
+            ))
+        };
+        let value =
+            acacia_binary::binary_value::decode(imported).map_err(|error| decode_error(&error))?;
+        let effect = acacia_vfx::decode_effect(value).map_err(|error| decode_error(&error))?;
+        self.insert(id, path, effect)
+    }
+
+    #[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
+    pub(super) fn decode(
+        &mut self,
+        id: AssetId,
+        path: String,
+        _imported: &[u8],
+    ) -> Result<(), CliError> {
+        Err(CliError::Other(format!(
+            "particle effect '{path}' ({id}) needs the acacia-particles2d or acacia-particles3d engine package, which this build does not compile"
+        )))
+    }
+
     /// Check one decoded effect on its own and keep it for the emitter
     /// check. `path` names the asset in diagnostics.
-    pub(super) fn insert(
+    #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+    fn insert(
         &mut self,
         id: AssetId,
         path: String,
@@ -50,6 +91,7 @@ impl ParticleEffects {
 }
 
 /// One packed emitter: where it is, what it plays, and on what.
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ParticleEmitterUse {
     world: PathBuf,
@@ -60,6 +102,11 @@ pub(super) struct ParticleEmitterUse {
     effect: AssetId,
     target: ValidationTarget,
 }
+
+/// No packed emitter exists without a particle package.
+#[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum ParticleEmitterUse {}
 
 /// The effect a particle system component's authored table plays, or `None`
 /// when it does not decode as a `C`.
@@ -75,6 +122,18 @@ fn effect_of<C: serde::de::DeserializeOwned>(
 
 /// The particle emitters of one expanded world, read before its components
 /// are canonicalized (their authored values are plain tables then).
+#[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
+pub(super) fn particle_emitters(
+    _world: &Path,
+    _file: &NodeFile,
+    _registry: &NodeComponentRegistry,
+) -> Vec<ParticleEmitterUse> {
+    Vec::new()
+}
+
+/// The particle emitters of one expanded world, read before its components
+/// are canonicalized (their authored values are plain tables then).
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 pub(super) fn particle_emitters(
     world: &Path,
     file: &NodeFile,
@@ -142,6 +201,19 @@ pub(super) fn particle_emitters(
 /// dimension, or a packed emitter plays an effect using a feature its backend
 /// does not run. Effects the project does not pack (an unresolved reference
 /// fails earlier) are skipped.
+#[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
+pub(super) fn validate_particle_emitters(
+    _effects: &ParticleEffects,
+    _emitters: &[ParticleEmitterUse],
+) -> Result<(), CliError> {
+    Ok(())
+}
+
+/// Fail the build when a node carries a CPU and a GPU particle system of one
+/// dimension, or a packed emitter plays an effect using a feature its backend
+/// does not run. Effects the project does not pack (an unresolved reference
+/// fails earlier) are skipped.
+#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 pub(super) fn validate_particle_emitters(
     effects: &ParticleEffects,
     emitters: &[ParticleEmitterUse],
@@ -186,6 +258,9 @@ pub(super) fn validate_particle_emitters(
     )))
 }
 
-#[cfg(test)]
+#[cfg(all(
+    test,
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 #[path = "../tests/build/particle_validation_tests.rs"]
 mod tests;

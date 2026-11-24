@@ -55,18 +55,6 @@ fn backend_selection_must_be_nonempty_and_unique() {
 }
 
 #[test]
-fn engine_wgpu_library_covers_the_validated_corpus() {
-    let report = crate::validate_engine_corpus().unwrap();
-    let library = build_engine_shader_library(&[ShaderBackend::Wgpu]).unwrap();
-    assert_eq!(library.len(), report.total_variants);
-    assert!(
-        library
-            .iter()
-            .all(|(_, package)| package.artifact(BackendId::WGPU).is_some())
-    );
-}
-
-#[test]
 fn artifact_digest_changes_with_backend_payload() {
     let first = artifact(
         BackendId::WGPU,

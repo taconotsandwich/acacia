@@ -485,6 +485,22 @@ fn headless_and_full_engine_profiles_both_stage_the_cli() {
     assert!(full.artifacts.contains(&BundleArtifact::Launcher));
 }
 
+#[test]
+fn only_headed_apps_need_the_ui_and_rust_scripting_features() {
+    require_headed_app_packages(false).unwrap();
+    let headed = require_headed_app_packages(true);
+    if cfg!(all(feature = "acacia-ui", feature = "scripting-rs")) {
+        headed.unwrap();
+    } else {
+        let error = headed.unwrap_err();
+        assert!(
+            error.contains("--features acacia-ui,scripting-rs"),
+            "{error}"
+        );
+        assert!(error.contains("just bundle"), "{error}");
+    }
+}
+
 /// CLI-staging invariant, staging layer (full profile, macOS): the headed
 /// `.app` always stages the full CLI as `Contents/MacOS/acacia`, the
 /// sibling binary the editor's File>Build resolves relative to its entry.
