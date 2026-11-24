@@ -24,6 +24,24 @@ fn style_with(row: &UiPropertyDescriptor) -> ComputedStyle {
 }
 
 #[test]
+fn computed_snapshots_restore_every_longhand_including_custom_apply_rules() {
+    for row in longhands() {
+        let original = style_with(row);
+        let snapshot = row
+            .computed_declaration(&original)
+            .unwrap_or_else(|| panic!("{} cannot be read", row.name()));
+        assert_eq!(snapshot.id(), row.id());
+        let mut restored = ComputedStyle::default();
+        row.apply(&mut restored, &snapshot);
+        assert!(
+            !row.changed(&original, &restored),
+            "{} did not restore",
+            row.name()
+        );
+    }
+}
+
+#[test]
 fn every_longhand_has_exactly_one_descriptor() {
     assert_eq!(longhands().len(), PINNED.len());
     for (id, name, _) in PINNED {

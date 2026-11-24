@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::{Arc, Weak};
 
 use acacia_core::AssetRef;
 use acacia_ecs::Resource;
@@ -67,7 +68,7 @@ impl AuthoredMaterialPropertyKind {
 pub(crate) enum AuthoredMaterialOverrideValue {
     Uniform {
         kind: AuthoredMaterialPropertyKind,
-        words: Vec<u32>,
+        words: [u32; 4],
     },
     Texture2d(AssetRef<Texture>),
 }
@@ -77,6 +78,7 @@ pub struct AuthoredMaterialOverrideSet {
     binding_signature: u64,
     revision: u64,
     values: HashMap<u64, AuthoredMaterialOverrideValue>,
+    reservation: Weak<()>,
 }
 
 impl AuthoredMaterialOverrideSet {
@@ -93,7 +95,7 @@ impl AuthoredMaterialOverrideSet {
             AuthoredMaterialOverrideValue::Uniform {
                 kind: stored_kind,
                 words,
-            } if *stored_kind == kind => Some(words),
+            } if *stored_kind == kind => Some(&words[..kind.uniform_word_count()?]),
             _ => None,
         }
     }
@@ -116,6 +118,10 @@ pub struct AuthoredMaterialOverrideStore {
     next_revision: u64,
 }
 
+/// Retains prepared override capacity while an animation or preview uses it.
+#[derive(Clone, Debug)]
+pub struct AuthoredMaterialOverrideReservation(Arc<()>);
+
 impl Resource for AuthoredMaterialOverrideStore {}
 
 impl AuthoredMaterialOverrideStore {
@@ -124,7 +130,48 @@ impl AuthoredMaterialOverrideStore {
     }
 
     pub fn get(&self, material: MaterialId) -> Option<&AuthoredMaterialOverrideSet> {
-        self.entries.get(&material)
+        self.entries
+            .get(&material)
+            .filter(|entry| !entry.values.is_empty())
+    }
+
+    /// Reserve storage without changing any effective material property.
+    pub fn reserve_uniform_capacity(
+        &mut self,
+        material: MaterialId,
+        binding_signature: u64,
+        property_count: usize,
+    ) -> AuthoredMaterialOverrideReservation {
+        self.entries
+            .retain(|_, entry| !entry.values.is_empty() || entry.reservation.strong_count() != 0);
+        let entry = self
+            .entries
+            .entry(material)
+            .or_insert_with(|| AuthoredMaterialOverrideSet {
+                binding_signature,
+                revision: 0,
+                values: HashMap::new(),
+                reservation: Weak::new(),
+            });
+        entry
+            .values
+            .reserve(property_count.saturating_sub(entry.values.len()));
+        let reservation = entry.reservation.upgrade().unwrap_or_else(|| {
+            let reservation = Arc::new(());
+            entry.reservation = Arc::downgrade(&reservation);
+            reservation
+        });
+        AuthoredMaterialOverrideReservation(reservation)
+    }
+
+    pub fn reservation_is_current(
+        &self,
+        material: MaterialId,
+        reservation: &AuthoredMaterialOverrideReservation,
+    ) -> bool {
+        self.entries
+            .get(&material)
+            .is_some_and(|entry| entry.reservation.ptr_eq(&Arc::downgrade(&reservation.0)))
     }
 
     pub fn set_uniform(
@@ -141,13 +188,15 @@ impl AuthoredMaterialOverrideStore {
         if words.len() != expected_words {
             return Err("uniform property word count does not match its value kind");
         }
+        let mut inline_words = [0; 4];
+        inline_words[..words.len()].copy_from_slice(words);
         Ok(self.set(
             material,
             binding_signature,
             property_key,
             AuthoredMaterialOverrideValue::Uniform {
                 kind,
-                words: words.to_vec(),
+                words: inline_words,
             },
         ))
     }
@@ -172,13 +221,43 @@ impl AuthoredMaterialOverrideStore {
         material: MaterialId,
         binding_signature: u64,
     ) -> Result<bool, &'static str> {
-        let Some(current) = self.entries.get(&material) else {
+        let Some(current) = self.entries.get_mut(&material) else {
             return Ok(false);
         };
         if current.binding_signature != binding_signature {
             return Err("material binding signature does not match existing overrides");
         }
-        Ok(self.entries.remove(&material).is_some())
+        let changed = !current.values.is_empty();
+        if current.reservation.strong_count() == 0 {
+            self.entries.remove(&material);
+        } else {
+            current.values.clear();
+        }
+        Ok(changed)
+    }
+
+    /// Remove one override while preserving unrelated animated properties.
+    pub fn clear_property(
+        &mut self,
+        material: MaterialId,
+        binding_signature: u64,
+        property_key: u64,
+    ) -> Result<bool, &'static str> {
+        let Some(entry) = self.entries.get_mut(&material) else {
+            return Ok(false);
+        };
+        if entry.binding_signature != binding_signature {
+            return Err("material binding signature does not match existing overrides");
+        }
+        if entry.values.remove(&property_key).is_none() {
+            return Ok(false);
+        }
+        self.next_revision = self.next_revision.wrapping_add(1).max(1);
+        entry.revision = self.next_revision;
+        if entry.values.is_empty() && entry.reservation.strong_count() == 0 {
+            self.entries.remove(&material);
+        }
+        Ok(true)
     }
 
     fn set(
@@ -193,7 +272,12 @@ impl AuthoredMaterialOverrideStore {
             .get(&material)
             .is_some_and(|entry| entry.binding_signature != binding_signature)
         {
-            self.entries.remove(&material);
+            let entry = self
+                .entries
+                .get_mut(&material)
+                .expect("existing override set");
+            entry.values.clear();
+            entry.binding_signature = binding_signature;
         }
         if self
             .entries
@@ -213,6 +297,7 @@ impl AuthoredMaterialOverrideStore {
                 binding_signature,
                 revision,
                 values: HashMap::new(),
+                reservation: Weak::new(),
             });
         entry.revision = revision;
         entry.values.insert(property_key, value);

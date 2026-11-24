@@ -2,50 +2,35 @@ use super::*;
 
 #[test]
 fn plugin_default_capacity() {
-    assert_eq!(TweenPlugin::default().capacity, 4096);
+    assert_eq!(TweenPlugin::default().capacity, TweenCapacity::default());
 }
 
 #[test]
-fn build_inserts_all_resources_when_absent() {
+fn build_initializes_the_shared_runtime_and_delivery_queue() {
     let mut app = App::new();
-    TweenPlugin { capacity: 64 }.build(&mut app);
-
-    assert!(app.world.get_resource::<pool::TweenPool>().is_some());
-    assert!(
-        app.world
-            .get_resource::<registry::TweenRegistry>()
-            .is_some()
-    );
-    assert!(
-        app.world
-            .get_resource::<completion::CompletionTable>()
-            .is_some()
-    );
-    assert!(
-        app.world
-            .get_resource::<completion::CompletionQueueFfi>()
-            .is_some()
-    );
-}
-
-#[test]
-fn build_preserves_existing_resources() {
-    // Pre-populate every resource so build() takes the `is_none() == false`
-    // branches and leaves the existing instances untouched.
-    let mut app = App::new();
-    app.add_resource(pool::TweenPool::new(8));
-    app.add_resource(registry::TweenRegistry::default());
-    app.add_resource(completion::CompletionTable::new(2));
-    app.add_resource(completion::CompletionQueueFfi::default());
-
-    TweenPlugin { capacity: 64 }.build(&mut app);
-
-    // The pre-sized pool/table survive (capacity 8 / 2, not 64 / 16).
+    TweenPlugin {
+        capacity: 64.into(),
+    }
+    .build(&mut app);
     assert_eq!(
-        app.world
-            .get_resource::<completion::CompletionTable>()
-            .unwrap()
-            .capacity(),
-        2
+        app.world.resource::<runtime::TweenRuntime>().capacity(),
+        128
     );
+    assert!(app.world.get_resource::<TweenRegistry>().is_some());
+    assert!(app.world.get_resource::<CompletionQueueFfi>().is_some());
+}
+
+#[test]
+fn repeated_initialization_preserves_capacity_and_active_playback() {
+    let mut app = App::new();
+    TweenPlugin::initialize(&mut app.world, 8).unwrap();
+    let handle = TweenClip::delay(1.0).unwrap().play(&mut app.world).unwrap();
+    TweenPlugin { capacity: 8.into() }.build(&mut app);
+    assert_eq!(
+        TweenPlugin::initialize(&mut app.world, 64),
+        Err(TweenError::InitializationMismatch)
+    );
+    assert_eq!(app.world.resource::<runtime::TweenRuntime>().capacity(), 16);
+    assert!(handle.is_active(&app.world));
+    assert!(TweenPlugin::initialize(&mut app.world, 0).is_err());
 }

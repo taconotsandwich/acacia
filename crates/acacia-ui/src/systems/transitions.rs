@@ -68,6 +68,9 @@ pub(crate) fn tick_transitions_for_canvas(
         let mut any_paint = false;
 
         transitions.retain(|active| {
+            if node.immediate_styles.contains(&active.segment.property) {
+                return active.elapsed(time_secs) < active.segment.duration_secs;
+            }
             let sample = animation::sample(
                 &mut node.computed_style,
                 &active.segment,

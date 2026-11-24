@@ -213,7 +213,15 @@ typedef struct acacia_terrain_physics acacia_terrain_physics;
 typedef struct acacia_terrain_settings acacia_terrain_settings;
 typedef struct acacia_ffi_shape_point acacia_ffi_shape_point;
 typedef struct acacia_tween_completed_ffi acacia_tween_completed_ffi;
-typedef struct acacia_tween_debug_info_ffi acacia_tween_debug_info_ffi;
+typedef struct acacia_tween_start_ffi acacia_tween_start_ffi;
+typedef struct acacia_tween_id_ffi acacia_tween_id_ffi;
+typedef struct acacia_tween_snapshot_ffi acacia_tween_snapshot_ffi;
+typedef struct acacia_tween_curve_key acacia_tween_curve_key;
+typedef struct acacia_tween_dispatch_report_ffi acacia_tween_dispatch_report_ffi;
+typedef struct acacia_tween_callback_failure_ffi acacia_tween_callback_failure_ffi;
+typedef struct acacia_tween_capacity_ffi acacia_tween_capacity_ffi;
+typedef struct acacia_tween_statistics_ffi acacia_tween_statistics_ffi;
+typedef struct acacia_tween_advance_diagnostic_ffi acacia_tween_advance_diagnostic_ffi;
 typedef struct acacia_entity acacia_entity;
 typedef struct acacia_vec2 acacia_vec2;
 typedef struct acacia_vec3 acacia_vec3;
@@ -383,6 +391,26 @@ typedef uint8_t acacia_body_type2_d;
 #define ACACIA_BODY_TYPE2_D_KINEMATIC 1
 #define ACACIA_BODY_TYPE2_D_STATIC 2
 
+typedef uint8_t acacia_tween_value_kind;
+#define ACACIA_TWEEN_VALUE_KIND_SCALAR 0
+#define ACACIA_TWEEN_VALUE_KIND_VECTOR2 1
+#define ACACIA_TWEEN_VALUE_KIND_VECTOR3 2
+#define ACACIA_TWEEN_VALUE_KIND_VECTOR4 3
+#define ACACIA_TWEEN_VALUE_KIND_QUATERNION 4
+#define ACACIA_TWEEN_VALUE_KIND_COLOR 5
+
+typedef uint8_t acacia_tween_error;
+#define ACACIA_TWEEN_ERROR_INVALID_TIME 0
+#define ACACIA_TWEEN_ERROR_INVALID_VALUE 1
+#define ACACIA_TWEEN_ERROR_TYPE_MISMATCH 2
+#define ACACIA_TWEEN_ERROR_INVALID_COMPOSITION 3
+#define ACACIA_TWEEN_ERROR_MISSING_BINDING 4
+#define ACACIA_TWEEN_ERROR_CAPACITY_EXCEEDED 5
+#define ACACIA_TWEEN_ERROR_INVALID_HANDLE 6
+#define ACACIA_TWEEN_ERROR_CONFLICTING_TARGET 7
+#define ACACIA_TWEEN_ERROR_SESSION_RESET_IN_PROGRESS 8
+#define ACACIA_TWEEN_ERROR_INITIALIZATION_MISMATCH 9
+
 struct acacia_audio_sidechain {
     float threshold_db;
     float ratio;
@@ -462,6 +490,13 @@ struct acacia_ffi_volumetric_fog {
     float scattering;
     float absorption;
     float anisotropy;
+};
+
+struct acacia_tween_curve_key {
+    float time;
+    float value;
+    float in_tangent;
+    float out_tangent;
 };
 
 struct acacia_playback_status {
@@ -976,6 +1011,28 @@ struct acacia_terrain_settings {
     uint32_t memory_budget_mb;
     uint32_t max_concurrent_loads;
     uint8_t mip_streaming;
+};
+
+struct acacia_tween_dispatch_report_ffi {
+    uint32_t invoked;
+    uint32_t released;
+    uint32_t failure_count;
+    void* failures;
+};
+
+struct acacia_tween_capacity_ffi {
+    uint32_t tweens;
+    uint32_t sequences;
+    uint32_t timeline_nodes;
+    uint32_t callbacks;
+    uint32_t pending_notifications;
+};
+
+struct acacia_tween_statistics_ffi {
+    uint32_t live_tweens;
+    uint32_t live_sequences;
+    uint32_t reserved_callbacks;
+    uint32_t pending_notifications;
 };
 
 struct acacia_clip_streaming_stats {
@@ -1790,20 +1847,72 @@ struct acacia_tween_completed_ffi {
     uint32_t tween_id_generation;
     uint64_t entity;
     uint64_t callback_id;
+    uint8_t invoke;
+    uint8_t value_kind;
+    float value_x;
+    float value_y;
+    float value_z;
+    float value_w;
 };
 
-struct acacia_tween_debug_info_ffi {
+struct acacia_tween_start_ffi {
+    uint64_t entity_bits;
+    double duration;
+    uint64_t cycles;
+    double delay;
+    double time_scale;
+    float to_x;
+    float to_y;
+    float to_z;
+    float to_w;
+    uint32_t component;
+    uint32_t byte_offset;
+    uint8_t target;
+    uint8_t property;
+    uint8_t value_kind;
+    uint8_t ease;
+    uint8_t cycle_mode;
+    uint8_t clock;
+    uint8_t update_phase;
+    uint8_t conflict;
+};
+
+struct acacia_tween_id_ffi {
+    uint64_t session;
     uint32_t index;
     uint32_t generation;
-    uint64_t entity;
-    uint8_t property;
-    uint8_t ease_kind;
-    uint8_t loop_mode;
+};
+
+struct acacia_tween_snapshot_ffi {
+    double elapsed;
+    double duration;
+    double progress;
+    double cycle_progress;
+    double time_scale;
+    uint64_t completed_cycles;
+    uint64_t session;
+    uint32_t index;
+    uint32_t generation;
     uint8_t state;
-    float elapsed;
-    float duration;
-    float delay;
-    float progress;
+    uint8_t outcome;
+    uint8_t is_reversing;
+};
+
+struct acacia_tween_callback_failure_ffi {
+    uint64_t session;
+    uint32_t index;
+    uint32_t generation;
+    const uint8_t* message;
+    uint32_t message_length;
+};
+
+struct acacia_tween_advance_diagnostic_ffi {
+    uint8_t clock;
+    uint8_t phase;
+    uint8_t has_error;
+    uint8_t last_error;
+    uint64_t consecutive_rejections;
+    double discarded_time;
 };
 
 struct acacia_audio_reverb_zone {
@@ -4334,27 +4443,51 @@ acacia_status_code acacia_entity_get_global_position_2d(acacia_entity entity, ac
 acacia_status_code acacia_entity_get_global_position_2d_batch(const acacia_entity* entities, acacia_vec2* out, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_entity_get_global_rotation_2d(acacia_entity entity, float* out);
 acacia_status_code acacia_entity_get_global_rotation_2d_batch(const acacia_entity* entities, float* out, acacia_status_code* statuses, size_t count);
+acacia_status_code acacia_tween_binding_register(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_kind, uint32_t offset);
+acacia_status_code acacia_tween_binding_resolve(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_kind, uint32_t* output);
 acacia_status_code acacia_tween_init(uint32_t capacity);
-acacia_status_code acacia_tween_create_position(acacia_entity entity, float to_x, float to_y, float to_z, float duration, uint32_t* out_index, uint32_t* out_generation);
-acacia_status_code acacia_tween_create_rotation(acacia_entity entity, float to_x, float to_y, float to_z, float to_w, float duration, uint32_t* out_index, uint32_t* out_generation);
-acacia_status_code acacia_tween_create_scale(acacia_entity entity, float to_x, float to_y, float to_z, float duration, uint32_t* out_index, uint32_t* out_generation);
-acacia_status_code acacia_tween_create_uniform_scale(acacia_entity entity, float to, float duration, uint32_t* out_index, uint32_t* out_generation);
-acacia_status_code acacia_tween_create_float(acacia_entity entity, uint32_t component_type, uint32_t byte_offset, float to, float duration, uint32_t* out_index, uint32_t* out_generation);
-acacia_status_code acacia_tween_create_color(acacia_entity entity, uint32_t component_type, uint32_t byte_offset, float to_r, float to_g, float to_b, float to_a, float duration, uint32_t* out_index, uint32_t* out_generation);
-acacia_status_code acacia_tween_set_ease(uint32_t index, uint32_t generation, uint8_t ease);
-acacia_status_code acacia_tween_set_delay(uint32_t index, uint32_t generation, float delay);
-acacia_status_code acacia_tween_set_loops(uint32_t index, uint32_t generation, uint32_t count, uint8_t mode);
-acacia_status_code acacia_tween_set_from(uint32_t index, uint32_t generation, float x, float y, float z, float w);
-acacia_status_code acacia_tween_pause(uint32_t index, uint32_t generation);
-acacia_status_code acacia_tween_resume(uint32_t index, uint32_t generation);
-acacia_status_code acacia_tween_kill(uint32_t index, uint32_t generation);
-acacia_status_code acacia_tween_complete(uint32_t index, uint32_t generation);
-acacia_status_code acacia_tween_is_active(uint32_t index, uint32_t generation, uint8_t* out_active);
-acacia_status_code acacia_tween_set_on_complete(uint32_t index, uint32_t generation, uint64_t callback_id);
+acacia_status_code acacia_tween_reset(void);
 acacia_status_code acacia_tween_kill_all_for_entity(acacia_entity entity);
 acacia_status_code acacia_tween_active_count(uint32_t* out_count);
 acacia_status_code acacia_tween_drain_completions(acacia_tween_completed_ffi* out_buffer, uint32_t buffer_capacity, uint32_t* out_count);
-acacia_status_code acacia_tween_debug_list(acacia_tween_debug_info_ffi* out_buffer, uint32_t buffer_capacity, uint32_t* out_count);
+acacia_status_code acacia_tween_clip_play(const uint8_t* bytes, uint32_t length, acacia_tween_id_ffi* out_id);
+acacia_status_code acacia_tween_clip_validate_definition(const uint8_t* bytes, uint32_t length);
+acacia_status_code acacia_tween_lease_release(void* lease);
+acacia_status_code acacia_tween_lease_snapshot(const void* lease, acacia_tween_snapshot_ffi* output);
+acacia_status_code acacia_tween_lease_control(const void* lease, uint8_t operation);
+acacia_status_code acacia_tween_playback_snapshot(uint64_t session, uint32_t index, uint32_t generation, acacia_tween_snapshot_ffi* output, uint8_t* found);
+acacia_status_code acacia_tween_playback_control(uint64_t session, uint32_t index, uint32_t generation, uint8_t operation, double value);
+acacia_status_code acacia_tween_playback_observe(uint64_t session, uint32_t index, uint32_t generation, uint64_t observer, void** out_lease);
+acacia_status_code acacia_tween_advance(double delta, uint8_t clock, uint8_t phase);
+acacia_status_code acacia_tween_dispatch(void);
+acacia_status_code acacia_tween_curve_create(const acacia_tween_curve_key* keys, uint32_t count, uint8_t interpolation, void** output);
+acacia_status_code acacia_tween_curve_release(void* curve);
+acacia_status_code acacia_tween_curve_evaluate(const void* curve, float time, float* output);
+acacia_status_code acacia_tween_ease_evaluate(const uint8_t* bytes, uint32_t length, float time, float* output);
+acacia_status_code acacia_tween_preview_begin(const uint8_t* bytes, uint32_t length, void** output);
+acacia_status_code acacia_tween_preview_seek(const void* preview, double time);
+acacia_status_code acacia_tween_preview_restore(const void* preview);
+acacia_status_code acacia_tween_preview_release(void* preview);
+acacia_status_code acacia_tween_copy_snapshots(uint32_t offset, acacia_tween_snapshot_ffi* output, uint32_t capacity, uint32_t* out_count);
+acacia_status_code acacia_tween_advance_manual(double delta);
+acacia_status_code acacia_tween_drain_callbacks(acacia_tween_dispatch_report_ffi* output);
+acacia_status_code acacia_tween_callback_failure(const void* failures, uint32_t index, acacia_tween_callback_failure_ffi* output);
+acacia_status_code acacia_tween_callback_failures_release(void* failures);
+acacia_status_code acacia_tween_reset_begin(uint8_t* started);
+acacia_status_code acacia_tween_reset_end(void);
+acacia_status_code acacia_tween_reset_dispatch(acacia_tween_dispatch_report_ffi* output);
+acacia_status_code acacia_tween_init_capacity(const acacia_tween_capacity_ffi* capacity);
+acacia_status_code acacia_tween_get_statistics(acacia_tween_statistics_ffi* output);
+acacia_status_code acacia_tween_lease_observe(const void* lease, uint8_t kind, uint8_t* applied);
+acacia_status_code acacia_tween_lease_wait(const void* lease, const void* callback, void* context);
+uint8_t acacia_tween_last_error(void);
+acacia_status_code acacia_tween_definition_create(const uint8_t* bytes, uint32_t length, void** output);
+acacia_status_code acacia_tween_definition_play(const void* definition, const uint8_t* bytes, uint32_t length, acacia_tween_id_ffi* output);
+acacia_status_code acacia_tween_start(const acacia_tween_start_ffi* request, acacia_tween_id_ffi* output);
+acacia_status_code acacia_tween_definition_release(void* definition);
+acacia_status_code acacia_tween_output_create(uint8_t kind, float x, float y, float z, float w, void** lease, uint64_t* id);
+acacia_status_code acacia_tween_output_release(void* lease);
+acacia_status_code acacia_tween_copy_scheduled_diagnostics(acacia_tween_advance_diagnostic_ffi* output, uint32_t capacity, uint32_t* out_count);
 acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canvas* out_data);
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);

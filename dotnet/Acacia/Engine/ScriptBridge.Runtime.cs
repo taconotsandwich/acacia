@@ -43,6 +43,10 @@ public static partial class ScriptBridge
         Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
 #endif
         ContinuationScheduler.Tick();
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
+        if (Tweening.TweenCallbackRegistry.LiveCount != 0)
+            Tweening.TweenPlugin.DrainQueuedCompletions();
+#endif
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_INPUT

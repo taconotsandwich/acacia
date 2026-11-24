@@ -1,0 +1,218 @@
+use std::collections::BTreeMap;
+
+use acacia_tween::{TweenClip, TweenValueKind};
+
+use crate::{
+    project::{self, TweenPreviewAsset},
+    session::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession},
+    state::{InspectorField, TimelinePanelView},
+    tween_preview::{TweenPreviewBinding, TweenPreviewTarget},
+};
+
+pub(in crate::session) type PreviewBindings =
+    BTreeMap<String, BTreeMap<String, TweenPreviewBinding>>;
+
+impl EditorSession {
+    pub fn tween_preview_request(
+        &self,
+        revision: &str,
+    ) -> Result<(TweenClip, Vec<TweenPreviewBinding>), String> {
+        if self.play_session_state().is_active() {
+            return Err("End play mode before previewing a tween".into());
+        }
+        let asset = project::selected_tween_preview_asset(&self.workspace.state)
+            .map_err(|error| error.to_string())?;
+        if asset.revision != revision {
+            return Err("The tween changed; use the refreshed preview controls".into());
+        }
+        let mut bindings = Vec::new();
+        for (name, kind) in &asset.targets {
+            let binding = self.preview_binding(&asset.asset_id, name, *kind);
+            if !self.preview_binding_ready(&binding) {
+                return Err(format!(
+                    "Configure the preview binding '{name}' in Inspector"
+                ));
+            }
+            bindings.push(binding);
+        }
+        Ok((asset.clip, bindings))
+    }
+
+    pub(in crate::session) fn read_tween_preview(
+        &self,
+        view: &mut TimelinePanelView,
+    ) -> Vec<InspectorField> {
+        let asset = match project::selected_tween_preview_asset(&self.workspace.state) {
+            Ok(asset) => asset,
+            Err(error) => {
+                view.status_label = error.to_string();
+                return Vec::new();
+            }
+        };
+        view.playback_enabled = !self.play_session_state().is_active()
+            && asset.targets.iter().all(|(name, kind)| {
+                self.preview_binding_ready(&self.preview_binding(&asset.asset_id, name, *kind))
+            });
+        if !view.playback_enabled {
+            view.status_label =
+                "Set preview bindings in Inspector; lanes use parent-local seconds".into();
+        }
+        self.preview_fields(&asset)
+    }
+
+    pub(in crate::session) fn set_tween_preview_field(
+        &mut self,
+        asset_id: &str,
+        key: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        let result = self.edit_preview_binding(asset_id, key, value);
+        let hints = vec![EditorRefreshHint::Inspector, EditorRefreshHint::Assets];
+        match result {
+            Ok(()) => {
+                EditorCommandResult::succeeded("Updated tween preview binding.", "tween", hints)
+            }
+            Err(error) => EditorCommandResult::failed(
+                error,
+                "tween",
+                EditorCommandErrorKind::Validation,
+                hints,
+            ),
+        }
+    }
+
+    fn preview_binding(
+        &self,
+        asset: &str,
+        name: &str,
+        kind: TweenValueKind,
+    ) -> TweenPreviewBinding {
+        self.tween_preview_bindings
+            .get(asset)
+            .and_then(|bindings| bindings.get(name))
+            .filter(|binding| binding.target.kind() == kind)
+            .cloned()
+            .unwrap_or_else(|| TweenPreviewBinding {
+                name: name.into(),
+                node_id: String::new(),
+                target: TweenPreviewTarget::choices(kind).remove(0),
+            })
+    }
+
+    fn preview_binding_ready(&self, binding: &TweenPreviewBinding) -> bool {
+        self.workspace
+            .state
+            .expanded_nodes()
+            .iter()
+            .any(|node| node.id == binding.node_id)
+            && binding
+                .target
+                .fields()
+                .iter()
+                .all(|(_, _, value)| !value.trim().is_empty())
+    }
+
+    fn preview_fields(&self, asset: &TweenPreviewAsset) -> Vec<InspectorField> {
+        let mut fields = Vec::new();
+        for (index, (name, kind)) in asset.targets.iter().enumerate() {
+            let binding = self.preview_binding(&asset.asset_id, name, *kind);
+            let key = format!("tween-preview:{}:{index}", asset.revision);
+            let row = |label: &str, path: &str, value: &str, widget: &str| {
+                InspectorField::new("Tween", format!("Preview {name}: {label}"), value)
+                    .editable_with_kind(&format!("{key}:{path}"), widget)
+            };
+            let mut node = row("Node", "node", &binding.node_id, "enum");
+            node.value = self
+                .workspace
+                .state
+                .expanded_nodes()
+                .iter()
+                .find(|node| node.id == binding.node_id)
+                .map_or_else(
+                    || "Unbound".into(),
+                    |node| format!("{} ({})", node.name, node.id),
+                );
+            node.enum_variants.push("Unbound".into());
+            for item in self.workspace.state.expanded_nodes() {
+                node.enum_variants
+                    .push(format!("{} ({})", item.name, item.id));
+            }
+            fields.push(node);
+            let mut property = row("Target", "target", binding.target.label(), "enum");
+            property.enum_variants = TweenPreviewTarget::choices(*kind)
+                .iter()
+                .map(|choice| choice.label().to_owned())
+                .collect();
+            fields.push(property);
+            for (label, path, value) in binding.target.fields() {
+                fields.push(row(label, path, value, "text"));
+            }
+        }
+        fields
+    }
+
+    fn edit_preview_binding(
+        &mut self,
+        asset_id: &str,
+        key: &str,
+        value: &str,
+    ) -> Result<(), String> {
+        if self.play_session_state().is_active() {
+            return Err("End play mode before configuring tween preview".into());
+        }
+        let asset = project::selected_tween_preview_asset(&self.workspace.state)
+            .map_err(|error| error.to_string())?;
+        let parse = || {
+            let key = key.strip_prefix("tween-preview:")?;
+            let (key, field) = key.rsplit_once(':')?;
+            let (revision, index) = key.rsplit_once(':')?;
+            if revision != asset.revision || asset_id != asset.asset_id {
+                return None;
+            }
+            Some((index.parse::<usize>().ok()?, field))
+        };
+        let (index, field) =
+            parse().ok_or("The tween changed; use the refreshed preview controls")?;
+        let (name, kind) = asset
+            .targets
+            .iter()
+            .nth(index)
+            .ok_or("Preview binding no longer exists")?;
+        let mut binding = self.preview_binding(asset_id, name, *kind);
+        match field {
+            "node" => {
+                binding.node_id = if value.is_empty() || value == "Unbound" {
+                    String::new()
+                } else {
+                    self.workspace
+                        .state
+                        .expanded_nodes()
+                        .iter()
+                        .find(|node| {
+                            node.id == value || format!("{} ({})", node.name, node.id) == value
+                        })
+                        .ok_or("Preview node no longer exists")?
+                        .id
+                        .clone()
+                };
+            }
+            "target" => {
+                if binding.target.label() != value {
+                    binding.target = TweenPreviewTarget::choices(*kind)
+                        .into_iter()
+                        .find(|choice| choice.label() == value)
+                        .ok_or("Target does not match the binding's value type")?;
+                }
+            }
+            _ => binding.target.set_field(field, value)?,
+        }
+        self.tween_preview_bindings
+            .entry(asset_id.into())
+            .or_default()
+            .insert(name.clone(), binding);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

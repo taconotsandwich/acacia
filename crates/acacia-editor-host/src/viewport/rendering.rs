@@ -230,7 +230,13 @@ impl ViewportRenderer {
                 self.update_screen_camera_authoring_preview();
                 // Push the selection gizmo onto its axis-box entities before the
                 // tick, so transform propagation leaves overlay transforms intact.
-                self.update_gizmo();
+                #[cfg(feature = "editor-package-acacia-tweening")]
+                let previewing = self.tween_preview.is_some();
+                #[cfg(not(feature = "editor-package-acacia-tweening"))]
+                let previewing = false;
+                if !previewing {
+                    self.update_gizmo();
+                }
                 self.queue_tool_shapes();
             }
             RenderSurface::Runtime => {
@@ -259,6 +265,9 @@ impl ViewportRenderer {
             let _span = acacia_profiler::scope::ScopeGuard::new("engine_update");
             let pending_before =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread();
+            #[cfg(feature = "editor-package-acacia-tweening")]
+            let update = self.update_with_tween_preview();
+            #[cfg(not(feature = "editor-package-acacia-tweening"))]
             let update = self.app.update_guarded();
             self.pipeline_frame_pending =
                 acacia_gpu::pipeline_cache::PipelineCache::pending_lookups_on_thread()

@@ -1,9 +1,4 @@
-// Native-bridge tests (PhaseGate_CallbackIsolation, PhaseGate_GcFreeHotPath)
-// require a loaded acacia_ffi shared library; the test runner here does not
-// load native, so those phase-gate items are covered by the Rust tween FFI
-// suite in crates/acacia-tween/tests/integration/ffi.rs. The tests below
-// exercise the pure C# layer: handle equality, enum discriminants, TweenMath,
-// and the callback side table.
+// Pure facade checks complement the real native-bridge playback tests.
 
 using Acacia.Engine.Tweening;
 using System.Numerics;
@@ -28,13 +23,16 @@ public class TweenApiTests : IDisposable
     {
         Assert.True(TweenHandle.Invalid.Equals(TweenHandle.Invalid));
         Assert.True(TweenHandle.Invalid == TweenHandle.Invalid);
+        Assert.Equal(TweenHandle.Invalid, default(TweenHandle));
+        Assert.False(default(TweenHandle).IsActive);
+        Assert.Null(default(TweenHandle).GetSnapshot());
     }
 
     [Fact]
     public void TweenHandle_NonInvalidNotEqualToInvalid()
     {
         // Use reflection-free construction via internal ctor (visible via InternalsVisibleTo).
-        var live = new TweenHandle(0, 0);
+        var live = new TweenHandle(new TweenId(1, 2, 3));
         Assert.False(live.Equals(TweenHandle.Invalid));
         Assert.True(live != TweenHandle.Invalid);
     }
@@ -42,8 +40,8 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenHandle_Hashcode_StableAcrossClones()
     {
-        var a = new TweenHandle(7, 13);
-        var b = new TweenHandle(7, 13);
+        var a = new TweenHandle(new TweenId(1, 2, 3));
+        var b = a;
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
         Assert.True(a.Equals(b));
     }
@@ -51,9 +49,9 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenHandle_OperatorEquality_ReflectsValueSemantics()
     {
-        var a = new TweenHandle(1, 2);
-        var b = new TweenHandle(1, 2);
-        var c = new TweenHandle(1, 3);
+        var a = new TweenHandle(new TweenId(1, 2, 3));
+        var b = new TweenHandle(new TweenId(1, 2, 3));
+        var c = new TweenHandle(new TweenId(1, 2, 4));
 
         Assert.True(a == b);
         Assert.False(a == c);
@@ -196,18 +194,18 @@ public class TweenApiTests : IDisposable
     [Fact]
     public void TweenCreation_RejectsInvalidInputsBeforeFfi()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Position(default, new Vector3(float.NaN, 0f, 0f), 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Position(default, Vector3.Zero, -1f));
-        Assert.Throws<InvalidEntityException>(
+        Assert.Throws<TweenException>(
             () => Tween.Position(default, Vector3.Zero, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
+        Assert.Throws<TweenException>(
             () => Tween.Rotation(default, default, 1f));
-        Assert.Throws<ArgumentException>(
+        Assert.Throws<TweenException>(
             () => Tween.Float(default, default, 1f, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => Tween.Color(default, new TweenBinding(1, 0), new Vector4(float.PositiveInfinity), 1f));
+        Assert.Throws<TweenException>(
+            () => Tween.Color(default, default(TweenBinding<Vector4>), new Vector4(float.PositiveInfinity), 1f));
     }
 
     [Fact]
@@ -215,17 +213,17 @@ public class TweenApiTests : IDisposable
     {
         TweenHandle handle = TweenHandle.Invalid;
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetEase((Ease)200));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetDelay(float.NaN));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetLoops(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetLoops(1, (LoopMode)200));
-        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetFrom(new Vector3(0f, float.NaN, 0f)));
+        Assert.Throws<TweenException>(() => TweenEase.BuiltIn((Ease)200));
+        Assert.Throws<TweenException>(() => handle.Seek(double.NaN));
+        Assert.Throws<TweenException>(() => handle.SetProgress(-1));
+        Assert.Throws<TweenException>(() => handle.SetTimeScale(float.PositiveInfinity));
+        Assert.Throws<TweenException>(() => TweenClip.Delay(1).With(new TweenSettings { Delay = double.NaN }));
     }
 
     [Fact]
     public void TweenPluginAndMath_RejectNonFiniteInputs()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => TweenPlugin.Tick(float.NaN));
+        Assert.Throws<TweenException>(() => TweenPlugin.Tick(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.Lerp(float.NaN, 1f, 0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.InverseLerp(0f, 1f, float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.LerpUnclamped(0f, 1f, float.NaN));

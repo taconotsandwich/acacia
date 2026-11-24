@@ -165,7 +165,10 @@ editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",
     "acacia-import/acacia-terrain3d",
 ]
-editor-package-acacia-tweening = ["acacia-import/acacia-tweening"]
+editor-package-acacia-tweening = [
+    "dep:acacia-tween",
+    "acacia-import/acacia-tweening",
+]
 editor-package-acacia-networking = ["acacia-import/acacia-networking"]
 editor-package-acacia-persistence = ["acacia-import/acacia-persistence"]
 editor-package-acacia-animation2d = [
@@ -221,6 +224,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", features = ["author
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 # The authoring surface the project's import compiles against; the package

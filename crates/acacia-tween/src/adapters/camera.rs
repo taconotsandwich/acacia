@@ -1,0 +1,320 @@
+use super::AdapterTarget;
+use crate::{TweenError, TweenOutcome, TweenTarget, TweenValue, TweenValueKind};
+use acacia_core::{ComponentTypeId, Entity};
+use acacia_ecs::World;
+
+impl TweenTarget<f32> {
+    /// Vertical perspective field of view, in radians.
+    pub fn camera_field_of_view(entity: Entity) -> Result<Self, TweenError> {
+        camera_target(entity, true)
+    }
+
+    /// Full visible vertical height, in world units.
+    pub fn camera_orthographic_size(entity: Entity) -> Result<Self, TweenError> {
+        camera_target(entity, false)
+    }
+}
+
+fn camera_target(entity: Entity, fov: bool) -> Result<TweenTarget<f32>, TweenError> {
+    if entity.generation() == 0 {
+        return Err(TweenError::MissingBinding);
+    }
+    let entity = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+    Ok(TweenTarget::adapter(if fov {
+        AdapterTarget::CameraFieldOfView { entity }
+    } else {
+        AdapterTarget::CameraOrthographicSize { entity }
+    }))
+}
+
+#[derive(Debug)]
+enum CameraProperty {
+    #[cfg(feature = "camera-3d")]
+    FieldOfView,
+    #[cfg(feature = "camera-3d")]
+    Size3D,
+    #[cfg(feature = "camera-2d")]
+    Size2D,
+    #[cfg(feature = "camera-2d")]
+    Zoom2D,
+}
+
+#[derive(Debug)]
+pub(crate) struct CameraTarget {
+    pub(super) entity: Entity,
+    property: CameraProperty,
+}
+
+impl CameraTarget {
+    pub(super) fn resolve(
+        world: &World,
+        entity: u64,
+        fov: bool,
+        kind: TweenValueKind,
+    ) -> Result<Self, TweenError> {
+        if kind != TweenValueKind::Scalar {
+            return Err(TweenError::TypeMismatch);
+        }
+        let entity = Entity::new(entity as u32, (entity >> 32) as u32);
+        if !world.is_alive(entity) {
+            return Err(TweenError::MissingBinding);
+        }
+        #[cfg(all(feature = "camera-2d", feature = "camera-3d"))]
+        if world
+            .get_component::<acacia_render2d::Camera2D>(entity)
+            .is_some()
+            && world
+                .get_component::<acacia_render3d::Camera3D>(entity)
+                .is_some()
+        {
+            return Err(TweenError::InvalidComposition);
+        }
+        #[cfg(feature = "camera-3d")]
+        if world
+            .get_component::<acacia_render3d::Camera3D>(entity)
+            .is_some()
+        {
+            let target = Self {
+                entity,
+                property: if fov {
+                    CameraProperty::FieldOfView
+                } else {
+                    CameraProperty::Size3D
+                },
+            };
+            target.read(world).map_err(|_| TweenError::MissingBinding)?;
+            return Ok(target);
+        }
+        #[cfg(feature = "camera-2d")]
+        if !fov
+            && world
+                .get_component::<acacia_render2d::Camera2D>(entity)
+                .is_some()
+        {
+            let target = Self {
+                entity,
+                property: CameraProperty::Size2D,
+            };
+            target.read(world).map_err(|_| TweenError::MissingBinding)?;
+            return Ok(target);
+        }
+        Err(TweenError::MissingBinding)
+    }
+
+    pub(super) fn accepts(&self, value: TweenValue) -> bool {
+        let TweenValue::F32(value) = value else {
+            return false;
+        };
+        let valid = value.is_finite() && value > 0.;
+        #[cfg(feature = "camera-3d")]
+        if matches!(self.property, CameraProperty::FieldOfView) {
+            return valid && value < core::f32::consts::PI;
+        }
+        valid
+    }
+
+    pub(super) fn read(&self, world: &World) -> Result<TweenValue, TweenOutcome> {
+        if !world.is_alive(self.entity) {
+            return Err(TweenOutcome::TargetDestroyed);
+        }
+        let value = match self.property {
+            #[cfg(feature = "camera-3d")]
+            CameraProperty::FieldOfView | CameraProperty::Size3D => {
+                use acacia_render3d::{Camera3D, Projection};
+                let camera = world
+                    .get_component::<Camera3D>(self.entity)
+                    .ok_or(TweenOutcome::BindingInvalidated)?;
+                match (&self.property, camera.projection) {
+                    (CameraProperty::FieldOfView, Projection::Perspective { fov_y, .. }) => fov_y,
+                    (
+                        CameraProperty::Size3D,
+                        Projection::Orthographic {
+                            top,
+                            bottom,
+                            left,
+                            right,
+                            ..
+                        },
+                    ) => {
+                        if !left.is_finite() || !right.is_finite() || right <= left {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                        top - bottom
+                    }
+                    _ => return Err(TweenOutcome::BindingInvalidated),
+                }
+            }
+            #[cfg(feature = "camera-2d")]
+            CameraProperty::Size2D | CameraProperty::Zoom2D => {
+                let camera = world
+                    .get_component::<acacia_render2d::Camera2D>(self.entity)
+                    .ok_or(TweenOutcome::BindingInvalidated)?;
+                if !camera.zoom.is_finite() || camera.zoom <= 0. {
+                    return Err(TweenOutcome::BindingInvalidated);
+                }
+                if matches!(self.property, CameraProperty::Zoom2D) {
+                    camera.zoom
+                } else {
+                    height_at_unit_zoom(world, &camera)? / camera.zoom
+                }
+            }
+        };
+        let value = TweenValue::F32(value);
+        if self.accepts(value) {
+            Ok(value)
+        } else {
+            Err(TweenOutcome::BindingInvalidated)
+        }
+    }
+
+    pub(super) fn write(&self, world: &mut World, value: TweenValue) -> Result<(), TweenOutcome> {
+        self.read(world)?;
+        let TweenValue::F32(value) = value else {
+            return Err(TweenOutcome::BindingInvalidated);
+        };
+        if !value.is_finite() {
+            return Err(TweenOutcome::BindingInvalidated);
+        }
+        // Explicit endpoints stay strict; finite easing overshoot saturates.
+        let value = value.max(f32::MIN_POSITIVE);
+        match self.property {
+            #[cfg(feature = "camera-3d")]
+            CameraProperty::FieldOfView | CameraProperty::Size3D => {
+                use acacia_render3d::{Camera3D, Projection};
+                let camera = world
+                    .get_component_mut::<Camera3D>(self.entity)
+                    .ok_or(TweenOutcome::BindingInvalidated)?;
+                match &mut camera.projection {
+                    Projection::Perspective { fov_y, .. } => {
+                        *fov_y = value.min(core::f32::consts::PI.next_down());
+                    }
+                    Projection::Orthographic {
+                        left,
+                        right,
+                        bottom,
+                        top,
+                        ..
+                    } => {
+                        let aspect = (f64::from(*right) - f64::from(*left))
+                            / (f64::from(*top) - f64::from(*bottom));
+                        let x = (f64::from(*left) + f64::from(*right)) * 0.5;
+                        let y = (f64::from(*top) + f64::from(*bottom)) * 0.5;
+                        // Preserve the center and aspect within representable
+                        // bounds, including cameras centered away from zero.
+                        let minimum = minimum_extent(y).max(minimum_extent(x) / aspect);
+                        let maximum = (2. * (f64::from(f32::MAX) - y.abs()))
+                            .min(2. * (f64::from(f32::MAX) - x.abs()) / aspect);
+                        if !minimum.is_finite() || !maximum.is_finite() || minimum > maximum {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                        let height = f64::from(value).clamp(minimum, maximum);
+                        let width = aspect * height;
+                        let bounds = [
+                            (x - width * 0.5) as f32,
+                            (x + width * 0.5) as f32,
+                            (y - height * 0.5) as f32,
+                            (y + height * 0.5) as f32,
+                        ];
+                        if !bounds.iter().all(|v| v.is_finite())
+                            || bounds[1] <= bounds[0]
+                            || bounds[3] <= bounds[2]
+                        {
+                            return Err(TweenOutcome::BindingInvalidated);
+                        }
+                        [*left, *right, *bottom, *top] = bounds;
+                    }
+                }
+            }
+            #[cfg(feature = "camera-2d")]
+            CameraProperty::Size2D | CameraProperty::Zoom2D => {
+                let zoom = if matches!(self.property, CameraProperty::Zoom2D) {
+                    value
+                } else {
+                    let camera = world
+                        .get_component::<acacia_render2d::Camera2D>(self.entity)
+                        .ok_or(TweenOutcome::BindingInvalidated)?;
+                    (f64::from(height_at_unit_zoom(world, &camera)?) / f64::from(value))
+                        .min(f64::from(f32::MAX)) as f32
+                };
+                if !zoom.is_finite() || zoom <= 0. {
+                    return Err(TweenOutcome::BindingInvalidated);
+                }
+                world
+                    .get_component_mut::<acacia_render2d::Camera2D>(self.entity)
+                    .ok_or(TweenOutcome::BindingInvalidated)?
+                    .zoom = zoom;
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn component_range(&self) -> (ComponentTypeId, u64, u64) {
+        match self.property {
+            #[cfg(feature = "camera-3d")]
+            CameraProperty::FieldOfView | CameraProperty::Size3D => (
+                ComponentTypeId::of::<acacia_render3d::Camera3D>(),
+                core::mem::offset_of!(acacia_render3d::Camera3D, projection) as u64,
+                core::mem::size_of::<acacia_render3d::Projection>() as u64,
+            ),
+            #[cfg(feature = "camera-2d")]
+            CameraProperty::Size2D | CameraProperty::Zoom2D => (
+                ComponentTypeId::of::<acacia_render2d::Camera2D>(),
+                core::mem::offset_of!(acacia_render2d::Camera2D, zoom) as u64,
+                4,
+            ),
+        }
+    }
+
+    pub(super) fn restore_physical_field(&mut self) {
+        #[cfg(feature = "camera-2d")]
+        if matches!(self.property, CameraProperty::Size2D) {
+            self.property = CameraProperty::Zoom2D;
+        }
+    }
+}
+
+#[cfg(feature = "camera-3d")]
+fn minimum_extent(center: f64) -> f64 {
+    let rounded = center as f32;
+    let lower = if f64::from(rounded) >= center {
+        rounded.next_down()
+    } else {
+        rounded
+    };
+    let upper = if f64::from(rounded) <= center {
+        rounded.next_up()
+    } else {
+        rounded
+    };
+    2. * (center - f64::from(lower)).max(f64::from(upper) - center)
+}
+
+#[cfg(feature = "camera-2d")]
+fn height_at_unit_zoom(
+    world: &World,
+    camera: &acacia_render2d::Camera2D,
+) -> Result<f32, TweenOutcome> {
+    use acacia_render2d::{PixelsPerUnit, ScreenSize};
+    let screen = world
+        .get_resource::<ScreenSize>()
+        .map(|value| *value)
+        .unwrap_or_default();
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|value| *value)
+        .unwrap_or_default()
+        .0;
+    if screen.width == 0 || screen.height == 0 || !ppu.is_finite() || ppu <= 0. {
+        return Err(TweenOutcome::BindingInvalidated);
+    }
+    let height = camera
+        .viewport()
+        .pixel_rect(screen.width, screen.height)
+        .height as f32
+        / ppu;
+    if height.is_finite() && height > 0. {
+        Ok(height)
+    } else {
+        Err(TweenOutcome::BindingInvalidated)
+    }
+}

@@ -88,6 +88,7 @@ impl Elements {
             "build-target",
             "build-target-popup",
             "timeline-ruler",
+            "timeline-lane-content",
             "timeline-tracks",
             "timeline-ticks",
             "timeline-clips",

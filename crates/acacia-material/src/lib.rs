@@ -95,8 +95,8 @@ pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, MATERIAL_FLAG_ANISOTROPY, MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_DOUBLE_SIDED,
     MATERIAL_FLAG_SHEEN, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS,
-    Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask, MaterialPipelineKind,
-    MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
+    Material, MaterialGpuSignature, MaterialIdentity, MaterialPassInfo, MaterialPassMask,
+    MaterialPipelineKind, MaterialStore, SamplerFilter, SamplerWrap, TextureSampler,
 };
 pub use material_instance::{
     MATERIAL_INSTANCE_SCHEMA, MaterialInstance, MaterialInstanceDescriptor,
@@ -120,9 +120,10 @@ pub use pbr_features::{
 pub use pbr_plugin::PbrPlugin;
 pub use plugin::UnlitPlugin;
 pub use project_material::{
-    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore,
-    AuthoredMaterialOverrideSet, AuthoredMaterialOverrideStore, AuthoredMaterialPipelines,
-    AuthoredMaterialPropertyKind, AuthoredMaterialStore,
+    AuthoredMaterialAsset, AuthoredMaterialGpu, AuthoredMaterialGpuStore, AuthoredMaterialIdentity,
+    AuthoredMaterialOverrideReservation, AuthoredMaterialOverrideSet,
+    AuthoredMaterialOverrideStore, AuthoredMaterialPipelines, AuthoredMaterialPropertyKind,
+    AuthoredMaterialStore,
 };
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{

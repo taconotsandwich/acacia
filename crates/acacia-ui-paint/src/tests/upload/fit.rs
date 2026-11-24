@@ -75,7 +75,12 @@ fn resolve_onto(
 }
 
 fn fitted(fit: UiObjectFit, area: [f32; 2], natural: [f32; 2]) -> UiImageGpuInstance {
-    resolve(UiImagePlacement::Object(object(fit)), area, natural)
+    let layout = object(fit);
+    let placement = UiImagePlacement::Object(layout);
+    let mut logical = UiImageGpuInstance::direct(quad_of(area, placement).instance);
+    super::super::fit::resolve_object_image_layout(&mut logical, layout, natural);
+    assert_eq!(layout.position_offset(natural, area), logical.tile_origin);
+    resolve(placement, area, natural)
 }
 
 #[test]
@@ -243,6 +248,10 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
 /// the other dropped it. On whole pixels no edge is on a centre.
 #[test]
 fn a_centred_image_lands_on_whole_pixels() {
+    assert_eq!(
+        object(UiObjectFit::Contain).position_offset([100.0, 100.0], [101.0, 100.0]),
+        [0.5, 0.0]
+    );
     let instance = fitted(UiObjectFit::Contain, [101.0, 100.0], [100.0, 100.0]);
     assert_eq!(instance.tile_origin, [1.0, 0.0]);
     assert_eq!(instance.tile_size, [100.0, 100.0]);

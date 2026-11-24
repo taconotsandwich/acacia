@@ -360,6 +360,13 @@ impl UiPropertyDescriptor {
         (self.apply)(style, value);
     }
 
+    /// The declaration that writes what `style` holds for this longhand.
+    /// Applying it restores this field without copying unrelated style state.
+    /// `None` where the row cannot be read.
+    pub fn computed_declaration(&self, style: &ComputedStyle) -> Option<CssProperty> {
+        self.read.map(|read| read(style))
+    }
+
     /// Whether this longhand's computed value differs between two styles.
     pub fn changed(&self, old: &ComputedStyle, new: &ComputedStyle) -> bool {
         (self.changed)(old, new)

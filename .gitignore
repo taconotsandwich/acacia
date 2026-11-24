@@ -1,5 +1,7 @@
 # Rust
 **/target/
+# A source module may be named target too.
+!crates/**/src/**/target/
 /mutants.out/
 
 # Branch worktrees (worktree/<branch>). cargo-mutants copies the tree by

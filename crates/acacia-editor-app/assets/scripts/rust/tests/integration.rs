@@ -289,6 +289,9 @@ mod timeline_keys;
 #[path = "editor/timeline_tracks.rs"]
 mod timeline_tracks;
 
+#[path = "editor/tween.rs"]
+mod tween;
+
 #[path = "editor/animation.rs"]
 mod animation;
 #[path = "editor/animation_sprite.rs"]

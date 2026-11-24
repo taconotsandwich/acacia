@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn static_scopes_and_numeric_samples_preserve_order_and_depth() {
+    let _ = take_spans();
+    reserve(4, 8);
+    {
+        let _scope = ScopeGuard::new_static("static");
+        counter("active", 33);
+        begin("dynamic");
+        end();
+    }
+    let spans = take_spans();
+    assert_eq!(
+        spans
+            .iter()
+            .map(|s| (s.name.as_str(), s.depth))
+            .collect::<Vec<_>>(),
+        vec![("active=33", 1), ("dynamic", 1), ("static", 0)]
+    );
+    assert_eq!(spans[0].duration_us, 0.0);
+}
+
+#[test]
 fn begin_end_produces_span() {
     let origin = Instant::now();
     set_frame_origin(origin);

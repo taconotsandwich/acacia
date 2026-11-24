@@ -2,178 +2,147 @@ using System.Numerics;
 
 namespace Acacia.Engine.Tweening;
 
-/// <summary>
-/// Static entry point for creating tweens against an entity. Returns
-/// <see cref="TweenHandle.Invalid"/> when the tween pool is exhausted or when
-/// the native tween slot is otherwise unavailable. Invalid target entities
-/// throw before the native call. Custom float and color tweens use
-/// <see cref="TweenBinding"/> to address an arbitrary field on a registered
-/// component.
-/// </summary>
+/// <summary>Immediate playback conveniences over immutable native clips.</summary>
 public static class Tween
 {
-    public static TweenHandle Position(EntityRef entity, Vector3 to, float duration)
+    public static TweenHandle To<T>(TweenTarget<T> target, T to, double duration,
+        TweenSettings? settings = null) where T : unmanaged
     {
-        TweenGuards.RequireVector3(to, nameof(to));
-        TweenGuards.RequireDuration(duration, nameof(duration));
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        unsafe
-        {
-            uint index = 0;
-            uint generation = 0;
-            StatusCode status = NativeMethods.acacia_tween_create_position(
-                entity.Inner,
-                to.X, to.Y, to.Z,
-                duration,
-                (IntPtr)(&index),
-                (IntPtr)(&generation));
-            return HandleOrInvalid(status, index, generation, "Tween.Position failed");
-        }
+        settings ??= TweenSettings.Default;
+        if (target.Binding is { Transform: { } property } binding && settings.Ease.IsBuiltIn)
+            return StartTransform<T>(binding.Entity, property, to, duration, settings);
+        return TweenClip.To(target, to, duration, settings).Play();
     }
 
-    public static TweenHandle Rotation(EntityRef entity, Quaternion to, float duration)
+    // Plain tweens skip the clip, its encoded definition and its native handle,
+    // none of which a start nothing replays would use again.
+    private const byte WritesTransform = 0, WritesField = 1, OnlyWaits = 2;
+
+    private static TweenHandle StartTransform<T>(EntityRef entity, TweenTransformProperty property, T to,
+        double duration, TweenSettings settings) where T : unmanaged
     {
-        TweenGuards.RequireQuaternion(to, nameof(to));
-        TweenGuards.RequireDuration(duration, nameof(duration));
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        unsafe
-        {
-            uint index = 0;
-            uint generation = 0;
-            StatusCode status = NativeMethods.acacia_tween_create_rotation(
-                entity.Inner,
-                to.X, to.Y, to.Z, to.W,
-                duration,
-                (IntPtr)(&index),
-                (IntPtr)(&generation));
-            return HandleOrInvalid(status, index, generation, "Tween.Rotation failed");
-        }
+        TweenSettings.RequireTime(duration, nameof(duration));
+        settings.Validate(duration);
+        var request = Writing(entity, to, duration, settings);
+        request.Target = WritesTransform;
+        request.Property = (byte)property;
+        return Start(request);
     }
 
-    public static TweenHandle Scale(EntityRef entity, Vector3 to, float duration)
+    private static TweenHandle StartField<T>(EntityRef entity, TweenBinding<T> binding, T to, double duration,
+        TweenSettings? settings) where T : unmanaged
     {
-        TweenGuards.RequireVector3(to, nameof(to));
-        TweenGuards.RequireDuration(duration, nameof(duration));
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        unsafe
-        {
-            uint index = 0;
-            uint generation = 0;
-            StatusCode status = NativeMethods.acacia_tween_create_scale(
-                entity.Inner,
-                to.X, to.Y, to.Z,
-                duration,
-                (IntPtr)(&index),
-                (IntPtr)(&generation));
-            return HandleOrInvalid(status, index, generation, "Tween.Scale failed");
-        }
+        settings ??= TweenSettings.Default;
+        if (!settings.Ease.IsBuiltIn) return To(TweenTargets.Component(entity, binding), to, duration, settings);
+        TweenTargets.RequireEntityIdentity(entity);
+        binding.Validate();
+        TweenSettings.RequireTime(duration, nameof(duration));
+        settings.Validate(duration);
+        var request = Writing(entity, to, duration, settings);
+        request.Target = WritesField;
+        request.Component = binding.ComponentType;
+        request.ByteOffset = binding.ByteOffset;
+        return Start(request);
     }
 
-    public static TweenHandle UniformScale(EntityRef entity, float to, float duration)
+    /// <summary>Waits for <paramref name="duration"/> seconds, for attaching completion callbacks to.</summary>
+    public static TweenHandle Delay(double duration)
     {
-        TweenGuards.RequireFloat(to, nameof(to));
-        TweenGuards.RequireDuration(duration, nameof(duration));
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        unsafe
-        {
-            uint index = 0;
-            uint generation = 0;
-            StatusCode status = NativeMethods.acacia_tween_create_uniform_scale(
-                entity.Inner,
-                to,
-                duration,
-                (IntPtr)(&index),
-                (IntPtr)(&generation));
-            return HandleOrInvalid(status, index, generation, "Tween.UniformScale failed");
-        }
+        TweenSettings.RequireTime(duration, nameof(duration));
+        var request = Timing(duration, TweenSettings.Default);
+        request.Target = OnlyWaits;
+        return Start(request);
     }
 
-    /// <summary>Tween a <c>float</c> field on a registered component to <paramref name="to"/> over <paramref name="duration"/> seconds.</summary>
-    public static TweenHandle Float(EntityRef entity, TweenBinding binding, float to, float duration)
+    private static FfiTweenStart Timing(double duration, TweenSettings settings) => new()
     {
-        binding.Validate(nameof(binding));
-        TweenGuards.RequireFloat(to, nameof(to));
-        TweenGuards.RequireDuration(duration, nameof(duration));
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        unsafe
-        {
-            uint index = 0;
-            uint generation = 0;
-            StatusCode status = NativeMethods.acacia_tween_create_float(
-                entity.Inner,
-                binding.ComponentType,
-                binding.ByteOffset,
-                to,
-                duration,
-                (IntPtr)(&index),
-                (IntPtr)(&generation));
-            return HandleOrInvalid(status, index, generation, "Tween.Float failed");
-        }
+        Duration = duration,
+        Cycles = settings.Cycles,
+        Delay = settings.Delay,
+        TimeScale = settings.TimeScale,
+        Ease = (byte)settings.Ease.BuiltInKind,
+        CycleMode = (byte)settings.CycleMode,
+        Clock = (byte)settings.Clock,
+        UpdatePhase = (byte)settings.UpdatePhase,
+        Conflict = (byte)settings.Conflict,
+    };
+
+    private static FfiTweenStart Writing<T>(EntityRef entity, T to, double duration, TweenSettings settings)
+        where T : unmanaged
+    {
+        var request = Timing(duration, settings);
+        var packed = TweenTypedValue<T>.Pack(to);
+        request.EntityBits = entity.Inner.Bits;
+        request.ToX = packed.X;
+        request.ToY = packed.Y;
+        request.ToZ = packed.Z;
+        request.ToW = packed.W;
+        request.ValueKind = (byte)TweenTypedValue<T>.Kind;
+        return request;
     }
 
-    /// <summary>Tween a <see cref="Vector4"/> color field on a registered component to <paramref name="to"/> over <paramref name="duration"/> seconds.</summary>
-    public static TweenHandle Color(EntityRef entity, TweenBinding binding, Vector4 to, float duration)
+    private static unsafe TweenHandle Start(FfiTweenStart request)
     {
-        binding.Validate(nameof(binding));
+        FfiTweenId played = default;
+        TweenLease.Check(NativeMethods.acacia_tween_start((IntPtr)(&request), (IntPtr)(&played)));
+        return new(new TweenId(played.Session, played.Index, played.Generation));
+    }
+
+    public static TweenHandle Position(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
+    {
+        TweenGuards.RequireVector3(to, nameof(to)); RequireCreation(entity, duration);
+        return StartOrClip(entity, TweenTransformProperty.LocalPosition3D, TweenTargets.LocalPosition3D, to, duration, settings);
+    }
+    public static TweenHandle Rotation(EntityRef entity, Quaternion to, double duration, TweenSettings? settings = null)
+    {
+        TweenGuards.RequireQuaternion(to, nameof(to)); RequireCreation(entity, duration);
+        return StartOrClip(entity, TweenTransformProperty.LocalRotation3D, TweenTargets.LocalRotation3D, to, duration, settings);
+    }
+    public static TweenHandle Scale(EntityRef entity, Vector3 to, double duration, TweenSettings? settings = null)
+    {
+        TweenGuards.RequireVector3(to, nameof(to)); RequireCreation(entity, duration);
+        return StartOrClip(entity, TweenTransformProperty.LocalScale3D, TweenTargets.LocalScale3D, to, duration, settings);
+    }
+    public static TweenHandle UniformScale(EntityRef entity, float to, double duration, TweenSettings? settings = null)
+    {
+        TweenGuards.RequireFloat(to, nameof(to)); RequireCreation(entity, duration);
+        return To(TweenTargets.UniformScale3D(entity), to, duration, settings);
+    }
+    public static TweenHandle Float(EntityRef entity, TweenBinding<float> binding, float to, double duration, TweenSettings? settings = null)
+        => StartField(entity, binding, to, duration, settings);
+    public static TweenHandle Color(EntityRef entity, TweenBinding<Mathematics.Color> binding, Mathematics.Color to, double duration, TweenSettings? settings = null)
+        => StartField(entity, binding, to, duration, settings);
+    public static TweenHandle Color(EntityRef entity, TweenBinding<Vector4> binding, Vector4 to, double duration, TweenSettings? settings = null)
+    {
         TweenGuards.RequireVector4(to, nameof(to));
-        TweenGuards.RequireDuration(duration, nameof(duration));
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        unsafe
-        {
-            uint index = 0;
-            uint generation = 0;
-            StatusCode status = NativeMethods.acacia_tween_create_color(
-                entity.Inner,
-                binding.ComponentType,
-                binding.ByteOffset,
-                to.X, to.Y, to.Z, to.W,
-                duration,
-                (IntPtr)(&index),
-                (IntPtr)(&generation));
-            return HandleOrInvalid(status, index, generation, "Tween.Color failed");
-        }
+        return StartField(entity, binding, to, duration, settings);
     }
-
-    /// <summary>Kill every live tween targeting the given entity. No-op when the entity has none.</summary>
     public static void KillAll(EntityRef entity)
     {
-        TweenGuards.RequireEntity(entity, nameof(entity));
-        StatusCode status = NativeMethods.acacia_tween_kill_all_for_entity(entity.Inner);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Tween.KillAll failed", status));
+        TweenTargets.RequireEntityIdentity(entity);
+        TweenLease.Check(NativeMethods.acacia_tween_kill_all_for_entity(entity.Inner));
     }
-
-    /// <summary>Number of currently-live tweens across all entities.</summary>
-    public static uint ActiveCount
+    public static unsafe uint ActiveCount
     {
         get
         {
-            unsafe
-            {
-                uint count = 0;
-                StatusCode status = NativeMethods.acacia_tween_active_count((IntPtr)(&count));
-                if (status != StatusCode.Ok)
-                    throw new InvalidOperationException(
-                        NativeErrors.Describe("Tween.ActiveCount failed", status));
-                return count;
-            }
+            uint count = 0;
+            TweenLease.Check(NativeMethods.acacia_tween_active_count((IntPtr)(&count)));
+            return count;
         }
     }
-
-    private static TweenHandle HandleOrInvalid(
-        StatusCode status, uint index, uint generation, string message)
+    private static TweenHandle StartOrClip<T>(EntityRef entity, TweenTransformProperty property,
+        Func<EntityRef, TweenTarget<T>> target, T to, double duration, TweenSettings? settings) where T : unmanaged
     {
-        if (status == StatusCode.Ok)
-        {
-            var handle = new TweenHandle(index, generation);
-            if (handle == TweenHandle.Invalid)
-                throw new InvalidOperationException($"{message}: native call returned the invalid handle sentinel with StatusCode.Ok.");
-            return handle;
-        }
-        // PoolFull and EntityDead are recoverable: callers get an invalid
-        // handle and continue. Other non-Ok codes are programmer bugs.
-        if (status == StatusCode.PoolFull || status == StatusCode.EntityDead)
-            return TweenHandle.Invalid;
-        throw new InvalidOperationException(NativeErrors.Describe(message, status));
+        settings ??= TweenSettings.Default;
+        return settings.Ease.IsBuiltIn
+            ? StartTransform(entity, property, to, duration, settings)
+            : TweenClip.To(target(entity), to, duration, settings).Play();
+    }
+
+    private static void RequireCreation(EntityRef entity, double duration)
+    {
+        TweenSettings.RequireTime(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
     }
 }

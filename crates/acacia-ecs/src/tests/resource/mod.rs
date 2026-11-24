@@ -65,6 +65,23 @@ fn missing_resource_returns_none() {
 }
 
 #[test]
+fn removing_a_resource_leaves_the_others_reachable() {
+    let mut resources = Resources::new();
+    resources.insert(Score(1));
+    resources.insert(Name("player"));
+    resources.get_mut::<Score>().unwrap().0 = 2;
+    // This moves the other resource into the position just remembered.
+    assert_eq!(resources.remove::<Score>().unwrap().0, 2);
+    assert!(resources.get_mut::<Score>().is_none());
+    assert_eq!(resources.get_mut::<Name>().unwrap().0, "player");
+    assert_eq!(resources.borrow::<Name>().unwrap().0, "player");
+    assert_eq!(resources.remove::<Name>().unwrap().0, "player");
+    assert!(resources.get_mut::<Name>().is_none());
+    resources.insert(Score(3));
+    assert_eq!(resources.get_mut::<Score>().unwrap().0, 3);
+}
+
+#[test]
 fn multiple_resource_types_coexist() {
     let mut resources = Resources::new();
     resources.insert(Score(100));

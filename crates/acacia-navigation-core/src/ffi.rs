@@ -68,8 +68,8 @@ pub use world::{acacia_nav_world_register_tiled, acacia_nav_world_unregister_til
 mod test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use test_fixtures::{
-    acacia_test_world_install, acacia_test_world_uninstall, acacia_tiled_nav_bake_test_grid_tile,
-    acacia_tiled_nav_free_test_bytes,
+    acacia_test_world_install, acacia_test_world_register_component, acacia_test_world_uninstall,
+    acacia_tiled_nav_bake_test_grid_tile, acacia_tiled_nav_free_test_bytes,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
@@ -79,6 +79,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav_world_unregister_tiled,
         #[cfg(feature = "test-fixtures")]
         acacia_test_world_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_world_register_component,
         #[cfg(feature = "test-fixtures")]
         acacia_test_world_uninstall,
         #[cfg(feature = "test-fixtures")]

@@ -17,6 +17,7 @@ pub enum AssetCreation<'a> {
     AnimationClip,
     SpriteClip,
     Timeline,
+    Tween,
 }
 
 impl EditorSession {
@@ -72,6 +73,7 @@ impl EditorSession {
             AssetCreation::AnimationClip => ("animations", "AnimationClip"),
             AssetCreation::SpriteClip => ("animations", "SpriteClip"),
             AssetCreation::Timeline => ("timelines", "Timeline"),
+            AssetCreation::Tween => ("tweens", "Tween"),
         };
         let name_folder = if matches!(request, AssetCreation::Script) {
             "scripts/csharp"
@@ -129,6 +131,20 @@ impl EditorSession {
                 );
             }
 
+            #[cfg(not(feature = "editor-package-acacia-tweening"))]
+            AssetCreation::Tween => {
+                return EditorCommandResult::failed(
+                    "This editor build does not include acacia-tweening.",
+                    "assets",
+                    super::EditorCommandErrorKind::State,
+                    Vec::new(),
+                );
+            }
+            #[cfg(feature = "editor-package-acacia-tweening")]
+            AssetCreation::Tween => {
+                let (result, path) = self.create_tween(&name);
+                (result, path.and_then(|path| self.asset_id_for_path(&path)))
+            }
             AssetCreation::Data(type_name) => self.create_data_asset(type_name, &name),
             AssetCreation::Material => self.create_material(&name, [1.0, 1.0, 1.0, 1.0]),
             AssetCreation::PrimitiveMesh(shape) => self.create_primitive_mesh(shape, &name),

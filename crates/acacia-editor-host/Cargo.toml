@@ -63,7 +63,11 @@ editor-package-acacia-animation3d = [
     "acacia-editor-manifest?/editor-package-acacia-animation3d",
     "acacia-editor?/editor-package-acacia-animation3d",
 ]
-editor-package-acacia-audio = ["acacia-editor-manifest?/editor-package-acacia-audio"]
+editor-package-acacia-audio = [
+    "acacia-editor-manifest?/editor-package-acacia-audio",
+    "dep:acacia-audio",
+    "acacia-tween?/audio",
+]
 editor-package-acacia-behavior = ["acacia-editor-manifest?/editor-package-acacia-behavior"]
 editor-package-acacia-cameras = [
     "editor-package-acacia-tweening",
@@ -171,6 +175,7 @@ editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
     "dep:acacia-render2d",
     "acacia-editor-manifest?/editor-package-acacia-rendering2d",
+    "acacia-tween?/camera-2d",
 ]
 editor-package-acacia-rendering3d = [
     "editor-package-acacia-rendering",
@@ -186,6 +191,8 @@ editor-package-acacia-rendering3d = [
     "acacia-post/post3d",
     "acacia-animation3d?/runtime-render",
     "acacia-editor-manifest?/editor-package-acacia-rendering3d",
+    "acacia-tween?/camera-3d",
+    "acacia-tween?/material",
 ]
 editor-package-acacia-persistence = ["acacia-editor-manifest?/editor-package-acacia-persistence"]
 editor-package-acacia-terrain2d = [
@@ -219,7 +226,11 @@ editor-package-acacia-timeline = [
     "acacia-editor-manifest?/editor-package-acacia-timeline",
     "acacia-editor?/editor-package-acacia-timeline",
 ]
-editor-package-acacia-tweening = ["acacia-editor-manifest?/editor-package-acacia-tweening"]
+editor-package-acacia-tweening = [
+    "acacia-editor-manifest?/editor-package-acacia-tweening",
+    "dep:acacia-tween",
+    "acacia-editor?/editor-package-acacia-tweening",
+]
 editor-package-acacia-ui = [
     "editor-package-acacia-input",
     "editor-package-acacia-window",
@@ -228,6 +239,7 @@ editor-package-acacia-ui = [
     "dep:acacia-ui-paint",
     "acacia-render2d?/ui-integration",
     "acacia-editor-manifest?/editor-package-acacia-ui",
+    "acacia-tween?/ui",
 ]
 editor-package-acacia-video = [
     "editor-package-acacia-ui",
@@ -258,6 +270,7 @@ benchmarks = [
 [dependencies]
 sha2.workspace = true
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
@@ -306,6 +319,7 @@ acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
 acacia-ui = { path = "../acacia-ui", optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
@@ -328,6 +342,8 @@ uuid = { workspace = true }
 criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
+crossbeam-channel.workspace = true
+acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-play-child = { path = "../acacia-play-child", default-features = false }

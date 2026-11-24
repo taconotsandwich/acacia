@@ -7,7 +7,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
-    CHANGE_CHUNK_ROWS, ChangeCursor, ComponentChangeTrackers, RowChange,
+    CHANGE_CHUNK_ROWS, ChangeClock, ChangeCursor, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
@@ -514,6 +514,22 @@ impl ArchetypeTable {
             .get(&component)
             .expect("component change tracker must exist")
             .mark_changed(row, cursor);
+    }
+
+    /// Stamp a row through exclusive access. Returns false, without advancing
+    /// the clock, when this table does not store the component.
+    #[inline]
+    pub(crate) fn mark_changed_exclusive(
+        &mut self,
+        component: ComponentTypeId,
+        row: usize,
+        clock: &mut ChangeClock,
+    ) -> bool {
+        let Some(trackers) = self.changes.get_mut(&component) else {
+            return false;
+        };
+        trackers.mark_changed_exclusive(row, clock.next_exclusive());
+        true
     }
 
     #[inline]

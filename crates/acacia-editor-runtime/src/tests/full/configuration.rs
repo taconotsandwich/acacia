@@ -284,9 +284,9 @@ fn scripting_play_app_registers_tween_runtime() {
 
     assert!(
         app.world
-            .get_resource::<acacia_tween::TweenPool>()
+            .get_resource::<acacia_tween::runtime::TweenRuntime>()
             .is_some(),
-        "scripted editor play must install the native tween pool used by C# TweenHandle APIs"
+        "scripted editor play must install the native timeline used by C# TweenHandle APIs"
     );
     assert!(
         app.world
@@ -296,7 +296,7 @@ fn scripting_play_app_registers_tween_runtime() {
     );
     assert!(
         app.world
-            .get_resource::<acacia_tween::CompletionTable>()
+            .get_resource::<acacia_tween::CompletionQueueFfi>()
             .is_some(),
         "scripted editor play must install tween completion storage"
     );

@@ -903,12 +903,43 @@
     <Compile Include="Tweening/LoopMode.cs" />
     <Compile Include="Tweening/Tween.cs" />
     <Compile Include="Tweening/TweenBinding.cs" />
+    <Compile Include="Tweening/TweenBinding.Typed.cs" />
     <Compile Include="Tweening/TweenCallbackRegistry.cs" />
+    <Compile Include="Tweening/TweenClip.cs" />
+    <Compile Include="Tweening/TweenPlacements.cs" />
+    <Compile Include="Tweening/TweenClipSerialization.cs" />
+    <Compile Include="Tweening/TweenPreview.cs" />
+    <Compile Include="Tweening/TweenBindings.cs" />
+    <Compile Include="Tweening/TweenClipBridge.cs" />
+    <Compile Include="Tweening/TweenPreparedClip.cs" />
+    <Compile Include="Tweening/TweenDispatch.cs" />
+    <Compile Include="Tweening/TweenCapacity.cs" />
+    <Compile Include="Tweening/TweenException.cs" />
+    <Compile Include="Tweening/TweenPlayback.cs" />
+    <Compile Include="Tweening/TweenHandle.Playback.cs" />
     <Compile Include="Tweening/TweenGuards.cs" />
     <Compile Include="Tweening/TweenHandle.cs" />
     <Compile Include="Tweening/TweenMath.cs" />
     <Compile Include="Tweening/TweenPlugin.cs" />
     <Compile Include="Tweening/TweenSequence.cs" />
+    <Compile Include="Tweening/TweenSettings.cs" />
+    <Compile Include="Tweening/TweenEffects.cs" />
+    <Compile Include="Tweening/TweenEase.cs" />
+    <Compile Include="Tweening/TweenCurve.cs" />
+    <Compile Include="Tweening/TweenTarget.cs" />
+    <Compile Include="Tweening/TweenTargets.Output.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO'))))">
+    <Compile Include="Tweening/TweenTargets.Audio.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Tweening/TweenTargets.Material.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
+    <Compile Include="Tweening/TweenTargets.UI.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING'))) And ($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D')) Or $(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D'))))">
+    <Compile Include="Tweening/TweenTargets.Camera.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI'))))">
     <Compile Include="UI/FontAsset.cs" />

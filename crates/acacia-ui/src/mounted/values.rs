@@ -8,7 +8,6 @@
 use acacia_ui_api::{UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiDynamicSourceId;
-use acacia_ui_style::{Declaration, descriptor, presentation_declaration};
 
 use super::{MountedUiInstance, UiHandleRefusal};
 
@@ -246,72 +245,6 @@ impl MountedUiInstance {
             self.queue_layout_subtree(element);
             crate::systems::inline_layout::stage_context(self, element);
         }
-        Ok(true)
-    }
-
-    /// Write one canonical longhand onto a mounted element, as if the author
-    /// had written it inline, reporting whether it changed.
-    ///
-    /// The value is canonical data, not text: the longhand's own registry row
-    /// says which payload kinds and which keywords it takes, and a value it
-    /// does not take is refused here rather than stored and dropped later.
-    /// Nothing is parsed, so a runtime override can never read a custom
-    /// property or a unit whose meaning depends on the element -- what a
-    /// caller writes is what the cascade resolves.
-    ///
-    /// `arena` holds the bytes any reference in `value` points into.
-    pub fn write_style_at(
-        &mut self,
-        element: u32,
-        property: UiPropertyId,
-        value: &UiPropertyValue,
-        arena: &[u8],
-    ) -> Result<bool, UiHandleRefusal> {
-        let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
-        // A payload of the wrong kind and a keyword this longhand does not
-        // accept are the same answer to the caller: the value is not one this
-        // longhand takes.
-        let parsed = longhand
-            .declaration_from_value(value, arena)
-            .map_err(|_| UiHandleRefusal::UnsupportedValue)?;
-        self.store_style_at(
-            element,
-            longhand.id(),
-            vec![presentation_declaration(parsed)],
-        )
-    }
-
-    /// Clear one canonical longhand's runtime override, handing it back to the
-    /// cascade and reporting whether it changed.
-    pub fn clear_style_at(
-        &mut self,
-        element: u32,
-        property: UiPropertyId,
-    ) -> Result<bool, UiHandleRefusal> {
-        let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
-        self.store_style_at(element, longhand.id(), Vec::new())
-    }
-
-    /// Replace what this element overrides for one longhand.
-    fn store_style_at(
-        &mut self,
-        element: u32,
-        id: UiPropertyId,
-        written: Vec<Declaration>,
-    ) -> Result<bool, UiHandleRefusal> {
-        let stored = &mut self.nodes[element as usize].presentation;
-        if stored
-            .iter()
-            .filter(|declaration| declaration.longhand() == Some(id))
-            .eq(written.iter())
-        {
-            return Ok(false);
-        }
-        stored.retain(|declaration| declaration.longhand() != Some(id));
-        stored.extend(written);
-        // Restyling computes what this override actually costs from the
-        // longhand's own damage; nothing here decides that.
-        self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
         Ok(true)
     }
 

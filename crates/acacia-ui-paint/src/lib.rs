@@ -9,7 +9,9 @@ pub mod dynamic_source;
 pub mod feature;
 pub mod gpu_buffers;
 pub mod gradient;
+mod image_metrics;
 pub mod instance;
+pub use image_metrics::UiImageMetrics;
 pub mod layer;
 pub mod paint_list;
 pub mod painter;
@@ -28,7 +30,7 @@ pub use batch::{
 };
 pub use batcher::build_draw_list;
 pub use clip::{ClipId, ClipShape, ClipTree};
-pub use color::srgb_to_linear;
+pub use color::{linear_to_srgb, srgb_to_linear};
 pub use dynamic_source::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps,
     UiDynamicFrameSink, UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat,

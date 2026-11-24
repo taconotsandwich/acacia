@@ -12,6 +12,7 @@ use crate::{collection_elements::CollectionElements, elements::Elements};
 
 mod details;
 mod presentation;
+mod tween;
 
 const GUTTER: f32 = 186.0;
 
@@ -37,6 +38,7 @@ pub struct Timeline {
     bounds: [f32; 4],
     context: String,
     capture: Option<Capture>,
+    tween: tween::TweenControls,
     access: Vec<(UiElementId, bool)>,
     details: details::Details,
     /// What the viewport last showed of an open preview.
@@ -50,6 +52,7 @@ impl Timeline {
 
     pub fn cancel(&mut self, session: &SessionHandle) -> Result<(), String> {
         self.details.cancel();
+        self.tween.cancel(session)?;
         let Some(capture) = self.capture.take() else {
             return Ok(());
         };
@@ -102,7 +105,10 @@ impl Timeline {
                         .any(|edge| edge.pressed && edge.control_path == "Keyboard/Escape")
                 })
         });
-        let result = if cancelled {
+        let result = if cancelled
+            || (self.tween.is_previewing()
+                && (!visible || self.context != session.read().snapshot.timeline_selection.context))
+        {
             Some(self.cancel(session))
         } else {
             changed.then_some(Ok(()))
@@ -182,6 +188,9 @@ impl Timeline {
         if let Some(result) = self.details.handle(event, session) {
             return Some(result);
         }
+        if let Some(result) = self.tween.handle(event, session) {
+            return Some(result);
+        }
         if event.what() == (UiEventId::Command, UiEventPhase::End) {
             let result = match id {
                 "timeline-add-track" => {
@@ -210,7 +219,19 @@ impl Timeline {
                 }
                 "timeline-track-select" => {
                     let track = event.item_text_key()?.to_owned();
-                    session.with_session(move |session| session.select_timeline_track(&track));
+                    // A tween's track is a composition parent: choosing it always
+                    // clears the clip, so the next clip goes inside that parent.
+                    let tween = snapshot
+                        .timeline_panel
+                        .as_ref()
+                        .is_some_and(|view| view.is_tween);
+                    session.with_session(move |session| {
+                        if tween {
+                            session.select_timeline_clip(&track, "")
+                        } else {
+                            session.select_timeline_track(&track)
+                        }
+                    });
                     return Some(Ok(()));
                 }
                 _ => return None,
@@ -259,8 +280,8 @@ impl Timeline {
                 _ => {
                     let mode = match id {
                         "timeline-clip-body" => TimeSpanDrag::Move,
-                        "timeline-clip-start" => TimeSpanDrag::TrimStart,
-                        "timeline-clip-end" => TimeSpanDrag::TrimEnd,
+                        "timeline-clip-start" if !view.is_tween => TimeSpanDrag::TrimStart,
+                        "timeline-clip-end" if !view.is_tween => TimeSpanDrag::TrimEnd,
                         _ => return None,
                     };
                     let key = event.item_text_key()?;
@@ -285,8 +306,11 @@ impl Timeline {
                 kind,
             });
             self.access.push((event.source(), true));
-            if kind == CaptureKind::Scrub {
-                self.scrub(session, &snapshot, pointer.window_x);
+            if kind == CaptureKind::Scrub
+                && let Err(error) = self.scrub(session, &snapshot, pointer.window_x)
+            {
+                let _ = self.cancel(session);
+                return Some(Err(error));
             }
             return Some(Ok(()));
         }
@@ -298,7 +322,12 @@ impl Timeline {
             (UiEventId::Hover, UiEventPhase::Update) => {
                 let x = pointer.window_x;
                 match capture.kind {
-                    CaptureKind::Scrub => self.scrub(session, &snapshot, x),
+                    CaptureKind::Scrub => {
+                        if let Err(error) = self.scrub(session, &snapshot, x) {
+                            let _ = self.cancel(session);
+                            return Some(Err(error));
+                        }
+                    }
                     CaptureKind::Span => {
                         session.with_session(move |session| session.update_timeline_drag(x))?;
                     }
@@ -336,15 +365,34 @@ impl Timeline {
         (self.bounds[2] - GUTTER - 10.0).max(1.0) / duration
     }
 
-    fn scrub(&self, session: &SessionHandle, snapshot: &EditorPanelSnapshot, x: f32) {
+    fn scrub(
+        &self,
+        session: &SessionHandle,
+        snapshot: &EditorPanelSnapshot,
+        x: f32,
+    ) -> Result<(), String> {
         let time = (x - self.bounds[0] - GUTTER) / self.scale(snapshot);
-        session.with_session(move |session| session.scrub_timeline(time));
+        let Some(selection) = session.with_session(move |session| session.scrub_timeline(time))
+        else {
+            return Err("The editor services are unavailable.".into());
+        };
+        if let Some(view) = snapshot
+            .timeline_panel
+            .as_ref()
+            .filter(|view| view.is_tween)
+        {
+            return tween::sample(session, &view.revision, f64::from(selection.playhead));
+        }
+        Ok(())
     }
 }
 
 fn finish_scrub(session: &SessionHandle) -> Result<(), String> {
     let error = session
         .with_services(|services| {
+            if services.render().end_tween_preview() {
+                return None;
+            }
             services
                 .render()
                 .finish_timeline_scrub(&services.session().borrow())

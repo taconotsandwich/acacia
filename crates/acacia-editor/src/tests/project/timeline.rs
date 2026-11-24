@@ -464,7 +464,10 @@ fn timeline_edits_reject_invalid_targets_and_values() {
     assert!(matches!(err, EditorProjectError::InvalidTimelineEdit(_)));
 }
 
-#[cfg(feature = "editor-package-acacia-timeline")]
+#[cfg(all(
+    feature = "editor-package-acacia-timeline",
+    feature = "editor-package-acacia-rendering"
+))]
 #[test]
 fn timeline_edit_rejects_non_timeline_asset() {
     let (_temp, mut state, service, asset_id, _source) = project_with_material();
@@ -518,9 +521,11 @@ fn set_asset_field_rewrites_material_file() {
 fn set_asset_field_can_set_absent_key() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
     // `tiling` is absent from a freshly-created unlit material.
-    assert!(!std::fs::read_to_string(&source_file)
-        .unwrap()
-        .contains("tiling"));
+    assert!(
+        !std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("tiling")
+    );
 
     set_project_asset_field_journaled(&service, &mut state, &asset_id, "tiling", "2, 3").unwrap();
 

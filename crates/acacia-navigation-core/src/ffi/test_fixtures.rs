@@ -158,6 +158,32 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
     })
 }
 
+/// Register a bounded byte component in the installed integration-test world.
+/// Returns its process-local type ID, or zero on invalid layout/world access.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32) -> u32 {
+    use acacia_core::ComponentTypeId;
+    if size == 0 || size > 1024 * 1024 || alignment > 64 {
+        return 0;
+    }
+    let Ok(layout) = std::alloc::Layout::from_size_align(size as usize, alignment as usize) else {
+        return 0;
+    };
+    acacia_scripting_core::ffi::access::write_world(|world| {
+        let id = ComponentTypeId::next_dynamic();
+        world.component_registry_mut().register_by_id(
+            id,
+            layout,
+            None,
+            None,
+            "IntegrationTestData",
+        );
+        u32::try_from(id.0).unwrap_or(0)
+    })
+    .unwrap_or(0)
+}
+
 /// Tear down a world previously installed via
 /// [`acacia_test_world_install`] on this thread. Clears the thread-local world
 /// pointer and frees the world. Returns `false`, and frees nothing, for any

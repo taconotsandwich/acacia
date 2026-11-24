@@ -29,6 +29,8 @@ pub(crate) mod project;
 mod recycle;
 mod select;
 mod selection;
+mod style_storage;
+pub use style_storage::{UiStyleReservation, UiStyleSnapshot};
 mod table;
 pub(crate) mod tree;
 mod values;
@@ -160,6 +162,7 @@ pub struct MountedUiInstance {
     pub(crate) compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
     /// Mounted state per node, in node order.
     pub nodes: Vec<MountedNode>,
+    pub(crate) style_dirty_stack: Vec<u32>,
     /// What each collection the document projects currently holds, and where
     /// each record's copy of the template stands.
     pub(crate) collections: collection::UiCollections,
@@ -338,6 +341,7 @@ impl MountedUiInstance {
         let (slot_base, slot_capacity) = identity::allocate(node_count);
         let mut instance = Self {
             nodes: vec![MountedNode::new(); node_count],
+            style_dirty_stack: Vec::with_capacity(node_count),
             bindings: vec![None; seed.binding_slots.len()],
             collections: collection::UiCollections::of(&seed.collection_views),
             authored_children: seed
@@ -362,7 +366,7 @@ impl MountedUiInstance {
             generation: 1,
             pending_scroll_anchors: None,
             layout_tree: LayoutTree::new(),
-            placements: Default::default(),
+            placements: crate::systems::layout::geometry::PlacementState::for_nodes(node_count),
             visual_order: VisualOrder::default(),
             paint_list: PaintList::new(),
             shaped_text: HashMap::new(),
@@ -505,6 +509,16 @@ impl MountedUiInstance {
     /// The style resolved for one node.
     pub fn style(&self, idx: u32) -> &ComputedStyle {
         &self.nodes[idx as usize].computed_style
+    }
+
+    /// Measured border-box size before transforms, without traversing ancestors.
+    pub fn layout_size(&self, node: u32) -> Option<[f32; 2]> {
+        let mounted = self.nodes.get(node as usize)?;
+        let layout = self
+            .inline_layout
+            .node_box(node)
+            .or_else(|| mounted.taffy_node.map(|id| self.layout_tree.layout(id)))?;
+        Some([layout.width, layout.height])
     }
 
     pub fn layout_rect(&self, node: u32) -> Option<LayoutResult> {

@@ -1,4 +1,4 @@
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::{UiPropertyId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiImageSource;
 use acacia_ui_style::{Color, ComputedStyle, Declaration, PseudoState};
@@ -59,6 +59,8 @@ pub struct MountedNode {
     pub(crate) custom_states: Vec<UiStateId>,
     /// Style overrides written at runtime, in write order.
     pub(crate) presentation: Vec<Declaration>,
+    pub(crate) immediate_styles: Vec<UiPropertyId>,
+    pub(crate) presentation_reservations: Vec<(UiPropertyId, std::sync::Weak<()>)>,
     /// The dynamic image source a package attached to this element, when one
     /// is attached. Paint draws it as replaced content over the background,
     /// so an element a package feeds frames to needs no CSS at all.
@@ -133,6 +135,8 @@ impl MountedNode {
             classes: None,
             custom_states: Vec::new(),
             presentation: Vec::new(),
+            presentation_reservations: Vec::new(),
+            immediate_styles: Vec::new(),
             image_source: None,
             image_placement: None,
             visible: true,

@@ -42,3 +42,5 @@ mod lifecycle;
 mod observers;
 mod requirements;
 mod reserve;
+#[cfg(feature = "std")]
+mod resource_scope;

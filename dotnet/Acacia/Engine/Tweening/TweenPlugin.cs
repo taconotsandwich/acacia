@@ -1,16 +1,50 @@
 namespace Acacia.Engine.Tweening;
 
 /// <summary>
-/// Lifecycle hooks for the tweening subsystem. The spec describes this as an
-/// <c>IPlugin : Build</c>, but no such interface exists in C# today; for now
-/// this is a plain static class with explicit <see cref="Initialize"/> and
-/// <see cref="DrainCompletions"/> entry points.
+/// Initialization, manual advancement, callback dispatch, and session teardown.
 /// </summary>
 public static class TweenPlugin
 {
     public const int DefaultCapacity = 4096;
 
     private const int DrainBatchSize = 64;
+
+    public static unsafe int CopyScheduledDiagnostics(Span<TweenAdvanceDiagnostic> destination)
+    {
+        Span<FfiTweenAdvanceDiagnostic> buffer = stackalloc FfiTweenAdvanceDiagnostic[8];
+        uint count = 0;
+        fixed (FfiTweenAdvanceDiagnostic* pointer = buffer)
+            TweenLease.Check(NativeMethods.acacia_tween_copy_scheduled_diagnostics(
+                (IntPtr)pointer, (uint)Math.Min(destination.Length, buffer.Length), (IntPtr)(&count)));
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly var value = ref buffer[i];
+            destination[i] = new((TweenClock)value.Clock, (TweenUpdatePhase)value.Phase,
+                value.HasError == 0 ? null : (TweenError)value.LastError,
+                value.ConsecutiveRejections, value.DiscardedTime);
+        }
+        return (int)count;
+    }
+
+    /// <summary>Copy active root snapshots into caller storage without allocating.</summary>
+    public static unsafe int CopySnapshots(Span<TweenSnapshot> destination)
+    {
+        Span<FfiTweenSnapshot> buffer = stackalloc FfiTweenSnapshot[DrainBatchSize];
+        int written = 0;
+        while (written < destination.Length)
+        {
+            uint count = 0;
+            uint requested = (uint)Math.Min(buffer.Length, destination.Length - written);
+            fixed (FfiTweenSnapshot* pointer = buffer)
+                TweenLease.Check(NativeMethods.acacia_tween_copy_snapshots((uint)written,
+                    (IntPtr)pointer, requested, (IntPtr)(&count)));
+            for (int i = 0; i < count; i++)
+                destination[written + i] = TweenSnapshot.FromNative(buffer[i]);
+            written += (int)count;
+            if (count < requested) break;
+        }
+        return written;
+    }
 
     /// <summary>
     /// Initialize the tween resources on the Rust side. Must be called once
@@ -20,66 +54,94 @@ public static class TweenPlugin
     public static void Initialize(int capacity = DefaultCapacity)
     {
         if (capacity <= 0)
-            throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "Capacity must be positive.");
+            throw TweenErrors.Create(TweenError.InvalidValue, nameof(capacity), capacity, "Capacity must be positive.");
 
-        StatusCode status = NativeMethods.acacia_tween_init((uint)capacity);
-        if (status != StatusCode.Ok)
-            throw new InvalidOperationException(
-                NativeErrors.Describe("TweenPlugin.Initialize failed", status));
+        Initialize(TweenCapacity.ForRoots((uint)capacity));
+    }
 
-        TweenCallbackRegistry.ResetForPlayExit();
+    public static unsafe void Initialize(TweenCapacity capacity)
+    {
+        FfiTweenCapacity native = new() { Tweens = capacity.Tweens, Sequences = capacity.Sequences,
+            TimelineNodes = capacity.TimelineNodes, Callbacks = capacity.Callbacks,
+            PendingNotifications = capacity.PendingNotifications };
+        TweenLease.Check(NativeMethods.acacia_tween_init_capacity((IntPtr)(&native)));
+    }
+
+    public static unsafe TweenStatistics GetStatistics()
+    {
+        FfiTweenStatistics native = default;
+        TweenLease.Check(NativeMethods.acacia_tween_get_statistics((IntPtr)(&native)));
+        return new(native.LiveTweens, native.LiveSequences, native.ReservedCallbacks, native.PendingNotifications);
     }
 
     /// <summary>
-    /// Single per-frame entry point: drain completion delegates first so any
-    /// finishing tween's callback runs before sequence polling, then advance
-    /// every <see cref="TweenSequence"/> playback enrolled in
-    /// <see cref="TweenSequenceRunner"/> by <paramref name="deltaSeconds"/>.
-    /// Zero managed allocation when no completions are pending and no
-    /// sequences are running.
+    /// End the current session, releasing callbacks without invoking completion
+    /// handlers. Capacity is retained and handles from the old session stay stale.
+    /// </summary>
+    public static unsafe TweenDispatchReport Reset()
+    {
+        ulong endingCallbacks = TweenCallbackRegistry.LastIssued;
+        byte started = 0;
+        TweenLease.Check(NativeMethods.acacia_tween_reset_begin((IntPtr)(&started)));
+        if (started == 0) return new(0, 0, Array.Empty<TweenCallbackFailure>());
+        try
+        {
+            TweenCallbackRegistry.SuppressThrough(endingCallbacks);
+            var state = TweenDispatch.Run(reset: true);
+            TweenCallbackRegistry.ReleaseThrough(endingCallbacks, ref state);
+            return state.Report;
+        }
+        finally
+        {
+            TweenBindingCache.ResetForPlayExit();
+            TweenLease.Check(NativeMethods.acacia_tween_reset_end());
+        }
+    }
+
+    /// <summary>
+    /// Dispatch native notifications. Engine phases advance all playback, including sequences.
     /// </summary>
     public static void Tick(float deltaSeconds)
     {
         TweenGuards.RequireDeltaTime(deltaSeconds, nameof(deltaSeconds));
-        DrainCompletions();
-        TweenSequenceRunner.Tick(deltaSeconds);
+        TweenDispatch.Run().ThrowFailures();
     }
 
     /// <summary>
-    /// Drain pending completion delegates, invoke each <see cref="Action"/> on
-    /// the calling thread, and remove them from the callback registry. Call
-    /// once per frame after the engine's Update phase. Zero managed allocation
-    /// when no completions are pending.
+    /// Advance Manual playback in phase order without dispatching user callbacks.
     /// </summary>
-    public static void DrainCompletions()
+    public static void AdvanceManual(double deltaSeconds)
     {
-        unsafe
+        TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
+        TweenLease.Check(NativeMethods.acacia_tween_advance_manual(deltaSeconds));
+    }
+
+    /// <summary>Advance one domain and phase, then dispatch its callbacks.</summary>
+    public static void Advance(double deltaSeconds, TweenClock clock = TweenClock.Manual, TweenUpdatePhase phase = TweenUpdatePhase.Update)
+    {
+        TweenSettings.RequireTime(deltaSeconds, nameof(deltaSeconds));
+        TweenErrors.RequireEnum(clock, nameof(clock));
+        TweenErrors.RequireEnum(phase, nameof(phase));
+        var error = TweenLease.CaptureError(NativeMethods.acacia_tween_advance(deltaSeconds, (byte)clock, (byte)phase));
+        TweenDispatchState dispatch;
+        try { dispatch = TweenDispatch.Run(); }
+        catch (Exception dispatchError) when (error is not null)
         {
-            Span<FfiTweenCompleted> buffer = stackalloc FfiTweenCompleted[DrainBatchSize];
-            while (true)
-            {
-                uint count = 0;
-                fixed (FfiTweenCompleted* ptr = buffer)
-                {
-                    StatusCode status = NativeMethods.acacia_tween_drain_completions(
-                        (IntPtr)ptr,
-                        (uint)buffer.Length,
-                        (IntPtr)(&count));
-                    if (status != StatusCode.Ok)
-                        throw new InvalidOperationException(
-                            NativeErrors.Describe("TweenPlugin.DrainCompletions failed", status));
-                }
-
-                int written = (int)count;
-                for (int i = 0; i < written; i++)
-                {
-                    Action? callback = TweenCallbackRegistry.Take(buffer[i].CallbackId);
-                    callback?.Invoke();
-                }
-
-                if (written < buffer.Length)
-                    return;
-            }
+            throw new AggregateException("Tween advancement and callback dispatch failed.", error, dispatchError);
         }
+        dispatch.ThrowFailures(error);
+    }
+
+    internal static void DrainQueuedCompletions() => TweenDispatch.Run(false).ThrowFailures();
+
+    public static TweenDispatchReport DrainCallbacks() => TweenDispatch.Run().Report;
+
+    public static void DrainCompletions() => TweenDispatch.Run().ThrowFailures();
+
+    internal static void DispatchBatch(ReadOnlySpan<FfiTweenCompleted> records, ref List<Exception>? failures)
+    {
+        TweenDispatchState state = new() { Exceptions = failures };
+        TweenDispatch.Batch(records, ref state);
+        failures = state.Exceptions;
     }
 }

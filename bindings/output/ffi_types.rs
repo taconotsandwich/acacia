@@ -2222,28 +2222,155 @@ pub struct FfiFfiShapePoint {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiTweenValueKind(pub u8);
+
+impl FfiTweenValueKind {
+    pub const SCALAR: Self = Self(0);
+    pub const VECTOR2: Self = Self(1);
+    pub const VECTOR3: Self = Self(2);
+    pub const VECTOR4: Self = Self(3);
+    pub const QUATERNION: Self = Self(4);
+    pub const COLOR: Self = Self(5);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiTweenCompletedFfi {
     pub tween_id_index: u32,
     pub tween_id_generation: u32,
     pub entity: u64,
     pub callback_id: u64,
+    pub invoke: u8,
+    pub value_kind: u8,
+    pub value_x: f32,
+    pub value_y: f32,
+    pub value_z: f32,
+    pub value_w: f32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiTweenDebugInfoFfi {
+pub struct FfiTweenStartFfi {
+    pub entity_bits: u64,
+    pub duration: f64,
+    pub cycles: u64,
+    pub delay: f64,
+    pub time_scale: f64,
+    pub to_x: f32,
+    pub to_y: f32,
+    pub to_z: f32,
+    pub to_w: f32,
+    pub component: u32,
+    pub byte_offset: u32,
+    pub target: u8,
+    pub property: u8,
+    pub value_kind: u8,
+    pub ease: u8,
+    pub cycle_mode: u8,
+    pub clock: u8,
+    pub update_phase: u8,
+    pub conflict: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenIdFfi {
+    pub session: u64,
     pub index: u32,
     pub generation: u32,
-    pub entity: u64,
-    pub property: u8,
-    pub ease_kind: u8,
-    pub loop_mode: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenSnapshotFfi {
+    pub elapsed: f64,
+    pub duration: f64,
+    pub progress: f64,
+    pub cycle_progress: f64,
+    pub time_scale: f64,
+    pub completed_cycles: u64,
+    pub session: u64,
+    pub index: u32,
+    pub generation: u32,
     pub state: u8,
-    pub elapsed: f32,
-    pub duration: f32,
-    pub delay: f32,
-    pub progress: f32,
+    pub outcome: u8,
+    pub is_reversing: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCurveKey {
+    pub time: f32,
+    pub value: f32,
+    pub in_tangent: f32,
+    pub out_tangent: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenDispatchReportFfi {
+    pub invoked: u32,
+    pub released: u32,
+    pub failure_count: u32,
+    pub failures: *mut core::ffi::c_void,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCallbackFailureFfi {
+    pub session: u64,
+    pub index: u32,
+    pub generation: u32,
+    pub message: *const u8,
+    pub message_length: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenCapacityFfi {
+    pub tweens: u32,
+    pub sequences: u32,
+    pub timeline_nodes: u32,
+    pub callbacks: u32,
+    pub pending_notifications: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenStatisticsFfi {
+    pub live_tweens: u32,
+    pub live_sequences: u32,
+    pub reserved_callbacks: u32,
+    pub pending_notifications: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiTweenError(pub u8);
+
+impl FfiTweenError {
+    pub const INVALID_TIME: Self = Self(0);
+    pub const INVALID_VALUE: Self = Self(1);
+    pub const TYPE_MISMATCH: Self = Self(2);
+    pub const INVALID_COMPOSITION: Self = Self(3);
+    pub const MISSING_BINDING: Self = Self(4);
+    pub const CAPACITY_EXCEEDED: Self = Self(5);
+    pub const INVALID_HANDLE: Self = Self(6);
+    pub const CONFLICTING_TARGET: Self = Self(7);
+    pub const SESSION_RESET_IN_PROGRESS: Self = Self(8);
+    pub const INITIALIZATION_MISMATCH: Self = Self(9);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTweenAdvanceDiagnosticFfi {
+    pub clock: u8,
+    pub phase: u8,
+    pub has_error: u8,
+    pub last_error: u8,
+    pub consecutive_rejections: u64,
+    pub discarded_time: f64,
 }
 
 #[repr(C)]

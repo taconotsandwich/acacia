@@ -67,6 +67,7 @@ struct TimelineDragState {
     anchor: f32,
     scale: f32,
     active: bool,
+    revision: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -151,7 +152,8 @@ impl TimelineView {
             state.point = None;
         }
         if state.drag.as_ref().is_some_and(|drag| {
-            !editable_track(view, &drag.track)
+            drag.revision != view.revision
+                || !editable_track(view, &drag.track)
                 || !view.clips.iter().any(|clip| {
                     clip.id == drag.clip
                         && clip.track_id == drag.track
@@ -166,7 +168,7 @@ impl TimelineView {
             0.0
         };
         TimelineSelection {
-            context,
+            context: serde_json::to_string(&(&context, &view.revision)).expect("timeline revision"),
             track: state.track.clone(),
             clip: state.clip.clone(),
             playhead: state.playhead,
@@ -336,10 +338,9 @@ impl TimelineView {
         if anchor.is_finite()
             && scale.is_finite()
             && scale > 0.0
-            && let Some(view) = snapshot
-                .timeline_panel
-                .as_ref()
-                .filter(|view| editable_track(view, track))
+            && let Some(view) = snapshot.timeline_panel.as_ref().filter(|view| {
+                editable_track(view, track) && (!view.is_tween || mode == TimeSpanDrag::Move)
+            })
             && let Some(clip) = view
                 .clips
                 .iter()
@@ -356,6 +357,7 @@ impl TimelineView {
                     anchor,
                     scale,
                     active: false,
+                    revision: view.revision.clone(),
                 });
             }
         }

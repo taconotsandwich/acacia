@@ -100,6 +100,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), Strin
             "animation" => AssetCreation::AnimationClip,
             "sprite-clip" => AssetCreation::SpriteClip,
             "timeline" => AssetCreation::Timeline,
+            "tween" => AssetCreation::Tween,
             "ui-document" => AssetCreation::UiDocument,
             "script" => AssetCreation::Script,
             key if key.starts_with("data:") => AssetCreation::Data(&key[5..]),

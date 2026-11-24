@@ -1,150 +1,150 @@
-//! Smoke tests for the `profiler` feature: ensure the system still ticks
-//! correctly when the feature is enabled. Profiler span content is the
-//! profiler's responsibility; we only verify the tween system tolerates the
-//! scope wrappers without behavior change.
+use crate::outcomes::reported_outcome;
+use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_tween::{
+    TweenCapacity, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenRepeat,
+    TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
+};
 
-use std::time::Instant;
-
-use acacia_core::Entity;
-use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_ecs::world::World;
-use acacia_tween::completion::{CompletionTable, TweenCompleted};
-use acacia_tween::ease::EaseKind;
-use acacia_tween::pool::{LoopMode, TweenData, TweenPool, TweenState, TweenValue};
-use acacia_tween::property::TweenProperty;
-use acacia_tween::system::tween_system_tick;
-use glam::Vec3;
-
-const EPS_TIGHT: f32 = 1e-4;
-
-fn vec3_close(a: Vec3, b: Vec3, eps: f32) -> bool {
-    (a.x - b.x).abs() < eps && (a.y - b.y).abs() < eps && (a.z - b.z).abs() < eps
-}
-
-fn make_world(pool_capacity: u32, completion_capacity: u32) -> World {
-    let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.insert_resource(TweenPool::new(pool_capacity));
-    world.insert_resource(CompletionTable::new(completion_capacity));
-    world.register_event::<TweenCompleted>();
-    world
-}
-
-#[allow(clippy::too_many_arguments)]
-fn make_position_tween(
-    entity: Entity,
-    from: Vec3,
-    to: Vec3,
-    duration: f32,
-    ease: EaseKind,
-    loop_mode: LoopMode,
-    delay: f32,
-    completion: u32,
-) -> TweenData {
-    TweenData {
-        entity,
-        property: TweenProperty::Position,
-        value_from: TweenValue::Vec3(from),
-        value_to: TweenValue::Vec3(to),
-        elapsed: 0.0,
-        duration,
-        ease_fn: ease.func(),
-        ease_kind: ease,
-        loop_mode,
-        loop_count: 0,
-        delay,
-        completion,
-        state: TweenState::Active,
-    }
-}
-
-/// Drain any spans left over from previous tests on this thread so each
-/// test sees a fresh buffer. The profiler stores spans in thread-locals,
-/// and Cargo may share a worker thread across tests.
-fn reset_profiler() {
+#[test]
+fn native_timeline_profiles_numeric_counts_without_changing_lifecycle() {
     let _ = acacia_profiler::scope::take_spans();
-    acacia_profiler::scope::set_frame_origin(Instant::now());
-}
-
-#[test]
-fn tick_with_profiler_does_not_panic_with_zero_tweens() {
-    reset_profiler();
-    let mut world = make_world(8, 4);
-    tween_system_tick(&mut world, 0.016);
-}
-
-#[test]
-fn tick_with_profiler_runs_a_tween_to_completion() {
-    reset_profiler();
-    let mut world = make_world(8, 4);
-    let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
-
-    let id = world.resource_mut::<TweenPool>().alloc(make_position_tween(
-        entity,
-        Vec3::ZERO,
-        Vec3::new(10.0, 0.0, 0.0),
-        0.1,
-        EaseKind::Linear,
-        LoopMode::Once,
-        0.0,
-        u32::MAX,
-    ));
-    assert!(id.is_valid());
-
-    // One tick of dt=0.1 takes the tween to completion.
-    tween_system_tick(&mut world, 0.1);
-
-    let lt = world.get_component::<LocalTransform3D>(entity).unwrap();
-    assert!(
-        vec3_close(lt.position, Vec3::new(10.0, 0.0, 0.0), EPS_TIGHT),
-        "completed tween should lerp to value_to, got {:?}",
-        lt.position,
-    );
-    assert_eq!(
-        world.resource::<TweenPool>().live_count(),
-        0,
-        "completed slot should be freed",
-    );
-}
-
-#[test]
-fn profiler_spans_recorded_for_tick() {
-    reset_profiler();
-    let mut world = make_world(8, 4);
-    let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
-
-    let id = world.resource_mut::<TweenPool>().alloc(make_position_tween(
-        entity,
-        Vec3::ZERO,
-        Vec3::new(1.0, 0.0, 0.0),
+    let mut world = World::new();
+    TweenPlugin::initialize(&mut world, 4).unwrap();
+    let handle = TweenClip::delay(1.0).unwrap().play(&mut world).unwrap();
+    runtime::advance(
+        &mut world,
         1.0,
-        EaseKind::Linear,
-        LoopMode::Once,
-        0.0,
-        u32::MAX,
-    ));
-    assert!(id.is_valid());
-
-    tween_system_tick(&mut world, 0.1);
-
+        TweenClock::Scaled,
+        TweenUpdatePhase::Update,
+    )
+    .unwrap();
+    assert!(!handle.is_active(&world));
     let spans = acacia_profiler::scope::take_spans();
-    assert!(
-        spans.iter().any(|s| s.name == "tween_system"),
-        "expected a `tween_system` span, got {:?}",
-        spans.iter().map(|s| &s.name).collect::<Vec<_>>(),
-    );
-    assert!(
-        spans.iter().any(|s| s.name.starts_with("tween_count=")),
-        "expected a span starting with `tween_count=`, got {:?}",
-        spans.iter().map(|s| &s.name).collect::<Vec<_>>(),
-    );
-    assert!(
-        spans
-            .iter()
-            .any(|s| s.name.starts_with("tween_completions=")),
-        "expected a span starting with `tween_completions=`, got {:?}",
-        spans.iter().map(|s| &s.name).collect::<Vec<_>>(),
-    );
+    assert!(spans.iter().any(|s| s.name == "tween_timeline"));
+    assert!(spans.iter().any(|s| s.name == "tween_playbacks=0"));
+    assert!(spans.iter().any(|s| s.name == "tween_retirements=1"));
+}
+
+#[test]
+fn maintenance_and_rejection_are_included_in_total_advance_measurements() {
+    for manual_convenience in [false, true] {
+        for rejected in [false, true] {
+            let mut world = World::new();
+            TweenPlugin::initialize(
+                &mut world,
+                TweenCapacity {
+                    tweens: 4,
+                    sequences: 4,
+                    timeline_nodes: 32,
+                    callbacks: 16,
+                    pending_notifications: 8,
+                },
+            )
+            .unwrap();
+            world.register_component::<LocalTransform3D>("Transform");
+            let settings = TweenSettings {
+                clock: TweenClock::Manual,
+                ..Default::default()
+            };
+            let healthy = TweenClip::delay(0.125)
+                .unwrap()
+                .append(TweenClip::callback(|_| panic!("unexpected marker")))
+                .unwrap()
+                .with(TweenSettings {
+                    repeat: TweenRepeat::restart(16).unwrap(),
+                    ..settings.clone()
+                })
+                .unwrap()
+                .play(&mut world)
+                .unwrap();
+            let before = healthy.get_snapshot(&world).unwrap();
+            let mut retired = Vec::new();
+            for outcome in [
+                TweenOutcome::Canceled,
+                TweenOutcome::TargetDestroyed,
+                TweenOutcome::BindingInvalidated,
+            ] {
+                let entity = world.spawn();
+                world.add_component(entity, LocalTransform3D::identity());
+                let handle = TweenClip::to(
+                    TweenTarget::local_position_3d(entity).unwrap(),
+                    glam::Vec3::X,
+                    1.,
+                    TweenSettings {
+                        delay: 10.,
+                        ..settings.clone()
+                    },
+                )
+                .unwrap()
+                .play(&mut world)
+                .unwrap();
+                handle.pause(&mut world).unwrap();
+                match outcome {
+                    TweenOutcome::Canceled => {
+                        let token = acacia_tween::TweenCancellationToken::new();
+                        token.cancel();
+                        drop(handle.wait_async(&mut world, Some(&token)).unwrap());
+                    }
+                    TweenOutcome::TargetDestroyed => {
+                        world.despawn(entity);
+                    }
+                    TweenOutcome::BindingInvalidated => {
+                        world.remove_component::<LocalTransform3D>(entity);
+                    }
+                    _ => unreachable!(),
+                }
+                retired.push((handle, outcome));
+            }
+            let _ = acacia_profiler::scope::take_spans();
+            acacia_profiler::scope::set_frame_origin(std::time::Instant::now());
+            let delta = if rejected { 2. } else { 0. };
+            let result = if manual_convenience {
+                TweenPlugin::advance_manual(&mut world, delta)
+            } else {
+                runtime::advance(
+                    &mut world,
+                    delta,
+                    TweenClock::Manual,
+                    TweenUpdatePhase::Update,
+                )
+            };
+            assert_eq!(
+                result,
+                if rejected {
+                    Err(TweenError::CapacityExceeded)
+                } else {
+                    Ok(())
+                }
+            );
+            if rejected {
+                assert_eq!(healthy.get_snapshot(&world).unwrap(), before);
+            }
+            for (handle, outcome) in retired {
+                assert_eq!(reported_outcome(&mut world, &handle), outcome);
+            }
+            let spans = acacia_profiler::scope::take_spans();
+            for name in ["tween_timeline", "tween_playbacks=1", "tween_retirements=3"] {
+                assert_eq!(
+                    spans.iter().filter(|span| span.name == name).count(),
+                    1,
+                    "{name}"
+                );
+            }
+            let total = spans
+                .iter()
+                .find(|span| span.name == "tween_timeline")
+                .unwrap();
+            for name in ["tween_maintenance", "tween_preflight"] {
+                let stages: Vec<_> = spans.iter().filter(|span| span.name == name).collect();
+                assert!(!stages.is_empty(), "{name}");
+                for stage in stages {
+                    assert!(stage.depth > total.depth);
+                    assert!(stage.start_us >= total.start_us);
+                    assert!(
+                        stage.start_us + stage.duration_us <= total.start_us + total.duration_us
+                    );
+                }
+            }
+        }
+    }
 }

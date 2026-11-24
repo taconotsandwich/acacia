@@ -168,6 +168,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         world.insert_resource(UiGpuUploadScratch::default());
     }
 
+    if !world.resources().contains::<crate::UiImageMetrics>() {
+        world.insert_resource(crate::UiImageMetrics::default());
+    }
     // The layer plan is worked out here and again when the render graph is
     // built, from the same draw list, so the slots a layer is given and the
     // buffer they are written into are sized from one calculation.
@@ -181,6 +184,10 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         return;
     };
     if draw_list.batches.is_empty() && layer_plans.is_empty() {
+        resources
+            .borrow_mut::<crate::UiImageMetrics>()
+            .unwrap()
+            .clear();
         return;
     }
     let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
@@ -285,6 +292,10 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &layer_plans,
             &mut upload_scratch.pixel_grids,
         );
+        resources
+            .borrow_mut::<crate::UiImageMetrics>()
+            .unwrap()
+            .replace_resolved(&upload_scratch.resolved_images);
         resolved_ui_image_instances_into(
             draw_list,
             &upload_scratch.resolved_images,

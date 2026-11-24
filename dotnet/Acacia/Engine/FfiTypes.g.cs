@@ -2475,6 +2475,16 @@ internal struct FfiShapePoint
 }
 
 #endif
+public enum TweenValueKind : byte
+{
+    Scalar = 0,
+    Vector2 = 1,
+    Vector3 = 2,
+    Vector4 = 3,
+    Quaternion = 4,
+    Color = 5,
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted
@@ -2483,27 +2493,136 @@ internal struct FfiTweenCompleted
     public uint TweenIdGeneration;
     public ulong Entity;
     public ulong CallbackId;
+    public byte Invoke;
+    public byte ValueKind;
+    public float ValueX;
+    public float ValueY;
+    public float ValueZ;
+    public float ValueW;
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiTweenDebugInfo
+internal struct FfiTweenStart
 {
+    public ulong EntityBits;
+    public double Duration;
+    public ulong Cycles;
+    public double Delay;
+    public double TimeScale;
+    public float ToX;
+    public float ToY;
+    public float ToZ;
+    public float ToW;
+    public uint Component;
+    public uint ByteOffset;
+    public byte Target;
+    public byte Property;
+    public byte ValueKind;
+    public byte Ease;
+    public byte CycleMode;
+    public byte Clock;
+    public byte UpdatePhase;
+    public byte Conflict;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenId
+{
+    public ulong Session;
     public uint Index;
     public uint Generation;
-    public ulong Entity;
-    public byte Property;
-    public byte EaseKind;
-    public byte LoopMode;
-    public byte State;
-    public float Elapsed;
-    public float Duration;
-    public float Delay;
-    public float Progress;
 }
 
-#endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenSnapshot
+{
+    public double Elapsed;
+    public double Duration;
+    public double Progress;
+    public double CycleProgress;
+    public double TimeScale;
+    public ulong CompletedCycles;
+    public ulong Session;
+    public uint Index;
+    public uint Generation;
+    public byte State;
+    public byte Outcome;
+    public byte IsReversing;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCurveKey
+{
+    public float Time;
+    public float Value;
+    public float InTangent;
+    public float OutTangent;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenDispatchReport
+{
+    public uint Invoked;
+    public uint Released;
+    public uint FailureCount;
+    public IntPtr Failures;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCallbackFailure
+{
+    public ulong Session;
+    public uint Index;
+    public uint Generation;
+    public IntPtr Message;
+    public uint MessageLength;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenCapacity
+{
+    public uint Tweens;
+    public uint Sequences;
+    public uint TimelineNodes;
+    public uint Callbacks;
+    public uint PendingNotifications;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenStatistics
+{
+    public uint LiveTweens;
+    public uint LiveSequences;
+    public uint ReservedCallbacks;
+    public uint PendingNotifications;
+}
+
+internal enum FfiTweenError : byte
+{
+    InvalidTime = 0,
+    InvalidValue = 1,
+    TypeMismatch = 2,
+    InvalidComposition = 3,
+    MissingBinding = 4,
+    CapacityExceeded = 5,
+    InvalidHandle = 6,
+    ConflictingTarget = 7,
+    SessionResetInProgress = 8,
+    InitializationMismatch = 9,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiTweenAdvanceDiagnostic
+{
+    public byte Clock;
+    public byte Phase;
+    public byte HasError;
+    public byte LastError;
+    public ulong ConsecutiveRejections;
+    public double DiscardedTime;
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {

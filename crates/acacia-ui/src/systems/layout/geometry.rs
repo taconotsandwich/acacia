@@ -14,6 +14,19 @@ pub(crate) struct PlacementState {
 }
 
 impl PlacementState {
+    pub(crate) fn for_nodes(node_count: usize) -> Self {
+        let mut state = Self::default();
+        state.reserve(node_count);
+        state
+    }
+
+    /// Marking holds at most one entry per node, and a prepared style write marks
+    /// nodes without allocating, so a mount sets this room aside up front.
+    pub(crate) fn reserve(&mut self, node_count: usize) {
+        self.dirty
+            .reserve(node_count.saturating_sub(self.dirty.len()));
+    }
+
     pub(crate) fn invalidate(&mut self, node: u32) {
         self.dirty.insert(node);
     }
@@ -70,11 +83,13 @@ pub(crate) fn settle(state: &mut MountedUiInstance) {
         .placements
         .entries
         .resize_with(state.node_count(), || None);
-    let dirty = std::mem::take(&mut state.placements.dirty);
+    let mut dirty = std::mem::take(&mut state.placements.dirty);
     let mut pending: BTreeSet<_> = dirty
-        .into_iter()
+        .drain()
         .map(|node| (depth(state, node), node))
         .collect();
+    // Back with its capacity, so the writes before the next layout don't allocate.
+    state.placements.dirty = dirty;
     while let Some((depth, node)) = pending.pop_first() {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Placement(node));

@@ -113,6 +113,15 @@ impl ChangeClock {
         assert_ne!(previous, u64::MAX, "change cursor exhausted");
         ChangeCursor(previous + 1)
     }
+
+    /// `next` for a caller holding the world exclusively, without a locked add.
+    #[inline]
+    pub(crate) fn next_exclusive(&mut self) -> ChangeCursor {
+        let current = self.current.get_mut();
+        assert_ne!(*current, u64::MAX, "change cursor exhausted");
+        *current += 1;
+        ChangeCursor(*current)
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -214,6 +223,13 @@ impl ComponentChangeTrackers {
         if chunk_max.load(Ordering::Relaxed) < cursor.0 {
             chunk_max.fetch_max(cursor.0, Ordering::Release);
         }
+    }
+
+    #[inline]
+    pub(crate) fn mark_changed_exclusive(&mut self, row: usize, cursor: ChangeCursor) {
+        *self.changed[row].get_mut() = cursor.0;
+        let chunk = self.chunk_changed_max[row / CHANGE_CHUNK_ROWS].get_mut();
+        *chunk = (*chunk).max(cursor.0);
     }
 
     pub(crate) fn swap_remove(&mut self, row: usize) {

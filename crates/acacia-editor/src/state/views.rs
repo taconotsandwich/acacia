@@ -79,6 +79,9 @@ pub struct TimelineClipView {
 pub struct TimelinePanelView {
     pub asset_id: String,
     pub asset_name: String,
+    pub is_tween: bool,
+    /// Changes when a tween graph changes, invalidating its positional node ids.
+    pub revision: String,
     /// Short context shown in the Timeline toolbar: "Timeline Asset" or
     /// "Timeline Instance".
     pub context_label: String,

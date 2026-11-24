@@ -196,6 +196,7 @@ fn editor_viewport_renders_ui_after_2d_world_before_composite() {
 fn editor_viewport_installs_video_ui_and_orders_overlays() {
     let app = build_editor_viewport_app();
 
+    #[cfg(feature = "editor-package-acacia-video")]
     assert!(
         app.world
             .get_resource::<acacia_video::VideoState>()

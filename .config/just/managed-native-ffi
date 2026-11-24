@@ -14,8 +14,10 @@ profile=full
 case "$*" in
 "") ;;
 --network) profile=network ;;
+--tween) profile=tween ;;
+--tween-adapters) profile=tween-adapters ;;
 *)
-    echo "usage: .config/just/managed-native-ffi [--network]" >&2
+    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters]" >&2
     exit 2
     ;;
 esac
@@ -33,8 +35,8 @@ MINGW* | MSYS* | CYGWIN*) extension=dll; prefix= ;;
 esac
 
 out=target/acacia-dev/managed-native-ffi
-if [ "$profile" = network ]; then
-    out=target/acacia-dev/managed-network-ffi
+if [ "$profile" != full ]; then
+    out=target/acacia-dev/managed-$profile-ffi
 fi
 mkdir -p "$out"
 rm -f "$out/${prefix}acacia_http.$extension" "$out/${prefix}acacia_net.$extension" \
@@ -80,7 +82,7 @@ stage() {
 runtime_features=
 for feature in acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
     acacia-physics2d acacia-physics3d acacia-terrain3d acacia-terrain2d acacia-collections internal-navigation \
-    acacia-video acacia-environment3d acacia-water acacia-tilemap acacia-tilemap3d test-fixtures; do
+    acacia-video acacia-environment3d acacia-water acacia-tilemap acacia-tilemap3d acacia-tweening test-fixtures; do
     runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature
 done
 
@@ -89,12 +91,19 @@ stage acacia_net -p acacia-net-cdylib --features acacia-net/ffi
 if [ "$profile" = network ]; then
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel
+elif [ "$profile" = tween ] || [ "$profile" = tween-adapters ]; then
+    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/internal-navigation,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures
+    if [ "$profile" = tween-adapters ]; then
+        tween_features=$tween_features,acacia-runtime/acacia-audio,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-ui,acacia-runtime/linux-x11
+    fi
+    stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
+        "$tween_features"
 else
     stage acacia_runtime -p acacia-runtime-cdylib --features "$runtime_features"
 fi
 .config/just/require-produced "$out/${prefix}acacia_http.$extension" "$out/${prefix}acacia_net.$extension" \
     "$out/${prefix}acacia_runtime.$extension"
-if [ "$profile" = network ]; then
+if [ "$profile" != full ]; then
     exit 0
 fi
 stage test_plugin --manifest-path crates/acacia-dylib/tests/fixtures/test-plugin/Cargo.toml

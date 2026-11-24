@@ -21,6 +21,12 @@ use crate::instance::{
 };
 
 impl UiObjectImageLayout {
+    /// Used position in logical pixels inside the image quad. Unknown natural
+    /// sizes follow the same fill fallback as painting.
+    pub fn position_offset(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
+        place(self.position, area, fit_size(self.fit, area, natural))
+    }
+
     /// Map a quad coordinate into its fitted image, using the same sizing and
     /// positioning rules as ordinary image instances. Coordinates outside the
     /// unit square are uncovered parts of the element.

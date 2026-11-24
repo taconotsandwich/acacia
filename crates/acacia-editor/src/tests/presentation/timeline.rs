@@ -7,6 +7,8 @@ fn snapshot() -> EditorPanelSnapshot {
     snapshot.timeline_panel = Some(TimelinePanelView {
         asset_id: "timeline".into(),
         asset_name: "Sequence".into(),
+        is_tween: false,
+        revision: String::new(),
         context_label: "Asset".into(),
         status_label: String::new(),
         editable: true,

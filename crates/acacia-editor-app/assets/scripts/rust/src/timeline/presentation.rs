@@ -36,6 +36,7 @@ impl Timeline {
             self.items.clear(commands);
             self.document = Some((document, generation));
         }
+        self.tween.publish(commands, document, snapshot);
         let view = snapshot.timeline_panel.as_ref();
         let selection = &snapshot.timeline_selection;
         self.context = selection.context.clone();
@@ -142,6 +143,14 @@ impl Timeline {
         let lane_height = acacia_editor_theme::LANE_HEIGHT;
         let mut geometry = BTreeMap::<String, Vec<(&str, f32)>>::new();
         let tracks = view.map(|view| view.tracks.as_slice()).unwrap_or_default();
+        if let Some(element) = elements.get("timeline-lane-content") {
+            style(
+                commands,
+                element,
+                "height",
+                tracks.len().max(1) as f32 * lane_height,
+            );
+        }
         let changed = collections.publish(
             commands,
             document,
@@ -226,27 +235,31 @@ impl Timeline {
                         .drag
                         .as_ref()
                         .filter(|drag| drag.clip == clip.id && drag.track == clip.track_id);
-                    let start = preview.map_or(clip.start as f32, |drag| drag.range.start as f32);
-                    let duration =
-                        preview.map_or(clip.duration as f32, |drag| drag.range.duration as f32);
+                    let start = preview.map_or(clip.start, |drag| drag.range.start);
+                    let duration = preview.map_or(clip.duration, |drag| drag.range.duration);
                     let key = clip_key(&clip.track_id, &clip.id);
                     geometry.insert(
                         format!("clip:{key}"),
                         vec![
-                            ("left", GUTTER + start * scale),
+                            ("left", GUTTER + bounded_pixels(start, scale)),
                             ("top", lane as f32 * lane_height + 4.0),
-                            ("width", (duration * scale).max(3.0)),
+                            ("width", bounded_pixels(duration, scale).max(3.0)),
                         ],
                     );
                     let label = clip.payload.first().map_or(&clip.id, |row| &row.value);
-                    Some(UiCollectionRow::new(key).text("label", label).text(
-                        "class",
-                        if selection.clip == clip.id && selection.track == clip.track_id {
-                            "selected"
-                        } else {
-                            ""
-                        },
-                    ))
+                    Some(
+                        UiCollectionRow::new(key)
+                            .text("label", label)
+                            .text(
+                                "class",
+                                if selection.clip == clip.id && selection.track == clip.track_id {
+                                    "selected"
+                                } else {
+                                    ""
+                                },
+                            )
+                            .flag("trimmable", view.is_some_and(|view| !view.is_tween)),
+                    )
                 })
                 .collect(),
         );
@@ -397,4 +410,8 @@ fn style(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: 
             UiLengthPercentage::px(value),
         )),
     );
+}
+
+fn bounded_pixels(seconds: f64, scale: f32) -> f32 {
+    (seconds * f64::from(scale)).clamp(-f64::from(f32::MAX) / 4., f64::from(f32::MAX) / 4.) as f32
 }

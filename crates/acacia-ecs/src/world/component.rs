@@ -366,6 +366,17 @@ impl World {
             .for_each(|(table, rows)| table.write_rows(component, rows, cursor));
     }
 
+    /// Read a component through exclusive access. Unlike `get_component` this
+    /// takes no lock, whose atomics wait for all pending stores to reach memory.
+    /// Unlike `get_component_mut` it records no change.
+    pub fn read_component<T: 'static>(&mut self, entity: Entity) -> Option<&T> {
+        let (archetype_id, row) = self.entity_location(entity)?;
+        let table = self.archetypes.get_mut(archetype_id);
+        table
+            .typed_slice_mut_by_id::<T>(ComponentTypeId::of::<T>())?
+            .get(row)
+    }
+
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
         self.get_component_mut_by_id(entity, ComponentTypeId::of::<T>())
@@ -377,12 +388,10 @@ impl World {
         type_id: ComponentTypeId,
     ) -> Option<&mut T> {
         let (archetype_id, row) = self.entity_location(entity)?;
-        if !self.archetypes.get(archetype_id).has_component(type_id) {
+        let table = self.archetypes.get_mut(archetype_id);
+        if !table.mark_changed_exclusive(type_id, row, &mut self.change_clock) {
             return None;
         }
-        let change = self.change_clock.next();
-        let table = self.archetypes.get_mut(archetype_id);
-        table.mark_changed(type_id, row, change);
         table
             .typed_slice_mut_by_id::<T>(type_id)
             .expect("typed get resolved to a non-typed component column")

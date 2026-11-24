@@ -1,4 +1,34 @@
 [[types]]
+name = "TweenValueKind"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Scalar", "Vector2", "Vector3", "Vector4", "Quaternion", "Color"]
+
+[[functions]]
+name = "acacia_tween_binding_register"
+returns = "StatusCode"
+params = [
+    { name = "component", type = "u32" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value_kind", type = "u8" },
+    { name = "offset", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_binding_resolve"
+returns = "StatusCode"
+params = [
+    { name = "component", type = "u32" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "value_kind", type = "u8" },
+    { name = "output", type = "*mut u32" },
+]
+
+[[types]]
 name = "TweenCompletedFfi"
 kind = "struct"
 generate_ffi = true
@@ -8,25 +38,12 @@ fields = [
     { name = "tween_id_generation", type = "u32" },
     { name = "entity", type = "u64" },
     { name = "callback_id", type = "u64" },
-]
-
-[[types]]
-name = "TweenDebugInfoFfi"
-kind = "struct"
-generate_ffi = true
-csharp_name = "FfiTweenDebugInfo"
-fields = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "entity", type = "u64" },
-    { name = "property", type = "u8" },
-    { name = "ease_kind", type = "u8" },
-    { name = "loop_mode", type = "u8" },
-    { name = "state", type = "u8" },
-    { name = "elapsed", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "delay", type = "f32" },
-    { name = "progress", type = "f32" },
+    { name = "invoke", type = "u8" },
+    { name = "value_kind", type = "u8" },
+    { name = "value_x", type = "f32" },
+    { name = "value_y", type = "f32" },
+    { name = "value_z", type = "f32" },
+    { name = "value_w", type = "f32" },
 ]
 
 [[functions]]
@@ -35,193 +52,13 @@ returns = "StatusCode"
 params = [
     { name = "capacity", type = "u32" },
 ]
-doc = "Initialize the tween pool, registry, completion table, and FFI queue resources. Idempotent."
+doc = "Ensure the native timeline, binding registry, and FFI queue are initialized. Idempotent."
 
 [[functions]]
-name = "acacia_tween_create_position"
+name = "acacia_tween_reset"
 returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "to_x", type = "f32" },
-    { name = "to_y", type = "f32" },
-    { name = "to_z", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "out_index", type = "*mut u32" },
-    { name = "out_generation", type = "*mut u32" },
-]
-doc = "Create a position tween from the entity's current LocalTransform3D.position to (to_x, to_y, to_z)."
-
-[[functions]]
-name = "acacia_tween_create_rotation"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "to_x", type = "f32" },
-    { name = "to_y", type = "f32" },
-    { name = "to_z", type = "f32" },
-    { name = "to_w", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "out_index", type = "*mut u32" },
-    { name = "out_generation", type = "*mut u32" },
-]
-doc = "Create a rotation tween (slerp) from the entity's current rotation to the given quaternion."
-
-[[functions]]
-name = "acacia_tween_create_scale"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "to_x", type = "f32" },
-    { name = "to_y", type = "f32" },
-    { name = "to_z", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "out_index", type = "*mut u32" },
-    { name = "out_generation", type = "*mut u32" },
-]
-doc = "Create a non-uniform scale tween from the entity's current LocalTransform3D.scale to (to_x, to_y, to_z)."
-
-[[functions]]
-name = "acacia_tween_create_uniform_scale"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "to", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "out_index", type = "*mut u32" },
-    { name = "out_generation", type = "*mut u32" },
-]
-doc = "Create a uniform scale tween broadcast to every component of LocalTransform3D.scale."
-
-[[functions]]
-name = "acacia_tween_create_float"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "component_type", type = "u32" },
-    { name = "byte_offset", type = "u32" },
-    { name = "to", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "out_index", type = "*mut u32" },
-    { name = "out_generation", type = "*mut u32" },
-]
-doc = "Create an f32 tween at byte_offset inside the named component."
-
-[[functions]]
-name = "acacia_tween_create_color"
-returns = "StatusCode"
-params = [
-    { name = "entity", type = "Entity" },
-    { name = "component_type", type = "u32" },
-    { name = "byte_offset", type = "u32" },
-    { name = "to_r", type = "f32" },
-    { name = "to_g", type = "f32" },
-    { name = "to_b", type = "f32" },
-    { name = "to_a", type = "f32" },
-    { name = "duration", type = "f32" },
-    { name = "out_index", type = "*mut u32" },
-    { name = "out_generation", type = "*mut u32" },
-]
-doc = "Create a Vec4 color tween at byte_offset inside the named component."
-
-[[functions]]
-name = "acacia_tween_set_ease"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "ease", type = "u8" },
-]
-doc = "Set the easing function for a live tween. `ease` must be a valid EaseKind discriminant."
-
-[[functions]]
-name = "acacia_tween_set_delay"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "delay", type = "f32" },
-]
-doc = "Set the initial delay (seconds) before interpolation begins."
-
-[[functions]]
-name = "acacia_tween_set_loops"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "count", type = "u32" },
-    { name = "mode", type = "u8" },
-]
-doc = "Configure loop behaviour. mode: 0=Once, 1=Loop, 2=PingPong. count=0 means infinite for Loop and PingPong."
-
-[[functions]]
-name = "acacia_tween_set_from"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-    { name = "z", type = "f32" },
-    { name = "w", type = "f32" },
-]
-doc = "Override the tween's start value. The four floats are reinterpreted to match the tween's property variant."
-
-[[functions]]
-name = "acacia_tween_pause"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-]
-doc = "Pause a running tween. The tween system stops advancing elapsed time."
-
-[[functions]]
-name = "acacia_tween_resume"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-]
-doc = "Resume a paused tween."
-
-[[functions]]
-name = "acacia_tween_kill"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-]
-doc = "Free the slot immediately. Does not write the target component and does not fire OnComplete."
-
-[[functions]]
-name = "acacia_tween_complete"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-]
-doc = "Jump the tween to t=1.0, fire OnComplete if registered, and free the slot."
-
-[[functions]]
-name = "acacia_tween_is_active"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "out_active", type = "*mut u8" },
-]
-doc = "Write 1 to out_active when the slot is allocated (paused tweens count as active), 0 otherwise."
-
-[[functions]]
-name = "acacia_tween_set_on_complete"
-returns = "StatusCode"
-params = [
-    { name = "index", type = "u32" },
-    { name = "generation", type = "u32" },
-    { name = "callback_id", type = "u64" },
-]
-doc = "Register an opaque callback id surfaced via acacia_tween_drain_completions when the tween finishes."
+params = []
+doc = "Terminate all playbacks with SessionReset and convert pending callbacks to release notifications. Preserve capacity and handle generations."
 
 [[functions]]
 name = "acacia_tween_kill_all_for_entity"
@@ -249,12 +86,437 @@ params = [
 ]
 doc = "Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count."
 
+[[types]]
+name = "TweenStartFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenStart"
+fields = [
+    { name = "entity_bits", type = "u64" },
+    { name = "duration", type = "f64" },
+    { name = "cycles", type = "u64" },
+    { name = "delay", type = "f64" },
+    { name = "time_scale", type = "f64" },
+    { name = "to_x", type = "f32" },
+    { name = "to_y", type = "f32" },
+    { name = "to_z", type = "f32" },
+    { name = "to_w", type = "f32" },
+    { name = "component", type = "u32" },
+    { name = "byte_offset", type = "u32" },
+    { name = "target", type = "u8" },
+    { name = "property", type = "u8" },
+    { name = "value_kind", type = "u8" },
+    { name = "ease", type = "u8" },
+    { name = "cycle_mode", type = "u8" },
+    { name = "clock", type = "u8" },
+    { name = "update_phase", type = "u8" },
+    { name = "conflict", type = "u8" },
+]
+
+[[types]]
+name = "TweenIdFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenId"
+fields = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+]
+
+[[types]]
+name = "TweenSnapshotFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenSnapshot"
+fields = [
+    { name = "elapsed", type = "f64" },
+    { name = "duration", type = "f64" },
+    { name = "progress", type = "f64" },
+    { name = "cycle_progress", type = "f64" },
+    { name = "time_scale", type = "f64" },
+    { name = "completed_cycles", type = "u64" },
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "state", type = "u8" },
+    { name = "outcome", type = "u8" },
+    { name = "is_reversing", type = "u8" },
+]
+
 [[functions]]
-name = "acacia_tween_debug_list"
+name = "acacia_tween_clip_play"
 returns = "StatusCode"
 params = [
-    { name = "out_buffer", type = "*mut TweenDebugInfoFfi" },
-    { name = "buffer_capacity", type = "u32" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "out_id", type = "*mut TweenIdFfi" },
+]
+
+[[functions]]
+name = "acacia_tween_clip_validate_definition"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_lease_release"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*mut void" },
+]
+
+[[functions]]
+name = "acacia_tween_lease_snapshot"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*const void" },
+    { name = "output", type = "*mut TweenSnapshotFfi" },
+]
+
+[[functions]]
+name = "acacia_tween_lease_control"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*const void" },
+    { name = "operation", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_tween_playback_snapshot"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "output", type = "*mut TweenSnapshotFfi" },
+    { name = "found", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_playback_control"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "operation", type = "u8" },
+    { name = "value", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_tween_playback_observe"
+returns = "StatusCode"
+params = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "observer", type = "u64" },
+    { name = "out_lease", type = "*mut *mut void" },
+]
+
+[[functions]]
+name = "acacia_tween_advance"
+returns = "StatusCode"
+params = [
+    { name = "delta", type = "f64" },
+    { name = "clock", type = "u8" },
+    { name = "phase", type = "u8" },
+]
+
+[[functions]]
+name = "acacia_tween_dispatch"
+returns = "StatusCode"
+params = [
+]
+
+[[types]]
+name = "TweenCurveKey"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenCurveKey"
+fields = [
+    { name = "time", type = "f32" },
+    { name = "value", type = "f32" },
+    { name = "in_tangent", type = "f32" },
+    { name = "out_tangent", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_tween_curve_create"
+returns = "StatusCode"
+params = [
+    { name = "keys", type = "*const TweenCurveKey" },
+    { name = "count", type = "u32" },
+    { name = "interpolation", type = "u8" },
+    { name = "output", type = "*mut *mut void" },
+]
+
+[[functions]]
+name = "acacia_tween_curve_release"
+returns = "StatusCode"
+params = [{ name = "curve", type = "*mut void" }]
+
+[[functions]]
+name = "acacia_tween_curve_evaluate"
+returns = "StatusCode"
+params = [
+    { name = "curve", type = "*const void" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_tween_ease_evaluate"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "time", type = "f32" },
+    { name = "output", type = "*mut f32" },
+]
+
+[[functions]]
+name = "acacia_tween_preview_begin"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "output", type = "*mut *mut void" },
+]
+
+[[functions]]
+name = "acacia_tween_preview_seek"
+returns = "StatusCode"
+params = [
+    { name = "preview", type = "*const void" },
+    { name = "time", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_tween_preview_restore"
+returns = "StatusCode"
+params = [{ name = "preview", type = "*const void" }]
+
+[[functions]]
+name = "acacia_tween_preview_release"
+returns = "StatusCode"
+params = [{ name = "preview", type = "*mut void" }]
+
+[[functions]]
+name = "acacia_tween_copy_snapshots"
+returns = "StatusCode"
+params = [
+    { name = "offset", type = "u32" },
+    { name = "output", type = "*mut TweenSnapshotFfi" },
+    { name = "capacity", type = "u32" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Fill out_buffer with debug snapshots for up to buffer_capacity live tweens. Writes the actual count into out_count."
+
+[[functions]]
+name = "acacia_tween_advance_manual"
+returns = "StatusCode"
+params = [
+    { name = "delta", type = "f64" },
+]
+
+[[types]]
+name = "TweenDispatchReportFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenDispatchReport"
+fields = [
+    { name = "invoked", type = "u32" },
+    { name = "released", type = "u32" },
+    { name = "failure_count", type = "u32" },
+    { name = "failures", type = "*mut void" },
+]
+
+[[types]]
+name = "TweenCallbackFailureFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenCallbackFailure"
+fields = [
+    { name = "session", type = "u64" },
+    { name = "index", type = "u32" },
+    { name = "generation", type = "u32" },
+    { name = "message", type = "*const u8" },
+    { name = "message_length", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_drain_callbacks"
+returns = "StatusCode"
+params = [{ name = "output", type = "*mut TweenDispatchReportFfi" }]
+
+[[functions]]
+name = "acacia_tween_callback_failure"
+returns = "StatusCode"
+params = [
+    { name = "failures", type = "*const void" },
+    { name = "index", type = "u32" },
+    { name = "output", type = "*mut TweenCallbackFailureFfi" },
+]
+
+[[functions]]
+name = "acacia_tween_callback_failures_release"
+returns = "StatusCode"
+params = [{ name = "failures", type = "*mut void" }]
+
+[[functions]]
+name = "acacia_tween_reset_begin"
+returns = "StatusCode"
+params = [{ name = "started", type = "*mut u8" }]
+
+[[functions]]
+name = "acacia_tween_reset_end"
+returns = "StatusCode"
+params = []
+
+[[functions]]
+name = "acacia_tween_reset_dispatch"
+returns = "StatusCode"
+params = [{ name = "output", type = "*mut TweenDispatchReportFfi" }]
+
+[[types]]
+name = "TweenCapacityFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenCapacity"
+fields = [
+    { name = "tweens", type = "u32" },
+    { name = "sequences", type = "u32" },
+    { name = "timeline_nodes", type = "u32" },
+    { name = "callbacks", type = "u32" },
+    { name = "pending_notifications", type = "u32" },
+]
+
+[[types]]
+name = "TweenStatisticsFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenStatistics"
+fields = [
+    { name = "live_tweens", type = "u32" },
+    { name = "live_sequences", type = "u32" },
+    { name = "reserved_callbacks", type = "u32" },
+    { name = "pending_notifications", type = "u32" },
+]
+
+[[functions]]
+name = "acacia_tween_init_capacity"
+returns = "StatusCode"
+params = [{ name = "capacity", type = "*const TweenCapacityFfi" }]
+
+[[functions]]
+name = "acacia_tween_get_statistics"
+returns = "StatusCode"
+params = [{ name = "output", type = "*mut TweenStatisticsFfi" }]
+
+[[functions]]
+name = "acacia_tween_lease_observe"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*const void" },
+    { name = "kind", type = "u8" },
+    { name = "applied", type = "*mut u8" },
+]
+
+[[functions]]
+name = "acacia_tween_lease_wait"
+returns = "StatusCode"
+params = [
+    { name = "lease", type = "*const void" },
+    { name = "callback", type = "*const void" },
+    { name = "context", type = "*mut void" },
+]
+
+[[types]]
+name = "TweenError"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+csharp_name = "FfiTweenError"
+public = false
+variants = ["InvalidTime", "InvalidValue", "TypeMismatch", "InvalidComposition", "MissingBinding", "CapacityExceeded", "InvalidHandle", "ConflictingTarget", "SessionResetInProgress", "InitializationMismatch"]
+
+[[functions]]
+name = "acacia_tween_last_error"
+returns = "u8"
+params = []
+
+[[functions]]
+name = "acacia_tween_definition_create"
+returns = "StatusCode"
+params = [
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "output", type = "*mut *mut void" },
+]
+
+[[functions]]
+name = "acacia_tween_definition_play"
+returns = "StatusCode"
+params = [
+    { name = "definition", type = "*const void" },
+    { name = "bytes", type = "*const u8" },
+    { name = "length", type = "u32" },
+    { name = "output", type = "*mut TweenIdFfi" },
+]
+
+[[functions]]
+name = "acacia_tween_start"
+returns = "StatusCode"
+params = [
+    { name = "request", type = "*const TweenStartFfi" },
+    { name = "output", type = "*mut TweenIdFfi" },
+]
+
+[[functions]]
+name = "acacia_tween_definition_release"
+returns = "StatusCode"
+params = [{ name = "definition", type = "*mut void" }]
+
+[[functions]]
+name = "acacia_tween_output_create"
+returns = "StatusCode"
+params = [
+    { name = "kind", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+    { name = "lease", type = "*mut *mut void" },
+    { name = "id", type = "*mut u64" },
+]
+
+[[functions]]
+name = "acacia_tween_output_release"
+returns = "StatusCode"
+params = [{ name = "lease", type = "*mut void" }]
+
+[[types]]
+name = "TweenAdvanceDiagnosticFfi"
+kind = "struct"
+generate_ffi = true
+csharp_name = "FfiTweenAdvanceDiagnostic"
+fields = [
+    { name = "clock", type = "u8" },
+    { name = "phase", type = "u8" },
+    { name = "has_error", type = "u8" },
+    { name = "last_error", type = "u8" },
+    { name = "consecutive_rejections", type = "u64" },
+    { name = "discarded_time", type = "f64" },
+]
+
+[[functions]]
+name = "acacia_tween_copy_scheduled_diagnostics"
+returns = "StatusCode"
+params = [
+    { name = "output", type = "*mut TweenAdvanceDiagnosticFfi" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+]

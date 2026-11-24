@@ -1,27 +1,6 @@
-//! FFI surface for the Rust tween system. See spec 7f §5.
-//!
-//! This crate owns the tween domain's `#[unsafe(no_mangle)] extern "C"` exports. The
-//! descriptors they are generated from live beside them in `api/tween.toml`,
-//! registered with acacia-bindgen through `API_SOURCE_DIRS`. The table below
-//! is the domain's side of the [`acacia_scripting_core::domain_ffi`] contract:
-//! `tests/integration/ffi.rs` asserts it names every export this crate
-//! declares, and that each one is carried by the runtime's generated
-//! retention list.
+//! C ABI for immutable definitions, retained playback leases, and callback delivery.
+use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 
-use acacia_core::Entity;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice};
-use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::{StatusCode, report};
-
-use crate::completion::{CompletionQueueFfi, CompletionTable, TweenCompletedFfiEntry};
-use crate::ease::EaseKind;
-use crate::pool::{LoopMode, TweenData, TweenId, TweenPool};
-use crate::property::{TweenProperty, write_interpolated_value};
-use crate::registry::TweenRegistry;
-
-/// FFI-exposed completion record. Layout matches [`TweenCompletedFfiEntry`]
-/// in the engine crate; the two are kept in sync via the bindgen layout
-/// assertions.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct TweenCompletedFfi {
@@ -29,278 +8,128 @@ pub struct TweenCompletedFfi {
     pub tween_id_generation: u32,
     pub entity: u64,
     pub callback_id: u64,
+    pub invoke: u8,
+    pub value_kind: u8,
+    pub value_x: f32,
+    pub value_y: f32,
+    pub value_z: f32,
+    pub value_w: f32,
 }
 
-/// FFI-exposed debug snapshot of a live tween slot. Filled by
-/// [`acacia_tween_debug_list`] for the editor's tween debugger panel.
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-pub struct TweenDebugInfoFfi {
-    pub index: u32,
-    pub generation: u32,
-    pub entity: u64,
-    pub property: u8,
-    pub ease_kind: u8,
-    pub loop_mode: u8,
-    pub state: u8,
-    pub elapsed: f32,
-    pub duration: f32,
-    pub delay: f32,
-    pub progress: f32,
-}
-
-const PROPERTY_POSITION: u8 = 0;
-const PROPERTY_ROTATION: u8 = 1;
-const PROPERTY_SCALE: u8 = 2;
-const PROPERTY_UNIFORM_SCALE: u8 = 3;
-const PROPERTY_FLOAT: u8 = 4;
-const PROPERTY_COLOR: u8 = 5;
-
-const LOOP_MODE_ONCE: u8 = 0;
-const LOOP_MODE_LOOP: u8 = 1;
-const LOOP_MODE_PING_PONG: u8 = 2;
-
-#[inline]
-pub(crate) fn ease_from_u8(value: u8) -> Option<EaseKind> {
-    if (value as usize) < EaseKind::ALL.len() {
-        Some(EaseKind::ALL[value as usize])
-    } else {
-        None
-    }
-}
-
-#[inline]
-fn property_to_u8(property: &TweenProperty) -> u8 {
-    match property {
-        TweenProperty::Position => PROPERTY_POSITION,
-        TweenProperty::Rotation => PROPERTY_ROTATION,
-        TweenProperty::Scale => PROPERTY_SCALE,
-        TweenProperty::UniformScale => PROPERTY_UNIFORM_SCALE,
-        TweenProperty::Float { .. } => PROPERTY_FLOAT,
-        TweenProperty::Color { .. } => PROPERTY_COLOR,
-    }
-}
-
-#[inline]
-fn loop_mode_to_u8(mode: LoopMode) -> u8 {
-    match mode {
-        LoopMode::Once => LOOP_MODE_ONCE,
-        LoopMode::Loop(_) => LOOP_MODE_LOOP,
-        LoopMode::PingPong(_) => LOOP_MODE_PING_PONG,
-    }
-}
-
-#[inline]
-pub(crate) fn loop_mode_from_u8(mode: u8, count: u32) -> Option<LoopMode> {
-    match mode {
-        LOOP_MODE_ONCE => Some(LoopMode::Once),
-        LOOP_MODE_LOOP => Some(LoopMode::Loop(count)),
-        LOOP_MODE_PING_PONG => Some(LoopMode::PingPong(count)),
-        _ => None,
-    }
-}
-
-#[inline]
-fn entity_to_bits(entity: Entity) -> u64 {
-    (entity.generation() as u64) << 32 | entity.index() as u64
-}
-
-mod create;
-pub use create::{
-    acacia_tween_create_color, acacia_tween_create_float, acacia_tween_create_position,
-    acacia_tween_create_rotation, acacia_tween_create_scale, acacia_tween_create_uniform_scale,
-};
-
-mod config;
-pub use config::{
-    acacia_tween_set_delay, acacia_tween_set_ease, acacia_tween_set_from, acacia_tween_set_loops,
-};
-
-mod control;
-pub use control::{
-    acacia_tween_active_count, acacia_tween_is_active, acacia_tween_kill,
-    acacia_tween_kill_all_for_entity, acacia_tween_pause, acacia_tween_resume,
-};
-
+mod binding;
+#[cfg(all(
+    feature = "test-fixtures",
+    feature = "camera-2d",
+    feature = "camera-3d"
+))]
+#[path = "../tests/support/camera_fixture.rs"]
+pub mod camera_test_fixtures;
+mod capacity;
 mod completion;
-pub use completion::{acacia_tween_drain_completions, acacia_tween_set_on_complete};
+mod control;
+mod curve;
+mod definition;
+pub use definition::{
+    acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release,
+};
+mod diagnostics;
+mod dispatch;
+mod error;
+#[cfg(all(feature = "test-fixtures", feature = "material"))]
+#[path = "../tests/support/material_fixture.rs"]
+pub mod material_test_fixtures;
+mod output;
+#[cfg(feature = "test-fixtures")]
+#[path = "../tests/support/output_fixture.rs"]
+pub mod output_test_fixtures;
+mod playback;
+pub use output::{acacia_tween_output_create, acacia_tween_output_release};
+mod preview;
+mod session;
+mod wait;
+pub use wait::acacia_tween_lease_wait;
+#[cfg(all(feature = "test-fixtures", feature = "audio"))]
+#[path = "../tests/support/audio_fixture.rs"]
+pub mod audio_test_fixtures;
+#[cfg(all(feature = "test-fixtures", feature = "ui"))]
+#[path = "../tests/support/ui_fixture.rs"]
+pub mod ui_test_fixtures;
+pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};
+pub use capacity::{
+    TweenCapacityFfi, TweenStatisticsFfi, acacia_tween_get_statistics, acacia_tween_init_capacity,
+    acacia_tween_lease_observe,
+};
+pub use completion::acacia_tween_drain_completions;
+pub use control::{acacia_tween_active_count, acacia_tween_kill_all_for_entity};
+pub use curve::{
+    acacia_tween_curve_create, acacia_tween_curve_evaluate, acacia_tween_curve_release,
+    acacia_tween_ease_evaluate,
+};
+pub use diagnostics::{
+    TweenAdvanceDiagnosticFfi, acacia_tween_copy_scheduled_diagnostics, acacia_tween_copy_snapshots,
+};
+pub use dispatch::{
+    TweenCallbackFailureFfi, TweenDispatchReportFfi, acacia_tween_callback_failure,
+    acacia_tween_callback_failures_release, acacia_tween_drain_callbacks,
+    acacia_tween_reset_dispatch,
+};
+pub use error::acacia_tween_last_error;
+pub use playback::{
+    TweenIdFfi, TweenSnapshotFfi, TweenStartFfi, acacia_tween_advance, acacia_tween_advance_manual,
+    acacia_tween_clip_play, acacia_tween_clip_validate_definition, acacia_tween_dispatch,
+    acacia_tween_lease_control, acacia_tween_lease_release, acacia_tween_lease_snapshot,
+    acacia_tween_playback_control, acacia_tween_playback_observe, acacia_tween_playback_snapshot,
+    acacia_tween_start,
+};
+pub use preview::{
+    acacia_tween_preview_begin, acacia_tween_preview_release, acacia_tween_preview_restore,
+    acacia_tween_preview_seek,
+};
+pub use session::{acacia_tween_reset_begin, acacia_tween_reset_end};
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "tween",
     exports: [
-        acacia_tween_active_count,
-        acacia_tween_complete,
-        acacia_tween_create_color,
-        acacia_tween_create_float,
-        acacia_tween_create_position,
-        acacia_tween_create_rotation,
-        acacia_tween_create_scale,
-        acacia_tween_create_uniform_scale,
-        acacia_tween_debug_list,
-        acacia_tween_drain_completions,
-        acacia_tween_init,
-        acacia_tween_is_active,
-        acacia_tween_kill,
-        acacia_tween_kill_all_for_entity,
-        acacia_tween_pause,
-        acacia_tween_resume,
-        acacia_tween_set_delay,
-        acacia_tween_set_ease,
-        acacia_tween_set_from,
-        acacia_tween_set_loops,
-        acacia_tween_set_on_complete,
+        acacia_tween_definition_create, acacia_tween_definition_play, acacia_tween_definition_release,
+        acacia_tween_last_error, acacia_tween_output_create, acacia_tween_output_release,
+        acacia_tween_init_capacity, acacia_tween_get_statistics, acacia_tween_lease_observe,
+        acacia_tween_reset_begin, acacia_tween_reset_end, acacia_tween_reset_dispatch,
+        acacia_tween_drain_callbacks, acacia_tween_callback_failure, acacia_tween_callback_failures_release,
+        acacia_tween_clip_validate_definition, acacia_tween_copy_snapshots, acacia_tween_copy_scheduled_diagnostics,
+        acacia_tween_preview_begin, acacia_tween_preview_seek, acacia_tween_preview_restore, acacia_tween_preview_release,
+        acacia_tween_binding_register, acacia_tween_binding_resolve,
+        acacia_tween_clip_play, acacia_tween_start, acacia_tween_lease_release, acacia_tween_lease_snapshot, acacia_tween_lease_wait,
+        acacia_tween_lease_control, acacia_tween_playback_snapshot, acacia_tween_playback_control,
+        acacia_tween_playback_observe, acacia_tween_advance_manual, acacia_tween_advance, acacia_tween_dispatch,
+        acacia_tween_curve_create, acacia_tween_curve_release, acacia_tween_curve_evaluate,
+        acacia_tween_ease_evaluate, acacia_tween_active_count, acacia_tween_kill_all_for_entity,
+        acacia_tween_drain_completions, acacia_tween_init, acacia_tween_reset,
     ],
 }
 
-/// Initialize the tween resources in the active World. No-op when they are
-/// already present, so this is safe to call multiple times.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_init(capacity: u32) -> StatusCode {
-    let result = with_world_mut(|world| {
-        if world.get_resource::<TweenPool>().is_none() {
-            world.insert_resource(TweenPool::new(capacity));
-        }
-        if world.get_resource::<TweenRegistry>().is_none() {
-            world.insert_resource(TweenRegistry::default());
-        }
-        if world.get_resource::<CompletionTable>().is_none() {
-            world.insert_resource(CompletionTable::new(capacity / 4));
-        }
-        if world.get_resource::<CompletionQueueFfi>().is_none() {
-            world.insert_resource(CompletionQueueFfi::default());
-        }
-        StatusCode::Ok
-    });
-    result.unwrap_or(StatusCode::InternalError)
+    error::boundary(|| {
+        write_world(|world| {
+            crate::TweenPlugin::initialize(world, capacity)
+                .map_or_else(error::status, |()| StatusCode::Ok)
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
 }
 
-#[inline]
-pub(crate) fn with_tween_mut<F>(index: u32, generation: u32, f: F) -> StatusCode
-where
-    F: FnOnce(&mut TweenData) -> StatusCode,
-{
-    let result = with_world_mut(|world| {
-        let Some(pool) = world.get_resource_mut::<TweenPool>() else {
-            return StatusCode::InternalError;
-        };
-        match pool.get_mut(TweenId { index, generation }) {
-            Some(tween) => f(tween),
-            None => StatusCode::InvalidHandle,
-        }
-    });
-    result.unwrap_or(StatusCode::InternalError)
-}
-
-/// Jump the tween to `t = 1.0`, fire OnComplete if registered, and free the
-/// slot.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tween_complete(index: u32, generation: u32) -> StatusCode {
-    let result = with_world_mut(|world| {
-        let id = TweenId { index, generation };
-        let (entity, property, value_from, value_to, completion, ease_fn) = {
-            let Some(pool) = world.get_resource_mut::<TweenPool>() else {
-                return StatusCode::InternalError;
-            };
-            let Some(tween) = pool.get_mut(id) else {
-                return StatusCode::InvalidHandle;
-            };
-            (
-                tween.entity,
-                tween.property,
-                tween.value_from,
-                tween.value_to,
-                tween.completion,
-                tween.ease_fn,
-            )
-        };
-
-        // Apply the easing's f(1) which is invariantly 1.0 across all kinds;
-        // call the function anyway so any future custom easings are honored.
-        let final_t = ease_fn(1.0).clamp(0.0, 1.0);
-        let _ = write_interpolated_value(world, entity, &property, &value_from, &value_to, final_t);
-
-        if completion != u32::MAX {
-            let callback_id = world
-                .get_resource_mut::<CompletionTable>()
-                .and_then(|table| table.take(completion))
-                .unwrap_or(0);
-            world.send_event(crate::completion::TweenCompleted {
-                tween_id: id,
-                entity,
-                callback_id,
-            });
-            if let Some(queue) = world.get_resource_mut::<CompletionQueueFfi>() {
-                queue.pending.push(TweenCompletedFfiEntry {
-                    tween_id_index: id.index,
-                    tween_id_generation: id.generation,
-                    entity_bits: entity_to_bits(entity),
-                    callback_id,
-                });
-            }
-        }
-
-        let Some(pool) = world.get_resource_mut::<TweenPool>() else {
-            return StatusCode::InternalError;
-        };
-        pool.free(id);
-        StatusCode::Ok
-    });
-    result.unwrap_or(StatusCode::InternalError)
-}
-
-/// Fill `out_buffer` with debug snapshots for up to `buffer_capacity` live
-/// tweens. The actual number written is stored at `out_count`.
-///
-/// # Safety
-///
-/// Unless `buffer_capacity` is zero, `out_buffer` must point to
-/// `buffer_capacity` writable entries.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_debug_list(
-    out_buffer: *mut TweenDebugInfoFfi,
-    buffer_capacity: u32,
-    out_count: Out<'_, u32>,
-) -> StatusCode {
-    if out_count.is_null() {
-        return report("out_count", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes `out_buffer` as `buffer_capacity` writable entries.
-    let out = match unsafe { out_slice(out_buffer, buffer_capacity) } {
-        Ok(out) => out,
-        Err(err) => return report("out_buffer", err),
-    };
-    let result = with_world_mut(|world| {
-        let Some(pool) = world.get_resource_mut::<TweenPool>() else {
-            out_count.write(0);
-            return StatusCode::Ok;
-        };
-        let mut written = 0u32;
-        for (slot, (id, tween)) in out.iter_mut().zip(pool.iter_live_mut()) {
-            let progress = if tween.duration > 0.0 {
-                ((tween.elapsed - tween.delay).max(0.0) / tween.duration).clamp(0.0, 1.0)
+pub extern "C" fn acacia_tween_reset() -> StatusCode {
+    error::boundary(|| {
+        write_world(|world| {
+            if crate::TweenPlugin::reset(world).failures.is_empty() {
+                StatusCode::Ok
             } else {
-                0.0
-            };
-            slot.write(TweenDebugInfoFfi {
-                index: id.index,
-                generation: id.generation,
-                entity: entity_to_bits(tween.entity),
-                property: property_to_u8(&tween.property),
-                ease_kind: tween.ease_kind as u8,
-                loop_mode: loop_mode_to_u8(tween.loop_mode),
-                state: tween.state as u8,
-                elapsed: tween.elapsed,
-                duration: tween.duration,
-                delay: tween.delay,
-                progress,
-            });
-            written += 1;
-        }
-        out_count.write(written);
-        StatusCode::Ok
-    });
-    result.unwrap_or(StatusCode::InternalError)
+                StatusCode::InternalError
+            }
+        })
+        .unwrap_or(StatusCode::InternalError)
+    })
 }

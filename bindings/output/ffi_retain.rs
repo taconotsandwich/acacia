@@ -3225,45 +3225,93 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_active_count();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_complete();
+        fn acacia_tween_advance();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_create_color();
+        fn acacia_tween_advance_manual();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_create_float();
+        fn acacia_tween_binding_register();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_create_position();
+        fn acacia_tween_binding_resolve();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_create_rotation();
+        fn acacia_tween_callback_failure();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_create_scale();
+        fn acacia_tween_callback_failures_release();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_create_uniform_scale();
+        fn acacia_tween_clip_play();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_debug_list();
+        fn acacia_tween_clip_validate_definition();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_copy_scheduled_diagnostics();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_copy_snapshots();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_curve_create();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_curve_evaluate();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_curve_release();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_definition_create();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_definition_play();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_definition_release();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_dispatch();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_drain_callbacks();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_drain_completions();
         #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_ease_evaluate();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_get_statistics();
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_init();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_is_active();
-        #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_kill();
+        fn acacia_tween_init_capacity();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_kill_all_for_entity();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_pause();
+        fn acacia_tween_last_error();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_resume();
+        fn acacia_tween_lease_control();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_set_delay();
+        fn acacia_tween_lease_observe();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_set_ease();
+        fn acacia_tween_lease_release();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_set_from();
+        fn acacia_tween_lease_snapshot();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_set_loops();
+        fn acacia_tween_lease_wait();
         #[cfg(feature = "acacia-tweening")]
-        fn acacia_tween_set_on_complete();
+        fn acacia_tween_output_create();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_output_release();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_playback_control();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_playback_observe();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_playback_snapshot();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_preview_begin();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_preview_release();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_preview_restore();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_preview_seek();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_reset();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_reset_begin();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_reset_dispatch();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_reset_end();
+        #[cfg(feature = "acacia-tweening")]
+        fn acacia_tween_start();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_add();
         #[cfg(feature = "acacia-ui")]
@@ -6635,45 +6683,93 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_active_count as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_complete as *const () as usize);
+    black_box(acacia_tween_advance as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_create_color as *const () as usize);
+    black_box(acacia_tween_advance_manual as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_create_float as *const () as usize);
+    black_box(acacia_tween_binding_register as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_create_position as *const () as usize);
+    black_box(acacia_tween_binding_resolve as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_create_rotation as *const () as usize);
+    black_box(acacia_tween_callback_failure as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_create_scale as *const () as usize);
+    black_box(acacia_tween_callback_failures_release as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_create_uniform_scale as *const () as usize);
+    black_box(acacia_tween_clip_play as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_debug_list as *const () as usize);
+    black_box(acacia_tween_clip_validate_definition as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_copy_scheduled_diagnostics as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_copy_snapshots as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_curve_create as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_curve_evaluate as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_curve_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_definition_create as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_definition_play as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_definition_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_dispatch as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_drain_callbacks as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_drain_completions as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_ease_evaluate as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_get_statistics as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_init as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_is_active as *const () as usize);
-    #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_kill as *const () as usize);
+    black_box(acacia_tween_init_capacity as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_kill_all_for_entity as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_pause as *const () as usize);
+    black_box(acacia_tween_last_error as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_resume as *const () as usize);
+    black_box(acacia_tween_lease_control as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_set_delay as *const () as usize);
+    black_box(acacia_tween_lease_observe as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_set_ease as *const () as usize);
+    black_box(acacia_tween_lease_release as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_set_from as *const () as usize);
+    black_box(acacia_tween_lease_snapshot as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_set_loops as *const () as usize);
+    black_box(acacia_tween_lease_wait as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
-    black_box(acacia_tween_set_on_complete as *const () as usize);
+    black_box(acacia_tween_output_create as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_output_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_playback_control as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_playback_observe as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_playback_snapshot as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_preview_begin as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_preview_release as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_preview_restore as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_preview_seek as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_reset as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_reset_begin as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_reset_dispatch as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_reset_end as *const () as usize);
+    #[cfg(feature = "acacia-tweening")]
+    black_box(acacia_tween_start as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_add as *const () as usize);
     #[cfg(feature = "acacia-ui")]

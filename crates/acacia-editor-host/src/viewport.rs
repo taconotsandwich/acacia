@@ -198,10 +198,12 @@ pub struct ViewportRenderer {
     /// Maps each spawned world node back to its authoring node id, so a
     /// left-click pick (`pick_node_at`) resolves to the id `World.Selection.Set`
     /// expects. Rebuilt on every `set_world`/`reload_world`.
-    entity_to_node: HashMap<Entity, String>,
+    pub(crate) entity_to_node: HashMap<Entity, String>,
     /// The runtime nodes play snapshots named that the current world load
     /// could not show, each reported once rather than on every snapshot.
     skipped_runtime_nodes: HashSet<uuid::Uuid>,
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    pub(crate) tween_preview: Option<crate::tween_preview::TweenFramePreview>,
     /// One immutable project-import generation and its exact target. The
     /// snapshot is refreshed at the start of each hydration operation and
     /// shared by every callback in that operation.

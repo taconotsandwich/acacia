@@ -42,8 +42,9 @@ public class EcsPlayExitTests
 
         Assert.Equal(7_001U, Ecs.GetComponentTypeIdRaw(typeof(NonCollectibleData)));
         Assert.Equal(0U, Ecs.GetComponentTypeIdRaw(collectibleType));
-        Assert.Throws<ArgumentOutOfRangeException>(
+        TweenException error = Assert.Throws<TweenException>(
             () => TweenBindingCache.GetOrAdd(collectibleType, collectibleField));
+        Assert.Equal(TweenError.MissingBinding, error.Error);
     }
 
     private struct NonCollectibleData

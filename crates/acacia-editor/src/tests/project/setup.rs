@@ -82,7 +82,7 @@ fn animation_and_timeline_project_modules_are_package_split() {
     let project_src = include_str!("../../project.rs");
     let animation_src = include_str!("../../project/animation.rs");
     let timeline_src = include_str!("../../project/timeline.rs");
-    let lifecycle_src = include_str!("../../project/asset_lifecycle.rs");
+    let lifecycle_src = include_str!("../../project/asset_lifecycle/entries.rs");
 
     assert!(
         project_src.contains(
@@ -116,8 +116,8 @@ fn animation_and_timeline_project_modules_are_package_split() {
         "project Timeline module must own Timeline creation, edits, and selection"
     );
     assert!(
-        lifecycle_src.contains("use super::animation::animation_clip_inspector_fields;")
-            && lifecycle_src.contains("use super::timeline::timeline_inspector_fields;"),
+        lifecycle_src.contains("use super::super::animation::animation_clip_inspector_fields;")
+            && lifecycle_src.contains("use super::super::timeline::timeline_inspector_fields;"),
         "asset lifecycle must source Animation and Timeline inspector rows from their owning modules"
     );
 }

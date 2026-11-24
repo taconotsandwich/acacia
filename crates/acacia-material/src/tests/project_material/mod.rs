@@ -93,11 +93,14 @@ fn override_asset() -> (AuthoredMaterialAsset, AssetRef<Texture>, AssetRef<Textu
 fn store_updates_only_when_loaded_sources_change_and_retain_removes_stale_assets() {
     let id = MaterialId(AssetId::new());
     let first = asset();
+    let identity = first.identity();
+    assert_eq!(identity, first.clone().identity());
     let mut store = AuthoredMaterialStore::new();
     assert!(store.insert(id, first.clone()));
     assert!(!store.insert(id, first));
 
     let replacement = asset();
+    assert_ne!(identity, replacement.identity());
     assert!(store.insert(id, replacement));
     assert!(store.contains(id));
     store.retain(|_| false);
@@ -150,6 +153,78 @@ fn typed_overrides_apply_and_clear_back_to_baked_values() {
     assert_eq!(
         asset.texture(signature, surface_texture).unwrap(),
         original_texture
+    );
+}
+
+#[test]
+fn capacity_reservations_are_invisible_and_clear_preserves_live_reservations() {
+    let (mut asset, _, _) = override_asset();
+    let id = MaterialId(AssetId::new());
+    let key = crate::material_property_key("roughness");
+    let signature = asset.binding_signature();
+    let mut overrides = AuthoredMaterialOverrideStore::new();
+    let reservation = overrides.reserve_uniform_capacity(id, signature, 2);
+    assert!(overrides.get(id).is_none());
+    assert!(!asset.apply_overrides(overrides.get(id)).unwrap());
+    assert!(overrides.reservation_is_current(id, &reservation));
+    for _ in 0..3 {
+        overrides
+            .set_uniform(
+                id,
+                signature,
+                key,
+                AuthoredMaterialPropertyKind::Float,
+                &[0.5f32.to_bits()],
+            )
+            .unwrap();
+        assert!(asset.apply_overrides(overrides.get(id)).unwrap());
+        assert!(overrides.clear(id, signature).unwrap());
+        assert!(overrides.get(id).is_none());
+        assert!(overrides.reservation_is_current(id, &reservation));
+        assert!(asset.apply_overrides(overrides.get(id)).unwrap());
+    }
+    drop(reservation);
+    let next = overrides.reserve_uniform_capacity(id, signature, 2);
+    assert!(overrides.reservation_is_current(id, &next));
+}
+
+#[test]
+fn clearing_one_override_restores_that_property_and_preserves_other_overrides() {
+    let (mut asset, _, texture) = override_asset();
+    let id = MaterialId(AssetId::new());
+    let signature = asset.binding_signature();
+    let key = crate::material_property_key("roughness");
+    let texture_key = crate::material_property_key("surface_texture");
+    let mut overrides = AuthoredMaterialOverrideStore::new();
+    let reservation = overrides.reserve_uniform_capacity(id, signature, 2);
+    overrides
+        .set_uniform(
+            id,
+            signature,
+            key,
+            AuthoredMaterialPropertyKind::Float,
+            &[0.75f32.to_bits()],
+        )
+        .unwrap();
+    overrides
+        .set_texture(id, signature, texture_key, texture)
+        .unwrap();
+    asset.apply_overrides(overrides.get(id)).unwrap();
+    assert!(overrides.clear_property(id, signature, key).unwrap());
+    assert!(!overrides.clear_property(id, signature, key).unwrap());
+    assert!(asset.apply_overrides(overrides.get(id)).unwrap());
+    assert_eq!(
+        asset
+            .uniform(signature, key, AuthoredMaterialPropertyKind::Float)
+            .unwrap(),
+        &[0.25f32.to_bits()]
+    );
+    assert_eq!(asset.texture(signature, texture_key).unwrap(), texture);
+    assert!(overrides.reservation_is_current(id, &reservation));
+    assert!(
+        overrides
+            .clear_property(id, signature + 1, texture_key)
+            .is_err()
     );
 }
 

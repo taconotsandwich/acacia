@@ -1040,13 +1040,48 @@ files = [
   "Tweening/LoopMode.cs",
   "Tweening/Tween.cs",
   "Tweening/TweenBinding.cs",
+  "Tweening/TweenBinding.Typed.cs",
   "Tweening/TweenCallbackRegistry.cs",
+  "Tweening/TweenClip.cs",
+  "Tweening/TweenPlacements.cs",
+  "Tweening/TweenClipSerialization.cs",
+  "Tweening/TweenPreview.cs",
+    "Tweening/TweenBindings.cs",
+    "Tweening/TweenClipBridge.cs",
+    "Tweening/TweenPreparedClip.cs",
+    "Tweening/TweenDispatch.cs",
+    "Tweening/TweenCapacity.cs",
+    "Tweening/TweenException.cs",
+    "Tweening/TweenPlayback.cs",
+    "Tweening/TweenHandle.Playback.cs",
   "Tweening/TweenGuards.cs",
   "Tweening/TweenHandle.cs",
   "Tweening/TweenMath.cs",
   "Tweening/TweenPlugin.cs",
   "Tweening/TweenSequence.cs",
+  "Tweening/TweenSettings.cs",
+  "Tweening/TweenEffects.cs",
+  "Tweening/TweenEase.cs",
+  "Tweening/TweenCurve.cs",
+  "Tweening/TweenTarget.cs",
+  "Tweening/TweenTargets.Output.cs",
 ]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-audio"]]
+files = ["Tweening/TweenTargets.Audio.cs"]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-rendering3d"]]
+files = ["Tweening/TweenTargets.Material.cs"]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-ui"]]
+files = ["Tweening/TweenTargets.UI.cs"]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-rendering2d", "acacia-rendering3d"]]
+files = ["Tweening/TweenTargets.Camera.cs"]
 
 [[projects.groups]]
 requirements = [["acacia-ui"]]

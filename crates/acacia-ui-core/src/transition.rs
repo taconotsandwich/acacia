@@ -100,11 +100,33 @@ pub fn detect_transitions(
     time_secs: f64,
     reduced_motion: bool,
 ) {
+    detect_transitions_where(
+        old_style,
+        new_style,
+        existing,
+        time_secs,
+        reduced_motion,
+        |_| true,
+    );
+}
+
+/// Reconcile only the longhands the caller allows CSS transitions to own.
+pub fn detect_transitions_where(
+    old_style: &ComputedStyle,
+    new_style: &ComputedStyle,
+    existing: &mut Vec<TransitionState>,
+    time_secs: f64,
+    reduced_motion: bool,
+    accepts: impl Fn(acacia_ui_style::UiPropertyId) -> bool,
+) {
     if reduced_motion {
         existing.clear();
         return;
     }
     for row in registry::longhands() {
+        if !accepts(row.id()) {
+            continue;
+        }
         let running = existing
             .iter()
             .position(|active| active.segment.property == row.id());

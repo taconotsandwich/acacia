@@ -1,8 +1,10 @@
-use acacia_core::__private::collections::HashMap;
 use alloc::{boxed::Box, vec::Vec};
 use core::any::{Any, TypeId};
 
-use crate::borrow::{Borrow, BorrowCell, BorrowMut};
+use crate::{
+    borrow::{Borrow, BorrowCell, BorrowMut},
+    id_map::IdMap,
+};
 
 /// Marker trait for event types.
 pub trait Event: Send + Sync + 'static {}
@@ -21,6 +23,13 @@ impl<E: Event> EventQueue<E> {
             front: Vec::new(),
             back: Vec::new(),
         }
+    }
+
+    /// Provision both buffers so writers can append this many additional
+    /// events before or after the next swap without growing their storage.
+    pub fn reserve(&mut self, additional: usize) {
+        self.front.reserve(additional);
+        self.back.reserve(additional);
     }
 
     /// Push an event to the back buffer.
@@ -76,13 +85,13 @@ impl<E: Event> ErasedEventQueue for EventQueue<E> {
 /// Each queue has an independent checked borrow so that the parallel scheduler
 /// can project different event types simultaneously.
 pub struct Events {
-    queues: HashMap<TypeId, BorrowCell<Box<dyn ErasedEventQueue>>>,
+    queues: IdMap<TypeId, BorrowCell<Box<dyn ErasedEventQueue>>>,
 }
 
 impl Events {
     pub fn new() -> Self {
         Self {
-            queues: HashMap::new(),
+            queues: IdMap::default(),
         }
     }
 

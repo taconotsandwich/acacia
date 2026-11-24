@@ -51,25 +51,12 @@ mod timeline;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 mod workload_access;
 pub use timeline::{TimelineScrubEnd, TimelineScrubUpdate};
+#[cfg(feature = "editor-package-acacia-tweening")]
+mod tween;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct TimelineScrubState {
     active: bool,
-}
-
-impl TimelineScrubState {
-    #[cfg(feature = "editor-package-acacia-timeline")]
-    pub fn begin(&mut self) {
-        self.active = true;
-    }
-
-    pub fn is_active(&self) -> bool {
-        self.active
-    }
-
-    pub fn end(&mut self) -> bool {
-        std::mem::take(&mut self.active)
-    }
 }
 
 /// Sole owner of the editor's engine-backed render surfaces and their scheduling
@@ -108,6 +95,8 @@ struct RenderState {
     /// The loaded editor code's gizmo drawers, run for each edit-mode frame
     /// the Viewport renders.
     extension_gizmos: Option<gizmos::ExtensionGizmos>,
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    tween_preview_active: bool,
 }
 
 impl RenderCoordinator {
@@ -135,6 +124,8 @@ impl RenderCoordinator {
                 timeline_scrub: TimelineScrubState::default(),
                 viewport_play_generation: None,
                 extension_gizmos: None,
+                #[cfg(feature = "editor-package-acacia-tweening")]
+                tween_preview_active: false,
             }))),
         }
     }
@@ -427,6 +418,8 @@ impl RenderCoordinator {
     }
 
     pub fn clear_timeline_scrub(&self) {
+        #[cfg(feature = "editor-package-acacia-tweening")]
+        self.end_tween_preview();
         self.state_mut().timeline_scrub.end();
     }
 

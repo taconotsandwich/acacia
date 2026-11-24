@@ -27,6 +27,10 @@ pub fn set_project_asset_field_journaled(
     field_key: &str,
     value: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    if field_key.starts_with("tween:") {
+        return super::tween::set_inspector_field(service, state, asset_id, field_key, value);
+    }
     if field_key.starts_with('/') {
         return super::import_settings::set_project_importer_setting_journaled(
             service, state, asset_id, field_key, value,

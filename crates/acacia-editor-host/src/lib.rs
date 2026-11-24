@@ -94,6 +94,11 @@ pub mod startup;
 pub mod thumbnails;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
+    feature = "editor-package-acacia-tweening"
+))]
+pub mod tween_preview;
+#[cfg(all(
+    feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
 pub mod viewport;

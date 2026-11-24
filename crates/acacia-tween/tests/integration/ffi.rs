@@ -1,416 +1,139 @@
-//! FFI-surface tests for the tween system (see spec 7f §5).
-//!
-//! Each test sets the thread-local World pointer, exercises the `extern "C"`
-//! entry points exposed by `acacia_tween::ffi`, and clears the pointer on the
-//! way out so other tests start clean. Two further tests hold the domain FFI
-//! contract: the export table names every `#[unsafe(no_mangle)]` item this crate
-//! declares, and every name in it is carried by the runtime's generated
-//! retention list.
-
+use acacia_core::Entity;
+use acacia_ecs::{World, transform3d::LocalTransform3D};
+#[cfg(feature = "ffi")]
+use acacia_scripting_core::abi::Out;
+use acacia_scripting_core::{
+    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
+};
+use acacia_tween::{
+    TweenPlugin,
+    ffi::{DOMAIN_FFI_EXPORTS, TweenIdFfi},
+    runtime::TweenRuntime,
+};
 use std::path::Path;
 
-use acacia_core::Entity;
-use acacia_ecs::transform3d::LocalTransform3D;
-use acacia_ecs::world::World;
-use acacia_scripting_core::abi::{Out, out_value};
-use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
-use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_tween::completion::{CompletionQueueFfi, CompletionTable, TweenCompleted};
-use acacia_tween::ease::EaseKind;
-use acacia_tween::ffi::{
-    DOMAIN_FFI_EXPORTS, TweenCompletedFfi, TweenDebugInfoFfi, acacia_tween_active_count,
-    acacia_tween_complete, acacia_tween_create_position, acacia_tween_debug_list,
-    acacia_tween_drain_completions, acacia_tween_init, acacia_tween_is_active, acacia_tween_kill,
-    acacia_tween_kill_all_for_entity, acacia_tween_pause, acacia_tween_resume,
-    acacia_tween_set_ease, acacia_tween_set_on_complete,
-};
-use acacia_tween::pool::TweenPool;
-use acacia_tween::registry::TweenRegistry;
-use acacia_tween::system::tween_system_tick;
-use glam::Vec3;
-
-mod create;
-
-const EPS: f32 = 1e-4;
+mod binding;
+mod capacity;
+mod definition;
+mod dispatch;
+mod lifecycle;
+mod playback;
+mod session;
+mod validation;
+mod wait;
 
 fn ffi_entity(entity: Entity) -> FfiEntity {
-    let bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    FfiEntity(bits)
+    FfiEntity((u64::from(entity.generation()) << 32) | u64::from(entity.index()))
 }
-
 fn make_world(capacity: u32) -> World {
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_event::<TweenCompleted>();
-    world.insert_resource(TweenPool::new(capacity));
-    world.insert_resource(TweenRegistry::default());
-    world.insert_resource(CompletionTable::new(capacity.max(1)));
-    world.insert_resource(CompletionQueueFfi::default());
+    TweenPlugin::initialize(&mut world, capacity).unwrap();
     world
 }
-
-fn spawn_with_transform(world: &mut World) -> Entity {
-    let e = world.spawn();
-    world.add_component(e, LocalTransform3D::identity());
-    e
+fn position(entity: Entity) -> serde_json::Value {
+    serde_json::json!({"version":1,"nodes":[{"parent":-1,"at":0,"kind":0,"duration":1,
+        "settings":{"ease":0,"cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,"clock":2,"update_phase":0,"conflict":0},
+        "target":{"entity":ffi_entity(entity).0,"transform":1},"value_kind":2,"to":[10,0,0,0]}]})
 }
 
-/// Calls an export with one output slot and returns what it wrote on `Ok`.
-fn written<T: Copy + Default>(
-    call: impl FnOnce(Out<'_, T>) -> StatusCode,
-) -> Result<T, StatusCode> {
-    match out_value(call) {
-        (StatusCode::Ok, value) => Ok(value),
-        (status, _) => Err(status),
+struct Lease(*mut u8);
+impl Lease {
+    fn play(wire: &serde_json::Value, observer: u64) -> Result<Self, StatusCode> {
+        let bytes = serde_json::to_vec(wire).unwrap();
+        let mut id = TweenIdFfi::default();
+        // SAFETY: the complete byte slice and writable output remain alive throughout.
+        let status = unsafe {
+            acacia_tween::ffi::acacia_tween_clip_play(
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                Out::from(&mut id),
+            )
+        };
+        if status == StatusCode::Ok {
+            Ok(Self::observe(id, observer))
+        } else {
+            assert_eq!(id, TweenIdFfi::default());
+            Err(status)
+        }
+    }
+    /// Observe a live playback the way the managed bridge does.
+    fn observe(id: TweenIdFfi, observer: u64) -> Self {
+        let mut pointer = std::ptr::null_mut();
+        assert_eq!(
+            acacia_tween::ffi::acacia_tween_playback_observe(
+                id.session,
+                id.index,
+                id.generation,
+                observer,
+                Out::from(&mut pointer),
+            ),
+            StatusCode::Ok
+        );
+        assert!(!pointer.is_null());
+        Self(pointer)
+    }
+    fn control(&self, operation: u8, value: f64) -> StatusCode {
+        let snapshot = self.snapshot();
+        acacia_tween::ffi::acacia_tween_playback_control(
+            snapshot.session,
+            snapshot.index,
+            snapshot.generation,
+            operation,
+            value,
+        )
+    }
+    fn snapshot(&self) -> acacia_tween::ffi::TweenSnapshotFfi {
+        let (status, snapshot) = acacia_scripting_core::abi::out_value(|output| {
+            // SAFETY: this wrapper retains its owned lease throughout the read.
+            unsafe { acacia_tween::ffi::acacia_tween_lease_snapshot(self.0, output) }
+        });
+        assert_eq!(status, StatusCode::Ok);
+        snapshot
+    }
+}
+impl Drop for Lease {
+    fn drop(&mut self) {
+        // SAFETY: Drop transfers this wrapper's unique ownership exactly once.
+        unsafe {
+            assert_eq!(
+                acacia_tween::ffi::acacia_tween_lease_release(self.0),
+                StatusCode::Ok
+            );
+        }
     }
 }
 
-/// Calls a create entry point and returns the `(index, generation)` handle it
-/// wrote on `Ok`.
-fn create(
-    call: impl FnOnce(Out<'_, u32>, Out<'_, u32>) -> StatusCode,
-) -> Result<(u32, u32), StatusCode> {
-    let mut index = u32::MAX;
-    let mut generation = u32::MAX;
-    match call(Out::from(&mut index), Out::from(&mut generation)) {
-        StatusCode::Ok => Ok((index, generation)),
-        status => Err(status),
-    }
-}
-
-#[test]
-fn init_inserts_resources() {
-    let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    enter_world(&mut world, |scope| {
-        assert_eq!(acacia_tween_init(64), StatusCode::Ok);
-
-        scope.with_mut(|world| assert!(world.get_resource::<TweenPool>().is_some()));
-        scope.with_mut(|world| assert_eq!(world.resource::<TweenPool>().capacity(), 64));
-        scope.with_mut(|world| assert!(world.get_resource::<TweenRegistry>().is_some()));
-        scope.with_mut(|world| assert!(world.get_resource::<CompletionTable>().is_some()));
-        scope.with_mut(|world| assert!(world.get_resource::<CompletionQueueFfi>().is_some()));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_position_returns_handle() {
-    let mut world = make_world(8);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |_| {
-        let (index, generation) = create(|i, g| {
-            acacia_tween_create_position(ffi_entity(entity), 5.0, 0.0, 0.0, 1.0, i, g)
-        })
-        .expect("a fresh pool has room");
-
-        assert!(index < 8, "index {index} must be < capacity");
-        // First allocation gets generation 0 in the fresh pool.
-        assert_eq!(generation, 0);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_position_dead_entity_returns_entity_dead() {
-    let mut world = make_world(8);
-    let entity = spawn_with_transform(&mut world);
-    assert!(world.despawn(entity));
-    enter_world(&mut world, |_| {
-        let status = create(|i, g| {
-            acacia_tween_create_position(ffi_entity(entity), 1.0, 0.0, 0.0, 1.0, i, g)
-        });
-
-        assert_eq!(status, Err(StatusCode::EntityDead));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_position_pool_full() {
-    let mut world = make_world(1);
-    let e1 = spawn_with_transform(&mut world);
-    let e2 = spawn_with_transform(&mut world);
-    enter_world(&mut world, |_| {
-        let s1 =
-            create(|i, g| acacia_tween_create_position(ffi_entity(e1), 1.0, 0.0, 0.0, 1.0, i, g));
-        assert!(s1.is_ok());
-
-        let s2 =
-            create(|i, g| acacia_tween_create_position(ffi_entity(e2), 2.0, 0.0, 0.0, 1.0, i, g));
-        assert_eq!(s2, Err(StatusCode::PoolFull));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn set_ease_invalid_handle_returns_invalid_handle() {
-    let mut world = make_world(4);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |_| {
-        let (index, generation) = create(|i, g| {
-            acacia_tween_create_position(ffi_entity(entity), 1.0, 0.0, 0.0, 1.0, i, g)
-        })
-        .expect("the tween is created");
-
-        assert_eq!(acacia_tween_kill(index, generation), StatusCode::Ok);
-
-        // Re-use stale (index, generation) -- the pool advanced the slot's
-        // generation when it was freed.
-        let status = acacia_tween_set_ease(index, generation, EaseKind::OutQuad as u8);
-        assert_eq!(status, StatusCode::InvalidHandle);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn pause_resume_kill_round_trip() {
-    let mut world = make_world(4);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |scope| {
-        let (index, generation) = create(|i, g| {
-            acacia_tween_create_position(ffi_entity(entity), 10.0, 0.0, 0.0, 1.0, i, g)
-        })
-        .expect("the tween is created");
-
-        // Pause; the slot is still allocated so is_active = 1.
-        assert_eq!(acacia_tween_pause(index, generation), StatusCode::Ok);
-        assert_eq!(
-            written(|active| acacia_tween_is_active(index, generation, active)),
-            Ok(1)
-        );
-
-        // A paused tween must not advance on tick.
-        let pos_before = scope.with_mut(|world| {
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-        });
-        scope.with_mut(|world| tween_system_tick(world, 0.5));
-        let pos_after_pause = scope.with_mut(|world| {
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-        });
-        assert!(
-            (pos_after_pause - pos_before).length() < EPS,
-            "paused tween must not advance"
-        );
-
-        // Resume; subsequent ticks move the entity.
-        assert_eq!(acacia_tween_resume(index, generation), StatusCode::Ok);
-        scope.with_mut(|world| tween_system_tick(world, 0.1));
-        let pos_after_resume = scope.with_mut(|world| {
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-        });
-        assert!(pos_after_resume.x > 0.0, "resumed tween must advance");
-
-        // Kill; the slot frees and is_active flips to 0.
-        assert_eq!(acacia_tween_kill(index, generation), StatusCode::Ok);
-        assert_eq!(
-            written(|active| acacia_tween_is_active(index, generation, active)),
-            Ok(0)
-        );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn complete_jumps_to_target() {
-    let mut world = make_world(4);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |scope| {
-        let to = Vec3::new(7.5, -2.0, 1.25);
-        let (index, generation) = create(|i, g| {
-            acacia_tween_create_position(ffi_entity(entity), to.x, to.y, to.z, 1.0, i, g)
-        })
-        .expect("the tween is created");
-
-        assert_eq!(acacia_tween_complete(index, generation), StatusCode::Ok);
-
-        let pos = scope.with_mut(|world| {
-            world
-                .get_component::<LocalTransform3D>(entity)
-                .unwrap()
-                .position
-        });
-        assert!(
-            (pos - to).length() < EPS,
-            "complete should snap to target, got {pos:?} want {to:?}"
-        );
-
-        // Slot is freed.
-        assert_eq!(
-            written(|active| acacia_tween_is_active(index, generation, active)),
-            Ok(0)
-        );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn drain_completions_after_tick() {
-    let mut world = make_world(4);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |scope| {
-        let (index, generation) = create(|i, g| {
-            acacia_tween_create_position(ffi_entity(entity), 1.0, 0.0, 0.0, 0.01, i, g)
-        })
-        .expect("the tween is created");
-        assert_eq!(
-            acacia_tween_set_ease(index, generation, EaseKind::Linear as u8),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_tween_set_on_complete(index, generation, 42),
-            StatusCode::Ok
-        );
-
-        scope.with_mut(|world| tween_system_tick(world, 0.02));
-
-        let mut buf: [TweenCompletedFfi; 4] = [TweenCompletedFfi {
+fn drain() -> Vec<acacia_tween::ffi::TweenCompletedFfi> {
+    use acacia_tween::ffi::{
+        TweenCompletedFfi, acacia_tween_dispatch, acacia_tween_drain_completions,
+    };
+    assert_eq!(acacia_tween_dispatch(), StatusCode::Ok);
+    let mut records = vec![
+        TweenCompletedFfi {
             tween_id_index: 0,
             tween_id_generation: 0,
             entity: 0,
             callback_id: 0,
-        }; 4];
-        let count = written(|count| {
-            // SAFETY: `buf` holds 4 writable entries.
-            unsafe { acacia_tween_drain_completions(buf.as_mut_ptr(), 4, count) }
-        });
-        assert_eq!(count, Ok(1));
-        assert_eq!(buf[0].callback_id, 42);
-        let expected_entity = (entity.generation() as u64) << 32 | entity.index() as u64;
-        assert_eq!(buf[0].entity, expected_entity);
-        assert_eq!(buf[0].tween_id_index, index);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn kill_all_for_entity_clears_pool() {
-    let mut world = make_world(16);
-    let a = spawn_with_transform(&mut world);
-    let b = spawn_with_transform(&mut world);
-    enter_world(&mut world, |scope| {
-        for _ in 0..3 {
-            assert!(
-                create(|i, g| acacia_tween_create_position(
-                    ffi_entity(a),
-                    1.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    i,
-                    g
-                ))
-                .is_ok()
-            );
-        }
-        for _ in 0..2 {
-            assert!(
-                create(|i, g| acacia_tween_create_position(
-                    ffi_entity(b),
-                    2.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    i,
-                    g
-                ))
-                .is_ok()
-            );
-        }
-
-        scope.with_mut(|world| assert_eq!(world.resource::<TweenPool>().live_count(), 5));
+            invoke: 0,
+            value_kind: 0,
+            value_x: 0.,
+            value_y: 0.,
+            value_z: 0.,
+            value_w: 0.,
+        };
+        16
+    ];
+    let mut count = 0;
+    // SAFETY: the vector and count provide writable storage of the advertised size.
+    unsafe {
         assert_eq!(
-            acacia_tween_kill_all_for_entity(ffi_entity(a)),
+            acacia_tween_drain_completions(records.as_mut_ptr(), 16, Out::from(&mut count)),
             StatusCode::Ok
         );
-        scope.with_mut(|world| assert_eq!(world.resource::<TweenPool>().live_count(), 2));
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn active_count_matches_live() {
-    let mut world = make_world(16);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |_| {
-        for _ in 0..5 {
-            assert!(
-                create(|i, g| acacia_tween_create_position(
-                    ffi_entity(entity),
-                    1.0,
-                    0.0,
-                    0.0,
-                    1.0,
-                    i,
-                    g
-                ))
-                .is_ok()
-            );
-        }
-
-        assert_eq!(
-            written(
-                (|count| acacia_tween_active_count(count))
-                    as for<'out> fn(Out<'out, u32>) -> StatusCode
-            ),
-            Ok(5)
-        );
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn debug_list_round_trip() {
-    let mut world = make_world(8);
-    let entity = spawn_with_transform(&mut world);
-    enter_world(&mut world, |_| {
-        let mut indices = [0u32; 2];
-        for (n, index) in indices.iter_mut().enumerate() {
-            let to_x = (n + 1) as f32;
-            (*index, _) = create(|i, g| {
-                acacia_tween_create_position(ffi_entity(entity), to_x, 0.0, 0.0, 1.0, i, g)
-            })
-            .expect("the tween is created");
-        }
-
-        let mut buf: [TweenDebugInfoFfi; 4] = [TweenDebugInfoFfi {
-            index: 0,
-            generation: 0,
-            entity: 0,
-            property: 0,
-            ease_kind: 0,
-            loop_mode: 0,
-            state: 0,
-            elapsed: 0.0,
-            duration: 0.0,
-            delay: 0.0,
-            progress: 0.0,
-        }; 4];
-        let count = written(|count| {
-            // SAFETY: `buf` holds 4 writable entries.
-            unsafe { acacia_tween_debug_list(buf.as_mut_ptr(), 4, count) }
-        })
-        .expect("the pool is listed");
-        assert_eq!(count, 2);
-
-        let expected_entity = (entity.generation() as u64) << 32 | entity.index() as u64;
-        for entry in &buf[..count as usize] {
-            assert_eq!(entry.entity, expected_entity);
-            assert!(indices.contains(&entry.index));
-            assert_eq!(entry.generation, 0);
-        }
-    })
-    .expect("no world is bound");
+    }
+    records.truncate(count as usize);
+    records
 }
 
 /// The domain FFI contract: the export table is complete by construction, so

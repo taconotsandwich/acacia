@@ -154,7 +154,9 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
         // That is also what leaves them showing under an animation that is
         // still waiting out its delay, or is over and fills nothing.
         for animation in mounted.iter() {
-            animation.restore(&mut node.computed_style);
+            animation.restore_where(&mut node.computed_style, |id| {
+                !node.immediate_styles.contains(&id)
+            });
         }
 
         let mut any_layout = false;
@@ -169,6 +171,9 @@ pub(crate) fn tick_animations_for_canvas(state: &mut MountedUiInstance, time_sec
             let costs = animation.costs(time_secs);
             stopped |= costs && !moving;
             for (segment, segment_elapsed_secs) in animation.timeline.segments_at(elapsed_secs) {
+                if node.immediate_styles.contains(&segment.property) {
+                    continue;
+                }
                 let sample =
                     animation::sample(&mut node.computed_style, &segment, segment_elapsed_secs);
 

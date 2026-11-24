@@ -28,6 +28,12 @@ macro_rules! rows_border_image {
                 old.border_image.slice != new.border_image.slice
                     || old.border_image.fill != new.border_image.fill
             },
+            read |style: &ComputedStyle| {
+                CssProperty::BorderImageSlice((
+                    Clone::clone(&style.border_image.slice),
+                    style.border_image.fill,
+                ))
+            },
             kinds [], editor control::TEXT, damage PAINT;
 
         142, "border-image-width", BorderImageWidth -> border_image.width,

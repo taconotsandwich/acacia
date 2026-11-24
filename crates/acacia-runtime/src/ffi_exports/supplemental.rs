@@ -11,6 +11,54 @@ macro_rules! retain {
 pub(super) fn retain_supplemental_ffi_exports() {
     retain_application_path_exports();
     retain_script_quarantine_exports();
+    #[cfg(all(feature = "acacia-tweening", feature = "test-fixtures"))]
+    {
+        retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_native_output_failure);
+        retain!(acacia_tween::ffi::output_test_fixtures::acacia_test_tween_host_dispatch);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-audio"
+    ))]
+    {
+        retain!(acacia_tween::ffi::audio_test_fixtures::acacia_test_tween_audio_voice);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-rendering2d",
+        feature = "acacia-rendering3d"
+    ))]
+    {
+        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_create);
+        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_resize);
+        retain!(acacia_tween::ffi::camera_test_fixtures::acacia_test_tween_camera_zoom);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-ui"
+    ))]
+    {
+        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_install);
+        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_element);
+        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_value);
+        retain!(acacia_tween::ffi::ui_test_fixtures::acacia_test_tween_ui_change);
+    }
+    #[cfg(all(
+        feature = "acacia-tweening",
+        feature = "test-fixtures",
+        feature = "acacia-rendering3d"
+    ))]
+    {
+        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_install);
+        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_property_key);
+        retain!(acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_change);
+        retain!(
+            acacia_tween::ffi::material_test_fixtures::acacia_test_tween_material_override_present
+        );
+    }
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
     #[cfg(feature = "acacia-input")]
@@ -62,6 +110,7 @@ fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_bake_test_grid_tile);
     retain!(acacia_navigation_core::ffi::acacia_tiled_nav_free_test_bytes);
     retain!(acacia_navigation_core::ffi::acacia_test_world_install);
+    retain!(acacia_navigation_core::ffi::acacia_test_world_register_component);
     retain!(acacia_navigation_core::ffi::acacia_test_world_uninstall);
 }
 

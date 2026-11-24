@@ -19,6 +19,7 @@ use acacia_ui_style::{
 use super::*;
 
 mod collection;
+mod style_storage;
 
 /// The document both mounts of these tests share.
 const MARKUP: &str =
