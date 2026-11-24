@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use acacia_graph::{
-    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDocument,
-    descriptor,
+    GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
+    GraphCompilerRegistry, GraphDocument, descriptor,
 };
 
 pub(crate) struct EditorGraphCompiler;
@@ -50,4 +52,13 @@ impl GraphCompiler for AuthoredGraphCompiler {
             b"test-editor-authored".to_vec(),
         ))
     }
+}
+
+pub(crate) fn register(compilers: &mut GraphCompilerRegistry) {
+    compilers
+        .register(Arc::new(EditorGraphCompiler))
+        .expect("the editor fixture Graph compiler domain is unique and valid");
+    compilers
+        .register(Arc::new(AuthoredGraphCompiler))
+        .expect("the authored fixture Graph compiler domain is unique and valid");
 }

@@ -82,6 +82,8 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-audio-device",
+ "acacia-audio-source-graph",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-build",
@@ -94,9 +96,14 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-graph",
+ "acacia-graph-import",
+ "acacia-graph-view",
  "acacia-image",
  "acacia-import",
  "acacia-import-cli",
+ "acacia-import-core",
+ "acacia-import-test-support",
  "acacia-input",
  "acacia-loader",
  "acacia-material",
@@ -2321,6 +2328,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-graph-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation3d",
+ "acacia-asset",
+ "acacia-audio-source-graph",
+ "acacia-behavior",
+ "acacia-core",
+ "acacia-graph",
+ "acacia-graph-view",
+ "acacia-graph-view-build",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-shader",
+ "tempfile",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-graph-view"
 version = "0.1.0"
 dependencies = [
@@ -2419,11 +2446,8 @@ dependencies = [
  "acacia-audio",
  "acacia-audio-codec",
  "acacia-audio-core",
- "acacia-audio-device",
  "acacia-audio-event-model",
  "acacia-audio-mixer",
- "acacia-audio-source-graph",
- "acacia-behavior",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",
@@ -2433,8 +2457,8 @@ dependencies = [
  "acacia-fs",
  "acacia-gltf",
  "acacia-graph",
+ "acacia-graph-import",
  "acacia-graph-view",
- "acacia-graph-view-build",
  "acacia-image",
  "acacia-import-core",
  "acacia-import-protocol",

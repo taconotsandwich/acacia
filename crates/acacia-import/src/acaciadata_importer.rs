@@ -11,9 +11,6 @@ use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportStage, Importer, ImporterMetadata,
 };
-#[cfg(feature = "acacia-graph")]
-use acacia_graph::GraphCompilerRegistry;
-
 use acacia_import_core::ImporterRegistry;
 use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed;
@@ -28,18 +25,6 @@ pub struct AcaciaDataImporter {
 impl AcaciaDataImporter {
     pub(crate) fn new(typed: TypedDataImporters) -> Self {
         Self { typed }
-    }
-
-    /// Attach the domain compilers that bake authored `Graph` sources. The
-    /// `.acaciadata` envelope always reserves `Graph`; supplying compilers here
-    /// selects which domains can actually be compiled to runtime assets.
-    #[cfg(feature = "acacia-graph")]
-    pub fn with_graph_compilers(mut self, compilers: GraphCompilerRegistry) -> Self {
-        self.typed
-            .insert(Arc::new(crate::acaciadata_graph::GraphImporter::new(
-                compilers,
-            )));
-        self
     }
 }
 
@@ -126,13 +111,7 @@ impl AcaciaDataImporter {
     }
 
     pub(crate) fn test_default() -> Self {
-        let importer = Self::test_with_packages(true, true, true);
-        #[cfg(feature = "acacia-graph")]
-        {
-            importer.with_graph_compilers(GraphCompilerRegistry::new())
-        }
-        #[cfg(not(feature = "acacia-graph"))]
-        importer
+        Self::test_with_packages(true, true, true)
     }
 }
 

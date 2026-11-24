@@ -65,6 +65,7 @@ import-worker = [
 import-worker-fixtures = [
     "import-worker",
     "dep:libc",
+    "acacia-graph-import?/import-worker-fixtures",
     "acacia-video-import?/import-worker-fixtures",
 ]
 acacia-core = []
@@ -76,20 +77,20 @@ acacia-animation3d = [
     "acacia-animation3d/authoring",
     "acacia-gltf?/animation",
     "acacia-fbx?/animation",
+    "acacia-graph-import?/animation3d",
 ]
 acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
     "dep:acacia-audio-codec",
     "dep:acacia-audio-core",
-    "dep:acacia-audio-source-graph",
     "dep:acacia-audio-mixer",
-    "dep:acacia-audio-device",
     "dep:acacia-audio-event-model",
     "dep:flacenc",
     "dep:hound",
     "dep:ogg",
     "dep:ropus",
+    "acacia-graph-import?/audio",
 ]
 acacia-ui = [
     "acacia-input",
@@ -102,15 +103,9 @@ acacia-ui = [
 ]
 acacia-graph = [
     "acacia-ui",
+    "dep:acacia-graph-import",
     "dep:acacia-graph",
     "dep:acacia-graph-view",
-    "dep:acacia-graph-view-build",
-    "dep:acacia-shader",
-    "acacia-shader/graph-authoring",
-    "acacia-animation3d?/graph-authoring",
-    "acacia-audio?/graph-authoring",
-    "acacia-audio-source-graph?/graph-authoring",
-    "acacia-behavior?/graph-authoring",
 ]
 acacia-video = [
     "acacia-ui",
@@ -137,7 +132,7 @@ acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]
 acacia-behavior = [
     "acacia-core",
-    "dep:acacia-behavior",
+    "acacia-graph-import?/behavior",
 ]
 acacia-particles2d = ["acacia-rendering2d"]
 acacia-particles3d = ["acacia-rendering3d"]
@@ -181,8 +176,9 @@ acacia-compute = ["acacia-rendering"]
 acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
-    "dep:acacia-shader",
     "dep:acacia-rendering-import",
+    "dep:acacia-shader",
+    "acacia-graph-import?/rendering",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
@@ -221,11 +217,9 @@ acacia-tilemap3d = [
 [dependencies]
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-audio-codec = { path = "../acacia-audio-codec", optional = true }
-acacia-audio-device = { path = "../acacia-audio-device", optional = true }
 acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = true }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-core = { path = "../acacia-audio-core", optional = true }
-acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
@@ -234,15 +228,13 @@ acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-graph = { path = "../acacia-graph", optional = true }
-# The view an imported graph is read back as, which the graph tests decode.
+acacia-graph-import = { path = "../acacia-graph-import", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
-acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
-acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-rendering-import = { path = "../acacia-rendering-import", optional = true }
+acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
-acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true, features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
 acacia-ecs = { path = "../acacia-ecs" }

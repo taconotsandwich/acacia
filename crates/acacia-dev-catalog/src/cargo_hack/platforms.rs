@@ -52,6 +52,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-fbx"
         | "acacia-gltf"
         | "acacia-graph"
+        | "acacia-graph-import"
         | "acacia-graph-editor"
         | "acacia-graph-view-build"
         | "acacia-import"

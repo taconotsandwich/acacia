@@ -1,19 +1,4 @@
-#[cfg(feature = "acacia-graph")]
-use acacia_graph::GraphCompilerRegistry;
-#[cfg(all(
-    feature = "acacia-graph",
-    any(
-        feature = "acacia-animation3d",
-        feature = "acacia-audio",
-        feature = "acacia-behavior",
-        feature = "acacia-rendering",
-        feature = "import-worker-fixtures"
-    )
-))]
-use std::sync::Arc;
-
 use acacia_import_core::ImporterRegistry;
-use acacia_import_core::typed_data::TypedDataImporters;
 
 #[cfg(any(
     feature = "acacia-animation3d",
@@ -59,6 +44,8 @@ pub(super) fn register_enabled_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     crate::acaciadata_importer::register_unconditional_typed_data(registry);
+    #[cfg(feature = "acacia-graph")]
+    register_graph_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-animation2d")]
     if package_enabled(PACKAGE_ANIMATION2D) {
         acacia_animation2d_import::register(registry);
@@ -105,6 +92,7 @@ pub(super) fn register_enabled_importers(
     register_ui_importers(registry, &package_enabled);
 
     #[cfg(not(any(
+        feature = "acacia-graph",
         feature = "acacia-rendering",
         feature = "acacia-rendering2d",
         feature = "acacia-tilemap",
@@ -125,6 +113,59 @@ pub(super) fn register_enabled_importers(
         let _ = registry;
         let _ = &package_enabled;
     }
+}
+
+#[cfg(feature = "acacia-graph")]
+fn register_graph_importers(
+    registry: &mut impl ImporterRegistry,
+    package_enabled: impl Fn(&str) -> bool,
+) {
+    if !package_enabled(PACKAGE_GRAPH) {
+        return;
+    }
+    let packages = acacia_graph_import::GraphCompilerPackages {
+        animation3d: {
+            #[cfg(feature = "acacia-animation3d")]
+            {
+                package_enabled(PACKAGE_ANIMATION)
+            }
+            #[cfg(not(feature = "acacia-animation3d"))]
+            {
+                false
+            }
+        },
+        audio: {
+            #[cfg(feature = "acacia-audio")]
+            {
+                package_enabled(PACKAGE_AUDIO)
+            }
+            #[cfg(not(feature = "acacia-audio"))]
+            {
+                false
+            }
+        },
+        behavior: {
+            #[cfg(feature = "acacia-behavior")]
+            {
+                package_enabled(PACKAGE_BEHAVIOR)
+            }
+            #[cfg(not(feature = "acacia-behavior"))]
+            {
+                false
+            }
+        },
+        rendering: {
+            #[cfg(feature = "acacia-rendering")]
+            {
+                package_enabled(PACKAGE_RENDER)
+            }
+            #[cfg(not(feature = "acacia-rendering"))]
+            {
+                false
+            }
+        },
+    };
+    acacia_graph_import::register(registry, packages);
 }
 
 #[cfg(feature = "acacia-rendering")]
@@ -208,66 +249,6 @@ fn register_video_importers(
     }
 }
 
-pub(super) fn acaciadata_importer(
-    typed: TypedDataImporters,
-    package_enabled: impl Fn(&str) -> bool,
-) -> crate::acaciadata_importer::AcaciaDataImporter {
-    let importer = crate::acaciadata_importer::AcaciaDataImporter::new(typed);
-    #[cfg(feature = "acacia-graph")]
-    if package_enabled(PACKAGE_GRAPH) {
-        return importer.with_graph_compilers(built_in_graph_compilers(package_enabled));
-    }
-    #[cfg(not(feature = "acacia-graph"))]
-    let _ = package_enabled;
-    importer
-}
-
-#[cfg(feature = "acacia-graph")]
-fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphCompilerRegistry {
-    let mut graph_compilers = GraphCompilerRegistry::new();
-    #[cfg(feature = "import-worker-fixtures")]
-    graph_compilers
-        .register(Arc::new(crate::worker::test_importers::EditorGraphCompiler))
-        .expect("the editor fixture Graph compiler domain is unique and valid");
-    #[cfg(feature = "import-worker-fixtures")]
-    graph_compilers
-        .register(Arc::new(
-            crate::worker::test_importers::AuthoredGraphCompiler,
-        ))
-        .expect("the authored fixture Graph compiler domain is unique and valid");
-    #[cfg(feature = "acacia-rendering")]
-    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
-        graph_compilers
-            .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
-            .expect("the built-in Shader Graph compiler domain is unique and valid");
-    }
-    #[cfg(feature = "acacia-animation3d")]
-    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_ANIMATION) {
-        graph_compilers
-            .register(Arc::new(
-                acacia_animation3d::graph::authoring::AnimationGraphCompiler::new(),
-            ))
-            .expect("the built-in Animation Graph compiler domain is unique and valid");
-    }
-    #[cfg(feature = "acacia-audio")]
-    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_AUDIO) {
-        graph_compilers
-            .register(Arc::new(
-                acacia_audio_source_graph::authoring::AudioGraphCompiler::new(),
-            ))
-            .expect("the built-in Audio Graph compiler domain is unique and valid");
-    }
-    #[cfg(feature = "acacia-behavior")]
-    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_BEHAVIOR) {
-        graph_compilers
-            .register(Arc::new(
-                acacia_behavior::authoring::BehaviorGraphCompiler::new(),
-            ))
-            .expect("the built-in Behavior Graph compiler domain is unique and valid");
-    }
-    graph_compilers
-}
-
 #[cfg(feature = "acacia-tilemap")]
 fn register_tilemap_importers(
     registry: &mut impl ImporterRegistry,
@@ -299,10 +280,6 @@ fn register_ui_importers(
         registry.register_builtin(crate::vector_image_importer::VectorImageImporter);
     }
 }
-
-#[cfg(all(test, feature = "acacia-graph", feature = "acacia-animation3d"))]
-#[path = "../../tests/worker/builtins/packages/mod.rs"]
-mod tests;
 
 #[cfg(all(test, feature = "acacia-video"))]
 #[path = "../../tests/worker/builtins/packages/video.rs"]

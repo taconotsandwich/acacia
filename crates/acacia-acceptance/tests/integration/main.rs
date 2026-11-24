@@ -47,6 +47,10 @@ mod tween_camera_targets;
 // Each module below spans two packages.
 #[cfg(all(feature = "acacia-animation3d", feature = "acacia-physics3d"))]
 mod animation_physics3d;
+#[cfg(all(feature = "acacia-graph", feature = "acacia-animation3d"))]
+mod graph_animation3d;
+#[cfg(all(feature = "acacia-graph", feature = "acacia-audio"))]
+mod graph_audio;
 #[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 mod navigation_dimensions;
 #[cfg(all(feature = "acacia-terrain2d", feature = "acacia-physics2d"))]

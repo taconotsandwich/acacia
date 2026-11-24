@@ -114,6 +114,7 @@ _lint-runtime *args:
         -p acacia-gpu \
         -p acacia-gpu-test-support \
         -p acacia-graph \
+        -p acacia-graph-import \
         -p acacia-graph-view \
         -p acacia-graph-view-build \
         -p acacia-graph-view-ui \

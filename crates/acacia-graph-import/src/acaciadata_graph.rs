@@ -38,12 +38,12 @@ const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
 
 /// Bakes authored `type = "Graph"` sources with the compiler of each source's
 /// domain.
-pub(crate) struct GraphImporter {
+pub struct GraphImporter {
     compilers: GraphCompilerRegistry,
 }
 
 impl GraphImporter {
-    pub(crate) fn new(compilers: GraphCompilerRegistry) -> Self {
+    pub fn new(compilers: GraphCompilerRegistry) -> Self {
         Self { compilers }
     }
 }

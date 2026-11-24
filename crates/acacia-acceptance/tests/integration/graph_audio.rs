@@ -1,14 +1,19 @@
-//! An authored Audio Graph through the importer: the document on disk bakes to
-//! the asset the runtime loads, equal to the programmatic graph.
+// An authored Audio Graph through the importer: the document on disk bakes to
+// the asset the runtime loads, equal to the programmatic graph.
 
-use acacia_asset::Importer;
+use std::fs;
+use std::sync::Arc;
+
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
 use acacia_audio::{GraphPin, SourceGraphDefinition, SourceGraphNodeKind};
 use acacia_audio_device::source_graph::SourceGraphLoader;
 use acacia_audio_source_graph::authoring::AudioGraphCompiler;
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetId};
+use acacia_graph::GraphCompilerRegistry;
+use acacia_import_core::source::AcaciaDataSource;
+use acacia_import_core::typed_data::TypedDataImporter;
 use acacia_loader::{AssetLoader, LoadContext};
-
-use super::*;
+use tempfile::TempDir;
 
 const AUTHORED_AUDIO_GRAPH: &str = r#"type = "Graph"
 schema = "acacia.graph.v1"
@@ -76,27 +81,61 @@ fn clip_id() -> AssetId {
     "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".parse().unwrap()
 }
 
-fn importer() -> AcaciaDataImporter {
+fn importer() -> acacia_graph_import::GraphImporter {
     let mut registry = GraphCompilerRegistry::new();
     registry
         .register(Arc::new(AudioGraphCompiler::new()))
         .unwrap();
-    AcaciaDataImporter::test_default().with_graph_compilers(registry)
+    acacia_graph_import::GraphImporter::new(registry)
+}
+
+fn graph_context_with_source(temp: &TempDir, bytes: &[u8]) -> ImportExecuteRequest {
+    let source = temp.path().join("material.acaciadata");
+    fs::write(&source, bytes).unwrap();
+    acacia_import_test_support::requests::execute_request(
+        AssetId::from_stable_name("asset://test/material"),
+        source.to_string_lossy(),
+        temp.path().join("cache").to_string_lossy(),
+        acacia_asset::ImporterSettings::empty(),
+    )
 }
 
 fn request(temp: &TempDir, source: &str) -> ImportExecuteRequest {
-    with_asset_dependencies(
-        graph_context_with_source(temp, source.as_bytes()),
-        &[clip_id()],
+    let request = graph_context_with_source(temp, source.as_bytes());
+    let dependencies =
+        vec![acacia_asset::ImportAssetDependency::new(clip_id(), None, Vec::new()).unwrap()];
+    let identity = acacia_asset::ImportActionIdentity::new(
+        request.identity().primary().clone(),
+        request.source_inputs().to_vec(),
+        dependencies,
+        request.settings().clone(),
+        request.target().clone(),
+        request.importer().clone(),
     )
+    .unwrap();
+    ImportExecuteRequest::new(
+        identity,
+        request.source_path(),
+        request.output_dir(),
+        request.asset_root(),
+    )
+    .unwrap()
+}
+
+fn import_graph(
+    importer: &acacia_graph_import::GraphImporter,
+    context: &ImportExecuteRequest,
+) -> Result<ImportResult, AssetRegistryError> {
+    let text = fs::read_to_string(context.source_path())?;
+    let source = AcaciaDataSource::parse(context.source_path(), &text)?;
+    importer.execute(context, source)
 }
 
 #[test]
 fn authored_audio_graph_imports_as_the_programmatic_runtime_graph() {
     let temp = TempDir::new().unwrap();
 
-    let result = importer()
-        .execute(&request(&temp, AUTHORED_AUDIO_GRAPH), &mut ())
+    let result = import_graph(&importer(), &request(&temp, AUTHORED_AUDIO_GRAPH))
         .unwrap_or_else(|error| panic!("authored Audio Graph import failed: {error}"));
 
     let primary = result.outputs.first().expect("primary graph output");
@@ -138,8 +177,7 @@ fn an_audio_graph_the_runtime_refuses_fails_its_import_with_the_reason() {
     let temp = TempDir::new().unwrap();
     let channel_less = AUTHORED_AUDIO_GRAPH.replace("value = 1", "value = 0");
 
-    let error = importer()
-        .execute(&request(&temp, &channel_less), &mut ())
+    let error = import_graph(&importer(), &request(&temp, &channel_less))
         .unwrap_err()
         .to_string();
 

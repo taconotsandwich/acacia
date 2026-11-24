@@ -1,0 +1,58 @@
+#[cfg(any(feature = "animation3d", feature = "audio", feature = "behavior"))]
+use super::*;
+
+#[cfg(feature = "animation3d")]
+#[test]
+fn registers_animation_graph_compiler_when_graph_and_animation_are_enabled() {
+    let domain = acacia_animation3d::graph::authoring::animation_graph_domain();
+    let compilers = built_in_graph_compilers(GraphCompilerPackages {
+        animation3d: true,
+        ..Default::default()
+    });
+
+    assert!(compilers.get(&domain.key).is_some());
+}
+
+#[cfg(feature = "animation3d")]
+#[test]
+fn omits_animation_graph_compiler_when_animation_is_disabled() {
+    let domain = acacia_animation3d::graph::authoring::animation_graph_domain();
+    let compilers = built_in_graph_compilers(GraphCompilerPackages::default());
+
+    assert!(compilers.get(&domain.key).is_none());
+}
+
+#[cfg(feature = "behavior")]
+#[test]
+fn registers_behavior_graph_compiler_when_graph_and_behavior_are_enabled() {
+    let domain = acacia_behavior::authoring::behavior_graph_domain();
+    let compilers = built_in_graph_compilers(GraphCompilerPackages {
+        behavior: true,
+        ..Default::default()
+    });
+
+    assert!(compilers.get(&domain.key).is_some());
+}
+
+#[cfg(feature = "behavior")]
+#[test]
+fn omits_behavior_graph_compiler_when_behavior_is_disabled() {
+    let domain = acacia_behavior::authoring::behavior_graph_domain();
+    let compilers = built_in_graph_compilers(GraphCompilerPackages::default());
+
+    assert!(compilers.get(&domain.key).is_none());
+}
+
+#[cfg(feature = "audio")]
+#[test]
+fn registers_audio_graph_compiler_only_when_graph_and_audio_are_enabled() {
+    let domain = acacia_audio_source_graph::authoring::audio_graph_domain();
+    let with_audio = built_in_graph_compilers(GraphCompilerPackages {
+        audio: true,
+        ..Default::default()
+    });
+    let without_audio = built_in_graph_compilers(GraphCompilerPackages::default());
+
+    assert!(with_audio.get(&domain.key).is_some());
+    assert!(without_audio.get(&domain.key).is_none());
+}
