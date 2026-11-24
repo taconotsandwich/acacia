@@ -12,7 +12,9 @@
 
 use super::*;
 use crate::dimension::Angle;
-use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transform::{
+    BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate,
+};
 use crate::transition::TransitionTarget;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -237,6 +239,15 @@ pub enum CssProperty {
     Translate(Translate),
     Scale(Scale),
     Rotate(Angle),
+    /// `perspective`: how far in front of this box the eye its children are
+    /// seen from stands.
+    Perspective(Perspective),
+    /// `perspective-origin`: where over this box that eye stands, as a
+    /// fraction of the box's own border box.
+    PerspectiveOrigin(TransformOrigin),
+    /// `backface-visibility`: whether this box is drawn, and hit, while it is
+    /// turned away from the viewer.
+    BackfaceVisibility(BackfaceVisibility),
 
     BorderImageSource(String),
     /// Sides plus the `fill` keyword.

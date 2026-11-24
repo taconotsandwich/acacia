@@ -15,7 +15,9 @@ use crate::property::{
     TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize,
     UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
-use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transform::{
+    BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate,
+};
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -258,6 +260,17 @@ pub struct ComputedStyle {
     pub scale: Scale,
     pub rotate: Angle,
 
+    /// CSS `perspective`: the eye this box's children are seen from, and so
+    /// how far a child tilted out of the plane foreshortens. It changes how
+    /// the children are drawn, not the box itself.
+    pub perspective: Perspective,
+    /// CSS `perspective-origin`: where over the box that eye stands, as a
+    /// fraction of its own border box.
+    pub perspective_origin: TransformOrigin,
+    /// CSS `backface-visibility`: whether this box, and everything inside it,
+    /// is drawn and hit while its back faces the viewer.
+    pub backface_visibility: BackfaceVisibility,
+
     /// CSS `clip-path`: the shape this box and everything inside it is cut to.
     /// Layout never reads it, so a clipped box takes exactly the room it would
     /// have taken uncut.
@@ -433,6 +446,9 @@ impl Default for ComputedStyle {
             translate: Translate::default(),
             scale: Scale::default(),
             rotate: Angle::ZERO,
+            perspective: Perspective::None,
+            perspective_origin: TransformOrigin::default(),
+            backface_visibility: BackfaceVisibility::Visible,
             clip_path: ClipPath::None,
             mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),

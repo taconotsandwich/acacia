@@ -11,6 +11,25 @@ mod nine_slice;
 mod pixels;
 mod text;
 
+/// The column-major 4x4 matrix a batch carries for the 2D affine map
+/// `[a, b, c, d, tx, ty]`.
+fn affine([a, b, c, d, tx, ty]: [f32; 6]) -> [f32; 16] {
+    [
+        a, b, 0.0, 0.0, //
+        c, d, 0.0, 0.0, //
+        0.0, 0.0, 1.0, 0.0, //
+        tx, ty, 0.0, 1.0,
+    ]
+}
+
+/// A batch matrix that turns its box a little about the vertical axis and
+/// sees it through a perspective, so its `w` row is not the identity's.
+fn tilted() -> [f32; 16] {
+    let mut matrix = affine([0.9, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    matrix[3] = -0.001;
+    matrix
+}
+
 fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {
     UiBatch {
         kind: BatchKind::Image,

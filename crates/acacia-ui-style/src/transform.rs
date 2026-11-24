@@ -7,12 +7,18 @@
 //! mapped afterwards, so the transform of an element is the transform of
 //! everything inside it composed with its own.
 //!
-//! The representation is a 2D affine matrix rather than the list of operations
-//! an author wrote. A list is what `transform: translate(...) rotate(...)`
-//! says; the matrix is what it means, and it is the only form a consumer ever
-//! sees. Composing two of them is one multiply, and a subtree that transforms
+//! The representation is a 4x4 matrix rather than the list of operations an
+//! author wrote. A list is what `transform: translate(...) rotateY(...)` says;
+//! the matrix is what it means, and it is the only form a consumer ever sees.
+//! Composing two of them is one multiply, and a subtree that transforms
 //! nothing composes to [`Transform::IDENTITY`], which every consumer can and
 //! does take the cheap path for.
+//!
+//! Most boxes never leave the plane, and a matrix that keeps to it -- the 2D
+//! affine maps `translate`, `scale` and `rotate` build -- goes through the
+//! same arithmetic it always did, so a flat page maps to exactly the numbers
+//! it did before anything here could tilt. Only a matrix that tilts the plane
+//! or carries perspective takes the projective path.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,20 +26,26 @@ use crate::computed::ComputedStyle;
 use crate::dimension::Angle;
 use crate::property::LengthPercentage;
 
+mod interpolate;
+mod projective;
+
 /// The scale below which a matrix is treated as having collapsed: a subtree
 /// scaled this flat has no inverse worth computing, and nothing can be hit
 /// inside it.
 const DEGENERATE: f32 = 1.0e-6;
 
-/// One subtree's affine map into the space its parent is drawn in.
+/// One subtree's map into the space its parent is drawn in.
 ///
-/// The six numbers are the two columns of the linear part followed by the
-/// translation, the same order SVG's `matrix()` and every 2D graphics API
-/// write them in: `[a, b, c, d, tx, ty]` maps `(x, y)` to
-/// `(a*x + c*y + tx, b*x + d*y + ty)`.
+/// The sixteen numbers are the matrix's four columns, one after another, the
+/// order every GPU API takes a matrix in: `m[column * 4 + row]`. A point
+/// `(x, y)` of a box is `(x, y, 0, 1)`, and it lands at `(X / W, Y / W)` of
+/// the `(X, Y, Z, W)` the matrix maps it to. A 2D affine map `[a, b, c, d,
+/// tx, ty]` -- `(x, y)` to `(a*x + c*y + tx, b*x + d*y + ty)` -- fills
+/// `m[0]`, `m[1]`, `m[4]`, `m[5]`, `m[12]` and `m[13]` and leaves the rest as
+/// the identity has them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Transform {
-    matrix: [f32; 6],
+    matrix: [f32; 16],
 }
 
 impl Default for Transform {
@@ -46,43 +58,65 @@ impl Transform {
     /// The transform that moves nothing. Every box has this one until a rule
     /// says otherwise, and a consumer that finds it can skip its own mapping
     /// entirely.
-    pub const IDENTITY: Self = Self {
-        matrix: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-    };
+    pub const IDENTITY: Self = Self::from_affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
-    /// A transform from the six numbers themselves, for a caller that has
-    /// already composed them.
-    pub const fn from_matrix(matrix: [f32; 6]) -> Self {
+    /// A transform from the sixteen numbers themselves, column by column, for
+    /// a caller that has already composed them.
+    pub const fn from_matrix(matrix: [f32; 16]) -> Self {
         Self { matrix }
     }
 
-    /// The six numbers, in the order a graphics API wants them.
-    pub const fn matrix(&self) -> [f32; 6] {
+    /// The 2D affine map `[a, b, c, d, tx, ty]`, which sends `(x, y)` to
+    /// `(a*x + c*y + tx, b*x + d*y + ty)`.
+    pub const fn from_affine([a, b, c, d, tx, ty]: [f32; 6]) -> Self {
+        Self {
+            matrix: [
+                a, b, 0.0, 0.0, //
+                c, d, 0.0, 0.0, //
+                0.0, 0.0, 1.0, 0.0, //
+                tx, ty, 0.0, 1.0,
+            ],
+        }
+    }
+
+    /// The sixteen numbers, column by column, the order a GPU wants them in.
+    pub const fn matrix(&self) -> [f32; 16] {
         self.matrix
+    }
+
+    /// The six numbers of the 2D affine map this is, or `None` when it tilts
+    /// the plane out of itself or carries perspective.
+    pub fn affine(&self) -> Option<[f32; 6]> {
+        let m = &self.matrix;
+        let flat = m[2] == 0.0
+            && m[3] == 0.0
+            && m[6] == 0.0
+            && m[7] == 0.0
+            && m[8] == 0.0
+            && m[9] == 0.0
+            && m[10] == 1.0
+            && m[11] == 0.0
+            && m[14] == 0.0
+            && m[15] == 1.0;
+        flat.then_some([m[0], m[1], m[4], m[5], m[12], m[13]])
     }
 
     /// A pure translation.
     pub const fn translation(x: f32, y: f32) -> Self {
-        Self {
-            matrix: [1.0, 0.0, 0.0, 1.0, x, y],
-        }
+        Self::from_affine([1.0, 0.0, 0.0, 1.0, x, y])
     }
 
     /// A pure scale about the coordinate origin. Use [`Self::about`] to scale
     /// about anything else.
     pub const fn scaling(x: f32, y: f32) -> Self {
-        Self {
-            matrix: [x, 0.0, 0.0, y, 0.0, 0.0],
-        }
+        Self::from_affine([x, 0.0, 0.0, y, 0.0, 0.0])
     }
 
     /// A pure rotation about the coordinate origin, clockwise in the canvas's
     /// y-down space, which is the direction CSS gives a positive angle.
     pub fn rotation(radians: f32) -> Self {
         let (sin, cos) = radians.sin_cos();
-        Self {
-            matrix: [cos, sin, -sin, cos, 0.0, 0.0],
-        }
+        Self::from_affine([cos, sin, -sin, cos, 0.0, 0.0])
     }
 
     /// Whether this transform moves nothing.
@@ -96,18 +130,19 @@ impl Transform {
     /// would, which is what makes an ancestor chain a single matrix: each box
     /// hands its children its own transform followed by nothing else.
     pub fn then(self, next: Self) -> Self {
-        let [a1, b1, c1, d1, tx1, ty1] = self.matrix;
-        let [a2, b2, c2, d2, tx2, ty2] = next.matrix;
-        Self {
-            matrix: [
-                a2 * a1 + c2 * b1,
-                b2 * a1 + d2 * b1,
-                a2 * c1 + c2 * d1,
-                b2 * c1 + d2 * d1,
-                a2 * tx1 + c2 * ty1 + tx2,
-                b2 * tx1 + d2 * ty1 + ty2,
-            ],
-        }
+        let (Some([a1, b1, c1, d1, tx1, ty1]), Some([a2, b2, c2, d2, tx2, ty2])) =
+            (self.affine(), next.affine())
+        else {
+            return Self::from_matrix(projective::product(&next.matrix, &self.matrix));
+        };
+        Self::from_affine([
+            a2 * a1 + c2 * b1,
+            b2 * a1 + d2 * b1,
+            a2 * c1 + c2 * d1,
+            b2 * c1 + d2 * d1,
+            a2 * tx1 + c2 * ty1 + tx2,
+            b2 * tx1 + d2 * ty1 + ty2,
+        ])
     }
 
     /// This transform performed about `origin` rather than about the
@@ -123,12 +158,18 @@ impl Transform {
     }
 
     /// Where `point` lands.
+    ///
+    /// A point that lands behind the eye of a perspective has no place on the
+    /// canvas; [`Self::project`] is the question that can say so.
     pub fn apply(self, point: [f32; 2]) -> [f32; 2] {
-        let [a, b, c, d, tx, ty] = self.matrix;
-        [
-            a * point[0] + c * point[1] + tx,
-            b * point[0] + d * point[1] + ty,
-        ]
+        if let Some([a, b, c, d, tx, ty]) = self.affine() {
+            return [
+                a * point[0] + c * point[1] + tx,
+                b * point[0] + d * point[1] + ty,
+            ];
+        }
+        let [x, y, w] = self.homogeneous(point);
+        [x / w, y / w]
     }
 
     /// The transform that undoes this one, or `None` when it has collapsed the
@@ -136,23 +177,26 @@ impl Transform {
     ///
     /// This is what a pointer goes through: a point is in canvas space and the
     /// box it might have hit is in its own, so the point is mapped back rather
-    /// than every box being mapped forward.
+    /// than every box being mapped forward. Undoing a tilted plane once it is
+    /// [`Self::flattened`] is casting the pointer's ray at it: the inverse
+    /// sends a canvas point to where the ray through it meets the plane, and
+    /// [`Self::project`] says whether it met it in front of the eye.
     pub fn inverse(self) -> Option<Self> {
-        let [a, b, c, d, tx, ty] = self.matrix;
+        let Some([a, b, c, d, tx, ty]) = self.affine() else {
+            return projective::inverse(&self.matrix).map(Self::from_matrix);
+        };
         let determinant = a * d - b * c;
         if determinant.abs() < DEGENERATE || !determinant.is_finite() {
             return None;
         }
-        Some(Self {
-            matrix: [
-                d / determinant,
-                -b / determinant,
-                -c / determinant,
-                a / determinant,
-                (c * ty - d * tx) / determinant,
-                (b * tx - a * ty) / determinant,
-            ],
-        })
+        Some(Self::from_affine([
+            d / determinant,
+            -b / determinant,
+            -c / determinant,
+            a / determinant,
+            (c * ty - d * tx) / determinant,
+            (b * tx - a * ty) / determinant,
+        ]))
     }
 
     /// The smallest axis-aligned rectangle holding the mapped `rect`, given as
@@ -161,10 +205,15 @@ impl Transform {
     /// A transform that only translates and scales maps a rectangle onto a
     /// rectangle, so this is exact for it. A rotated one is not a rectangle at
     /// all, and the bounds are what an axis-aligned consumer -- a scissor, a
-    /// focus ring, the bounds a screen reader reads out -- can carry.
+    /// focus ring, the bounds a screen reader reads out -- can carry. A
+    /// projected one is bounded by the part of it in front of the eye, and is
+    /// empty when none of it is.
     pub fn map_rect(self, rect: [f32; 4]) -> [f32; 4] {
         if self.is_identity() {
             return rect;
+        }
+        if self.affine().is_none() {
+            return self.projected_bounds(rect);
         }
         let [x, y, width, height] = rect;
         let corners = [
@@ -187,10 +236,13 @@ impl Transform {
 
 /// One operation of an authored `transform` list.
 ///
-/// The three CSS writes and this engine reads are the three an affine map in
-/// the plane is built from. A skew is deliberately absent: nothing downstream
-/// would refuse it, but no grammar produces one, so there is no operation here
-/// that no author can write.
+/// A skew and the 2D `matrix()` are deliberately absent: nothing downstream
+/// would refuse them, but no grammar produces one, so there is no operation
+/// here that no author can write. The 3D functions CSS spells several ways
+/// are stored one way each: `rotateZ()` is [`Self::Rotate`], the turn in the
+/// plane it is; `translate3d()` is a [`Self::Translate`] and a
+/// [`Self::TranslateZ`], which commute; `scaleZ()` is a [`Self::Scale3d`] and
+/// `rotateX()` and `rotateY()` are a [`Self::Rotate3d`] about their axis.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum TransformOp {
     /// `translate()`. Percentages are of the box's own border box, the axis
@@ -198,8 +250,20 @@ pub enum TransformOp {
     Translate(LengthPercentage, LengthPercentage),
     /// `scale()`.
     Scale(f32, f32),
-    /// `rotate()`.
+    /// `rotate()` and `rotateZ()`.
     Rotate(Angle),
+    /// `translateZ()`, and the depth of `translate3d()`. A box has no depth to
+    /// be a percentage of, so the distance towards the viewer is pixels.
+    TranslateZ(f32),
+    /// `scale3d()` and `scaleZ()`.
+    Scale3d(f32, f32, f32),
+    /// `rotate3d()`, `rotateX()` and `rotateY()`: a turn about the axis
+    /// through the origin towards `[x, y, z]`, clockwise looking along it.
+    Rotate3d([f32; 3], Angle),
+    /// `perspective()`, the distance in pixels from the plane to the eye.
+    Perspective(f32),
+    /// `matrix3d()`, its sixteen numbers in the column order CSS writes them.
+    Matrix3d([f32; 16]),
 }
 
 impl TransformOp {
@@ -212,6 +276,11 @@ impl TransformOp {
             }
             Self::Scale(x, y) => Transform::scaling(x, y),
             Self::Rotate(angle) => Transform::rotation(angle.radians()),
+            Self::TranslateZ(z) => Transform::translation_3d(0.0, 0.0, z),
+            Self::Scale3d(x, y, z) => Transform::scaling_3d(x, y, z),
+            Self::Rotate3d(axis, angle) => Transform::rotation_3d(axis, angle.radians()),
+            Self::Perspective(distance) => Transform::perspective(distance),
+            Self::Matrix3d(matrix) => Transform::from_matrix(matrix),
         }
     }
 }
@@ -347,6 +416,45 @@ impl TransformOrigin {
     pub fn resolve(&self, size: [f32; 2]) -> [f32; 2] {
         [resolve(self.x, size[0]), resolve(self.y, size[1])]
     }
+}
+
+/// An authored `perspective`: how far in front of a box the eye its children
+/// are seen from stands.
+///
+/// It is the box's children that are seen through it, not the box: a tilted
+/// child of a box with a perspective foreshortens, and the box itself is
+/// drawn as its own parent sees it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum Perspective {
+    /// `none`: the children are seen from infinitely far away, so a tilt
+    /// narrows them without foreshortening.
+    #[default]
+    None,
+    /// The distance from the box's plane to the eye, in pixels.
+    Distance(f32),
+}
+
+impl Perspective {
+    /// The matrix the children are seen through, about the coordinate origin,
+    /// or `None` for `none`.
+    pub fn matrix(self) -> Option<Transform> {
+        match self {
+            Self::None => None,
+            Self::Distance(distance) => Some(Transform::perspective(distance)),
+        }
+    }
+}
+
+/// An authored `backface-visibility`: whether a box turned away from the
+/// viewer is drawn, mirrored, or not at all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BackfaceVisibility {
+    /// The box is drawn whichever way it faces.
+    #[default]
+    Visible,
+    /// A box whose back faces the viewer is neither drawn nor hit, and
+    /// neither is anything inside it.
+    Hidden,
 }
 
 fn resolve(length: LengthPercentage, reference: f32) -> f32 {

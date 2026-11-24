@@ -176,6 +176,18 @@ fn authored_values_read_back_as_what_writes_them() {
         ("translate", "5px 10%"),
         ("scale", "1.5"),
         ("rotate", "0.5rad"),
+        (
+            "transform",
+            "perspective(400px) translate3d(1px, 2px, 3px) rotate3d(1, 1, 0, 0.5rad) scale3d(1, 2, -1)",
+        ),
+        (
+            "transform",
+            "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.0025, 10, 20, 0, 1)",
+        ),
+        ("perspective", "250px"),
+        ("perspective", "none"),
+        ("perspective-origin", "10px 80%"),
+        ("backface-visibility", "hidden"),
         ("filter", "contrast(0.5) brightness(2) blur(3px)"),
         ("box-shadow", "inset 2px 3px 4px -1px red, 1px 1px blue"),
         (

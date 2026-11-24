@@ -37,8 +37,9 @@ use crate::{
     UiPresentationSnapshot, UiPropertyId, UiPropertyValue, UiPropertyValueKind,
     UiRadialGradientShape, UiRange, UiScrollAlignment, UiSelectionMode, UiShadow, UiSliceRef,
     UiStateId, UiStepPosition, UiSteps, UiStringRef, UiTimingFunction, UiTimingFunctionKind,
-    UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatKind, UiTransformList, UiTransformOp,
-    UiTransformOpKind, UiTransformScale, UiValue, UiValueKind,
+    UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatKind, UiTransformList, UiTransformMatrix3d,
+    UiTransformOp, UiTransformOpKind, UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
+    UiValue, UiValueKind,
 };
 use crate::{
     UiCommandCanvas, UiCommandCollection, UiCommandFindAll, UiCommandFindElement,
@@ -126,6 +127,9 @@ pub fn types() -> Vec<AbiTypeDesc> {
         union_of::<UiClipPath>(),
         // src/style/effect.rs
         record::<UiTransformScale>(),
+        record::<UiTransformScale3d>(),
+        record::<UiTransformRotation3d>(),
+        record::<UiTransformMatrix3d>(),
         enumeration::<UiTransformOpKind>(),
         union_of::<UiTransformOp>(),
         record::<UiTransformList>(),

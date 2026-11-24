@@ -221,6 +221,10 @@ fn damage_classes_match_documented_css_behavior() {
         ("translate", UiDamage::PAINT),
         ("scale", UiDamage::PAINT),
         ("rotate", UiDamage::PAINT),
+        // So does the eye a subtree is seen from, and which way it faces.
+        ("perspective", UiDamage::PAINT),
+        ("perspective-origin", UiDamage::PAINT),
+        ("backface-visibility", UiDamage::PAINT),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");

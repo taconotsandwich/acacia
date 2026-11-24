@@ -7,9 +7,12 @@
 //! their cheap path.
 
 use crate::computed::ComputedStyle;
+use crate::dimension::Angle;
 use crate::property::LengthPercentage;
 use crate::property::registry::descriptor_by_name;
-use crate::transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
+use crate::transform::{
+    Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate,
+};
 
 /// Two points are the same place, to within the error a few float multiplies
 /// leave behind.
@@ -295,6 +298,70 @@ fn a_transform_function_the_engine_does_not_implement_is_refused() {
         assert!(
             row.parse_value(refused).is_err(),
             "`transform: {refused}` is not a transform this engine draws"
+        );
+    }
+}
+
+#[test]
+fn the_3d_functions_are_stored_one_way_each() {
+    let style = styled(&[(
+        "transform",
+        "translate3d(1px, 10%, 3px) rotateX(90deg) rotateZ(10deg) scaleZ(2) perspective(400px)",
+    )]);
+
+    assert_eq!(
+        style.transform.ops(),
+        [
+            TransformOp::Translate(LengthPercentage::Px(1.0), LengthPercentage::Percent(10.0)),
+            TransformOp::TranslateZ(3.0),
+            TransformOp::Rotate3d([1.0, 0.0, 0.0], Angle::from_degrees(90.0).unwrap()),
+            TransformOp::Rotate(Angle::from_degrees(10.0).unwrap()),
+            TransformOp::Scale3d(1.0, 1.0, 2.0),
+            TransformOp::Perspective(400.0),
+        ],
+        "`translate3d()` is the two translations it is, `rotateZ()` the turn in the plane"
+    );
+    assert!(
+        style.resolved_transform([10.0, 10.0]).affine().is_none(),
+        "a tilt leaves the plane"
+    );
+
+    let identity = styled(&[(
+        "transform",
+        "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)",
+    )]);
+    assert!(identity.resolved_transform([10.0, 10.0]).is_identity());
+    assert_eq!(
+        styled(&[("perspective", "250px"), ("backface-visibility", "hidden")]).perspective,
+        Perspective::Distance(250.0)
+    );
+}
+
+#[test]
+fn a_3d_function_written_wrongly_is_refused() {
+    let row = descriptor_by_name("transform").expect("`transform` is a longhand");
+
+    for refused in [
+        "translateZ(10%)",
+        "translate3d(1px, 2px)",
+        "translate3d(1px 2px 3px)",
+        "rotate3d(1, 0, 0)",
+        "rotateX(1)",
+        "perspective(-1px)",
+        "perspective(none)",
+        "scale3d(1, 2)",
+        "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0)",
+    ] {
+        assert!(
+            row.parse_value(refused).is_err(),
+            "`transform: {refused}` is not a 3D transform as CSS writes one"
+        );
+    }
+    let perspective = descriptor_by_name("perspective").expect("`perspective` is a longhand");
+    for refused in ["-4px", "10%", "auto"] {
+        assert!(
+            perspective.parse_value(refused).is_err(),
+            "`perspective: {refused}`"
         );
     }
 }

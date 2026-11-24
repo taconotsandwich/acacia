@@ -105,6 +105,7 @@ pub(crate) fn settle(state: &mut MountedUiInstance) {
                         ChildSpace {
                             origin: parent.child_origin.map(f32::from_bits),
                             transform: Transform::IDENTITY,
+                            perspective: Transform::IDENTITY,
                         },
                         parent.child_revision,
                     )

@@ -25,6 +25,7 @@ use crate::parser::text_paint::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;
 use crate::property::*;
+use crate::transform::BackfaceVisibility;
 
 #[macro_use]
 mod box_and_stacking;
@@ -76,6 +77,8 @@ mod layer_effects;
 mod drawing;
 #[macro_use]
 mod text_paint;
+#[macro_use]
+mod transform_3d;
 
 properties! {
     [
@@ -104,5 +107,6 @@ properties! {
         rows_layer_effects,
         rows_drawing,
         rows_text_paint,
+        rows_transform_3d,
     ]
 }

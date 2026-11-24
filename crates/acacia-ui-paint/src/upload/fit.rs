@@ -197,9 +197,12 @@ pub(super) fn resolve_sampled_picture(instance: &mut UiImageGpuInstance, transfo
 /// a centre. `to_pixels` maps the instance onto them, through the batch's
 /// transform and then the grid of the window, rectangle or layer surface the
 /// batch lands in. A turn or a skew crosses the pixels at an angle, leaving
-/// no whole pixel to land on, so a box under one stays where the fit put it.
-pub(super) fn snap_to_pixels(instance: &mut UiImageGpuInstance, to_pixels: [f32; 6]) {
-    let [a, b, c, d, tx, ty] = to_pixels;
+/// no whole pixel to land on, so a box under one stays where the fit put it,
+/// and so does a box tilted out of the plane, which has no `to_pixels` at all.
+pub(super) fn snap_to_pixels(instance: &mut UiImageGpuInstance, to_pixels: Option<[f32; 6]>) {
+    let Some([a, b, c, d, tx, ty]) = to_pixels else {
+        return;
+    };
     if b != 0.0 || c != 0.0 {
         return;
     }

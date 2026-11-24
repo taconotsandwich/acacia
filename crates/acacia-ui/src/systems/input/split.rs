@@ -33,7 +33,7 @@ pub(super) fn pointer(
                 &state.inline_layout,
                 owner,
             )?;
-            let local = coordinates.transform.inverse()?.apply(point);
+            let local = coordinates.transform.inverse()?.project(point)?;
             let rect = split::separator(
                 state.view(),
                 &state.layout_tree,
@@ -73,7 +73,7 @@ pub(super) fn pointer(
         &state.inline_layout,
         owner,
     )?;
-    let local = coordinates.transform.inverse()?.apply(point);
+    let local = coordinates.transform.inverse()?.project(point)?;
     let [first, _] = split::panes(state.view(), owner)?;
     let first = state
         .layout_tree

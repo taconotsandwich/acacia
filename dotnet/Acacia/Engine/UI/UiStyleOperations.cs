@@ -9,14 +9,14 @@ public readonly struct UiTransformOp
 
     public static UiTransformOp Translate(UiPosition2 offset)
     {
-        byte[] bytes = new byte[20];
+        byte[] bytes = new byte[UiAbi.UiTransformOp.Size];
         offset.WriteTo(bytes.AsSpan(4));
         return new(bytes);
     }
 
     public static UiTransformOp Scale(float x, float y)
     {
-        byte[] bytes = new byte[20];
+        byte[] bytes = new byte[UiAbi.UiTransformOp.Size];
         UiStyleWire.UInt(bytes, 1);
         UiStyleWire.Float(bytes.AsSpan(4), x);
         UiStyleWire.Float(bytes.AsSpan(8), y);
@@ -25,9 +25,42 @@ public readonly struct UiTransformOp
 
     public static UiTransformOp Rotate(float radians)
     {
-        byte[] bytes = new byte[20];
+        byte[] bytes = new byte[UiAbi.UiTransformOp.Size];
         UiStyleWire.UInt(bytes, 2);
         UiStyleWire.Float(bytes.AsSpan(4), radians);
+        return new(bytes);
+    }
+
+    /// <summary>Moves the element <paramref name="distance"/> pixels towards the viewer.</summary>
+    public static UiTransformOp TranslateZ(float distance) => Floats(UiAbi.UiTransformOp.TranslateZ, [distance]);
+
+    public static UiTransformOp Scale3d(float x, float y, float z) => Floats(UiAbi.UiTransformOp.Scale3d, [x, y, z]);
+
+    /// <summary>Turns the element about the axis towards (x, y, z), clockwise looking along it.</summary>
+    public static UiTransformOp Rotate3d(float x, float y, float z, float radians) =>
+        Floats(UiAbi.UiTransformOp.Rotate3d, [x, y, z, radians]);
+
+    /// <summary>Sees the element from an eye <paramref name="distance"/> pixels in front of it.</summary>
+    public static UiTransformOp Perspective(float distance)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(distance);
+        return Floats(UiAbi.UiTransformOp.Perspective, [distance]);
+    }
+
+    /// <summary>A whole 4x4 matrix, its sixteen numbers column by column, as CSS's <c>matrix3d()</c> writes them.</summary>
+    public static UiTransformOp Matrix3d(ReadOnlySpan<float> columns)
+    {
+        if (columns.Length != 16)
+            throw new ArgumentOutOfRangeException(nameof(columns), "A 4x4 matrix has sixteen numbers.");
+        return Floats(UiAbi.UiTransformOp.Matrix3d, columns);
+    }
+
+    private static UiTransformOp Floats(uint kind, ReadOnlySpan<float> values)
+    {
+        byte[] bytes = new byte[UiAbi.UiTransformOp.Size];
+        UiStyleWire.UInt(bytes, kind);
+        for (int index = 0; index < values.Length; index++)
+            UiStyleWire.Float(bytes.AsSpan(UiAbi.UiTransformOp.Payload + 4 * index), values[index]);
         return new(bytes);
     }
 

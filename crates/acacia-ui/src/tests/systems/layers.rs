@@ -196,7 +196,7 @@ fn a_batch_inside_a_layer_keeps_the_clip_and_the_transform_it_had() {
     assert_eq!(inside[0].transform, None);
     assert_eq!(
         inside[1].transform,
-        Some([1.0, 0.0, 0.0, 1.0, 5.0, 7.0]),
+        Some(acacia_ui_style::Transform::translation(5.0, 7.0).matrix()),
         "the child is still drawn through its own transform"
     );
     assert!(

@@ -200,6 +200,10 @@ public enum UiPropertyId : uint
     TextShadow = 362,
     FontSizeFit = 363,
 
+    Perspective = 440,
+    PerspectiveOrigin = 441,
+    BackfaceVisibility = 442,
+
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,

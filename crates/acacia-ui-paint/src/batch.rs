@@ -59,13 +59,16 @@ pub struct UiBatch {
     /// it.
     pub image_sampler: UiImageSampler,
     /// What maps this batch's instances out of the space they were built in,
-    /// as the column-major `[a, b, c, d, tx, ty]` of a 2x3 affine matrix, or
-    /// `None` when the batch draws exactly where it was built.
+    /// as the sixteen numbers of a 4x4 matrix column by column, or `None` when
+    /// the batch draws exactly where it was built.
     ///
     /// The instances stay axis aligned and untransformed, so a box that only
     /// turns is never tessellated again; the turn is folded into the view
-    /// matrix the batch samples instead, which is what `view_slot` names.
-    pub transform: Option<[f32; 6]>,
+    /// matrix the batch samples instead, which is what `view_slot` names. A
+    /// box tilted out of the plane or seen through a perspective is the same
+    /// quad drawn through a matrix with a `w` row, which the GPU divides by
+    /// and interpolates perspective-correct.
+    pub transform: Option<[f32; 16]>,
     /// Which of its canvas's view matrices this batch samples, counted from
     /// the canvas's own first one. Slot zero is the canvas's untransformed
     /// view and is what every batch carrying no transform samples.

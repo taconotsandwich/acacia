@@ -24,13 +24,13 @@ pub(super) struct DrawListBuilder {
     gradient_batch_start: u32,
     current_image_source: Option<UiImageSource>,
     current_image_sampler: UiImageSampler,
-    current_transform: Option<[f32; 6]>,
+    current_transform: Option<[f32; 16]>,
     current_view_slot: u32,
     /// The distinct transforms the canvas being built has asked for, in the
     /// order it first asked for each. A batch's view slot is its transform's
     /// place here, counted from one, so slot zero is always the canvas's own
     /// untransformed view.
-    canvas_transforms: Vec<[f32; 6]>,
+    canvas_transforms: Vec<[f32; 16]>,
     /// The gradients pushed so far, still carrying their whole normalized
     /// form rather than a ramp row.
     ///
@@ -132,7 +132,7 @@ impl DrawListBuilder {
     /// are state the whole batch shares. What it does not do is touch the
     /// instances: they stay in the space they were tessellated in, and the
     /// transform reaches the GPU as the view matrix the batch samples.
-    pub(super) fn set_transform(&mut self, transform: Option<[f32; 6]>) {
+    pub(super) fn set_transform(&mut self, transform: Option<[f32; 16]>) {
         let transform = match (transform, self.base) {
             (transform, None) => transform,
             (None, Some(base)) => Some(base.matrix()),

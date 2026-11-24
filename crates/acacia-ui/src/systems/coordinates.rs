@@ -1,5 +1,5 @@
 use acacia_ui_layout::{LayoutResult, LayoutTree};
-use acacia_ui_style::Transform;
+use acacia_ui_style::{BackfaceVisibility, ComputedStyle, Transform};
 
 use crate::canvas_state::InlineLayoutState;
 use crate::mounted::MountedDom;
@@ -16,11 +16,19 @@ use crate::mounted::MountedDom;
 /// ancestors put it whether or not anything above it is transformed, and only
 /// what needs a canvas-space answer -- a scissor, a pointer, a focus ring, the
 /// bounds a screen reader reads out -- maps at the end.
+///
+/// `transform` is always flat in the sense of [`Transform::flattened`]: a box
+/// tilted out of its parent's plane is drawn into that plane, so its inverse
+/// is the ray a pointer casts at the box, and its descendants are drawn into
+/// it in turn. `perspective` is the eye this node's `perspective` puts in
+/// front of its children, in the same layout space as their boxes, or the
+/// identity when it puts none.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct NodeCoordinates {
     pub(crate) border_box: LayoutResult,
     pub(super) child_origin: [f32; 2],
     pub(crate) transform: Transform,
+    pub(super) perspective: Transform,
 }
 
 impl NodeCoordinates {
@@ -30,7 +38,7 @@ impl NodeCoordinates {
     /// Every primitive a node emits is in the space the node was laid out in,
     /// so this is batch state rather than something baked into an instance:
     /// a box that only turns is never tessellated again.
-    pub(super) fn batch_transform(&self) -> Option<[f32; 6]> {
+    pub(super) fn batch_transform(&self) -> Option<[f32; 16]> {
         (!self.transform.is_identity()).then(|| self.transform.matrix())
     }
 
@@ -51,6 +59,8 @@ impl NodeCoordinates {
 pub(super) struct ChildSpace {
     pub(super) origin: [f32; 2],
     pub(crate) transform: Transform,
+    /// The parent's [`NodeCoordinates::perspective`].
+    pub(super) perspective: Transform,
 }
 
 impl ChildSpace {
@@ -59,6 +69,7 @@ impl ChildSpace {
         Self {
             origin: [0.0, 0.0],
             transform: Transform::IDENTITY,
+            perspective: Transform::IDENTITY,
         }
     }
 }
@@ -68,6 +79,7 @@ impl From<NodeCoordinates> for ChildSpace {
         Self {
             origin: coordinates.child_origin,
             transform: coordinates.transform,
+            perspective: coordinates.perspective,
         }
     }
 }
@@ -127,12 +139,21 @@ pub(super) fn placed_coordinates(
     let transform = if local.is_identity() {
         parent.transform
     } else {
-        let origin = style
-            .transform_origin
-            .resolve([border_box.width, border_box.height]);
-        local
+        let size = [border_box.width, border_box.height];
+        let origin = style.transform_origin.resolve(size);
+        let plane = local
             .about([border_box.x + origin[0], border_box.y + origin[1]])
-            .then(parent.transform)
+            .then(parent.perspective);
+        if style.backface_visibility == BackfaceVisibility::Hidden && plane.is_back_facing() {
+            // A box showing its back covers nothing, and neither does
+            // anything drawn into it: collapsed onto its centre, it is drawn
+            // nowhere, bounds nothing and has no inverse to point through.
+            Transform::scaling(0.0, 0.0)
+                .about([border_box.x + size[0] / 2.0, border_box.y + size[1] / 2.0])
+                .then(parent.transform)
+        } else {
+            plane.flattened().then(parent.transform)
+        }
     };
     NodeCoordinates {
         child_origin: [
@@ -141,7 +162,22 @@ pub(super) fn placed_coordinates(
         ],
         border_box,
         transform,
+        perspective: child_perspective(style, border_box),
     }
+}
+
+/// The eye `style`'s `perspective` puts in front of the children of a box at
+/// `border_box`, looking at its `perspective-origin`.
+fn child_perspective(style: &ComputedStyle, border_box: LayoutResult) -> Transform {
+    style
+        .perspective
+        .matrix()
+        .map_or(Transform::IDENTITY, |eye| {
+            let origin = style
+                .perspective_origin
+                .resolve([border_box.width, border_box.height]);
+            eye.about([border_box.x + origin[0], border_box.y + origin[1]])
+        })
 }
 
 /// One node's border box in canvas space, through every ancestor's scroll

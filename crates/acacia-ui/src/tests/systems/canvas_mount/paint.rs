@@ -11,7 +11,8 @@ const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 /// The fill of the host's `#cover`, drawn after the panel.
 pub(super) const COVER: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
-/// One solid fill of `color` the frame drew.
+/// One solid fill of `color` the frame drew, with the flat map its batch is
+/// drawn through as the `[a, b, c, d, tx, ty]` it is.
 #[derive(Debug, PartialEq)]
 pub(super) struct Fill {
     pub(super) batch: usize,
@@ -35,7 +36,11 @@ pub(super) fn fills(world: &World, color: [f32; 4]) -> Vec<Fill> {
                 .filter(move |rect| rect.color == color && rect.border_widths == [0.0; 4])
                 .map(move |rect| Fill {
                     batch: index,
-                    transform: batch.transform,
+                    transform: batch.transform.map(|matrix| {
+                        acacia_ui_style::Transform::from_matrix(matrix)
+                            .affine()
+                            .expect("a mounted canvas here is drawn flat")
+                    }),
                     clip: list.clips.rect(batch.clip),
                     rect: [
                         rect.position[0],

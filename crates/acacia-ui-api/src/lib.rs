@@ -104,7 +104,8 @@ pub use style::{
     UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
     UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
     UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind,
-    UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformOp,
-    UiTransformOpData, UiTransformOpKind, UiTransformScale,
+    UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformMatrix3d,
+    UiTransformOp, UiTransformOpData, UiTransformOpKind, UiTransformRotation3d, UiTransformScale,
+    UiTransformScale3d,
 };
 pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};

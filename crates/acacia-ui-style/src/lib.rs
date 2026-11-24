@@ -81,7 +81,10 @@ pub use specified::{
     SpecifiedValue, StyleDiagnostic, StyleRefusal, presentation_declaration,
     presentation_declarations,
 };
-pub use transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
+pub use transform::{
+    BackfaceVisibility, Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin,
+    Translate,
+};
 pub use transition::{
     Transition, TransitionTarget, declares_movement, transition_for, transitions,
 };

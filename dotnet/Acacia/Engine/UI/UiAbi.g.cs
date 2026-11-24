@@ -442,6 +442,32 @@ internal static class UiAbi
         internal const int @x = 0;
         internal const int @y = 4;
     }
+    internal static class UiTransformScale3d
+    {
+        internal const int Size = 12;
+        internal const int Align = 4;
+        internal const int @x = 0;
+        internal const int @y = 4;
+        internal const int @z = 8;
+    }
+    internal static class UiTransformRotation3d
+    {
+        internal const int Size = 16;
+        internal const int Align = 4;
+        internal const int @x = 0;
+        internal const int @y = 4;
+        internal const int @z = 8;
+        internal const int @radians = 12;
+    }
+    internal static class UiTransformMatrix3d
+    {
+        internal const int Size = 64;
+        internal const int Align = 4;
+        internal const int @column0 = 0;
+        internal const int @column1 = 16;
+        internal const int @column2 = 32;
+        internal const int @column3 = 48;
+    }
     internal static class UiTransformOpKind
     {
         internal const int Size = 4;
@@ -449,15 +475,25 @@ internal static class UiAbi
         internal const uint Translate = 0;
         internal const uint Scale = 1;
         internal const uint Rotate = 2;
+        internal const uint TranslateZ = 3;
+        internal const uint Scale3d = 4;
+        internal const uint Rotate3d = 5;
+        internal const uint Perspective = 6;
+        internal const uint Matrix3d = 7;
     }
     internal static class UiTransformOp
     {
-        internal const int Size = 20;
+        internal const int Size = 68;
         internal const int Align = 4;
         internal const int Payload = 4;
         internal const uint Translate = 0;
         internal const uint Scale = 1;
         internal const uint Rotate = 2;
+        internal const uint TranslateZ = 3;
+        internal const uint Scale3d = 4;
+        internal const uint Rotate3d = 5;
+        internal const uint Perspective = 6;
+        internal const uint Matrix3d = 7;
     }
     internal static class UiTransformList
     {

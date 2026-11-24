@@ -18,6 +18,15 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
     let data = match context.key() {
         "fixture.png" => RED.to_vec(),
         "mask.png" => [255, 255, 255, 128].repeat(8),
+        // Blue on the left half of each row and red on the right.
+        "halves.png" => [
+            [0, 0, 255, 255],
+            [0, 0, 255, 255],
+            [255, 0, 0, 255],
+            [255, 0, 0, 255],
+        ]
+        .concat()
+        .repeat(2),
         _ => return None,
     };
     assert!(context.upload_texture(&acacia_image::Texture {
@@ -133,7 +142,7 @@ fn settle(world: &mut World) {
     ui_paint_system(world);
 }
 
-fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
+pub(super) fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
     let list = world.remove_resource::<UiDrawList>().unwrap();
     let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
     let mut sources = UiDynamicImageSources::new();

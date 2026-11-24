@@ -180,6 +180,10 @@ public sealed class UiPropertyReadTests
     {
         UiPropertyValue[] values = [
             UiPropertyValue.Transforms([UiTransformOp.Scale(2, 3), UiTransformOp.Rotate(1)]),
+            UiPropertyValue.Transforms([
+                UiTransformOp.Perspective(400), UiTransformOp.TranslateZ(-5), UiTransformOp.Rotate3d(1, 1, 0, 0.5f),
+                UiTransformOp.Scale3d(1, 2, -1), UiTransformOp.Matrix3d([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 0, 1]),
+            ]),
             UiPropertyValue.Tracks([
                 UiTrack.Repeat(1, 2, 3), UiTrack.MinMax(3), UiTrack.FitContent(UiLengthPercentage.Percent(50)),
                 UiTrack.Length(UiLengthPercentage.Pixels(20)), UiTrack.Fraction(1),

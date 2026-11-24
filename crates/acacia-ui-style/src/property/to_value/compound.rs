@@ -91,6 +91,23 @@ fn transform(op: TransformOp) -> UiTransformOp {
         }),
         TransformOp::Scale(x, y) => UiTransformOpData::Scale(UiTransformScale { x, y }),
         TransformOp::Rotate(angle) => UiTransformOpData::Rotate(angle.radians()),
+        TransformOp::TranslateZ(distance) => UiTransformOpData::TranslateZ(distance),
+        TransformOp::Scale3d(x, y, z) => UiTransformOpData::Scale3d(UiTransformScale3d { x, y, z }),
+        TransformOp::Rotate3d([x, y, z], angle) => {
+            UiTransformOpData::Rotate3d(UiTransformRotation3d {
+                x,
+                y,
+                z,
+                radians: angle.radians(),
+            })
+        }
+        TransformOp::Perspective(distance) => UiTransformOpData::Perspective(distance),
+        TransformOp::Matrix3d(m) => UiTransformOpData::Matrix3d(UiTransformMatrix3d {
+            column0: [m[0], m[1], m[2], m[3]],
+            column1: [m[4], m[5], m[6], m[7]],
+            column2: [m[8], m[9], m[10], m[11]],
+            column3: [m[12], m[13], m[14], m[15]],
+        }),
     })
 }
 

@@ -29,6 +29,40 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
                             UiTransformOpData::Rotate(radians) => {
                                 TransformOp::Rotate(Angle::from_radians(radians)?)
                             }
+                            UiTransformOpData::TranslateZ(distance) => {
+                                TransformOp::TranslateZ(finite(distance)?)
+                            }
+                            UiTransformOpData::Scale3d(scale) => TransformOp::Scale3d(
+                                finite(scale.x)?,
+                                finite(scale.y)?,
+                                finite(scale.z)?,
+                            ),
+                            UiTransformOpData::Rotate3d(rotation) => TransformOp::Rotate3d(
+                                [
+                                    finite(rotation.x)?,
+                                    finite(rotation.y)?,
+                                    finite(rotation.z)?,
+                                ],
+                                Angle::from_radians(rotation.radians)?,
+                            ),
+                            UiTransformOpData::Perspective(distance) => {
+                                TransformOp::Perspective(nonnegative(distance)?)
+                            }
+                            UiTransformOpData::Matrix3d(matrix) => {
+                                let columns = [
+                                    matrix.column0,
+                                    matrix.column1,
+                                    matrix.column2,
+                                    matrix.column3,
+                                ];
+                                let entries: [f32; 16] =
+                                    std::array::from_fn(|index| columns[index / 4][index % 4]);
+                                entries
+                                    .iter()
+                                    .all(|entry| entry.is_finite())
+                                    .then_some(())?;
+                                TransformOp::Matrix3d(entries)
+                            }
                         })
                     })
                     .collect::<Option<_>>()?,

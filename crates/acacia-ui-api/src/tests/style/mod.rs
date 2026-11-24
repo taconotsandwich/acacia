@@ -12,7 +12,8 @@ use crate::style::{
     UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
     UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
     UiTimingFunction, UiTimingFunctionData, UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData,
-    UiTransformList, UiTransformOp, UiTransformOpData, UiTransformScale,
+    UiTransformList, UiTransformMatrix3d, UiTransformOp, UiTransformOpData, UiTransformRotation3d,
+    UiTransformScale, UiTransformScale3d,
 };
 use crate::value::{UiCollectionKey, UiValue};
 
@@ -221,6 +222,25 @@ fn transforms_filters_and_timings_round_trip() {
         )),
         UiTransformOpData::Scale(UiTransformScale { x: 2.0, y: 0.5 }),
         UiTransformOpData::Rotate(1.5),
+        UiTransformOpData::TranslateZ(-30.0),
+        UiTransformOpData::Scale3d(UiTransformScale3d {
+            x: 2.0,
+            y: 0.5,
+            z: -1.0,
+        }),
+        UiTransformOpData::Rotate3d(UiTransformRotation3d {
+            x: 0.0,
+            y: 1.0,
+            z: 0.0,
+            radians: 0.75,
+        }),
+        UiTransformOpData::Perspective(400.0),
+        UiTransformOpData::Matrix3d(UiTransformMatrix3d {
+            column0: [1.0, 0.0, 0.0, 0.0],
+            column1: [0.0, 1.0, 0.0, 0.0],
+            column2: [0.0, 0.0, 1.0, -0.0025],
+            column3: [10.0, 20.0, 0.0, 1.0],
+        }),
     ] {
         let op = UiTransformOp::new(data);
         assert_eq!(UiTransformOp::abi_read(&encoded(&op)), Ok(op));

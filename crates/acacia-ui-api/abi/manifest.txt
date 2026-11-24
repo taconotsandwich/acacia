@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 158
+types 161
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -311,15 +311,42 @@ record UiTransformScale size=8 align=4 lifetime=inline
   field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
 
+record UiTransformScale3d size=12 align=4 lifetime=inline
+  field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
+  field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
+  field z: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
+
+record UiTransformRotation3d size=16 align=4 lifetime=inline
+  field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
+  field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
+  field z: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
+  field radians: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
+
+record UiTransformMatrix3d size=64 align=4 lifetime=inline
+  field column0: [f32; 4] offset=0 size=16 align=4 constraint=finite lifetime=inline
+  field column1: [f32; 4] offset=16 size=16 align=4 constraint=finite lifetime=inline
+  field column2: [f32; 4] offset=32 size=16 align=4 constraint=finite lifetime=inline
+  field column3: [f32; 4] offset=48 size=16 align=4 constraint=finite lifetime=inline
+
 enum UiTransformOpKind size=4 align=4 repr=u32 lifetime=inline
   variant Translate = 0
   variant Scale = 1
   variant Rotate = 2
+  variant TranslateZ = 3
+  variant Scale3d = 4
+  variant Rotate3d = 5
+  variant Perspective = 6
+  variant Matrix3d = 7
 
-union UiTransformOp size=20 align=4 discriminant=UiTransformOpKind payload_offset=4 payload_size=16 lifetime=inline
+union UiTransformOp size=68 align=4 discriminant=UiTransformOpKind payload_offset=4 payload_size=64 lifetime=inline
   variant Translate = 0 payload=UiPosition2
   variant Scale = 1 payload=UiTransformScale
   variant Rotate = 2 payload=f32
+  variant TranslateZ = 3 payload=f32
+  variant Scale3d = 4 payload=UiTransformScale3d
+  variant Rotate3d = 5 payload=UiTransformRotation3d
+  variant Perspective = 6 payload=f32
+  variant Matrix3d = 7 payload=UiTransformMatrix3d
 
 record UiTransformList size=8 align=4 lifetime=arena
   field operations: UiSliceRef element=UiTransformOp offset=0 size=8 align=4 lifetime=arena

@@ -384,15 +384,8 @@ pub(super) fn entry_base_view_matrix(
 
 /// One canvas's view matrix with a batch's transform folded in ahead of it, so
 /// the batch's untransformed instances land where the transform says.
-fn view_matrix_through(base: &[f32; 16], transform: [f32; 6]) -> [f32; 16] {
-    let [a, b, c, d, tx, ty] = transform;
-    let local = Mat4::from_cols_array(&[
-        a, b, 0.0, 0.0, //
-        c, d, 0.0, 0.0, //
-        0.0, 0.0, 1.0, 0.0, //
-        tx, ty, 0.0, 1.0,
-    ]);
-    (Mat4::from_cols_array(base) * local).to_cols_array()
+fn view_matrix_through(base: &[f32; 16], transform: [f32; 16]) -> [f32; 16] {
+    (Mat4::from_cols_array(base) * Mat4::from_cols_array(&transform)).to_cols_array()
 }
 
 /// Write the view matrix of every transform `batches` asks to be drawn
