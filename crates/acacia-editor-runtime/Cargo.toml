@@ -362,7 +362,8 @@ editor-package-acacia-animation2d = [
 # project's Rust scripts, from the JSON manifests each plugin published, which
 # is read by acacia-editor-manifest and needs none of this.
 native-play = ["dep:acacia-script-rs", "acacia-runtime/scripting-rs", "acacia-runtime/native-plugin-dylib"]
-project-tests = ["native-play", "dep:acacia-test", "dep:acacia-test-host", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-editor-manifest", "dep:acacia-editor-protocol", "dep:tempfile", "acacia-runtime/project-tests"]
+test-support = []
+project-tests = ["test-support", "native-play", "dep:acacia-test", "dep:acacia-test-host", "dep:acacia-editor", "dep:acacia-editor-host", "dep:acacia-editor-manifest", "dep:acacia-editor-protocol", "dep:tempfile", "acacia-runtime/project-tests"]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 editor-package-acacia-environment3d = [
     "editor-package-acacia-rendering3d",

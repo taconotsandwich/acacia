@@ -80,6 +80,7 @@ play-backend = [
     # that turns the editor runtime's in-process native play back on.
     "acacia-editor-runtime/native-play",
 ]
+test-support = ["play-backend", "acacia-editor-runtime/test-support"]
 
 project-tests = ["play-backend", "acacia-editor-runtime/project-tests", "dep:acacia-test-host"]
 editor-package-acacia-editor = [

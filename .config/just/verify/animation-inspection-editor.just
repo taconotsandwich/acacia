@@ -201,16 +201,22 @@ animation-inspection-play-unreadable-record: import-fixture-worker
 
 # Animation inspection: a compiled play child says what its animators are doing
 [private, group("animation")]
-[metadata("id=animation.inspection.play.compiled-child", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.play.compiled-child", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=play-child")]
 animation-inspection-play-compiled-child: editor-play-child-fixture
-    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-animation2d,editor-package-acacia-animation3d --test integration inspection::animation_sessions::a_compiled_play_child_says_what_its_animators_are_doing -- --exact
+    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-animation2d,editor-package-acacia-animation3d,test-support --test integration inspection::animation_sessions::a_compiled_play_child_says_what_its_animators_are_doing -- --exact
 
 # Animation inspection: a session lists a playback from its start to its end
 [private, group("animation")]
-[metadata("id=animation.inspection.play.session-playback", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("id=animation.inspection.play.session-playback", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
 animation-inspection-play-session-playback:
-    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-animation2d,editor-package-acacia-animation3d --test integration inspection::animation_sessions::a_session_lists_a_playback_from_its_start_to_its_end -- --exact
+    cargo test --locked -p acacia-editor-runtime --no-default-features --features editor-package-acacia-editor,editor-package-acacia-animation2d,editor-package-acacia-animation3d,test-support --test integration inspection::animation_sessions::a_session_lists_a_playback_from_its_start_to_its_end -- --exact
 
 # Animation inspection: a session with nothing animating answers with no rows
 [private, group("animation")]

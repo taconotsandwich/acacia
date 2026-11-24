@@ -125,15 +125,30 @@ pub(super) fn graphics_config(
                 GraphicsDevicePreference::Performance => acacia_gpu::DevicePreference::Performance,
                 GraphicsDevicePreference::Efficiency => acacia_gpu::DevicePreference::Efficiency,
             },
-            software: match graphics.software_adapter {
-                GraphicsSoftwareAdapterPolicy::Forbid => acacia_gpu::SoftwareAdapterPolicy::Forbid,
-                GraphicsSoftwareAdapterPolicy::Require => {
-                    acacia_gpu::SoftwareAdapterPolicy::Require
-                }
-            },
+            software: software_adapter_policy(graphics.software_adapter),
         },
         ..acacia_gpu::GraphicsConfig::default()
     })
+}
+
+fn software_adapter_policy(
+    authored: GraphicsSoftwareAdapterPolicy,
+) -> acacia_gpu::SoftwareAdapterPolicy {
+    match authored {
+        GraphicsSoftwareAdapterPolicy::Require => acacia_gpu::SoftwareAdapterPolicy::Require,
+        GraphicsSoftwareAdapterPolicy::Forbid => unrequired_software_adapter_policy(),
+    }
+}
+
+fn unrequired_software_adapter_policy() -> acacia_gpu::SoftwareAdapterPolicy {
+    #[cfg(feature = "test-support")]
+    {
+        acacia_gpu::test_helpers::gpu_test_adapter_policy()
+    }
+    #[cfg(not(feature = "test-support"))]
+    {
+        acacia_gpu::SoftwareAdapterPolicy::Forbid
+    }
 }
 
 /// Apply runtime packages declared by the source project manifest before
@@ -169,13 +184,7 @@ pub(super) fn apply_engine_packages(
             .get_resource::<acacia_gpu::GraphicsConfig>()
             .is_none()
         {
-            #[allow(unused_mut)]
-            let mut config = graphics_config(project_root)?;
-            #[cfg(test)]
-            if manifest.graphics.software_adapter != GraphicsSoftwareAdapterPolicy::Require {
-                config.adapter.software = acacia_gpu::test_helpers::gpu_test_adapter_policy();
-            }
-            app.add_resource(config);
+            app.add_resource(graphics_config(project_root)?);
         }
         // Without this every play-mode test opens its own backend device, and
         // this suite runs with libtest at its default width, so on a many-core
