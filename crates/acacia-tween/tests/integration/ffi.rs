@@ -3,7 +3,8 @@ use acacia_ecs::{World, transform3d::LocalTransform3D};
 #[cfg(feature = "ffi")]
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
-    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
+    FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports_excluding,
+    ffi::world_ptr::enter_world,
 };
 use acacia_tween::{
     TweenPlugin,
@@ -142,8 +143,13 @@ fn drain() -> Vec<acacia_tween::ffi::TweenCompletedFfi> {
 #[test]
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the tween sources are readable");
+    let fixture_sources = source_root.join("ffi/fixtures");
+    let unregistered = unregistered_domain_ffi_exports_excluding(
+        &source_root,
+        &[fixture_sources.as_path()],
+        &DOMAIN_FFI_EXPORTS,
+    )
+    .expect("the tween sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered tween FFI exports: {unregistered:?}"

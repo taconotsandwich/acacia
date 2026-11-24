@@ -242,8 +242,24 @@ pub fn unregistered_domain_ffi_exports(
     source_root: &Path,
     exports: &DomainFfiExports,
 ) -> Result<Vec<String>, DomainFfiScanError> {
+    unregistered_domain_ffi_exports_excluding(source_root, &[], exports)
+}
+
+/// Names declared below `source_root`, excluding explicit test-only source trees,
+/// that `exports` does not register.
+pub fn unregistered_domain_ffi_exports_excluding(
+    source_root: &Path,
+    excluded_source_roots: &[&Path],
+    exports: &DomainFfiExports,
+) -> Result<Vec<String>, DomainFfiScanError> {
     let mut unregistered: Vec<String> = Vec::new();
     for path in rust_sources(source_root)? {
+        if excluded_source_roots
+            .iter()
+            .any(|excluded| path.starts_with(excluded))
+        {
+            continue;
+        }
         let source =
             fs::read_to_string(&path).map_err(|error| DomainFfiScanError::new(&path, error))?;
         for name in no_mangle_exports_in_source(&source) {

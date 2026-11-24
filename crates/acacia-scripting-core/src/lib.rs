@@ -112,7 +112,7 @@ pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher}
 #[cfg(feature = "managed")]
 pub use domain_ffi::{
     DomainFfiExports, DomainFfiScanError, DomainFfiSymbol, no_mangle_exports_in_source,
-    unregistered_domain_ffi_exports,
+    unregistered_domain_ffi_exports, unregistered_domain_ffi_exports_excluding,
 };
 
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
