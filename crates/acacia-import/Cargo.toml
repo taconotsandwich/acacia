@@ -181,14 +181,13 @@ acacia-compute = ["acacia-rendering"]
 acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
-    "dep:acacia-image",
     "dep:acacia-shader",
-    "dep:image",
-    "acacia-import-support/texture",
+    "dep:acacia-rendering-import",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-rendering2d-import",
+    "acacia-rendering-import/acacia-rendering2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -200,6 +199,7 @@ acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain-import",
     "dep:acacia-terrain",
+    "dep:image",
     "acacia-terrain/source",
 ]
 acacia-tweening = ["acacia-core"]
@@ -238,6 +238,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-graph-view = { path = "../acacia-graph-view", optional = true }
 acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true }
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
+acacia-rendering-import = { path = "../acacia-rendering-import", optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
 acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
@@ -252,7 +253,6 @@ acacia-obj = { path = "../acacia-obj", default-features = false, optional = true
 acacia-model-import = { path = "../acacia-model-import", optional = true }
 # The mesh an FBX import writes, which the FBX tests load back.
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-image = { path = "../acacia-image", optional = true }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
@@ -308,6 +308,7 @@ libc = { version = "=0.2.191", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 
 [dev-dependencies]
+acacia-image = { path = "../acacia-image" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
 crossbeam-channel.workspace = true
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
@@ -315,6 +316,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 insta = { workspace = true }
+image = { workspace = true, features = ["webp", "tiff"] }
 tempfile.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]

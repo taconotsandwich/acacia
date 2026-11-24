@@ -12,10 +12,6 @@ mod evaluation;
 mod fbx_importer;
 #[cfg(all(feature = "acacia-import-gltf", any(test, feature = "import-worker")))]
 mod gltf_importer;
-#[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
-mod image_import_settings;
-#[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
-mod image_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/integration_tests/mod.rs"]
 mod integration_tests;
@@ -32,8 +28,6 @@ mod project_catalog;
 mod project_service;
 mod registry;
 pub mod rename_detect;
-#[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
-mod shader_importer;
 pub mod systems;
 #[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
 mod terrain_data_importer;

@@ -197,13 +197,13 @@ fast-script-rs-persistence-tests:
 
 # default-feature import format contracts
 [private, group("fast")]
-[metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest")]
+[metadata("id=fast.import-format-contracts", "timeout=900", "host=per-host", "kind=libtest", "packages=every")]
 fast-import-format-contracts:
     cargo test -p acacia-import-cli --no-default-features --features acacia-import-fbx,acacia-import-gltf,acacia-import-obj --locked
 
 # import CLI model imports through the fixture worker
 [private, group("fast")]
-[metadata("id=fast.import-cli-worker-imports", "timeout=900", "host=dev-only-host", "kind=libtest")]
+[metadata("id=fast.import-cli-worker-imports", "timeout=900", "host=dev-only-host", "kind=libtest", "packages=every")]
 [metadata("fixtures=import-worker")]
 fast-import-cli-worker-imports: import-fixture-worker
     cargo test -p acacia-import-cli --features import-worker-fixtures --test integration --locked

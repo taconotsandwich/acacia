@@ -49,7 +49,9 @@ fn complete_settings_drive_r32_import() {
     let ctx = make_ctx(
         cache_dir.path(),
         &source,
-        crate::image_import_settings::image_import_settings_schema().defaults(),
+        acacia_rendering_import::ImageImporter::default()
+            .settings_schema()
+            .defaults(),
     );
 
     let result = import_terrain_source_image(&ctx, &terrain).expect("import terrain");

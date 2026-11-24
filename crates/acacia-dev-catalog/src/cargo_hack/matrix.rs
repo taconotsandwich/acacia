@@ -156,6 +156,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-editor",
     "acacia-import",
     "acacia-import-core",
+    "acacia-rendering-import",
     "acacia-animation2d-import",
     "acacia-animation3d-import",
     "acacia-rendering2d-import",

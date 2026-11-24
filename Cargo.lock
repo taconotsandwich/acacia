@@ -2448,6 +2448,7 @@ dependencies = [
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
+ "acacia-rendering-import",
  "acacia-rendering2d-import",
  "acacia-rendering3d-import",
  "acacia-script-cs",
@@ -3501,6 +3502,24 @@ dependencies = [
  "serde_json",
  "toml",
  "tracing",
+]
+
+[[package]]
+name = "acacia-rendering-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "acacia-shader",
+ "image",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

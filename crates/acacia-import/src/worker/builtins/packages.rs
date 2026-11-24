@@ -135,12 +135,13 @@ fn register_render_importers(
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
-    let image_importer = crate::image_importer::ImageImporter::default();
     #[cfg(feature = "acacia-terrain3d")]
-    let image_importer = image_importer
-        .with_terrain_importer(crate::terrain_data_importer::TerrainSourceImageImporter);
-    registry.register_builtin(image_importer);
-    registry.register_builtin(crate::shader_importer::ShaderImporter);
+    acacia_rendering_import::register_with_terrain(
+        registry,
+        crate::terrain_data_importer::TerrainSourceImageImporter,
+    );
+    #[cfg(not(feature = "acacia-terrain3d"))]
+    acacia_rendering_import::register(registry);
 }
 
 #[cfg(feature = "acacia-import-gltf")]

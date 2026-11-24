@@ -18,7 +18,7 @@ pub struct TerrainTileImporter;
 
 pub(crate) struct TerrainSourceImageImporter;
 
-impl crate::image_importer::TerrainImageImporter for TerrainSourceImageImporter {
+impl acacia_rendering_import::TerrainImageImporter for TerrainSourceImageImporter {
     fn analyze(
         &self,
         request: &ImportAnalyzeRequest,

@@ -422,7 +422,10 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
     pipeline.load_state().expect("load fresh state");
     let id = pipeline.import_file(&source).expect("import icon").asset_id;
     let manifest = pipeline.manifest.to_toml().expect("serialize manifest");
-    let current = format!("\"{}\"", crate::image_importer::IMAGE_IMPORTER_ALGORITHM);
+    let current = format!(
+        "\"{}\"",
+        acacia_rendering_import::IMAGE_IMPORTER_ALGORITHM
+    );
     assert_eq!(
         manifest.matches(&current).count(),
         2,
@@ -449,7 +452,7 @@ fn an_image_imported_by_the_previous_image_algorithm_reimports() {
     let record = reloaded.manifest().get(&source_key).expect("icon record");
     assert_eq!(
         record.action.importer().algorithm_version(),
-        crate::image_importer::IMAGE_IMPORTER_ALGORITHM
+        acacia_rendering_import::IMAGE_IMPORTER_ALGORITHM
     );
     assert!(reloaded
         .stale_assets()

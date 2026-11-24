@@ -530,9 +530,5 @@ fn a_block_format_profile_still_bakes_whole_block_textures_to_bc7() {
     assert!(uploads(&texture));
 }
 
-#[cfg(any(
-    feature = "acacia-import-gltf",
-    feature = "acacia-import-fbx",
-    feature = "acacia-import-obj"
-))]
+#[cfg(feature = "model-textures")]
 mod atex_parity;

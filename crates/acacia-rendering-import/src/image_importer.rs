@@ -27,7 +27,7 @@ pub struct ImageImporter {
     terrain_importer: Option<Box<dyn TerrainImageImporter>>,
 }
 
-pub(crate) trait TerrainImageImporter: Send + Sync + 'static {
+pub trait TerrainImageImporter: Send + Sync + 'static {
     fn analyze(
         &self,
         request: &ImportAnalyzeRequest,
