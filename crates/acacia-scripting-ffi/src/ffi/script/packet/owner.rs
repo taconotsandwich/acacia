@@ -39,7 +39,6 @@ struct DynamicRevision {
 struct ScriptOwnerRevisions {
     owner_revision: Revision,
     fixed_revision: Revision,
-    fixed_snapshot: Option<Vec<u8>>,
     dynamic: HashMap<u32, DynamicRevision>,
 }
 
@@ -48,7 +47,6 @@ impl Default for ScriptOwnerRevisions {
         Self {
             owner_revision: Revision::FIRST,
             fixed_revision: Revision::FIRST,
-            fixed_snapshot: None,
             dynamic: HashMap::new(),
         }
     }
@@ -117,26 +115,18 @@ impl ScriptPacketRevisionStore {
         self.owners.clear();
     }
 
+    /// Bring an owner's revisions up to date with its dynamic field versions.
+    ///
+    /// Fixed fields are not observed: managed code writes them in place in the
+    /// shared blob, so their bytes move without a packet. The fixed revision
+    /// advances only when a packet commit changes fixed bytes.
     pub(super) fn observe(
         &mut self,
         owner: ScriptOwnerIdentity,
-        fixed: Option<&[u8]>,
         dynamic_versions: &[(u32, u64)],
     ) -> Result<ObservedOwnerRevisions, RevisionExhausted> {
         let mut state = self.owners.get(&owner).cloned().unwrap_or_default();
         let mut changed = false;
-
-        if let Some(fixed) = fixed {
-            match &state.fixed_snapshot {
-                Some(previous) if previous.as_slice() != fixed => {
-                    state.fixed_revision = state.fixed_revision.checked_next()?;
-                    state.fixed_snapshot = Some(fixed.to_vec());
-                    changed = true;
-                }
-                None => state.fixed_snapshot = Some(fixed.to_vec()),
-                Some(_) => {}
-            }
-        }
 
         for &(field_id, source_version) in dynamic_versions {
             match state.dynamic.get_mut(&field_id) {
@@ -182,28 +172,25 @@ impl ScriptPacketRevisionStore {
     pub(super) fn commit_patch(
         &mut self,
         owner: ScriptOwnerIdentity,
-        fixed_snapshot: Option<(Vec<u8>, bool)>,
+        fixed_changed: bool,
         dynamic_versions: &[(u32, u64, bool)],
         changed: bool,
     ) -> Result<ObservedOwnerRevisions, RevisionExhausted> {
         let prepared =
-            self.prepare_commit_patch(owner, fixed_snapshot, dynamic_versions, changed)?;
+            self.prepare_commit_patch(owner, fixed_changed, dynamic_versions, changed)?;
         Ok(self.apply_prepared(prepared))
     }
 
     pub(super) fn prepare_commit_patch(
         &self,
         owner: ScriptOwnerIdentity,
-        fixed_snapshot: Option<(Vec<u8>, bool)>,
+        fixed_changed: bool,
         dynamic_versions: &[(u32, u64, bool)],
         changed: bool,
     ) -> Result<PreparedOwnerRevisionCommit, RevisionExhausted> {
         let mut state = self.owners.get(&owner).cloned().unwrap_or_default();
-        if let Some((snapshot, fixed_changed)) = fixed_snapshot {
-            state.fixed_snapshot = Some(snapshot);
-            if fixed_changed {
-                state.fixed_revision = state.fixed_revision.checked_next()?;
-            }
+        if fixed_changed {
+            state.fixed_revision = state.fixed_revision.checked_next()?;
         }
         for &(field_id, source_version, field_changed) in dynamic_versions {
             let field = state.dynamic.entry(field_id).or_insert(DynamicRevision {

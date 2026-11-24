@@ -11,6 +11,9 @@ public static partial class ScriptBridge
             throw new ScriptDispatchFatalException("Method dispatch targets a stale script attachment.");
         if (behaviour is not IGeneratedScriptMethods methods)
             throw new ScriptDispatchFatalException("Script has no generated method dispatcher.");
-        InvokeAsCurrent(behaviour, () => methods.InvokeScriptMethod(entry.MethodId, arguments));
+        InvokeAsCurrent(
+            behaviour,
+            (methods, entry.MethodId, arguments),
+            static call => call.methods.InvokeScriptMethod(call.MethodId, call.arguments));
     }
 }

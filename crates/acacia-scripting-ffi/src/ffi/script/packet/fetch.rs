@@ -260,7 +260,7 @@ fn collect_script(
     let identity = ScriptOwnerIdentity::from(query.owner);
     let observed = world
         .resource_mut::<ScriptPacketRevisionStore>()
-        .observe(identity, Some(fixed.as_slice()), &observed_versions)
+        .observe(identity, &observed_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     for value in &mut dynamic {
         value.revision = world

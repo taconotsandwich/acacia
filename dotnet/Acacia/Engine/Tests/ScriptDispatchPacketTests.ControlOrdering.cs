@@ -229,6 +229,49 @@ public sealed partial class ScriptDispatchPacketTests {
     }
 
     [Fact]
+    public void UpdatePhaseAllocatesNothingPerDispatchedScript()
+    {
+        // A packet may cost a fixed amount; doubling its scripts must not add to it.
+        long single = MeasureUpdatePhaseAllocation(256);
+        long doubled = MeasureUpdatePhaseAllocation(512);
+
+        Assert.Equal(single, doubled);
+    }
+
+    private static long MeasureUpdatePhaseAllocation(int scriptCount)
+    {
+        const int warmFrames = 8;
+        const int measuredFrames = 16;
+        var handles = new ulong[scriptCount];
+        DispatchPacketUpdateStressScript.UpdateCount = 0;
+        try
+        {
+            for (int index = 0; index < handles.Length; index++)
+                handles[index] = MarshalHelper.Alloc(new DispatchPacketUpdateStressScript());
+            var packets = new byte[warmFrames + measuredFrames][];
+            for (int frame = 0; frame < packets.Length; frame++)
+                packets[frame] = BuildUpdatePhase(handles);
+
+            // Warm the JIT and the dispatch path with real frames.
+            for (int frame = 0; frame < warmFrames; frame++)
+                Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packets[frame]));
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int frame = warmFrames; frame < packets.Length; frame++)
+                Invoke(packets[frame]);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal(scriptCount * packets.Length, DispatchPacketUpdateStressScript.UpdateCount);
+            return allocated;
+        }
+        finally
+        {
+            foreach (ulong handle in handles)
+                MarshalHelper.Free(handle);
+        }
+    }
+
+    [Fact]
     public void UpdatePhaseCompletesEveryStartBeforeAnyUpdate()
     {
         DispatchPacketStartUpdateOrderScript.Calls.Clear();

@@ -50,6 +50,7 @@ fn reentrant_attach_is_rejected_atomically_and_handle_remains_owned_by_caller() 
                     entity_bits: source.0,
                     script_type_id: TYPE_ID.0,
                     flags: PHASE_ENTRY_FLAG_INVOKE,
+                    fixed_blob: Default::default(),
                 }],
             ));
         });

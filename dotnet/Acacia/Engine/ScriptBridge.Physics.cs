@@ -14,18 +14,21 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeCollision3D));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () =>
-        {
-            var selfEntity = new Entity { Bits = entityBits };
-            var otherEntity = new Entity { Bits = otherEntityBits };
-            var evt = new CollisionEvent3D(
-                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-                Node.TryFromEntity(otherEntity),
-                contacts,
-                totalImpulse,
-                (PhysicsEventPhase3D)kind);
-            Events.SendTo(behaviour, evt);
-        });
+        InvokeAsCurrent(
+            behaviour,
+            (behaviour, entityBits, otherEntityBits, kind, contacts, totalImpulse),
+            static call =>
+            {
+                var selfEntity = new Entity { Bits = call.entityBits };
+                var otherEntity = new Entity { Bits = call.otherEntityBits };
+                var evt = new CollisionEvent3D(
+                    Node.TryFromEntity(selfEntity) ?? call.behaviour.Node,
+                    Node.TryFromEntity(otherEntity),
+                    call.contacts,
+                    call.totalImpulse,
+                    (PhysicsEventPhase3D)call.kind);
+                Events.SendTo(call.behaviour, evt);
+            });
     }
 
     public static void InvokeTrigger3D(
@@ -37,16 +40,19 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeTrigger3D));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () =>
-        {
-            var selfEntity = new Entity { Bits = entityBits };
-            var otherEntity = new Entity { Bits = otherEntityBits };
-            var evt = new TriggerEvent3D(
-                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-                Node.TryFromEntity(otherEntity),
-                (PhysicsEventPhase3D)kind);
-            Events.SendTo(behaviour, evt);
-        });
+        InvokeAsCurrent(
+            behaviour,
+            (behaviour, entityBits, otherEntityBits, kind),
+            static call =>
+            {
+                var selfEntity = new Entity { Bits = call.entityBits };
+                var otherEntity = new Entity { Bits = call.otherEntityBits };
+                var evt = new TriggerEvent3D(
+                    Node.TryFromEntity(selfEntity) ?? call.behaviour.Node,
+                    Node.TryFromEntity(otherEntity),
+                    (PhysicsEventPhase3D)call.kind);
+                Events.SendTo(call.behaviour, evt);
+            });
     }
 #endif
 
@@ -63,19 +69,22 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeCollision2D));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () =>
-        {
-            var selfEntity = new Entity { Bits = entityBits };
-            var otherEntity = new Entity { Bits = otherEntityBits };
-            var evt = new CollisionEvent2D(
-                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-                Node.TryFromEntity(otherEntity),
-                contacts,
-                totalNormalImpulse,
-                totalTangentImpulse,
-                (PhysicsEventPhase2D)kind);
-            Events.SendTo(behaviour, evt);
-        });
+        InvokeAsCurrent(
+            behaviour,
+            (behaviour, entityBits, otherEntityBits, kind, contacts, totalNormalImpulse, totalTangentImpulse),
+            static call =>
+            {
+                var selfEntity = new Entity { Bits = call.entityBits };
+                var otherEntity = new Entity { Bits = call.otherEntityBits };
+                var evt = new CollisionEvent2D(
+                    Node.TryFromEntity(selfEntity) ?? call.behaviour.Node,
+                    Node.TryFromEntity(otherEntity),
+                    call.contacts,
+                    call.totalNormalImpulse,
+                    call.totalTangentImpulse,
+                    (PhysicsEventPhase2D)call.kind);
+                Events.SendTo(call.behaviour, evt);
+            });
     }
 
     public static void InvokeTrigger2D(
@@ -87,16 +96,19 @@ public static partial class ScriptBridge
         AcaciaScript behaviour = RequireBehaviour(gcHandle, nameof(InvokeTrigger2D));
 
         BindScript(behaviour, entityBits);
-        InvokeAsCurrent(behaviour, () =>
-        {
-            var selfEntity = new Entity { Bits = entityBits };
-            var otherEntity = new Entity { Bits = otherEntityBits };
-            var evt = new TriggerEvent2D(
-                Node.TryFromEntity(selfEntity) ?? behaviour.Node,
-                Node.TryFromEntity(otherEntity),
-                (PhysicsEventPhase2D)kind);
-            Events.SendTo(behaviour, evt);
-        });
+        InvokeAsCurrent(
+            behaviour,
+            (behaviour, entityBits, otherEntityBits, kind),
+            static call =>
+            {
+                var selfEntity = new Entity { Bits = call.entityBits };
+                var otherEntity = new Entity { Bits = call.otherEntityBits };
+                var evt = new TriggerEvent2D(
+                    Node.TryFromEntity(selfEntity) ?? call.behaviour.Node,
+                    Node.TryFromEntity(otherEntity),
+                    (PhysicsEventPhase2D)call.kind);
+                Events.SendTo(call.behaviour, evt);
+            });
     }
 #endif
 }

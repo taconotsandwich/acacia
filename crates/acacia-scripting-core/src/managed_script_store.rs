@@ -4,13 +4,14 @@ use acacia_core::Entity;
 use acacia_ecs::resource::Resource;
 
 use crate::dynamic_script_fields::DynamicScriptFields;
+use crate::fixed_field_blob::FixedFieldBlob;
 use crate::script_host::ScriptTypeId;
 use crate::script_slot::ScriptSlot;
 
 #[derive(Clone, Debug)]
 pub struct ManagedScriptEntry {
     slot: ScriptSlot,
-    fixed_fields: Vec<u8>,
+    fixed_fields: FixedFieldBlob,
     lifecycle_active: bool,
     attachment_identity: u64,
     attachment_lineage: u64,
@@ -21,7 +22,7 @@ impl ManagedScriptEntry {
     pub fn new(slot: ScriptSlot, fixed_fields: Vec<u8>) -> Self {
         Self {
             slot,
-            fixed_fields,
+            fixed_fields: FixedFieldBlob::new(fixed_fields),
             lifecycle_active: false,
             attachment_identity: 0,
             attachment_lineage: 0,
@@ -48,11 +49,17 @@ impl ManagedScriptEntry {
     }
 
     pub fn fixed_fields(&self) -> &[u8] {
-        &self.fixed_fields
+        self.fixed_fields.as_slice()
     }
 
     pub fn fixed_fields_mut(&mut self) -> &mut [u8] {
-        &mut self.fixed_fields
+        self.fixed_fields.as_mut_slice()
+    }
+
+    /// The address managed code reads and writes the fixed fields at. It stays
+    /// valid until the fixed-field blob generation changes.
+    pub fn fixed_fields_address(&self) -> *mut u8 {
+        self.fixed_fields.address()
     }
 
     pub fn attachment_identity(&self) -> u64 {
@@ -417,7 +424,7 @@ impl ManagedScriptStore {
                 slot.entity_bits = cloned_bits;
                 Some((
                     script_type_id,
-                    ManagedScriptEntry::new(slot, source.fixed_fields.clone()),
+                    ManagedScriptEntry::new(slot, source.fixed_fields().to_vec()),
                 ))
             })
             .collect::<Vec<_>>();
@@ -438,7 +445,7 @@ impl ManagedScriptStore {
             entry.insertion_sequence = self.take_insertion_sequence();
             cloned_scripts.push(ClonedManagedScript {
                 script_type_id,
-                fixed_fields: entry.fixed_fields.clone(),
+                fixed_fields: entry.fixed_fields().to_vec(),
             });
             scripts.push_order(script_type_id);
             scripts.entries.insert(script_type_id, entry);

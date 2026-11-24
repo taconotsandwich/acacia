@@ -155,18 +155,27 @@ internal sealed class ScriptPacketTransport
     private readonly IScriptPacketExchange _exchange;
     private long _crossingCount;
 
-    internal ScriptPacketTransport(IScriptPacketExchange exchange)
+    internal ScriptPacketTransport(
+        IScriptPacketExchange exchange,
+        IScriptFixedBlobHost? fixedBlobs = null)
     {
         ArgumentNullException.ThrowIfNull(exchange);
         _exchange = exchange;
+        FixedBlobs = fixedBlobs;
     }
 
     private static readonly ScriptPacketTransport NativeShared =
-        new(NativeScriptPacketExchange.Instance);
+        new(NativeScriptPacketExchange.Instance, NativeScriptFixedBlobHost.Instance);
 
     internal static ScriptPacketTransport Shared => TestOverride.Value ?? NativeShared;
 
     internal long CrossingCount => Interlocked.Read(ref _crossingCount);
+
+    /// <summary>
+    /// Where script owners on this transport keep their fixed-size fields. Null
+    /// keeps them in packet-fetched managed copies.
+    /// </summary>
+    internal IScriptFixedBlobHost? FixedBlobs { get; }
 
     internal ScriptPacketResponse Send(ScriptPacketRequest request)
         => Send(request, InitialResponseCapacity);

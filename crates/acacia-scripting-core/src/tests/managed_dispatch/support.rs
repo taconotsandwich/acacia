@@ -272,6 +272,7 @@ pub(super) fn phase_entry(index: u64) -> DispatchPhaseEntry {
         entity_bits: index + 101,
         script_type_id: index + 201,
         flags: PHASE_ENTRY_FLAG_INVOKE,
+        fixed_blob: Default::default(),
     }
 }
 

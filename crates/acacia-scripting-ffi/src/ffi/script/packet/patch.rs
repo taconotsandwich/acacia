@@ -144,11 +144,7 @@ fn observe_script_owner(
     let identity = ScriptOwnerIdentity::from(request.owner);
     let observed = world
         .resource_mut::<ScriptPacketRevisionStore>()
-        .observe(
-            identity,
-            Some(snapshot.fixed.as_slice()),
-            &snapshot.dynamic_versions,
-        )
+        .observe(identity, &snapshot.dynamic_versions)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if observed.changed {
         super::advance_packet_mutation_epoch(world)
@@ -313,12 +309,7 @@ fn stage_script_patch(
     let changed = fixed_changed || dynamic_changes.iter().any(|entry| entry.3);
     let prepared = world
         .resource::<ScriptPacketRevisionStore>()
-        .prepare_commit_patch(
-            identity,
-            Some((fixed.clone(), fixed_changed)),
-            &committed_dynamic,
-            changed,
-        )
+        .prepare_commit_patch(identity, fixed_changed, &committed_dynamic, changed)
         .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     let committed = prepared.result();
     let mut results = Vec::with_capacity(patches.len());

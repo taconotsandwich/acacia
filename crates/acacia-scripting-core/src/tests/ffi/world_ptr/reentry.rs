@@ -81,6 +81,7 @@ fn phase_dispatch_callback_reenters_the_world() {
         entity_bits: 2,
         script_type_id: 3,
         flags: PHASE_ENTRY_FLAG_INVOKE,
+        fixed_blob: Default::default(),
     };
 
     let dispatched = enter_world(&mut world, |scope| {

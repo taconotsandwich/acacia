@@ -95,6 +95,7 @@ fn declared_packet_round_trips_without_world_state() {
                 entity_bits: 2,
                 script_type_id: 3,
                 flags: PHASE_ENTRY_FLAG_INVOKE,
+                fixed_blob: Default::default(),
             }],
         )
         .unwrap();

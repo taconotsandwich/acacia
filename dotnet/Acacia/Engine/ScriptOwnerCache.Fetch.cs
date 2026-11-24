@@ -16,6 +16,11 @@ internal sealed partial class ScriptOwnerCache
             if (write.FieldId == 0 || !seen.Add(write.FieldId))
                 throw new ArgumentException("A script patch batch contains a zero or duplicate field ID.", nameof(writes));
         }
+        if (_fixedBlobs is not null && ordered.Any(static write => write.FixedOffset >= 0))
+        {
+            WriteBatchInFixedBlob(ordered);
+            return;
+        }
 
         ScriptOwnerCache cache = this;
         cache.RequireActive();
@@ -173,6 +178,8 @@ internal sealed partial class ScriptOwnerCache
     private ScriptOwnerCache EnsureFixedCore(bool resolveReferences)
     {
         RequireActive();
+        if (_fixedBlobs is not null)
+            return EnsureFixedBlobMetadata(resolveReferences);
         if (_fixedFetched && (!resolveReferences || _resolvedFixedFetched))
             return this;
         ScriptFetchFlags flags = ScriptFetchFlags.Fixed;
@@ -454,7 +461,9 @@ internal sealed partial class ScriptOwnerCache
             ownMutation: false,
             ownMutationChanged: false,
             out bool reset);
-        if (metadataOnly && !ReferenceEquals(target, this))
+        // A blob owner's fixed bytes stay in the blob, so a reset loses nothing staged.
+        if (metadataOnly && !(requireFixed && _fixedBlobs is not null) &&
+            !ReferenceEquals(target, this))
         {
             throw new ScriptDispatchFatalException(
                 "A metadata-only reference FETCH could not preserve staged managed field bytes after a cache reset.");

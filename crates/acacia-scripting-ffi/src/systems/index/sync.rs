@@ -118,6 +118,26 @@ impl ScriptDispatchIndex {
         self.observed_store_revisions = revisions;
     }
 
+    /// Reads the blob of every row that holds one again. Only a freed blob
+    /// advances the generation, so the rows are read once per generation
+    /// instead of once per dispatch.
+    pub(super) fn refresh_fixed_blobs(&mut self, world: &World) {
+        let generation = current_fixed_field_blob_generation();
+        let store = world.get_resource::<ManagedScriptStore>();
+        for dispatch in &mut self.entries {
+            let script = &mut dispatch.script;
+            if script.fixed_blob.len == 0 {
+                continue;
+            }
+            script.fixed_blob = store
+                .as_deref()
+                .and_then(|store| store.get(script.key.entity, script.key.script_type_id))
+                .filter(|stored| stored.attachment_identity() == script.attachment_identity)
+                .map_or_else(DispatchFixedBlob::default, captured_fixed_blob);
+        }
+        self.fixed_blob_generation = generation;
+    }
+
     pub(super) fn synchronize_metadata(&mut self, world: &World) {
         let type_map = world.resource::<ScriptTypeMap>();
         if self.observed_type_revision == type_map.dispatch_revision() {
@@ -173,12 +193,20 @@ impl ScriptDispatchIndex {
                             stored.attachment_identity(),
                             stored.insertion_sequence(),
                             *stored.slot(),
+                            captured_fixed_blob(stored),
                         )
                     })
                     .collect::<Vec<_>>()
             })
             .filter_map(
-                |(entity, script_type_id, attachment_identity, insertion_sequence, slot)| {
+                |(
+                    entity,
+                    script_type_id,
+                    attachment_identity,
+                    insertion_sequence,
+                    slot,
+                    fixed_blob,
+                )| {
                     let &(execution_order, registration_index, callback_mask) =
                         metadata.get(&script_type_id)?;
                     let key = DispatchIndexKey {
@@ -194,6 +222,7 @@ impl ScriptDispatchIndex {
                         attachment_identity,
                         insertion_sequence,
                         slot,
+                        fixed_blob,
                         execution_order,
                         registration_index,
                         callback_mask,
@@ -207,6 +236,7 @@ impl ScriptDispatchIndex {
             attachment_identity,
             insertion_sequence,
             slot,
+            fixed_blob,
             execution_order,
             registration_index,
             callback_mask,
@@ -234,6 +264,7 @@ impl ScriptDispatchIndex {
                     script_type_id: key.script_type_id.0,
                     active_in_hierarchy,
                     phase_active_in_hierarchy: active_in_hierarchy,
+                    fixed_blob,
                 },
             });
         }

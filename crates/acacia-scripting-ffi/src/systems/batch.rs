@@ -50,12 +50,7 @@ pub(super) fn build_update_batch(
         if flags == 0 {
             continue;
         }
-        entries.push(DispatchPhaseEntry {
-            gc_handle: s.gc_handle,
-            entity_bits: s.entity_bits,
-            script_type_id: s.script_type_id,
-            flags,
-        });
+        entries.push(s.phase_entry(flags));
     }
 }
 
@@ -79,12 +74,7 @@ pub(super) fn build_tick_batch(
         if flags == 0 {
             continue;
         }
-        entries.push(DispatchPhaseEntry {
-            gc_handle: s.gc_handle,
-            entity_bits: s.entity_bits,
-            script_type_id: s.script_type_id,
-            flags,
-        });
+        entries.push(s.phase_entry(flags));
     }
 }
 

@@ -195,6 +195,7 @@ internal sealed partial class ScriptOwnerCache
     {
         Owner = owner;
         _transport = transport;
+        _fixedBlobs = owner.Kind == ScriptOwnerKind.Script ? transport.FixedBlobs : null;
     }
 
     internal ScriptOwnerKey Owner { get; }
@@ -244,7 +245,7 @@ internal sealed partial class ScriptOwnerCache
             return;
         ImplicitWriteBatch? batch = t_implicitWriteBatch;
         t_implicitWriteBatch = null;
-        batch?.CommitAll();
+        CommitImplicitWrites(batch);
     }
 
     internal static void EndImplicitWriteBatch()
@@ -260,12 +261,28 @@ internal sealed partial class ScriptOwnerCache
         t_implicitWriteBatch = null;
         try
         {
-            batch?.CommitAll();
+            CommitImplicitWrites(batch);
         }
         finally
         {
             FlushDeferredEvictions();
         }
+    }
+
+    // The staged packet writes commit first; when they fail, the in-place blob
+    // writes of the same scope are put back too.
+    private static void CommitImplicitWrites(ImplicitWriteBatch? batch)
+    {
+        try
+        {
+            batch?.CommitAll();
+        }
+        catch
+        {
+            RestoreFixedBlobWrites();
+            throw;
+        }
+        CommitFixedBlobWrites();
     }
 
     /// <summary>
@@ -294,11 +311,18 @@ internal sealed partial class ScriptOwnerCache
         t_implicitWriteDepth = 0;
         try
         {
-            batch?.DiscardAll();
+            RestoreFixedBlobWrites();
         }
         finally
         {
-            FlushDeferredEvictions();
+            try
+            {
+                batch?.DiscardAll();
+            }
+            finally
+            {
+                FlushDeferredEvictions();
+            }
         }
     }
 
@@ -490,88 +514,6 @@ internal sealed partial class ScriptOwnerCache
                 cache.InvalidateResolvedReferences();
             }
             s_storageEpoch = storageEpoch;
-        }
-    }
-
-    internal ReadOnlyMemory<byte> FixedBytes()
-        => EnsureFixed().RequireFixedBytes();
-
-    internal T ReadFixed<T>(uint fieldId, int offset, int width)
-        where T : unmanaged
-    {
-        if (fieldId == 0)
-            throw new ArgumentOutOfRangeException(nameof(fieldId));
-        if (width != Unsafe.SizeOf<T>())
-            throw new InvalidOperationException(
-                $"Fixed field {fieldId} width {width} does not match {typeof(T).FullName} width {Unsafe.SizeOf<T>()}.");
-        ScriptOwnerCache cache = EnsureFixed();
-        ReadOnlySpan<byte> bytes = cache.RequireFixedBytes();
-        ValidateFixedRange(bytes.Length, offset, width, fieldId);
-        return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(bytes[offset..]));
-    }
-
-    internal ReadOnlyMemory<byte> ReadFixedBytes(uint fieldId, int offset, int width)
-    {
-        if (fieldId == 0)
-            throw new ArgumentOutOfRangeException(nameof(fieldId));
-        ScriptOwnerCache cache = EnsureFixed();
-        byte[] bytes = cache.RequireFixedBytes();
-        ValidateFixedRange(bytes.Length, offset, width, fieldId);
-        return bytes.AsMemory(offset, width);
-    }
-
-    internal void WriteFixed<T>(uint fieldId, int offset, int width, T value)
-        where T : unmanaged
-    {
-        if (fieldId == 0)
-            throw new ArgumentOutOfRangeException(nameof(fieldId));
-        if (width != Unsafe.SizeOf<T>())
-            throw new InvalidOperationException(
-                $"Fixed field {fieldId} width {width} does not match {typeof(T).FullName} width {Unsafe.SizeOf<T>()}.");
-        Span<byte> encoded = stackalloc byte[width];
-        Unsafe.WriteUnaligned(ref MemoryMarshal.GetReference(encoded), value);
-        WriteFixedBytes(fieldId, offset, encoded);
-    }
-
-    internal void WriteFixedBytes(uint fieldId, int offset, ReadOnlySpan<byte> value)
-    {
-        if (fieldId == 0)
-            throw new ArgumentOutOfRangeException(nameof(fieldId));
-        ScriptOwnerCache cache = EnsureFixed();
-        byte[] fixedBytes = cache.RequireCommittedFixedBytes();
-        ValidateFixedRange(fixedBytes.Length, offset, value.Length, fieldId);
-        if (t_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, offset, value))
-            return;
-        byte[] encoded = value.ToArray();
-        if (t_implicitWriteDepth > 0)
-        {
-            ImplicitBatchForWrite().Stage(
-                cache,
-                fieldId,
-                isFixed: true,
-                fixedOffset: offset,
-                expectedOwnerRevision: cache.OwnerRevision,
-                expectedFieldRevision: cache.FixedRevision,
-                value: encoded);
-            cache._pendingFixedBytes ??= fixedBytes.ToArray();
-            encoded.CopyTo(cache._pendingFixedBytes, offset);
-            cache.InvalidateResolvedFixedReferences();
-            return;
-        }
-        byte[] staged = fixedBytes.ToArray();
-        encoded.CopyTo(staged, offset);
-        cache._pendingFixedBytes = staged;
-        cache.InvalidateResolvedFixedReferences();
-        try
-        {
-            cache.CommitPatches(
-                [new ScriptFieldPatch(fieldId, cache.FixedRevision, ScriptMutationPatchFlags.None, encoded)],
-                fixedFieldIds: [fieldId]);
-        }
-        catch
-        {
-            cache._pendingFixedBytes = null;
-            throw;
         }
     }
 

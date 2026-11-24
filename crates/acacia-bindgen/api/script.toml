@@ -47,6 +47,39 @@ skip_csharp = true
 doc = "Collect live managed script handles attached to an entity in dispatch order."
 
 [[functions]]
+name = "acacia_script_fixed_blob_generation_address"
+returns = "StatusCode"
+params = [
+    { name = "out_address", type = "*mut u64", web_single_value = true },
+]
+skip_csharp = true
+doc = "Write the address of the process-wide fixed-field blob generation."
+
+[[functions]]
+name = "acacia_script_fixed_blob_lookup"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "type_id", type = "ScriptTypeId" },
+    { name = "attachment_identity", type = "u64" },
+    { name = "out_address", type = "*mut u64", web_single_value = true },
+    { name = "out_len", type = "*mut u32", web_single_value = true },
+    { name = "out_generation", type = "*mut u64", web_single_value = true },
+]
+skip_csharp = true
+doc = "Look up the fixed-field blob address, length and generation of one managed attachment."
+
+[[functions]]
+name = "acacia_script_fixed_fields_publish"
+returns = "StatusCode"
+params = [
+    { name = "records", type = "*const u64", web_length = "record_count" },
+    { name = "record_count", type = "u32" },
+]
+skip_csharp = true
+doc = "Record fixed fields that managed code wrote in place in the mutation journal."
+
+[[functions]]
 name = "acacia_script_registration_begin"
 returns = "StatusCode"
 params = []

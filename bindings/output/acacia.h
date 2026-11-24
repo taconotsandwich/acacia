@@ -4226,6 +4226,9 @@ void acacia_script_report_engine_access_fatal(uint64_t entity_bits, uint64_t scr
 void acacia_script_overlay_begin(void);
 void acacia_script_overlay_end(void);
 acacia_status_code acacia_script_collect_handles(acacia_entity entity, uint64_t* out_handles, int32_t capacity, int32_t* out_count);
+acacia_status_code acacia_script_fixed_blob_generation_address(uint64_t* out_address);
+acacia_status_code acacia_script_fixed_blob_lookup(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint64_t* out_address, uint32_t* out_len, uint64_t* out_generation);
+acacia_status_code acacia_script_fixed_fields_publish(const uint64_t* records, uint32_t record_count);
 acacia_status_code acacia_script_registration_begin(void);
 acacia_status_code acacia_script_registration_commit(void);
 acacia_status_code acacia_script_register_type(acacia_script_type_id type_id, uint64_t layout_fingerprint, const uint8_t* name_ptr, int32_t name_len, uint16_t callback_mask);

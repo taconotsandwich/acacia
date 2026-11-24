@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Acacia.Engine;
 
 internal static partial class ScriptDispatchPacket
@@ -38,17 +40,20 @@ internal static partial class ScriptDispatchPacket
         static state => ScriptBridge.InvokeUpdate(
             state.GcHandle,
             state.EntityBits,
-            state.DeltaSeconds);
+            state.DeltaSeconds,
+            state.FixedBlob);
     private static readonly Action<PhaseInvocation> FixedUpdateCallback =
         static state => ScriptBridge.InvokeFixedUpdate(
             state.GcHandle,
             state.EntityBits,
-            state.DeltaSeconds);
+            state.DeltaSeconds,
+            state.FixedBlob);
     private static readonly Action<PhaseInvocation> LateUpdateCallback =
         static state => ScriptBridge.InvokeLateUpdate(
             state.GcHandle,
             state.EntityBits,
-            state.DeltaSeconds);
+            state.DeltaSeconds,
+            state.FixedBlob);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     private static readonly Action<Collision3DInvocation> Collision3DCallback =
         static state => ScriptBridge.InvokeCollision3D(
@@ -101,12 +106,22 @@ internal static partial class ScriptDispatchPacket
                 identity = new DispatchIdentity(header.Opcode, header.RequestId, header.StorageEpoch);
                 ValidateRequest(header);
 
-                Exception? fatal = header.Opcode switch
+                Exception? fatal;
+                // Fields the packet's callbacks wrote in place publish once, at its end.
+                ScriptOwnerCache.BeginFixedFieldPublishDeferral();
+                try
                 {
-                    ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
-                    ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
-                    _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
-                };
+                    fatal = header.Opcode switch
+                    {
+                        ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
+                        ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
+                        _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
+                    };
+                }
+                finally
+                {
+                    ScriptOwnerCache.EndFixedFieldPublishDeferral();
+                }
                 if (fatal is not null)
                 {
                     return WriteResponse(
@@ -172,7 +187,25 @@ internal static partial class ScriptDispatchPacket
             throw new InvalidDataException("DISPATCH_PHASE requires one top-level phase record.");
         ScriptDispatchPhaseRecord phase = ScriptPacketWire.ReadDispatchPhase(
             packet[ScriptPacketWire.HeaderSize..]);
-        ScriptDispatchPhaseEntry[] entries = ScriptPacketWire.ReadDispatchPhaseEntries(packet, phase);
+        int entryCount = checked((int)phase.EntryCount);
+        ScriptDispatchPhaseEntry[] rented = ArrayPool<ScriptDispatchPhaseEntry>.Shared.Rent(entryCount);
+        try
+        {
+            return DispatchPhaseEntries(header, packet, phase, rented.AsSpan(0, entryCount));
+        }
+        finally
+        {
+            ArrayPool<ScriptDispatchPhaseEntry>.Shared.Return(rented);
+        }
+    }
+
+    private static Exception? DispatchPhaseEntries(
+        ScriptPacketHeader header,
+        ReadOnlySpan<byte> packet,
+        ScriptDispatchPhaseRecord phase,
+        Span<ScriptDispatchPhaseEntry> entries)
+    {
+        ScriptPacketWire.ReadDispatchPhaseEntries(packet, phase, entries);
         int expectedEntriesOffset = entries.Length == 0
             ? 0
             : ScriptPacketWire.Align8(ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchPhaseSize);
@@ -222,17 +255,29 @@ internal static partial class ScriptDispatchPacket
                         ScriptDispatchPhase.Update => InvokeEntry(
                             nameof(ScriptBridge.InvokeUpdate),
                             entry,
-                            new PhaseInvocation(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds),
+                            new PhaseInvocation(
+                                entry.GcHandle,
+                                entry.EntityBits,
+                                phase.DeltaSeconds,
+                                entry.FixedBlob),
                             UpdateCallback),
                         ScriptDispatchPhase.FixedUpdate => InvokeEntry(
                             nameof(ScriptBridge.InvokeFixedUpdate),
                             entry,
-                            new PhaseInvocation(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds),
+                            new PhaseInvocation(
+                                entry.GcHandle,
+                                entry.EntityBits,
+                                phase.DeltaSeconds,
+                                entry.FixedBlob),
                             FixedUpdateCallback),
                         ScriptDispatchPhase.LateUpdate => InvokeEntry(
                             nameof(ScriptBridge.InvokeLateUpdate),
                             entry,
-                            new PhaseInvocation(entry.GcHandle, entry.EntityBits, phase.DeltaSeconds),
+                            new PhaseInvocation(
+                                entry.GcHandle,
+                                entry.EntityBits,
+                                phase.DeltaSeconds,
+                                entry.FixedBlob),
                             LateUpdateCallback),
                         _ => throw new InvalidDataException("DISPATCH_PHASE names an unknown phase."),
                     };

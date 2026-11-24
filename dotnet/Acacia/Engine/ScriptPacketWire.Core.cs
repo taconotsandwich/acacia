@@ -29,7 +29,7 @@ internal static partial class ScriptPacketWire
     internal const int CommitHandleSize = 48;
     internal const int CommitReceiptSize = 48;
     internal const int DispatchPhaseSize = 32;
-    internal const int DispatchPhaseEntrySize = 32;
+    internal const int DispatchPhaseEntrySize = 48;
     internal const int DispatchControlSize = 32;
     internal const int DispatchLifecycleEntrySize = 24;
     internal const int DispatchAttachmentEntrySize = 40;

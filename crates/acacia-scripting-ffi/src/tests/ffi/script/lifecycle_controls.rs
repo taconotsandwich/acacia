@@ -52,6 +52,7 @@ fn phase_callback_defers_script_originated_lifecycle_controls() {
                     entity_bits: entity.0,
                     script_type_id: TYPE_ID.0,
                     flags: PHASE_ENTRY_FLAG_INVOKE,
+                    fixed_blob: Default::default(),
                 }],
             ));
         });

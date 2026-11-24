@@ -559,11 +559,11 @@ internal static partial class ScriptReferenceTransaction
             ReadOnlySpan<byte> current;
             if (captured.FixedOffset >= 0)
             {
+                revision = cache.FixedPatchRevision();
                 current = cache.ReadFixedBytes(
                     captured.FieldId,
                     captured.FixedOffset,
-                    captured.ExpectedPrevious.Length).Span;
-                revision = cache.FixedRevision;
+                    captured.ExpectedPrevious.Length);
             }
             else
             {

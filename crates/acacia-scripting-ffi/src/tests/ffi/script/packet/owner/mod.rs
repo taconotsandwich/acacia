@@ -29,36 +29,56 @@ fn owner(entity_bits: u64, type_id: u64) -> ScriptOwnerIdentity {
 }
 
 #[test]
-fn observations_cover_all_sections_and_no_ops_preserve_revisions() {
+fn observations_track_dynamic_versions_and_no_ops_preserve_revisions() {
     let mut store = ScriptPacketRevisionStore::default();
     let identity = owner(1, 2);
-    let first = store
-        .observe(identity, Some(&[1, 2]), &[(3, 10), (4, 20)])
-        .unwrap();
+    let first = store.observe(identity, &[(3, 10), (4, 20)]).unwrap();
     assert_eq!(first.owner_revision, 1);
     assert_eq!(first.fixed_revision, 1);
     assert!(!first.changed);
     assert_eq!(store.field_revision(identity, 3), Some(1));
 
-    let same = store
-        .observe(identity, Some(&[1, 2]), &[(3, 10), (4, 20)])
-        .unwrap();
+    let same = store.observe(identity, &[(3, 10), (4, 20)]).unwrap();
     assert_eq!(same, first);
 
-    let changed = store
-        .observe(identity, Some(&[1, 2]), &[(3, 10), (4, 21)])
-        .unwrap();
+    let changed = store.observe(identity, &[(3, 10), (4, 21)]).unwrap();
     assert_eq!(changed.owner_revision, 2);
+    assert_eq!(changed.fixed_revision, 1);
     assert!(changed.changed);
     assert_eq!(store.field_revision(identity, 3), Some(1));
     assert_eq!(store.field_revision(identity, 4), Some(2));
 }
 
 #[test]
+fn only_a_fixed_commit_advances_the_fixed_revision() {
+    let mut store = ScriptPacketRevisionStore::default();
+    let identity = owner(1, 2);
+    store.observe(identity, &[(3, 10)]).unwrap();
+
+    let dynamic_only = store
+        .commit_patch(identity, false, &[(3, 11, true)], true)
+        .unwrap();
+    assert_eq!(dynamic_only.owner_revision, 2);
+    assert_eq!(dynamic_only.fixed_revision, 1);
+
+    let fixed = store.commit_patch(identity, true, &[], true).unwrap();
+    assert_eq!(fixed.owner_revision, 3);
+    assert_eq!(fixed.fixed_revision, 2);
+    assert_eq!(
+        store.observe(identity, &[(3, 11)]).unwrap(),
+        ObservedOwnerRevisions {
+            changed: false,
+            ..fixed
+        },
+        "observing again finds nothing new once the commit is recorded"
+    );
+}
+
+#[test]
 fn detach_despawn_and_world_reset_evict_revision_rows() {
     let mut store = ScriptPacketRevisionStore::default();
     for identity in [owner(1, 10), owner(1, 11), owner(2, 10)] {
-        store.observe(identity, Some(&[]), &[]).unwrap();
+        store.observe(identity, &[]).unwrap();
     }
     assert!(store.evict_owner(owner(1, 10)));
     assert!(!store.evict_owner(owner(1, 10)));
@@ -75,7 +95,6 @@ fn exhaustion_leaves_observation_and_commit_state_unchanged() {
     let initial = ScriptOwnerRevisions {
         owner_revision: exhausted,
         fixed_revision: Revision::FIRST,
-        fixed_snapshot: Some(vec![1]),
         dynamic: HashMap::from([(
             3,
             DynamicRevision {
@@ -87,12 +106,12 @@ fn exhaustion_leaves_observation_and_commit_state_unchanged() {
     let mut store = ScriptPacketRevisionStore {
         owners: HashMap::from([(identity, initial.clone())]),
     };
-    assert!(store.observe(identity, Some(&[2]), &[(3, 10)]).is_err());
+    assert!(store.observe(identity, &[(3, 11)]).is_err());
     assert_eq!(store.owners.get(&identity), Some(&initial));
 
     assert!(
         store
-            .commit_patch(identity, Some((vec![2], true)), &[(3, 11, true)], true,)
+            .commit_patch(identity, true, &[(3, 11, true)], true)
             .is_err()
     );
     assert_eq!(store.owners.get(&identity), Some(&initial));
@@ -104,9 +123,9 @@ fn storage_mutation_observer_evicts_only_removed_script_owners() {
     let removed = owner_with_attachment(2, 10, 20, 40);
     let current = owner_with_attachment(2, 10, 20, 50);
     let mut store = ScriptPacketRevisionStore::default();
-    store.observe(updated, Some(&[1]), &[]).unwrap();
-    store.observe(removed, Some(&[2]), &[]).unwrap();
-    store.observe(current, Some(&[3]), &[]).unwrap();
+    store.observe(updated, &[]).unwrap();
+    store.observe(removed, &[]).unwrap();
+    store.observe(current, &[]).unwrap();
     let mut world = World::new();
     world.insert_resource(store);
     super::super::install_script_storage_mutation_observer(&mut world);
@@ -155,17 +174,14 @@ fn attachment_revisions_are_isolated_and_stale_removal_preserves_current_owner()
     let stale = owner_with_attachment(1, 10, layout_id, 30);
     let current = owner_with_attachment(1, 10, layout_id, 40);
     let mut store = ScriptPacketRevisionStore::default();
-    let stale_first = store.observe(stale, Some(&[1]), &[]).unwrap();
-    let current_first = store.observe(current, Some(&[2]), &[]).unwrap();
-    let stale_changed = store.observe(stale, Some(&[3]), &[]).unwrap();
+    let stale_first = store.observe(stale, &[(5, 1)]).unwrap();
+    let current_first = store.observe(current, &[(5, 2)]).unwrap();
+    let stale_changed = store.observe(stale, &[(5, 3)]).unwrap();
 
     assert_eq!(stale_first.owner_revision, 1);
     assert_eq!(current_first.owner_revision, 1);
     assert_eq!(stale_changed.owner_revision, 2);
-    assert_eq!(
-        store.observe(current, Some(&[2]), &[]).unwrap(),
-        current_first
-    );
+    assert_eq!(store.observe(current, &[(5, 2)]).unwrap(), current_first);
 
     let mut world = World::new();
     world.insert_resource(store);
@@ -191,7 +207,7 @@ fn attachment_revisions_are_isolated_and_stale_removal_preserves_current_owner()
 fn entity_removals_join_an_active_storage_publication() {
     let mut store = ScriptPacketRevisionStore::default();
     for identity in [owner(1, 10), owner(2, 10)] {
-        store.observe(identity, Some(&[1]), &[]).unwrap();
+        store.observe(identity, &[]).unwrap();
     }
     let mut world = World::new();
     world.insert_resource(store);

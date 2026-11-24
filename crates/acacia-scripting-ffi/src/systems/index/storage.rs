@@ -23,6 +23,7 @@ impl ScriptDispatchIndex {
             phase_indexes_dirty: false,
             observed_type_revision,
             observed_store_revisions,
+            fixed_blob_generation: current_fixed_field_blob_generation(),
             rebuild_count: 0,
             metadata_sync_count: 0,
             #[cfg(test)]
@@ -82,6 +83,7 @@ impl ScriptDispatchIndex {
                     script_type_id: script_type_id.0,
                     active_in_hierarchy,
                     phase_active_in_hierarchy: active_in_hierarchy,
+                    fixed_blob: captured_fixed_blob(stored),
                 },
             });
         }
@@ -100,7 +102,7 @@ impl ScriptDispatchIndex {
         sort_key: DispatchSortKey,
         enabled: bool,
         active_in_hierarchy: bool,
-    ) {
+    ) -> &mut IndexedScript {
         let existing_position = self.positions.get(&key).copied();
         let replacement = DispatchEntry {
             sort_key,
@@ -115,21 +117,28 @@ impl ScriptDispatchIndex {
                 script_type_id: key.script_type_id.0,
                 active_in_hierarchy,
                 phase_active_in_hierarchy: active_in_hierarchy,
+                fixed_blob: DispatchFixedBlob::default(),
             },
         };
-        if let Some(position) = existing_position {
+        let position = if let Some(position) = existing_position {
             self.order_dirty |= self.entries[position].sort_key != sort_key;
             self.entries[position] = replacement;
+            position
         } else {
             let position = self.entries.len();
             self.entries.push(replacement);
             self.positions.insert(key, position);
             self.by_entity.entry(key.entity).or_default().push(key);
             self.order_dirty = true;
-        }
+            position
+        };
         self.phase_indexes_dirty = true;
+        &mut self.entries[position].script
     }
 
+    /// Indexes the attachment and returns its row, which carries no fixed-field
+    /// blob until the caller sets one. A slot without a managed object removes
+    /// the key instead.
     pub(crate) fn upsert(
         &mut self,
         attachment: DispatchAttachmentKey,
@@ -138,19 +147,19 @@ impl ScriptDispatchIndex {
         type_map: &ScriptTypeMap,
         enabled: bool,
         active_in_hierarchy: bool,
-    ) {
+    ) -> Option<&mut IndexedScript> {
         let DispatchAttachmentKey {
             key,
             attachment_identity,
         } = attachment;
         if slot.gc_handle == 0 {
             self.remove(key);
-            return;
+            return None;
         }
         let registration_index = type_map
             .dispatch_registration_index(key.script_type_id)
             .unwrap_or(type_map.len() as u32);
-        self.insert_with_metadata(
+        Some(self.insert_with_metadata(
             key,
             attachment_identity,
             slot,
@@ -161,7 +170,7 @@ impl ScriptDispatchIndex {
             },
             enabled,
             active_in_hierarchy,
-        );
+        ))
     }
 
     pub(crate) fn remove(&mut self, key: DispatchIndexKey) -> Option<IndexedScript> {

@@ -276,7 +276,6 @@ pub(crate) fn seed_script_owner_revision_for_test(
                 layout_id: 0,
                 attachment_identity: 0,
             },
-            None,
             &[(71, 1)],
         )
         .expect("seed script packet owner revision");

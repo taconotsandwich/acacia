@@ -2821,6 +2821,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_collect_handles();
         fn acacia_script_detach();
         fn acacia_script_exchange();
+        fn acacia_script_fixed_blob_generation_address();
+        fn acacia_script_fixed_blob_lookup();
+        fn acacia_script_fixed_fields_publish();
         fn acacia_script_get_enabled();
         fn acacia_script_overlay_begin();
         fn acacia_script_overlay_end();
@@ -6279,6 +6282,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_exchange as *const () as usize);
+    black_box(acacia_script_fixed_blob_generation_address as *const () as usize);
+    black_box(acacia_script_fixed_blob_lookup as *const () as usize);
+    black_box(acacia_script_fixed_fields_publish as *const () as usize);
     black_box(acacia_script_get_enabled as *const () as usize);
     black_box(acacia_script_overlay_begin as *const () as usize);
     black_box(acacia_script_overlay_end as *const () as usize);

@@ -175,7 +175,15 @@ internal readonly record struct ScriptDispatchPhaseEntry(
     ulong GcHandle,
     ulong EntityBits,
     ulong TypeId,
-    ScriptDispatchEntryFlags Flags);
+    ScriptDispatchEntryFlags Flags,
+    ScriptFixedBlob FixedBlob = default);
+
+/// <summary>
+/// Where one script's fixed-size fields live in native memory, valid while the
+/// process-wide blob generation still equals <see cref="Generation"/>. A zero
+/// generation carries no blob.
+/// </summary>
+internal readonly record struct ScriptFixedBlob(ulong Address, uint Length, ulong Generation);
 
 internal readonly record struct ScriptDispatchControlRecord(
     ScriptDispatchControlKind Kind,
