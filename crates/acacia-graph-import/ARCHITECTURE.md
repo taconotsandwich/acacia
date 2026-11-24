@@ -20,6 +20,7 @@ Package: `acacia-graph`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `acaciadata_graph` | `GraphImporter`: parse, `graph_action_variant`, dependency analysis, compile, output checks, and staged install of the outputs |
+| `acaciadata_graph::resolver` | The `GraphAssetResolver` a compile reads through: the project's asset ids, and the authored sources of the project Graphs a compiler builds on, each recorded with the key it resolved from |
 | `fixture_compilers` (with `import-worker-fixtures`) | Test-only domains for the editor's import worker fixtures |
 
 ## Key types
@@ -32,10 +33,14 @@ Package: `acacia-graph`. Zone: tooling.
 
 1. `analyze` parses the source once, builds the action variant (handler
    version, domain, compiler version) and compiles to collect the asset
-   dependencies the graph resolves.
-2. `execute` compiles again against the declared dependencies, checks the
-   outputs and installs them. Both passes name the imported asset in the
-   `GraphCompileContext`, so a compiler can address the subassets it publishes.
+   dependencies the graph resolves. Every Graph source the compiler reads
+   becomes a source input under its key, so an edit to it imports the
+   reading Graph again.
+2. `execute` compiles again against the declared dependencies, reading
+   only the sources analysis resolved and refusing a compile that reads
+   another set, then checks the outputs and installs them. Both passes name
+   the imported asset in the `GraphCompileContext`, so a compiler can address
+   the subassets it publishes.
 3. Outputs are staged beside the cache files, committed together, and
    rolled back on failure.
 

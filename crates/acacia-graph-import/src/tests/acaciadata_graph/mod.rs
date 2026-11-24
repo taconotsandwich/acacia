@@ -14,6 +14,8 @@ use tempfile::TempDir;
 
 use super::*;
 
+mod sources;
+
 const MINIMAL_GRAPH: &[u8] = include_bytes!("../../../../acacia-graph/tests/fixtures/minimal.acaciadata");
 
 struct FakeCompiler {
