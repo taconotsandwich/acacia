@@ -8,6 +8,7 @@ use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Ke
 
 use crate::support;
 
+mod shader_subgraphs;
 mod surface_shaders;
 
 fn shader_graph_source() -> GraphSourceDocument {

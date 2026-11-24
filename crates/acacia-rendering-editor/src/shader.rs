@@ -11,8 +11,8 @@ use acacia_graph::{
     descriptor, exact_type_connection, refuse_self_connection,
 };
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, compile_shader_graph, shader_graph_domain,
-    shader_graph_node_kinds, shader_graph_port_is_polymorphic,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, compile_shader_graph, compile_shader_subgraph,
+    shader_graph_domain, shader_graph_is_subgraph, shader_graph_node_kinds, shader_graph_port_is_polymorphic,
 };
 
 /// The key of the template a new Shader Graph asset starts as.
@@ -80,13 +80,20 @@ impl GraphSchemaProvider for ShaderGraphSchema {
     }
 
     /// What the compiler would report, so the editor shows it on the nodes
-    /// and ports before the asset imports.
+    /// and ports before the asset imports. A Shader Subgraph is checked as
+    /// its own import checks it. Validation reads no other graph, so a
+    /// Subgraph node reports that its subgraph was not read.
     fn validate(&self, graph: &GraphDocument, out: &mut GraphDiagnostics) {
         let target = GraphTargetProfile::default();
         let mut resolver = AnyAsset;
         let mut context = GraphCompileContext::new(&target, &mut resolver);
-        match compile_shader_graph(graph, &mut context) {
-            Ok(_) => out.extend(context.finish().1),
+        let compiled = if shader_graph_is_subgraph(graph) {
+            compile_shader_subgraph(graph, &mut context).map(drop)
+        } else {
+            compile_shader_graph(graph, &mut context).map(drop)
+        };
+        match compiled {
+            Ok(()) => out.extend(context.finish().1),
             Err(failure) if failure.diagnostics.is_empty() => {
                 out.push(GraphDiagnostic::error("shader.compile", failure.message));
             }

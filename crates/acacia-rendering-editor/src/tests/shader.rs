@@ -1,11 +1,11 @@
-use acacia_core::DiagnosticSeverity;
+use acacia_core::{AssetId, DiagnosticSeverity, PortCapacity, PortDirection};
 use acacia_editor_rs::EditorPluginSession;
 use acacia_graph::{
-    ConnectionDecision, ConnectionEnd, GraphDiagnostics, GraphDocument, GraphId, GraphNode, GraphSchema,
-    GraphSchemaProvider, descriptor,
+    ConnectionDecision, ConnectionEnd, EdgeId, GraphAssetValue, GraphDiagnostics, GraphDocument, GraphEdge,
+    GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphSchema, GraphSchemaProvider, GraphValue, descriptor,
 };
 use acacia_script_host::{editor::EDITOR_DECLARATIONS, editor::EditorDeclarationKind, editor::EditorGraphSchema};
-use acacia_shader::{ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
+use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::ShaderGraphSchema;
 use crate::shader::UNLIT_TEMPLATE;
@@ -30,7 +30,7 @@ fn diagnostics(graph: &GraphDocument) -> GraphDiagnostics {
 
 fn decide(output: &GraphNode, from: usize, input: &GraphNode, to: usize) -> ConnectionDecision {
     ShaderGraphSchema.connection_policy(
-        &GraphDocument::new(GraphId::new(), shader_graph_domain(), 1),
+        &GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION),
         ConnectionEnd {
             node: output,
             port: &output.ports[from],
@@ -184,7 +184,7 @@ fn the_template_compiles_to_a_shader() {
 
 #[test]
 fn every_node_kind_makes_ports_the_compiler_accepts() {
-    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), 1);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
     graph.nodes = schema()
         .nodes
         .iter()
@@ -201,7 +201,7 @@ fn every_node_kind_makes_ports_the_compiler_accepts() {
 
 #[test]
 fn validation_reports_what_the_compiler_refuses() {
-    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), 1);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
     graph.nodes.push(node(Keys::NODE_CONSTANT_FLOAT));
 
     let reported = diagnostics(&graph);
@@ -210,6 +210,100 @@ fn validation_reports_what_the_compiler_refuses() {
         reported
             .iter()
             .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error),
+        "{reported:?}"
+    );
+}
+
+/// A node of kind `kind` whose one port is `definition`, of type `ty`.
+fn one_port_node(kind: &str, definition: &str, ty: &str, direction: PortDirection) -> GraphNode {
+    let mut node = node(Keys::NODE_CONSTANT_FLOAT);
+    node.kind = descriptor(kind).unwrap();
+    node.properties.clear();
+    let port = &mut node.ports[0];
+    port.definition = descriptor(definition).unwrap();
+    port.data_type = descriptor(ty).unwrap();
+    port.direction = direction;
+    port.capacity = match direction {
+        PortDirection::Input => PortCapacity::Single,
+        PortDirection::Output => PortCapacity::Multi,
+    };
+    node
+}
+
+fn connect(graph: &mut GraphDocument, from: &GraphNode, to: &GraphNode, to_port: &str) {
+    let port = |node: &GraphNode, key: &str| {
+        node.ports
+            .iter()
+            .find(|port| port.definition.key.as_str() == key)
+            .unwrap()
+            .id
+    };
+    graph.edges.push(GraphEdge {
+        id: EdgeId::new(),
+        kind: descriptor(Keys::EDGE_VALUE).unwrap(),
+        from: GraphEndpoint {
+            node: from.id,
+            port: Some(from.ports[0].id),
+        },
+        to: GraphEndpoint {
+            node: to.id,
+            port: Some(port(to, to_port)),
+        },
+        order: None,
+        properties: Default::default(),
+        extensions: Default::default(),
+    });
+}
+
+#[test]
+fn a_subgraph_validates_as_its_import_checks_it() {
+    let out = format!("{}.Out", Keys::PORT_SUBGRAPH_OUTPUT_PREFIX);
+    let constant = node(Keys::NODE_CONSTANT_FLOAT);
+    let output = one_port_node(Keys::NODE_OUTPUT_SUBGRAPH, &out, Keys::TYPE_FLOAT, PortDirection::Input);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    connect(&mut graph, &constant, &output, &out);
+    graph.nodes = vec![constant, output];
+    assert!(!diagnostics(&graph).has_errors(), "{:?}", diagnostics(&graph));
+
+    let property = parameter(Keys::TYPE_FLOAT);
+    graph.nodes.push(property.clone());
+    let reported = diagnostics(&graph);
+    assert!(
+        reported.iter().any(|diagnostic| {
+            diagnostic.code == "shader.subgraph_property"
+                && diagnostic.element == Some(GraphElementId::Node(property.id))
+        }),
+        "{reported:?}"
+    );
+}
+
+#[test]
+fn a_subgraph_node_reports_that_validation_reads_no_subgraph() {
+    let mut subgraph = one_port_node(
+        Keys::NODE_SUBGRAPH,
+        &format!("{}.Out", Keys::PORT_SUBGRAPH_OUTPUT_PREFIX),
+        Keys::TYPE_FLOAT,
+        PortDirection::Output,
+    );
+    subgraph.properties.insert(
+        descriptor(Keys::PROPERTY_SUBGRAPH).unwrap().key,
+        GraphValue::Asset(GraphAssetValue {
+            asset: AssetId::new(),
+            expected: None,
+        }),
+    );
+    let unlit = node(Keys::NODE_OUTPUT_UNLIT);
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    connect(&mut graph, &subgraph, &unlit, Keys::PORT_UNLIT_ALPHA);
+    graph.nodes = vec![subgraph.clone(), unlit];
+
+    let reported = diagnostics(&graph);
+
+    assert!(
+        reported.iter().any(|diagnostic| {
+            diagnostic.code == "shader.subgraph_unresolved"
+                && diagnostic.element == Some(GraphElementId::Node(subgraph.id))
+        }),
         "{reported:?}"
     );
 }

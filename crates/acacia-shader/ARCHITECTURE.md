@@ -145,6 +145,6 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `ShaderPlugin::new`, installed by `acacia-runtime` and the editor.
-- `compile_shader_graph` and `shader_graph_domain`, called by `acacia-material`'s
-  `ShaderGraphCompiler` and by `acacia-rendering-editor`'s schema validation.
+- `compile_shader_graph`, `compile_shader_subgraph` and `shader_graph_domain`, called by
+  `acacia-material`'s `ShaderGraphCompiler` and by `acacia-rendering-editor`'s schema validation.
 - `script`: `Shader`, re-exported by the `compute` module of `acacia`.

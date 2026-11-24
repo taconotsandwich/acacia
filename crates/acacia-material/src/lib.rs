@@ -48,6 +48,8 @@ pub mod shader_graph_compiler;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
+#[cfg(feature = "graph-authoring")]
+pub mod shader_subgraph;
 pub mod shadow_feature;
 pub mod sky_feature;
 pub mod skybox_load;
@@ -113,6 +115,10 @@ pub use scene_color::{
 pub use shader_graph_compiler::ShaderGraphCompiler;
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
+#[cfg(feature = "graph-authoring")]
+pub use shader_subgraph::{
+    ShaderSubgraph, ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor, ShaderSubgraphValueType,
+};
 pub use shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes, point_cube_resolution, spot_array_resolution};
 pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyboxParams, SkyboxPipelineRes};
 pub use skybox_load::{SkyboxLoadState, load_skybox_cubemap};

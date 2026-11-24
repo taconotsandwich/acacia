@@ -2,6 +2,7 @@
 //! project loads. It lives here, above acacia-shader, because what a graph
 //! publishes is a material.
 
+use crate::ShaderSubgraph;
 use acacia_core::{Asset, AssetId, AssetRef, Color};
 use acacia_graph::{
     DescriptorRef, GraphAuxiliaryOutput, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler,
@@ -9,9 +10,10 @@ use acacia_graph::{
 };
 use acacia_shader::{
     SHADER_GRAPH_COMPILER_VERSION, Shader, ShaderGraphMaster, ShaderGraphReflection, ShaderGraphValue,
-    compile_shader_graph, shader_graph_domain,
+    compile_shader_graph, compile_shader_subgraph, shader_graph_domain, shader_graph_is_subgraph,
 };
 use acacia_value::Value;
+use serde::Serialize;
 
 use acacia_render::material::{
     MATERIAL_SHADER_SCHEMA, MaterialPbrLobes, MaterialPropertyDescriptor, MaterialPropertyKind,
@@ -55,23 +57,23 @@ impl GraphCompiler for ShaderGraphCompiler {
 
     /// Publishes the graph's surface provider as the source's shader and,
     /// beside it, the material shader that draws it through its master's
-    /// engine passes.
+    /// engine passes. A Shader Subgraph publishes its interface instead.
     fn compile(
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
     ) -> Result<GraphCompileOutput, GraphCompileError> {
+        if shader_graph_is_subgraph(graph) {
+            let interface = ShaderSubgraph::from(compile_shader_subgraph(graph, context)?);
+            return Ok(GraphCompileOutput::new(ShaderSubgraph::TYPE_NAME, encode(&interface)?));
+        }
         let Some(source) = context.source_asset() else {
             return Err(material_failure(
                 "a Shader Graph needs the asset it compiles into to publish its material",
             ));
         };
         let compiled = compile_shader_graph(graph, context)?;
-        let descriptor = material_shader_descriptor(source, &compiled.reflection);
-        let material_bytes = acacia_binary::to_value(&descriptor)
-            .map_err(|error| error.to_string())
-            .and_then(|value| acacia_binary::binary_value::encode(&value).map_err(|error| error.to_string()))
-            .map_err(material_failure)?;
+        let material_bytes = encode(&material_shader_descriptor(source, &compiled.reflection))?;
         let mut output = GraphCompileOutput::new(Shader::TYPE_NAME, compiled.wgsl.into_bytes());
         output.auxiliary_outputs.push(GraphAuxiliaryOutput {
             name: SHADER_GRAPH_MATERIAL_SHADER_OUTPUT.to_owned(),
@@ -141,6 +143,14 @@ fn material_shader_descriptor(source: AssetId, reflection: &ShaderGraphReflectio
             },
         },
     }
+}
+
+/// `value` as the acaciadata an output's bytes hold.
+fn encode(value: &impl Serialize) -> Result<Vec<u8>, GraphCompileError> {
+    acacia_binary::to_value(value)
+        .map_err(|error| error.to_string())
+        .and_then(|value| acacia_binary::binary_value::encode(&value).map_err(|error| error.to_string()))
+        .map_err(material_failure)
 }
 
 fn material_failure(reason: impl Into<String>) -> GraphCompileError {

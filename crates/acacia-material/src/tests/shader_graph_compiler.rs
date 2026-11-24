@@ -10,6 +10,8 @@ use acacia_graph::{
 use acacia_graph::{GraphVariable, VariableId};
 use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys};
 
+use crate::{ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor, ShaderSubgraphValueType};
+
 struct AnyAsset;
 
 impl GraphAssetResolver for AnyAsset {
@@ -392,5 +394,88 @@ fn int_uint_and_bool_parameters_publish_sint_uint_and_bool_properties() {
                 color_space: None,
             },
         ]
+    );
+}
+
+/// An input of a Shader Subgraph, with no node reading it.
+fn subgraph_input(name: &str, data_type: &str, default: GraphValue, order: i32) -> GraphVariable {
+    GraphVariable {
+        id: VariableId::new(),
+        name: name.into(),
+        data_type: descriptor(data_type).unwrap(),
+        scope: VariableScope::Input,
+        default_value: Some(default),
+        order,
+        extensions: Default::default(),
+    }
+}
+
+#[test]
+fn a_shader_subgraph_publishes_its_interface_and_no_material() {
+    let texture = AssetId::new();
+    let count = subgraph_input("Count", Keys::TYPE_INT, GraphValue::I64(-2), 0);
+    let value = port(Keys::PORT_SUBGRAPH_INPUT_VALUE, Keys::TYPE_INT, PortDirection::Output);
+    let mut reader = node(Keys::NODE_SUBGRAPH_INPUT, value.clone());
+    reader.properties.insert(
+        descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
+        GraphValue::Variable(count.id),
+    );
+    let out = port(
+        &format!("{}.Out", Keys::PORT_SUBGRAPH_OUTPUT_PREFIX),
+        Keys::TYPE_FLOAT,
+        PortDirection::Input,
+    );
+    let output = node(Keys::NODE_OUTPUT_SUBGRAPH, out.clone());
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    graph.edges = vec![value_edge((&reader, &value), (&output, &out))];
+    graph.nodes = vec![reader, output];
+    let uv0 = GraphValue::Enum(descriptor(Keys::DEFAULT_UV0).unwrap().key);
+    let map = GraphValue::Asset(acacia_graph::GraphAssetValue {
+        asset: texture,
+        expected: None,
+    });
+    graph.variables = vec![
+        count,
+        subgraph_input("UV", Keys::TYPE_VEC2, uv0, 1),
+        subgraph_input("Map", Keys::TYPE_TEXTURE_2D, map, 2),
+    ];
+
+    let target = GraphTargetProfile::default();
+    let mut resolver = AnyAsset;
+    let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(AssetId::new());
+    let output = ShaderGraphCompiler::new().compile(&graph, &mut context).unwrap();
+
+    assert_eq!(output.type_name, "acacia.material.shadersubgraph");
+    assert!(output.auxiliary_outputs.is_empty());
+    let value = acacia_binary::binary_value::decode(&output.bytes).unwrap();
+    let port = |name: &str, value_type, default| ShaderSubgraphPortDescriptor {
+        name: name.into(),
+        value_type,
+        default,
+    };
+    assert_eq!(
+        acacia_binary::from_value::<ShaderSubgraph>(value).unwrap(),
+        ShaderSubgraph {
+            inputs: vec![
+                port(
+                    "Count",
+                    ShaderSubgraphValueType::Int,
+                    Some(ShaderSubgraphPortDefault::Int { value: -2 }),
+                ),
+                port(
+                    "UV",
+                    ShaderSubgraphValueType::Vec2,
+                    Some(ShaderSubgraphPortDefault::MeshUV0),
+                ),
+                port(
+                    "Map",
+                    ShaderSubgraphValueType::Texture2D,
+                    Some(ShaderSubgraphPortDefault::Texture2D {
+                        texture: AssetRef::new(texture),
+                    }),
+                ),
+            ],
+            outputs: vec![port("Out", ShaderSubgraphValueType::Float, None)],
+        }
     );
 }
