@@ -96,7 +96,7 @@ formal-reachability-boot-linkcheck-desktop:
 
 # export the reviewed acceptance corpus summary for the formal catalog
 [private, group("quality")]
-[metadata("id=formal.acceptance-summary", "timeout=740", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin")]
+[metadata("id=formal.acceptance-summary", "timeout=740", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin", "packages=every")]
 formal-acceptance-summary:
     rm -f target/acacia-dev/formal/acceptance-summary.json
     cargo run -p acacia-acceptance --locked -- summary target/acacia-dev/formal/acceptance-summary.json
