@@ -40,11 +40,6 @@ impl<E: CodecError> Writer<E> {
         self.inner.write_u8(value);
     }
 
-    #[cfg(feature = "graph-authoring")]
-    pub(crate) fn u16(&mut self, value: u16) {
-        self.inner.write_u16(value);
-    }
-
     pub(crate) fn u32(&mut self, value: u32) {
         self.inner.write_u32(value);
     }
@@ -105,12 +100,6 @@ impl<'a, E: CodecError> Reader<'a, E> {
         }
     }
 
-    pub(crate) fn bytes(&mut self, length: usize, field: &str) -> Result<&'a [u8], E> {
-        self.inner
-            .read_bytes(length)
-            .map_err(|_| E::from_codec_message(format!("truncated {field}")))
-    }
-
     pub(crate) fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], E> {
         self.inner
             .read_array::<N>()
@@ -120,12 +109,6 @@ impl<'a, E: CodecError> Reader<'a, E> {
     pub(crate) fn u8(&mut self, field: &str) -> Result<u8, E> {
         self.inner
             .read_u8()
-            .map_err(|_| E::from_codec_message(format!("truncated {field}")))
-    }
-
-    pub(crate) fn u16(&mut self, field: &str) -> Result<u16, E> {
-        self.inner
-            .read_u16()
             .map_err(|_| E::from_codec_message(format!("truncated {field}")))
     }
 

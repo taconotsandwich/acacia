@@ -2,13 +2,36 @@
 //! project loads. It lives here, above acacia-shader, because what a graph
 //! publishes is a material.
 
-use acacia_core::Asset;
+use acacia_core::{Asset, AssetId, AssetRef, Color};
 use acacia_graph::{
     DescriptorRef, GraphAuxiliaryOutput, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler,
     GraphDiagnostic, GraphDiagnostics, GraphDocument,
 };
 use acacia_shader::{
-    SHADER_GRAPH_COMPILER_VERSION, Shader, ShaderGraphReflection, compile_shader_graph, shader_graph_domain,
+    SHADER_GRAPH_COMPILER_VERSION, Shader, ShaderGraphMaster, ShaderGraphReflection, ShaderGraphValue,
+    compile_shader_graph, shader_graph_domain,
+};
+use acacia_value::Value;
+
+use acacia_render::material::{
+    MATERIAL_SHADER_SCHEMA, MaterialPbrLobes, MaterialPropertyDescriptor, MaterialPropertyKind,
+    MaterialSamplerDescriptor, MaterialShader, MaterialShaderDescriptor, MaterialShaderRenderDescriptor,
+    TextureSampler,
+};
+
+use acacia_core::{FilterMode, TextureWrapMode};
+
+/// The subasset a compiled graph publishes its material shader as.
+const SHADER_GRAPH_MATERIAL_SHADER_OUTPUT: &str = "material.acaciadata";
+
+/// The sampler every graph texture samples with: clamped to the edge and
+/// filtered linearly at every level.
+const GRAPH_TEXTURE_SAMPLER: TextureSampler = TextureSampler {
+    wrap_u: TextureWrapMode::Clamp,
+    wrap_v: TextureWrapMode::Clamp,
+    mag: FilterMode::Linear,
+    min: FilterMode::Linear,
+    mip: FilterMode::Linear,
 };
 
 /// The import worker's compiler for Shader Graph sources.
@@ -30,28 +53,94 @@ impl GraphCompiler for ShaderGraphCompiler {
         SHADER_GRAPH_COMPILER_VERSION
     }
 
+    /// Publishes the graph's surface provider as the source's shader and,
+    /// beside it, the material shader that draws it through its master's
+    /// engine passes.
     fn compile(
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
     ) -> Result<GraphCompileOutput, GraphCompileError> {
+        let Some(source) = context.source_asset() else {
+            return Err(material_failure(
+                "a Shader Graph needs the asset it compiles into to publish its material",
+            ));
+        };
         let compiled = compile_shader_graph(graph, context)?;
-        let reflection_bytes = compiled.reflection.encode().map_err(|error| {
-            let mut diagnostics = GraphDiagnostics::new();
-            diagnostics.push(GraphDiagnostic::error("shader.reflection", error.to_string()));
-            GraphCompileError {
-                message: "Shader Graph reflection encoding failed".to_owned(),
-                diagnostics,
-            }
-        })?;
+        let descriptor = material_shader_descriptor(source, &compiled.reflection);
+        let material_bytes = acacia_binary::to_value(&descriptor)
+            .map_err(|error| error.to_string())
+            .and_then(|value| acacia_binary::binary_value::encode(&value).map_err(|error| error.to_string()))
+            .map_err(material_failure)?;
         let mut output = GraphCompileOutput::new(Shader::TYPE_NAME, compiled.wgsl.into_bytes());
         output.auxiliary_outputs.push(GraphAuxiliaryOutput {
-            name: "reflection.shader-reflection".to_owned(),
-            type_name: ShaderGraphReflection::TYPE_NAME.to_owned(),
-            bytes: reflection_bytes,
+            name: SHADER_GRAPH_MATERIAL_SHADER_OUTPUT.to_owned(),
+            type_name: MaterialShader::TYPE_NAME.to_owned(),
+            bytes: material_bytes,
         });
         output.debug_symbols = compiled.debug_symbols;
         Ok(output)
+    }
+}
+
+/// The material shader drawing the provider published at `source` through
+/// the engine passes of its master.
+fn material_shader_descriptor(source: AssetId, reflection: &ShaderGraphReflection) -> MaterialShaderDescriptor {
+    let uniforms = reflection.uniforms.iter().map(|uniform| {
+        let (kind, value) = match uniform.default {
+            ShaderGraphValue::Float(value) => (MaterialPropertyKind::Float, Value::from_f32(value)),
+            ShaderGraphValue::Vec2(value) => (MaterialPropertyKind::Vec2, Value::Vec2(value.into())),
+            ShaderGraphValue::Vec3(value) => (MaterialPropertyKind::Vec3, Value::Vec3(value.into())),
+            ShaderGraphValue::Vec4(value) => (MaterialPropertyKind::Vec4, Value::Vec4(value.into())),
+            ShaderGraphValue::Color([r, g, b, a]) => {
+                (MaterialPropertyKind::Color, Value::Color(Color::new(r, g, b, a)))
+            }
+        };
+        MaterialPropertyDescriptor {
+            name: uniform.name.clone(),
+            shader_name: Some(uniform.shader_name.clone()),
+            kind,
+            default: Some(value),
+            sampler: None,
+            color_space: None,
+        }
+    });
+    let textures = reflection.textures.iter().map(|texture| MaterialPropertyDescriptor {
+        name: texture.name.clone(),
+        shader_name: Some(texture.shader_name.clone()),
+        kind: MaterialPropertyKind::Texture,
+        default: Some(Value::Asset(texture.default_asset.unwrap_or_default())),
+        sampler: Some(texture.sampler.clone()),
+        color_space: Some(texture.color_space),
+    });
+    MaterialShaderDescriptor {
+        schema: MATERIAL_SHADER_SCHEMA,
+        shader: AssetRef::new(source),
+        properties: uniforms.chain(textures).collect(),
+        samplers: reflection
+            .textures
+            .iter()
+            .map(|texture| MaterialSamplerDescriptor {
+                name: texture.sampler.clone(),
+                state: GRAPH_TEXTURE_SAMPLER,
+            })
+            .collect(),
+        render: match reflection.master {
+            ShaderGraphMaster::Unlit => MaterialShaderRenderDescriptor::Unlit,
+            ShaderGraphMaster::Pbr => MaterialShaderRenderDescriptor::Pbr {
+                // No graph output is an extension lobe.
+                lobes: MaterialPbrLobes::default(),
+            },
+        },
+    }
+}
+
+fn material_failure(reason: impl Into<String>) -> GraphCompileError {
+    let mut diagnostics = GraphDiagnostics::new();
+    diagnostics.push(GraphDiagnostic::error("shader.material", reason));
+    GraphCompileError {
+        message: "Shader Graph material publishing failed".to_owned(),
+        diagnostics,
     }
 }
 

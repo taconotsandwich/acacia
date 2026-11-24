@@ -43,7 +43,6 @@ pub use reflections::{
 pub mod scene_color;
 mod subsurface;
 pub use subsurface::AcaciaSubsurfaceFeature;
-pub mod shader_graph;
 #[cfg(feature = "graph-authoring")]
 pub mod shader_graph_compiler;
 mod shader_package;
@@ -109,9 +108,6 @@ pub use project_material::{
 pub use retarget::{PipelineTarget, retarget_material_pipelines};
 pub use scene_color::{
     AcaciaSceneColorCopyFeature, SCENE_COLOR_MAX_MIPS, SCENE_COLOR_READY, SceneColorTarget, prepare_scene_color_target,
-};
-pub use shader_graph::{
-    PendingShaderGraphMaterial, SHADER_GRAPH_MATERIAL_TYPE, ShaderGraphMaterial, ShaderGraphMaterialLoader,
 };
 #[cfg(feature = "graph-authoring")]
 pub use shader_graph_compiler::ShaderGraphCompiler;

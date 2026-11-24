@@ -121,14 +121,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.material-texture-lifetime"],
     ),
     (
-        "crates/acacia-material/src/tests/draw/material_bind_groups/graph/color_space.rs",
+        "crates/acacia-material/src/tests/draw/material_bind_groups/authored_color_space.rs",
         &["gpu.material-texture-lifetime"],
     ),
     ("crates/acacia-material/src/tests/surface_programs/mod.rs", &["gpu.material-texture-lifetime"]),
-    (
-        "crates/acacia-material/src/tests/shader_graph/pipeline/mod.rs",
-        &["gpu.material-texture-lifetime"],
-    ),
     ("crates/acacia-material/src/tests/lit_plugin/mod.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/lit_plugin/cookies.rs", &["gpu.material-light-upload"]),

@@ -1,5 +1,4 @@
 use super::support::{compile, connect, document, lower_graph, node};
-use crate::ShaderGraphReflection;
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
 use acacia_core::TextureColorSpace;
 use acacia_core::VariableScope;
@@ -53,9 +52,8 @@ fn texture_colour_space_survives_source_lowering_layout_and_reflection() {
         let compiled = compile(&lowered);
         assert_eq!(compiled.layout.texture("Map").unwrap().color_space, expected);
         let reflection = compiled.reflection();
-        let decoded = ShaderGraphReflection::decode(&reflection.encode().unwrap()).unwrap();
-        assert_eq!(decoded.texture("Map").unwrap().color_space, expected);
-        assert_eq!(decoded, reflection);
+        assert_eq!(reflection.textures[0].name, "Map");
+        assert_eq!(reflection.textures[0].color_space, expected);
     }
 }
 

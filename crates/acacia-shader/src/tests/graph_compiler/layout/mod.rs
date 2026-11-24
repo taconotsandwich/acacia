@@ -20,29 +20,28 @@ fn graph_with(props: Vec<(&str, PortType)>) -> GraphIR {
 }
 
 #[test]
-fn packs_mixed_types_with_std140_offsets() {
+fn uniforms_keep_the_declared_order_and_types() {
     use PortType::*;
     let layout = compute_layout(&graph_with(vec![
         ("Roughness", Float),
         ("Tiling", Vec2),
         ("Shallow", Color),
+        ("N", Vec3),
     ]));
-    // Float at 0, Vec2 aligns to 8, Color (vec4) aligns to 16.
-    assert_eq!(layout.uniforms[0].offset, 0);
-    assert_eq!(layout.uniforms[1].offset, 8);
-    assert_eq!(layout.uniforms[2].offset, 16);
-    assert_eq!(layout.alpha_cutoff_offset, 32);
-    assert_eq!(layout.uniform_size, 48);
-}
-
-#[test]
-fn vec3_then_scalar_fills_the_tail() {
-    use PortType::*;
-    let layout = compute_layout(&graph_with(vec![("N", Vec3), ("S", Float)]));
-    assert_eq!(layout.uniforms[0].offset, 0);
-    assert_eq!(layout.uniforms[1].offset, 12);
-    assert_eq!(layout.alpha_cutoff_offset, 16);
-    assert_eq!(layout.uniform_size, 32);
+    let fields: Vec<_> = layout
+        .uniforms
+        .iter()
+        .map(|field| (field.name.as_str(), field.wgsl_name.as_str(), field.ty))
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            ("Roughness", "Roughness", Float),
+            ("Tiling", "Tiling", Vec2),
+            ("Shallow", "Shallow", Color),
+            ("N", "N", Vec3),
+        ]
+    );
 }
 
 #[test]
@@ -53,9 +52,7 @@ fn textures_get_binding_pairs() {
     assert_eq!(layout.textures[0].sampler_binding, 2);
     assert_eq!(layout.textures[1].texture_binding, 3);
     assert_eq!(layout.textures[1].sampler_binding, 4);
-    assert_eq!(layout.alpha_cutoff_offset, 0);
-    assert_eq!(layout.uniform_size, 16);
-    assert_eq!(layout.uniform_defaults, vec![0; 16]);
+    assert!(layout.uniforms.is_empty());
 }
 
 #[test]
@@ -66,16 +63,34 @@ fn duplicate_sanitized_names_are_disambiguated() {
 }
 
 #[test]
-fn authored_cutoff_property_does_not_shadow_the_engine_field() {
-    let layout = compute_layout(&graph_with(vec![("alpha_cutoff", PortType::Float)]));
-    assert_eq!(layout.uniforms[0].name, "alpha_cutoff");
-    assert_eq!(layout.uniforms[0].wgsl_name, "alpha_cutoff_1");
-    assert_eq!(layout.uniforms[0].offset, 0);
-    assert_eq!(layout.alpha_cutoff_offset, 4);
+fn identifiers_are_sanitized_before_they_are_disambiguated() {
+    use PortType::*;
+    let layout = compute_layout(&graph_with(vec![("2-D Tint", Float), ("2 D Tint", Float)]));
+    assert_eq!(layout.uniforms[0].wgsl_name, "_2_D_Tint");
+    assert_eq!(layout.uniforms[1].wgsl_name, "_2_D_Tint_1");
 }
 
 #[test]
-fn packs_uniform_defaults_and_carries_texture_default() {
+fn a_texture_global_does_not_take_a_uniform_member_name() {
+    use PortType::*;
+    let layout = compute_layout(&graph_with(vec![("a_texture", Float), ("a", Texture2D)]));
+    assert_eq!(layout.uniforms[0].wgsl_name, "a_texture");
+    assert_eq!(layout.textures[0].wgsl_name, "a_1");
+}
+
+#[test]
+fn authored_engine_names_do_not_claim_the_engine_members() {
+    let layout = compute_layout(&graph_with(vec![
+        ("_acacia_alpha_cutoff", PortType::Float),
+        ("_acacia_double_sided", PortType::Float),
+    ]));
+    assert_eq!(layout.uniforms[0].name, "_acacia_alpha_cutoff");
+    assert_eq!(layout.uniforms[0].wgsl_name, "p_acacia_alpha_cutoff");
+    assert_eq!(layout.uniforms[1].wgsl_name, "p_acacia_double_sided");
+}
+
+#[test]
+fn carries_typed_uniform_and_texture_defaults() {
     use PortType::*;
 
     let texture = acacia_core::AssetId::new();
@@ -84,7 +99,6 @@ fn packs_uniform_defaults_and_carries_texture_default() {
     graph.properties[1].default_value = Some(PropertyDefault::Texture2D(texture));
 
     let layout = compute_layout(&graph);
-    assert_eq!(&layout.uniform_defaults[..4], &0.65f32.to_le_bytes());
-    assert_eq!(layout.uniform_defaults.len(), layout.uniform_size as usize);
+    assert_eq!(layout.uniforms[0].default, Some(PropertyDefault::Float(0.65)));
     assert_eq!(layout.textures[0].default_asset, Some(texture));
 }

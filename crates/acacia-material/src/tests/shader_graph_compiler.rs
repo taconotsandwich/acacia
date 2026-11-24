@@ -2,12 +2,13 @@ use super::*;
 
 use acacia_core::AssetId;
 use acacia_core::PortCapacity;
-use acacia_core::PortDirection;
+use acacia_core::{PortDirection, TextureColorSpace, VariableScope};
 use acacia_graph::{
     EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
     GraphTargetProfile, GraphValue, NodeId, PortId, descriptor,
 };
-use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection};
+use acacia_graph::{GraphVariable, VariableId};
+use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys};
 
 struct AnyAsset;
 
@@ -83,27 +84,199 @@ fn unlit_graph() -> GraphDocument {
     graph
 }
 
+fn material_of(output: &GraphCompileOutput) -> MaterialShaderDescriptor {
+    let material = &output.auxiliary_outputs[0];
+    assert_eq!(material.name, "material.acaciadata");
+    assert_eq!(material.type_name, "acacia.material.materialshader");
+    let value = acacia_binary::binary_value::decode(&material.bytes).unwrap();
+    acacia_binary::from_value(value).unwrap()
+}
+
 #[test]
-fn a_compiled_shader_graph_publishes_its_wgsl_and_reflection() {
+fn a_compiled_shader_graph_publishes_its_provider_and_material_shader() {
     let graph = unlit_graph();
     let target = GraphTargetProfile::default();
     let mut resolver = AnyAsset;
+    let source = AssetId::new();
     let compiled = {
         let mut context = GraphCompileContext::new(&target, &mut resolver);
         compile_shader_graph(&graph, &mut context).unwrap()
     };
-    let mut context = GraphCompileContext::new(&target, &mut resolver);
+    let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(source);
     let output = ShaderGraphCompiler::new().compile(&graph, &mut context).unwrap();
 
     assert_eq!(output.type_name, "acacia.shader.shader");
     assert_eq!(output.bytes, compiled.wgsl.into_bytes());
     assert_eq!(output.auxiliary_outputs.len(), 1);
-    let reflection = &output.auxiliary_outputs[0];
-    assert_eq!(reflection.name, "reflection.shader-reflection");
-    assert_eq!(reflection.type_name, "acacia.shader.shadergraphreflection");
     assert_eq!(
-        ShaderGraphReflection::decode(&reflection.bytes).unwrap(),
-        compiled.reflection
+        material_of(&output),
+        MaterialShaderDescriptor {
+            schema: MATERIAL_SHADER_SCHEMA,
+            shader: AssetRef::new(source),
+            properties: Vec::new(),
+            samplers: Vec::new(),
+            render: MaterialShaderRenderDescriptor::Unlit,
+        }
     );
     assert_eq!(output.debug_symbols, compiled.debug_symbols);
+}
+
+#[test]
+fn a_shader_graph_needs_its_source_asset_to_publish_a_material() {
+    let target = GraphTargetProfile::default();
+    let mut resolver = AnyAsset;
+    let mut context = GraphCompileContext::new(&target, &mut resolver);
+    let failure = ShaderGraphCompiler::new()
+        .compile(&unlit_graph(), &mut context)
+        .unwrap_err();
+    assert!(
+        failure
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "shader.material")
+    );
+}
+
+/// A parameter named `name` of `data_type`, with the variable it reads.
+fn parameter(name: &str, data_type: &str) -> (GraphVariable, GraphNode, GraphPort) {
+    let variable = VariableId::new();
+    let value = port(Keys::PORT_PARAMETER_VALUE, data_type, PortDirection::Output);
+    let mut node = node(Keys::NODE_PARAMETER, value.clone());
+    node.properties.insert(
+        descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
+        GraphValue::Variable(variable),
+    );
+    let variable = GraphVariable {
+        id: variable,
+        name: name.into(),
+        data_type: descriptor(data_type).unwrap(),
+        scope: VariableScope::Input,
+        default_value: None,
+        order: 0,
+        extensions: Default::default(),
+    };
+    (variable, node, value)
+}
+
+fn value_edge(from: (&GraphNode, &GraphPort), to: (&GraphNode, &GraphPort)) -> GraphEdge {
+    GraphEdge {
+        id: EdgeId::new(),
+        kind: descriptor(Keys::EDGE_VALUE).unwrap(),
+        from: GraphEndpoint {
+            node: from.0.id,
+            port: Some(from.1.id),
+        },
+        to: GraphEndpoint {
+            node: to.0.id,
+            port: Some(to.1.id),
+        },
+        order: None,
+        properties: Default::default(),
+        extensions: Default::default(),
+    }
+}
+
+/// The palette's node of kind `key`.
+fn palette_node(key: &str) -> GraphNode {
+    acacia_shader::shader_graph_node_kinds()
+        .into_iter()
+        .find(|kind| kind.reference.key.as_str() == key)
+        .unwrap()
+        .instantiate([0.0, 0.0], None)
+        .unwrap()
+}
+
+/// `node`'s port of definition `definition`.
+fn port_of(node: &GraphNode, definition: &str) -> GraphPort {
+    node.ports
+        .iter()
+        .find(|port| port.definition.key.as_str() == definition)
+        .unwrap()
+        .clone()
+}
+
+/// A PBR graph whose albedo samples a linear texture parameter and whose
+/// roughness reads a float parameter, each named so its WGSL name differs.
+fn pbr_parameter_graph(texture_default: AssetId) -> GraphDocument {
+    let (mut map, map_node, map_out) = parameter("Base Map", Keys::TYPE_TEXTURE_2D);
+    map.default_value = Some(GraphValue::Asset(acacia_graph::GraphAssetValue {
+        asset: texture_default,
+        expected: None,
+    }));
+    map.extensions.insert(Keys::TEXTURE_COLOR_SPACE.into(), "linear".into());
+    let (mut rough, rough_node, rough_out) = parameter("Rough ness", Keys::TYPE_FLOAT);
+    rough.default_value = Some(GraphValue::F64(0.25));
+    rough.order = 1;
+
+    let sample = palette_node(Keys::NODE_SAMPLE_TEXTURE_2D);
+    let sample_texture = port_of(&sample, Keys::PORT_SAMPLE_TEXTURE);
+    let sample_color = port_of(&sample, Keys::PORT_SAMPLE_COLOR);
+    let output = palette_node(Keys::NODE_OUTPUT_PBR);
+    let albedo = port_of(&output, Keys::PORT_PBR_ALBEDO);
+    let roughness = port_of(&output, Keys::PORT_PBR_ROUGHNESS);
+
+    let mut graph = GraphDocument::new(GraphId::new(), shader_graph_domain(), SHADER_GRAPH_DOMAIN_VERSION);
+    graph.edges = vec![
+        value_edge((&map_node, &map_out), (&sample, &sample_texture)),
+        value_edge((&sample, &sample_color), (&output, &albedo)),
+        value_edge((&rough_node, &rough_out), (&output, &roughness)),
+    ];
+    graph.nodes = vec![map_node, rough_node, sample, output];
+    graph.variables = vec![map, rough];
+    graph
+}
+
+#[test]
+fn a_pbr_graph_publishes_named_properties_explicit_samplers_and_no_lobes() {
+    let texture = AssetId::new();
+    let source = AssetId::new();
+    let target = GraphTargetProfile::default();
+    let mut resolver = AnyAsset;
+    let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(source);
+    let output = ShaderGraphCompiler::new()
+        .compile(&pbr_parameter_graph(texture), &mut context)
+        .unwrap();
+
+    let wgsl = String::from_utf8(output.bytes.clone()).unwrap();
+    assert!(wgsl.contains("Rough_ness: f32,"));
+    assert!(wgsl.contains("var Base_Map_texture: texture_2d<f32>;"));
+    assert!(wgsl.contains("var Base_Map_sampler: sampler;"));
+    assert_eq!(
+        material_of(&output),
+        MaterialShaderDescriptor {
+            schema: MATERIAL_SHADER_SCHEMA,
+            shader: AssetRef::new(source),
+            properties: vec![
+                MaterialPropertyDescriptor {
+                    name: "Rough ness".into(),
+                    shader_name: Some("Rough_ness".into()),
+                    kind: MaterialPropertyKind::Float,
+                    default: Some(Value::Float(0.25)),
+                    sampler: None,
+                    color_space: None,
+                },
+                MaterialPropertyDescriptor {
+                    name: "Base Map".into(),
+                    shader_name: Some("Base_Map_texture".into()),
+                    kind: MaterialPropertyKind::Texture,
+                    sampler: Some("Base_Map_sampler".into()),
+                    color_space: Some(TextureColorSpace::Linear),
+                    default: Some(Value::Asset(texture)),
+                },
+            ],
+            samplers: vec![MaterialSamplerDescriptor {
+                name: "Base_Map_sampler".into(),
+                state: TextureSampler {
+                    wrap_u: TextureWrapMode::Clamp,
+                    wrap_v: TextureWrapMode::Clamp,
+                    mag: FilterMode::Linear,
+                    min: FilterMode::Linear,
+                    mip: FilterMode::Linear,
+                },
+            }],
+            render: MaterialShaderRenderDescriptor::Pbr {
+                lobes: MaterialPbrLobes::default(),
+            },
+        }
+    );
 }

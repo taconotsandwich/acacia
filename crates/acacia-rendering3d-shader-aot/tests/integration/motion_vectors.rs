@@ -174,16 +174,18 @@ fn a_multisampled_pixel_takes_the_motion_of_its_nearest_sample() {
 /// the moving cubes hold motion on the second frame, and none on the frames
 /// before and after.
 fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclusive<u32>) {
-    check_motion_of(gpu, sample_count, moved, |_| (unlit_blue(), glowing_blue()));
+    check_motion_of(gpu, sample_count, moved, |app| {
+        (store_material(app, unlit_blue()), store_material(app, glowing_blue()))
+    });
 }
 
-/// [`check_motion`], with the cubes drawn in the materials `materials` makes
-/// for the app: the unlit path's, then the deferred PBR path's.
-fn check_motion_of<U: Material + Clone, P: Material + Clone>(
+/// [`check_motion`], with the cubes drawn in the materials `materials` loads
+/// into the app: the unlit path's, then the deferred PBR path's.
+fn check_motion_of(
     gpu: &GpuDevice,
     sample_count: u32,
     moved: std::ops::RangeInclusive<u32>,
-    materials: impl FnOnce(&mut App) -> (U, P),
+    materials: impl FnOnce(&mut App) -> (MaterialId, MaterialId),
 ) {
     let (mut app, target, camera3d) =
         composed_mixed_app(gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, sample_count);
@@ -197,11 +199,11 @@ fn check_motion_of<U: Material + Clone, P: Material + Clone>(
     let unlit_min = Vec2::new(8.75, 8.25);
     let pbr_min = Vec2::new(8.75, 40.25);
     let moving = [
-        (spawn_cube(&mut app, unlit.clone(), unlit_min - MOVE), unlit_min),
-        (spawn_cube(&mut app, pbr.clone(), pbr_min - MOVE), pbr_min),
+        (spawn_cube_in(&mut app, unlit, unlit_min - MOVE), unlit_min),
+        (spawn_cube_in(&mut app, pbr, pbr_min - MOVE), pbr_min),
     ];
-    spawn_cube(&mut app, unlit, Vec2::new(40.0, 8.0));
-    spawn_cube(&mut app, pbr, Vec2::new(40.0, 40.0));
+    spawn_cube_in(&mut app, unlit, Vec2::new(40.0, 8.0));
+    spawn_cube_in(&mut app, pbr, Vec2::new(40.0, 40.0));
 
     // Drawn for the first time, nothing has moved.
     let (_, motion) = render_probed(&mut app, &target, gpu);
@@ -389,14 +391,26 @@ fn check_rows(probed: &[u8], want: impl Fn(u32) -> Option<Vec2>, case: &str) {
 /// Spawn a cube in `material`, 16 pixels square, its top left corner at
 /// `min`.
 pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> Entity {
+    let material = store_material(app, material);
+    spawn_cube_in(app, material, min)
+}
+
+/// Put `material` in the app's material store, and return its id.
+pub(super) fn store_material(app: &mut App, material: impl Material) -> MaterialId {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
+    id
+}
+
+/// [`spawn_cube`], drawn in the loaded material `material`.
+pub(super) fn spawn_cube_in(app: &mut App, material: MaterialId, min: Vec2) -> Entity {
     let cube = app.world.spawn();
     app.world.add_component(
         cube,
         acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
     );
-    app.world.add_component(cube, MeshRenderer::default().with_material(id));
+    app.world
+        .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(cube, covering(min));
     cube
 }

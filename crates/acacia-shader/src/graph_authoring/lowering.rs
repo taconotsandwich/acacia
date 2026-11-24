@@ -59,7 +59,6 @@ pub(super) fn lower(
     variables.sort_by_key(|variable| (variable.order, variable.id));
 
     let mut property_names = HashMap::<&str, VariableId>::new();
-    let mut used_wgsl_names = HashSet::new();
     for variable in variables {
         let Some(ty) = port_type(&variable.data_type) else {
             diagnostics.push(
@@ -101,8 +100,6 @@ pub(super) fn lower(
             continue;
         }
 
-        let wgsl_name = unique_wgsl_name(&variable.name, &mut used_wgsl_names);
-        debug_symbols.insert(GraphElementId::Variable(variable.id), format!("material.{wgsl_name}"));
         let default_value = match property_default(variable, ty, context) {
             Ok(default_value) => default_value,
             Err(diagnostic) => {
@@ -174,10 +171,9 @@ pub(super) fn lower(
                 }
                 debug_symbols.insert(
                     GraphElementId::Node(node.id),
-                    if plan.master.is_some() {
-                        "fs_main".to_string()
-                    } else {
-                        format!("n{ir_id}")
+                    match plan.master {
+                        Some(master) => master.surface_function().to_string(),
+                        None => format!("n{ir_id}"),
                     },
                 );
                 ir_nodes.push(NodeIR {
@@ -305,10 +301,10 @@ pub(super) fn lower(
             }
             let symbol = match direction {
                 PortDirection::Output => format!("n{ir_node}"),
-                PortDirection::Input if plan.master.is_some() => {
-                    format!("fs_main.input[{index}]")
-                }
-                PortDirection::Input => format!("n{ir_node}.input[{index}]"),
+                PortDirection::Input => match plan.master {
+                    Some(master) => format!("{}.input[{index}]", master.surface_function()),
+                    None => format!("n{ir_node}.input[{index}]"),
+                },
             };
             debug_symbols.insert(GraphElementId::Port(port.id), symbol);
         }
@@ -393,10 +389,9 @@ pub(super) fn lower(
             target_node: target.ir_node,
             target_port: target.index,
         });
-        let target_symbol = if plans.get(&target.node).is_some_and(|plan| plan.master.is_some()) {
-            "fs_main".to_string()
-        } else {
-            format!("n{}", target.ir_node)
+        let target_symbol = match plans.get(&target.node).and_then(|plan| plan.master) {
+            Some(master) => master.surface_function().to_string(),
+            None => format!("n{}", target.ir_node),
         };
         debug_symbols.insert(
             GraphElementId::Edge(edge.id),
@@ -462,32 +457,6 @@ pub(super) fn lower(
         master_ir,
         debug_symbols,
     })
-}
-
-fn unique_wgsl_name(name: &str, used: &mut HashSet<String>) -> String {
-    let mut base = name
-        .chars()
-        .map(|character| {
-            if character.is_ascii_alphanumeric() || character == '_' {
-                character
-            } else {
-                '_'
-            }
-        })
-        .collect::<String>();
-    if base.is_empty() {
-        base.push('_');
-    }
-    if base.chars().next().is_some_and(|character| character.is_ascii_digit()) {
-        base.insert(0, '_');
-    }
-    let mut candidate = base.clone();
-    let mut suffix = 1;
-    while !used.insert(candidate.clone()) {
-        candidate = format!("{base}_{suffix}");
-        suffix += 1;
-    }
-    candidate
 }
 
 pub(super) fn compile_failure(error: CompileError, lowered: &LoweredGraph) -> GraphCompileError {

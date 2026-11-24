@@ -6,17 +6,25 @@ license = "MPL-2.0"
 publish = false
 
 [features]
-graph-authoring = [
+material-authoring = [
     "dep:acacia-app",
-    "dep:acacia-graph",
+    "dep:acacia-binary",
     "dep:acacia-image",
     "dep:acacia-material",
+    "dep:acacia-rendering-shader-aot",
+    "acacia-material/shader-authoring",
+]
+graph-authoring = [
+    "material-authoring",
+    "dep:acacia-graph",
     "acacia-material/graph-authoring",
     "acacia-shader/graph-authoring",
 ]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", optional = true }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"], optional = true }
+acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["editor-backend"] }

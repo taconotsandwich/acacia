@@ -73,7 +73,6 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         crossfade: false,
         double_sided: false,
         instances: None,
-        pipeline_override: None,
         lod_fade: 0.0,
     });
     world.insert_resource(draws);
@@ -213,7 +212,6 @@ fn gpu_culled_view_excludes_subsurface_draws_outside_layer_mask_or_frustum() {
         crossfade: false,
         double_sided: false,
         instances: None,
-        pipeline_override: None,
         lod_fade: 0.0,
     });
     world.insert_resource(draws);

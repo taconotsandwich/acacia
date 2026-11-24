@@ -1,11 +1,6 @@
-use std::sync::Once;
-
 use super::*;
 use crate::pbr::{PbrPass, PbrVariantKey};
 use acacia_render::RenderPassEvent;
-
-/// Warns once that a rendering path without the G-buffer leaves graphs out.
-static SHADER_GRAPHS_LEFT_OUT: Once = Once::new();
 
 /// Forward-extended opaque PBR pass. Draws opaque metallic-roughness materials
 /// whose shading-extension lobes the G-buffer cannot hold: a specular lobe,
@@ -96,14 +91,6 @@ impl AcaciaRenderFeature for AcaciaForwardOpaquePbrFeature {
                         return;
                     };
                     let gbuffer_list: &[_] = if draws_gbuffer_list { &draw_lists.gbuffer } else { &[] };
-                    if gbuffer_list.iter().any(|cmd| cmd.pipeline_override.is_some()) {
-                        SHADER_GRAPHS_LEFT_OUT.call_once(|| {
-                            tracing::warn!(
-                                "PBR shader graphs write the G-buffer, so a forward rendering path \
-                                 does not draw them; use the deferred path"
-                            );
-                        });
-                    }
                     let has_batches = world.get_resource::<crate::OpaqueBatches>().is_some_and(|batches| {
                         batches.has_bucket(crate::OpaqueBucket::ForwardPbr)
                             || (draws_gbuffer_list && batches.has_bucket(crate::OpaqueBucket::GBuffer))

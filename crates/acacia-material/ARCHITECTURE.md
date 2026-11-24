@@ -9,7 +9,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - Owns the `Material` trait, the four built-in kinds (`UnlitMaterial`, `LitMaterial`,
   `PbrMaterial`, `StylizedMaterial`), project-authored materials
-  (`AuthoredMaterialAsset`), diffusion profiles and graph materials.
+  (`AuthoredMaterialAsset`) and diffusion profiles.
 - Turns renderers into `DrawLists` and registers the 3D render features: shadows,
   clusters, G-buffer, deferred and forward passes, sky, probes, decals, contact shadows,
   subsurface diffusion and object motion.
@@ -22,8 +22,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `plugin`, `lit_plugin`, `pbr_plugin`, `advanced_plugin` | `UnlitPlugin`, `LitPlugin`, `PbrPlugin` and the opt-in `AdvancedRenderingPlugin` (`AdvancedRenderingConfig`) |
 | `material`, `engine`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material` (sealed via `engine::MaterialEngine`), `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; `MaterialUniforms`, the group-3 block each kind packs in `MaterialEngine::gpu_uniforms`, its sRGB colors as linear light, apart from the buffer and bind group made from it; engine GPU/validation helpers and `engine::builtin_fields`, the field table bindgen generates from the `[[material_properties]]` of `material.toml`; each kind's accessors, uniforms, pipeline resources and `.acaciadata` loader |
-| `shader_graph` | `ShaderGraphMaterialLoader` and reflected material properties and textures |
-| `shader_graph_compiler` | `ShaderGraphCompiler` (`graph-authoring`), the `GraphCompiler` `acacia-graph-import` registers for Shader Graph sources: publishes `acacia-shader`'s `compile_shader_graph` result as a `Shader` and its reflection subasset |
+| `shader_graph_compiler` | `ShaderGraphCompiler` (`graph-authoring`), the `GraphCompiler` `acacia-graph-import` registers for Shader Graph sources: publishes `acacia-shader`'s `compile_shader_graph` result as a `Shader` surface provider and the `material.acaciadata` `MaterialShader` that draws it, of its master's surface (`Pbr` without extension lobes, or `Unlit`); it lives above `acacia-shader` because a graph publishes a material |
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, GPU bind groups, whose buffers hold `MaterialShader::linear_uniform_words`, and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; `ObjectMaterialStore` (group-3 bind groups for texture and authored overrides; uniform-only built-in overrides go to `ObjectUniformTable` in `acacia-render3d`, `src/draw/material_bind_groups/object_materials.rs`); the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync for mesh, instanced, billboard and decal renderers and static batches, the binding layout and values of each loaded material published to `MaterialBindingLayouts`, camera uniforms, draw collection resolving asset and `RuntimeMeshRegistry` meshes, static instance draws for opaque/cutoff built-in and authored opaque/custom passes); the `Camera3D` kind cameras, ordered by `(priority, Reverse(entity.index()))` and clearing to the linear light of their sRGB color, and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
@@ -90,8 +89,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `VisibilityBitset3D` on the main view (two-phase or forward HiZ), GPU-culls
    extra cameras/probes, and union-culls shadow views (1..=8 frusta) with table
    LOD (`AcaciaObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature` culls
-   (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort` and compacts indirect draws per view. Only
-   batched passes draw graphs, by pipeline and sidedness: alpha cutoff is a bound uniform, blended ones run `vs_media`.
+   (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort` and compacts indirect draws per view.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed light buffer
    and shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other formats or sample
@@ -100,11 +98,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    edges (`edge-feature-purity`). The crate forbids `unsafe`.
 10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR materials draw their current
     level from a primary `InstanceTable` slot (`+factor`) and the next coarser level from a secondary
-    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, graph,
-    deformed, skinned, billboard and static draws and explicit authored passes draw one level: under a
-    vertex override (static morphs, cloth) the primary mesh, whose vertices the override deforms;
-    skinned, the `LodIndex` level once uploaded and `maps_level` accepts it, else the base mesh.
-    Billboards orient per view in vertex shaders.
+    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, deformed,
+    skinned, billboard and static draws and explicit authored passes draw one level: under a vertex
+    override (static morphs, cloth) the primary mesh, whose vertices the override deforms; skinned,
+    the `LodIndex` level once uploaded and `maps_level` accepts it, else the base mesh. Billboards
+    orient per view in vertex shaders.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.

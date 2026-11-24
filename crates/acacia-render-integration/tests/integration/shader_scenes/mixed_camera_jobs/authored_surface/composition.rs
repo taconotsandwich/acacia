@@ -17,10 +17,11 @@ use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 
 use super::super::emissive::glowing_blue;
+use super::super::project_material::retarget;
 use super::super::{NO_EXTRA, Pixel, SIZE, fill_green, loaded, pixel, render, unlit_blue, world_space_app};
 use super::{
     Authored, DEFERRED, Drawn, FORWARD_SCENE, Scene, WITH_SPRITE, app_drawing, assert_same_frame, check_same, own_gpu,
-    renderers, retarget,
+    renderers,
 };
 
 /// Replace the box by a static instance of it, in its material.

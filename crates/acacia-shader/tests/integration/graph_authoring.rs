@@ -186,12 +186,11 @@ fn compiles_small_parameter_arithmetic_graph_to_wgsl() {
 
     let reflection = &output.reflection;
     assert_eq!(reflection.master, ShaderGraphMaster::Unlit);
-    assert_eq!(reflection.uniform_size, 32);
-    assert_eq!(reflection.alpha_cutoff_offset, 16);
     assert_eq!(reflection.uniforms[0].name, "Tint");
+    assert_eq!(reflection.uniforms[0].shader_name, "Tint");
     assert!(wgsl.contains("struct MaterialUniforms"));
     assert!(wgsl.contains("Tint: vec4<f32>"));
-    assert!(wgsl.contains("fn fs_main"));
+    assert!(wgsl.contains("fn sample_unlit_surface(in: VertexOutput) -> vec4<f32>"));
     assert!(!output.debug_symbols.is_empty());
     assert!(
         sample
@@ -428,7 +427,7 @@ fn texture_sample_can_feed_pbr_output() {
     let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("textureSample("));
     assert!(wgsl.contains("texture_2d<f32>"));
-    assert!(wgsl.contains("struct GBufferOutput"));
+    assert!(wgsl.contains("fn sample_pbr_surface(in: VertexOutput) -> PbrSurface"));
 }
 
 #[test]

@@ -47,10 +47,9 @@ fn a_pbr_output_takes_its_roughness_from_the_roughness_port() {
     let wgsl = &compiled.wgsl;
     let symbol = &compiled.debug_symbols[&GraphElementId::Node(constant_id)];
     assert!(wgsl.contains(&format!("let {symbol} = 0.25;")), "{wgsl}");
+    // pbr_surface_base takes the metallic argument, then the roughness.
     assert!(
-        wgsl.contains(&format!(
-            "out.metallic_roughness = gbuffer_pack_mr(vec2<f32>(0.0, max({symbol}, 0.04)), 1.0);"
-        )),
+        wgsl.contains(&format!("        0.0,\n        max({symbol}, 0.04),\n")),
         "{wgsl}"
     );
 }

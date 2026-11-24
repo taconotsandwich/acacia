@@ -10,7 +10,6 @@ use acacia_shader::Shader;
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
 use crate::project_material::{AuthoredMaterialAsset, AuthoredMaterialStore};
-use crate::shader_graph::ShaderGraphMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 use acacia_render::material::{MaterialInstance, MaterialShader};
@@ -79,30 +78,7 @@ pub fn sync_referenced_material_assets(
         if material_store.contains(material) {
             continue;
         }
-        if is_shader_graph_material_asset(&server, material_id) {
-            let handle = match server.get_handle::<ShaderGraphMaterial>(material_id) {
-                Some(handle) => handle,
-                _ => {
-                    if server.has_catalog_entry(material_id) {
-                        server.load::<ShaderGraphMaterial>(material_id)
-                    } else {
-                        continue;
-                    }
-                }
-            };
-
-            if let Some(material) = handle.get() {
-                match resolve_graph_material(&server, &material) {
-                    Ok(Some(material)) => {
-                        material_store.insert(MaterialId(material_id), material);
-                    }
-                    Ok(None) => {}
-                    Err(error) => {
-                        tracing::error!(%material_id, %error, "shader graph material was rejected");
-                    }
-                }
-            }
-        } else if is_stylized_material_asset(&server, material_id) {
+        if is_stylized_material_asset(&server, material_id) {
             let handle = match server.get_handle::<StylizedMaterial>(material_id) {
                 Some(handle) => handle,
                 _ => {
@@ -184,7 +160,6 @@ pub fn sync_referenced_material_assets(
 pub(crate) fn sync_loaded_authored_materials(
     server: Option<Res<'_, AssetServer>>,
     mut authored_store: Option<ResMut<'_, AuthoredMaterialStore>>,
-    authored_overrides: Option<Res<'_, AuthoredMaterialOverrideStore>>,
 ) {
     let (Some(server), Some(authored_store)) = (server, authored_store.as_deref_mut()) else {
         return;
@@ -198,41 +173,10 @@ pub(crate) fn sync_loaded_authored_materials(
         if !loaded || authored_store.contains(material) {
             continue;
         }
-        sync_authored_material(
-            &server,
-            material,
-            asset_id,
-            authored_store,
-            authored_overrides
-                .as_deref()
-                .and_then(|overrides| overrides.get(material)),
-        );
+        if let Some(asset) = loaded_authored_material(&server, asset_id) {
+            authored_store.insert(material, asset);
+        }
     }
-}
-
-fn resolve_graph_material(
-    server: &AssetServer,
-    material: &ShaderGraphMaterial,
-) -> Result<Option<ShaderGraphMaterial>, String> {
-    if material.is_ready() {
-        return Ok(Some(material.clone()));
-    }
-    if material.pending.is_none() {
-        return Err("shader graph material has neither reflected nor pending state".to_owned());
-    }
-    let reflection_id = material.reflection_id();
-    let reflection = server
-        .get_handle::<acacia_shader::ShaderGraphReflection>(reflection_id)
-        .unwrap_or_else(|| server.load::<acacia_shader::ShaderGraphReflection>(reflection_id));
-    let Some(reflection) = reflection.get() else {
-        return Ok(None);
-    };
-    let textures = material
-        .effective_texture_assets(reflection.as_ref())?
-        .into_iter()
-        .map(|(name, id)| (name, canonical_image_handle(server, id)))
-        .collect();
-    material.resolve(reflection, textures).map(Some)
 }
 
 fn canonical_image_handle(server: &AssetServer, id: AssetId) -> acacia_loader::Handle<acacia_image::Texture> {
@@ -358,10 +302,6 @@ fn loaded_authored_material(server: &AssetServer, asset_id: AssetId) -> Option<A
         })
         .collect();
     Some(AuthoredMaterialAsset::new(instance, shader, shader_asset, textures))
-}
-
-fn is_shader_graph_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    server.type_name_for_id(id).as_deref() == Some(<ShaderGraphMaterial as Asset>::TYPE_NAME)
 }
 
 #[cfg(test)]

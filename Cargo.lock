@@ -5903,6 +5903,7 @@ name = "acacia-shader-test-support"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
@@ -5912,6 +5913,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-render",
+ "acacia-rendering-shader-aot",
  "acacia-rhi",
  "acacia-rhi-ash",
  "acacia-rhi-wgpu",

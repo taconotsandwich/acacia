@@ -27,7 +27,11 @@ fn every_palette_node_compiles_deterministically() {
             definition.reference.key
         );
         assert_eq!(first_diagnostics, second_diagnostics, "{}", definition.reference.key);
-        assert!(first.wgsl.contains("fn fs_main"), "{}", definition.reference.key);
+        let surface = match first.reflection.master {
+            ShaderGraphMaster::Unlit => "fn sample_unlit_surface(",
+            ShaderGraphMaster::Pbr => "fn sample_pbr_surface(",
+        };
+        assert!(first.wgsl.contains(surface), "{}", definition.reference.key);
     }
 }
 
@@ -168,7 +172,7 @@ fn texture_channels_feed_scalar_pbr_inputs() {
     let (compiled, diagnostics) = compile(&graph).expect("texture RGBA channels feed scalar PBR inputs");
     let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("textureSample("));
-    assert!(wgsl.contains("struct GBufferOutput"));
+    assert!(wgsl.contains("fn sample_pbr_surface(in: VertexOutput) -> PbrSurface"));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
 

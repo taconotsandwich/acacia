@@ -6,7 +6,6 @@ use acacia_image::{ImageFormat, ImageMip, Texture, engine::texture_new};
 use acacia_loader::Handle;
 use acacia_shader::shader_graph_node_kinds;
 use acacia_shader_test_support::{graph_authoring::bake_graph_with_textures, loaded};
-use std::collections::HashMap;
 
 const MIPS: [[u8; 4]; 3] = [[128, 0, 0, 255], [0, 128, 0, 255], [0, 0, 128, 255]];
 
@@ -158,12 +157,8 @@ fn explicit_sampling_selects_mips_and_preserves_texture_colour_space() {
             let [r, g, b, a] = color_at(lod, linear);
             let expected = UnlitMaterial::default().with_base_color(Color::from_linear(glam::Vec4::new(r, g, b, a)));
             let want = world_space_pixels(&gpu, 1, &expected, None, &[], NO_EXTRA);
-            let graph = bake_graph_with_textures(
-                &gpu,
-                &graph(mode, linear, &texture),
-                AlphaMode::Opaque,
-                HashMap::from([("Map".into(), texture.clone())]),
-            );
+            let graph =
+                bake_graph_with_textures(&graph(mode, linear, &texture), AlphaMode::Opaque, vec![texture.clone()]);
             assert_eq!(
                 graph_pixels(&gpu, 1, &graph, &[], NO_EXTRA),
                 want,

@@ -80,16 +80,12 @@ pub fn collect_draw_lists(
         Query<'_, (Entity, Option<&RenderLayers>), Active>,
         Option<Res<'_, ExclusiveCamera3D>>,
     ),
-    draw_resources: (
-        ResMut<DrawLists>,
-        ResMut<crate::shadow_feature::ShadowCasters>,
-        CollectShaderGraphGpuResources<'_>,
-    ),
+    draw_resources: (ResMut<DrawLists>, ResMut<crate::shadow_feature::ShadowCasters>),
     gpu_resources: CollectDrawGpuResources<'_>,
     scene_resources: CollectDrawSceneResources<'_>,
 ) {
     let (cameras, owners, exclusive) = view_resources;
-    let (mut draw_lists, mut shadow_casters, graph_gpu_resources) = draw_resources;
+    let (mut draw_lists, mut shadow_casters) = draw_resources;
     draw_lists.clear();
     shadow_casters.clear();
     let (
@@ -104,7 +100,6 @@ pub fn collect_draw_lists(
         material_bind_groups,
         default_materials,
     ) = gpu_resources;
-    let (mut shader_variants, mut shader_modules, mut pipelines, target_settings) = graph_gpu_resources;
     let (
         material_store,
         profiles,
@@ -143,20 +138,6 @@ pub fn collect_draw_lists(
         return;
     };
     material_bind_groups.begin_frame();
-    let graph_resources = match (
-        shader_variants.as_deref_mut(),
-        shader_modules.as_deref_mut(),
-        pipelines.as_deref_mut(),
-        target_settings.as_deref().copied(),
-    ) {
-        (Some(variants), Some(modules), Some(pipelines), Some(target)) => Some(GraphDrawPreparation {
-            variants,
-            modules,
-            pipelines,
-            target,
-        }),
-        _ => None,
-    };
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
     let mut res = CollectionResources {
@@ -175,7 +156,6 @@ pub fn collect_draw_lists(
         authored_materials: authored_materials.as_deref(),
         object_materials: object_materials.as_deref(),
         vertex_overrides: vertex_overrides.as_deref(),
-        graph_resources,
         draw_lists: &mut draw_lists,
         live_materials: &mut live_materials,
     };

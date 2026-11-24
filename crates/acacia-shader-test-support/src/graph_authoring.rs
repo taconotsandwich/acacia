@@ -1,23 +1,20 @@
-use std::{collections::HashMap, sync::Arc};
-
 use acacia_app::App;
 use acacia_core::AlphaMode;
 use acacia_core::AssetId;
-use acacia_gpu::GpuDevice;
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
     GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphTargetProfile, GraphValue, descriptor,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use acacia_material::{PendingShaderGraphMaterial, ShaderGraphCompiler, ShaderGraphMaterial};
+use acacia_material::ShaderGraphCompiler;
+use acacia_render::material::MaterialShaderDescriptor;
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection, ShaderLibrary,
-    ShaderVariantCache, shader_graph_domain, shader_graph_node_kinds,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain, shader_graph_node_kinds,
 };
-use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
+use serde_json::json;
 
-use crate::shader_backend;
+use crate::material_authoring::{load_material, surface};
 
 const ALBEDO: usize = 0;
 const EMISSION: usize = 4;
@@ -111,75 +108,56 @@ pub fn unlit_blue_graph(alpha: f64) -> GraphDocument {
     )
 }
 
-/// A graph's material and the library holding its shader.
+/// What a graph publishes, its material shader and the surface provider that
+/// draws it, with the surface state and the images its material takes.
 pub struct BakedGraph {
-    pub material: ShaderGraphMaterial,
-    shaders: ShaderLibrary,
+    pub descriptor: MaterialShaderDescriptor,
+    wgsl: String,
+    alpha_mode: AlphaMode,
+    pub double_sided: bool,
+    textures: Vec<Handle<Texture>>,
 }
 
-/// Compile `document` and bake its shader as a project build bakes it.
-pub fn bake_graph(gpu: &GpuDevice, document: &GraphDocument, alpha_mode: AlphaMode) -> BakedGraph {
-    bake_graph_with_textures(gpu, document, alpha_mode, HashMap::new())
+/// Compile `document` as the importer compiles it, for a material in
+/// `alpha_mode`.
+pub fn bake_graph(document: &GraphDocument, alpha_mode: AlphaMode) -> BakedGraph {
+    bake_graph_with_textures(document, alpha_mode, Vec::new())
 }
 
+/// [`bake_graph`], for a graph whose texture parameters default to
+/// `textures`.
 pub fn bake_graph_with_textures(
-    gpu: &GpuDevice,
     document: &GraphDocument,
     alpha_mode: AlphaMode,
-    textures: HashMap<String, Handle<Texture>>,
+    textures: Vec<Handle<Texture>>,
 ) -> BakedGraph {
     let target = GraphTargetProfile::default();
     let mut resolver = SameAsset;
-    let mut context = GraphCompileContext::new(&target, &mut resolver);
+    let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(AssetId::new());
     let output = ShaderGraphCompiler::new()
         .compile(document, &mut context)
         .unwrap_or_else(|failure| panic!("the graph compiles: {failure:?}"));
-    let reflection = ShaderGraphReflection::decode(&output.auxiliary_outputs[0].bytes).unwrap();
-    let graph_asset = AssetId::new();
-    let material = ShaderGraphMaterial::pending(
-        graph_asset,
+    let material = &output.auxiliary_outputs[0];
+    assert_eq!(material.type_name, "acacia.material.materialshader");
+    let descriptor = acacia_binary::from_value(acacia_binary::binary_value::decode(&material.bytes).unwrap()).unwrap();
+    BakedGraph {
+        descriptor,
+        wgsl: String::from_utf8(output.bytes).unwrap(),
         alpha_mode,
-        false,
-        PendingShaderGraphMaterial {
-            properties: HashMap::new(),
-            textures: HashMap::new(),
-        },
-    )
-    .resolve(Arc::new(reflection), textures)
-    .unwrap();
-    let source = ProjectShaderSource {
-        surface: None,
-        library_key: material.shader_key().shader,
-        virtual_path: format!("assets/graphs/{graph_asset}.wgsl"),
-        source: String::from_utf8(output.bytes).unwrap(),
-    };
-    let (shaders, _) = build_player_shader_library(
-        &[],
-        std::slice::from_ref(&source),
-        &[],
-        &[shader_backend(gpu)],
-        None,
-        &|| false,
-    )
-    .unwrap_or_else(|error| panic!("the graph's shader bakes: {error}"));
-    BakedGraph { material, shaders }
+        double_sided: false,
+        textures,
+    }
 }
 
 impl BakedGraph {
-    /// Add the graph's shader to the ones `app` has, as a project build packs
-    /// them together.
-    pub fn install(&self, app: &mut App) {
-        let library = {
-            let shaders = app.world.resource::<ShaderVariantCache>();
-            ShaderLibrary::from_packages(
-                shaders
-                    .library()
-                    .iter()
-                    .chain(self.shaders.iter())
-                    .map(|(key, package)| (key.clone(), package.clone())),
-            )
-            .unwrap()
-        };
-        app.world.insert_resource(ShaderVariantCache::new(Arc::new(library)));
+    /// Load the graph's baked material into the app and return its asset ID.
+    pub fn load(&self, app: &mut App) -> AssetId {
+        load_material(
+            app,
+            &self.descriptor,
+            json!({ "surface": surface(self.alpha_mode, self.double_sided) }),
+            self.wgsl.clone(),
+            &self.textures,
+        )
     }
 }

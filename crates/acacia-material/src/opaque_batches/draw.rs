@@ -75,8 +75,6 @@ pub(crate) enum ResolvedPipelines {
         variant: LightingVariant,
         group: BindGroup,
     },
-    Graph(RenderPipeline),
-    Omit,
     Many(Vec<RenderPipeline>),
 }
 
@@ -84,7 +82,7 @@ pub(crate) enum ResolvedPipelines {
 pub(crate) trait OpaqueDrawTarget {
     type Pipeline: PartialEq + Clone;
     fn bind_whole_model(&mut self) -> bool;
-    fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Option<Vec<Self::Pipeline>>, GpuError>;
+    fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Vec<Self::Pipeline>, GpuError>;
     fn set_material(&mut self, bg: GpuBindGroupId) -> bool;
     fn set_vertex_buffer(&mut self, vb: GpuBufferId) -> bool;
     fn set_index_buffer(&mut self, ib: GpuBufferId) -> bool;
@@ -140,8 +138,7 @@ fn drive_opaque_run<T: OpaqueDrawTarget>(
     current_ib: &mut Option<GpuBufferId>,
 ) -> bool {
     let pipelines = match target.resolve_pipelines(&run.pipeline) {
-        Ok(Some(list)) => list,
-        Ok(None) => return true,
+        Ok(list) => list,
         Err(GpuError::PipelineNotReady) => return false,
         Err(error) => {
             tracing::warn!(%error, "opaque batch pipeline lookup failed");
@@ -197,7 +194,6 @@ struct RenderPassOpaqueTarget<'a, 'encoder, F> {
     override_buf: &'a Buffer,
     model_layout: &'a BindGroupLayout,
     multi_draw: bool,
-    graph_empty: Option<GpuBindGroupId>,
     bound_lighting: Option<LightingVariant>,
     resolve_pipeline: F,
 }
@@ -230,9 +226,9 @@ where
         true
     }
 
-    fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Option<Vec<Self::Pipeline>>, GpuError> {
+    fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Vec<Self::Pipeline>, GpuError> {
         match (self.resolve_pipeline)(spec)? {
-            ResolvedPipelines::One(pipeline) => Ok(Some(vec![pipeline])),
+            ResolvedPipelines::One(pipeline) => Ok(vec![pipeline]),
             ResolvedPipelines::Lit {
                 pipeline,
                 variant,
@@ -242,19 +238,9 @@ where
                     self.pass.set_bind_group(1, &group, &[]);
                     self.bound_lighting = Some(variant);
                 }
-                Ok(Some(vec![pipeline]))
+                Ok(vec![pipeline])
             }
-            ResolvedPipelines::Many(list) => Ok(Some(list)),
-            ResolvedPipelines::Omit => Ok(None),
-            ResolvedPipelines::Graph(pipeline) => {
-                // Graph runs sort after built-ins in the unlit and G-buffer buckets.
-                let id = self
-                    .graph_empty
-                    .ok_or_else(|| GpuError::Command("missing graph scene group".into()))?;
-                self.pass.set_bind_group(1, self.res.bind_groups.get_group(id)?, &[]);
-                self.bound_lighting = None;
-                Ok(Some(vec![pipeline]))
-            }
+            ResolvedPipelines::Many(list) => Ok(list),
         }
     }
 
@@ -377,7 +363,6 @@ where
 
     let override_buf = object_override_buffer(world, res, compacted_buf);
     let mut target = RenderPassOpaqueTarget {
-        graph_empty: world.get_resource::<DefaultMaterialBindGroups>().map(|g| g.empty),
         bound_lighting: None,
         pass,
         res,

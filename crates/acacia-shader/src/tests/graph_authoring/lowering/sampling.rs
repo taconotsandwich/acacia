@@ -1,4 +1,6 @@
-use super::support::{assert_type, compile, connect, document, ir_id, lower_graph, node};
+use super::support::{
+    assert_type, compile, composed_module, connect, document, ir_id, lower_graph, node, surface_function,
+};
 use crate::graph_authoring::{
     ShaderGraphDescriptorKeys as Keys, shader_graph_node_is_polymorphic, shader_graph_node_kinds,
 };
@@ -98,14 +100,9 @@ fn sampling_modes_compile_to_their_naga_sampling_operations() {
     for Case { key, .. } in cases() {
         let sample = node(key);
         let compiled = compile(&lower_graph(&graph(sample)).unwrap());
-        let module = naga::front::wgsl::parse_str(&compiled.wgsl).unwrap();
-        let entry = module
-            .entry_points
-            .iter()
-            .find(|entry| entry.name == "fs_main")
-            .unwrap();
-        let levels: Vec<_> = entry
-            .function
+        let (module, _) = composed_module(&compiled);
+        let (_, function) = surface_function(&module, &compiled);
+        let levels: Vec<_> = function
             .expressions
             .iter()
             .filter_map(|(_, expression)| {

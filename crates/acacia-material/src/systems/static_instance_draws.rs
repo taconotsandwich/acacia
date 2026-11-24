@@ -75,18 +75,6 @@ pub(super) fn collect_static_instance_draws(
             Some(authored) => authored.surface.as_ref().map(|surface| surface.info),
             None => material.map(|material| material.pass_info()),
         };
-        // Static batches do not prepare graph pipelines or reflected bindings.
-        let is_graph =
-            material.is_some_and(|material| material.as_any().is::<crate::shader_graph::ShaderGraphMaterial>());
-        if is_graph {
-            if resources.materials.report_unsupported_static_material(batch.material) {
-                tracing::warn!(
-                    material = ?batch.material,
-                    "static instance batches require a supported opaque or alpha-cutoff material"
-                );
-            }
-            continue;
-        }
         if !admit_static_material(
             batch.material,
             info,
@@ -111,7 +99,6 @@ pub(super) fn collect_static_instance_draws(
             resources.textures,
             resources.samplers,
             resources.defaults,
-            None,
         ) else {
             continue;
         };
@@ -161,7 +148,6 @@ pub(super) fn collect_static_instance_draws(
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
                     shader: prepared.shader,
-                    pipeline_override: None,
                     material_passes: prepared.material_passes,
                     shadow_casting_mode: batch.shadow_casting_mode,
                     sort_key,

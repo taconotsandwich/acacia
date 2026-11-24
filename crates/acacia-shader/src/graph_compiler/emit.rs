@@ -1,13 +1,14 @@
 //! WGSL emission.
 //!
 //! Each value node is lowered to one (or, for `Split`, several) `let` bindings
-//! in the fragment body; the master node consumes the resulting values. Inputs
-//! are resolved through the graph's edges and implicitly coerced via the type
-//! lattice ([`crate::graph_compiler::types`]).
+//! in the surface function's body; the master node consumes the resulting
+//! values. Inputs are resolved through the graph's edges and implicitly
+//! coerced via the type lattice ([`crate::graph_compiler::types`]).
 //!
-//! The emitter produces *pre-preprocessor* WGSL (with `#import "../common/..."`)
-//! so generated shaders are identical-in-kind to hand-written ones; the caller
-//! resolves imports through `preprocess()`.
+//! The emitter produces a surface provider: the material's bindings, helpers
+//! and the surface functions its master's passes call. It imports nothing;
+//! the surface contract places the engine sources before it and the passes
+//! after it, as it does for a hand-written provider.
 
 mod masters;
 mod nodes;
@@ -25,7 +26,7 @@ use crate::graph_compiler::types::coerce_expr;
 
 use support::{emit_bindings, node_by_id, vec4_literal, wgsl_f32};
 
-/// Emit pre-preprocessor WGSL, the property layout, and any non-fatal warnings.
+/// Emit the surface provider, the property layout, and any non-fatal warnings.
 pub fn emit(
     graph: &GraphIR,
     master_id: NodeId,
@@ -41,25 +42,16 @@ pub fn emit(
         ctx.emit_node(node)?;
     }
 
-    let fragment = match graph.master_type {
+    let surface = match graph.master_type {
         MasterType::Unlit => ctx.emit_unlit_master(master_id)?,
         MasterType::Pbr => ctx.emit_pbr_master(master_id)?,
     };
 
     let mut out = String::new();
     let _ = writeln!(out, "// {}", graph.name);
-    out.push_str("#import \"../common/uniforms.wgsl\"\n");
-    out.push_str("#import \"../common/vertex.wgsl\"\n");
-    if ctx.helpers.contains("sg_linear_to_srgb") || ctx.helpers.contains("sg_srgb_to_linear") {
-        out.push_str("#import \"../common/color.wgsl\"\n");
-    }
-    out.push('\n');
-    if ctx.helpers.contains("ndc_to_uv") {
-        out.push_str("#import \"../common/screen_uv.wgsl\"\n");
-    }
     out.push_str(&emit_bindings(&ctx.layout));
     // Shared helper functions, emitted once, in deterministic order, before the
-    // fragment so they are declared before use.
+    // surface functions so they are declared before use.
     for id in &ctx.helpers {
         if let Some(body) = builtin_helper(id) {
             out.push_str(body);
@@ -73,11 +65,7 @@ pub fn emit(
         }
         out.push('\n');
     }
-    if graph.master_type == MasterType::Pbr {
-        out.push_str("#import \"../common/gbuffer_output.wgsl\"\n");
-        out.push_str("#import \"../pbr/gbuffer_encode.wgsl\"\n\n");
-    }
-    out.push_str(&fragment);
+    out.push_str(&surface);
 
     let EmitCtx { layout, warnings, .. } = ctx;
     Ok((out, layout, warnings))
@@ -95,7 +83,7 @@ struct EmitCtx<'g> {
     layout: GraphMaterialLayout,
     /// `(source_node, source_port) -> emitted value`.
     values: HashMap<(NodeId, u32), EmittedExpr>,
-    /// Accumulated `let` statements for the fragment body.
+    /// Accumulated `let` statements for the surface function's body.
     body: String,
     /// Built-in helper function ids referenced by the graph (emitted once).
     helpers: BTreeSet<&'static str>,

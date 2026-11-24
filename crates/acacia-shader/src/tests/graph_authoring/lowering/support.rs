@@ -73,6 +73,30 @@ pub(super) fn compile(lowered: &LoweredGraph) -> CompiledGraph {
     compile_graph(&lowered.ir, &Default::default()).expect("Shader Graph WGSL validates")
 }
 
+/// `compiled`'s provider behind the engine sources it is composed with,
+/// parsed and validated.
+pub(super) fn composed_module(compiled: &CompiledGraph) -> (naga::Module, naga::valid::ModuleInfo) {
+    let source = compiled.compose(&Default::default()).expect("provider composes");
+    let module = naga::front::wgsl::parse_str(&source).unwrap();
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .unwrap();
+    (module, info)
+}
+
+/// The surface function the passes call, in `module`.
+pub(super) fn surface_function<'m>(
+    module: &'m naga::Module,
+    compiled: &CompiledGraph,
+) -> (naga::Handle<naga::Function>, &'m naga::Function) {
+    let name = compiled.master.surface_function();
+    module
+        .functions
+        .iter()
+        .find(|(_, function)| function.name.as_deref() == Some(name))
+        .expect("surface function")
+}
+
 pub(super) fn assert_type(compiled: &CompiledGraph, symbol: &str, width: u32) {
     let declaration = format!("    let {symbol} = ");
     let mut source = String::new();
@@ -83,17 +107,13 @@ pub(super) fn assert_type(compiled: &CompiledGraph, symbol: &str, width: u32) {
             source.push_str(&format!("    var type_probe = {symbol};\n"));
         }
     }
-    let module = naga::front::wgsl::parse_str(&source).unwrap();
-    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-        .validate(&module)
-        .unwrap();
-    let entry = module
-        .entry_points
-        .iter()
-        .find(|entry| entry.name == "fs_main")
-        .unwrap();
-    let (_, probe) = entry
-        .function
+    let probed = CompiledGraph {
+        wgsl: source,
+        ..compiled.clone()
+    };
+    let (module, _) = composed_module(&probed);
+    let (_, function) = surface_function(&module, &probed);
+    let (_, probe) = function
         .local_variables
         .iter()
         .find(|(_, local)| local.name.as_deref() == Some("type_probe"))

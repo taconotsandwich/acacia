@@ -16,6 +16,16 @@ pub enum MasterType {
     Unlit,
 }
 
+impl MasterType {
+    /// The surface function the engine's passes call for this master.
+    pub fn surface_function(self) -> &'static str {
+        match self {
+            Self::Pbr => "sample_pbr_surface",
+            Self::Unlit => "sample_unlit_surface",
+        }
+    }
+}
+
 /// Port/value types that can flow through the graph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PortType {

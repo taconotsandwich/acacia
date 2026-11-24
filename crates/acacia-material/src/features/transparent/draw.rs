@@ -110,9 +110,6 @@ pub(super) fn draw_transparent_plan(
         stylized_pipeline: stylized_pipeline.as_deref(),
         media_bg: &media_bg,
         authored_camera,
-        graph_empty: world
-            .get_resource::<DefaultMaterialBindGroups>()
-            .and_then(|g| res.bind_groups.get_group(g.empty).ok()),
         lit_light_bg: lit_light_bg.as_ref(),
         cookies_active,
         multi_draw_indirect: res.gpu.supports_multi_draw_indirect(),
@@ -172,7 +169,6 @@ pub(super) fn draw_transparent_plan(
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SceneBindingKind {
-    ShaderGraph,
     Unlit,
     LitOrStylized,
     Pbr(LightingVariant),
@@ -198,7 +194,6 @@ struct DrawCtx<'a> {
     pbr_pipeline: Option<&'a PbrPipelineRes>,
     stylized_pipeline: Option<&'a StylizedPipelineRes>,
     media_bg: &'a BindGroup,
-    graph_empty: Option<&'a BindGroup>,
     authored_camera: Option<&'a BindGroup>,
     lit_light_bg: Option<&'a BindGroup>,
     cookies_active: bool,
@@ -208,13 +203,6 @@ struct DrawCtx<'a> {
 
 fn resolve_builtin_pipeline(ctx: &DrawCtx<'_>, spec: &BatchPipelineSpec) -> Option<(RenderPipeline, SceneBindingKind)> {
     let (lookup, label) = match spec {
-        BatchPipelineSpec::ShaderGraph { pipeline, .. } => (
-            ctx.res
-                .pipelines
-                .get_render(*pipeline)
-                .map(|pipeline| (pipeline, SceneBindingKind::ShaderGraph)),
-            "shader graph",
-        ),
         BatchPipelineSpec::Unlit {
             double_sided, shader, ..
         } => (
@@ -328,12 +316,6 @@ fn draw_group_range(
                 return;
             };
             let scene_bg = match scene_kind {
-                SceneBindingKind::ShaderGraph => {
-                    let Some(empty) = ctx.graph_empty else {
-                        return;
-                    };
-                    empty
-                }
                 SceneBindingKind::Unlit => &ctx.unlit_pipeline.empty_bg,
                 SceneBindingKind::Pbr(variant) => {
                     let Some(bg) = state.lighting.get(ctx.world, ctx.res, variant) else {

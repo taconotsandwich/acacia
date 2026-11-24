@@ -6,22 +6,23 @@
 mod composition;
 
 use acacia_app::App;
-use acacia_core::{AlphaMode, Color, Entity};
+use acacia_core::{Color, Entity};
 use acacia_ecs::IncludeInactive;
 use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::{gpu_or_skip, gpu_test_graphics_config};
 use acacia_material::{Material, PbrMaterial, UnlitMaterial};
 use acacia_render::{AcaciaRenderer, FrameTarget};
 use acacia_render3d::{LodCrossfade, MaterialId, MeshRenderer};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::emissive::glowing_blue;
-use super::project_material::load_project_material;
+use super::project_material::{load_project_material, retarget};
 use super::rendering_path::FORWARD;
 #[cfg(feature = "acacia-environment3d")]
 use super::surface_lighting::FOG;
 use super::surface_lighting::{SUN, sun};
 use super::{Extra, NO_EXTRA, Pixel, SIZE, fill_green, pixel, render, unlit_blue, world_space_app};
+use acacia_shader_test_support::material_authoring::surface;
 
 /// The surface of the built-in PBR material without textures, as its G-buffer
 /// shader samples it.
@@ -88,14 +89,6 @@ trait Authored: Material + Clone {
     /// Load into `app` the project material whose shader draws this
     /// material's surface, with this material's values, and return it.
     fn load(&self, app: &mut App) -> MaterialId;
-}
-
-/// The surface state of a material instance.
-fn surface(alpha_mode: AlphaMode, double_sided: bool) -> Value {
-    json!({
-        "alpha_mode": serde_json::to_value(alpha_mode).unwrap(),
-        "double_sided": double_sided,
-    })
 }
 
 impl Authored for PbrMaterial {
@@ -195,14 +188,6 @@ const FORWARD_SUN: Extra = Extra {
         sun(app);
     },
 };
-
-/// Point every renderer at `material`.
-fn retarget(app: &mut App, material: MaterialId) {
-    app.world
-        .for_each_component_mut::<MeshRenderer>(IncludeInactive, |_, renderer| {
-            renderer.set_material(material);
-        });
-}
 
 /// The entities with a renderer, and the material of each.
 fn renderers(app: &App) -> Vec<(Entity, MaterialId)> {

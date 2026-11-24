@@ -33,7 +33,6 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
         crossfade,
         double_sided: false,
         instances,
-        pipeline_override: None,
         lod_fade: 0.0,
     };
 

@@ -126,7 +126,7 @@ pub(crate) fn create_shader_graph_material_asset(
     name: &str,
     graph_asset: &str,
 ) -> Result<(String, AssetId), GraphAuthoringError> {
-    let (graph_id, _, graph_source) = open_graph_asset_source(state, graph_asset)?;
+    let (_, graph_file, graph_source) = open_graph_asset_source(state, graph_asset)?;
     if graph_source.graph().domain.key.as_str() != acacia_shader::SHADER_GRAPH_DOMAIN_KEY {
         return Err(GraphAuthoringError::InvalidEdit(format!(
             "asset '{graph_asset}' is not a Shader Graph"
@@ -134,6 +134,13 @@ pub(crate) fn create_shader_graph_material_asset(
     }
 
     let project_dir = open_project_dir_from_state(state)?;
+    let graph_path = graph_file
+        .strip_prefix(&project_dir)
+        .map_err(|_| EditorProjectError::InvalidAssetPath(graph_asset.to_owned()))?
+        .to_string_lossy();
+    let material_key = acacia_asset::AssetKey::project(format!("{graph_path}#graph/material.acaciadata"))
+        .map_err(|_| EditorProjectError::InvalidAssetPath(graph_path.into_owned()))?;
+    let shader = serde_json::json!(material_key.as_str());
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/materials/{stem}.acaciadata");
     let material_path = project_dir.join(&relative_path);
@@ -144,9 +151,11 @@ pub(crate) fn create_shader_graph_material_asset(
         std::fs::create_dir_all(parent)?;
     }
     let content = format!(
-        "type = \"acacia.material.shadergraphmaterial\"\n\n\
-         graph_asset = \"{graph_id}\"\n\
-         alpha_mode = \"opaque\"\n\
+        "type = \"acacia.material.materialinstance\"\n\
+         schema = 0\n\
+         shader = {shader}\n\n\
+         [surface]\n\
+         alpha_mode = {{ kind = \"opaque\" }}\n\
          double_sided = false\n"
     );
     write_project_file_atomically(&material_path, content.as_bytes())?;

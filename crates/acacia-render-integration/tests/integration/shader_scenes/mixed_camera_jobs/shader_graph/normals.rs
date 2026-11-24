@@ -12,7 +12,6 @@ use acacia_render3d::MeshRenderer;
 use acacia_shader::shader_graph_node_kinds;
 use acacia_shader_test_support::{graph_authoring::bake_graph_with_textures, loaded};
 use glam::{Quat, Vec3};
-use std::collections::HashMap;
 use std::f32::consts::PI;
 
 fn node(kind: &str) -> GraphNode {
@@ -169,23 +168,16 @@ fn a_normal_mapped_pbr_graph_matches_the_builtin_material() {
                 assert_ne!(want[1], previous, "strength must affect the box");
             }
             last = Some(want[1]);
-            let mut graph = bake_graph_with_textures(
-                &gpu,
-                &normal_graph(&normal, scale),
-                AlphaMode::Opaque,
-                HashMap::from([("Normal Map".into(), normal.clone())]),
-            );
-            graph.material.double_sided = true;
-            assert_eq!(
-                graph
-                    .material
-                    .reflection()
-                    .unwrap()
-                    .texture("Normal Map")
-                    .unwrap()
-                    .color_space,
-                TextureColorSpace::Linear
-            );
+            let mut graph =
+                bake_graph_with_textures(&normal_graph(&normal, scale), AlphaMode::Opaque, vec![normal.clone()]);
+            graph.double_sided = true;
+            let color_space = graph
+                .descriptor
+                .properties
+                .iter()
+                .find(|property| property.name == "Normal Map")
+                .and_then(|property| property.color_space);
+            assert_eq!(color_space, Some(TextureColorSpace::Linear));
             assert_eq!(
                 graph_pixels(&gpu, 1, &graph, &disabled, extra),
                 want,
@@ -237,7 +229,7 @@ fn reoriented_normal_blending_matches_the_base_to_detail_rotation() {
         connect(&mut document, &scale, 2, &offset, 0);
         connect(&mut document, &offset, 2, &output, 0);
         document.nodes.extend([base_node, detail_node, blend, scale, offset]);
-        let graph = bake_graph(&gpu, &document, AlphaMode::Opaque);
+        let graph = bake_graph(&document, AlphaMode::Opaque);
         assert_eq!(
             graph_pixels(&gpu, 1, &graph, &[], NO_EXTRA),
             want,

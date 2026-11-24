@@ -79,7 +79,8 @@ fn capture(
         .resource_mut::<AcaciaRenderer>()
         .set_feature_enabled("acacia::world_sprites", false);
     if let Some(graph) = graph {
-        graph.install(&mut app);
+        let material = MaterialId(graph.load(&mut app));
+        retarget(&mut app, material);
     }
     fill_green(&app, &target, gpu);
     render(&mut app, &target, gpu)
@@ -95,7 +96,7 @@ fn screen_position_is_normalized_y_down_in_each_camera_viewport() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let graph = bake_graph(&gpu, &screen_graph(), AlphaMode::Opaque);
+    let graph = bake_graph(&screen_graph(), AlphaMode::Opaque);
     for orthographic in [false, true] {
         for (viewport, [left, top, width, height]) in [
             (CameraViewport::default(), [0, 0, 64, 64]),
@@ -109,7 +110,7 @@ fn screen_position_is_normalized_y_down_in_each_camera_viewport() {
                 [16, 8, 32, 48],
             ),
         ] {
-            let got = capture(&gpu, graph.material.clone(), Some(&graph), viewport, orthographic);
+            let got = capture(&gpu, UnlitMaterial::default(), Some(&graph), viewport, orthographic);
             let mut sampled = Vec::new();
             // All four samples lie inside the box for both projections. The
             // expected material colour comes from viewport-local pixel centres,

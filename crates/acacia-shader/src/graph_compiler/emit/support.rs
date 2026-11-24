@@ -8,30 +8,18 @@ use crate::graph_compiler::layout::GraphMaterialLayout;
 
 use PortType::*;
 
-/// Emit the `MaterialUniforms` struct (with explicit padding) and the
-/// `@group(3)` texture/sampler bindings for a property layout.
+/// Emit the `MaterialUniforms` struct, the authored members in declared order
+/// and then the engine-owned surface members, and the `@group(3)`
+/// texture/sampler bindings for a property layout.
 pub(super) fn emit_bindings(layout: &GraphMaterialLayout) -> String {
     let mut s = String::new();
 
     s.push_str("struct MaterialUniforms {\n");
-    let mut cursor = 0u32;
-    let mut pad = 0u32;
     for field in &layout.uniforms {
-        while cursor < field.offset {
-            let _ = writeln!(s, "    _pad{pad}: f32,");
-            pad += 1;
-            cursor += 4;
-        }
         let _ = writeln!(s, "    {}: {},", field.wgsl_name, wgsl_type(field.ty));
-        cursor = field.offset + field.size;
     }
-    s.push_str("    alpha_cutoff: f32,\n");
-    cursor = layout.alpha_cutoff_offset + 4;
-    while cursor < layout.uniform_size {
-        let _ = writeln!(s, "    _pad{pad}: f32,");
-        pad += 1;
-        cursor += 4;
-    }
+    s.push_str("    _acacia_alpha_cutoff: f32,\n");
+    s.push_str("    _acacia_double_sided: u32,\n");
     s.push_str("};\n");
     s.push_str("@group(3) @binding(0) var<uniform> material: MaterialUniforms;\n");
 

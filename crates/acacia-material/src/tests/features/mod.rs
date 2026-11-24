@@ -124,7 +124,6 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
         crossfade,
         double_sided: false,
         instances,
-        pipeline_override: None,
         lod_fade: 0.0,
     };
     let cmd = make_cmd(MaterialPassMask::FORWARD, None, true);

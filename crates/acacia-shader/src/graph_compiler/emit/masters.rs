@@ -17,7 +17,23 @@ const PBR_EMISSION: u32 = 4;
 const PBR_AO: u32 = 5;
 const PBR_ALPHA: u32 = 6;
 
+/// The PBR hooks a graph answers with the defaults of a Standard surface: no
+/// extension lobe, the default IOR, no attenuation, and the surface state the
+/// engine writes into the material's own members.
+const PBR_HOOKS: &str = "\
+fn material_double_sided() -> bool { return material._acacia_double_sided != 0u; }
+fn material_alpha_cutoff(in: VertexOutput) -> f32 { return material._acacia_alpha_cutoff; }
+fn material_has_clearcoat() -> bool { return false; }
+fn material_has_sheen() -> bool { return false; }
+fn material_has_anisotropy() -> bool { return false; }
+fn material_ior(in: VertexOutput) -> f32 { return 1.5; }
+fn material_attenuation_color(in: VertexOutput) -> vec3<f32> { return vec3<f32>(1.0); }
+fn material_attenuation_distance(in: VertexOutput) -> f32 { return 0.0; }
+";
+
 impl EmitCtx<'_> {
+    /// Emit the unlit surface provider: the colour the unlit pass draws,
+    /// before its alpha cutoff and vertex media.
     pub(super) fn emit_unlit_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
         let color = match self.input(master_id, UNLIT_PORT_COLOR) {
             Some((name, ty)) => self.coerce(&name, ty, Vec4)?,
@@ -29,27 +45,23 @@ impl EmitCtx<'_> {
         };
 
         let mut f = String::new();
-        f.push_str("@fragment\n");
-        f.push_str("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {\n");
+        f.push_str("fn sample_unlit_surface(in: VertexOutput) -> vec4<f32> {\n");
         f.push_str(&self.body);
         let _ = writeln!(f, "    let _out_color = {color};");
         let _ = writeln!(
             f,
-            "    let _out_alpha = {};",
+            "    return vec4<f32>(_out_color.xyz, {});",
             alpha.as_deref().unwrap_or("_out_color.w")
         );
-        emit_alpha_cutoff(&mut f);
-        let _ = writeln!(
-            f,
-            "    return apply_vertex_media(in, vec4<f32>(_out_color.xyz, _out_alpha));"
-        );
         f.push_str("}\n");
+        f.push_str("fn material_alpha_cutoff(in: VertexOutput) -> f32 { return material._acacia_alpha_cutoff; }\n");
         Ok(f)
     }
 
-    /// Emit the deferred PBR fragment producing a `GBufferOutput`. Master inputs
-    /// map directly onto the G-buffer channels; an unconnected
-    /// normal falls back to the interpolated world normal.
+    /// Emit the PBR surface provider. Master inputs map onto the surface the
+    /// PBR passes shade; an unconnected normal falls back to the interpolated
+    /// world normal. A graph is a Standard surface of the default IOR: its
+    /// dielectric F0 is 0.04 and its roughness keeps the same floor.
     pub(super) fn emit_pbr_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
         let albedo = self.master_vec3(master_id, PBR_ALBEDO, "vec3<f32>(0.5, 0.5, 0.5)")?;
         let normal = match self.input(master_id, PBR_NORMAL) {
@@ -66,36 +78,29 @@ impl EmitCtx<'_> {
         let alpha = self.master_float(master_id, PBR_ALPHA, "1.0")?;
 
         let mut f = String::new();
-        f.push_str("@fragment\n");
-        f.push_str("fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBufferOutput {\n");
+        f.push_str("fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {\n");
         f.push_str(&self.body);
-        let _ = writeln!(f, "    let _out_alpha = {alpha};");
-        emit_alpha_cutoff(&mut f);
-        let _ = writeln!(f, "    let _surface_normal = {normal};");
+        let _ = writeln!(f, "    var surface = pbr_surface_base(");
+        let _ = writeln!(f, "        vec4<f32>({albedo}, {alpha}),");
+        let _ = writeln!(f, "        {normal},");
+        let _ = writeln!(f, "        {metallic},");
+        let _ = writeln!(f, "        max({roughness}, 0.04),");
+        let _ = writeln!(f, "        {ao},");
+        let _ = writeln!(f, "        {emission},");
+        let _ = writeln!(f, "        0.04,");
+        let _ = writeln!(f, "        in.layer_mask,");
+        let _ = writeln!(f, "    );");
+        let _ = writeln!(f, "    surface.gi_index = in.gi_index;");
+        let _ = writeln!(f, "    surface.lightmap_uv = in.lightmap_uv;");
+        let _ = writeln!(f, "    surface.geo_normal = normalize(in.world_normal);");
         let _ = writeln!(
             f,
-            "    let _out_normal = select(-_surface_normal, _surface_normal, front_facing);"
+            "    surface.receive_shadows = select(1u, 0u, \
+             (in.instance_flags & INSTANCE_FLAG_NO_RECEIVE_SHADOWS) != 0u);"
         );
-        let _ = writeln!(f, "    var out: GBufferOutput;");
-        // A graph is a Standard surface of the default IOR, as
-        // pbr/gbuffer_material.wgsl rests one: its dielectric F0 is 0.04, its
-        // roughness keeps the same floor and its extension slab is empty.
-        let _ = writeln!(
-            f,
-            "    out.albedo = gbuffer_pack_albedo(vec4<f32>({albedo}, encode_dielectric_f0(0.04)), in.gi_index);"
-        );
-        let _ = writeln!(f, "    out.normal = gbuffer_pack_normal(_out_normal, in.lightmap_uv);");
-        let _ = writeln!(
-            f,
-            "    out.metallic_roughness = gbuffer_pack_mr(vec2<f32>({metallic}, max({roughness}, 0.04)), {ao});"
-        );
-        let _ = writeln!(
-            f,
-            "    out.emissive = vec4<f32>(({emission}) * camera.pre_exposure, 0.0);"
-        );
-        let _ = writeln!(f, "    out.model = GBUFFER_MODEL_STANDARD;");
-        let _ = writeln!(f, "    return out;");
+        let _ = writeln!(f, "    return surface;");
         f.push_str("}\n");
+        f.push_str(PBR_HOOKS);
         Ok(f)
     }
 
@@ -112,10 +117,4 @@ impl EmitCtx<'_> {
             None => Ok(default.to_string()),
         }
     }
-}
-
-fn emit_alpha_cutoff(output: &mut String) {
-    output.push_str("    if (material.alpha_cutoff > 0.0 && _out_alpha < material.alpha_cutoff) {\n");
-    output.push_str("        discard;\n");
-    output.push_str("    }\n");
 }

@@ -418,15 +418,12 @@ fn slice_binding_range_and_drive_opaque_buckets_deduplicate_and_fallback() {
             self.whole_model_ok
         }
 
-        fn resolve_pipelines(
-            &mut self,
-            spec: &BatchPipelineSpec,
-        ) -> Result<Option<Vec<Self::Pipeline>>, acacia_gpu::GpuError> {
+        fn resolve_pipelines(&mut self, spec: &BatchPipelineSpec) -> Result<Vec<Self::Pipeline>, acacia_gpu::GpuError> {
             if self.pipe_not_ready {
                 return Err(acacia_gpu::GpuError::PipelineNotReady);
             }
             if self.empty_pipe {
-                return Ok(Some(Vec::new()));
+                return Ok(Vec::new());
             }
             let id = match spec {
                 BatchPipelineSpec::Lit { crossfade: false, .. } => 1,
@@ -434,9 +431,9 @@ fn slice_binding_range_and_drive_opaque_buckets_deduplicate_and_fallback() {
                 _ => 3,
             };
             if self.multi_pipe {
-                Ok(Some(vec![id, id + 10]))
+                Ok(vec![id, id + 10])
             } else {
-                Ok(Some(vec![id]))
+                Ok(vec![id])
             }
         }
 

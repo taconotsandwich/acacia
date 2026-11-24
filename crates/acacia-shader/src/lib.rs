@@ -5,16 +5,17 @@ mod asset;
 mod byte_codec;
 pub mod engine;
 pub mod error;
-mod graph_reflection;
 mod library_codec;
-// Build-time graph compiler and private lowering IR. Both stay behind the
-// explicit authoring feature so runtime/default users do not depend on graph
-// sources.
+// Build-time graph compiler, its private lowering IR and what it reflects.
+// All stay behind the explicit authoring feature so runtime/default users do
+// not depend on graph sources.
 #[cfg(feature = "graph-authoring")]
 mod graph_authoring;
 #[cfg(feature = "graph-authoring")]
 #[allow(dead_code)]
 mod graph_compiler;
+#[cfg(feature = "graph-authoring")]
+mod graph_reflection;
 #[cfg(feature = "authoring")]
 pub mod preprocessor;
 #[cfg(feature = "authoring")]
@@ -40,9 +41,9 @@ pub use graph_authoring::{
     ShaderGraphDescriptorKeys, compile_shader_graph, shader_graph_domain, shader_graph_node_is_polymorphic,
     shader_graph_node_kinds,
 };
+#[cfg(feature = "graph-authoring")]
 pub use graph_reflection::{
-    ShaderGraphMaster, ShaderGraphPropertyType, ShaderGraphReflection, ShaderGraphReflectionError,
-    ShaderGraphReflectionLoader, ShaderGraphTexture, ShaderGraphUniform,
+    ShaderGraphMaster, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform, ShaderGraphValue,
 };
 pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 #[cfg(feature = "authoring")]
@@ -79,9 +80,6 @@ impl Plugin for ShaderPlugin {
             .get_resource_mut::<acacia_loader::AssetServer>()
             .expect("ShaderPlugin requires AssetLoaderPlugin to be installed first")
             .register_loader(ShaderLoader);
-        app.world
-            .resource_mut::<acacia_loader::AssetServer>()
-            .register_loader(ShaderGraphReflectionLoader);
         app.add_resource(ShaderVariantCache::new(Arc::clone(&self.library)));
     }
 }

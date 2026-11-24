@@ -23,7 +23,6 @@ fn placeholder_mesh(index_count: u32) -> GpuMesh {
 
 fn builtin(pipeline_kind: MaterialPipelineKind) -> PreparedRendererMaterial {
     PreparedRendererMaterial::Builtin(PreparedMaterialDraw {
-        pipeline_override: None,
         material_bind_groups: MaterialPassBindGroups::for_passes(
             MaterialPassMask::FORWARD,
             GpuBindGroupId::PLACEHOLDER,
@@ -87,20 +86,6 @@ fn lod_draws(draws: &[DrawCommand]) -> Vec<(u32, u32, f32, bool)> {
         .collect();
     draws.sort_by_key(|&(entity, index_count, ..)| (entity, index_count));
     draws
-}
-
-#[test]
-fn a_graph_pipeline_without_lod_dithering_uses_only_the_current_mesh() {
-    let mut prepared = builtin(MaterialPipelineKind::Pbr);
-    let PreparedRendererMaterial::Builtin(draw) = &mut prepared else {
-        unreachable!()
-    };
-    let pipeline = acacia_gpu::GpuRenderPipelineId::from_parts(1, 1).unwrap();
-    draw.pipeline_override = Some(pipeline);
-    let mut lists = DrawLists::new();
-    emit_lod_draws(emit(prepared, &mut lists, true), Some(incoming()));
-    assert_eq!(lod_draws(&lists.lit), [(4, 30, 0.0, true)]);
-    assert_eq!(lists.lit[0].pipeline_override, Some(pipeline));
 }
 
 #[test]

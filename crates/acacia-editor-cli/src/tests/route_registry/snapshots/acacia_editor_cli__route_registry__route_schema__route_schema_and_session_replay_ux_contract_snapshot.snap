@@ -5338,7 +5338,7 @@ expression: value
       ],
       "requirements": [
         "open-project",
-        "acacia-rendering"
+        "acacia-rendering3d"
       ],
       "result": "string AssetId",
       "scope": "session"

@@ -499,15 +499,17 @@ acacia_editor_protocol::route_group! {
         kind: CommandValue,
         scope: Session,
         agent: true,
-        description: "Create a material backed by an authored Shader Graph and import it as a loadable Material.",
+        description: "Create an instance of the material an authored Shader Graph publishes \
+                      and import it as a loadable Material.",
         arguments: [
             ("name", "string", true, "Asset file stem; written to assets/materials/<name>.acaciadata."),
-            ("graphAsset", "string AssetId", true, "Authored Shader Graph asset referenced by the material."),
+            ("graphAsset", "string AssetId", true, "Authored Shader Graph asset whose material the instance draws."),
         ],
         result: "string AssetId",
-        requirements: [RouteRequirement::OpenProject, RouteRequirement::EnginePackage("acacia-rendering")],
+        requirements: [RouteRequirement::OpenProject, RouteRequirement::EnginePackage("acacia-rendering3d")],
         refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
-        notes: ["The material source references the graph asset. The build produces shader and reflection data."],
+        notes: ["The instance names the material shader the graph publishes at \
+                 #graph/material.acaciadata, opaque and one-sided until edited."],
     }
 }
 

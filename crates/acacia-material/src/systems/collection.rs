@@ -19,7 +19,6 @@ pub(super) struct CollectionResources<'a> {
     pub authored_materials: Option<&'a AuthoredMaterialGpuStore>,
     pub object_materials: Option<&'a ObjectMaterialStore>,
     pub vertex_overrides: Option<&'a MeshVertexOverrideStore>,
-    pub graph_resources: Option<GraphDrawPreparation<'a>>,
     pub draw_lists: &'a mut DrawLists,
     pub live_materials: &'a mut HashSet<MaterialId>,
 }
@@ -178,7 +177,7 @@ pub(super) fn emit_prepared_draw(emit: PreparedDrawEmit<'_>) {
 fn dithers_lod(prepared: &PreparedRendererMaterial) -> bool {
     matches!(
         prepared,
-        PreparedRendererMaterial::Builtin(draw) if draw.pipeline_override.is_none() && matches!(
+        PreparedRendererMaterial::Builtin(draw) if matches!(
             draw.pipeline_kind,
             MaterialPipelineKind::Lit | MaterialPipelineKind::Stylized | MaterialPipelineKind::Pbr
         )
@@ -223,7 +222,6 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     crossfade: emit.crossfade,
                     double_sided: prepared.double_sided,
                     instances: None,
-                    pipeline_override: prepared.pipeline_override,
                     #[cfg(test)]
                     lod_fade: _lod_fade,
                 };
@@ -331,7 +329,6 @@ pub(super) fn collect_mesh_entity(
         res.textures,
         res.samplers,
         res.default_materials,
-        res.graph_resources.as_mut(),
     ) else {
         table.clear_crossfade(input.entity);
         return;
@@ -455,7 +452,6 @@ pub(super) fn collect_skinned_entity(
         res.textures,
         res.samplers,
         res.default_materials,
-        res.graph_resources.as_mut(),
     ) else {
         return;
     };
@@ -564,7 +560,6 @@ pub(super) fn collect_billboard_entity(
         res.textures,
         res.samplers,
         res.default_materials,
-        res.graph_resources.as_mut(),
     ) else {
         return;
     };

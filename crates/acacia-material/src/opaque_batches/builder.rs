@@ -379,34 +379,28 @@ pub(crate) fn push_builtin_bucket(
         };
         let mesh = resolve_mesh_binding(pool, buffers, cmd.vertex_buffer_override, &cmd.gpu_mesh);
         let crossfade = cmd.crossfade && cmd.instances.is_none();
-        let pipeline = match (bucket, cmd.pipeline_override) {
-            (OpaqueBucket::GBuffer | OpaqueBucket::Unlit, Some(pipeline)) => BatchPipelineSpec::ShaderGraph {
-                pipeline,
-                double_sided: cmd.double_sided,
-            },
-            (bucket, _) => match bucket {
-                OpaqueBucket::GBuffer | OpaqueBucket::ForwardPbr | OpaqueBucket::ForwardTransmissive => {
-                    BatchPipelineSpec::Pbr {
-                        crossfade,
-                        double_sided: cmd.double_sided,
-                        shader: cmd.shader.clone(),
-                    }
-                }
-                OpaqueBucket::Unlit => BatchPipelineSpec::Unlit {
-                    alpha: AlphaVariant::from(cmd.alpha_mode),
+        let pipeline = match bucket {
+            OpaqueBucket::GBuffer | OpaqueBucket::ForwardPbr | OpaqueBucket::ForwardTransmissive => {
+                BatchPipelineSpec::Pbr {
+                    crossfade,
                     double_sided: cmd.double_sided,
                     shader: cmd.shader.clone(),
-                },
-                OpaqueBucket::Lit => BatchPipelineSpec::Lit {
-                    alpha: AlphaVariant::from(cmd.alpha_mode),
-                    crossfade,
-                },
-                OpaqueBucket::Stylized => BatchPipelineSpec::Stylized {
-                    alpha: AlphaVariant::from(cmd.alpha_mode),
-                    crossfade,
-                },
-                OpaqueBucket::AuthoredOpaque => continue,
+                }
+            }
+            OpaqueBucket::Unlit => BatchPipelineSpec::Unlit {
+                alpha: AlphaVariant::from(cmd.alpha_mode),
+                double_sided: cmd.double_sided,
+                shader: cmd.shader.clone(),
             },
+            OpaqueBucket::Lit => BatchPipelineSpec::Lit {
+                alpha: AlphaVariant::from(cmd.alpha_mode),
+                crossfade,
+            },
+            OpaqueBucket::Stylized => BatchPipelineSpec::Stylized {
+                alpha: AlphaVariant::from(cmd.alpha_mode),
+                crossfade,
+            },
+            OpaqueBucket::AuthoredOpaque => continue,
         };
         let deformed = cmd.previous_vertex_buffer.is_some();
         let (table_slot, instance_count, visibility_index, gi_override) = match cmd.instances {

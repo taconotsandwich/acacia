@@ -44,7 +44,6 @@ fn command(entity_index: u32, slot: u32, passes: MaterialPassMask) -> DrawComman
         crossfade: false,
         double_sided: false,
         instances: None,
-        pipeline_override: None,
         lod_fade: 0.0,
     }
 }
@@ -143,7 +142,6 @@ fn lod_command(entity_index: u32, slot: u32, lod_fade: f32, instances: Option<In
         shader: crate::draw::DrawShader::Builtin,
         crossfade: lod_fade != 0.0,
         instances,
-        pipeline_override: None,
         lod_fade,
         ..command(entity_index, slot, MaterialPassMask::FORWARD)
     }

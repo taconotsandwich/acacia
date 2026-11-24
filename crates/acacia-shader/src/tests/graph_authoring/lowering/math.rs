@@ -5,6 +5,7 @@ use acacia_graph::{
     GraphEndpoint, GraphId, GraphNode, GraphTargetProfile, GraphValue, descriptor,
 };
 
+use super::support::{composed_module, surface_function};
 use super::{LoweredGraph, NodeKind, lower};
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
 use crate::graph_authoring::{SHADER_GRAPH_DOMAIN_VERSION, shader_graph_domain, shader_graph_node_kinds};
@@ -345,27 +346,16 @@ fn connected_vec3_lerp_preserves_its_emitted_result_type() {
         NodeKind::Lerp
     );
     let compiled = compile_graph(&lowered.ir, &Default::default()).expect("connected vec3 lerp compiles");
-    let module = naga::front::wgsl::parse_str(&compiled.wgsl).unwrap();
-    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
-        .validate(&module)
-        .unwrap();
-    let (entry_index, entry) = module
-        .entry_points
-        .iter()
-        .enumerate()
-        .find(|(_, entry)| entry.name == "fs_main")
-        .unwrap();
+    let (module, info) = composed_module(&compiled);
+    let (handle, function) = surface_function(&module, &compiled);
     let symbol = format!("n{ir_id}");
-    let (&expression, _) = entry
-        .function
+    let (&expression, _) = function
         .named_expressions
         .iter()
         .find(|(_, name)| name.as_str() == symbol.as_str())
         .expect("emitted lerp expression");
     assert_eq!(
-        info.get_entry_point(entry_index)[expression]
-            .ty
-            .inner_with(&module.types),
+        info[handle][expression].ty.inner_with(&module.types),
         &naga::TypeInner::Vector {
             size: naga::VectorSize::Tri,
             scalar: naga::Scalar {

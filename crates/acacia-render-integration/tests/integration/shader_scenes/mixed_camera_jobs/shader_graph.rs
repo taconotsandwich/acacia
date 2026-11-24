@@ -7,12 +7,14 @@ use acacia_gpu::GpuDevice;
 use acacia_graph::GraphValue;
 use acacia_material::{PbrMaterial, UnlitMaterial};
 use acacia_render::AcaciaRenderer;
+use acacia_render3d::MaterialId;
 use acacia_shader::ShaderGraphDescriptorKeys as Keys;
 use acacia_shader_test_support::graph_authoring::{
     BakedGraph, bake_graph, color, glowing_blue_graph, graph_of, unlit_blue_graph,
 };
 
 use super::emissive::{default_pre_exposure, glowing_blue};
+use super::project_material::retarget;
 use super::rendering_path::{ADVANCED_FORWARD, FORWARD, FORWARD_PLUS};
 #[cfg(feature = "acacia-environment3d")]
 use super::surface_lighting::FOG;
@@ -26,8 +28,9 @@ const ROUGHNESS: usize = 3;
 
 /// The pixels [`world_space_pixels`] reads, with the box drawn in `graph`.
 fn graph_pixels(gpu: &GpuDevice, samples: u32, graph: &BakedGraph, disabled: &[&str], extra: Extra) -> [[u8; 4]; 3] {
-    let (mut app, target, _, _) = world_space_app(gpu, samples, graph.material.clone(), extra);
-    graph.install(&mut app);
+    let (mut app, target, _, _) = world_space_app(gpu, samples, UnlitMaterial::default(), extra);
+    let material = MaterialId(graph.load(&mut app));
+    retarget(&mut app, material);
     let mut pipeline = app.world.resource_mut::<AcaciaRenderer>();
     for &id in disabled {
         pipeline.set_feature_enabled(id, false);
@@ -45,11 +48,7 @@ fn a_pbr_graph_glows_as_the_pbr_material_of_its_emission() {
     let disabled = ["acacia::world_sprites"];
     let want = world_space_pixels(&gpu, 1, &glowing_blue(), None, &disabled, NO_EXTRA);
     assert!(Pixel::Bluish.matches(want[1]), "got {want:?}");
-    let graph = bake_graph(
-        &gpu,
-        &glowing_blue_graph(1.0, default_pre_exposure()),
-        AlphaMode::Opaque,
-    );
+    let graph = bake_graph(&glowing_blue_graph(1.0, default_pre_exposure()), AlphaMode::Opaque);
     assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, NO_EXTRA), want);
 }
 
@@ -80,7 +79,7 @@ fn a_lit_pbr_graph_shades_as_the_pbr_material_of_its_surface() {
             (ROUGHNESS, GraphValue::F64(0.5)),
         ],
     );
-    let graph = bake_graph(&gpu, &document, AlphaMode::Opaque);
+    let graph = bake_graph(&document, AlphaMode::Opaque);
     assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, SUN), want);
 }
 
@@ -90,7 +89,7 @@ fn an_unlit_graph_draws_as_the_unlit_material_of_its_color() {
         return;
     };
     let want = world_space_pixels(&gpu, 1, &unlit_blue(), None, &[], NO_EXTRA);
-    let graph = bake_graph(&gpu, &unlit_blue_graph(1.0), AlphaMode::Opaque);
+    let graph = bake_graph(&unlit_blue_graph(1.0), AlphaMode::Opaque);
     assert_eq!(graph_pixels(&gpu, 1, &graph, &[], NO_EXTRA), want);
 }
 
@@ -106,7 +105,7 @@ fn an_unlit_graph_receives_the_same_fog_as_the_unlit_material() {
         let clear = world_space_pixels(&gpu, 1, &material, None, &disabled, NO_EXTRA);
         let want = world_space_pixels(&gpu, 1, &material, None, &disabled, FOG);
         assert_ne!(want[1], clear[1], "fog must reach the {alpha_mode:?} box");
-        let graph = bake_graph(&gpu, &unlit_blue_graph(1.0), alpha_mode);
+        let graph = bake_graph(&unlit_blue_graph(1.0), alpha_mode);
         assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, FOG), want, "{alpha_mode:?}");
     }
 }
@@ -119,7 +118,7 @@ fn a_blended_unlit_graph_at_full_opacity_draws_as_an_opaque_one() {
     // A blended box writes no depth, so the sprites drawn after it cover it.
     let disabled = ["acacia::world_sprites"];
     let want = world_space_pixels(&gpu, 1, &unlit_blue(), None, &disabled, NO_EXTRA);
-    let graph = bake_graph(&gpu, &unlit_blue_graph(1.0), AlphaMode::Blend);
+    let graph = bake_graph(&unlit_blue_graph(1.0), AlphaMode::Blend);
     assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, NO_EXTRA), want);
 }
 
@@ -135,7 +134,7 @@ fn an_alpha_cutoff_keeps_the_graph_surface_above_it_and_cuts_the_one_below() {
         (unlit_blue_graph(0.75), true),
         (unlit_blue_graph(0.25), false),
     ] {
-        let graph = bake_graph(&gpu, &document, cutoff);
+        let graph = bake_graph(&document, cutoff);
         let [_, on_box, on_sprite] = graph_pixels(&gpu, 1, &graph, &[], NO_EXTRA);
         if kept {
             assert!(Pixel::Bluish.matches(on_box), "got {on_box:?}");
@@ -152,29 +151,27 @@ fn a_pbr_graph_renders_the_same_under_4x_multisampling() {
     };
     let disabled = ["acacia::world_sprites"];
     let want = world_space_pixels(&gpu, 4, &glowing_blue(), None, &disabled, NO_EXTRA);
-    let graph = bake_graph(
-        &gpu,
-        &glowing_blue_graph(1.0, default_pre_exposure()),
-        AlphaMode::Opaque,
-    );
+    let graph = bake_graph(&glowing_blue_graph(1.0, default_pre_exposure()), AlphaMode::Opaque);
     assert_eq!(graph_pixels(&gpu, 4, &graph, &disabled, NO_EXTRA), want);
 }
 
-/// A PBR graph writes the G-buffer and has no forward entry. The paths without
-/// a G-buffer leave it out, and do not bind its material to their pipelines.
+/// A PBR graph is an authored PBR surface, which every path draws as it draws
+/// the built-in PBR material, the paths without a G-buffer included.
 #[test]
-fn a_pbr_graph_is_left_out_of_the_paths_without_a_gbuffer() {
+fn a_pbr_graph_draws_as_the_pbr_material_on_the_paths_without_a_gbuffer() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let graph = bake_graph(
-        &gpu,
-        &glowing_blue_graph(1.0, default_pre_exposure()),
-        AlphaMode::Opaque,
-    );
-    for extra in [FORWARD, FORWARD_PLUS, ADVANCED_FORWARD] {
-        let [_, on_box, on_sprite] = graph_pixels(&gpu, 1, &graph, &[], extra);
-        assert_eq!(on_box, on_sprite, "the sprite shows where the box would be");
+    let disabled = ["acacia::world_sprites"];
+    let graph = bake_graph(&glowing_blue_graph(1.0, default_pre_exposure()), AlphaMode::Opaque);
+    for (name, extra) in [
+        ("forward", FORWARD),
+        ("forward+", FORWARD_PLUS),
+        ("advanced forward", ADVANCED_FORWARD),
+    ] {
+        let want = world_space_pixels(&gpu, 1, &glowing_blue(), None, &disabled, extra);
+        assert!(Pixel::Bluish.matches(want[1]), "{name}: got {want:?}");
+        assert_eq!(graph_pixels(&gpu, 1, &graph, &disabled, extra), want, "{name}");
     }
 }
 
@@ -185,7 +182,7 @@ fn an_unlit_graph_draws_on_the_forward_path() {
     };
     let want: UnlitMaterial = unlit_blue();
     let want = world_space_pixels(&gpu, 1, &want, None, &[], FORWARD);
-    let graph = bake_graph(&gpu, &unlit_blue_graph(1.0), AlphaMode::Opaque);
+    let graph = bake_graph(&unlit_blue_graph(1.0), AlphaMode::Opaque);
     assert_eq!(graph_pixels(&gpu, 1, &graph, &[], FORWARD), want);
 }
 

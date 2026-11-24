@@ -3,9 +3,8 @@ use acacia_graph::{
     EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
     GraphSourceDocument, GraphValue, GraphVariable, NodeId, PortId, VariableId, descriptor,
 };
-use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection, shader_graph_domain,
-};
+use acacia_render::material::{MATERIAL_INSTANCE_SCHEMA, MaterialShader, MaterialShaderRender};
+use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::support;
 
@@ -82,6 +81,35 @@ fn shader_graph_source() -> GraphSourceDocument {
     GraphSourceDocument::from_graph(graph).expect("valid shader graph source")
 }
 
+/// The palette's node of kind `key`.
+fn palette_node(key: &str) -> GraphNode {
+    acacia_shader::shader_graph_node_kinds()
+        .into_iter()
+        .find(|kind| kind.reference.key.as_str() == key)
+        .expect("the palette offers the node")
+        .instantiate([0.0, 0.0], None)
+        .expect("the palette node instantiates")
+}
+
+/// An edge from port `from.1` of one node to port `to.1` of another.
+fn value_edge(from: (&GraphNode, usize), to: (&GraphNode, usize)) -> GraphEdge {
+    let endpoint = |(node, port): (&GraphNode, usize)| GraphEndpoint {
+        node: node.id,
+        port: Some(node.ports[port].id),
+    };
+    GraphEdge {
+        id: EdgeId::new(),
+        kind: descriptor(Keys::EDGE_VALUE).unwrap(),
+        from: endpoint(from),
+        to: endpoint(to),
+        order: None,
+        properties: Default::default(),
+        extensions: Default::default(),
+    }
+}
+
+/// An unlit graph whose output is the constant `color` times a sample of the
+/// texture parameter, which defaults to `texture_id`.
 fn dependent_shader_graph_source(
     graph_id: GraphId,
     texture_id: acacia_core::AssetId,
@@ -92,8 +120,30 @@ fn dependent_shader_graph_source(
     source.nodes[0]
         .properties
         .insert(descriptor(Keys::PROPERTY_VALUE).unwrap().key, GraphValue::Color(color));
+    let texture = VariableId::new();
+    let mut parameter = GraphNode {
+        kind: descriptor(Keys::NODE_PARAMETER).unwrap(),
+        ..palette_node(Keys::NODE_CONSTANT_COLOR)
+    };
+    parameter.properties = [(
+        descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
+        GraphValue::Variable(texture),
+    )]
+    .into_iter()
+    .collect();
+    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].data_type = descriptor(Keys::TYPE_TEXTURE_2D).unwrap();
+    let sample = palette_node(Keys::NODE_SAMPLE_TEXTURE_2D);
+    let product = palette_node(Keys::NODE_MULTIPLY);
+    source.edges = vec![
+        value_edge((&parameter, 0), (&sample, 0)),
+        value_edge((&source.nodes[0], 0), (&product, 0)),
+        value_edge((&sample, 2), (&product, 1)),
+        value_edge((&product, 2), (&source.nodes[1], 0)),
+    ];
+    source.nodes.extend([parameter, sample, product]);
     source.variables.push(GraphVariable {
-        id: VariableId::new(),
+        id: texture,
         name: "Texture".to_owned(),
         data_type: descriptor(Keys::TYPE_TEXTURE_2D).unwrap(),
         scope: VariableScope::Input,
@@ -114,6 +164,11 @@ fn dependent_shader_graph_source(
         extensions: Default::default(),
     });
     GraphSourceDocument::from_graph(source).expect("valid dependent shader graph source")
+}
+
+/// The material shader a graph publishes, from its baked bytes.
+fn material_shader(bytes: &[u8]) -> MaterialShader {
+    acacia_binary::from_value(acacia_binary::binary_value::decode(bytes).unwrap()).unwrap()
 }
 
 fn graph_outputs(
@@ -182,6 +237,27 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
             .is_none(),
         "Graph import must not publish a baked view.acaciadata subasset"
     );
+    let material_entry = transaction
+        .registry()
+        .lookup_by_path("assets/lit.acaciadata#graph/material.acaciadata")
+        .expect("published material shader subasset");
+    assert_eq!(material_entry.type_name(), "acacia.material.materialshader");
+    let material_id = material_entry.id();
+    let material = material_shader(
+        &std::fs::read(
+            transaction
+                .output_path(material_id)
+                .expect("resolve material shader artifact path")
+                .expect("recorded material shader artifact path"),
+        )
+        .expect("material shader bytes"),
+    );
+    assert_eq!(material.shader.id(), asset_id);
+    assert!(
+        matches!(material.render, MaterialShaderRender::Unlit { .. }),
+        "{:?}",
+        material.render
+    );
     drop(transaction);
 
     let store = acacia_asset::ProjectImportStore::open(project.path()).expect("open import store");
@@ -190,8 +266,48 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
         .expect("read raw Stage 1 WGSL output")
         .expect("recorded raw Stage 1 WGSL output");
     let wgsl = String::from_utf8(raw_wgsl).expect("raw Stage 1 WGSL is UTF-8");
-    assert!(wgsl.contains("fn fs_main"));
+    assert!(wgsl.contains("fn sample_unlit_surface"));
     assert!(!wgsl.contains("type = \"Graph\""));
+
+    // The material the editor creates for a graph: an instance of the
+    // material shader the graph publishes, named by its subasset key.
+    let instance_path = asset_dir.join("lit_material.acaciadata");
+    std::fs::write(
+        &instance_path,
+        format!(
+            "type = \"acacia.material.materialinstance\"\nschema = {MATERIAL_INSTANCE_SCHEMA}\n\
+             shader = \"project://assets/lit.acaciadata#graph/material.acaciadata\"\n\n\
+             [surface]\nalpha_mode = {{ kind = \"opaque\" }}\ndouble_sided = false\n",
+        ),
+    )
+    .unwrap();
+    let instance_id = service
+        .import_file(&instance_path)
+        .expect("graph material instance imports")
+        .asset_id;
+    let transaction = service.begin().expect("inspect material instance import");
+    assert_eq!(
+        transaction
+            .registry()
+            .lookup(instance_id)
+            .expect("material instance entry")
+            .type_name(),
+        "acacia.material.materialinstance"
+    );
+    let instance = acacia_binary::binary_value::decode(
+        &std::fs::read(
+            transaction
+                .output_path(instance_id)
+                .expect("resolve material instance artifact path")
+                .expect("recorded material instance artifact path"),
+        )
+        .expect("material instance bytes"),
+    )
+    .expect("material instance decodes");
+    assert_eq!(
+        instance.get("shader").and_then(acacia_binary::Value::as_str),
+        Some(material_id.to_string().as_str())
+    );
 }
 
 #[test]
@@ -364,14 +480,18 @@ fn graph_reimport_replaces_all_outputs_and_failed_reimport_preserves_last_good()
     for output in &first_record.outputs {
         assert_eq!(output.dependencies, [texture_id]);
     }
-    let reflection_id = first_record
+    let material_id = first_record
         .outputs
         .iter()
-        .find(|output| output.type_name == "acacia.shader.shadergraphreflection")
-        .expect("reflection output")
+        .find(|output| output.type_name == "acacia.material.materialshader")
+        .expect("material shader output")
         .asset_id;
-    let reflection = ShaderGraphReflection::decode(&first_bytes[&reflection_id]).unwrap();
-    assert_eq!(reflection.textures[0].default_asset, Some(texture_id));
+    let texture_default = material_shader(&first_bytes[&material_id])
+        .properties
+        .iter()
+        .find(|property| property.name == "Texture")
+        .and_then(|property| property.texture_default());
+    assert_eq!(texture_default, Some(texture_id));
 
     let second_color = [0.8, 0.4, 0.2, 1.0];
     let mut second_graph = first_source.graph().clone();
@@ -407,7 +527,7 @@ fn graph_reimport_replaces_all_outputs_and_failed_reimport_preserves_last_good()
             format!("project://{shader_id}")
         );
     }
-    assert_ne!(first_bytes[&reflection_id], last_good_bytes[&reflection_id]);
+    assert_ne!(first_bytes[&material_id], last_good_bytes[&material_id]);
     let last_good_generation = service.begin().unwrap().base_generation_sha256().cloned();
 
     let mut invalid_graph = second_source.graph().clone();

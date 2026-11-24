@@ -537,17 +537,13 @@ pub(super) fn resolve_override_instance_binding<'a>(
     Some(OverrideInstanceBinding::Stripped { bind_group, ranges })
 }
 
-/// The bind group a built-in pipeline draws `material` with. A graph material
-/// has none: its bindings match only its own pipeline.
+/// The bind group a built-in pipeline draws `material` with.
 pub(super) fn resolve_builtin_bind_group(
     world: &World,
     res: &RenderResources<'_>,
     material_id: MaterialId,
     material: &dyn crate::material::Material,
 ) -> Option<BindGroup> {
-    if material.as_any().is::<crate::shader_graph::ShaderGraphMaterial>() {
-        return None;
-    }
     if let Some(store) = world.get_resource::<MaterialBindGroupStore>()
         && let Some(bg_id) = store.get_cached(material_id)
         && let Ok(bg) = res.bind_groups.get_group(bg_id)

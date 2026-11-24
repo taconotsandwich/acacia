@@ -89,6 +89,7 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/aerial.wgsl"),
         include_pair!("shaders/common/froxel.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/common/color.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
     define_sets: crate::surface_variants::UNLIT_DEFINE_SETS,
@@ -109,6 +110,7 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/aerial.wgsl"),
         include_pair!("shaders/common/froxel.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
+        include_pair!("shaders/common/color.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/common/noise.wgsl"),
         include_pair!("shaders/common/lod_dither.wgsl"),
@@ -506,12 +508,21 @@ pub fn surface_shader_contract(
     let (trusted, root_imports, pass_import) = match kind {
         SurfaceShaderKind::Pbr => (
             PBR_GBUFFER,
-            &["shaders/common/vertex.wgsl", "shaders/pbr/shading/surface.wgsl"][..],
+            &[
+                "shaders/common/vertex.wgsl",
+                "shaders/common/color.wgsl",
+                "shaders/common/screen_uv.wgsl",
+                "shaders/pbr/shading/surface.wgsl",
+            ][..],
             "shaders/pbr/passes.wgsl",
         ),
         SurfaceShaderKind::Unlit => (
             UNLIT_FORWARD,
-            &["shaders/common/vertex.wgsl"][..],
+            &[
+                "shaders/common/vertex.wgsl",
+                "shaders/common/color.wgsl",
+                "shaders/common/screen_uv.wgsl",
+            ][..],
             "shaders/unlit/passes.wgsl",
         ),
     };

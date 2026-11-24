@@ -79,7 +79,6 @@ fn transparent_cmd(
         crossfade: false,
         double_sided: false,
         instances: None,
-        pipeline_override: None,
         lod_fade: 0.0,
     }
 }

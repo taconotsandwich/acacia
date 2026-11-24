@@ -33,8 +33,8 @@ Package: `acacia-rendering`. Zone: runtime.
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
 | `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
-| `graph_authoring` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain (`graph-authoring`) |
-| `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` and naga validation; `GraphMaterialLayout` for bind group 3 |
+| `graph_authoring`, `graph_reflection` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain; `ShaderGraphReflection`: a compiled graph's master, uniforms and textures with their WGSL names (`graph-authoring`) |
+| `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` behind the surface contract's engine sources and naga validation; `GraphMaterialLayout` for bind group 3 |
 
 ## Key types
 
@@ -58,10 +58,11 @@ Package: `acacia-rendering`. Zone: runtime.
   the define sets it bakes and the flags it may not declare.
 - `SourceMap`: composed-output lines back to file and line, so
   `VariantValidationError` points at the authored file.
-- `CompiledShaderGraph`: what `compile_shader_graph` makes of a Shader
-  Graph document: WGSL, its `ShaderGraphReflection` and the WGSL name of
-  each authored element. Publishing it as assets is the job of
-  `acacia-material`'s `ShaderGraphCompiler`.
+- `CompiledShaderGraph`: `compile_shader_graph`'s result: the surface
+  provider its master's contract composes (`sample_pbr_surface` or
+  `sample_unlit_surface` and the material's bindings, importing nothing),
+  its `ShaderGraphReflection`, never an asset, and each authored
+  element's WGSL name.
 
 ## Flow
 
@@ -126,8 +127,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - `compute`: compute metadata on `Shader` (`acacia-gpu/compute`). On in
   `acacia-shader-aot`, `acacia-compute`, `acacia-compute-ffi` and the
   `acacia-compute` feature of `acacia-runtime`.
-- `graph-authoring`: `authoring` plus `graph_authoring` and
-  `graph_compiler`. On in `acacia-material` (`graph-authoring`) and
+- `graph-authoring`: `authoring` plus `graph_authoring`, `graph_compiler`
+  and `graph_reflection`. On in `acacia-material` (`graph-authoring`) and
   `acacia-rendering-editor`.
 
 ## Testing

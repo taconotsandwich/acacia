@@ -82,7 +82,6 @@ fn gbuffer_command() -> DrawCommand {
         crossfade: false,
         double_sided: false,
         instances: None,
-        pipeline_override: None,
         lod_fade: 0.0,
     }
 }

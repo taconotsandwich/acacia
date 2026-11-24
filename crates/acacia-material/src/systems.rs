@@ -5,10 +5,8 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, RenderLayers, WorldTransform3D};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, GpuRenderPipelineId,
-    PipelineCache, SamplerCache, ShaderModuleStore, TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, SamplerCache, TextureStore,
 };
-use acacia_render::RenderTargetSettings;
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
 use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
 use acacia_render3d::gpu_mesh::GpuMesh;
@@ -17,7 +15,6 @@ use acacia_render3d::{
     Camera3D, CameraOverlayStack, ExclusiveCamera3D, InstanceTable, LodCrossfade, LodIndex, MaterialId, MeshGpuStore,
     MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
-use acacia_shader::ShaderVariantCache;
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
@@ -27,7 +24,6 @@ use crate::draw::{
 };
 use crate::material::{MaterialPassInfo, MaterialPassMask, MaterialStore};
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
-use crate::shader_graph::{GraphPipelineLayouts, ShaderGraphMaterial, prepare_graph_pipeline};
 use crate::sort_key::SortKey;
 use acacia_core::AlphaMode;
 

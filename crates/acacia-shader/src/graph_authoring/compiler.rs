@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_core::VariableScope;
 use acacia_graph::{
     GraphCompileContext, GraphCompileError, GraphDiagnostic, GraphDocument, GraphElementId, validate_core,
 };
@@ -13,13 +14,16 @@ use super::{SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, failure, shade
 /// A Shader Graph compiled to WGSL, before anything publishes it as assets.
 #[derive(Debug, Clone)]
 pub struct CompiledShaderGraph {
+    /// The surface provider its master's surface contract composes: the
+    /// material's bindings and surface functions, importing nothing.
     pub wgsl: String,
     pub reflection: ShaderGraphReflection,
     /// The WGSL name each authored element compiled to.
     pub debug_symbols: BTreeMap<GraphElementId, String>,
 }
 
-/// Compile an authored Shader Graph document to WGSL and its reflection.
+/// Compile an authored Shader Graph document to its WGSL surface provider and
+/// its reflection.
 ///
 /// Diagnostics that do not fail the compile go to `context`. This is
 /// build/editor-facing only: runtime builds load what a publishing adapter
@@ -76,9 +80,25 @@ pub fn compile_shader_graph(
         context.push_diagnostic(diagnostic);
     }
 
+    // A parameter compiles to the WGSL names the layout gave its property.
+    let mut debug_symbols = lowered.debug_symbols;
+    for variable in &graph.variables {
+        if variable.scope != VariableScope::Input {
+            continue;
+        }
+        let symbol = if let Some(field) = compiled.layout.uniform_field(&variable.name) {
+            format!("material.{}", field.wgsl_name)
+        } else if let Some(slot) = compiled.layout.texture(&variable.name) {
+            format!("{}_texture", slot.wgsl_name)
+        } else {
+            continue;
+        };
+        debug_symbols.insert(GraphElementId::Variable(variable.id), symbol);
+    }
+
     Ok(CompiledShaderGraph {
         wgsl: compiled.wgsl,
         reflection,
-        debug_symbols: lowered.debug_symbols,
+        debug_symbols,
     })
 }

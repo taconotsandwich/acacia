@@ -4,7 +4,6 @@ use acacia_core::TextureColorSpace;
 
 use super::*;
 
-mod graph;
 mod object_materials;
 mod texture_resolution;
 
@@ -89,27 +88,17 @@ impl MaterialTextureKey {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-// Boxing the built-in variant would allocate per draw during cache lookups.
-#[allow(clippy::large_enum_variant)]
-enum MaterialBindGroupSignature {
-    BuiltIn(MaterialGpuSignature),
-    Reflected(graph::ReflectedMaterialSignature),
-}
-
 #[derive(Clone, Debug)]
 struct MaterialBindGroupEntry {
     buffer: Option<GpuBufferId>,
     bind_group: GpuBindGroupId,
-    layout: Option<GpuBindGroupLayoutId>,
-    signature: MaterialBindGroupSignature,
+    signature: MaterialGpuSignature,
     last_used_frame: u64,
 }
 
 pub struct MaterialBindGroupStore {
     entries: HashMap<MaterialId, MaterialBindGroupEntry>,
     reported_unsupported_static: HashSet<MaterialId>,
-    reflected_layouts: Vec<(graph::ReflectedLayoutSignature, GpuBindGroupLayoutId)>,
     textures: HashMap<MaterialTextureKey, MaterialTextureEntry>,
     frame: u64,
 }
@@ -121,7 +110,6 @@ impl MaterialBindGroupStore {
         Self {
             entries: HashMap::new(),
             reported_unsupported_static: HashSet::new(),
-            reflected_layouts: Vec::new(),
             textures: HashMap::new(),
             frame: 0,
         }
@@ -161,8 +149,7 @@ impl MaterialBindGroupStore {
             return None;
         }
         let texture_bindings = self.resolve_pipeline_textures(material, gpu, textures, samplers, white_texture);
-        let signature =
-            MaterialBindGroupSignature::BuiltIn(material.gpu_signature_for_textures(&texture_bindings, profiles));
+        let signature = material.gpu_signature_for_textures(&texture_bindings, profiles);
 
         if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
             return Some(bind_group);
@@ -181,7 +168,6 @@ impl MaterialBindGroupStore {
             MaterialBindGroupEntry {
                 buffer: Some(buffer),
                 bind_group,
-                layout: None,
                 signature,
                 last_used_frame: self.frame,
             },
@@ -192,7 +178,7 @@ impl MaterialBindGroupStore {
     fn cached_bind_group(
         &mut self,
         material_id: MaterialId,
-        signature: &MaterialBindGroupSignature,
+        signature: &MaterialGpuSignature,
     ) -> Option<GpuBindGroupId> {
         let frame = self.frame;
         self.entries
