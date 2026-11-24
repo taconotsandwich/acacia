@@ -105,7 +105,7 @@ inspect *args:
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} inspect "$0" "$@"; done
     case "${1-}" in
     glyph-digest) shift; exec cargo run --quiet -p acacia-ui-text --example glyph_digest --locked -- "$@" ;;
-    *) exec cargo run --quiet -p acacia-dev-inspect --locked -- "$@" ;;
+    *) exec cargo run --quiet -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked -- "$@" ;;
     esac
 
 # Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.

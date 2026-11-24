@@ -106,7 +106,7 @@ fast-dev-tests-formal:
 [metadata("id=fast.dev-tests-inspect", "timeout=3600", "host=dev-only-host", "resource=acacia-dev-test-bin", "kind=libtest")]
 [env("CARGO_TARGET_DIR", justfile_directory() / "target/acacia-dev/dev-tests")]
 fast-dev-tests-inspect:
-    cargo test -p acacia-dev-inspect --locked
+    cargo test -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked
 
 # LTC table generator unit tests
 [private, group("fast")]
