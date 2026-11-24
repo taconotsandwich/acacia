@@ -581,6 +581,7 @@ editor_manifest_feature_entries = ["dep:acacia-cloth", "acacia-cloth/authoring",
 facade_features = ["acacia-cloth"]
 facade_feature_entries = ["dep:acacia-cloth-runtime", "acacia-cloth-runtime/runtime-render"]
 build_feature_entries = ["dep:acacia-cloth"]
+acceptance_feature_entries = ["dep:acacia-cloth", "acacia-cloth/runtime-render"]
 
 [[packages]]
 id = "acacia-environment3d"

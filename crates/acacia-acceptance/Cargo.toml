@@ -544,6 +544,8 @@ acacia-cloth = [
     "acacia-import?/acacia-cloth",
     "acacia?/acacia-cloth",
     "acacia-editor-shaders?/acacia-cloth",
+    "dep:acacia-cloth",
+    "acacia-cloth/runtime-render",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
@@ -781,6 +783,7 @@ acacia-binary = { path = "../acacia-binary" }
 # The in-process platform build plays the c11 fixture, which selects the window
 # package; the build tool refuses a project package it was built without.
 acacia-build = { path = "../acacia-build", default-features = false, features = ["scripting", "scripting-rs", "acacia-window"], optional = true }
+acacia-cloth = { path = "../acacia-cloth", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol", "loader"] }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }

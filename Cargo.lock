@@ -102,6 +102,7 @@ dependencies = [
  "acacia-binary",
  "acacia-bindgen",
  "acacia-build",
+ "acacia-cloth",
  "acacia-compute-ffi",
  "acacia-console",
  "acacia-core",
