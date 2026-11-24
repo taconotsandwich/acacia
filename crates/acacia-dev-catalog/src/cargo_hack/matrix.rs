@@ -156,6 +156,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-editor",
     "acacia-import",
     "acacia-import-core",
+    "acacia-tilemap-import",
 ];
 
 fn base_args(package: &Package<'_>, target: Target) -> Vec<String> {

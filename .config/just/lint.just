@@ -199,6 +199,7 @@ _lint-runtime *args:
         -p acacia-test-runner \
         -p acacia-tilemap \
         -p acacia-tilemap-ffi \
+        -p acacia-tilemap-import \
         -p acacia-tilemap3d-ffi \
         -p acacia-tree \
         -p acacia-tween \
@@ -255,7 +256,6 @@ _lint-runtime *args:
         --features acacia-import/acacia-import-fbx \
         --features acacia-import/acacia-import-gltf \
         --features acacia-import/acacia-rendering \
-        --features acacia-import/acacia-rendering2d \
         --features acacia-import/import-worker \
         --features acacia-import/import-worker-fixtures \
         --features acacia-import-cli/acacia-import-fbx \

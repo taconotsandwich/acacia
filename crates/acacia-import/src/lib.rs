@@ -46,24 +46,6 @@ mod terrain_data_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 #[path = "tests/test_support/mod.rs"]
 pub(crate) mod test_support;
-#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
-mod tile_data_importer;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tiled_map;
-#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
-mod tiled_map_importer;
-#[cfg(feature = "acacia-tilemap")]
-mod tiled_object;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tiled_tileset;
-#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
-mod tiled_tileset_emit;
-#[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
-mod tileset_importer;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tileset_settings;
-#[cfg(feature = "acacia-tilemap")]
-pub mod tileset_slicing;
 #[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
 mod ui_document_importer;
 #[cfg(all(feature = "acacia-ui", any(test, feature = "import-worker")))]
@@ -121,22 +103,4 @@ pub use project_service::{
     ProjectImportTransaction,
 };
 pub use systems::poll_watcher_system;
-#[cfg(feature = "acacia-tilemap")]
-pub use tiled_map::{
-    EmbeddedTileset, Layer, ObjectLayer, ObjectShape, Orientation, PropertyValue, RenderOrder,
-    TileDef, TileLayer, TiledMap, TiledObject, TiledParseError, TilesetImage, TilesetRef,
-    from_str as tiled_from_str, from_tmj_str, from_tmx_str,
-};
-#[cfg(feature = "acacia-tilemap")]
-pub use tiled_tileset::{
-    TiledTileset, from_str as tiled_tileset_from_str, from_tsj_str, from_tsx_str,
-};
-#[cfg(feature = "acacia-tilemap")]
-pub use tileset_settings::{
-    GridParams, SimpleCollision, SlicingMode, TileCollisionSettings, TileOverride,
-    TilesetColorSpace, TilesetFilter, TilesetImportSettings, TilesetSettingsError,
-    TilesetSliceSettings, TilesetTextureSettings, TilesetWrap, merge_with_defaults,
-};
-#[cfg(feature = "acacia-tilemap")]
-pub use tileset_slicing::{SlicedTile, slice_grid, to_stored_tileset};
 pub use watcher::{AssetWatcher, WatchBatch, watch_notify};

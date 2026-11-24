@@ -31,8 +31,6 @@ mod native_importer_workflow;
 mod strict_contract;
 #[cfg(feature = "import-worker-fixtures")]
 mod support;
-#[cfg(all(feature = "acacia-rendering2d", feature = "import-worker-fixtures"))]
-mod tiled_full_pipeline;
 #[cfg(feature = "import-worker-fixtures")]
 mod worker_process;
 

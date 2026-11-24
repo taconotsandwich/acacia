@@ -2424,17 +2424,16 @@ dependencies = [
  "acacia-terrain",
  "acacia-terrain-import",
  "acacia-tilemap",
+ "acacia-tilemap-import",
  "acacia-ui-authoring",
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-text",
  "acacia-video",
  "acacia-video-ffmpeg",
- "base64 0.23.1",
  "crossbeam-channel",
  "crunch",
  "flacenc",
- "flate2",
  "glam 0.34.2",
  "glob",
  "hound",
@@ -2442,7 +2441,6 @@ dependencies = [
  "insta",
  "libc",
  "ogg 0.9.2",
- "quick-xml 0.42.0",
  "ropus",
  "serde",
  "serde_json",
@@ -2454,7 +2452,6 @@ dependencies = [
  "ureq",
  "usvg",
  "uuid",
- "zstd",
 ]
 
 [[package]]
@@ -4227,6 +4224,37 @@ dependencies = [
  "acacia-loader",
  "acacia-scripting-ffi",
  "acacia-tilemap",
+]
+
+[[package]]
+name = "acacia-tilemap-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render2d",
+ "acacia-tilemap",
+ "base64 0.23.1",
+ "flate2",
+ "glam 0.34.2",
+ "image",
+ "quick-xml 0.42.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "tracing",
+ "uuid",
+ "zstd",
 ]
 
 [[package]]

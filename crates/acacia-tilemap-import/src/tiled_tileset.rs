@@ -125,7 +125,6 @@ pub(super) fn normalize_grid(tileset: &mut TiledTileset) -> Result<(), TiledPars
     Ok(())
 }
 
-#[cfg(any(test, feature = "import-worker"))]
 pub(crate) fn resolve_image_dimensions(
     tileset: &TiledTileset,
     decoded_width: u32,
@@ -155,7 +154,6 @@ fn cells_that_fit(extent: u32, tile: u32, spacing: u32, margin: u32) -> u32 {
     ((extent - margins + spacing) / (tile + spacing)) as u32
 }
 
-#[cfg(any(test, feature = "import-worker"))]
 fn validate_rects_fit(
     tileset: &TiledTileset,
     image_width: u32,
@@ -187,7 +185,6 @@ fn validate_rects_fit(
 /// Reject animation frames that could never play: every frame must show a
 /// tile of this tileset, for at least one millisecond. Runs once the decoded
 /// image has fixed the tile count.
-#[cfg(any(test, feature = "import-worker"))]
 fn validate_animations(tileset: &TiledTileset) -> Result<(), TiledParseError> {
     for tile in &tileset.tiles {
         for (index, frame) in tile.animation.iter().enumerate() {

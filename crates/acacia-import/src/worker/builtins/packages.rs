@@ -275,9 +275,7 @@ fn register_tilemap_importers(
     if !package_enabled(PACKAGE_TILEMAP) {
         return;
     }
-    registry.register_builtin(crate::tileset_importer::TilesetImporter);
-    registry.register_builtin(crate::tiled_map_importer::TiledMapImporter);
-    registry.register_builtin(crate::tile_data_importer::TileDataImporter);
+    acacia_tilemap_import::register(registry);
 }
 
 #[cfg(feature = "acacia-terrain3d")]

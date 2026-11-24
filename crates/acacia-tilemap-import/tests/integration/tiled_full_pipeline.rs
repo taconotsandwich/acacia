@@ -1,21 +1,12 @@
-//! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
-//!
-//! Per-commit tests already cover the parser, the importer's individual
-//! emissions, and a `TileDataLoader` byte round-trip. This file goes one step
-//! further: drive a Tiled map through the public worker-backed import pipeline
-//! that downstream callers (the editor, `acacia build`) actually use, then
-//! decode the emitted packed Node cache file through `acacia_node::NodeFile` to
-//! confirm the importer's output is loadable by the runtime's node-file path.
-
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{DescriptorKey, FieldId};
+use acacia_asset::Importer;
 use acacia_core::AssetId;
 use acacia_node::NodeFile;
+use acacia_tilemap_import::TiledMapImporter;
 use image::RgbaImage;
-
-use crate::support;
 
 const TMJ_MAP_WITH_OBJECTS: &str = r#"{
     "version": "1.10", "tiledversion": "1.10.0",
@@ -135,34 +126,26 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
     let map_path = asset_dir.join("level.tmj");
     fs::write(&map_path, TMJ_MAP_WITH_OBJECTS).expect("write tmj fixture");
 
-    let service = support::import_service(
-        asset_dir
-            .parent()
-            .expect("asset directory has project root"),
-        acacia_asset::ImportTarget::default(),
-        &["acacia-rendering2d", "acacia-tilemap"],
+    let asset_id = AssetId::new();
+    let ctx = acacia_import_test_support::requests::execute_request(
+        asset_id,
+        map_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
     );
-    let asset_id = service
-        .import_file(&map_path)
-        .expect("Tiled map import succeeds end-to-end")
-        .asset_id;
-
-    // The registry now knows about the .tmj asset.
-    let transaction = service.begin().expect("inspect tiled map import");
-    let registry_entry = transaction
-        .registry()
-        .lookup(asset_id)
-        .expect("registry entry for the imported tmj");
+    let result = TiledMapImporter
+        .execute(&ctx, &mut ())
+        .expect("Tiled map import succeeds end-to-end");
+    let node_output = result
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "acacia.node.nodeasset")
+        .expect("Tiled map emits a Node output");
     assert_eq!(
-        registry_entry.path(),
-        "assets/level.tmj",
-        "registry should store the canonical project asset path"
+        node_output.asset_id, asset_id,
+        "Node output is the source asset"
     );
-
-    let node_path = transaction
-        .output_path(asset_id)
-        .expect("resolve primary node output")
-        .expect("manifest records the primary node output");
+    let node_path = Path::new(&node_output.output_path);
     assert!(
         node_path.exists(),
         "packed Node cache file should be on disk at {}",
@@ -171,7 +154,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // Decode the exact packed representation consumed by NodeAssetLoader, then
     // run the strict typed-dimension validation used by instance expansion.
-    let node_bytes = fs::read(&node_path).expect("read packed Node file");
+    let node_bytes = fs::read(node_path).expect("read packed Node file");
     let node_file: NodeFile =
         acacia_node::binary::read_binary(&node_bytes).expect("decode packed NodeFile");
     let dimensions = acacia_node::load::resolve_typed_node_dimensions(&node_file)
@@ -262,10 +245,12 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
 
     // The baked tile-data cache file should exist on disk under the same
     // target directory so the runtime loader can read it.
-    let tile_data_path = transaction
-        .output_path(tile_data_id)
-        .expect("resolve tile data output")
-        .expect("manifest records tile data output");
+    let tile_data_path = result
+        .outputs
+        .iter()
+        .find(|output| output.asset_id == tile_data_id)
+        .map(|output| Path::new(&output.output_path))
+        .expect("Tiled map emits the referenced tile data output");
     assert!(
         tile_data_path.exists(),
         "baked tile data should exist at {}",
