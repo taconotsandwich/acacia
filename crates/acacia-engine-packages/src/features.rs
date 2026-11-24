@@ -206,7 +206,7 @@ fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
         // The crates the GPU scene tests, benches and examples drive beside
         // the baked packages; the baking hosts leave them off.
         CargoFeatureContext::ShaderAot => &["render-tests"],
-        CargoFeatureContext::Acceptance => &["harness"],
+        CargoFeatureContext::Acceptance => &["harness", "facade"],
         _ => &[],
     }
 }
@@ -325,6 +325,11 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             Forward {
                 krate: "acacia-import",
                 context: CargoFeatureContext::Import,
+                optional: true,
+            },
+            Forward {
+                krate: "acacia",
+                context: CargoFeatureContext::Facade,
                 optional: true,
             },
         ],

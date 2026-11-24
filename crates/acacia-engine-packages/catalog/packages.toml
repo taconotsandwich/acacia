@@ -320,7 +320,7 @@ editor_host_feature_entries = ["dep:acacia-light3d", "dep:acacia-lightbake", "de
 build_feature_entries = ["dep:acacia-render3d", "dep:acacia-light3d", "dep:acacia-material"]
 cli_feature_entries = ["dep:acacia-light3d"]
 shader_aot_feature_entries = ["dep:acacia-light3d", "dep:acacia-line", "dep:acacia-material", "dep:acacia-render3d"]
-acceptance_feature_entries = ["dep:acacia-mesh", "dep:acacia-material"]
+acceptance_feature_entries = ["dep:acacia-mesh", "dep:acacia-material", "dep:acacia-render3d"]
 
 [[packages]]
 id = "acacia-import-gltf"
@@ -501,6 +501,7 @@ facade_features = ["acacia-audio"]
 facade_feature_entries = ["dep:acacia-audio", "acacia-tween?/audio"]
 editor_host_feature_entries = ["acacia-editor-manifest?/editor-package-acacia-audio", "dep:acacia-audio", "acacia-tween?/audio"]
 build_feature_entries = ["dep:acacia-audio"]
+acceptance_feature_entries = ["dep:acacia-audio"]
 
 [[packages]]
 id = "acacia-graph"

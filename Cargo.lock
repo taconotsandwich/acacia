@@ -76,10 +76,12 @@ dependencies = [
 name = "acacia-acceptance"
 version = "0.1.0"
 dependencies = [
+ "acacia",
  "acacia-acceptance-native-script-probe",
  "acacia-animation3d",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio",
  "acacia-binary",
  "acacia-build",
  "acacia-core",
@@ -111,6 +113,7 @@ dependencies = [
  "acacia-process-supervisor",
  "acacia-render",
  "acacia-render2d",
+ "acacia-render3d",
  "acacia-runtime",
  "acacia-script-cs",
  "acacia-script-rs",

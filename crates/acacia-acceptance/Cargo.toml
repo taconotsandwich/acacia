@@ -45,7 +45,7 @@ required-features = ["acacia-rendering3d", "acacia-ui"]
 [[test]]
 name = "core_vertical"
 path = "tests/core_vertical.rs"
-required-features = ["acacia-audio", "acacia-input", "acacia-physics3d", "acacia-rendering3d"]
+required-features = ["facade", "acacia-audio", "acacia-input", "acacia-physics3d", "acacia-rendering3d"]
 
 # Each test below spans two packages and builds with only those two.
 [[test]]
@@ -95,8 +95,19 @@ harness = [
     "dep:acacia-build",
     "dep:acacia-import-cli",
 ]
+# The facade, for the tests that install packages through it as a game does.
+# The facade is authoring-free, so the node save/load round trip takes the
+# per-component serialize descriptors from authoring builds of the package
+# crates the selected packages turn on.
+facade = [
+    "dep:acacia",
+    "acacia-audio?/authoring",
+    "acacia-physics3d?/authoring",
+    "acacia-render3d?/authoring",
+]
 default = [
     "harness",
+    "facade",
     "acacia-core",
     "acacia-script-cs",
     "acacia-script-rs",
@@ -153,7 +164,10 @@ default = [
     "acacia-platform-ios-sim",
     "acacia-platform-web",
 ]
-acacia-core = ["acacia-import?/acacia-core"]
+acacia-core = [
+    "acacia-import?/acacia-core",
+    "acacia?/acacia-core",
+]
 acacia-script-cs = [
     "acacia-core",
     "acacia-import?/scripting",
@@ -175,12 +189,14 @@ acacia-input = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-input",
     "acacia-import?/acacia-input",
+    "acacia?/acacia-input",
     "dep:acacia-input",
 ]
 acacia-rendering = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-rendering",
     "acacia-import?/acacia-rendering",
+    "acacia?/acacia-rendering",
     "dep:acacia-gpu",
     "dep:acacia-render",
 ]
@@ -188,17 +204,20 @@ acacia-compute = [
     "acacia-rendering",
     "acacia-editor-runtime?/editor-package-acacia-compute",
     "acacia-import?/acacia-compute",
+    "acacia?/acacia-compute",
 ]
 acacia-window = [
     "acacia-rendering",
     "acacia-editor-runtime?/editor-package-acacia-window",
     "acacia-import?/acacia-window",
+    "acacia?/acacia-window",
     "dep:acacia-window",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
     "acacia-editor-runtime?/editor-package-acacia-rendering2d",
     "acacia-import?/acacia-rendering2d",
+    "acacia?/acacia-rendering2d",
     "dep:acacia-render2d",
     "acacia-render2d/render",
 ]
@@ -206,11 +225,13 @@ acacia-animation2d = [
     "acacia-rendering2d",
     "acacia-editor-runtime?/editor-package-acacia-animation2d",
     "acacia-import?/acacia-animation2d",
+    "acacia?/acacia-animation2d",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
     "acacia-editor-runtime?/editor-package-acacia-tilemap",
     "acacia-import?/acacia-tilemap",
+    "acacia?/acacia-tilemap",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
 ]
@@ -224,11 +245,13 @@ acacia-lighting2d = [
     "acacia-rendering2d",
     "acacia-editor-runtime?/editor-package-acacia-lighting2d",
     "acacia-import?/acacia-lighting2d",
+    "acacia?/acacia-lighting2d",
 ]
 acacia-post = [
     "acacia-rendering",
     "acacia-editor-runtime?/editor-package-acacia-post",
     "acacia-import?/acacia-post",
+    "acacia?/acacia-post",
     "dep:acacia-post",
 ]
 acacia-rendering3d = [
@@ -236,8 +259,10 @@ acacia-rendering3d = [
     "acacia-post",
     "acacia-editor-runtime?/editor-package-acacia-rendering3d",
     "acacia-import?/acacia-rendering3d",
+    "acacia?/acacia-rendering3d",
     "dep:acacia-mesh",
     "dep:acacia-material",
+    "dep:acacia-render3d",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",
@@ -256,6 +281,7 @@ acacia-terrain2d = [
     "acacia-rendering2d",
     "acacia-editor-runtime?/editor-package-acacia-terrain2d",
     "acacia-import?/acacia-terrain2d",
+    "acacia?/acacia-terrain2d",
     "dep:acacia-terrain",
     "acacia-terrain/terrain2d",
 ]
@@ -263,6 +289,7 @@ acacia-terrain3d = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-terrain3d",
     "acacia-import?/acacia-terrain3d",
+    "acacia?/acacia-terrain3d",
     "dep:acacia-terrain",
     "acacia-terrain/terrain3d",
 ]
@@ -270,6 +297,7 @@ acacia-tilemap3d = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-tilemap3d",
     "acacia-import?/acacia-tilemap3d",
+    "acacia?/acacia-tilemap3d",
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap3d",
 ]
@@ -278,6 +306,7 @@ acacia-ui = [
     "acacia-window",
     "acacia-editor-runtime?/editor-package-acacia-ui",
     "acacia-import?/acacia-ui",
+    "acacia?/acacia-ui",
     "dep:acacia-ui",
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-paint",
@@ -286,22 +315,27 @@ acacia-audio = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-audio",
     "acacia-import?/acacia-audio",
+    "acacia?/acacia-audio",
+    "dep:acacia-audio",
 ]
 acacia-graph = [
     "acacia-ui",
     "acacia-editor-runtime?/editor-package-acacia-graph",
     "acacia-import?/acacia-graph",
+    "acacia?/acacia-graph",
 ]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "acacia-editor-runtime?/editor-package-acacia-video",
     "acacia-import?/acacia-video",
+    "acacia?/acacia-video",
 ]
 acacia-physics2d = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-physics2d",
     "acacia-import?/acacia-physics2d",
+    "acacia?/acacia-physics2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "acacia-terrain?/physics-2d",
@@ -311,6 +345,7 @@ acacia-physics3d = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-physics3d",
     "acacia-import?/acacia-physics3d",
+    "acacia?/acacia-physics3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
     "acacia-animation3d?/physics",
@@ -322,16 +357,19 @@ acacia-cloth = [
     "acacia-physics3d",
     "acacia-editor-runtime?/editor-package-acacia-cloth",
     "acacia-import?/acacia-cloth",
+    "acacia?/acacia-cloth",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-environment3d",
     "acacia-import?/acacia-environment3d",
+    "acacia?/acacia-environment3d",
 ]
 acacia-animation3d = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-animation3d",
     "acacia-import?/acacia-animation3d",
+    "acacia?/acacia-animation3d",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
 ]
@@ -341,22 +379,26 @@ acacia-timeline = [
     "acacia-tweening",
     "acacia-editor-runtime?/editor-package-acacia-timeline",
     "acacia-import?/acacia-timeline",
+    "acacia?/acacia-timeline",
 ]
 acacia-tweening = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-tweening",
     "acacia-import?/acacia-tweening",
+    "acacia?/acacia-tweening",
 ]
 acacia-cameras = [
     "acacia-core",
     "acacia-tweening",
     "acacia-editor-runtime?/editor-package-acacia-cameras",
     "acacia-import?/acacia-cameras",
+    "acacia?/acacia-cameras",
 ]
 acacia-navigation2d = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-navigation2d",
     "acacia-import?/acacia-navigation2d",
+    "acacia?/acacia-navigation2d",
     "dep:acacia-navigation-core",
     "dep:acacia-navigation2d",
 ]
@@ -364,6 +406,7 @@ acacia-navigation3d = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-navigation3d",
     "acacia-import?/acacia-navigation3d",
+    "acacia?/acacia-navigation3d",
     "dep:acacia-navigation-core",
     "dep:acacia-navigation3d",
 ]
@@ -371,43 +414,51 @@ acacia-networking = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-networking",
     "acacia-import?/acacia-networking",
+    "acacia?/acacia-networking",
     "dep:acacia-net",
 ]
 acacia-http = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-http",
     "acacia-import?/acacia-http",
+    "acacia?/acacia-http",
 ]
 acacia-persistence = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-persistence",
     "acacia-import?/acacia-persistence",
+    "acacia?/acacia-persistence",
     "dep:acacia-storage",
 ]
 acacia-behavior = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-behavior",
     "acacia-import?/acacia-behavior",
+    "acacia?/acacia-behavior",
 ]
 acacia-collections = [
     "acacia-core",
     "acacia-editor-runtime?/editor-package-acacia-collections",
     "acacia-import?/acacia-collections",
+    "acacia?/acacia-collections",
 ]
 acacia-particles2d = [
     "acacia-rendering2d",
     "acacia-editor-runtime?/editor-package-acacia-particles2d",
     "acacia-import?/acacia-particles2d",
+    "acacia?/acacia-particles2d",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-particles3d",
     "acacia-import?/acacia-particles3d",
+    "acacia?/acacia-particles3d",
 ]
 acacia-water = [
     "acacia-rendering3d",
     "acacia-editor-runtime?/editor-package-acacia-water",
     "acacia-import?/acacia-water",
+    "acacia?/acacia-water",
     "dep:acacia-water",
 ]
 acacia-platform-build = ["acacia-core"]
@@ -425,9 +476,11 @@ acacia-platform-web = ["acacia-platform-build"]
 
 [dependencies]
 acacia-acceptance-native-script-probe = { path = "test-support/native-script-probe" }
+acacia = { path = "../acacia", default-features = false, features = ["std"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
+acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 # The in-process platform build plays the c11 fixture, which selects the window
 # package; the build tool refuses a project package it was built without.
@@ -460,6 +513,7 @@ acacia-post = { path = "../acacia-post", optional = true }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["input-maps", "parallel", "scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["plugin", "std"] }
