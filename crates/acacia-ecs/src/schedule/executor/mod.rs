@@ -51,6 +51,18 @@ impl Stopwatch {
     }
 }
 
+/// One system's time in a profiled run.
+#[derive(Debug)]
+pub struct NodeTiming {
+    pub name: String,
+    pub duration_us: f64,
+    /// 0 when the system ran outside the rayon pool, on the schedule thread;
+    /// otherwise one more than the rayon worker's index.
+    pub thread: usize,
+    /// Whether the system took the whole world, and so ran as a barrier.
+    pub exclusive: bool,
+}
+
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 
 struct SystemEntry {
@@ -223,8 +235,13 @@ impl PhaseExecutor {
         }
     }
 
-    /// Initialize all systems and build the dependency graph.
+    /// Initialize all systems and build the dependency graph. Every change to
+    /// the nodes or their ordering drops the graph, so a phase that still has
+    /// one is already initialized.
     pub fn initialize(&mut self, world: &mut World) {
+        if self.graph.is_some() {
+            return;
+        }
         self.apply_ordering();
 
         for node in &mut self.nodes {

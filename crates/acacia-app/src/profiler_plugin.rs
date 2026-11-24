@@ -155,7 +155,7 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
                 name: st.name,
                 phase: st.phase,
                 duration_us: st.duration_us,
-                thread_index: 0,
+                thread_index: st.thread_index,
             })
             .collect();
 

@@ -16,8 +16,18 @@ tracing.workspace = true
 rapier3d.workspace = true
 hashbrown.workspace = true
 
+[features]
+# Threaded phase execution, as a shipped game runs its schedule.
+parallel = ["acacia-ecs/parallel"]
+# Rapier's own threaded pipeline. Without threads, as on wasm, rayon runs its
+# work on the calling thread.
+parallel-pipeline = ["rapier3d/parallel"]
+# Per-system frame timings from the scheduler.
+profiler = ["acacia-ecs/profiler"]
+
 [dev-dependencies]
-acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime", "physics"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-animation3d ={ path = "../acacia-animation3d", features = ["runtime", "physics"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 # The rigidbody FFI cases that need a live body live in
@@ -29,6 +39,10 @@ acacia-scripting-core = { path = "../acacia-scripting-core", features = ["manage
 serde_json.workspace = true
 insta.workspace = true
 uuid.workspace = true
+
+[[example]]
+name = "tier_stress"
+required-features = ["parallel", "profiler"]
 
 [lints]
 workspace = true

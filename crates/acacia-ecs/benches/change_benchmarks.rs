@@ -60,6 +60,7 @@ fn bench_change_mutable_rows(
             ("ecs.mutable-rows.1000", 1_000_u32),
             ("ecs.mutable-rows.10000", 10_000_u32),
             ("ecs.mutable-rows.100000", 100_000_u32),
+            ("ecs.mutable-rows.1000000", 1_000_000_u32),
         ],
         |b, &rows| {
             let mut world = world_with_positions(rows, sample_bias);

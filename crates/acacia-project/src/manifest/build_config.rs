@@ -216,6 +216,11 @@ pub struct BuildFeaturesSection {
     /// a release build; a game whose phases never fill a pool pays only the
     /// registry for it.
     pub parallel: bool,
+    /// Run Rapier's 3D pipeline on the worker pool too. Default `false`: on
+    /// bodies that do not touch, its threads cost more than they save until a
+    /// scene holds tens of thousands of bodies, so a project turns it on when
+    /// its own scenes are large or contact heavy.
+    pub physics3d_parallel: bool,
     /// Keep the input action-map layer compiled in. Default `true`. `false`
     /// drops input config parsing, bindings, processors, interactions,
     /// contexts, the intent log, accessibility, rebinding and frame snapshots;
@@ -309,6 +314,7 @@ impl Default for BuildFeaturesSection {
             hot_reload: true,
             submit_validation: true,
             parallel: true,
+            physics3d_parallel: false,
             input_maps: true,
             platform_accessibility: true,
             linux_x11: true,

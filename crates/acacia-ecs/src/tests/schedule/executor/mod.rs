@@ -106,6 +106,42 @@ fn rebuilding_graph_after_adding_system_does_not_reinitialize_old_systems() {
 }
 
 #[test]
+fn initialize_rebuilds_the_graph_only_after_a_change() {
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let mut world = World::new();
+    let mut executor = PhaseExecutor::new();
+    executor.add_system_to_set("first", Box::new(LoggingSystem::new("first", log.clone())));
+    executor.add_system_to_set(
+        "second",
+        Box::new(LoggingSystem::new("second", log.clone())),
+    );
+    executor.configure_set_order("first", "second");
+    executor.initialize(&mut world);
+    // The first node's dependents list is a fresh allocation in every build,
+    // made while the previous graph is still alive.
+    let graph_build = |executor: &PhaseExecutor| {
+        let graph = executor
+            .graph
+            .as_ref()
+            .expect("initialized executor has a graph");
+        graph.dependents(0).as_ptr()
+    };
+    let built = graph_build(&executor);
+
+    executor.initialize(&mut world);
+    assert_eq!(graph_build(&executor), built);
+
+    executor.configure_set_order("first", "second");
+    executor.initialize(&mut world);
+    assert_eq!(graph_build(&executor), built);
+
+    executor.add_system(Box::new(LoggingSystem::new("third", log)));
+    executor.initialize(&mut world);
+    assert_ne!(graph_build(&executor), built);
+    assert_eq!(executor.graph.as_ref().map(SystemGraph::len), Some(3));
+}
+
+#[test]
 fn keyed_upsert_replaces_in_place_and_remove_reconciles() {
     let key = ScheduleNodeKey::new(4, 9);
     let log = Arc::new(Mutex::new(Vec::new()));

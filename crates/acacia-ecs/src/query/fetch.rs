@@ -152,6 +152,46 @@ pub struct WriteFetch<'q, T> {
     write_cursor: ChangeCursor,
 }
 
+/// The change mark for one fetched row, at its query's write cursor.
+pub(super) struct RowMark<'q> {
+    change_trackers: &'q ComponentChangeTrackers,
+    row: usize,
+    write_cursor: ChangeCursor,
+}
+
+impl RowMark<'_> {
+    pub(super) fn mark(self) {
+        self.change_trackers
+            .mark_changed(self.row, self.write_cursor);
+    }
+}
+
+impl<'q, T> WriteFetch<'q, T> {
+    /// Take a monotonically increasing row from this fetch's range, leaving
+    /// it unmarked until its mark is applied.
+    pub(super) fn take(&mut self, row: usize) -> (&'q mut T, RowMark<'q>) {
+        assert!(
+            row >= self.next_row,
+            "query rows must increase monotonically"
+        );
+        let values = core::mem::take(&mut self.values);
+        let (_, remaining) = values
+            .split_at_mut_checked(row - self.next_row)
+            .expect("query row is outside its component slice");
+        let (value, tail) = remaining
+            .split_first_mut()
+            .expect("query row is outside its component slice");
+        self.values = tail;
+        self.next_row = row + 1;
+        let mark = RowMark {
+            change_trackers: self.change_trackers,
+            row,
+            write_cursor: self.write_cursor,
+        };
+        (value, mark)
+    }
+}
+
 impl<T: Component> WorldQuery for &mut T {
     type Guard<'w> = WriteGuard<'w, T>;
     type Fetch<'q> = WriteFetch<'q, T>;
@@ -217,20 +257,8 @@ impl<T: Component> WorldQuery for &mut T {
     }
 
     fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
-        assert!(
-            row >= fetch.next_row,
-            "query rows must increase monotonically"
-        );
-        let values = core::mem::take(&mut fetch.values);
-        let (_, remaining) = values
-            .split_at_mut_checked(row - fetch.next_row)
-            .expect("query row is outside its component slice");
-        let (value, tail) = remaining
-            .split_first_mut()
-            .expect("query row is outside its component slice");
-        fetch.values = tail;
-        fetch.next_row = row + 1;
-        fetch.change_trackers.mark_changed(row, fetch.write_cursor);
+        let (value, mark) = fetch.take(row);
+        mark.mark();
         value
     }
 }

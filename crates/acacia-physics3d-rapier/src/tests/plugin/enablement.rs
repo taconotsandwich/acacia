@@ -3,34 +3,6 @@ use acacia_physics3d::{CharacterMotionBuffer3D, Joint3D, JointType3D};
 
 use super::*;
 
-/// An app that runs one fixed tick per update.
-fn ticking_app() -> App {
-    let mut app = make_app();
-    app.add_resource(FixedTimestep {
-        fixed_delta_secs: DEFAULT_FIXED_DELTA_SECS,
-        delta_secs: DEFAULT_FIXED_DELTA_SECS,
-        max_iterations: 1,
-        ..FixedTimestep::new()
-    });
-    app
-}
-
-fn spawn_body(app: &mut App, position: Vec3) -> Entity {
-    let entity = app.world.spawn();
-    app.world.add_component(
-        entity,
-        Rigidbody3D {
-            gravity_scale: 0.0,
-            ..Rigidbody3D::default()
-        },
-    );
-    app.world.add_component(entity, Collider3D::sphere(0.5));
-    app.world.add_component(entity, make_transform(position));
-    app.world
-        .add_component(entity, make_global_transform(position));
-    entity
-}
-
 fn has_body(app: &App, entity: Entity) -> bool {
     app.world.resource::<PhysicsWorld3D>().has_body(entity)
 }

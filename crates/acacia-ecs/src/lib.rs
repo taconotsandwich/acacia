@@ -48,6 +48,8 @@ pub mod transform3d;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 mod transform_motion;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+mod transform_propagation;
 pub mod world;
 pub mod world_access;
 
@@ -75,7 +77,7 @@ pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
     Access, Active, Activity, ActivityPolicy, ActivityPolicyKind, Added, Changed, Deactivated,
-    IncludeInactive, LogicalAccessKey, QueryIter, QueryIterMut, QueryOne, QueryState,
+    IncludeInactive, LogicalAccessKey, Mut, MutRef, QueryIter, QueryIterMut, QueryOne, QueryState,
     ReadOnlyWorldQuery, With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};

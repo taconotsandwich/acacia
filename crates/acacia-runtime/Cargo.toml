@@ -185,6 +185,10 @@ audio-convolution = ["acacia-audio?/convolution"]
 # reverb, so turning both knobs off is what removes it from a build.
 audio-analysis = ["acacia-audio?/analysis"]
 audio-hrtf = ["acacia-audio?/hrtf"]
+# Rapier's threaded 3D pipeline (`[build.features].physics3d_parallel`). Weak
+# forward, acacia-physics3d-rapier is only in graphs with 3D physics. Not part
+# of `parallel`: Rapier's threads slow small scenes down.
+physics3d-parallel = ["acacia-physics3d-rapier?/parallel-pipeline"]
 audio-asio = ["acacia-audio?/asio"]
 audio-jack = ["acacia-audio?/jack"]
 audio-pipewire = ["acacia-audio?/pipewire"]

@@ -75,6 +75,33 @@ fn take_spans_preserves_completed_buffer_capacity() {
 }
 
 #[test]
+fn worker_spans_reach_the_thread_that_appends_them() {
+    let origin = Instant::now();
+    set_frame_origin(origin);
+    let carried_origin = frame_origin().expect("origin was just set");
+    let spans = std::thread::spawn(move || {
+        set_frame_origin(carried_origin);
+        begin_at(
+            "worker",
+            carried_origin + std::time::Duration::from_micros(40),
+        );
+        end_at(carried_origin + std::time::Duration::from_micros(90));
+        take_spans()
+    })
+    .join()
+    .unwrap();
+
+    append_spans(spans);
+    let spans = take_spans();
+
+    assert_eq!(spans.len(), 1);
+    assert_eq!(spans[0].name, "worker");
+    assert_eq!(spans[0].start_us, 40.0);
+    assert_eq!(spans[0].duration_us, 50.0);
+    assert_ne!(spans[0].thread_id, thread_id());
+}
+
+#[test]
 fn imbalanced_end_no_panic() {
     end();
     let spans = take_spans();

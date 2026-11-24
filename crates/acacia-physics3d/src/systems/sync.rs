@@ -88,16 +88,22 @@ pub fn physics_sync(
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<PhysicsConfig3D>,
 ) {
-    let body_transforms: HashMap<_, _> = query
-        .iter()
-        .map(|(entity, _rb, transform, _collider, _props)| (entity, *transform))
-        .collect();
     let parent_map: HashMap<_, _> = child_collider_query
         .iter()
         .filter_map(|(entity, _collider, _props, _transform, parent)| {
             parent.map(|parent| (entity, parent.0))
         })
         .collect();
+    // Only a parented child collider looks for its owning body, so a scene
+    // without one skips mapping every body.
+    let body_transforms: HashMap<_, _> = if parent_map.is_empty() {
+        HashMap::new()
+    } else {
+        query
+            .iter()
+            .map(|(entity, _rb, transform, _collider, _props)| (entity, *transform))
+            .collect()
+    };
 
     // -----------------------------------------------------------------------
     // Detect runtime collider shape changes and rebuild the Rapier collider.

@@ -395,6 +395,30 @@ fn audio_hrtf_is_an_explicit_opt_in_for_all_profiles() {
 }
 
 #[test]
+fn physics3d_parallel_is_an_explicit_opt_in_for_all_profiles() {
+    let enabled = BuildFeaturesSection {
+        physics3d_parallel: true,
+        ..Default::default()
+    };
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert!(
+            build_features_cargo_features(&enabled, profile, TargetPlatform::MacOS)
+                .iter()
+                .any(|feature| feature == "physics3d-parallel")
+        );
+        assert!(
+            !build_features_cargo_features(
+                &BuildFeaturesSection::default(),
+                profile,
+                TargetPlatform::MacOS
+            )
+            .iter()
+            .any(|feature| feature == "physics3d-parallel")
+        );
+    }
+}
+
+#[test]
 fn the_two_audio_decoder_knobs_are_independent() {
     // A synthesis-only game may still want WAV for a one-shot, or Vorbis for
     // music and nothing else. Neither knob may drag the other.

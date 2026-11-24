@@ -207,7 +207,13 @@ impl ComponentChangeTrackers {
 
     pub(crate) fn mark_changed(&self, row: usize, cursor: ChangeCursor) {
         self.changed[row].store(cursor.0, Ordering::Release);
-        self.chunk_changed_max[row / CHANGE_CHUNK_ROWS].fetch_max(cursor.0, Ordering::Release);
+        // A mutable walk marks every row of a chunk with one cursor; only the
+        // first needs the read-modify-write. Readers of this column run after
+        // the writer by schedule order, not by this atomic.
+        let chunk_max = &self.chunk_changed_max[row / CHANGE_CHUNK_ROWS];
+        if chunk_max.load(Ordering::Relaxed) < cursor.0 {
+            chunk_max.fetch_max(cursor.0, Ordering::Release);
+        }
     }
 
     pub(crate) fn swap_remove(&mut self, row: usize) {

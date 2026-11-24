@@ -262,6 +262,7 @@ fn features_defaults_keep_current_behavior() {
             && features.audio_analysis
     );
     assert!(features.audio_web_worklet);
+    assert!(!features.physics3d_parallel);
     assert!(!features.audio_hrtf);
     assert!(!features.audio_asio);
     assert!(!features.audio_jack);
@@ -283,6 +284,7 @@ gamepad = false
 hot_reload = false
 submit_validation = false
 parallel = false
+physics3d_parallel = true
 input_maps = false
 lockfree_handles = false
 concurrent_assets = false
@@ -311,6 +313,7 @@ tracing_level = "warn"
     assert!(!features.hot_reload);
     assert!(!features.submit_validation);
     assert!(!features.parallel);
+    assert!(features.physics3d_parallel);
     assert!(!features.input_maps);
     assert!(!features.lockfree_handles);
     assert!(!features.concurrent_assets);

@@ -290,6 +290,12 @@ pub(super) fn build_features_cargo_features(
     if features.audio_hrtf {
         list.push("audio-hrtf".to_string());
     }
+    if features.physics3d_parallel {
+        // Weak forward to acacia-physics3d-rapier: a no-op for graphs without
+        // 3D physics. An explicit opt-in in every profile, as its threads slow
+        // small scenes down.
+        list.push("physics3d-parallel".to_string());
+    }
     list.extend(
         features
             .audio_backend_cargo_features()

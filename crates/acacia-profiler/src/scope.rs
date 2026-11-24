@@ -31,6 +31,18 @@ pub fn set_frame_origin(origin: Instant) {
     FRAME_ORIGIN.with(|f| *f.borrow_mut() = Some(origin));
 }
 
+/// The current thread's frame origin, for a worker that records spans on
+/// this thread's behalf.
+pub fn frame_origin() -> Option<Instant> {
+    FRAME_ORIGIN.with(|f| *f.borrow())
+}
+
+/// Add spans another thread recorded on this thread's behalf, so the next
+/// [`take_spans`] here returns them.
+pub fn append_spans(mut spans: Vec<SpanRecord>) {
+    COMPLETED_SPANS.with(|completed| completed.borrow_mut().append(&mut spans));
+}
+
 /// Begin a named profiling scope. Returns a depth for validation.
 #[track_caller]
 pub fn begin(name: &str) -> u32 {

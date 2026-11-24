@@ -7,8 +7,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use super::activity::{ActivityBits, RowActivation};
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
-    CHANGE_CHUNK_ROWS, ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers,
-    RowChange,
+    CHANGE_CHUNK_ROWS, ChangeCursor, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
     ByteColumn, ColumnCell, ColumnRegistration, ColumnSet, ComponentColumn, ComponentSlot,
@@ -28,11 +27,14 @@ pub struct ArchetypeTable {
     pub(super) component_types: Vec<ComponentTypeId>,
     /// Entity handles, one per row. `entities[row]` owns the data at `columns[*][row]`.
     pub(super) entities: Vec<Entity>,
-    /// Component data columns, keyed by component type.
-    pub(super) columns: HashMap<ComponentTypeId, ColumnCell>,
+    /// Component data columns, keyed by component type. This map and
+    /// `changes` are read on every by-id component access, so they keep
+    /// hashbrown's default hasher on every build; std's SipHash was most of
+    /// the cost of such a read.
+    pub(super) columns: hashbrown::HashMap<ComponentTypeId, ColumnCell>,
     /// Per-component row versions. Storage is fixed per row and does not grow
     /// with the number of systems or external change readers.
-    pub(super) changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
+    pub(super) changes: hashbrown::HashMap<ComponentTypeId, ComponentChangeTrackers>,
     /// Per-row hierarchy activity, kept in lockstep with `entities`.
     pub(super) activity: ActivityBits,
 }
@@ -454,6 +456,33 @@ impl ArchetypeTable {
             .map(TypedColumn::as_mut_slice)
     }
 
+    /// Overwrite `component` on `rows`, marking each one changed at `cursor`.
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    pub(crate) fn write_rows<T: Copy + 'static>(
+        &mut self,
+        component: ComponentTypeId,
+        rows: &[(usize, T)],
+        cursor: ChangeCursor,
+    ) {
+        let trackers = self
+            .changes
+            .get(&component)
+            .expect("component change tracker must exist");
+        let column = self
+            .columns
+            .get_mut(&component)
+            .expect("rows are written only in tables that store the component")
+            .get_mut()
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .expect("typed component id resolved to a non-typed column")
+            .as_mut_slice();
+        for &(row, value) in rows {
+            column[row] = value;
+            trackers.mark_changed(row, cursor);
+        }
+    }
+
     #[inline]
     pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<BorrowMut<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow_mut();
@@ -472,38 +501,6 @@ impl ArchetypeTable {
         self.changes
             .get(&component)
             .map(|trackers| trackers.get(row))
-    }
-
-    #[inline]
-    pub(crate) fn row_changed_since(
-        &self,
-        component: ComponentTypeId,
-        row: usize,
-        read: ChangeRead,
-    ) -> bool {
-        self.row_change(component, row)
-            .is_some_and(|change| read.contains(change.changed))
-    }
-
-    #[inline]
-    pub(crate) fn row_added_since(
-        &self,
-        component: ComponentTypeId,
-        row: usize,
-        read: ChangeRead,
-    ) -> bool {
-        self.row_change(component, row)
-            .is_some_and(|change| read.contains(change.added))
-    }
-
-    pub(crate) fn component_change_candidate_chunks(
-        &self,
-        component: ComponentTypeId,
-        read: ChangeRead,
-    ) -> Option<ComponentChangeChunkIter<'_>> {
-        self.changes
-            .get(&component)
-            .map(|trackers| trackers.candidate_chunks(read))
     }
 
     #[inline]

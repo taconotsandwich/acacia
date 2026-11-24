@@ -1,8 +1,9 @@
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use alloc::{string::String, vec::Vec};
+use alloc::vec::Vec;
 
 use crate::world::World;
 
+use super::executor::NodeTiming;
 #[cfg(any(feature = "profiler", all(test, feature = "std")))]
 use super::{FRAME_TIMINGS, FrameTimingData, PROFILING_ENABLED, SystemTimingEntry};
 use super::{FixedTimestep, FrameExecution, Phase, PhaseExecutor, Schedule, panic_cleanup};
@@ -139,7 +140,7 @@ impl Schedule {
         }
     }
 
-    fn run_fixed_update<const PROFILED: bool>(&mut self, world: &mut World) -> Vec<(String, f64)> {
+    fn run_fixed_update<const PROFILED: bool>(&mut self, world: &mut World) -> Vec<NodeTiming> {
         let Some(executor) = self.phases.get_mut(&Phase::FixedUpdate) else {
             return Vec::new();
         };
@@ -189,7 +190,7 @@ fn run_with_panic_cleanup(world: &mut World, work: impl FnOnce(&mut World)) {
 fn run_fixed_executor<const PROFILED: bool>(
     executor: &mut PhaseExecutor,
     world: &mut World,
-    timings: &mut Vec<(String, f64)>,
+    timings: &mut Vec<NodeTiming>,
 ) {
     if PROFILED {
         timings.extend(executor.run_profiled(world));
@@ -203,7 +204,7 @@ fn run_fixed_executor<const PROFILED: bool>(
 fn run_fixed_executor<const PROFILED: bool>(
     executor: &mut PhaseExecutor,
     world: &mut World,
-    _timings: &mut Vec<(String, f64)>,
+    _timings: &mut Vec<NodeTiming>,
 ) {
     debug_assert!(!PROFILED, "profiled fixed updates require std");
     executor.run(world);
@@ -213,15 +214,13 @@ fn run_fixed_executor<const PROFILED: bool>(
 fn append_system_timings(
     target: &mut Vec<SystemTimingEntry>,
     phase: &str,
-    entries: Vec<(String, f64)>,
+    entries: Vec<NodeTiming>,
 ) {
-    target.extend(
-        entries
-            .into_iter()
-            .map(|(name, duration_us)| SystemTimingEntry {
-                name,
-                phase: phase.to_owned(),
-                duration_us,
-            }),
-    );
+    target.extend(entries.into_iter().map(|timing| SystemTimingEntry {
+        name: timing.name,
+        phase: phase.to_owned(),
+        duration_us: timing.duration_us,
+        thread_index: timing.thread,
+        exclusive: timing.exclusive,
+    }));
 }

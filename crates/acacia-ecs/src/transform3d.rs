@@ -1,13 +1,14 @@
 use alloc::vec::Vec;
 
-use acacia_core::__private::collections::HashSet;
 use acacia_derive::Component;
 use glam::{Affine3A, Quat, Vec3};
+use hashbrown::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::hierarchy::{Children, Parent};
-use crate::transform_depth::sort_entities_by_hierarchy_depth;
+use crate::change_detection::{ChangeCursor, ChangeReader};
+use crate::hierarchy::Children;
+use crate::transform_propagation::TransformSpace;
 use crate::world::World;
 use crate::{TransformMotionResets, TransformTeleportError};
 
@@ -94,6 +95,19 @@ pub(crate) fn combine(parent: &GlobalTransform3D, child: &LocalTransform3D) -> G
     }
 }
 
+/// Push `parent`'s children onto a depth-first stack, first child on top.
+fn enqueue_children(
+    world: &World,
+    children: ComponentTypeId,
+    stack: &mut Vec<Entity>,
+    parent: Entity,
+) {
+    if let Some(list) = world.get_component_by_id::<Children>(parent, children) {
+        stack.reserve(list.0.len());
+        stack.extend(list.0.iter().rev().copied());
+    }
+}
+
 impl World {
     /// Set a local pose without its jump contributing object motion. Later
     /// ordinary writes are measured from this destination. Descendants whose
@@ -118,15 +132,15 @@ impl World {
         let mut stack = Vec::new();
         let mut seen = HashSet::new();
         seen.insert(entity);
-        self.enqueue_transform_children_3d(&mut stack, entity, children_tid);
-        while let Some((_, child)) = stack.pop() {
+        enqueue_children(self, children_tid, &mut stack, entity);
+        while let Some(child) = stack.pop() {
             if !seen.insert(child) || self.get_component::<LocalTransform3D>(child).is_none() {
                 continue;
             }
             if let Some(global) = self.get_component::<GlobalTransform3D>(child) {
                 poses.push((child, *global));
             }
-            self.enqueue_transform_children_3d(&mut stack, child, children_tid);
+            enqueue_children(self, children_tid, &mut stack, child);
         }
         if self.get_resource::<TransformMotionResets>().is_none() {
             self.insert_resource(TransformMotionResets::default());
@@ -152,133 +166,31 @@ impl World {
     /// roots and unrelated child links are not visited. A node whose parent
     /// carries no 3D transform is a root.
     pub fn propagate_transforms_3d(&mut self) {
-        let read = self.change_read(&self.transform_3d_changes);
-        let local_tid = ComponentTypeId::of::<LocalTransform3D>();
-        let global_tid = ComponentTypeId::of::<GlobalTransform3D>();
-        let children_tid = ComponentTypeId::of::<Children>();
-        let parent_tid = ComponentTypeId::of::<Parent>();
-        let mut dirty = HashSet::new();
-        dirty.extend(
-            self.iter_component_changes_by_id(local_tid, read)
-                .map(|change| change.entity),
-        );
-        dirty.extend(
-            self.iter_component_changes_by_id(parent_tid, read)
-                .map(|change| change.entity)
-                .filter(|entity| self.get_component::<LocalTransform3D>(*entity).is_some()),
-        );
+        crate::transform_propagation::propagate::<Space3D>(self);
+    }
+}
 
-        let mut dirty: Vec<_> = dirty.into_iter().collect();
-        sort_entities_by_hierarchy_depth(self, &mut dirty, parent_tid);
-        let mut propagated = HashSet::new();
-        let mut child_stack = Vec::new();
-        for entity in dirty {
-            if !self.is_alive(entity) || propagated.contains(&entity) {
-                continue;
-            }
-            let Some(local) = self
-                .get_component_by_id::<LocalTransform3D>(entity, local_tid)
-                .map(|value| *value)
-            else {
-                continue;
-            };
-            let parent = self
-                .get_component_by_id::<Parent>(entity, parent_tid)
-                .map(|parent| parent.0);
-            let global = match parent {
-                None => local.to_global(),
-                Some(parent) => match self
-                    .get_component_by_id::<GlobalTransform3D>(parent, global_tid)
-                    .map(|value| *value)
-                {
-                    Some(parent_global) => combine(&parent_global, &local),
-                    // The parent's own transform is not propagated yet.
-                    None if self
-                        .get_component_by_id::<LocalTransform3D>(parent, local_tid)
-                        .is_some() =>
-                    {
-                        continue;
-                    }
-                    // A parent without a 3D transform (a general node) leaves
-                    // this node a transform root.
-                    None => local.to_global(),
-                },
-            };
+/// The 3D transform pair, for the propagation shared with 2D.
+struct Space3D;
 
-            propagated.insert(entity);
-            if self.write_global_transform_3d_if_changed(entity, global, global_tid) {
-                self.propagate_changed_children_3d(
-                    entity,
-                    local_tid,
-                    global_tid,
-                    children_tid,
-                    &mut child_stack,
-                    &mut propagated,
-                );
-            }
-        }
-        self.transform_3d_changes.advance_to(read.through());
+impl TransformSpace for Space3D {
+    type Local = LocalTransform3D;
+    type Global = GlobalTransform3D;
+
+    fn root(local: &LocalTransform3D) -> GlobalTransform3D {
+        local.to_global()
     }
 
-    fn propagate_changed_children_3d(
-        &mut self,
-        entity: Entity,
-        local_tid: ComponentTypeId,
-        global_tid: ComponentTypeId,
-        children_tid: ComponentTypeId,
-        child_stack: &mut Vec<(Entity, Entity)>,
-        propagated: &mut HashSet<Entity>,
-    ) {
-        self.enqueue_transform_children_3d(child_stack, entity, children_tid);
-        while let Some((parent, child)) = child_stack.pop() {
-            if !self.is_alive(child) || !propagated.insert(child) {
-                continue;
-            }
-            let Some(local) = self
-                .get_component_by_id::<LocalTransform3D>(child, local_tid)
-                .map(|value| *value)
-            else {
-                continue;
-            };
-            let Some(parent_global) = self
-                .get_component_by_id::<GlobalTransform3D>(parent, global_tid)
-                .map(|value| *value)
-            else {
-                continue;
-            };
-            let global = combine(&parent_global, &local);
-            if self.write_global_transform_3d_if_changed(child, global, global_tid) {
-                self.enqueue_transform_children_3d(child_stack, child, children_tid);
-            }
-        }
+    fn combine(parent: &GlobalTransform3D, local: &LocalTransform3D) -> GlobalTransform3D {
+        combine(parent, local)
     }
 
-    fn enqueue_transform_children_3d(
-        &self,
-        child_stack: &mut Vec<(Entity, Entity)>,
-        parent: Entity,
-        children_tid: ComponentTypeId,
-    ) {
-        if let Some(children) = self.get_component_by_id::<Children>(parent, children_tid) {
-            child_stack.reserve(children.0.len());
-            child_stack.extend(children.0.iter().rev().map(|child| (parent, *child)));
-        }
+    fn changes(world: &World) -> ChangeReader {
+        world.transform_3d_changes
     }
 
-    fn write_global_transform_3d_if_changed(
-        &mut self,
-        entity: Entity,
-        global: GlobalTransform3D,
-        global_tid: ComponentTypeId,
-    ) -> bool {
-        if self
-            .get_component_by_id::<GlobalTransform3D>(entity, global_tid)
-            .is_some_and(|existing| *existing == global)
-        {
-            return false;
-        }
-        self.add_component(entity, global);
-        true
+    fn advance(world: &mut World, cursor: ChangeCursor) {
+        world.transform_3d_changes.advance_to(cursor);
     }
 }
 

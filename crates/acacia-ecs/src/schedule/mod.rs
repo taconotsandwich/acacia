@@ -96,6 +96,11 @@ pub struct SystemTimingEntry {
     pub name: String,
     pub phase: String,
     pub duration_us: f64,
+    /// The thread the system ran on: 0 for the schedule thread, otherwise one
+    /// more than the rayon worker's index.
+    pub thread_index: usize,
+    /// Whether the system took the whole world, and so ran as a barrier.
+    pub exclusive: bool,
 }
 
 /// Raw timing data collected during a single frame.

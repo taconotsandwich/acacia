@@ -1,6 +1,11 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_ecs::{IntoSystem, PhaseExecutor, Res, Resource, World};
 use criterion::{Criterion, criterion_main};
+
+mod scale_nodes;
+mod schedule_scale;
 
 const WORK_ITEMS: usize = 64;
 const FIXED_DECLARED_SYSTEMS: usize = 16;
@@ -41,6 +46,23 @@ fn declared_work(workload: Res<ScheduleWorkload>) {
     exercise_workload(&workload);
 }
 
+/// Counts declared systems that run after a world barrier, so the barrier
+/// cases can prove their barriers sit between declared work.
+#[derive(Default)]
+struct InterleavingProbe {
+    barriers_run: AtomicUsize,
+    declared_after_barrier: AtomicUsize,
+}
+
+impl Resource for InterleavingProbe {}
+
+fn interleaved_work(workload: Res<ScheduleWorkload>, probe: Res<InterleavingProbe>) {
+    if probe.barriers_run.load(Ordering::Relaxed) > 0 {
+        probe.declared_after_barrier.fetch_add(1, Ordering::Relaxed);
+    }
+    exercise_workload(&workload);
+}
+
 fn add_declared_system(executor: &mut PhaseExecutor) {
     executor.add_system(Box::new(declared_work.into_system()));
 }
@@ -73,25 +95,45 @@ fn initialized_executor(
 ) -> (PhaseExecutor, World) {
     let mut world = World::new();
     world.insert_resource(ScheduleWorkload::new(sample_bias));
+    world.insert_resource(InterleavingProbe::default());
     let mut executor = PhaseExecutor::new();
     configure(&mut executor);
     executor.initialize(&mut world);
     (executor, world)
 }
 
+/// Spread barriers through the declared systems with explicit set ordering.
+/// Without it, the executor places every world-exclusive node after the
+/// declared ones, and no barrier ever splits a parallel frontier.
 fn add_interleaved_nodes(
     executor: &mut PhaseExecutor,
     declared_systems: usize,
     world_barriers: usize,
 ) {
     let mut barriers_added = 0;
+    let mut work_set = String::from("work-0");
+    let mut previous_barrier: Option<String> = None;
     for system_index in 0..declared_systems {
-        add_declared_system(executor);
+        executor.add_system_to_set(&work_set, Box::new(interleaved_work.into_system()));
         let target_barriers =
             ((system_index + 1) * world_barriers + declared_systems / 2) / declared_systems;
         while barriers_added < target_barriers {
-            add_world_barrier(executor);
+            let barrier_set = format!("barrier-{barriers_added}");
+            executor.add_exclusive_system_to_set(&barrier_set, |world: &mut World| {
+                world
+                    .resource::<InterleavingProbe>()
+                    .barriers_run
+                    .fetch_add(1, Ordering::Relaxed);
+                exercise_workload(&world.resource::<ScheduleWorkload>());
+            });
+            executor.configure_set_order(&work_set, &barrier_set);
+            if let Some(previous_barrier) = &previous_barrier {
+                executor.configure_set_order(previous_barrier, &barrier_set);
+            }
             barriers_added += 1;
+            work_set = format!("work-{barriers_added}");
+            executor.configure_set_order(&barrier_set, &work_set);
+            previous_barrier = Some(barrier_set);
         }
     }
 }
@@ -182,6 +224,15 @@ fn bench_world_barriers(
             let (mut executor, mut world) = initialized_executor(sample_bias, |executor| {
                 add_interleaved_nodes(executor, FIXED_DECLARED_SYSTEMS, world_barriers);
             });
+            executor.run(&mut world);
+            let declared_after_barrier = world
+                .resource::<InterleavingProbe>()
+                .declared_after_barrier
+                .load(Ordering::Relaxed);
+            assert!(
+                declared_after_barrier > 0,
+                "world barriers must run between declared systems"
+            );
             b.iter(|| executor.run(&mut world));
         },
     );
@@ -213,6 +264,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     bench_serialized_declared_systems(c, sample_bias);
     bench_world_barriers(c, sample_bias);
     bench_world_exclusive_only(c, sample_bias);
+    schedule_scale::run(c, sample_bias);
 }
 
 acacia_benchmark_support::instruction_group!(benches, benchmark_suite);

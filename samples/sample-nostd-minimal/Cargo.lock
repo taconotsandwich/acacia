@@ -107,6 +107,7 @@ dependencies = [
  "acacia-core",
  "acacia-derive",
  "glam",
+ "hashbrown",
  "serde",
  "smallvec",
  "tracing",

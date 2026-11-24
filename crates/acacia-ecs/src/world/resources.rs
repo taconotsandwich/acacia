@@ -104,22 +104,20 @@ impl World {
             .iter()
             .map(|id| self.archetypes.get(*id))
             .filter(move |table| table.has_component(type_id))
-            .flat_map(move |table| {
-                table
-                    .component_change_candidate_chunks(type_id, read)
-                    .into_iter()
-                    .flatten()
-                    .flat_map(move |rows| {
-                        rows.filter_map(move |row| {
-                            let added = table.row_added_since(type_id, row, read);
-                            let changed = table.row_changed_since(type_id, row, read);
-                            (added || changed).then(|| ComponentChange {
-                                entity: table.entity_at(row),
-                                added,
-                                changed,
-                            })
+            .filter_map(move |table| Some((table, table.change_trackers(type_id)?)))
+            .flat_map(move |(table, trackers)| {
+                trackers.candidate_chunks(read).flat_map(move |rows| {
+                    rows.filter_map(move |row| {
+                        let change = trackers.get(row);
+                        let added = read.contains(change.added);
+                        let changed = read.contains(change.changed);
+                        (added || changed).then(|| ComponentChange {
+                            entity: table.entity_at(row),
+                            added,
+                            changed,
                         })
                     })
+                })
             })
     }
 
@@ -134,12 +132,11 @@ impl World {
         if !table.has_component(type_id) {
             return None;
         }
-        let added = table.row_added_since(type_id, row, read);
-        let changed = table.row_changed_since(type_id, row, read);
+        let change = table.row_change(type_id, row);
         Some(ComponentChange {
             entity,
-            added,
-            changed,
+            added: change.is_some_and(|change| read.contains(change.added)),
+            changed: change.is_some_and(|change| read.contains(change.changed)),
         })
     }
 

@@ -266,3 +266,197 @@ fn child_of_a_transformless_parent_is_a_root() {
     assert_at(&world, child, Vec3::new(3.0, 4.0, 5.0));
     assert_at(&world, grandchild, Vec3::new(4.0, 4.0, 5.0));
 }
+
+/// A child moved alone under a parent that did not change composes under
+/// the parent's current world transform.
+#[test]
+fn child_moved_alone_composes_under_its_unchanged_parent() {
+    let mut world = setup_world();
+    let parent = world.spawn();
+    world.add_component(parent, at(Vec3::new(10.0, 0.0, 0.0)));
+    let child = world.spawn();
+    world.add_component(child, at(Vec3::new(1.0, 0.0, 0.0)));
+    world.add_component(child, Parent(parent));
+    world.add_component(parent, Children(SmallVec::from_slice(&[child])));
+    world.propagate_transforms_3d();
+
+    world.add_component(child, at(Vec3::new(2.0, 0.0, 0.0)));
+    world.propagate_transforms_3d();
+
+    let child_global = world.get_component::<GlobalTransform3D>(child).unwrap();
+    assert!(approx_eq(child_global.position.x, 12.0));
+    let parent_global = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    assert!(approx_eq(parent_global.position.x, 10.0));
+}
+
+/// A grandparent and a grandchild move in the same frame while the parent
+/// between them does not, and the two moves cancel out for the grandchild.
+/// The parent's world transform is not final until the grandparent's change
+/// reaches it, so the grandchild is composed once, under the parent's new
+/// transform, and ends where it was: it must not be rewritten.
+#[test]
+fn grandchild_moved_with_its_grandparent_is_composed_once() {
+    let mut world = setup_world();
+    let grandparent = world.spawn();
+    world.add_component(grandparent, at(Vec3::new(10.0, 0.0, 0.0)));
+    let parent = world.spawn();
+    world.add_component(parent, at(Vec3::new(1.0, 0.0, 0.0)));
+    world.add_component(parent, Parent(grandparent));
+    world.add_component(grandparent, Children(SmallVec::from_slice(&[parent])));
+    let grandchild = world.spawn();
+    world.add_component(grandchild, at(Vec3::new(0.5, 0.0, 0.0)));
+    world.add_component(grandchild, Parent(parent));
+    world.add_component(parent, Children(SmallVec::from_slice(&[grandchild])));
+    world.propagate_transforms_3d();
+    let reader = ChangeReader::from_cursor(world.change_cursor());
+
+    world.add_component(grandparent, at(Vec3::new(100.0, 0.0, 0.0)));
+    world.add_component(grandchild, at(Vec3::new(-89.5, 0.0, 0.0)));
+    world.propagate_transforms_3d();
+
+    let parent_global = world.get_component::<GlobalTransform3D>(parent).unwrap();
+    assert!(approx_eq(parent_global.position.x, 101.0));
+    let grandchild_global = world
+        .get_component::<GlobalTransform3D>(grandchild)
+        .unwrap();
+    assert!(approx_eq(grandchild_global.position.x, 11.5));
+    let read = world.change_read(&reader);
+    assert!(!global_transform_changed(&world, grandchild, read));
+}
+
+/// Enough bodies under one root that, with the worker pool, the table pass
+/// computes and writes them across it: moved bodies compose under the root
+/// and the rest are left unmarked, as with a few bodies.
+#[test]
+fn many_bodies_under_a_root_propagate_like_a_few() {
+    let mut world = setup_world();
+    let root = world.spawn();
+    world.add_component(root, at(Vec3::new(10.0, 0.0, 0.0)));
+    let bodies: Vec<_> = (0..10_000)
+        .map(|index| {
+            let body = world.spawn();
+            world.add_component(body, at(Vec3::new(index as f32, 0.0, 0.0)));
+            world.set_parent(body, root);
+            body
+        })
+        .collect();
+    world.propagate_transforms_3d();
+    let reader = ChangeReader::from_cursor(world.change_cursor());
+
+    for body in bodies.iter().step_by(3) {
+        world
+            .get_component_mut::<LocalTransform3D>(*body)
+            .unwrap()
+            .position
+            .y = 1.0;
+    }
+    world.propagate_transforms_3d();
+
+    let read = world.change_read(&reader);
+    for (index, body) in bodies.iter().enumerate() {
+        let moved = index % 3 == 0;
+        let global = world.get_component::<GlobalTransform3D>(*body).unwrap();
+        assert!(approx_eq(global.position.x, 10.0 + index as f32));
+        assert!(approx_eq(global.position.y, if moved { 1.0 } else { 0.0 }));
+        assert_eq!(global_transform_changed(&world, *body, read), moved);
+    }
+}
+
+#[derive(Clone, Copy, crate::Component)]
+struct LaneA;
+
+#[derive(Clone, Copy, crate::Component)]
+struct LaneB;
+
+/// A moved root whose children take turns across tables, one with a child
+/// of its own and one given its parent this frame, before it has a world
+/// transform: each is composed under the root's new world transform, the
+/// grandchild under its parent's, and all are marked changed.
+#[test]
+fn moved_root_composes_children_across_tables() {
+    let mut world = setup_world();
+    world.register_component::<LaneA>("LaneA");
+    world.register_component::<LaneB>("LaneB");
+    let root = world.spawn();
+    world.add_component(
+        root,
+        LocalTransform3D {
+            position: Vec3::new(10.0, 0.0, 0.0),
+            rotation: Quat::from_rotation_y(0.5),
+            scale: Vec3::splat(2.0),
+        },
+    );
+    let mut children: Vec<_> = (0..9)
+        .map(|index| {
+            let child = world.spawn();
+            world.add_component(
+                child,
+                LocalTransform3D {
+                    position: Vec3::new(index as f32, 1.0, 0.0),
+                    rotation: Quat::from_rotation_x(0.1 * index as f32),
+                    scale: Vec3::ONE,
+                },
+            );
+            match index % 3 {
+                1 => world.add_component(child, LaneA),
+                2 => world.add_component(child, LaneB),
+                _ => {}
+            }
+            world.set_parent(child, root);
+            child
+        })
+        .collect();
+    let grandchild = world.spawn();
+    world.add_component(grandchild, at(Vec3::new(0.0, 0.0, 1.0)));
+    world.set_parent(grandchild, children[4]);
+    world.propagate_transforms_3d();
+    let reader = ChangeReader::from_cursor(world.change_cursor());
+
+    world
+        .get_component_mut::<LocalTransform3D>(root)
+        .unwrap()
+        .position
+        .x = 20.0;
+    let late = world.spawn();
+    world.add_component(late, at(Vec3::new(0.0, 3.0, 0.0)));
+    world.set_parent(late, root);
+    children.push(late);
+    world.propagate_transforms_3d();
+
+    let global = |entity: Entity| *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let local = |entity: Entity| *world.get_component::<LocalTransform3D>(entity).unwrap();
+    let read = world.change_read(&reader);
+    let root_global = global(root);
+    assert_eq!(root_global.position, Vec3::new(20.0, 0.0, 0.0));
+    for child in &children {
+        assert_eq!(
+            global(*child),
+            root_global.combined_with_local(&local(*child))
+        );
+        assert!(global_transform_changed(&world, *child, read));
+    }
+    assert_eq!(
+        global(grandchild),
+        global(children[4]).combined_with_local(&local(grandchild))
+    );
+    assert!(global_transform_changed(&world, grandchild, read));
+}
+
+/// Children lists that loop back to a moved root end the walk, with the
+/// root's child composed under the root's world transform.
+#[test]
+fn children_loop_ends_the_walk() {
+    let mut world = setup_world();
+    let root = world.spawn();
+    world.add_component(root, at(Vec3::new(10.0, 0.0, 0.0)));
+    let child = world.spawn();
+    world.add_component(child, at(Vec3::new(1.0, 0.0, 0.0)));
+    world.add_component(child, Parent(root));
+    world.add_component(root, Children(SmallVec::from_slice(&[child])));
+    world.add_component(child, Children(SmallVec::from_slice(&[root])));
+
+    world.propagate_transforms_3d();
+
+    let child_global = world.get_component::<GlobalTransform3D>(child).unwrap();
+    assert!(approx_eq(child_global.position.x, 11.0));
+}
