@@ -22,7 +22,7 @@ use acacia_video::{FramePayload, VideoFrame, Yuv420Planes};
 /// One ordinary 64x64 canonical-profile clip, decoded through the same registry
 /// playback uses.
 pub(crate) const FIXTURE: &[u8] =
-    include_bytes!("../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/stereo_audio.webm");
 
 fn surface() -> UiDynamicSourceId {
     UiDynamicSourceId::new(

@@ -548,17 +548,6 @@ tempfile = { workspace = true }
 # platform package.
 toml = { workspace = true, features = ["parse", "display"] }
 
-# The integration tests' source gate is `#![cfg(all(feature = "...rendering",
-# feature = "...video"))]`; declaring the same pair here is what lets Cargo --
-# and the verify harness reading Cargo's metadata -- know the target is off
-# without compiling it.
-[[test]]
-name = "integration"
-required-features = [
-    "editor-package-acacia-rendering",
-    "editor-package-acacia-video",
-]
-
 # The offscreen render tests need a GPU adapter, so gpu.runtime-offscreen-render
 # runs them by name with the adapter required, and a plain `cargo test` leaves
 # them out. They keep their own binary for its process-wide lock: concurrent
