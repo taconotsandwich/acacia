@@ -184,7 +184,7 @@ END {
         }
     }
     split(gpu, part, " ")
-    printf "%s\t%d\t%.2f\t%d\t%d\t%s\t%s\t%s\n", t, sum_rss["run"], sum_cpu["run"] / dt, memory, disk, load, part[1], part[2] >>samples
+    printf "%s\t%d\t%.2f\t%d\t%d\t%s\t%s\t%s\n", t, sum_rss["run"], sum_cpu["run"] / dt, memory, disk, loadavg, part[1], part[2] >>samples
     for (key in sum_rss) {
         keys[key] = 1
         if (key != "run") printf "%s\t%s\t%d\t%.2f\n", t, key, sum_rss[key], sum_cpu[key] / dt >>step_samples
@@ -209,7 +209,7 @@ sample() {
         awk -v runner="$runner" -v self="$self" \
             -v t="$(awk -v a="$start" -v b="$now" 'BEGIN { printf "%.1f", b - a }')" \
             -v dt="$(awk -v a="$last" -v b="$now" -v i="$interval" 'BEGIN { d = a == "" ? i : b - a; print (d > 0 ? d : i) }')" \
-            -v memory="$(memory_used)" -v disk="$(disk_used)" -v load="$(load_average)" -v gpu="$(gpu_usage)" \
+            -v memory="$(memory_used)" -v disk="$(disk_used)" -v loadavg="$(load_average)" -v gpu="$(gpu_usage)" \
             -v samples="$dir/samples.tsv" -v step_samples="$dir/step-samples.tsv" \
             -v cpu_out="$dir/.cpu.next" -v peaks_out="$dir/.peaks.next" \
             "$tick" "$dir/workers" "$dir/.cpu" "$dir/.peaks" "$dir/.ps" &&
@@ -248,7 +248,7 @@ summarize() {
             {
                 if ($4 > memory) memory = $4
                 if ($5 > disk) disk = $5
-                if ($6 > load) load = $6
+                if ($6 > loadavg) loadavg = $6
                 if ($7 != "-") {
                     if ($7 > gpu) gpu = $7
                     if ($8 > gpu_memory) gpu_memory = $8
@@ -265,7 +265,7 @@ summarize() {
                 growth = (samples ? disk : disk0) - disk0
                 if (growth < disk1 - disk0) growth = disk1 - disk0
                 printf "profile: disk peak %s over the start, %s at the end\n", gib(growth), gib(disk1 - disk0)
-                printf "profile: load average peak %.1f, mean %.1f over %d samples\n", load, (samples ? loads / samples : 0), samples
+                printf "profile: load average peak %.1f, mean %.1f over %d samples\n", loadavg, (samples ? loads / samples : 0), samples
                 if (gpu_samples)
                     printf "profile: GPU busy peak %d%%, mean %.0f%%; GPU memory in use peak %s\n", gpu, busy / gpu_samples, gib(gpu_memory)
                 else
