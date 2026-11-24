@@ -148,7 +148,7 @@ impl Playback {
     pub(super) fn capture_through(
         &mut self,
         world: &mut World,
-        outputs: &mut crate::output::OutputQueue,
+        outputs: &mut crate::output::queue::OutputQueue,
         elapsed: f64,
         mut staged_capture: Option<f64>,
     ) -> Result<(), TweenOutcome> {

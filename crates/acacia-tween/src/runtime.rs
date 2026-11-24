@@ -78,7 +78,7 @@ pub struct TweenRuntime {
     /// The boxes are what gets reused: each passes on to a playback whole.
     #[allow(clippy::vec_box)]
     spare_retirements: Vec<Box<crate::handle::LeaselessRetirement>>,
-    outputs: crate::output::OutputQueue,
+    outputs: crate::output::queue::OutputQueue,
     endings: Vec<Notification>,
     writes: Vec<WriteRecord>,
     retiring: Vec<(SlotId, TweenOutcome, f64)>,
@@ -168,7 +168,7 @@ impl TweenRuntime {
             in_flight_notifications: 0,
             callbacks: VecDeque::with_capacity(limits.pending_notifications as usize),
             spare_retirements: Vec::with_capacity(capacity as usize),
-            outputs: crate::output::OutputQueue::new(limits.callbacks as usize),
+            outputs: crate::output::queue::OutputQueue::new(limits.callbacks as usize),
             scheduled: Vec::with_capacity(limits.pending_notifications as usize),
             endings: Vec::with_capacity(limits.pending_notifications as usize),
             writes: Vec::with_capacity(capacity as usize),
@@ -371,7 +371,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
     // holds its callback until the next visit to the runtime, so it costs one visit
     // however its callback left the world.
     runtime.in_flight_notifications += 1;
-    let mut delivery = crate::output::OutputDelivery::vacant();
+    let mut delivery = crate::output::queue::OutputDelivery::vacant();
     for _ in 0..outputs {
         let Some(runtime) = world
             .get_resource_mut::<TweenRuntime>()
@@ -543,7 +543,7 @@ pub(crate) fn register_retirement_callback<R>(
 /// world. With no runtime nothing could deliver a sample, so none can queue.
 fn with_outputs<R>(
     world: &mut World,
-    write: impl FnOnce(&mut World, &mut crate::output::OutputQueue) -> R,
+    write: impl FnOnce(&mut World, &mut crate::output::queue::OutputQueue) -> R,
 ) -> R {
     let mut write = Some(write);
     let scoped = world.resource_scope::<TweenRuntime, _>(|world, runtime| {
@@ -551,7 +551,7 @@ fn with_outputs<R>(
     });
     match (scoped, write) {
         (Some(result), _) => result,
-        (None, Some(write)) => write(world, &mut crate::output::OutputQueue::new(0)),
+        (None, Some(write)) => write(world, &mut crate::output::queue::OutputQueue::new(0)),
         (None, None) => unreachable!("a scope that ran returned a result"),
     }
 }

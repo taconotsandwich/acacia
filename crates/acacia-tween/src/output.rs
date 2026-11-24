@@ -5,8 +5,7 @@ use std::sync::{
     atomic::{AtomicU32, AtomicU64, Ordering},
 };
 
-mod queue;
-pub(crate) use queue::*;
+pub(crate) mod queue;
 #[cfg(feature = "ffi")]
 pub(crate) mod registry;
 

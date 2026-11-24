@@ -475,7 +475,7 @@ impl ResolvedTarget {
     pub fn write(
         &self,
         world: &mut World,
-        outputs: &mut crate::output::OutputQueue,
+        outputs: &mut crate::output::queue::OutputQueue,
         owner: crate::TweenId,
         value: &TweenValue,
     ) -> Result<(), TweenOutcome> {
@@ -495,7 +495,7 @@ impl ResolvedTarget {
     fn write_to_world(
         &self,
         world: &mut World,
-        outputs: &mut crate::output::OutputQueue,
+        outputs: &mut crate::output::queue::OutputQueue,
         owner: crate::TweenId,
         value: &TweenValue,
     ) -> Result<(), TweenOutcome> {

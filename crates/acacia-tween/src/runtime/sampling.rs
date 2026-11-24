@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     TweenCycleMode, TweenOutcome, TweenValue,
-    output::OutputQueue,
+    output::queue::OutputQueue,
     time::{remainder, sample_cycles},
 };
 use acacia_ecs::World;

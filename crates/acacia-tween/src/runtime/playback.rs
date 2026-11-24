@@ -165,7 +165,7 @@ impl Playback {
                 .sum::<usize>()
     }
 
-    pub(super) fn new_outputs(&self, queue: &crate::output::OutputQueue) -> usize {
+    pub(super) fn new_outputs(&self, queue: &crate::output::queue::OutputQueue) -> usize {
         self.nodes
             .iter()
             .filter(|node| match &node.content {
@@ -176,7 +176,7 @@ impl Playback {
             })
             .count()
     }
-    pub(super) fn release_output_slots(&self, queue: &mut crate::output::OutputQueue) {
+    pub(super) fn release_output_slots(&self, queue: &mut crate::output::queue::OutputQueue) {
         for node in &self.nodes {
             if let NodeContent::Leaf { target, .. } = &node.content
                 && let Some(output) = target.output()
@@ -404,7 +404,7 @@ impl Playback {
     pub fn restore_baseline(
         &mut self,
         world: &mut World,
-        outputs: &mut crate::output::OutputQueue,
+        outputs: &mut crate::output::queue::OutputQueue,
     ) -> Result<(), TweenOutcome> {
         self.ordered_writes.clear();
         for &index in self.activation_order.iter().rev() {
@@ -439,7 +439,7 @@ impl Playback {
     pub fn evaluate(
         &mut self,
         world: &mut World,
-        outputs: &mut crate::output::OutputQueue,
+        outputs: &mut crate::output::queue::OutputQueue,
         elapsed: f64,
         seek: bool,
     ) -> Result<bool, TweenOutcome> {
@@ -451,7 +451,7 @@ impl Playback {
     pub(super) fn evaluate_staged(
         &mut self,
         world: &mut World,
-        outputs: &mut crate::output::OutputQueue,
+        outputs: &mut crate::output::queue::OutputQueue,
         elapsed: f64,
         seek: bool,
         staged_capture: Option<f64>,
