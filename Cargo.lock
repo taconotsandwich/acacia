@@ -2429,8 +2429,7 @@ dependencies = [
  "acacia-ui-compiler",
  "acacia-ui-core",
  "acacia-ui-text",
- "acacia-video",
- "acacia-video-ffmpeg",
+ "acacia-video-import",
  "crossbeam-channel",
  "crunch",
  "flacenc",
@@ -4626,6 +4625,24 @@ dependencies = [
  "acacia-video-ffmpeg",
  "ffmpeg-next",
  "serde_json",
+]
+
+[[package]]
+name = "acacia-video-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-audio",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-loader",
+ "acacia-video",
+ "acacia-video-ffmpeg",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

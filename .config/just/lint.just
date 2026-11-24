@@ -221,6 +221,7 @@ _lint-runtime *args:
         -p acacia-video-ffi \
         -p acacia-video-ffmpeg \
         -p acacia-video-fixtures \
+        -p acacia-video-import \
         -p acacia-video-videotoolbox \
         -p acacia-video-vulkan \
         -p acacia-vulkan-host \

@@ -62,7 +62,11 @@ import-worker = [
     "dep:acacia-script-cs",
     "acacia-script-cs/dotnet",
 ]
-import-worker-fixtures = ["import-worker", "dep:libc"]
+import-worker-fixtures = [
+    "import-worker",
+    "dep:libc",
+    "acacia-video-import?/import-worker-fixtures",
+]
 acacia-core = []
 acacia-input = ["acacia-core"]
 acacia-animation3d = [
@@ -110,10 +114,8 @@ acacia-graph = [
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
-    "dep:acacia-video",
-    "acacia-video/audio",
+    "dep:acacia-video-import",
     "acacia-ui-authoring/acacia-video",
-    "dep:acacia-video-ffmpeg",
 ]
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
@@ -257,8 +259,7 @@ acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Hosts the .NET runtime that runs managed `[AssetImporter]` classes.
 acacia-script-cs = { path = "../acacia-script-cs", optional = true }
-# Decode-only: no UI/world/audio surfaces needed to bake a clip.
-acacia-video = { path = "../acacia-video", default-features = false, optional = true }
+acacia-video-import = { path = "../acacia-video-import", optional = true }
 # The UI compiler and the authoring surface this build selected: build-time
 # only. The package features below pick the fragments.
 acacia-ui-authoring = { path = "../acacia-ui-authoring", default-features = false, optional = true }
@@ -268,9 +269,6 @@ acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"],
 acacia-ui-core = { path = "../acacia-ui-core", features = [
     "authoring",
 ], optional = true }
-# Import faces whatever a person dropped into a project, which is the one job
-# FFmpeg is still here for. Nothing a game ships depends on this crate.
-acacia-video-ffmpeg = { path = "../acacia-video-ffmpeg", optional = true }
 acacia-loader = { path = "../acacia-loader", features = ["hot-reload"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }

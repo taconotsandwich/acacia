@@ -13,30 +13,6 @@ const AUTHOR_FIXTURE_DIRECTORY: &str = "../acacia-video/src/decode/fixtures";
 const AUTHOR_MANIFEST: &str = "../acacia-video/src/decode/fixtures/manifest.json";
 
 #[test]
-fn animated_gif_is_owned_by_the_video_importer_in_the_production_catalog() {
-    let catalog = acacia_asset::ImporterCatalog::new(vec![
-        acacia_asset::ImporterCatalogEntry::from_importer(
-            &crate::image_importer::ImageImporter::default(),
-            acacia_asset::ImporterImplementation::BuiltIn,
-            "test-engine",
-        )
-        .expect("declare image importer"),
-        acacia_asset::ImporterCatalogEntry::from_importer(
-            &VideoImporter,
-            acacia_asset::ImporterImplementation::BuiltIn,
-            "test-engine",
-        )
-        .expect("declare video importer"),
-    ])
-    .expect("image and video importers have distinct extension ownership");
-
-    let binding = catalog
-        .default_binding_for_source(Path::new("animation.gif"))
-        .expect("animated GIF has a catalog owner");
-    assert_eq!(binding.importer_id(), VideoImporter.metadata().id);
-}
-
-#[test]
 fn each_author_source_lands_as_canonical_video_or_names_its_unavailable_decoder() {
     let mut transcoded = Vec::new();
     let mut declined = Vec::new();

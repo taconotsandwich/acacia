@@ -235,7 +235,7 @@ fn request_timeout(importer_id: &str, request: &ImporterRequest, fallback: Durat
     #[cfg(feature = "acacia-video")]
     if importer_id == "video"
         && let ImporterRequest::Execute(request) = request
-        && let Some(timeout) = crate::video_work::timeout(request.settings())
+        && let Some(timeout) = acacia_video_import::video_work::timeout(request.settings())
     {
         return fallback.min(timeout);
     }
@@ -248,7 +248,7 @@ fn cleanup_request(importer_id: &str, request: &ImporterRequest) -> Result<(), S
     if importer_id == "video"
         && let ImporterRequest::Execute(request) = request
     {
-        crate::video_work::cleanup(request)
+        acacia_video_import::video_work::cleanup(request)
             .map_err(|error| format!("remove partial video import: {error}"))?;
     }
     let _ = (importer_id, request);

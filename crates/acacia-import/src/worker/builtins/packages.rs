@@ -213,7 +213,7 @@ fn register_video_importers(
     package_enabled: impl Fn(&str) -> bool,
 ) {
     if package_enabled(PACKAGE_VIDEO) {
-        registry.register_builtin(crate::video_importer::VideoImporter);
+        acacia_video_import::register(registry);
     }
 }
 
@@ -324,3 +324,7 @@ fn register_ui_importers(
 #[cfg(all(test, feature = "acacia-graph", feature = "acacia-animation3d"))]
 #[path = "../../tests/worker/builtins/packages/mod.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "acacia-video"))]
+#[path = "../../tests/worker/builtins/packages/video.rs"]
+mod video_tests;

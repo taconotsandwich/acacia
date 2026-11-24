@@ -32,7 +32,7 @@ video-videotoolbox-registry:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 video-importer:
-    cargo nextest run -p acacia-import --lib video_importer::tests:: --locked
+    cargo nextest run -p acacia-video-import --lib video_importer::tests:: --locked
 
 # packed video lifecycle (this host)
 [private, group("packed-player")]

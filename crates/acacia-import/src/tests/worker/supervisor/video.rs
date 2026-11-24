@@ -1,6 +1,6 @@
 use super::*;
-use crate::video_import_settings::video_import_settings_schema;
 use acacia_asset::Importer;
+use acacia_video_import::video_import_settings::video_import_settings_schema;
 
 #[test]
 fn cancellation_contains_each_blocked_video_stage_and_removes_partial_outputs() {
@@ -59,8 +59,8 @@ fn blocked_stages(cancel: bool) {
         let output = PathBuf::from(request.output_path(request.asset_id()));
         std::fs::create_dir_all(output.parent().unwrap()).unwrap();
         std::fs::write(&output, b"previous successful artifact").unwrap();
-        let pending = crate::video_work::temporary_output_path(&output, request.asset_id());
-        let media = crate::video_work::temporary_transcoded_media_path(&output, request.asset_id());
+        let pending = output.with_file_name(format!(".{}.video-import", request.asset_id()));
+        let media = output.with_file_name(format!(".{}.video-transcode", request.asset_id()));
         let cancellation = ImportBatchCancellation::new();
         let worker_cancellation = cancellation.clone();
         let worker_registry = Arc::clone(&registry);
@@ -111,8 +111,13 @@ fn blocked_stages(cancel: bool) {
         .execute("video", &request, &mut ())
         .expect("replacement worker imports normally");
     assert_eq!(result.outputs.len(), 1);
-    acacia_video::VideoClip::from_bytes(&std::fs::read(&result.outputs[0].output_path).unwrap())
-        .unwrap();
+    assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
+    assert!(
+        std::fs::metadata(&result.outputs[0].output_path)
+            .unwrap()
+            .len()
+            > 0
+    );
     registry.shutdown().unwrap();
 }
 
@@ -129,7 +134,7 @@ fn request(project: &Path, source: &Path, transcode: bool, seconds: f64) -> Impo
         acacia_asset::ImporterSettingValue::Float(seconds),
     );
     let settings = ImporterSettings::new(settings).unwrap();
-    let metadata = crate::video_importer::VideoImporter.metadata();
+    let metadata = acacia_video_import::VideoImporter.metadata();
     let primary = ImportPrimaryInput::new(
         AssetId::new(),
         AssetKey::project("clip.webm").unwrap(),
