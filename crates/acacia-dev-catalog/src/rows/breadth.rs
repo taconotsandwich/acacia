@@ -255,7 +255,9 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
         Fixture::ImportWorkerAndPlayChild => {
             matches!(package, "acacia-editor-cli" | "acacia-editor-host")
         }
-        Fixture::ImportWorkerAndManagedEditor => package == "acacia-editor-ui",
+        Fixture::ImportWorkerAndManagedEditor => {
+            matches!(package, "acacia-audio-editor" | "acacia-editor-ui")
+        }
         Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",
         Fixture::PlayChildOnly => package == "acacia-play-child",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),

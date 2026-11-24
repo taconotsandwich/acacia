@@ -63,9 +63,10 @@ editor-workflows: import-fixture-worker
 # one session authoring, playing and shipping audio in the real editor
 [private, group("editor")]
 [metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
+[metadata("packages=acacia-graph")]
 [metadata("fixtures=import-worker")]
 editor-audio-qualification: import-fixture-worker
-    cargo test -p acacia-editor-ui --test integration audio_qualification --locked
+    cargo test -p acacia-audio-editor --features graph --test integration audio_authoring::audio_qualification --locked
 
 # the editor's live audio client joined to the real Play child
 [private, group("editor")]

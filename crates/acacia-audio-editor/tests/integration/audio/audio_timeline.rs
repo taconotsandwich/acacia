@@ -401,7 +401,16 @@ fn an_audio_clip_goes_from_the_picker_to_a_reopened_project() {
     // Escape leaves the field, whose menu offers no Undo of the project's.
     viewport::keys(&mut editor.app, &[("Escape", true), ("Escape", false)]);
     run_until_idle(&mut editor.app);
-    assert_eq!(menu_keys::focused(&editor.app, editor.entity), None);
+    assert_eq!(
+        editor
+            .app
+            .world
+            .resource::<acacia_ui::UiDocumentStore>()
+            .get(editor.entity)
+            .unwrap()
+            .focused_node,
+        None
+    );
 
     // A scrub sounds the place under the playhead and writes nothing: silence at the
     // start of the cue, its tone further in, and each time it lets go of everything.

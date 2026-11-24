@@ -120,12 +120,16 @@ impl EditorSession {
 
     /// End the open preview. Without one there is nothing to end.
     pub fn close_animator_preview(&mut self) {
-        if let Some((owner, _)) = self.preview::<AnimationPreviewSession>() {
+        let preview = self
+            .preview::<AnimationPreviewSession>()
+            .map(|(owner, _)| owner);
+        if let Some(owner) = preview {
             self.close_preview(owner);
-            return;
         }
         #[cfg(feature = "editor-package-acacia-animation2d")]
-        if let Some(owner) = self.sprite_preview_owner() {
+        if preview.is_none()
+            && let Some(owner) = self.sprite_preview_owner()
+        {
             self.close_preview(owner);
         }
     }

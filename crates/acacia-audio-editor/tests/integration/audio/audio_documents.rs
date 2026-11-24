@@ -4,13 +4,19 @@
 //! Rust window and a CoreClr window to the same behavior; what only the
 //! package's window has (its panels, the mixer, the graph hub) runs on its own.
 
-use super::window_fixture::Backend;
 use super::*;
 use acacia_editor_host::managed_editor::fixture::{build_fixture_assembly, managed_editor_dir};
 
-#[path = "../../examples/audio_live/fixture.rs"]
+#[derive(Clone, Copy)]
+enum Backend {
+    CoreClr,
+    Rust,
+}
+
+#[path = "../../../../acacia-editor-app/assets/scripts/rust/examples/audio_live/fixture.rs"]
 pub(super) mod live_fixture;
 
+#[cfg(feature = "graph")]
 #[path = "audio_documents/graph.rs"]
 mod graph;
 #[path = "audio_documents/hub.rs"]
@@ -95,9 +101,17 @@ pub(super) fn write_documents(root: &std::path::Path) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, bytes).unwrap();
     };
+    let packages = if cfg!(feature = "graph") {
+        "[\"acacia-ui\", \"acacia-audio\", \"acacia-graph\"]"
+    } else {
+        "[\"acacia-ui\", \"acacia-audio\"]"
+    };
     write(
         "acacia.toml",
-        b"[project]\nname = \"audio-documents\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-audio\", \"acacia-graph\"]\n",
+        format!(
+            "[project]\nname = \"audio-documents\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = {packages}\n"
+        )
+        .as_bytes(),
     );
     write("assets/step.wav", &wav());
     write(

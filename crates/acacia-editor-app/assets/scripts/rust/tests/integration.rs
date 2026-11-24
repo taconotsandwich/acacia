@@ -161,16 +161,8 @@ fn finish_field(
     run_until_idle(app);
 }
 
-#[path = "editor/audio_authoring.rs"]
-mod audio_authoring;
-#[path = "editor/audio_documents.rs"]
-mod audio_documents;
-#[path = "editor/audio_editor.rs"]
-mod audio_editor;
-#[path = "editor/audio_live.rs"]
-mod audio_live;
-#[path = "editor/audio_preview.rs"]
-mod audio_preview;
+#[path = "editor/activity.rs"]
+mod activity;
 #[path = "editor/component_guis.rs"]
 mod component_guis;
 #[path = "editor/curve_controls.rs"]
@@ -191,9 +183,6 @@ mod presentation_helpers;
 mod session_presentation;
 #[path = "editor/window_fixture.rs"]
 mod window_fixture;
-
-#[path = "editor/activity.rs"]
-mod activity;
 
 #[path = "editor/profiler.rs"]
 mod profiler;

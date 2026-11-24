@@ -10,7 +10,7 @@ mod fixture;
 use crate::audio_documents::live_fixture as fixture;
 
 #[cfg(test)]
-use crate::support;
+use crate::driver as support;
 #[cfg(not(test))]
 #[allow(dead_code)]
 #[path = "../../../../../src/tests/editor_driver.rs"]
