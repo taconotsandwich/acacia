@@ -399,10 +399,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "field_map::tests::field_map_module_is_split",
     ),
     (
-        "crates/acacia-scripting-ffi/src/tests/conversions/mod.rs",
-        "conversions::tests::conversion_domains_are_split_by_engine_package",
-    ),
-    (
         "crates/acacia-scripting-ffi/src/tests/domain_commands/source_tests/mod.rs",
         "domain_commands::source_tests::domain_command_dispatch_is_split_from_queue_api",
     ),

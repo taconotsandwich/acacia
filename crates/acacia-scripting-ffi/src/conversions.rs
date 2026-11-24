@@ -1,15 +1,5 @@
 #[cfg(feature = "acacia-animation3d")]
 mod animation;
-#[cfg(feature = "acacia-input")]
-pub mod input;
 
 #[cfg(feature = "acacia-animation3d")]
 pub use animation::{root_motion_delta_to_ffi, root_motion_mode_from_ffi, root_motion_mode_to_ffi};
-#[cfg(feature = "acacia-input")]
-pub use input::{
-    action_phase_from_ffi, action_phase_to_ffi, intent_to_ffi_entry, intent_to_ffi_event,
-};
-
-#[cfg(test)]
-#[path = "tests/conversions/mod.rs"]
-mod tests;

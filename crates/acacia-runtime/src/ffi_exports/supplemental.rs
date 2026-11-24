@@ -61,8 +61,7 @@ pub(super) fn retain_supplemental_ffi_exports() {
     }
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
-    #[cfg(feature = "acacia-input")]
-    retain_input_test_exports();
+    retain!(acacia_script_cs::package_ffi::register);
     #[cfg(all(
         feature = "acacia-animation2d",
         feature = "acacia-animation3d",
@@ -112,20 +111,6 @@ fn retain_navigation_test_exports() {
     retain!(acacia_navigation_core::ffi::acacia_test_world_install);
     retain!(acacia_navigation_core::ffi::acacia_test_world_register_component);
     retain!(acacia_navigation_core::ffi::acacia_test_world_uninstall);
-}
-
-#[cfg(feature = "acacia-input")]
-fn retain_input_test_exports() {
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_key_name);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_advance_frame);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_declare_scheme);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_hold_keys);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_inject_button);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_install);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_load_actions);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_step_fixed);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_text);
-    retain!(acacia_script_cs::ffi::input::acacia_input_test_world_uninstall);
 }
 
 #[cfg(feature = "internal-server-http")]

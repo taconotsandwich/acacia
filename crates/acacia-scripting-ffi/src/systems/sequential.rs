@@ -205,33 +205,6 @@ pub fn script_swap_events(world: &mut World) {
     dispatch_global_control(world, ScriptDispatchControl::PumpEvents);
 }
 
-/// Run the managed `FixedStep` input handlers once per fixed step, before the
-/// managed fixed updates. Each handler holds a fixed reader, so a world
-/// without readers has no handler and sends nothing.
-#[cfg(feature = "acacia-input")]
-fn dispatch_input_fixed_step(world: &mut World) {
-    if !world
-        .get_resource::<acacia_input::InputResource>()
-        .as_deref()
-        .is_some_and(acacia_input::InputResource::has_fixed_readers)
-    {
-        return;
-    }
-    dispatch_global_control(world, ScriptDispatchControl::InputFixedStep);
-}
-
-/// Poll the managed input providers once per frame, before the native poll.
-/// Each provider holds an open native context, so a world without one sends
-/// nothing. The host's input feature is compile-time and a managed build's
-/// packages are per project: a build without input opens no context.
-#[cfg(feature = "acacia-input")]
-fn dispatch_input_providers(world: &mut World) {
-    if !crate::ffi::input::has_open_provider_contexts(world) {
-        return;
-    }
-    dispatch_global_control(world, ScriptDispatchControl::InputProviders);
-}
-
 pub fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl) {
     if world
         .resource::<ScriptDispatcher>()
@@ -321,18 +294,5 @@ pub(crate) fn has_fixed_step_hooks() -> bool {
 }
 
 fn registered_system_hooks() -> Vec<crate::package_hooks::SystemHooks> {
-    static REGISTER: std::sync::Once = std::sync::Once::new();
-    REGISTER.call_once(|| {
-        #[cfg(feature = "acacia-input")]
-        {
-            struct InputDispatch;
-            crate::package_hooks::register_system_hooks::<InputDispatch>(
-                crate::package_hooks::SystemHooks {
-                    fixed_step: Some(dispatch_input_fixed_step),
-                    input_providers: Some(dispatch_input_providers),
-                },
-            );
-        }
-    });
     crate::package_hooks::system_hooks()
 }

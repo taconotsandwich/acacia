@@ -3,6 +3,8 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::script_host::ScriptTypeId;
 
+pub mod data_assets;
+
 mod registry;
 pub(crate) use registry::Registry;
 mod typed;

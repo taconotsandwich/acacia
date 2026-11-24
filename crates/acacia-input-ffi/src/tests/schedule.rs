@@ -10,7 +10,7 @@ use acacia_scripting_core::script_packet::{
 };
 use std::cell::RefCell;
 
-use crate::ffi::input::{acacia_input_provider_close, acacia_input_provider_create};
+use crate::{acacia_input_provider_close, acacia_input_provider_create};
 
 thread_local! { static ORDER: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) }; }
 
@@ -80,7 +80,8 @@ fn app_with_managed_dispatch() -> App {
     ORDER.with(|order| order.borrow_mut().clear());
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(crate::ScriptingPlugin);
+    crate::register();
+    app.add_plugin(acacia_scripting_ffi::ScriptingPlugin);
     app.add_plugin(acacia_input::InputPlugin);
     app.world.resource_mut::<ScriptDispatcher>().dispatch_packet = Some(dispatch);
     app

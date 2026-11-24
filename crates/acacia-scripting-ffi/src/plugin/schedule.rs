@@ -166,25 +166,6 @@ fn configure_collision_event_dispatch_order(app: &mut App) {
 #[path = "../tests/plugin/schedule/mod.rs"]
 mod tests;
 
-#[cfg(feature = "acacia-input")]
-fn install_input_schedule(app: &mut App) {
-    app.add_exclusive_system_to_set(
-        Phase::EarlyUpdate,
-        "script_input_providers",
-        crate::systems::sequential::script_input_providers,
-    );
-    app.schedule
-        .configure_set_order(Phase::EarlyUpdate, "script_input_providers", "input_poll");
-    // InputPlugin orders its poll before this pump, so action callbacks
-    // run after the poll and before Update. Scheme changes still reach
-    // the next frame's dispatch: the drain takes only earlier frames.
-    app.schedule.configure_set_order(
-        Phase::EarlyUpdate,
-        "input_poll",
-        "script_active_transitions",
-    );
-}
-
 fn register_package_hooks() {
     static REGISTER: std::sync::Once = std::sync::Once::new();
     REGISTER.call_once(|| {
@@ -194,16 +175,6 @@ fn register_package_hooks() {
             crate::package_hooks::register_schedule_hooks::<AnimationSchedule>(
                 crate::package_hooks::ScheduleHooks {
                     before_dispatch: Some(crate::ffi::animation::checkpoints::install),
-                    ..Default::default()
-                },
-            );
-        }
-        #[cfg(feature = "acacia-input")]
-        {
-            struct InputSchedule;
-            crate::package_hooks::register_schedule_hooks::<InputSchedule>(
-                crate::package_hooks::ScheduleHooks {
-                    after_transitions: Some(install_input_schedule),
                     ..Default::default()
                 },
             );

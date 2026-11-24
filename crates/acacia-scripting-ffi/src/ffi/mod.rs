@@ -25,8 +25,6 @@ pub mod debug;
 pub mod entity_ext;
 #[cfg(feature = "acacia-rendering")]
 pub mod graphics;
-#[cfg(feature = "acacia-input")]
-pub mod input;
 pub mod layer;
 #[cfg(feature = "acacia-rendering3d")]
 pub mod light;

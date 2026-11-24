@@ -12,6 +12,20 @@ use acacia_scripting_core::{
 
 use super::*;
 
+#[test]
+fn every_input_export_is_registered() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
+        &source,
+        &crate::DOMAIN_FFI_EXPORTS,
+    )
+    .unwrap();
+    assert!(
+        missing.is_empty(),
+        "unregistered input exports: {missing:?}"
+    );
+}
+
 fn setup_world_with_input() -> World {
     let mut world = World::new();
     world.insert_resource(InputResource::new());
@@ -23,7 +37,7 @@ fn setup_world_with_input() -> World {
 fn input_asset(source: &str) -> acacia_input::config::InputConfig {
     let table = toml::from_str::<acacia_binary::Table>(source).expect("test source parses");
     let bytes = acacia_binary::binary_value::encode_table(&table).unwrap();
-    crate::ffi::data_asset::input_config_from_binary(&bytes).unwrap()
+    crate::data_asset::input_config_from_binary(&bytes).unwrap()
 }
 
 fn setup_world_with_typed_action(action_name: &str, action_type: &str) -> (World, u64) {
@@ -224,3 +238,6 @@ mod binding_events;
 mod providers;
 
 mod buffers;
+
+mod data_assets;
+mod schedule;

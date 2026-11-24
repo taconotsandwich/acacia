@@ -81,7 +81,7 @@ fn settle(world: &mut World) {
         .iter()
         .any(|session| session.blocks_gameplay_keys);
     let claimed = !sessions.open.is_empty();
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "window")]
     let claim = claimed.then(|| acacia_window::TextInputClaim {
         candidate_area: sessions
             .open
@@ -99,9 +99,9 @@ fn settle(world: &mut World) {
         input.set_gameplay_keys_blocked(blocks);
         input.set_text_input_claimed(claimed);
     }
-    #[cfg(feature = "internal-window")]
+    #[cfg(feature = "window")]
     {
-        crate::ffi::window::ensure_window_resources(world);
+        acacia_scripting_ffi::ffi::window::ensure_window_resources(world);
         let primary = world.resource::<acacia_window::Windows>().primary;
         acacia_window::claim_text_input(world, primary, acacia_window::TextInputOwner::Game, claim);
     }

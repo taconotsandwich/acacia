@@ -57,7 +57,7 @@ pub extern "C" fn acacia_cursor_set_custom(
         ) {
             return status;
         }
-        #[cfg(feature = "acacia-window")]
+        #[cfg(feature = "window")]
         if let Err(status) = queue_cursor(world, texture_handle, [hotspot_x, hotspot_y]) {
             return status;
         }
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_cursor_set_custom(
 
 /// Ask the primary window for the picture `texture_handle` names, or for the
 /// platform's own cursor when it names none.
-#[cfg(feature = "acacia-window")]
+#[cfg(feature = "window")]
 fn queue_cursor(
     world: &mut acacia_ecs::World,
     texture_handle: u64,
@@ -102,7 +102,7 @@ fn queue_cursor(
 
 /// The pointer picture a runtime texture holds. A hotspot off the picture
 /// moves to its nearest edge, as the window does with any picture.
-#[cfg(feature = "acacia-window")]
+#[cfg(feature = "window")]
 fn cursor_picture(
     world: &acacia_ecs::World,
     texture_handle: u64,
@@ -144,5 +144,5 @@ fn cursor_picture(
 }
 
 #[cfg(test)]
-#[path = "../../tests/ffi/input/cursor.rs"]
+#[path = "tests/cursor.rs"]
 mod tests;

@@ -115,7 +115,7 @@ fn action_event(
     is_actuated: bool,
     payload_slot: impl FnOnce(i32) -> (i32, i32),
 ) -> FfiActionEvent {
-    let value = crate::conversions::input::action_value_to_ffi_parts(&action_state.value);
+    let value = crate::conversions::action_value_to_ffi_parts(&action_state.value);
     let (payload_offset, payload_len) = payload_slot(value.payload_len);
     FfiActionEvent {
         action_id: action_id_to_ffi(action_state.action_id),

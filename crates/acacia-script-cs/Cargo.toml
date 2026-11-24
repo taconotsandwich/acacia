@@ -15,7 +15,7 @@ acacia-core = ["acacia-scripting-ffi/acacia-core"]
 internal-window = ["acacia-scripting-ffi/internal-window"]
 acacia-input = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-input",
+    "dep:acacia-input-ffi",
     "dep:acacia-input",
 ]
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
@@ -100,6 +100,7 @@ acacia-window = [
     "acacia-rendering",
     "acacia-scripting-ffi/acacia-window",
     "dep:acacia-window",
+    "acacia-input-ffi?/window",
 ]
 acacia-http = [
     "acacia-core",
@@ -194,6 +195,7 @@ test-support = [
 ]
 
 [dependencies]
+acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }

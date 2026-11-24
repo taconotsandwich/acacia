@@ -162,5 +162,5 @@ pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
 }
 
 #[cfg(test)]
-#[path = "../tests/conversions/input/mod.rs"]
+#[path = "tests/conversions.rs"]
 mod tests;

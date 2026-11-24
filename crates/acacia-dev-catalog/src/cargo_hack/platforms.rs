@@ -122,6 +122,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-http-cdylib"
         | "acacia-image"
         | "acacia-input"
+        | "acacia-input-ffi"
         | "acacia-input-core"
         | "acacia-input-macros"
         | "acacia-light2d"

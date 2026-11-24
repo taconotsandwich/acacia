@@ -2078,6 +2078,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-input-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-gpu",
+ "acacia-input",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-window",
+ "serde",
+ "serde_json",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-input-macros"
 version = "0.1.0"
 dependencies = [
@@ -3046,6 +3066,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-graph",
  "acacia-input",
+ "acacia-input-ffi",
  "acacia-loader",
  "acacia-net",
  "acacia-node",
@@ -3190,7 +3211,6 @@ dependencies = [
  "acacia-ffi-abi",
  "acacia-gpu",
  "acacia-image",
- "acacia-input",
  "acacia-light2d",
  "acacia-light3d",
  "acacia-line",

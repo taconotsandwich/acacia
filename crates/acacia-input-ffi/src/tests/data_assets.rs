@@ -1,4 +1,61 @@
-use super::*;
+use acacia_scripting_core::{
+    StatusCode, data_dispatch::DataDispatcher, data_store::DataAssetStore,
+};
+use acacia_scripting_ffi::ffi::data_asset::{
+    acacia_data_evict, acacia_data_load, acacia_data_reload,
+};
+use std::sync::Mutex;
+static PRE_CACHE_TEST_LOCK: Mutex<()> = Mutex::new(());
+static LOAD_CALLS: Mutex<Vec<(String, Vec<u8>)>> = Mutex::new(Vec::new());
+fn reset_for_test() {
+    LOAD_CALLS.lock().unwrap().clear();
+}
+fn bake(source: &str) -> Vec<u8> {
+    let value = toml::from_str(source).expect("test source parses");
+    acacia_binary::binary_value::encode(&value).unwrap()
+}
+unsafe extern "C" fn test_load_fn(
+    asset_id_ptr: *const u8,
+    asset_id_len: i32,
+    _type_id: u64,
+    payload_ptr: *const u8,
+    payload_len: i32,
+) -> i32 {
+    // SAFETY: the data asset loader passes `asset_id_ptr` readable for
+    // `asset_id_len` bytes.
+    let id_bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, asset_id_len as usize) };
+    let id = std::str::from_utf8(id_bytes).unwrap().to_owned();
+    // SAFETY: the data asset loader passes `payload_ptr` readable for
+    // `payload_len` bytes.
+    let payload = unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) }.to_vec();
+    LOAD_CALLS.lock().unwrap().push((id, payload));
+    0
+}
+
+extern "C" fn failing_load_fn(
+    _asset_id_ptr: *const u8,
+    _asset_id_len: i32,
+    _type_id: u64,
+    _payload_ptr: *const u8,
+    _payload_len: i32,
+) -> i32 {
+    1
+}
+
+fn install_test_data_bridge(world: &mut acacia_ecs::World, managed_types: &[&str]) {
+    crate::register();
+    let mut store = DataAssetStore::new();
+    for (index, name) in managed_types.iter().enumerate() {
+        store.register_type(index as u64 + 1, (*name).to_string());
+    }
+    world.insert_resource(store);
+    world.insert_resource(DataDispatcher {
+        load: Some(test_load_fn),
+        evict: None,
+        reload: None,
+    });
+}
+
 use acacia_input::InputResource;
 
 unsafe extern "C" fn test_reload_input(

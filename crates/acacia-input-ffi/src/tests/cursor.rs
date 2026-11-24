@@ -50,7 +50,7 @@ fn a_software_cursor_is_unsupported() {
     .expect("no world is bound");
 }
 
-#[cfg(feature = "acacia-window")]
+#[cfg(feature = "window")]
 mod window {
     use super::*;
     use acacia_gpu::handle::Handle;

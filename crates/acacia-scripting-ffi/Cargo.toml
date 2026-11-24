@@ -18,11 +18,7 @@ acacia-terrain2d = [
 ]
 acacia-core = []
 internal-window = ["dep:acacia-window"]
-acacia-input = [
-    "acacia-core",
-    "dep:acacia-input",
-    "acacia-input/action-maps",
-]
+acacia-input = ["acacia-core"]
 dimension-2d = [
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
@@ -221,7 +217,6 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-collections = { path = "../acacia-collections", optional = true }
 acacia-environment = { path = "../acacia-environment", default-features = false, optional = true }
-acacia-input = { path = "../acacia-input", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }

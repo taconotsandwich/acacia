@@ -100,6 +100,7 @@ _lint-runtime *args:
         -p acacia-import-support \
         -p acacia-import-test-support \
         -p acacia-input \
+        -p acacia-input-ffi \
         -p acacia-input-core \
         -p acacia-input-macros \
         -p acacia-light2d \
