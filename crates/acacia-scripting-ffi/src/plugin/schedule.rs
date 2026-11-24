@@ -19,8 +19,12 @@ pub(super) fn install_script_schedule(app: &mut App) {
     // by the managed one, so a game that runs only Rust scripts still gets a live
     // `TimeResource` -- and a game that runs both still gets exactly one driver.
     install_script_time(app);
-    #[cfg(feature = "acacia-animation3d")]
-    crate::ffi::animation::checkpoints::install(app);
+    register_package_hooks();
+    for hook in crate::package_hooks::schedule_hooks() {
+        if let Some(install) = hook.before_dispatch {
+            install(app);
+        }
+    }
 
     app.add_exclusive_system_to_set(Phase::EarlyUpdate, "script_network_pump", |world| {
         script_swap_events(world);
@@ -30,32 +34,19 @@ pub(super) fn install_script_schedule(app: &mut App) {
         script_active_transitions(world);
     });
 
-    #[cfg(feature = "acacia-input")]
-    {
-        app.add_exclusive_system_to_set(
-            Phase::EarlyUpdate,
-            "script_input_providers",
-            crate::systems::sequential::script_input_providers,
-        );
-        app.schedule.configure_set_order(
-            Phase::EarlyUpdate,
-            "script_input_providers",
-            "input_poll",
-        );
-        // InputPlugin orders its poll before this pump, so action callbacks
-        // run after the poll and before Update. Scheme changes still reach
-        // the next frame's dispatch: the drain takes only earlier frames.
-        app.schedule.configure_set_order(
-            Phase::EarlyUpdate,
-            "input_poll",
-            "script_active_transitions",
-        );
+    for hook in crate::package_hooks::schedule_hooks() {
+        if let Some(install) = hook.after_transitions {
+            install(app);
+        }
     }
 
     install_application_signals(app);
 
-    install_collision_event_dispatch(app);
-    configure_collision_event_dispatch_order(app);
+    for hook in crate::package_hooks::schedule_hooks() {
+        if let Some(install) = hook.after_signals {
+            install(app);
+        }
+    }
 }
 
 /// Install the managed application-signal dispatch at `Phase::PostRender`.
@@ -147,9 +138,6 @@ fn install_collision_event_dispatch(app: &mut App) {
     );
 }
 
-#[cfg(not(feature = "internal-physics"))]
-fn install_collision_event_dispatch(_app: &mut App) {}
-
 #[cfg(feature = "internal-physics")]
 fn configure_collision_event_dispatch_order(app: &mut App) {
     app.schedule.configure_set_order(
@@ -174,9 +162,64 @@ fn configure_collision_event_dispatch_order(app: &mut App) {
     );
 }
 
-#[cfg(not(feature = "internal-physics"))]
-fn configure_collision_event_dispatch_order(_app: &mut App) {}
-
 #[cfg(test)]
 #[path = "../tests/plugin/schedule/mod.rs"]
 mod tests;
+
+#[cfg(feature = "acacia-input")]
+fn install_input_schedule(app: &mut App) {
+    app.add_exclusive_system_to_set(
+        Phase::EarlyUpdate,
+        "script_input_providers",
+        crate::systems::sequential::script_input_providers,
+    );
+    app.schedule
+        .configure_set_order(Phase::EarlyUpdate, "script_input_providers", "input_poll");
+    // InputPlugin orders its poll before this pump, so action callbacks
+    // run after the poll and before Update. Scheme changes still reach
+    // the next frame's dispatch: the drain takes only earlier frames.
+    app.schedule.configure_set_order(
+        Phase::EarlyUpdate,
+        "input_poll",
+        "script_active_transitions",
+    );
+}
+
+fn register_package_hooks() {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        #[cfg(feature = "acacia-animation3d")]
+        {
+            struct AnimationSchedule;
+            crate::package_hooks::register_schedule_hooks::<AnimationSchedule>(
+                crate::package_hooks::ScheduleHooks {
+                    before_dispatch: Some(crate::ffi::animation::checkpoints::install),
+                    ..Default::default()
+                },
+            );
+        }
+        #[cfg(feature = "acacia-input")]
+        {
+            struct InputSchedule;
+            crate::package_hooks::register_schedule_hooks::<InputSchedule>(
+                crate::package_hooks::ScheduleHooks {
+                    after_transitions: Some(install_input_schedule),
+                    ..Default::default()
+                },
+            );
+        }
+        #[cfg(feature = "internal-physics")]
+        {
+            struct CollisionSchedule;
+            crate::package_hooks::register_schedule_hooks::<CollisionSchedule>(
+                crate::package_hooks::ScheduleHooks {
+                    after_signals: Some(|app| {
+                        install_collision_event_dispatch(app);
+                        configure_collision_event_dispatch_order(app);
+                    }),
+                    ..Default::default()
+                },
+            );
+        }
+    });
+}

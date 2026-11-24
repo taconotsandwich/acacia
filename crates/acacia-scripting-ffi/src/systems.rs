@@ -3,7 +3,7 @@ mod batch;
 mod clone;
 pub(crate) mod guards;
 pub(crate) mod index;
-pub(crate) mod sequential;
+pub mod sequential;
 mod slots;
 mod teardown;
 
