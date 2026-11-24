@@ -20,6 +20,7 @@ mod geometry;
 mod popup;
 mod scroll;
 mod selection;
+mod text_ranges;
 mod tree;
 mod value;
 
@@ -49,6 +50,7 @@ pub use selection::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys,
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
 };
+pub use text_ranges::set_presentation_text_ranges;
 pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{
     presentation_checked, presentation_enabled, presentation_number, presentation_visible,

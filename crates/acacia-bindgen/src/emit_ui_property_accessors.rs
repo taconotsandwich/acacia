@@ -70,6 +70,13 @@ fn surface(row: &UiStateProperty, kind: UiPropertyValueKind) -> KindSurface {
             write: Some(("IReadOnlyList<UiCollectionKey>", "Keys")),
             list: true,
         },
+        UiPropertyValueKind::RangeList => KindSurface {
+            read: "ImmutableArray<UiTextRange>",
+            empty: "[]",
+            reader: "TryGetRanges",
+            write: Some(("IReadOnlyList<UiTextRange>", "Ranges")),
+            list: true,
+        },
         UiPropertyValueKind::Rect => KindSurface {
             read: "UiElementRect",
             empty: "default",

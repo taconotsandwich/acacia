@@ -83,6 +83,13 @@ public readonly record struct UiGradientStop(Vector4 Color, UiLengthPercentage? 
     }
 }
 
+/// <summary>
+/// A span of an element's text: UTF-8 byte offsets into the text, and the
+/// stylesheet class the span is drawn in, empty for a span that carries only
+/// its two ends.
+/// </summary>
+public readonly record struct UiTextRange(uint Start, uint End, string Class);
+
 public enum UiRadialGradientShape : uint { Circle, Ellipse }
 public enum UiFillRule : uint { NonZero, EvenOdd }
 public enum UiStepPosition : uint { JumpStart, JumpEnd, JumpNone, JumpBoth }

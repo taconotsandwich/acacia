@@ -125,6 +125,26 @@ public readonly partial struct UiPropertyValue
         return true;
     }
 
+    public bool TryGetRanges(out ImmutableArray<UiTextRange> value)
+    {
+        value = [];
+        if (!Holds(UiPropertyValueKind.RangeList, out var payload))
+            return false;
+        int count = (int)U32(payload, 4);
+        ReadOnlySpan<byte> records = _arena.AsSpan((int)U32(payload, 0), count * UiAbi.UiRange.Size);
+        var ranges = ImmutableArray.CreateBuilder<UiTextRange>(count);
+        for (int i = 0; i < count; i++)
+        {
+            ReadOnlySpan<byte> record = records.Slice(i * UiAbi.UiRange.Size, UiAbi.UiRange.Size);
+            ranges.Add(new UiTextRange(
+                U32(record, UiAbi.UiRange.start),
+                U32(record, UiAbi.UiRange.end),
+                ReadText(record[UiAbi.UiRange.@class..])));
+        }
+        value = ranges.MoveToImmutable();
+        return true;
+    }
+
     public bool TryGetRect(out UiElementRect value)
     {
         bool held = Holds(UiPropertyValueKind.Rect, out var payload);

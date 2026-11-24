@@ -83,9 +83,9 @@ pub use presentation::{
     set_presentation_checked, set_presentation_class, set_presentation_enabled,
     set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
     set_presentation_selected_keys, set_presentation_state, set_presentation_style,
-    set_presentation_text, set_presentation_tree_expanded, set_presentation_visible,
-    try_presentation_close_popup, try_presentation_collection_focus, try_presentation_focus,
-    try_presentation_open_popup, try_presentation_scroll_into_view,
+    set_presentation_text, set_presentation_text_ranges, set_presentation_tree_expanded,
+    set_presentation_visible, try_presentation_close_popup, try_presentation_collection_focus,
+    try_presentation_focus, try_presentation_open_popup, try_presentation_scroll_into_view,
 };
 pub use semantics::{
     UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree,

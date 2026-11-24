@@ -85,6 +85,11 @@ pub struct MountedNode {
     /// tree, and it is stored here only because the fragment is part of what
     /// this node paints.
     pub(crate) selection_style: Option<SelectionStyle>,
+    /// The runs of a text field's value a script put a class on, by source
+    /// bytes of the value they were put on, sorted and apart. An edit does not
+    /// move them: the script that put them there puts them again, and until it
+    /// does they are clamped to the value the field holds.
+    pub(crate) text_ranges: Vec<acacia_ui_text::ClassedRange>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -158,6 +163,7 @@ impl MountedNode {
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),
             selection_style: None,
+            text_ranges: Vec::new(),
         }
     }
 }

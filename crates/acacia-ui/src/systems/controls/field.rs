@@ -287,6 +287,50 @@ pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Optio
     placeholder_display_text(view, idx).map(str::to_owned)
 }
 
+/// The ranges a script put on a text field's value, moved onto the text the
+/// field displays: past an input method's preedit, which stands in for the
+/// selection the composition opened on. A field that displays anything but
+/// its value -- a password's mask, or the placeholder of an empty field --
+/// draws none.
+pub(crate) fn control_display_ranges(
+    state: &MountedUiInstance,
+    idx: u32,
+) -> Vec<acacia_ui_text::ClassedRange> {
+    let ranges = &state.nodes[idx as usize].text_ranges;
+    let view = state.view();
+    if ranges.is_empty()
+        || !is_text_input(view, idx)
+        || field_variant::is_password(view, idx)
+        || field_variant::display_source(state, idx).is_empty()
+    {
+        return Vec::new();
+    }
+    let Some((field, active)) = state
+        .text_field(idx)
+        .and_then(|field| Some((field, field.composition()?)))
+    else {
+        return ranges.clone();
+    };
+    let value = state.direct_text_content(idx).unwrap_or_default();
+    let replaced = field.selection().range();
+    let start = acacia_ui_text::clamp_grapheme_boundary(&value, replaced.start);
+    let end = acacia_ui_text::clamp_grapheme_boundary(&value, replaced.end.max(start));
+    let moved = |offset: usize| {
+        if offset <= start {
+            offset
+        } else {
+            offset.max(end) - end + start + active.preedit.len()
+        }
+    };
+    ranges
+        .iter()
+        .map(|range| acacia_ui_text::ClassedRange {
+            source: moved(range.source.start)..moved(range.source.end),
+            class: range.class,
+        })
+        .collect()
+}
+
 /// Drop the derived shape stored under a control's own node index. Called when
 /// the derived text disappears -- a composition commits or cancels, or a value
 /// arrives and takes the field's display back from its placeholder.

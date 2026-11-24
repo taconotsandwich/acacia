@@ -9,6 +9,7 @@
 use super::geometry::SelectedRun;
 use super::*;
 
+use acacia_ui_style::RangeClass;
 use acacia_ui_text::{GlyphQuad, ShapedGlyph, ShapedLine};
 
 /// Where a line's glyphs are drawn from: the pen origin its glyph positions
@@ -20,13 +21,35 @@ pub(super) struct LineOrigin {
     pub(super) baseline: f32,
 }
 
+/// The colour a shape's glyphs are drawn in: the text's own, and the colour of
+/// each range class that declared one for the glyphs it marks.
+#[derive(Clone, Copy)]
+pub(super) struct Ink<'a> {
+    pub(super) color: Color,
+    pub(super) ranges: &'a [RangeClass],
+}
+
+impl Ink<'_> {
+    fn of(&self, glyph: &ShapedGlyph) -> Color {
+        range_class(self.ranges, glyph.metadata)
+            .and_then(|class| class.color)
+            .unwrap_or(self.color)
+    }
+}
+
+/// The class of the range a glyph or decoration run with `metadata` belongs
+/// to, when the shape has ranges and that one is in one.
+pub(super) fn range_class(ranges: &[RangeClass], metadata: usize) -> Option<&RangeClass> {
+    metadata.checked_sub(1).and_then(|index| ranges.get(index))
+}
+
 pub(super) fn push_line_glyphs(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
     line: &ShapedLine,
     origin: LineOrigin,
     opacity: f32,
-    color: Color,
+    ink: Ink<'_>,
     selected: Option<&SelectedRun>,
 ) {
     for glyph in &line.glyphs {
@@ -39,7 +62,7 @@ pub(super) fn push_line_glyphs(
             {
                 run.color
             }
-            _ => color,
+            _ => ink.of(glyph),
         };
         push_quad(
             geo,
@@ -50,8 +73,10 @@ pub(super) fn push_line_glyphs(
         );
     }
     if style.text_stroke_width > 0.0 {
-        let stroke = linear_rgba(style.text_stroke_color.resolve(color), opacity);
+        // A stroke in `currentcolor` follows the colour of the glyph it
+        // outlines, which is a range's where one declared it.
         for glyph in &line.glyphs {
+            let stroke = linear_rgba(style.text_stroke_color.resolve(ink.of(glyph)), opacity);
             push_quad(geo, origin, glyph, glyph.stroke, stroke);
         }
     }

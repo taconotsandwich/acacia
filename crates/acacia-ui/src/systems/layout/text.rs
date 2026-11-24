@@ -4,11 +4,11 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ComputedStyle, Direction as AuthoredDirection, FontSizeFit, FontStyle as AuthoredFontStyle,
-    TextOverflow,
+    RangeClass, TextOverflow,
 };
 use acacia_ui_text::{
-    BreakPolicy, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation, LineOverflow,
-    ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
+    BreakPolicy, ClassedRange, Direction, FontStyle, FontSystem, InlineFragment, InlinePreparation,
+    LineOverflow, ShapedText, TextAttributes, TextShaper, fitted_size, prepare_inline_fragments,
 };
 use std::collections::{HashMap, hash_map::Entry};
 
@@ -52,6 +52,7 @@ pub(in crate::systems) fn text_measure_key(
             FontSizeFit::None => None,
             FontSizeFit::Range { min, max } => Some([min.to_bits(), max.to_bits()]),
         },
+        range_weights: Vec::new(),
     }
 }
 
@@ -216,6 +217,7 @@ pub(super) fn measure_text_node(
             text,
             max_width,
             LineOverflow::Clip,
+            &[],
         )),
     };
     taffy::Size {
@@ -248,6 +250,7 @@ fn shape_node_text(
     text: &str,
     box_width: f32,
     overflow: LineOverflow,
+    ranges: &[ClassedRange],
 ) -> ShapedText {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
@@ -260,6 +263,7 @@ fn shape_node_text(
             style.font_size,
             max_width,
             overflow,
+            ranges,
         );
     };
     let (size, whole) = fitted_size(
@@ -274,19 +278,20 @@ fn shape_node_text(
                 size,
                 max_width,
                 LineOverflow::Clip,
+                ranges,
             )
         },
     );
     match overflow {
         LineOverflow::Clip => whole,
         LineOverflow::Ellipsis { .. } => {
-            shape_at(font_system, style, text, size, max_width, overflow)
+            shape_at(font_system, style, text, size, max_width, overflow, ranges)
         }
     }
 }
 
 /// Shape `text` at `font_size`, with the line height resolved against that
-/// size, at `max_width`.
+/// size, at `max_width`, with the runs of it `ranges` put classes on.
 fn shape_at(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
@@ -294,6 +299,7 @@ fn shape_at(
     font_size: f32,
     max_width: f32,
     overflow: LineOverflow,
+    ranges: &[ClassedRange],
 ) -> ShapedText {
     let line_height = style.line_height.resolve(font_size);
     let family = style.font_family.clone();
@@ -323,6 +329,7 @@ fn shape_at(
         breaks: break_policy(style),
         direction: text_direction(style),
         overflow,
+        ranges,
         ..Default::default()
     };
     shaper.shape(font_system, &prepared, attributes, max_width)
@@ -374,6 +381,7 @@ pub(super) fn reshape_text_at_final_widths(
             &text,
             box_width,
             overflow,
+            &[],
         );
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(idx, key);
@@ -422,7 +430,8 @@ pub(super) fn reshape_control_display_text(
         // A control is the block container of the text it derives, so it states
         // its own `text-overflow` rather than reading a parent's.
         let overflow = line_overflow(style.text_overflow, box_width);
-        let key = text_measure_key(
+        let ranges = crate::systems::controls::control_display_ranges(state, control);
+        let mut key = text_measure_key(
             control,
             width_bucket(deciding_width(style, box_width)),
             &display,
@@ -430,13 +439,26 @@ pub(super) fn reshape_control_display_text(
             text_direction(style),
             overflow,
         );
+        key.range_weights = ranges
+            .iter()
+            .map(|range| (range.source.clone(), range.class.font_weight))
+            .collect();
+        // A range's colour and decoration are drawn rather than shaped, so a
+        // class that changed only those keeps the shape and repaints it.
+        let classes: Vec<RangeClass> = ranges.iter().map(|range| range.class).collect();
         if state.shaped_text_keys.get(&control) == Some(&key) {
+            if let Some(shaped) = state.shaped_text.get_mut(&control)
+                && shaped.ranges != classes
+            {
+                shaped.ranges = classes;
+                state.mark_dirty(control, DirtyFlags::PAINT_DIRTY);
+            }
             continue;
         }
-        let shaped =
-            state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
-                shape_node_text(font_system, style, &display, box_width, overflow)
-            });
+        let mut shaped = state.measure_cache.get(&key).cloned().unwrap_or_else(|| {
+            shape_node_text(font_system, style, &display, box_width, overflow, &ranges)
+        });
+        shaped.ranges = classes;
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(control, key);
         state.shaped_text_atlas_keys.remove(&control);
@@ -507,6 +529,7 @@ pub(super) fn reshape_generated_content(
                     style.content.text().unwrap_or_default(),
                     box_width,
                     line_overflow(style.text_overflow, box_width),
+                    &[],
                 );
                 measure_cache.insert(key.clone(), shaped.clone());
                 shaped

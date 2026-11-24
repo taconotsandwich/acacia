@@ -1,9 +1,17 @@
-//! What `text-stroke`, `text-shadow` and `font-size-fit` put on screen: the
-//! stroke colour along each glyph's outline, reaching past the fill and drawn
-//! over its edge, a hard copy of the glyphs moved behind them, and a line
-//! shrunk into the box it was too wide for.
+//! What `text-stroke`, `text-shadow`, `font-size-fit` and text ranges put on
+//! screen: the stroke colour along each glyph's outline, reaching past the
+//! fill and drawn over its edge, a hard copy of the glyphs moved behind them,
+//! a line shrunk into the box it was too wide for, and a run of a field drawn
+//! in its class's colour.
+
+use std::ops::Range;
 
 use super::{CanvasMode, SIZE, gallery, render_configured};
+use acacia_ecs::World;
+use acacia_ui::UiDocumentStore;
+use acacia_ui::systems::{
+    ui_layout_system, ui_paint_system, ui_style_resolution_system, ui_text_shaping_system,
+};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
 
 /// `text` in white 44px glyphs on the canvas's black, its left edge 4px in,
@@ -13,7 +21,34 @@ fn label(gpu: &acacia_gpu::GpuDevice, text: &str, extra: &str) -> Vec<u8> {
         "#image {{ display: none; }} #label {{ position: absolute; left: 4px; top: 4px; font-size: 44px; line-height: 52px; color: white; {extra} }}"
     );
     let html = format!("<span id=\"label\">{text}</span>");
-    let mut fixture = gallery::authored(&css, &html, false, SIZE);
+    draw(gpu, gallery::authored(&css, &html, false, SIZE))
+}
+
+/// A field holding "HHH" in white 20px glyphs, 2px in, with `ranges` put on
+/// it; the class `hot` paints red.
+fn field(gpu: &acacia_gpu::GpuDevice, ranges: &[(Range<usize>, &str)]) -> Vec<u8> {
+    let css = "#image { display: none; } \
+        #field { position: absolute; left: 2px; top: 4px; width: 60px; height: 30px; \
+        padding: 0; border-width: 0; background-color: transparent; font-size: 20px; line-height: 30px; color: white; } \
+        .hot { color: red; }";
+    let mut fixture = gallery::authored(
+        css,
+        r#"<input id="field" type="text" value="HHH"></input>"#,
+        false,
+        SIZE,
+    );
+    for (_, state) in fixture.resource_mut::<UiDocumentStore>().iter_mut() {
+        let element = state.element_handle("field").unwrap();
+        acacia_ui::set_presentation_text_ranges(state, element, ranges).unwrap();
+    }
+    ui_style_resolution_system(&mut fixture);
+    ui_layout_system(&mut fixture);
+    ui_text_shaping_system(&mut fixture);
+    ui_paint_system(&mut fixture);
+    draw(gpu, fixture)
+}
+
+fn draw(gpu: &acacia_gpu::GpuDevice, mut fixture: World) -> Vec<u8> {
     let list = fixture.remove_resource::<UiDrawList>().unwrap();
     assert!(!list.text_instances.is_empty());
     let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
@@ -164,5 +199,46 @@ fn a_fitted_line_shrinks_into_its_box() {
         fitted >= 20,
         "the fitted line takes the largest size that fits, not the smallest: \
          its ink ends at column {fitted}"
+    );
+}
+
+#[test]
+fn a_text_range_paints_its_run_in_its_class_colour() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let plain = field(&gpu, &[]);
+    let ranged = field(&gpu, &[(1..2, "hot")]);
+    let side = SIZE as usize;
+    let columns = |pixels: &[u8], lit: fn(&[u8; 4]) -> bool| -> Vec<usize> {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, pixel)| lit(pixel))
+            .map(|(index, _)| index % side)
+            .collect()
+    };
+    let white = |pixel: &[u8; 4]| pixel[..3] == [255, 255, 255];
+    let ink = columns(&plain, white);
+    assert!(!ink.is_empty(), "the field's value is drawn");
+    assert!(
+        columns(&plain, is_red).is_empty(),
+        "white text paints no red"
+    );
+
+    let red = columns(&ranged, is_red);
+    assert!(red.len() > 20, "the run is drawn red: {} pixels", red.len());
+    let (left, right) = (ink.iter().min().unwrap(), ink.iter().max().unwrap());
+    let (red_left, red_right) = (red.iter().min().unwrap(), red.iter().max().unwrap());
+    assert!(
+        red_left > &(left + 4) && red_right + 4 < *right,
+        "only the middle letter is red: red spans {red_left}..={red_right} of {left}..={right}"
+    );
+    let still_white = columns(&ranged, white);
+    assert!(
+        still_white.iter().any(|x| x < red_left) && still_white.iter().any(|x| x > red_right),
+        "the letters either side keep the field's colour"
     );
 }

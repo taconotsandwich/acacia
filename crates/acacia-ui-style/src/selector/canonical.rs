@@ -184,6 +184,26 @@ impl CanonicalSelector {
         self.specificity
     }
 
+    /// The class this selector names when it names nothing else: one compound
+    /// holding one class and no pseudo-element, as `.keyword` is.
+    pub(crate) fn bare_class(&self) -> Option<&str> {
+        match (self.compounds.as_slice(), self.pseudo) {
+            (
+                [
+                    Compound {
+                        simple,
+                        relation: None,
+                    },
+                ],
+                None,
+            ) => match simple.as_slice() {
+                [Simple::Class(class)] => Some(class),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     pub fn pseudo_element(&self) -> Option<PseudoElement> {
         self.pseudo
     }

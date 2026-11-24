@@ -89,6 +89,7 @@ include!("word_spacing.rs");
 include!("text_overflow.rs");
 include!("text_decoration.rs");
 mod font_size_fit;
+mod text_ranges;
 mod text_shadow;
 mod text_stroke;
 include!("outline.rs");

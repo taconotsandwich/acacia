@@ -16,6 +16,7 @@ mod style_rules;
 pub use style_rules::StyleRules;
 pub mod property;
 pub mod pseudo;
+pub mod range_class;
 pub mod selector;
 pub mod specified;
 pub mod transform;
@@ -70,6 +71,7 @@ pub use property::{
     UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
+pub use range_class::{RangeClass, RangeClassError};
 pub use selector::{
     CanonicalSelector, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError, StateReach,
     match_selector_text, parse_selector_list,

@@ -1,3 +1,4 @@
+use acacia_ui_style::RangeClass;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::atlas::GlyphKey;
@@ -11,6 +12,10 @@ pub struct ShapedText {
     /// Logical `text-stroke-width` the glyphs' stroke quads were placed for;
     /// zero when no stroke was asked of this text.
     pub stroke_width: f32,
+    /// The classes of the ranges the text shaped with. A glyph or decoration
+    /// run whose metadata is `i + 1` is drawn in `ranges[i]`; empty when the
+    /// text has no ranges, metadata then being the caller's own.
+    pub ranges: Vec<RangeClass>,
 }
 
 #[derive(Debug, Clone)]

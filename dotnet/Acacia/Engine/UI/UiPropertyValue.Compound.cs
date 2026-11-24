@@ -99,6 +99,34 @@ public readonly partial struct UiPropertyValue
         return new(UiPropertyValueKind.CollectionKeyList, payload, arena);
     }
 
+    public static UiPropertyValue Ranges(IReadOnlyList<UiTextRange> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        CheckCount(ranges.Count);
+        const int record = UiAbi.UiRange.Size;
+        byte[][] classes = new byte[ranges.Count][];
+        int size = checked(ranges.Count * record);
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            classes[i] = Encoding.UTF8.GetBytes(ranges[i].Class ?? throw new ArgumentNullException(nameof(ranges)));
+            size = checked(size + classes[i].Length);
+        }
+        byte[] arena = new byte[size];
+        int offset = ranges.Count * record;
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            Span<byte> bytes = arena.AsSpan(i * record, record);
+            UiStyleWire.UInt(bytes[UiAbi.UiRange.start..], ranges[i].Start);
+            UiStyleWire.UInt(bytes[UiAbi.UiRange.end..], ranges[i].End);
+            Reference(bytes[UiAbi.UiRange.@class..], offset, classes[i].Length);
+            classes[i].CopyTo(arena.AsSpan(offset));
+            offset += classes[i].Length;
+        }
+        byte[] payload = new byte[UiAbi.UiSliceRef.Size];
+        Reference(payload, 0, ranges.Count);
+        return new(UiPropertyValueKind.RangeList, payload, arena);
+    }
+
     private static byte[] KeyText(UiCollectionKey key) => key.Kind switch
     {
         UiCollectionKeyKind.Integer => [],

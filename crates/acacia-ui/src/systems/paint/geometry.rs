@@ -1,6 +1,7 @@
-use acacia_ui_style::TextShadow;
+use acacia_ui_style::{RangeClass, TextShadow};
 
-use super::glyphs::{LineOrigin, push_line_glyphs, push_line_shadow};
+use super::decoration::Rules;
+use super::glyphs::{Ink, LineOrigin, push_line_glyphs, push_line_shadow, range_class};
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -266,7 +267,16 @@ pub(super) fn append_shaped_text(
         let baseline = layout.y + line.y;
         let rect_start = geo.rects.len();
         let over_start = geo.over_text_rects.len();
-        append_decorations(geo, style, layout, line, text_offset_x, opacity, color);
+        append_decorations(
+            geo,
+            style,
+            layout,
+            line,
+            &shaped.ranges,
+            text_offset_x,
+            opacity,
+            color,
+        );
         geo.rect_baselines
             .extend((rect_start..geo.rects.len()).map(|index| (index, baseline)));
         geo.over_text_rect_baselines
@@ -276,7 +286,11 @@ pub(super) fn append_shaped_text(
             y: layout.y,
             baseline,
         };
-        push_line_glyphs(geo, style, line, origin, opacity, color, selected);
+        let ink = Ink {
+            color,
+            ranges: &shaped.ranges,
+        };
+        push_line_glyphs(geo, style, line, origin, opacity, ink, selected);
     }
 }
 
@@ -284,46 +298,34 @@ pub(super) fn append_shaped_text(
 ///
 /// The rules come from the shape, which placed them from the fonts its runs
 /// shaped in; the style decides which of them are drawn, in what colour, how
-/// thick, and in which of the drawn styles. Underline and overline go in with
-/// the other rects, behind the glyphs; line-through goes over them, which is
-/// the painting order CSS Text Decoration states.
+/// thick, and in which of the drawn styles. A run of a range whose class
+/// declares lines of its own draws those over the element's.
 #[allow(clippy::too_many_arguments)]
 fn append_decorations(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
     line: &acacia_ui_text::ShapedLine,
+    ranges: &[RangeClass],
     text_offset_x: f32,
     opacity: f32,
     color: Color,
 ) {
-    let lines = style.text_decoration_line;
-    if lines.is_none() {
-        return;
-    }
-    let color = style.text_decoration_color.resolve(color);
-    let color = linear_rgba(color, opacity);
-    let thickness = style.text_decoration_thickness;
-    let drawn = style.text_decoration_style;
+    let own = Rules {
+        lines: style.text_decoration_line,
+        style: style.text_decoration_style,
+        thickness: style.text_decoration_thickness,
+        color: linear_rgba(style.text_decoration_color.resolve(color), opacity),
+    };
     for run in &line.decorations {
         let x = layout.x + text_offset_x + run.x;
-        let mut rule = |top: f32, from_font: f32, over_text: bool| {
-            let height = thickness.resolve(from_font);
-            let bucket = if over_text {
-                &mut geo.over_text_rects
-            } else {
-                &mut geo.rects
-            };
-            decoration::push_rule(bucket, drawn, x, layout.y + top, run.width, height, color);
-        };
-        if lines.underline {
-            rule(run.underline_top, run.underline_thickness, false);
+        if !own.lines.is_none() {
+            own.push(geo, run, x, layout.y);
         }
-        if lines.overline {
-            rule(run.overline_top, run.underline_thickness, false);
-        }
-        if lines.line_through {
-            rule(run.line_through_top, run.line_through_thickness, true);
+        if let Some(rules) = range_class(ranges, run.metadata)
+            .and_then(|class| Rules::of_range(class, color, opacity))
+        {
+            rules.push(geo, run, x, layout.y);
         }
     }
 }

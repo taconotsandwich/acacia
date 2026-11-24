@@ -18,6 +18,7 @@ pub mod shaper;
 pub mod shelf_packer;
 mod source_spans;
 mod synthesis;
+mod text_ranges;
 mod transform;
 
 pub use atlas::{AtlasRegion, GlyphAtlas, GlyphFallback, GlyphKey};
@@ -42,3 +43,4 @@ pub use prepared_text::{PreparedRun, PreparedText};
 pub use shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
 pub use shaper::{ShapingSpan, TextAttributes, TextShaper};
 pub use shelf_packer::ShelfPacker;
+pub use text_ranges::ClassedRange;

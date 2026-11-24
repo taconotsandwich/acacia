@@ -131,6 +131,22 @@ public sealed class UiPropertyReadTests
     }
 
     [Fact]
+    public void TextRangesSurviveTheMessage()
+    {
+        UiTextRange[] written = [
+            new(0, 4, "keyword"),
+            new(4, 4, string.Empty),
+            new(6, 12, "入場"),
+        ];
+        Assert.True(RoundTrip(UiPropertyValue.Ranges(written)).TryGetRanges(out var ranges));
+        Assert.Equal(written, ranges);
+        Assert.True(RoundTrip(UiPropertyValue.Ranges([])).TryGetRanges(out ranges));
+        Assert.Empty(ranges);
+        Assert.False(RoundTrip(UiPropertyValue.Number(1)).TryGetRanges(out ranges));
+        Assert.Empty(ranges);
+    }
+
+    [Fact]
     public void ARectIsReadFromItsRecord()
     {
         byte[] message = Answer(UiPropertyValue.Number(0));
@@ -169,6 +185,7 @@ public sealed class UiPropertyReadTests
             UiPropertyValue.ClipPolygon([UiPosition2.Pixels(0, 0), UiPosition2.Pixels(4, 0), UiPosition2.Pixels(0, 4)]),
             UiPropertyValue.ClipCircle(UiLengthPercentage.Percent(50), UiPosition2.Pixels(1, 2)),
             UiPropertyValue.Keys([new(UiCollectionKeyKind.Text, 0, "a"), new(UiCollectionKeyKind.Integer, 2, string.Empty)]),
+            UiPropertyValue.Ranges([new(0, 2, "kw"), new(3, 5, string.Empty)]),
         ];
         foreach (UiPropertyValue value in values)
         {
