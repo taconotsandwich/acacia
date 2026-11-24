@@ -17,10 +17,12 @@ hold the detail; the index at the end says when to read each one.
 - Work in your own worktree under `worktree/`, on your own branch. Other
   agents work in parallel in theirs.
 - Build and check by platform, only through the repo's entry points:
-  - **Linux never builds bare metal.** Every build and check runs in
-    `containers/fedora/run` or on the shared CI (`just ci submit`).
-  - **macOS and Windows build bare metal**, through `just check` and
-    `just plan`. The host profile applies the machine's ratio from
+  - **Light runs build bare metal on every platform:** single-crate
+    builds, lint, format and the repo checks in the acacia-verify skill.
+  - **The covering check** runs on the shared CI on Linux
+    (`just ci submit`), and bare metal on macOS and Windows, through
+    `just check` and `just plan`.
+  - Bare-metal runs use the host profile, with the machine's ratio from
     `local/check.env`.
 - Never hand-set jobs, CPUs, memory or disk. Never change a machine's
   `local/check.env` or saved CI settings.

@@ -4,8 +4,8 @@
 # The base defaults to main. Each changed crate, uncommitted and untracked
 # files included, becomes an --only filter. Changes outside crates/ need
 # filters chosen by hand.
-# Linux never builds bare metal: the script submits one run to the shared CI
-# from the current worktree's files and prints the run's spec. No tiers
+# On Linux the covering check runs on the shared CI: the script submits one
+# run from the current worktree's files and prints the run's spec. No tiers
 # selects the CI's default Linux tiers. Every session on the machine shares
 # the run list, so the run is named after the branch:
 # <branch>-<UTC time>-<random>.

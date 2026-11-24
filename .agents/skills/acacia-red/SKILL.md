@@ -53,8 +53,8 @@ assert.
 The code is fine; the run's environment isn't.
 
 - Vendored native sources missing or stale: `just vendor`.
-- Wrong place: a Linux build or check that ran bare metal instead of in
-  the container or on the CI isn't valid evidence. Rerun it the Linux way.
+- Wrong place: a Linux covering check that didn't run on the CI isn't
+  valid evidence. Rerun it on the CI. Light runs bare metal are fine.
 - The step outgrows the machine's saved worker size. The evidence is an
   OOM kill, an eviction or a full disk in `result.json` or the workload log.
   Resubmit that step with a larger `--memory-mib` or `--disk-mib` and say

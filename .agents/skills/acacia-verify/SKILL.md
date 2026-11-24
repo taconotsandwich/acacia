@@ -1,36 +1,27 @@
 ---
 name: acacia-verify
-description: Chooses and runs the checks that cover a change in the Acacia repository, by platform - scoped CI runs from the agent's own worktree on Linux, scoped bare-metal checks on macOS and Windows, plus lint, format, lockfiles, line cap and package contracts. Use before committing, after rebasing, and whenever asked whether a change passes.
+description: Chooses and runs the checks that cover a change in the Acacia repository - light runs (single-crate builds, lint, format, lockfiles, line cap, package contracts) bare metal on every platform, and the covering check as a scoped CI run on Linux or scoped bare-metal checks on macOS and Windows. Use before committing, after rebasing, and whenever asked whether a change passes.
 ---
 
 # Verifying a change
 
 Checks are scoped to what you changed and run where the platform says:
 
-| Platform | Builds and checks run | Profile |
+| Platform | Light runs: inner loop and repo checks | Covering check |
 |---|---|---|
-| Linux | Never bare metal: in `containers/fedora/run` or on the shared CI | The fixed 1:1 unit (`ACACIA_CHECK_UNIT=1`) |
-| macOS, Windows | Bare metal, through `just check` and `just plan` | The host profile, with the machine's ratio from `local/check.env` |
+| Linux | Bare metal | The shared CI, in the fixed 1:1 unit (`ACACIA_CHECK_UNIT=1`) |
+| macOS, Windows | Bare metal | Bare metal, through `just check` and `just plan` |
+
+Bare-metal runs use the host profile, with the machine's ratio from
+`local/check.env`.
 
 Don't set `CARGO_BUILD_JOBS`, `ACACIA_CHECK_RATIO`, `ACACIA_CONTAINER_CPUS`
 or `ACACIA_CONTAINER_MEMORY` yourself, and don't edit `local/check.env`.
 
 ## 1. Inner loop (optional, fast)
 
-While iterating on one crate, compile and lint just that crate.
-
-On Linux, run it in the container. Load the CI's cache settings first so
-the build shares the CI's compiled crates:
-
-```bash
-eval "$(just ci cache-env)"
-ACACIA_HEADLESS=1 containers/fedora/run cargo clippy -p <crate> --all-targets --locked -- -D warnings
-```
-
-`ACACIA_HEADLESS=1` skips the desktop session, which compiling doesn't
-need.
-
-On macOS and Windows, run it on the machine:
+While iterating on one crate, compile and lint just that crate. On every
+platform, run it bare metal, never on the shared CI:
 
 ```bash
 cargo clippy -p <crate> --all-targets --locked -- -D warnings
@@ -74,8 +65,8 @@ other agents need. Unscoped runs happen at the push gate.
 
 ## 3. Repo checks
 
-Run these the way your platform builds (in the container on Linux, on the
-machine elsewhere), as they apply:
+Run these bare metal on every platform, never on the shared CI, as they
+apply:
 
 - **Lint:** `just lint <runtime|editor|dev|cli>` for the scope you touched,
   and `just lint fmt`. Clippy runs with `-D warnings`; a warning is a
