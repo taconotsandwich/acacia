@@ -98,11 +98,7 @@ pub(crate) fn finish_script_retirement(
     }
 }
 
-pub(crate) fn is_script_retiring(
-    world: &World,
-    entity: Entity,
-    script_type_id: ScriptTypeId,
-) -> bool {
+pub fn is_script_retiring(world: &World, entity: Entity, script_type_id: ScriptTypeId) -> bool {
     world
         .get_resource::<ScriptTeardownState>()
         .is_some_and(|state| {

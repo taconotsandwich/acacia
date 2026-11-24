@@ -16,7 +16,6 @@ pub mod behavior;
 pub mod camera;
 #[cfg(feature = "acacia-collections")]
 pub mod collections;
-#[cfg(feature = "internal-physics")]
 pub mod collision_events;
 pub mod component_probe;
 #[cfg(feature = "acacia-compute")]

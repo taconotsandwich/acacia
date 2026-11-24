@@ -15,7 +15,7 @@ fn domain_command_dispatch_is_split_from_queue_api() {
         "domain command queue API must not own package-specific dispatch arms"
     );
     assert!(apply_src.contains("cmd.apply(world);"));
-    assert!(apply_src.contains("TypeId::of::<T>()"));
+    assert!(apply_src.contains(".get::<fn(&mut acacia_ecs::World, T)>()"));
     assert!(!apply_src.contains("#[cfg(feature"));
 }
 

@@ -23,7 +23,7 @@ pub(super) fn lookup_action_value_type(
 }
 
 pub(super) fn action_value_to_ffi_control_value(value: &ActionValue) -> FfiControlValue {
-    let value = crate::conversions::action_value_to_ffi_parts(value);
+    let value = crate::conversions::input::action_value_to_ffi_parts(value);
     FfiControlValue {
         value_type: value.value_type,
         value_f0: value.values[0],

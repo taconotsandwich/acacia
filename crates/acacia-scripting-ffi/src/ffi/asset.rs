@@ -141,7 +141,7 @@ pub use handle_ops::{
     acacia_handle_state,
 };
 
-mod loaded;
+pub mod loaded;
 pub use loaded::*;
 
 #[cfg(test)]

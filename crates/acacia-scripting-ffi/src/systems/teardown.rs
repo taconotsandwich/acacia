@@ -28,10 +28,10 @@ use crate::lifecycle_graph::dispatch_lifecycle_teardown;
 
 mod state;
 
-pub use state::{begin_managed_play_teardown, end_managed_play_teardown};
+pub use state::{begin_managed_play_teardown, end_managed_play_teardown, is_script_retiring};
 pub(crate) use state::{
     begin_script_retirement, clear_script_teardown_state, finish_script_retirement,
-    is_managed_play_teardown_active, is_script_retiring,
+    is_managed_play_teardown_active,
 };
 
 pub(crate) fn is_entity_retiring(world: &World, entity: Entity) -> bool {

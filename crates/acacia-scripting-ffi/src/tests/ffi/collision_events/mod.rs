@@ -7,6 +7,8 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 use super::*;
 
+mod registry;
+
 #[test]
 #[cfg(feature = "acacia-physics3d")]
 fn collision_event_kind_3d_encoding() {

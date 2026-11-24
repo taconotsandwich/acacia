@@ -2,6 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
+#[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
 use acacia_scripting_core::managed_dispatch::{
     DispatchCollisionBatchEntry, DispatchControlBatch, dispatch_controls,
 };
@@ -60,18 +61,18 @@ pub(super) fn trigger_event_kind_2d_to_u8(kind: TriggerEventKind2D) -> u8 {
     }
 }
 
-fn entity_bits(entity: Entity) -> u64 {
+pub fn entity_bits(entity: Entity) -> u64 {
     (entity.generation() as u64) << 32 | entity.index() as u64
 }
 
-fn has_managed_dispatch(world: &World) -> bool {
+pub fn has_managed_dispatch(world: &World) -> bool {
     world
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)
         .is_some()
 }
 
-pub(super) fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
+pub fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u64> {
     if !world.is_alive(entity) {
         return Vec::new();
     }
@@ -110,7 +111,7 @@ pub(super) fn enabled_script_handles(world: &mut World, entity: Entity) -> Vec<u
 }
 
 #[cfg(feature = "acacia-physics3d")]
-pub fn dispatch_collision_events_3d(world: &mut World) {
+fn package_dispatch_collision_events_3d(world: &mut World) {
     if !has_managed_dispatch(world) {
         return;
     }
@@ -170,11 +171,8 @@ pub fn dispatch_collision_events_3d(world: &mut World) {
     );
 }
 
-#[cfg(not(feature = "acacia-physics3d"))]
-pub fn dispatch_collision_events_3d(_world: &mut World) {}
-
 #[cfg(feature = "acacia-physics2d")]
-pub fn dispatch_collision_events_2d(world: &mut World) {
+fn package_dispatch_collision_events_2d(world: &mut World) {
     if !has_managed_dispatch(world) {
         return;
     }
@@ -232,11 +230,8 @@ pub fn dispatch_collision_events_2d(world: &mut World) {
     );
 }
 
-#[cfg(not(feature = "acacia-physics2d"))]
-pub fn dispatch_collision_events_2d(_world: &mut World) {}
-
 #[cfg(feature = "acacia-physics3d")]
-pub fn dispatch_trigger_events_3d(world: &mut World) {
+fn package_dispatch_trigger_events_3d(world: &mut World) {
     if !has_managed_dispatch(world) {
         return;
     }
@@ -272,11 +267,8 @@ pub fn dispatch_trigger_events_3d(world: &mut World) {
     dispatch_controls(world, &[DispatchControlBatch::Trigger3D { entries }]);
 }
 
-#[cfg(not(feature = "acacia-physics3d"))]
-pub fn dispatch_trigger_events_3d(_world: &mut World) {}
-
 #[cfg(feature = "acacia-physics2d")]
-pub fn dispatch_trigger_events_2d(world: &mut World) {
+fn package_dispatch_trigger_events_2d(world: &mut World) {
     if !has_managed_dispatch(world) {
         return;
     }
@@ -314,5 +306,74 @@ pub fn dispatch_trigger_events_2d(world: &mut World) {
     dispatch_controls(world, &[DispatchControlBatch::Trigger2D { entries }]);
 }
 
-#[cfg(not(feature = "acacia-physics2d"))]
-pub fn dispatch_trigger_events_2d(_world: &mut World) {}
+#[derive(Clone, Copy, Default)]
+pub struct CollisionDispatchHooks {
+    pub collision_3d: Option<fn(&mut World)>,
+    pub trigger_3d: Option<fn(&mut World)>,
+    pub collision_2d: Option<fn(&mut World)>,
+    pub trigger_2d: Option<fn(&mut World)>,
+}
+
+static DISPATCH: crate::package_hooks::Registry<CollisionDispatchHooks> =
+    crate::package_hooks::Registry::new();
+
+pub fn register_collision_dispatch<Owner: 'static>(hooks: CollisionDispatchHooks) {
+    DISPATCH.register::<Owner>(hooks);
+}
+
+fn registered_dispatch() -> Vec<CollisionDispatchHooks> {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        #[cfg(feature = "acacia-physics3d")]
+        {
+            struct Physics3d;
+            register_collision_dispatch::<Physics3d>(CollisionDispatchHooks {
+                collision_3d: Some(package_dispatch_collision_events_3d),
+                trigger_3d: Some(package_dispatch_trigger_events_3d),
+                ..Default::default()
+            });
+        }
+        #[cfg(feature = "acacia-physics2d")]
+        {
+            struct Physics2d;
+            register_collision_dispatch::<Physics2d>(CollisionDispatchHooks {
+                collision_2d: Some(package_dispatch_collision_events_2d),
+                trigger_2d: Some(package_dispatch_trigger_events_2d),
+                ..Default::default()
+            });
+        }
+    });
+    DISPATCH.callbacks()
+}
+
+pub fn dispatch_collision_events_2d(world: &mut World) {
+    for hook in registered_dispatch() {
+        if let Some(callback) = hook.collision_2d {
+            callback(world);
+        }
+    }
+}
+
+pub fn dispatch_collision_events_3d(world: &mut World) {
+    for hook in registered_dispatch() {
+        if let Some(callback) = hook.collision_3d {
+            callback(world);
+        }
+    }
+}
+
+pub fn dispatch_trigger_events_2d(world: &mut World) {
+    for hook in registered_dispatch() {
+        if let Some(callback) = hook.trigger_2d {
+            callback(world);
+        }
+    }
+}
+
+pub fn dispatch_trigger_events_3d(world: &mut World) {
+    for hook in registered_dispatch() {
+        if let Some(callback) = hook.trigger_3d {
+            callback(world);
+        }
+    }
+}

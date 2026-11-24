@@ -5,6 +5,8 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 
 mod registry;
 pub(crate) use registry::Registry;
+mod typed;
+pub(crate) use typed::TypedRegistry;
 
 #[derive(Clone, Copy, Default)]
 pub struct ScheduleHooks {

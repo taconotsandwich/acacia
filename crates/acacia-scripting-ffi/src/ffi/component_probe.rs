@@ -82,16 +82,13 @@ fn resolve_component(
     entity: acacia_core::Entity,
     kind: u32,
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
-    core::exists(world, entity, kind)
-        .or_else(|| animation::exists(world, entity, kind))
-        .or_else(|| audio::exists(world, entity, kind))
-        .or_else(|| packages::exists(world, entity, kind))
-        .or_else(|| physics3d::exists(world, entity, kind))
-        .or_else(|| render3d::exists(world, entity, kind))
-        .or_else(|| particles::exists(world, entity, kind))
-        .or_else(|| render2d::exists(world, entity, kind))
-        .or_else(|| physics2d::exists(world, entity, kind))
-        .or_else(|| navigation::exists(world, entity, kind))
+    register_package_probes();
+    core::exists(world, entity, kind).or_else(|| {
+        PROBES
+            .callbacks()
+            .into_iter()
+            .find_map(|probe| probe(world, entity, kind))
+    })
 }
 pub fn managed_component_exists(
     world: &acacia_ecs::World,
@@ -153,3 +150,39 @@ pub fn managed_component_at(
 #[cfg(test)]
 #[path = "../tests/ffi/component_probe/mod.rs"]
 mod tests;
+
+pub type ComponentProbe = fn(
+    &acacia_ecs::World,
+    acacia_core::Entity,
+    u32,
+) -> Option<(acacia_core::ComponentTypeId, bool)>;
+
+static PROBES: crate::package_hooks::Registry<ComponentProbe> =
+    crate::package_hooks::Registry::new();
+
+pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
+    PROBES.register::<Owner>(probe);
+}
+
+fn register_package_probes() {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        struct Animation;
+        register_component_probe::<Animation>(animation::exists);
+        struct Audio;
+        register_component_probe::<Audio>(audio::exists);
+        packages::register();
+        struct Physics3d;
+        register_component_probe::<Physics3d>(physics3d::exists);
+        struct Render3d;
+        register_component_probe::<Render3d>(render3d::exists);
+        struct Particles;
+        register_component_probe::<Particles>(particles::exists);
+        struct Render2d;
+        register_component_probe::<Render2d>(render2d::exists);
+        struct Physics2d;
+        register_component_probe::<Physics2d>(physics2d::exists);
+        struct Navigation;
+        register_component_probe::<Navigation>(navigation::exists);
+    });
+}

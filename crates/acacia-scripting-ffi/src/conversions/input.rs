@@ -19,7 +19,7 @@ pub fn action_phase_from_ffi(p: FfiActionPhase) -> acacia_input::ActionPhase {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct FfiActionValueParts {
+pub struct FfiActionValueParts {
     pub value_type: u8,
     pub values: [f32; 7],
     pub custom_type_id: u64,
@@ -28,7 +28,7 @@ pub(crate) struct FfiActionValueParts {
     pub payload_len: i32,
 }
 
-pub(crate) fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiActionValueParts {
+pub fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiActionValueParts {
     match value {
         acacia_input::ActionValue::None => FfiActionValueParts {
             value_type: acacia_input::ActionValueType::None.ffi_kind(),

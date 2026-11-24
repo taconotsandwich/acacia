@@ -8,10 +8,10 @@ use acacia_window::{
     Windows,
 };
 
-pub(super) const FFI_ERROR_BOOL: u8 = 255;
-pub(super) const FFI_ERROR_ENUM: u8 = 255;
+pub const FFI_ERROR_BOOL: u8 = 255;
+pub const FFI_ERROR_ENUM: u8 = 255;
 
-pub(super) fn ensure_window_resources(world: &mut World) {
+pub fn ensure_window_resources(world: &mut World) {
     if world.get_resource::<WindowState>().is_none() {
         world.insert_resource(WindowState::default());
     }
@@ -24,7 +24,7 @@ pub(super) fn ensure_window_resources(world: &mut World) {
     }
 }
 
-pub(super) fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F) -> Option<T> {
+pub fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F) -> Option<T> {
     read_world(|world| {
         let id = WindowId(id);
         if let Some(windows) = world.get_resource::<Windows>() {
@@ -55,7 +55,7 @@ pub(super) fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F
     })
 }
 
-pub(super) fn update_state_and_queue_by_id(
+pub fn update_state_and_queue_by_id(
     id: u64,
     mut update: impl FnMut(&mut WindowState),
     command: WindowCommand,
@@ -109,7 +109,7 @@ pub(super) fn update_state_and_queue_by_id(
     })
 }
 
-pub(super) fn fullscreen_to_u8(mode: FullscreenMode) -> u8 {
+pub fn fullscreen_to_u8(mode: FullscreenMode) -> u8 {
     match mode {
         FullscreenMode::Windowed => 0,
         FullscreenMode::Borderless => 1,
@@ -117,7 +117,7 @@ pub(super) fn fullscreen_to_u8(mode: FullscreenMode) -> u8 {
     }
 }
 
-pub(super) fn fullscreen_from_u8(mode: u8) -> Option<FullscreenMode> {
+pub fn fullscreen_from_u8(mode: u8) -> Option<FullscreenMode> {
     match mode {
         0 => Some(FullscreenMode::Windowed),
         1 => Some(FullscreenMode::Borderless),
@@ -126,7 +126,7 @@ pub(super) fn fullscreen_from_u8(mode: u8) -> Option<FullscreenMode> {
     }
 }
 
-pub(super) fn cursor_lock_to_u8(mode: CursorLockMode) -> u8 {
+pub fn cursor_lock_to_u8(mode: CursorLockMode) -> u8 {
     match mode {
         CursorLockMode::None => 0,
         CursorLockMode::Locked => 1,
@@ -134,7 +134,7 @@ pub(super) fn cursor_lock_to_u8(mode: CursorLockMode) -> u8 {
     }
 }
 
-pub(super) fn cursor_lock_from_u8(mode: u8) -> Option<CursorLockMode> {
+pub fn cursor_lock_from_u8(mode: u8) -> Option<CursorLockMode> {
     match mode {
         0 => Some(CursorLockMode::None),
         1 => Some(CursorLockMode::Locked),
@@ -143,7 +143,7 @@ pub(super) fn cursor_lock_from_u8(mode: u8) -> Option<CursorLockMode> {
     }
 }
 
-pub(super) fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
+pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
     match value {
         0 => Ok(false),
         1 => Ok(true),
