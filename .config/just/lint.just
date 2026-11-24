@@ -298,6 +298,9 @@ _lint-editor *args:
         -p acacia-tilemap-editor \
         --all-targets --locked \
         --features acacia-acceptance/harness \
+        --features acacia-acceptance/acacia-tweening \
+        --features acacia-acceptance/acacia-rendering2d \
+        --features acacia-acceptance/acacia-rendering3d \
         --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \

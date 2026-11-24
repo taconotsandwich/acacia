@@ -195,6 +195,28 @@ fn a_shared_crate_and_one_named_package_pass() {
 }
 
 #[test]
+fn tilemap3d_feature_forwarding_keeps_the_2d_package_off() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let workspace = CargoWorkspace::read(&root).unwrap();
+    let mut selection = FeatureSelection {
+        default_features: false,
+        ..FeatureSelection::default()
+    };
+    selection
+        .features
+        .extend(["acacia-tilemap3d", "acacia-physics3d"].map(str::to_owned));
+    let compiled = workspace
+        .compiled_crates(&["acacia-acceptance"], &selection, true)
+        .unwrap();
+    assert!(compiled["acacia-tilemap"].contains("tilemap3d"));
+    assert!(compiled["acacia-tilemap"].contains("physics-3d"));
+    assert!(!compiled["acacia-acceptance"].contains("acacia-tilemap"));
+    assert!(!compiled.contains_key("acacia-animation2d"));
+    assert!(!compiled.contains_key("acacia-render2d"));
+    assert!(!compiled.contains_key("acacia-tween"));
+}
+
+#[test]
 fn a_shared_crate_and_two_named_packages_still_fail() {
     let packages = fails(
         "cargo build -p acacia-tilemap --no-default-features --features physics,audio --locked",

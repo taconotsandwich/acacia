@@ -13,6 +13,7 @@ acacia-acceptance	integration	steps	+harness
 acacia-acceptance	integration	terrain2d_physics2d	all(+acacia-physics2d,+acacia-terrain2d)
 acacia-acceptance	integration	tilemap3d_physics3d	all(+acacia-physics3d,+acacia-tilemap3d)
 acacia-acceptance	integration	tilemap_physics2d	all(+acacia-physics2d,+acacia-tilemap)
+acacia-acceptance	integration	tween_camera_targets	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-tweening)
 acacia-acceptance	integration	water_physics3d	all(+acacia-physics3d,+acacia-water)
 acacia-audio	integration	audio_parameters	+convolution
 acacia-audio	integration	convolution	+convolution
@@ -140,7 +141,6 @@ acacia-tilemap	integration	tilemap3d_ffi	all(+ffi,+tilemap3d)
 acacia-tween	allocations	ffi_allocations	all(+dimension-3d,+ffi)
 acacia-tween	integration	audio_targets	+audio
 acacia-tween	integration	boundary_equivalence	+dimension-3d
-acacia-tween	integration	camera_targets	all(+camera-2d,+camera-3d)
 acacia-tween	integration	capacity_lifecycle	+dimension-3d
 acacia-tween	integration	channels	+dimension-3d
 acacia-tween	integration	direct_starts	+dimension-3d

@@ -164,7 +164,7 @@ acacia-tilemap3d = [
     "acacia-import/acacia-tilemap3d",
     "acacia-shader-aot/acacia-tilemap3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d",
+    "acacia-tilemap?/tilemap3d",
 ]
 acacia-ui = [
     "acacia-input",

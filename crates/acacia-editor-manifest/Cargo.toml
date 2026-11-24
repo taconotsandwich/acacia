@@ -195,7 +195,7 @@ editor-package-acacia-water = [
 editor-package-acacia-tilemap3d = [
     "editor-package-acacia-rendering3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d-authoring",
+    "acacia-tilemap?/tilemap3d-authoring",
 ]
 
 [dependencies]

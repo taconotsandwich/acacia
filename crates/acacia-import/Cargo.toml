@@ -213,7 +213,7 @@ acacia-terrain2d = ["acacia-rendering2d"]
 acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/tilemap3d-authoring",
+    "acacia-tilemap?/tilemap3d-authoring",
 ]
 
 [dependencies]

@@ -261,8 +261,8 @@ editor-package-acacia-tilemap3d = [
     "acacia-shader-aot?/acacia-tilemap3d",
     "acacia-editor?/editor-package-acacia-tilemap3d",
     "dep:acacia-tilemap",
-    "acacia-tilemap/render-3d",
-    "acacia-tilemap/tilemap3d-authoring",
+    "acacia-tilemap?/render-3d",
+    "acacia-tilemap?/tilemap3d-authoring",
     "acacia-editor-manifest?/editor-package-acacia-tilemap3d",
 ]
 editor-package-acacia-tilemap = [

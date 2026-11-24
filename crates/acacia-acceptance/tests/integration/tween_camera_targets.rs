@@ -1,4 +1,5 @@
-use super::outcomes::reported_outcome;
+#[path = "../../../acacia-tween/tests/support/outcomes.rs"]
+mod outcomes;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
@@ -7,6 +8,7 @@ use acacia_tween::{
     TweenBinding, TweenBindings, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin,
     TweenPreview, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
+use outcomes::reported_outcome;
 
 fn setup() -> (World, Entity, Entity) {
     let mut world = World::new();
