@@ -31,7 +31,7 @@ acceptance-fixture-wasm-bindgen:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 acceptance-feature-contract:
-    cargo nextest run -p acacia-acceptance --test integration --locked
+    cargo nextest run -p acacia-acceptance --test integration --locked -- feature_contract::
 
 # automated headless acceptance scenarios
 [private, group("acceptance")]

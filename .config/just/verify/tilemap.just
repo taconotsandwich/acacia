@@ -36,7 +36,7 @@ tilemap-viewport-end-to-end:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-integration:
-    cargo nextest run -p acacia-acceptance --test tilemap_physics2d --no-default-features --features acacia-tilemap,acacia-physics2d --locked
+    cargo nextest run -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap,acacia-physics2d --locked -- tilemap_physics2d::
 
 # tilemap collision invalidation tests
 [private, group("tilemap")]
@@ -76,7 +76,7 @@ tilemap-tilemap3d-node:
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-tilemap3d-collision:
-    cargo nextest run -p acacia-acceptance --test tilemap3d_physics3d --no-default-features --features acacia-tilemap3d,acacia-physics3d --locked
+    cargo nextest run -p acacia-acceptance --test integration --no-default-features --features acacia-tilemap3d,acacia-physics3d --locked -- tilemap3d_physics3d::
 
 # Tilemap3D scripting FFI and the TileData3D codec
 [private, group("tilemap")]
