@@ -5,10 +5,11 @@ edition = "2024"
 publish = false
 
 [features]
-default = ["ui"]
+default = []
 # The C# UI property surfaces, read from the UI style crate's property table.
-# The generator binary emits them; a build that only reads audio buses or
-# emits the web bridge leaves the UI package out.
+# The generator binary emits them, so it needs this feature; the build host
+# turns it on from its UI package feature, and a build that only reads audio
+# buses or emits the web bridge leaves the UI package out.
 ui = ["dep:acacia-ui-style"]
 
 [[bin]]

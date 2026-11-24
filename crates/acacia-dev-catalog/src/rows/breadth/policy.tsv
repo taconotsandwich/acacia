@@ -71,6 +71,7 @@ default	-	-	acacia-api-desc	-	-	300	none	none
 default	-	-	acacia-api-manifest	-	-	300	none	none
 default	-	-	acacia-audio-editor	test|-p|acacia-audio-editor|--features|graph,timeline	-	1200	none	none
 default	-	-	acacia-binary	-	-	300	none	none
+default	-	-	acacia-bindgen	test|-p|acacia-bindgen|--features|ui	-	600	none	none
 default	-	-	acacia-build	-	-	600	sibling-import-worker	none
 default	-	-	acacia-cloth	test|-p|acacia-cloth|--no-default-features|--features|runtime	-	600	none	none
 default	-	-	acacia-core	-	-	300	none	none

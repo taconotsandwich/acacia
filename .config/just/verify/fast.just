@@ -410,7 +410,7 @@ fast-dotnet-weaver-tests: fast-dotnet-tool-restore
 [private, group("fast")]
 [metadata("id=fast.bindgen-consistency", "timeout=1200", "host=dev-only-host", "resource=acacia-bindgen-bin")]
 fast-bindgen-consistency:
-    cargo run -p acacia-bindgen --locked -- --check
+    cargo run -p acacia-bindgen --features ui --locked -- --check
 
 # the engine package contract, and the engine packages each step turns on
 [private, group("fast")]

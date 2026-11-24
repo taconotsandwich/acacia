@@ -85,7 +85,7 @@ fn generated_managed_route_file_matches_bindgen_output() {
     let source = fs::read_to_string(generated).unwrap();
     assert!(
         source == acacia_bindgen::emit_editor_routes::emit(),
-        "regenerate EditorRoutes.g.cs with cargo run -p acacia-bindgen -- \
+        "regenerate EditorRoutes.g.cs with cargo run -p acacia-bindgen --features ui -- \
          --editor-routes-out dotnet/Acacia/Editor/EditorRoutes.g.cs"
     );
 }
