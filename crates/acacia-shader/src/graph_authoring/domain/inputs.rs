@@ -1,6 +1,7 @@
 use acacia_graph::{GraphValue, PortDescriptor};
 
-use super::{Keys, input, key_ref};
+use super::Keys;
+use super::builders::{input, key_ref};
 
 pub(super) struct Input<'a> {
     name: &'a str,

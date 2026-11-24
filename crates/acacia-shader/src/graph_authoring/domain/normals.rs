@@ -1,4 +1,5 @@
-use super::{Input, Keys, fixed, input_default, kind, output};
+use super::builders::{fixed, input_default, kind, output};
+use super::{Input, Keys};
 use acacia_graph::{GraphValue, NodeKindDescriptor};
 
 pub(super) fn unpack() -> NodeKindDescriptor {

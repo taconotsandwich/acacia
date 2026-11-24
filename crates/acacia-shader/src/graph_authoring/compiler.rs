@@ -8,7 +8,8 @@ use acacia_graph::{
 use crate::ShaderGraphReflection;
 use crate::graph_compiler::compile_graph;
 
-use super::lowering::{compile_failure, lower, warning_element};
+use super::lowering::errors::{compile_failure, warning_element};
+use super::lowering::lower;
 use super::{SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, failure, shader_graph_domain};
 
 /// A Shader Graph compiled to WGSL, before anything publishes it as assets.

@@ -1,6 +1,7 @@
 use acacia_graph::{DynamicPortPolicy, GraphValue, NodeKindDescriptor, PortFlags};
 
-use super::{Keys, input_default, kind, output, property};
+use super::Keys;
+use super::builders::{input_default, kind, output, property};
 
 pub(super) fn node_kind() -> NodeKindDescriptor {
     let mut definition = kind(

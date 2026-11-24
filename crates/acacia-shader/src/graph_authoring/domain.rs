@@ -3,23 +3,21 @@
 //! property values. A parameter node reads a graph variable, so it is made
 //! from the variable rather than listed here.
 
-use acacia_core::{PortCapacity, PortDirection};
-use acacia_graph::{
-    DescriptorRef, DynamicPortPolicy, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags,
-    PortOrientation, PropertyDescriptor, descriptor,
-};
+use acacia_graph::{GraphValue, NodeKindDescriptor};
 
 use super::ShaderGraphDescriptorKeys as Keys;
 
+mod builders;
 mod custom_function;
 mod inputs;
 mod normals;
 mod outputs;
 mod textures;
-
-use inputs::Input;
 mod uv_procedural;
 mod vector_channel;
+
+use builders::{arithmetic, fixed, geometry_input, kind, math, output, property};
+use inputs::Input;
 
 /// The value type of the color space conversion's mode, which lowering reads
 /// as text.
@@ -388,157 +386,4 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         outputs::unlit(),
         outputs::pbr(),
     ]
-}
-
-fn key_ref(key: &str) -> DescriptorRef {
-    descriptor(key).expect("static Shader Graph descriptor is valid")
-}
-
-fn port(key: &str, name: &str, direction: PortDirection, data_type: &str) -> PortDescriptor {
-    PortDescriptor {
-        reference: key_ref(key),
-        display_name: name.to_string(),
-        direction,
-        data_type: key_ref(data_type),
-        capacity: match direction {
-            PortDirection::Input => PortCapacity::Single,
-            PortDirection::Output => PortCapacity::Multi,
-        },
-        order: 0,
-        orientation: PortOrientation::Horizontal,
-        default_value: None,
-        flags: PortFlags::empty(),
-    }
-}
-
-fn input(key: &str, name: &str, data_type: &str) -> PortDescriptor {
-    port(key, name, PortDirection::Input, data_type)
-}
-
-fn output(key: &str, name: &str, data_type: &str) -> PortDescriptor {
-    port(key, name, PortDirection::Output, data_type)
-}
-
-fn property(key: &str, name: &str, value_type: &str, default: GraphValue) -> PropertyDescriptor {
-    PropertyDescriptor {
-        reference: key_ref(key),
-        display_name: name.to_string(),
-        value_type: key_ref(value_type),
-        default_value: Some(default),
-        required: true,
-        choices: Vec::new(),
-        blank: None,
-        element: None,
-        choice_source: None,
-    }
-}
-
-fn kind(
-    key: &str,
-    title: &str,
-    category: &str,
-    ports: Vec<PortDescriptor>,
-    properties: Vec<PropertyDescriptor>,
-) -> NodeKindDescriptor {
-    NodeKindDescriptor {
-        reference: key_ref(key),
-        version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
-        title: title.to_string(),
-        category: category.to_string(),
-        icon: None,
-        search_terms: Vec::new(),
-        documentation: None,
-        ports: ports
-            .into_iter()
-            .zip(0..)
-            .map(|(port, order)| PortDescriptor { order, ..port })
-            .collect(),
-        properties,
-        capabilities: NodeCapabilities::SELECTABLE
-            | NodeCapabilities::MOVABLE
-            | NodeCapabilities::DELETABLE
-            | NodeCapabilities::COPYABLE
-            | NodeCapabilities::DUPLICABLE,
-        dynamic_ports: DynamicPortPolicy::None,
-        semantic_parents: Vec::new(),
-        view_key: None,
-        instance_kind: None,
-        ordered_children: false,
-    }
-}
-
-fn geometry_input(key: &str, title: &str, name: &str, data_type: &str) -> NodeKindDescriptor {
-    kind(
-        key,
-        title,
-        "Input",
-        vec![output(Keys::PORT_OUTPUT, name, data_type)],
-        Vec::new(),
-    )
-}
-
-fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {
-    let identity = if matches!(key, Keys::NODE_MULTIPLY | Keys::NODE_DIVIDE) {
-        1.0
-    } else {
-        0.0
-    };
-    kind(
-        key,
-        title,
-        "Math",
-        vec![
-            input_default(
-                Keys::PORT_ARITHMETIC_A,
-                "A",
-                Keys::TYPE_FLOAT,
-                GraphValue::F64(identity),
-            ),
-            input_default(
-                Keys::PORT_ARITHMETIC_B,
-                "B",
-                Keys::TYPE_FLOAT,
-                GraphValue::F64(identity),
-            ),
-            output(Keys::PORT_ARITHMETIC_RESULT, "Result", Keys::TYPE_FLOAT),
-        ],
-        Vec::new(),
-    )
-}
-
-fn math(key: &str, title: &str, inputs: &[(&str, f64)]) -> NodeKindDescriptor {
-    let inputs: Vec<_> = inputs.iter().map(|(name, value)| Input::scalar(name, *value)).collect();
-    fixed(key, title, "Math", &inputs, "Result", Keys::TYPE_FLOAT)
-}
-
-/// A node with named positional inputs and one output.
-fn fixed(
-    key: &str,
-    title: &str,
-    category: &str,
-    inputs: &[Input<'_>],
-    output_name: &str,
-    output_type: &str,
-) -> NodeKindDescriptor {
-    const INPUT_KEYS: [&str; 5] = [
-        Keys::PORT_INPUT_0,
-        Keys::PORT_INPUT_1,
-        Keys::PORT_INPUT_2,
-        Keys::PORT_INPUT_3,
-        Keys::PORT_INPUT_4,
-    ];
-    let mut ports: Vec<_> = inputs
-        .iter()
-        .enumerate()
-        .map(|(index, input)| input.port(INPUT_KEYS[index]))
-        .collect();
-    ports.push(output(Keys::PORT_OUTPUT, output_name, output_type));
-    kind(key, title, category, ports, Vec::new())
-}
-
-fn input_default(key: &str, name: &str, ty: &str, value: GraphValue) -> PortDescriptor {
-    PortDescriptor {
-        default_value: Some(value),
-        ..input(key, name, ty)
-    }
 }

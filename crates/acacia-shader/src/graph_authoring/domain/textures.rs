@@ -1,6 +1,7 @@
 use acacia_graph::NodeKindDescriptor;
 
-use super::{Input, Keys, fixed, input, kind, output};
+use super::builders::{fixed, input, kind, output};
+use super::{Input, Keys};
 
 pub(super) fn sample_2d() -> NodeKindDescriptor {
     kind(

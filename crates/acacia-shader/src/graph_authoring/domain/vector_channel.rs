@@ -1,6 +1,7 @@
 use acacia_graph::{GraphValue, NodeKindDescriptor};
 
-use super::{Input, Keys, fixed, input_default, kind, output, property};
+use super::builders::{fixed, input_default, kind, output, property};
+use super::{Input, Keys};
 
 pub(super) fn vector(key: &str, title: &str, inputs: &[(&str, [f64; 3])], output_type: &str) -> NodeKindDescriptor {
     let inputs: Vec<_> = inputs.iter().map(|(name, value)| Input::vec3(name, *value)).collect();

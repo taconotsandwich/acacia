@@ -365,21 +365,6 @@ pub(super) fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCatego
     NodeCategory::Fixed { inputs, output }
 }
 
-pub(super) fn parameter_type_supported(ty: PortType) -> bool {
-    matches!(
-        ty,
-        PortType::Float
-            | PortType::Vec2
-            | PortType::Vec3
-            | PortType::Vec4
-            | PortType::Color
-            | PortType::Int
-            | PortType::UInt
-            | PortType::Bool
-            | PortType::Texture2D
-    )
-}
-
 fn property<'a>(node: &'a GraphNode, key: &str) -> Option<&'a GraphValue> {
     node.properties
         .iter()

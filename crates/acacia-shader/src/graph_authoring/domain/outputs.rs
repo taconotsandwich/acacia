@@ -1,4 +1,5 @@
-use super::{Keys, input, kind};
+use super::Keys;
+use super::builders::{input, kind};
 use acacia_graph::NodeKindDescriptor;
 
 pub(super) fn unlit() -> NodeKindDescriptor {
