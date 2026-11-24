@@ -33,7 +33,7 @@ up *args:
     kvm=false
     [[ ! -c /dev/kvm ]] || kvm=true
     settings=$(jq --argjson kvm "$kvm" '.kvm=$kvm' <<<"$settings")
-    # Check the existing node before publishing settings the coordinator will read.
+    # Check the existing node before publishing settings that every run reads.
     if [[ -f $CI_STATE/config.json ]]; then
         config
         if node_owned; then
@@ -96,7 +96,6 @@ up *args:
     rm -f "$CI_STATE/draining.json"
     flock -u 8
     flock -u 9
-    ci _start
     printf '%s\n' "$CI_CONFIG"
 
 # Print the saved settings with the options applied, or the defaults before the first up.
@@ -272,7 +271,6 @@ down:
     exec 9>"$CI_STATE/.infrastructure.lock" 8>"$CI_STATE/.admission.lock"
     flock 9; flock 8
     atomic "$CI_STATE/draining.json" jq -n --argjson at "$(now)" '{started_at:$at}'
-    touch "$CI_STATE/.coordinator-stop"
     flock -u 8
     for spec in "$CI_STATE"/runs/*/input/spec.json; do
         [[ ! -f ${spec%/input/spec.json}/cleaned.json ]] || continue
@@ -285,6 +283,5 @@ down:
     done
     if node_owned; then
         kube get pods -n "$CI_NAMESPACE" -o json | jq -e 'all(.items[]; .status.phase == "Succeeded" or .status.phase == "Failed")' >/dev/null || die "cluster still has active workers"
-        touch "$CI_STATE/.coordinator-stop"
         kind delete cluster --name "$CI_CLUSTER" --kubeconfig "$(jq -r .kubeconfig <<<"$CI_CONFIG")" >&2
     fi

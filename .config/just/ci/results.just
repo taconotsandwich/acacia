@@ -194,8 +194,8 @@ cancel run:
     exec 5>"$CI_RUN/.decision.lock"
     flock -w 60 5
     if [[ -f $CI_RUN/retained.json ]]; then receipt_check || die "invalid retained result"; cat "$CI_RUN/retained.json"; exit 0; fi
-    # Intent never waits for external submission or observation. The
-    # coordinator finishes cancellation once the bounded launcher settles.
+    # Intent never waits for external submission or observation. The next
+    # wait or drain finishes cancellation once the bounded launcher settles.
     jq -n --argjson requested_at "$(now)" '{requested_at:$requested_at}' | atomic "$CI_RUN/cancelled.json"
     flock -u 5
     exec 9>"$CI_RUN/.launch.lock" 6>"$CI_RUN/.collect.lock"
@@ -223,7 +223,8 @@ cancel run:
     flock -u 6
     ci status "$1"
 
-# Wait for a terminal result. --follow streams logs; --timeout only stops watching.
+# Wait for a terminal result, reconciling the machine's queue meanwhile.
+# --follow streams logs; --timeout only stops watching.
 [group("runs")]
 wait run *args:
     #!/usr/bin/env bash
@@ -238,8 +239,8 @@ wait run *args:
         esac
     done
     declare -A offsets=()
-    ci _start
     while :; do
+        ci _reconcile-pending
         state=$(ci status "$name")
         if $follow; then
             for path in "$CI_RUN"/results/*/*.log; do

@@ -5,7 +5,10 @@ _test-stage-recovery:
     temporary=$(mktemp -d)
     export ACACIA_CI_STATE=$temporary/state CI_STAGE_FIXTURE=$temporary/runtime CI_STAGE_CUT=none
     CI_STATE=$ACACIA_CI_STATE
-    cleanup() { touch "$CI_STATE/.coordinator-stop"; flock -w 15 "$CI_STATE/.coordinator.lock" true || true; rm -rf "$temporary"; }
+    cleanup() {
+        for lock in "$CI_STATE"/runs/*/.reconcile.lock; do flock -w 15 "$lock" true || true; done
+        rm -rf "$temporary"
+    }
     trap cleanup EXIT
     mkdir -p "$temporary/bin" "$temporary/source" "$CI_STATE" "$CI_STAGE_FIXTURE"
     git init --quiet --template= "$temporary/source"

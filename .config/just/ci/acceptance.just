@@ -70,7 +70,7 @@ verify *args:
     verify_run "$run" infrastructure-failed
     record 'memory exhaustion is an infrastructure failure' "[\"$run\"]"
     # Each submission exits before waiting. All three request the full worker
-    # CPU budget, so the detached coordinator must serialize both backends.
+    # CPU budget, so drain's reconciliation must serialize both backends.
     queued=()
     for backend in kubernetes container kubernetes; do
         queued+=("$(submit --backend "$backend" --cpus "$CI_CPUS" --command bash -c 'printf "queued worker\n"; sleep 8')")
@@ -79,7 +79,7 @@ verify *args:
     windows='[]'
     for run in "${queued[@]}"; do
         jq -e '.outcome == "passed"' "$CI_STATE/runs/$run/retained.json" >/dev/null
-        [[ -f $CI_STATE/runs/$run/cleaned.json ]] || die "coordinator did not clean queued run"
+        [[ -f $CI_STATE/runs/$run/cleaned.json ]] || die "drain did not clean queued run"
         windows=$(jq -c --slurpfile result "$CI_STATE/runs/$run/retained.json" '. + [$result[0].attempts[0] | {started,finished}]' <<<"$windows")
     done
     jq -e 'sort_by(.started) | .[0].finished <= .[1].started and .[1].finished <= .[2].started' <<<"$windows" >/dev/null || die "queued workers exceeded the shared budget"

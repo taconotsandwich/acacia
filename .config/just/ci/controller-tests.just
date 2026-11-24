@@ -9,8 +9,7 @@ _test-controller:
     cleanup() {
         exec 7>&-
         [[ ! -d $CI_CONTROL_FIXTURE/queued ]] || touch "$CI_CONTROL_FIXTURE/queued/release"
-        touch "$CI_STATE/.coordinator-stop"
-        flock -w 15 "$CI_STATE/.coordinator.lock" true || true
+        for lock in "$CI_STATE"/runs/*/.reconcile.lock; do flock -w 15 "$lock" true || true; done
         for path in "$CI_CONTROL_FIXTURE"/*/pid; do kill -KILL "$(cat "$path")" 2>/dev/null || true; done
         rm -rf "$temporary"
     }
@@ -65,27 +64,27 @@ _test-controller:
     fixture a-stalled logs
     fixture b-normal normal
     # Keep one collector blocked until the independent run finishes. A
-    # serialized coordinator cannot pass by outlasting the log timeout.
+    # reconciliation pass that waited on that collector would hold the
+    # independent run past this bound, which is shorter than the collect lock's.
     exec 7>"$CI_STATE/runs/a-stalled/.collect.lock"
     flock 7
-    ci _start
-    until [[ -f $CI_STATE/coordinator.json ]]; do sleep 0.05; done
-    coordinator=$(jq -r .pid "$CI_STATE/coordinator.json")
+    until=$((SECONDS+30))
     until [[ -f $CI_STATE/runs/b-normal/cleaned.json ]]; do
-        kill -0 "$coordinator" 2>/dev/null || die 'coordinator exited before cleaning the independent run'
-        sleep 0.05
+        ((SECONDS < until)) || die 'a stalled run held back the independent run'
+        ci _reconcile-pending
+        sleep 0.2
     done
     check test ! -f "$CI_STATE/runs/a-stalled/cleaned.json"
     flock -u 7
     exec 7>&-
+    until=$((SECONDS+30))
     until [[ -f $CI_STATE/runs/a-stalled/cleaned.json ]]; do
-        kill -0 "$coordinator" 2>/dev/null || die 'coordinator exited before the log timeout settled'
-        sleep 0.05
+        ((SECONDS < until)) || die 'the stalled run was not cleaned once its log timeout settled'
+        ci _reconcile-pending
+        sleep 0.2
     done
     check test -f "$CI_CONTROL_FIXTURE/a-stalled/entered"
     check jq -e '.complete == false and .exit_code != 0' "$CI_STATE/runs/a-stalled/results/controller/container.log.operation.json"
-    touch "$CI_STATE/.coordinator-stop"
-    flock -w 10 "$CI_STATE/.coordinator.lock" true
     fixture removing normal
     ci collect removing >/dev/null
     printf 'remove\n' >"$CI_CONTROL_FIXTURE/removing/mode"
@@ -124,8 +123,7 @@ _test-controller:
     wait "$shutdown"
     check test -f "$CI_STATE/runs/queued/cleaned.json"
     check test "$(ci _available new-run 1 1024)" = false
-    ci _start
-    check test -f "$CI_STATE/.coordinator-stop"
+    if ci resume queued >"$temporary/resume.out" 2>&1; then die 'a draining machine admitted work'; fi
     # A detached writer must not retain the host command's stdout pipe.
     mkdir "$CI_CONTROL_FIXTURE/detached"
     code=0

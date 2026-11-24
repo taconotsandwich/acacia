@@ -33,7 +33,7 @@ _verify-controller root backend prefix:
     ln -s runtime "$temporary/bin/kubectl"
     spec=$(ci _capture --root "$1" --backend "$2" --cache-prefix "$3" --cpus 1 --memory-mib 1024 --deadline 30 --command true)
     run=$(jq -r .id <<<"$spec")
-    # Keep the normal coordinator from collecting this owned fixture first.
+    # Keep other sessions' waits from collecting this owned fixture first.
     exec 9>"$CI_STATE/runs/$run/.reconcile.lock"
     flock 9
     ci _launch "$run"

@@ -11,7 +11,8 @@
   `--disk-mib`, `--gpu-shares`) change it.
 - `worker-image.json` names the published worker, KDE and Android images
   by digest. A submission fails until `just ci image` has published them.
-- `coordinator.log` is the coordinator's own log.
+- `reconcile.log` holds the output of the reconcilers that `wait` and
+  `drain` start.
 
 ## Runs
 

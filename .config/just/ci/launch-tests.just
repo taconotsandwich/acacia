@@ -6,17 +6,13 @@ _test-launch:
     temporary=$(mktemp -d)
     export ACACIA_CI_STATE=$temporary/state CI_LAUNCH_FIXTURE=$temporary/runtime
     CI_STATE=$ACACIA_CI_STATE
-    stop_coordinator() {
-        touch "$CI_STATE/.coordinator-stop"
-        flock -w 10 "$CI_STATE/.coordinator.lock" true
-    }
     cleanup() {
         for name in delayed stalled accepted-stall; do
             [[ ! -d $CI_LAUNCH_FIXTURE/$name ]] || touch "$CI_LAUNCH_FIXTURE/$name/release"
         done
         [[ -z ${launcher:-} ]] || wait "$launcher" || true
         [[ -z ${collector:-} ]] || wait "$collector" || true
-        stop_coordinator
+        for lock in "$CI_STATE"/runs/*/.reconcile.lock; do flock -w 10 "$lock" true || true; done
         rm -rf "$temporary"
     }
     trap cleanup EXIT
@@ -137,7 +133,6 @@ _test-launch:
     ci _launch rejected
     check jq -e '.state == "failed" and .pending == false and (.attempts|length) == 1 and .attempts[0].classification == "rejected"' "$CI_STATE/runs/rejected/launch.json"
     timeout 15 just --tempdir /tmp --justfile "$CI_RECIPES/mod.just" drain >/dev/null
-    stop_coordinator
     check test -f "$CI_STATE/runs/rejected/cleaned.json"
     check jq -e '.terminal and .outcome == "infrastructure-failed" and (.reason|contains("Invalid"))' "$CI_STATE/runs/rejected/retained.json"
     check test "$(cat "$CI_LAUNCH_FIXTURE/rejected/creates")" -eq 1

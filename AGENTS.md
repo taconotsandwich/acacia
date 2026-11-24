@@ -44,8 +44,10 @@ hold the detail; the index at the end says when to read each one.
 - The local CI is shared by every session on this machine. Submit runs
   scoped to your change with `--only`, from your own worktree.
 - Cancel and clean up only runs you submitted.
-- The cluster runs the CI recipes of the checkout that started it. While it
-  runs, never edit `.config/just/ci/` or switch branches in that checkout.
+- No background process runs the queue. Each `just ci wait` and
+  `just ci drain` moves every run on this machine forward with the CI
+  recipes of the checkout it runs from, so test CI recipe changes with the
+  CI's own test steps before you wait with them.
 - The cluster lifecycle (`up`, `down`, `image`, `drain`, `stage`) belongs
   to the integrator. Other agents' runs depend on it.
 

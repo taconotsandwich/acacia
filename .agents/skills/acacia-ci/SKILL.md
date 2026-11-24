@@ -83,10 +83,10 @@ only your share of it:
   - When you submit a single run by hand, pass `--name` in the same form.
   - Read anyone's `status` and `logs`, but cancel and clean up only your
     own ids.
-- **Coordinator recipes:** the coordinator runs the CI recipes of the
-  checkout that started the cluster. While the cluster runs, nobody edits
-  `.config/just/ci/` or switches branches in that checkout. Test changes to
-  CI recipes from your own worktree with the CI's own test steps.
+- **Queue recipes:** nothing runs in the background. Each `just ci wait`
+  and `just ci drain` moves every run on this machine forward, with the CI
+  recipes of the checkout it runs from. Test changes to CI recipes with the
+  CI's own test steps before you wait with them.
 
 ### Follow a run
 
@@ -120,12 +120,9 @@ running; `just ci drain` waits for all of them.
 | `just ci up` | Starts the cluster with this machine's saved settings. Sizing options change those settings: the user's call. |
 | `just ci down` | Removes idle nodes after retaining results. The registry and cache survive. |
 | `just ci image <local-image>` | Publishes the worker, KDE and Android images by digest. |
-| `just ci drain` | Waits until every submitted run is retained and cleaned. |
+| `just ci drain` | Moves every submitted run forward until it is retained and cleaned. |
 | `just ci stage ...` | Staging deployments. |
 
-- The coordinator runs the CI recipes of the checkout that started the
-  cluster. After merging changes under `.config/just/ci/`, drain, then
-  restart from `main`'s checkout.
 - **Health routine**, at integration time or when asked for CI status:
   1. List the latest run per tier and its outcome.
   2. Classify every red with the acacia-red skill.
