@@ -7,8 +7,9 @@ pub mod engine;
 pub mod error;
 mod graph_reflection;
 mod library_codec;
-// Build-time adapter and private lowering IR. Both stay behind the explicit
-// authoring feature so runtime/default users do not depend on graph sources.
+// Build-time graph compiler and private lowering IR. Both stay behind the
+// explicit authoring feature so runtime/default users do not depend on graph
+// sources.
 #[cfg(feature = "graph-authoring")]
 mod graph_authoring;
 #[cfg(feature = "graph-authoring")]
@@ -35,8 +36,9 @@ pub use asset::{Shader, ShaderCodecError, ShaderLoader};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
 pub use graph_authoring::{
-    SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler,
-    ShaderGraphDescriptorKeys, shader_graph_domain, shader_graph_node_is_polymorphic, shader_graph_node_kinds,
+    CompiledShaderGraph, SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION,
+    ShaderGraphDescriptorKeys, compile_shader_graph, shader_graph_domain, shader_graph_node_is_polymorphic,
+    shader_graph_node_kinds,
 };
 pub use graph_reflection::{
     ShaderGraphMaster, ShaderGraphPropertyType, ShaderGraphReflection, ShaderGraphReflectionError,

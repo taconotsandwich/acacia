@@ -11,7 +11,7 @@ animation3d = ["dep:acacia-animation3d"]
 audio = ["dep:acacia-audio-source-graph"]
 behavior = ["dep:acacia-behavior"]
 import-worker-fixtures = []
-rendering = ["dep:acacia-shader"]
+rendering = ["dep:acacia-material"]
 # Dev-only integration test feature: adds runtime audio loader crates to verify baked AudioSourceGraphDefinition assets.
 test-audio = ["audio", "dep:acacia-audio", "dep:acacia-audio-device"]
 
@@ -26,7 +26,7 @@ acacia-behavior = { path = "../acacia-behavior", features = ["graph-authoring"],
 acacia-core = { path = "../acacia-core" }
 acacia-graph = { path = "../acacia-graph" }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
-acacia-shader = { path = "../acacia-shader", default-features = false, features = ["graph-authoring"], optional = true }
+acacia-material = { path = "../acacia-material", features = ["graph-authoring"], optional = true }
 toml = { workspace = true, features = ["parse", "display"] }
 uuid.workspace = true
 

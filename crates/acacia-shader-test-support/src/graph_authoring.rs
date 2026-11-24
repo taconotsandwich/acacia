@@ -10,10 +10,10 @@ use acacia_graph::{
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
-use acacia_material::{PendingShaderGraphMaterial, ShaderGraphMaterial};
+use acacia_material::{PendingShaderGraphMaterial, ShaderGraphCompiler, ShaderGraphMaterial};
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection,
-    ShaderLibrary, ShaderVariantCache, shader_graph_domain, shader_graph_node_kinds,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection, ShaderLibrary,
+    ShaderVariantCache, shader_graph_domain, shader_graph_node_kinds,
 };
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
 

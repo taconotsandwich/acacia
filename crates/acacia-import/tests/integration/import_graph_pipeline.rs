@@ -153,7 +153,11 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
     let target = acacia_asset::ImportTarget::default();
-    let service = support::import_service(project.path(), target.clone(), &["acacia-graph", "acacia-rendering"]);
+    let service = support::import_service(
+        project.path(),
+        target.clone(),
+        &["acacia-graph", "acacia-rendering", "acacia-rendering3d"],
+    );
     let asset_id = service.import_file(&source_path).expect("Graph imports").asset_id;
     let transaction = service.begin().expect("inspect graph import");
     let entry = transaction.registry().lookup(asset_id).expect("registry entry");
@@ -200,7 +204,11 @@ fn reimporting_graph_drops_legacy_view_subasset_from_cache() {
     std::fs::write(&source_path, source.source_bytes()).unwrap();
 
     let target = acacia_asset::ImportTarget::default();
-    let service = support::import_service(project.path(), target.clone(), &["acacia-graph", "acacia-rendering"]);
+    let service = support::import_service(
+        project.path(),
+        target.clone(),
+        &["acacia-graph", "acacia-rendering", "acacia-rendering3d"],
+    );
     let asset_id = service
         .import_file(&source_path)
         .expect("initial Graph import")
@@ -293,7 +301,7 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
     let service = support::import_service(
         project.path(),
         acacia_asset::ImportTarget::default(),
-        &["acacia-rendering"],
+        &["acacia-rendering", "acacia-rendering3d"],
     );
     let error = service
         .import_file(&source_path)
@@ -332,7 +340,7 @@ fn graph_reimport_replaces_all_outputs_and_failed_reimport_preserves_last_good()
     let service = support::import_service(
         project.path(),
         acacia_asset::ImportTarget::default(),
-        &["acacia-graph", "acacia-rendering"],
+        &["acacia-graph", "acacia-rendering", "acacia-rendering3d"],
     );
     let texture_id = service.import_file(&texture_path).expect("dependency imports").asset_id;
     let graph_id = GraphId::new();

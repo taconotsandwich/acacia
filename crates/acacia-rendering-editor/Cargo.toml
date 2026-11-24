@@ -56,7 +56,6 @@ benchmarks = ["host", "test-support", "acacia-editor-host/benchmarks"]
 test-control = ["test-support"]
 graph = [
     "dep:acacia-graph-editor",
-    "acacia-graph-editor/rendering",
     "dep:acacia-graph",
     "dep:acacia-editor-rs",
     "acacia-editor-rs/graph",

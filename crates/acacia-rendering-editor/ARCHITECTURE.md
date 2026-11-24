@@ -131,7 +131,7 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Features
 
 - `host`: editor World View; `post`: non-3D post chain; `runtime`: Play
-  presenter; `graph`: `acacia.shader` schema (`acacia-graph-editor/rendering`).
+  presenter; `graph`: `acacia.shader` schema.
 - `test-support`, `test-control`, `*-test-support`, `import-worker-fixtures`,
   `benchmarks`.
 

@@ -6,12 +6,12 @@ use acacia_core::AssetId;
 use acacia_editor_rs::graph_schema;
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, DescriptorRef, EdgeKindDescriptor, GraphAssetResolveError, GraphAssetResolver,
-    GraphCapabilities, GraphCompileContext, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge,
-    GraphEndpoint, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphTemplate, GraphTypeDescriptor,
-    GraphValue, descriptor, exact_type_connection, refuse_self_connection,
+    GraphCapabilities, GraphCompileContext, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphEdge, GraphEndpoint,
+    GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphTemplate, GraphTypeDescriptor, GraphValue,
+    descriptor, exact_type_connection, refuse_self_connection,
 };
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, shader_graph_domain,
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, compile_shader_graph, shader_graph_domain,
     shader_graph_node_is_polymorphic, shader_graph_node_kinds,
 };
 
@@ -79,7 +79,7 @@ impl GraphSchemaProvider for ShaderGraphSchema {
         let target = GraphTargetProfile::default();
         let mut resolver = AnyAsset;
         let mut context = GraphCompileContext::new(&target, &mut resolver);
-        match ShaderGraphCompiler::new().compile(graph, &mut context) {
+        match compile_shader_graph(graph, &mut context) {
             Ok(_) => out.extend(context.finish().1),
             Err(failure) if failure.diagnostics.is_empty() => {
                 out.push(GraphDiagnostic::error("shader.compile", failure.message));

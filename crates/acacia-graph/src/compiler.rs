@@ -26,6 +26,7 @@ pub trait GraphAssetResolver {
 pub struct GraphCompileContext<'a> {
     target: &'a GraphTargetProfile,
     resolver: &'a mut dyn GraphAssetResolver,
+    source_asset: Option<AssetId>,
     dependencies: HashSet<AssetId>,
     diagnostics: GraphDiagnostics,
 }
@@ -35,13 +36,26 @@ impl<'a> GraphCompileContext<'a> {
         Self {
             target,
             resolver,
+            source_asset: None,
             dependencies: HashSet::new(),
             diagnostics: GraphDiagnostics::new(),
         }
     }
 
+    /// Names the asset the graph compiles into, so a compiler can address
+    /// the subassets it publishes beside its primary output.
+    pub fn with_source_asset(mut self, asset: AssetId) -> Self {
+        self.source_asset = Some(asset);
+        self
+    }
+
     pub fn target(&self) -> &GraphTargetProfile {
         self.target
+    }
+
+    /// The asset the graph compiles into, when the caller named one.
+    pub fn source_asset(&self) -> Option<AssetId> {
+        self.source_asset
     }
 
     pub fn resolve_asset(

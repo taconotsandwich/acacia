@@ -24,6 +24,7 @@ baking and installing graph materials in GPU scenes.
 | `src/lib.rs` | `shared_library`, `portable_gpu`, `shader_backend`, `loaded`, `texture`, `ResolveFeature`, `set_names` |
 | `corpus` | `assert_registries_bake!`, `assert_registries_emit!`, `assert_wgpu_library`, `assert_ash_library`, `artifact_directory`, JSON round-trip asserts |
 | `emission` | `find_reflection!` and `binding_at!` over an emission report |
+| `graph_authoring` (`graph-authoring`) | Shader Graph fixtures (`graph_of`, `glowing_blue_graph`, `unlit_blue_graph`) and `bake_graph`, which compiles one through `acacia-material`'s `ShaderGraphCompiler` and bakes it to a `BakedGraph` |
 | `light_layout` | `LIGHT_RECORD_SIZE` and `light_declaring_sets`: every declared `GpuLight3D` matches the uploaded layout |
 | `reachability` | `reached_functions` from a WGSL entry point, and `SHADING_FUNCTIONS` |
 | `src/fixtures/` | Lighting, readback, capture, sky and compute kernel fixtures; not modules of this crate |
@@ -54,7 +55,11 @@ baking and installing graph materials in GPU scenes.
   `acacia-shader` (`authoring`), `acacia-gpu` (`editor-backend`),
   `acacia-gpu-test-support`, `acacia-rhi-wgpu`, `acacia-rhi-ash`,
   `acacia-render`, `acacia-loader` and `acacia-ecs` for GPU fixtures.
-- Dependents (dev only): every package's `-shader-aot` crate.
+- With `graph-authoring`: `acacia-material` and `acacia-shader` with
+  their `graph-authoring` features, `acacia-graph`, `acacia-image` and
+  `acacia-app`.
+- Dependents (dev only): `acacia-shader-aot` and every package's
+  `-shader-aot` crate.
 
 ## Testing
 

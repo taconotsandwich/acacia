@@ -44,6 +44,8 @@ pub mod scene_color;
 mod subsurface;
 pub use subsurface::AcaciaSubsurfaceFeature;
 pub mod shader_graph;
+#[cfg(feature = "graph-authoring")]
+pub mod shader_graph_compiler;
 mod shader_package;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
@@ -111,6 +113,8 @@ pub use scene_color::{
 pub use shader_graph::{
     PendingShaderGraphMaterial, SHADER_GRAPH_MATERIAL_TYPE, ShaderGraphMaterial, ShaderGraphMaterialLoader,
 };
+#[cfg(feature = "graph-authoring")]
+pub use shader_graph_compiler::ShaderGraphCompiler;
 #[cfg(feature = "shader-authoring")]
 pub use shader_registry::SHADER_VARIANT_SETS;
 pub use shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes, point_cube_resolution, spot_array_resolution};

@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
 | `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
-| `graph_authoring` | `ShaderGraphCompiler` for the `acacia.shader` graph domain (`graph-authoring`) |
+| `graph_authoring` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain (`graph-authoring`) |
 | `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` and naga validation; `GraphMaterialLayout` for bind group 3 |
 
 ## Key types
@@ -58,8 +58,10 @@ Package: `acacia-rendering`. Zone: runtime.
   the define sets it bakes and the flags it may not declare.
 - `SourceMap`: composed-output lines back to file and line, so
   `VariantValidationError` points at the authored file.
-- `ShaderGraphCompiler`: the `GraphCompiler` that turns a Shader Graph
-  document into WGSL bytes and a `ShaderGraphReflection` subasset.
+- `CompiledShaderGraph`: what `compile_shader_graph` makes of a Shader
+  Graph document: WGSL, its `ShaderGraphReflection` and the WGSL name of
+  each authored element. Publishing it as assets is the job of
+  `acacia-material`'s `ShaderGraphCompiler`.
 
 ## Flow
 
@@ -82,8 +84,7 @@ Package: `acacia-rendering`. Zone: runtime.
 2. The codecs are strict: magic and version checked, duplicate defines
    and trailing bytes rejected, and a declared LZ4 body larger than
    `MAX_LZ4_EXPANSION` times its input refused. Without `compute`, an
-   asset that carries compute metadata fails to decode instead of
-   losing it.
+   asset with compute metadata fails to decode rather than lose it.
 3. Library encoding is deterministic: variants in key order, artifacts sorted by backend, payloads and
    backend ABIs interned once in a blob table. The body is LZ4-compressed only when that is smaller.
 4. `crates/acacia-runtime/build.rs` hand-copies `EMPTY_SHADER_LIBRARY` for the
@@ -95,13 +96,11 @@ Package: `acacia-rendering`. Zone: runtime.
    first-party edges. `acacia-dev-policy`
    (`dependency_contract::boundaries`) pins the `graph-authoring` gates.
 6. `graph_compiler` depends only on this crate's preprocessor and naga.
-   It must not depend on `acacia-material`, which depends on this crate.
    Generated graphs resolve `#import` from `GENERATED_ROOT_PATH`, beside
    the hand-written shaders.
-7. `EmitCtx::emit_node` is pinned at complexity 210 in
-   `LEGACY_OVER_CEILING` (`fast.complexity`): any change to its
-   complexity fails until it drops under the ceiling and the entry is
-   deleted.
+7. `EmitCtx::emit_node` is pinned at complexity 210 in `LEGACY_OVER_CEILING`
+   (`fast.complexity`): any change to its complexity fails until it drops
+   under the ceiling and the entry is deleted.
 8. `ShaderPlugin` panics unless `AssetLoaderPlugin` is installed first.
 
 ## Dependencies
@@ -115,7 +114,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - Must not depend on `acacia-material` (cycle).
 - Dependents: `acacia-runtime`, `acacia`, `acacia-compute`, the renderer
   crates, every `-shader-aot` crate, `acacia-build`, `acacia-editor-shaders`,
-  `acacia-graph-import`, `acacia-graph-editor` and the rendering FFI crates.
+  `acacia-graph-editor`, `acacia-rendering-editor` and the rendering FFI crates.
 
 ## Features
 
@@ -128,14 +127,13 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-shader-aot`, `acacia-compute`, `acacia-compute-ffi` and the
   `acacia-compute` feature of `acacia-runtime`.
 - `graph-authoring`: `authoring` plus `graph_authoring` and
-  `graph_compiler`. On in `acacia-graph-import` and
-  `acacia-graph-editor`.
+  `graph_compiler`. On in `acacia-material` (`graph-authoring`) and
+  `acacia-rendering-editor`.
 
 ## Testing
 
-- `src/tests/` mirrors the modules. The `variant_cache` tests create
-  modules on a wgpu device from `GpuTestHarness`, so
-  `breadth.acacia-shader` needs a GPU adapter.
+- `src/tests/` mirrors the modules; the `variant_cache` tests build modules
+  on a `GpuTestHarness` device, so `breadth.acacia-shader` needs an adapter.
 - `tests/integration/main.rs`: `graph_authoring` (`graph-authoring`),
   and `shader_phase_gate` (`authoring` and `compute`): baked assets through the registered loader and plugin.
 - Steps: `breadth.acacia-shader`, `breadth.acacia-shader.graph`,
@@ -145,6 +143,6 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Entry points
 
 - `ShaderPlugin::new`, installed by `acacia-runtime` and the editor.
-- `ShaderGraphCompiler` and `shader_graph_domain`, registered by
-  `acacia-graph-import` and used by `acacia-graph-editor`.
+- `compile_shader_graph` and `shader_graph_domain`, called by `acacia-material`'s
+  `ShaderGraphCompiler` and by `acacia-rendering-editor`'s schema validation.
 - `script`: `Shader`, re-exported by the `compute` module of `acacia`.

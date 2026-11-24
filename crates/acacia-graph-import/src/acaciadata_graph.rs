@@ -145,7 +145,7 @@ fn analyze_graph_dependencies(
         known_assets: &known_assets,
     };
     let target = graph_target(request.target());
-    let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
+    let mut compile_context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(request.asset_id());
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
     let (context_dependencies, context_diagnostics) = compile_context.finish();
     let output = compile_result
@@ -212,7 +212,7 @@ fn import_graph(
         source_asset: ctx.asset_id(),
         known_assets: &known_assets,
     };
-    let mut compile_context = GraphCompileContext::new(&target, &mut resolver);
+    let mut compile_context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(ctx.asset_id());
     let compile_result = compiler.compile(source.graph(), &mut compile_context);
     let (context_dependencies, context_diagnostics) = compile_context.finish();
 

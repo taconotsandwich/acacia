@@ -1,13 +1,12 @@
 use acacia_core::{AssetId, PortCapacity, PortDirection, VariableScope};
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
-    GraphCompileError, GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint,
-    GraphId, GraphNode, GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId, PortId, VariableId,
-    descriptor,
+    GraphCompileError, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort,
+    GraphTargetProfile, GraphValue, GraphVariable, NodeId, PortId, VariableId, descriptor,
 };
 use acacia_shader::{
-    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler, ShaderGraphDescriptorKeys as Keys, ShaderGraphMaster,
-    ShaderGraphReflection, shader_graph_domain,
+    CompiledShaderGraph, SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, ShaderGraphMaster,
+    compile_shader_graph, shader_graph_domain,
 };
 
 struct Resolver;
@@ -22,17 +21,17 @@ impl GraphAssetResolver for Resolver {
     }
 }
 
-fn compile(graph: &GraphDocument) -> Result<(GraphCompileOutput, acacia_graph::GraphDiagnostics), GraphCompileError> {
+fn compile(graph: &GraphDocument) -> Result<(CompiledShaderGraph, acacia_graph::GraphDiagnostics), GraphCompileError> {
     compile_with_dependencies(graph).map(|(output, diagnostics, _)| (output, diagnostics))
 }
 
 fn compile_with_dependencies(
     graph: &GraphDocument,
-) -> Result<(GraphCompileOutput, acacia_graph::GraphDiagnostics, Vec<AssetId>), GraphCompileError> {
+) -> Result<(CompiledShaderGraph, acacia_graph::GraphDiagnostics, Vec<AssetId>), GraphCompileError> {
     let target = GraphTargetProfile::default();
     let mut resolver = Resolver;
     let mut context = GraphCompileContext::new(&target, &mut resolver);
-    let output = ShaderGraphCompiler::new().compile(graph, &mut context)?;
+    let output = compile_shader_graph(graph, &mut context)?;
     let (dependencies, diagnostics) = context.finish();
     Ok((output, diagnostics, dependencies))
 }
@@ -180,14 +179,12 @@ fn unlit_parameter_sample() -> SampleGraph {
 }
 
 #[test]
-fn compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes() {
+fn compiles_small_parameter_arithmetic_graph_to_wgsl() {
     let sample = unlit_parameter_sample();
     let (output, diagnostics) = compile(&sample.graph).expect("sample graph compiles");
-    let wgsl = std::str::from_utf8(&output.bytes).unwrap();
+    let wgsl = &output.wgsl;
 
-    assert_eq!(output.type_name, "acacia.shader.shader");
-    assert_eq!(output.auxiliary_outputs.len(), 1);
-    let reflection = ShaderGraphReflection::decode(&output.auxiliary_outputs[0].bytes).unwrap();
+    let reflection = &output.reflection;
     assert_eq!(reflection.master, ShaderGraphMaster::Unlit);
     assert_eq!(reflection.uniform_size, 32);
     assert_eq!(reflection.alpha_cutoff_offset, 16);
@@ -211,7 +208,7 @@ fn repeated_compilation_is_deterministic() {
     let sample = unlit_parameter_sample();
     let (first, _) = compile(&sample.graph).unwrap();
     let (second, _) = compile(&sample.graph).unwrap();
-    assert_eq!(first.bytes, second.bytes);
+    assert_eq!(first.wgsl, second.wgsl);
     assert_eq!(first.debug_symbols, second.debug_symbols);
 }
 
@@ -228,7 +225,7 @@ fn source_declaration_order_does_not_change_output() {
 
     let (ordered, _) = compile(&sample.graph).unwrap();
     let (shuffled, _) = compile(&reordered).unwrap();
-    assert_eq!(ordered.bytes, shuffled.bytes);
+    assert_eq!(ordered.wgsl, shuffled.wgsl);
     assert_eq!(ordered.debug_symbols, shuffled.debug_symbols);
 }
 
@@ -260,7 +257,7 @@ fn unconnected_numeric_port_default_is_lowered_to_a_constant() {
     );
 
     let (output, _) = compile(&sample.graph).expect("port default completes the input");
-    let wgsl = std::str::from_utf8(&output.bytes).unwrap();
+    let wgsl = &output.wgsl;
     assert!(wgsl.contains("vec4<f32>(0.25, 0.5, 0.75, 0.125)"));
 }
 
@@ -274,7 +271,7 @@ fn incoming_edge_overrides_port_default() {
     );
 
     let (output, _) = compile(&sample.graph).expect("connected input compiles");
-    let wgsl = std::str::from_utf8(&output.bytes).unwrap();
+    let wgsl = &output.wgsl;
     assert!(!wgsl.contains("vec4<f32>(0.25, 0.5, 0.75, 0.125)"));
 }
 
@@ -428,7 +425,7 @@ fn texture_sample_can_feed_pbr_output() {
     let sample = texture_sample_graph();
 
     let (compiled, _) = compile(&sample.graph).expect("texture PBR graph compiles");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("textureSample("));
     assert!(wgsl.contains("texture_2d<f32>"));
     assert!(wgsl.contains("struct GBufferOutput"));
@@ -492,7 +489,7 @@ fn extended_domain_nodes_compile_through_generic_graph_documents() {
     graph.nodes = vec![uv, scale, noise, output];
 
     let (compiled, _) = compile(&graph).expect("extended graph compiles");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("fn simplex_noise"));
 }
 

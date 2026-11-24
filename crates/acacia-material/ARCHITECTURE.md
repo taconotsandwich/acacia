@@ -7,14 +7,14 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the `Material` trait, the four built-in kinds (`UnlitMaterial`,
-  `LitMaterial`, `PbrMaterial`, `StylizedMaterial`), project-authored
-  materials (`AuthoredMaterialAsset`) with protected surface uniforms, diffusion profiles and graph materials.
-- Turns renderers into `DrawLists` and registers the 3D render features:
-  shadows, clusters, G-buffer, deferred and forward passes, sky, probes,
-  decals, contact shadows, subsurface diffusion and object motion.
-- Builds no meshes or cameras (`acacia-render3d`), lights
-  (`acacia-light3d`) or post effects (`acacia-post`). Holds no C ABI.
+- Owns the `Material` trait, the four built-in kinds (`UnlitMaterial`, `LitMaterial`,
+  `PbrMaterial`, `StylizedMaterial`), project-authored materials
+  (`AuthoredMaterialAsset`), diffusion profiles and graph materials.
+- Turns renderers into `DrawLists` and registers the 3D render features: shadows,
+  clusters, G-buffer, deferred and forward passes, sky, probes, decals, contact shadows,
+  subsurface diffusion and object motion.
+- Builds no meshes or cameras (`acacia-render3d`), lights (`acacia-light3d`) or post
+  effects (`acacia-post`). Holds no C ABI.
 
 ## Layout
 
@@ -23,6 +23,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `plugin`, `lit_plugin`, `pbr_plugin`, `advanced_plugin` | `UnlitPlugin`, `LitPlugin`, `PbrPlugin` and the opt-in `AdvancedRenderingPlugin` (`AdvancedRenderingConfig`) |
 | `material`, `engine`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material` (sealed via `engine::MaterialEngine`), `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; `MaterialUniforms`, the group-3 block each kind packs in `MaterialEngine::gpu_uniforms`, its sRGB colors as linear light, apart from the buffer and bind group made from it; engine GPU/validation helpers and `engine::builtin_fields`, the field table bindgen generates from the `[[material_properties]]` of `material.toml`; each kind's accessors, uniforms, pipeline resources and `.acaciadata` loader |
 | `shader_graph` | `ShaderGraphMaterialLoader` and reflected material properties and textures |
+| `shader_graph_compiler` | `ShaderGraphCompiler` (`graph-authoring`), the `GraphCompiler` `acacia-graph-import` registers for Shader Graph sources: publishes `acacia-shader`'s `compile_shader_graph` result as a `Shader` and its reflection subasset |
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, GPU bind groups, whose buffers hold `MaterialShader::linear_uniform_words`, and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; `ObjectMaterialStore` (group-3 bind groups for texture and authored overrides; uniform-only built-in overrides go to `ObjectUniformTable` in `acacia-render3d`, `src/draw/material_bind_groups/object_materials.rs`); the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync for mesh, instanced, billboard and decal renderers and static batches, the binding layout and values of each loaded material published to `MaterialBindingLayouts`, camera uniforms, draw collection resolving asset and `RuntimeMeshRegistry` meshes, static instance draws for opaque/cutoff built-in and authored opaque/custom passes); the `Camera3D` kind cameras, ordered by `(priority, Reverse(entity.index()))` and clearing to the linear light of their sRGB color, and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
@@ -63,10 +64,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Plugin order is `UnlitPlugin`, `LitPlugin`, `PbrPlugin`. The first
-   holds the stores, loaders and the feature list; `PbrPlugin` adds
-   `AcaciaReflectionProbesFeature`, which draws at `PrePasses` before
-   `acacia::light_clusters`. Each feature names its event and order.
+1. Plugin order is `UnlitPlugin`, `LitPlugin`, `PbrPlugin`. The first holds the stores,
+   loaders and the feature list; `PbrPlugin` adds `AcaciaReflectionProbesFeature`, which
+   draws at `PrePasses` before `acacia::light_clusters`.
 2. `MaterialPassInfo::for_builtin_with_lobes` is the one routing table, for authored PBR
    and unlit surfaces too. Opaque PBR goes to the G-buffer unless it has lobes the slab
    cannot hold (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
@@ -92,19 +92,19 @@ Package: `acacia-rendering3d`. Zone: runtime.
    LOD (`AcaciaObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature` culls
    (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort` and compacts indirect draws per view. Only
    batched passes draw graphs, by pipeline and sidedness: alpha cutoff is a bound uniform, blended ones run `vs_media`.
-7. Missing lighting inputs bind placeholders that change nothing: zeroed
-   light buffer and shadow uniforms, zero sky irradiance, an occlusion of 1.
-8. `retarget_material_pipelines` rebuilds pipelines built for other
-   formats or sample counts before anything binds them this frame.
-9. `shader-authoring` is a tooling feature no game-linked edge turns on
-   (`edge-feature-purity`). The crate forbids `unsafe`.
+7. Missing lighting inputs bind placeholders that change nothing: zeroed light buffer
+   and shadow uniforms, zero sky irradiance, an occlusion of 1.
+8. `retarget_material_pipelines` rebuilds pipelines built for other formats or sample
+   counts before anything binds them this frame.
+9. The tooling features `shader-authoring` and `graph-authoring` stay off game-linked
+   edges (`edge-feature-purity`). The crate forbids `unsafe`.
 10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR materials draw their current
     level from a primary `InstanceTable` slot (`+factor`) and the next coarser level from a secondary
     slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, graph,
     deformed, skinned, billboard and static draws and explicit authored passes draw one level: under a
     vertex override (static morphs, cloth) the primary mesh, whose vertices the override deforms;
     skinned, the `LodIndex` level once uploaded and `maps_level` accepts it, else the base mesh.
-    Billboards orient per view in vertex shaders from `InstanceTable` flags.
+    Billboards orient per view in vertex shaders.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
@@ -118,24 +118,19 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-render3d`, `acacia-light3d`, `acacia-post` (`post3d`), `acacia-render` (`immediate`), `acacia-mesh`,
-  `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-image`, `acacia-loader`, `acacia-zone`, `acacia-node`,
-  `acacia-ecs`, `acacia-app`, `acacia-core`, `acacia-binary`, `acacia-value`; `acacia-wgsl-minify` to build.
-- `dependency_contract` keeps it out of `acacia-zone` and `acacia-zone-editor`.
-- Dependents: `acacia-runtime`, `acacia`, `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
-  `acacia-rendering-editor`, `acacia-lightbake`, `acacia-world-hydrate`, `acacia-line`, `acacia-environment`,
-  `acacia-terrain`, `acacia-water`, `acacia-build`, `acacia-import`, `acacia-editor-manifest` and the rendering3d, vfx and tilemap `-shader-aot` crates.
+- `acacia-render3d`, `acacia-light3d`, `acacia-post` (`post3d`), `acacia-render` (`immediate`), `acacia-mesh`, `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-image`, `acacia-loader`, `acacia-zone`, `acacia-node`, `acacia-ecs`, `acacia-app`, `acacia-core`, `acacia-binary`, `acacia-value`; `acacia-graph` with `graph-authoring`; `acacia-wgsl-minify` to build. `dependency_contract` keeps it out of `acacia-zone` and `acacia-zone-editor`.
+- Dependents: `acacia-runtime`, `acacia`, `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`, `acacia-rendering-editor`, `acacia-lightbake`, `acacia-world-hydrate`, `acacia-line`, `acacia-environment`, `acacia-terrain`, `acacia-water`, `acacia-build`, `acacia-import`, `acacia-graph-import`, `acacia-shader-test-support`, `acacia-editor-manifest` and the rendering3d, vfx and tilemap `-shader-aot` crates.
 
 ## Features
 
-- `shader-authoring`: compiles `shader_registry` (`SHADER_VARIANT_SETS`, `RENDER3D_VARIANT_SETS`,
-  `surface_shader_contract`) and `shader_source` helpers; on in `-shader-aot` crates and dev-dependency edges.
+- `shader-authoring`: compiles `shader_registry` (`SHADER_VARIANT_SETS`, `RENDER3D_VARIANT_SETS`, `surface_shader_contract`) and `shader_source` helpers; on in `-shader-aot` crates and dev-dependency edges.
+- `graph-authoring`: `shader_graph_compiler`; on in `acacia-graph-import` and `acacia-shader-test-support`.
 - `profiler-gpu`: turns on `acacia-render/profiler-gpu` (on through rendering editors).
 
 ## Testing
 
 - `src/tests/` mirrors the modules; GPU tests take a device from
-  `acacia-gpu-test-support`. The texture lifetime step also checks graph pipeline reuse across cutoffs.
+  `acacia-gpu-test-support`.
 - `tests/integration/`: advanced graph compilation, failure modes, pass-order and LOD-dither snapshots,
   complementary crossfade dither, `SortKey` and `lighting_ibl_variant` (`shader-authoring`).
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,

@@ -35,7 +35,7 @@ animation2d = ["acacia-import?/acacia-animation2d"]
 animation3d = ["acacia-import?/acacia-animation3d"]
 audio = ["acacia-import?/acacia-audio"]
 behavior = ["acacia-import?/acacia-behavior"]
-rendering = ["acacia-import?/acacia-rendering"]
+rendering3d = ["acacia-import?/acacia-rendering3d"]
 # The Graph panel and the graph New asset items in the editor shell, which the
 # editor app links.
 shell = [

@@ -115,7 +115,7 @@ Package: `acacia-graph`. Zone: tooling.
 - `routes`: the route declarations. `host`: the session, projection,
   route handler and extension hooks; implies `routes`.
 - `inspector`: exposes `inspector_lines` for domain inspector windows.
-- `animation2d`, `animation3d`, `audio`, `behavior`, `rendering`: optional
+- `animation2d`, `animation3d`, `audio`, `behavior`, `rendering3d`: optional
   `acacia-import?/acacia-*` passthroughs enabled by domain graph editors so
   any host linking `host` compiles those domains' graph compilers.
 - `shell`: the Graph panel and the graph items of the asset create menu.

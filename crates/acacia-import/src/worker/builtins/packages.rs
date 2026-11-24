@@ -28,10 +28,7 @@ const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(all(feature = "acacia-graph", feature = "acacia-behavior"))]
 const PACKAGE_BEHAVIOR: &str = "acacia-behavior";
-#[cfg(all(
-    any(test, feature = "import-worker", feature = "acacia-graph"),
-    feature = "acacia-rendering"
-))]
+#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-rendering"))]
 const PACKAGE_RENDER: &str = "acacia-rendering";
 #[cfg(feature = "acacia-graph")]
 const PACKAGE_GRAPH: &str = "acacia-graph";
@@ -39,7 +36,10 @@ const PACKAGE_GRAPH: &str = "acacia-graph";
 const PACKAGE_RENDER2D: &str = "acacia-rendering2d";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-tilemap"))]
 const PACKAGE_TILEMAP: &str = "acacia-tilemap";
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-rendering3d"))]
+#[cfg(all(
+    any(test, feature = "import-worker", feature = "acacia-graph"),
+    feature = "acacia-rendering3d"
+))]
 const PACKAGE_RENDER3D: &str = "acacia-rendering3d";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-gltf"))]
 const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
@@ -241,12 +241,12 @@ fn graph_compiler_packages(package_enabled: impl Fn(&str) -> bool) -> acacia_gra
                 false
             }
         },
-        rendering: {
-            #[cfg(feature = "acacia-rendering")]
+        rendering3d: {
+            #[cfg(feature = "acacia-rendering3d")]
             {
-                package_enabled(PACKAGE_RENDER)
+                package_enabled(PACKAGE_RENDER3D)
             }
-            #[cfg(not(feature = "acacia-rendering"))]
+            #[cfg(not(feature = "acacia-rendering3d"))]
             {
                 false
             }

@@ -206,6 +206,7 @@ acacia-rendering3d = [
     "dep:acacia-light3d",
     "dep:acacia-rendering3d-editor",
     "acacia-animation3d-editor?/rendering3d",
+    "acacia-graph-editor?/rendering3d",
 ]
 acacia-import-gltf = [
     "acacia-rendering3d",

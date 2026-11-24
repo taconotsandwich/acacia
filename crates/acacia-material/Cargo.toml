@@ -8,6 +8,8 @@ publish = false
 [features]
 default = []
 shader-authoring = ["acacia-shader/authoring"]
+# The adapter that publishes compiled Shader Graphs.
+graph-authoring = ["acacia-shader/graph-authoring", "dep:acacia-graph"]
 # Emit per-pass GPU timestamps from the render graph into the profiler's
 # PendingGpuPassTimings (drained by acacia-app's profiler_finalize). Cascades the
 # timestamp wiring through acacia-render/acacia-app/acacia-profiler.
@@ -27,6 +29,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-light3d = { path = "../acacia-light3d" }
 acacia-zone = { path = "../acacia-zone", default-features = false, features = ["dimension-3d"] }
 acacia-shader = { path = "../acacia-shader" }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-render = { path = "../acacia-render", features = ["immediate"] }
 acacia-render3d = { path = "../acacia-render3d" }
 acacia-mesh = { path = "../acacia-mesh" }

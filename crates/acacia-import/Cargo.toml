@@ -86,7 +86,7 @@ shader-compiler = [
 test-animation3d = ["acacia-animation3d", "dep:acacia-animation3d"]
 test-graph = [
     "acacia-graph",
-    "acacia-rendering",
+    "acacia-rendering3d",
     "shader-compiler",
     "dep:acacia-graph",
     "dep:acacia-shader",
@@ -206,7 +206,6 @@ acacia-rendering = [
     "dep:acacia-rendering-import",
     "dep:acacia-render",
     "acacia-render/authoring",
-    "acacia-graph-import?/rendering",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
@@ -223,6 +222,7 @@ acacia-rendering3d = [
     "dep:acacia-render3d",
     "dep:acacia-light3d",
     "dimension-3d",
+    "acacia-graph-import?/rendering",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",

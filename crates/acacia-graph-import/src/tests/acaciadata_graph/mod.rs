@@ -62,6 +62,33 @@ impl GraphCompiler for FakeCompiler {
     }
 }
 
+/// Publishes the asset it compiles for, and refuses to compile for none.
+struct SourceEcho;
+
+impl GraphCompiler for SourceEcho {
+    fn domain(&self) -> acacia_graph::DescriptorRef {
+        descriptor("acacia.test").unwrap()
+    }
+
+    fn version(&self) -> &'static str {
+        "source-echo"
+    }
+
+    fn compile(
+        &self,
+        _graph: &GraphDocument,
+        context: &mut GraphCompileContext<'_>,
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
+        let source = context
+            .source_asset()
+            .ok_or_else(|| GraphCompileError::new("the context names no source asset"))?;
+        Ok(GraphCompileOutput::new(
+            "acacia.test.echo",
+            source.to_string().into_bytes(),
+        ))
+    }
+}
+
 fn compiler_registry(compiler: FakeCompiler) -> GraphCompilerRegistry {
     let mut registry = GraphCompilerRegistry::new();
     registry.register(Arc::new(compiler)).unwrap();
@@ -100,6 +127,22 @@ fn analyze_graph(
     let text = fs::read_to_string(request.source_path())?;
     let source = AcaciaDataSource::parse(request.source_path(), &text)?;
     importer.analyze(request, source)
+}
+
+#[test]
+fn graph_compilers_compile_for_the_asset_being_imported() {
+    let temp = TempDir::new().unwrap();
+    let context = graph_context(&temp);
+    let mut registry = GraphCompilerRegistry::new();
+    registry.register(Arc::new(SourceEcho)).unwrap();
+    let importer = GraphImporter::new(registry);
+    let request = acacia_import_test_support::requests::analyze_request(context.source_path(), context.asset_root());
+    analyze_graph(&importer, &request).expect("analysis compiles for the analysed asset");
+    let result = import_graph(&importer, &context).unwrap();
+    assert_eq!(
+        fs::read(&result.outputs[0].output_path).unwrap(),
+        context.asset_id().to_string().into_bytes()
+    );
 }
 
 #[test]

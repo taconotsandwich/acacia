@@ -11,6 +11,7 @@ graph-authoring = [
     "dep:acacia-graph",
     "dep:acacia-image",
     "dep:acacia-material",
+    "acacia-material/graph-authoring",
     "acacia-shader/graph-authoring",
 ]
 

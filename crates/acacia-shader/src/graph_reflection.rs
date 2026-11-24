@@ -63,7 +63,7 @@ impl ShaderGraphReflection {
     pub const SUBASSET_FRAGMENT: &'static str = "graph/reflection.shader-reflection";
 
     #[cfg(feature = "graph-authoring")]
-    pub(crate) fn encode(&self) -> Result<Vec<u8>, ShaderGraphReflectionError> {
+    pub fn encode(&self) -> Result<Vec<u8>, ShaderGraphReflectionError> {
         let uniform_size = usize::try_from(self.uniform_size)
             .map_err(|_| ShaderGraphReflectionError::new("uniform size exceeds usize"))?;
         if self.uniform_defaults.len() != uniform_size {

@@ -1,4 +1,5 @@
-//! Build-time adapter from generic authored graphs to runtime Shader assets.
+//! Build-time compiler from authored Shader Graph documents to WGSL. The
+//! adapter that publishes the result as assets lives above this crate.
 
 mod compiler;
 mod domain;
@@ -6,7 +7,7 @@ mod lowering;
 
 use acacia_graph::{DescriptorRef, GraphCompileError, GraphDiagnostic, GraphDiagnostics, descriptor};
 
-pub use compiler::ShaderGraphCompiler;
+pub use compiler::{CompiledShaderGraph, compile_shader_graph};
 pub use domain::{shader_graph_node_is_polymorphic, shader_graph_node_kinds};
 
 /// Canonical descriptor key for Shader Graph source documents.

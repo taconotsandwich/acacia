@@ -20,18 +20,14 @@ fn every_palette_node_compiles_deterministically() {
         });
         let (second, second_diagnostics) = compile(&graph).unwrap();
 
-        assert_eq!(first.bytes, second.bytes, "{}", definition.reference.key);
+        assert_eq!(first.wgsl, second.wgsl, "{}", definition.reference.key);
         assert_eq!(
             first.debug_symbols, second.debug_symbols,
             "{}",
             definition.reference.key
         );
         assert_eq!(first_diagnostics, second_diagnostics, "{}", definition.reference.key);
-        assert!(
-            std::str::from_utf8(&first.bytes).unwrap().contains("fn fs_main"),
-            "{}",
-            definition.reference.key
-        );
+        assert!(first.wgsl.contains("fn fs_main"), "{}", definition.reference.key);
     }
 }
 
@@ -170,7 +166,7 @@ fn texture_channels_feed_scalar_pbr_inputs() {
     graph.variables.push(variable);
     graph.nodes = vec![parameter, sample, split, output];
     let (compiled, diagnostics) = compile(&graph).expect("texture RGBA channels feed scalar PBR inputs");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("textureSample("));
     assert!(wgsl.contains("struct GBufferOutput"));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
@@ -193,7 +189,7 @@ fn custom_function_dynamic_typed_ports_compile_through_the_public_adapter() {
     definition.properties[0].default_value = Some(GraphValue::String("return vec4<f32>(a * b, 1.0);".to_string()));
     let graph = palette_graph(&definition);
     let (compiled, diagnostics) = compile(&graph).expect("dynamic custom ports compile through the adapter");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("(a: vec3<f32>, b: f32) -> vec4<f32>"));
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
 }
@@ -248,7 +244,7 @@ fn every_unconnected_uv_coordinate_input_uses_mesh_uv0() {
         assert_eq!(inputs.len(), 1, "{key}");
         assert_eq!(inputs[0].data_type.key.as_str(), Keys::TYPE_VEC2);
         let (compiled, diagnostics) = compile(&graph).unwrap_or_else(|failure| panic!("{key}: {failure:?}"));
-        let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+        let wgsl = &compiled.wgsl;
         assert_eq!(mesh_uv_assignments(wgsl), 1, "{key}");
         assert!(diagnostics.is_empty(), "{key}: {diagnostics:?}");
     }
@@ -285,7 +281,7 @@ fn connected_uv_edges_override_mesh_uv0_without_a_fallback_node() {
         let source_id = source.id;
         graph.nodes.push(source);
         let (compiled, diagnostics) = compile(&graph).unwrap_or_else(|failure| panic!("{key}: {failure:?}"));
-        let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+        let wgsl = &compiled.wgsl;
         assert_eq!(mesh_uv_assignments(wgsl), 0, "{key}");
         let symbol = &compiled.debug_symbols[&GraphElementId::Node(source_id)];
         assert!(
@@ -306,7 +302,7 @@ fn explicit_constant_uv_defaults_are_preserved() {
     let mut definition = node_kind(Keys::NODE_NOISE_VALUE);
     definition.ports[0].default_value = Some(GraphValue::Vec2([0.125, 0.375]));
     let (compiled, _) = compile(&palette_graph(&definition)).unwrap();
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert_eq!(mesh_uv_assignments(wgsl), 0);
     assert!(wgsl.contains("vec2<f32>(0.125, 0.375)"));
 }

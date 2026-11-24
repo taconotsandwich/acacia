@@ -8,8 +8,8 @@ Package: `acacia-graph`. Zone: tooling.
 ## Responsibilities
 
 - Owns `GraphImporter` and `register`, which installs it with the domain
-  compilers whose packages are both compiled in and enabled: shader,
-  animation, audio and behavior graphs.
+  compilers whose packages are both compiled in and enabled: shader
+  (`acacia-rendering3d`), animation, audio and behavior graphs.
 - Analyzes a source (action variant, asset dependencies) and imports it:
   the domain's runtime outputs.
 - Holds no graph language or domain rules: the document and the compiler
@@ -34,7 +34,8 @@ Package: `acacia-graph`. Zone: tooling.
    version, domain, compiler version) and compiles to collect the asset
    dependencies the graph resolves.
 2. `execute` compiles again against the declared dependencies, checks the
-   outputs and installs them.
+   outputs and installs them. Both passes name the imported asset in the
+   `GraphCompileContext`, so a compiler can address the subassets it publishes.
 3. Outputs are staged beside the cache files, committed together, and
    rolled back on failure.
 
@@ -59,7 +60,7 @@ Package: `acacia-graph`. Zone: tooling.
 - `acacia-graph`, `acacia-import-core`, `acacia-asset` (`authoring`),
   `acacia-core`.
 - Optional compilers, each with its `graph-authoring` feature:
-  `acacia-shader` (`rendering`), `acacia-animation2d` (`animation2d`),
+  `acacia-material` (`rendering`), `acacia-animation2d` (`animation2d`),
   `acacia-animation3d` (`animation3d`), `acacia-audio-source-graph` (`audio`),
   `acacia-behavior` (`behavior`).
 - Dependent: `acacia-import`, which turns on each compiler feature with
@@ -68,7 +69,8 @@ Package: `acacia-graph`. Zone: tooling.
 ## Features
 
 - `rendering`, `animation2d`, `animation3d`, `audio`, `behavior`: link that
-  domain's compiler.
+  domain's compiler. `acacia-import` turns on `rendering` with its
+  `acacia-rendering3d` feature.
 - `import-worker-fixtures`: the fixture domains, turned on by
   `acacia-import`'s `import-worker-fixtures`.
 - `test-audio`: integration-test-only feature enabling `audio`,
@@ -78,7 +80,8 @@ Package: `acacia-graph`. Zone: tooling.
 
 - `src/tests/acaciadata_graph/mod.rs`: a reserved `Graph` type without a
   compiler, installed runtime outputs, the action variant, last-good
-  preservation, the refused `Graph` output type and a wrong schema.
+  preservation, the refused `Graph` output type, a wrong schema, and the
+  source asset both passes name.
 - `src/tests/compiler_registration.rs`: each domain compiler registers
   only when its package is enabled.
 - `tests/integration/graph_animation3d_import.rs` (`animation3d` feature)

@@ -44,7 +44,7 @@ fn a_pbr_output_takes_its_roughness_from_the_roughness_port() {
     graph.nodes = vec![constant, output];
 
     let (compiled, _) = compile(&graph).expect("a roughness-only PBR graph compiles");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     let symbol = &compiled.debug_symbols[&GraphElementId::Node(constant_id)];
     assert!(wgsl.contains(&format!("let {symbol} = 0.25;")), "{wgsl}");
     assert!(
@@ -71,7 +71,7 @@ fn a_vec4_parameter_feeds_an_unlit_color() {
     graph.variables = vec![glow];
 
     let (compiled, diagnostics) = compile(&graph).expect("a vec4 parameter graph compiles");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("Glow: vec4<f32>"), "{wgsl}");
     assert!(diagnostics.is_empty());
 }
@@ -125,7 +125,7 @@ fn a_vec2_constant_keeps_both_components() {
     graph.variables = vec![mask];
 
     let (compiled, _) = compile(&graph).expect("a constant-UV sample graph compiles");
-    let wgsl = std::str::from_utf8(&compiled.bytes).unwrap();
+    let wgsl = &compiled.wgsl;
     assert!(wgsl.contains("vec2<f32>(0.25, 0.75)"), "{wgsl}");
 }
 

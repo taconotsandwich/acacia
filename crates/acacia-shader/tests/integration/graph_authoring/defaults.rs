@@ -1,14 +1,5 @@
 use super::*;
 
-fn decode_reflection(output: &GraphCompileOutput) -> ShaderGraphReflection {
-    let reflection = output
-        .auxiliary_outputs
-        .iter()
-        .find(|auxiliary| auxiliary.type_name == "acacia.shader.shadergraphreflection")
-        .expect("compiled graph contains reflection");
-    ShaderGraphReflection::decode(&reflection.bytes).expect("reflection decodes")
-}
-
 #[test]
 fn variable_defaults_are_baked_into_reflection_and_dependencies() {
     let mut uniform_sample = unlit_parameter_sample();
@@ -19,7 +10,7 @@ fn variable_defaults_are_baked_into_reflection_and_dependencies() {
         compile_with_dependencies(&uniform_sample.graph).expect("uniform default compiles");
     assert!(diagnostics.is_empty());
     assert!(dependencies.is_empty());
-    let uniform_reflection = decode_reflection(&uniform_output);
+    let uniform_reflection = &uniform_output.reflection;
     let mut expected = tint
         .into_iter()
         .flat_map(|value| (value as f32).to_le_bytes())
@@ -47,6 +38,6 @@ fn variable_defaults_are_baked_into_reflection_and_dependencies() {
         compile_with_dependencies(&texture_sample.graph).expect("texture default compiles");
     assert!(diagnostics.is_empty());
     assert_eq!(dependencies, vec![texture]);
-    let texture_reflection = decode_reflection(&texture_output);
+    let texture_reflection = &texture_output.reflection;
     assert_eq!(texture_reflection.textures[0].default_asset, Some(texture));
 }

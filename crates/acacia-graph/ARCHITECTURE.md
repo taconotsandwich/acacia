@@ -18,7 +18,7 @@ Package: `acacia-graph`. Zone: runtime.
   authors see, extra rules, connection policy), `GraphLiveAdapter` (live
   runtime overlay mapping), `GraphNodePreviewProvider` (inline node
   previews) and `GraphCompiler` (graph to runtime bytes). Domains live
-  elsewhere: `acacia-animation3d`, `acacia-behavior`, `acacia-shader`,
+  elsewhere: `acacia-animation3d`, `acacia-behavior`, `acacia-shader` with `acacia-material`,
   `acacia-audio-source-graph`.
 - Depends on no runtime, scripting, bindgen, editor, import or UI crate
   (`acacia-dev-policy` `dependency_contract::boundaries`).
@@ -34,7 +34,7 @@ Package: `acacia-graph`. Zone: runtime.
 | `source` | `GraphSourceDocument`: original bytes, `toml_edit` syntax, `GraphSourceIndex` spans; `GraphSourceEdit` splices; `apply_document_change` (`src/source/splices.rs`, `src/source/empty_arrays.rs`) |
 | `clipboard` | `GraphFragment` under `GRAPH_CLIPBOARD_MIME`, cut from a selection and pasted back |
 | `session_id`, `live`, `preview` | `GraphSessionId` open-session handle; live-state overlay types (`GraphLiveState`, `GraphLiveStatus`, `GraphNodeLiveState`, `GraphEdgeLiveState`, `GraphLiveSnapshot`, `GraphLiveReading`) and plugin `GraphLiveAdapter`; inline node preview types (`GraphNodePreviewRequest`, `GraphNodePreviewPayload`, `GraphNodePreviewAnswer`) and `GraphNodePreviewProvider` |
-| `compiler` | `GraphCompiler`, `GraphCompileContext` (target, asset resolver, dependencies, diagnostics), `GraphCompileOutput`, `GraphCompilerRegistry` |
+| `compiler` | `GraphCompiler`, `GraphCompileContext` (target, asset resolver, optional source asset, dependencies, diagnostics), `GraphCompileOutput`, `GraphCompilerRegistry` |
 
 ## Key types
 
@@ -102,8 +102,8 @@ Package: `acacia-graph`. Zone: runtime.
   `acacia-scripting-ffi` depend on it only for tests.
 - Dependents: `acacia-graph-import`, `acacia-graph-editor`,
   `acacia-editor-rs`, `acacia-animation3d`, `acacia-animation3d-editor`,
-  `acacia-behavior`, `acacia-shader`, `acacia-audio-source-graph`,
-  `acacia-audio-device`, `acacia-audio-workspace-editor`,
+  `acacia-behavior`, `acacia-shader`, `acacia-material`,
+  `acacia-audio-source-graph`, `acacia-audio-device`, `acacia-audio-workspace-editor`,
   `acacia-audio-media-editor` and `acacia-import`.
 
 ## Testing
