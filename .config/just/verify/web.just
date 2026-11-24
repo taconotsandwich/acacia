@@ -20,7 +20,7 @@ web-project-tests-managed-schemes:
 
 # managed browser camera readback and retained PNG evidence
 [private, group("test-framework")]
-[metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet")]
+[metadata("id=web.project-tests-managed-capture", "timeout=7200", "host=web", "probe=chrome-for-testing,gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=chrome-for-testing,dotnet", "packages=every")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]

@@ -21,7 +21,7 @@ player-project-tests-nativeaot:
 
 # packed CoreCLR Player audio parity
 [private, group("test-framework")]
-[metadata("id=player.project-tests-audio-coreclr", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
+[metadata("id=player.project-tests-audio-coreclr", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=every")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
@@ -31,7 +31,7 @@ player-project-tests-audio-coreclr:
 
 # packed NativeAOT Player audio parity
 [private, group("test-framework")]
-[metadata("id=player.project-tests-audio-nativeaot", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
+[metadata("id=player.project-tests-audio-nativeaot", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=every")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
