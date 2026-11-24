@@ -178,7 +178,9 @@ fn component_rows_carry_type_appropriate_editor_metadata() {
 
 /// A component without editor-visible fields is a section of its own with no
 /// rows: the Y Sort marker and an unknown component stored as an empty table
-/// each show a header and nothing under it.
+/// each show a header and nothing under it. Y Sort comes with the 2D rendering
+/// package.
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn a_fieldless_component_is_a_section_without_rows() {
     use crate::state::{NodeDimension, SectionKind};
@@ -225,6 +227,10 @@ fn a_fieldless_component_is_a_section_without_rows() {
 
 /// A camera's Renderer row is an asset reference typed by the camera's family,
 /// so the picker lists only the renderer assets that camera can draw with.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
 #[test]
 fn camera_renderer_rows_pick_their_family_renderer() {
     let manifest = acacia_editor_manifest::build_builtin_manifest().unwrap();

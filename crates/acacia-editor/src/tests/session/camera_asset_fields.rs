@@ -1,7 +1,11 @@
 use super::*;
 use crate::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
-use crate::state::{AssetEntry, EditorState, NodeDimension};
+use crate::state::{EditorState, NodeDimension};
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
 fn target_row(session: &EditorSession) -> crate::presentation::inspector::InspectorRow {
     let snapshot = session.snapshot();
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
@@ -11,8 +15,15 @@ fn target_row(session: &EditorSession) -> crate::presentation::inspector::Inspec
         .unwrap()
 }
 
+/// Camera2D comes with the 2D rendering package and Camera3D with the 3D one.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
 #[test]
 fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
+    use crate::state::AssetEntry;
+
     for (camera, dimension) in [
         ("Camera2D", NodeDimension::D2),
         ("Camera3D", NodeDimension::D3),
