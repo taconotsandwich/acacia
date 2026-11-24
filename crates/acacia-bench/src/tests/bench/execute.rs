@@ -237,3 +237,49 @@ metric="count"
     normalize(&target, &mut batch).unwrap();
     assert_eq!(batch.samples[0].values, [2.0]);
 }
+
+#[test]
+fn only_managed_callgrind_checks_file_backed_code_for_self_modification() {
+    let registry = crate::test_support::registry(
+        r#"
+schema_version=1
+sets=["fixture"]
+[[targets]]
+id="managed"
+sets=["fixture"]
+runner="dotnet-callgrind"
+project="Fixture.csproj"
+filter="*Fixture*"
+cases=["managed.case"]
+[[targets]]
+id="native"
+sets=["fixture"]
+runner="cargo-instructions"
+package="fixture"
+bench="fixture"
+cases=["native.case"]
+"#,
+    )
+    .unwrap();
+    let arguments = |id: &str| {
+        callgrind(
+            &registry.targets[id],
+            Path::new("raw"),
+            Path::new("program"),
+        )
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+    };
+    let managed = arguments("managed");
+    let check = managed
+        .iter()
+        .position(|arg| arg == "--smc-check=all")
+        .expect("managed callgrind checks file-backed code");
+    assert!(check < managed.iter().position(|arg| arg == "program").unwrap());
+    assert!(
+        !arguments("native")
+            .iter()
+            .any(|arg| arg.starts_with("--smc-check"))
+    );
+}

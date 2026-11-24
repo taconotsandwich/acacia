@@ -45,19 +45,7 @@ fn collect_inner(
     let mut batch = Batch::default();
     let counted = target.instructions();
     let mut command = if counted {
-        let mut command = Command::new("valgrind");
-        command
-            .args([
-                "--tool=callgrind",
-                "--instr-atstart=no",
-                "--error-exitcode=3",
-            ])
-            .arg(format!(
-                "--callgrind-out-file={}/callgrind.%p",
-                raw.display()
-            ))
-            .arg(&program.executable);
-        command
+        callgrind(target, raw, &program.executable)
     } else {
         Command::new(&program.executable)
     };
@@ -154,6 +142,28 @@ fn collect_inner(
     }
     reduce_time_observations(target, &mut batch);
     Ok(batch)
+}
+
+fn callgrind(target: &BenchmarkTarget, raw: &Path, executable: &Path) -> Command {
+    let mut command = Command::new("valgrind");
+    command.args([
+        "--tool=callgrind",
+        "--instr-atstart=no",
+        "--error-exitcode=3",
+    ]);
+    if target.runner == Runner::DotnetCallgrind {
+        // With W^X the .NET runtime patches code through a second, file-backed
+        // mapping. Valgrind only checks file-backed code for self-modification
+        // with --smc-check=all; without it a run can execute stale code.
+        command.arg("--smc-check=all");
+    }
+    command
+        .arg(format!(
+            "--callgrind-out-file={}/callgrind.%p",
+            raw.display()
+        ))
+        .arg(executable);
+    command
 }
 
 fn normalize(target: &BenchmarkTarget, batch: &mut Batch) -> Result<(), String> {
