@@ -393,8 +393,5 @@ libc.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
-[dev-dependencies]
-acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
-
 [lints]
 workspace = true

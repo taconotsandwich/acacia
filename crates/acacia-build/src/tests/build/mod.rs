@@ -52,7 +52,7 @@ fn fixture_import_worker_path() -> PathBuf {
 
 fn step_import(ctx: &BuildContext) -> Result<(), CliError> {
     let service =
-        assets::project_import_service_for_build_with_worker(ctx, &fixture_import_worker_path())?;
+        assets::project_import_service_with_worker(ctx, Some(fixture_import_worker_path()))?;
     assets::step_import(ctx, &service)
 }
 
