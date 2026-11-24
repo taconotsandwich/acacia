@@ -2,7 +2,7 @@
 namespace Acacia.Engine.UI;
 internal static class UiAbi
 {
-    internal const uint Schema = 2;
+    internal const uint Schema = 1;
     internal static class UiStringRef
     {
         internal const int Size = 8;
