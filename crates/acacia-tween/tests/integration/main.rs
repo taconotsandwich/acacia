@@ -18,7 +18,7 @@ mod system_tests;
 #[cfg(feature = "audio")]
 mod audio_targets;
 
-mod r#await;
+mod awaiting;
 
 #[cfg(feature = "dimension-3d")]
 mod boundary_equivalence;

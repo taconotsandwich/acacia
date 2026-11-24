@@ -1,4 +1,3 @@
-
 use super::*;
 #[test]
 fn indexed_binding_resolves_a_symbolic_source_inside_channel_targets() {

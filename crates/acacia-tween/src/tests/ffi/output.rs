@@ -1,4 +1,3 @@
-
 use super::*;
 #[test]
 fn output_abi_validates_values_and_rejects_released_ids() {
