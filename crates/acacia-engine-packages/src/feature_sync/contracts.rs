@@ -330,6 +330,7 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
             ("dev-dependencies", &manifest.dev_dependencies),
         ] {
             mismatches.extend(crate_ownership_mismatches(
+                &workspace,
                 crate_name,
                 table,
                 dependencies,
@@ -451,8 +452,11 @@ fn crate_ownership_reach(
 /// walk (`validate_activated_crate_dependencies_match_catalog`, which
 /// resolves a forwarded crate through `crate_ownership_map` when the
 /// forward target is not itself a package id), so weak edges are exempt
-/// here.
+/// here. An edge is held by the crate its `path` names in `workspace`, so a
+/// renamed edge (`audio = { package = "acacia-audio", .. }`) is held the
+/// same; an edge without a path is held by its key.
 pub(super) fn crate_ownership_mismatches(
+    workspace: &CargoWorkspace,
     crate_name: &str,
     table: &str,
     dependencies: &BTreeMap<String, CargoDependencyInfo>,
@@ -460,11 +464,12 @@ pub(super) fn crate_ownership_mismatches(
 ) -> Vec<String> {
     let reach = crate_ownership_reach(crate_name, owners);
     let mut mismatches = Vec::new();
-    for (dependency, info) in dependencies {
-        if info.optional || dependency.as_str() == crate_name {
+    for (key, info) in dependencies {
+        let dependency = workspace.edge_target(info).unwrap_or(key);
+        if info.optional || dependency == crate_name {
             continue;
         }
-        let Some(target_owners) = owners.get(dependency.as_str()) else {
+        let Some(target_owners) = owners.get(dependency) else {
             continue;
         };
         if target_owners.iter().any(|owner| reach.contains(owner)) {

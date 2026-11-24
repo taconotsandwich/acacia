@@ -39,6 +39,7 @@ fn crate_ownership_closure_allows_edges_within_reach() {
     ]);
 
     let mismatches = crate_ownership_mismatches(
+        &no_members(),
         "acacia-fake-leaf",
         "dependencies",
         &dependencies,
@@ -71,6 +72,7 @@ fn crate_ownership_closure_flags_unconditional_edges_outside_reach() {
     )]);
 
     let mismatches = crate_ownership_mismatches(
+        &no_members(),
         "acacia-fake-leaf",
         "dependencies",
         &dependencies,
@@ -108,6 +110,7 @@ fn crate_ownership_closure_allows_shared_crate_via_any_co_owner() {
     )]);
 
     let mismatches = crate_ownership_mismatches(
+        &no_members(),
         "acacia-fake-leaf",
         "dependencies",
         &dependencies,
@@ -129,6 +132,50 @@ fn hard_edge() -> CargoDependencyInfo {
     }
 }
 
+/// A workspace that resolves no edge, so each edge is held by its key.
+fn no_members() -> crate::cargo_workspace::CargoWorkspace {
+    crate::cargo_workspace::CargoWorkspace::fixture("", &[]).unwrap()
+}
+
+#[test]
+fn crate_ownership_holds_a_renamed_edge_by_the_crate_it_names() {
+    let owners = BTreeMap::from([
+        ("acacia-fake-leaf", vec!["acacia-rendering3d"]),
+        ("acacia-fake-unreachable", vec!["acacia-audio"]),
+    ]);
+    let workspace = crate::cargo_workspace::CargoWorkspace::fixture(
+        "",
+        &[
+            (
+                "acacia-fake-leaf",
+                "[dependencies]\nsound = { package = \"acacia-fake-unreachable\", path = \"../acacia-fake-unreachable\" }\n",
+            ),
+            ("acacia-fake-unreachable", ""),
+        ],
+    )
+    .unwrap();
+    let (_, leaf) = workspace
+        .member_at(Path::new("/fixture/crates/acacia-fake-leaf/Cargo.toml"))
+        .unwrap();
+    assert_eq!(
+        crate_ownership_mismatches(
+            &workspace,
+            "acacia-fake-leaf",
+            "dependencies",
+            &leaf.dependencies,
+            &owners,
+        ),
+        vec![
+            "acacia-fake-leaf [dependencies] links acacia-fake-unreachable (owned by acacia-audio) \
+             unconditionally, but acacia-fake-leaf (owned by acacia-rendering3d) reaches only its \
+             packages and their requirements: take acacia-fake-unreachable through an optional \
+             dependency behind a package feature, or move the code that needs it into a crate \
+             whose package reaches it"
+                .to_owned()
+        ],
+    );
+}
+
 #[test]
 fn crate_ownership_holds_a_crate_in_no_package_to_the_required_packages() {
     // A tool or test crate no package owns is built whatever the package
@@ -140,13 +187,14 @@ fn crate_ownership_holds_a_crate_in_no_package_to_the_required_packages() {
     ]);
     let required = BTreeMap::from([("acacia-fake-core".to_string(), hard_edge())]);
     assert_eq!(
-        crate_ownership_mismatches("acacia-fake-tool", "dependencies", &required, &owners),
+        crate_ownership_mismatches(&no_members(), "acacia-fake-tool", "dependencies", &required, &owners),
         Vec::<String>::new(),
         "the required package is in every build",
     );
 
     let optional_package = BTreeMap::from([("acacia-fake-render".to_string(), hard_edge())]);
     let mismatches = crate_ownership_mismatches(
+        &no_members(),
         "acacia-fake-tool",
         "dependencies",
         &optional_package,
@@ -162,7 +210,7 @@ fn crate_ownership_holds_a_crate_in_no_package_to_the_required_packages() {
     feature.optional = true;
     let feature = BTreeMap::from([("acacia-fake-render".to_string(), feature)]);
     assert_eq!(
-        crate_ownership_mismatches("acacia-fake-tool", "dependencies", &feature, &owners),
+        crate_ownership_mismatches(&no_members(), "acacia-fake-tool", "dependencies", &feature, &owners),
         Vec::<String>::new(),
         "an optional dependency is a feature, not ownership",
     );
@@ -178,6 +226,7 @@ fn crate_ownership_holds_dev_dependencies_to_the_same_reach() {
     ]);
     let dependencies = BTreeMap::from([("acacia-fake-render".to_string(), hard_edge())]);
     let mismatches = crate_ownership_mismatches(
+        &no_members(),
         "acacia-fake-sound",
         "dev-dependencies",
         &dependencies,
