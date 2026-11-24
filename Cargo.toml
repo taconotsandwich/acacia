@@ -108,6 +108,7 @@ members = [
     "crates/acacia-graph-editor",
     "crates/acacia-audio-editor",
     "crates/acacia-editor-app",
+    "crates/acacia-editor-app/assets/scripts/rust",
     "crates/acacia-launcher",
     "crates/acacia-launcher-app",
     "crates/acacia-dev-policy",

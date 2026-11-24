@@ -3,6 +3,8 @@
 // package's editor feature, so their extensions reach its declaration tables.
 #[cfg(feature = "editor-package-acacia-audio")]
 extern crate acacia_audio_editor;
+#[cfg(feature = "editor-package-acacia-editor")]
+extern crate acacia_editor_ui;
 #[cfg(feature = "editor-package-acacia-graph")]
 extern crate acacia_graph_editor;
 #[cfg(feature = "editor-package-acacia-terrain2d")]
