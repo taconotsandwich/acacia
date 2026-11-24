@@ -18,7 +18,6 @@
 //!
 //! [`SessionFrame`]: super::SessionFrame
 
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ui::script::{
     UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, UiPresentationProxyBinding,
 };
@@ -26,18 +25,13 @@ use acacia_ui::script::{
 /// The session thread's side of presenting into the shell's world.
 #[derive(Default)]
 pub(super) struct SessionPresentation {
-    #[cfg(feature = "editor-package-acacia-ui")]
     proxy: UiPresentationProxy,
 }
 
 /// Keeps the session's presentation reachable from managed code on this
 /// thread until it is dropped.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) type PresentationBinding = UiPresentationProxyBinding;
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub(super) type PresentationBinding = ();
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl SessionPresentation {
     /// Have managed code on this thread present through this session.
     pub(super) fn bind(&self) -> PresentationBinding {
@@ -54,16 +48,6 @@ impl SessionPresentation {
     }
 }
 
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-impl SessionPresentation {
-    pub(super) fn bind(&self) -> PresentationBinding {}
-
-    pub(super) fn take(&self) -> Vec<Vec<u8>> {
-        Vec::new()
-    }
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
 impl super::SessionHandle {
     /// Hand the session thread what the shell's world presents to it, and
     /// wait for its window, overlay and settings page handlers. Their
@@ -125,39 +109,31 @@ impl super::SessionHandle {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[derive(Default)]
 pub struct EditorWindowCanvases(pub std::collections::BTreeMap<String, acacia_core::Entity>);
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl acacia_ecs::Resource for EditorWindowCanvases {}
 
 /// Overlay panel canvases by viewport id, then overlay id.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub type OverlayCanvasMap =
     std::collections::BTreeMap<String, std::collections::BTreeMap<String, acacia_core::Entity>>;
 
 /// The canvases the shell mounted in the viewports' overlay panels.
-#[cfg(feature = "editor-package-acacia-ui")]
 #[derive(Default)]
 pub struct EditorOverlayCanvases(pub OverlayCanvasMap);
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl acacia_ecs::Resource for EditorOverlayCanvases {}
 
 /// The canvas the shell mounted in the Inspector's settings page area, with
 /// the showing of the page it was mounted for.
-#[cfg(feature = "editor-package-acacia-ui")]
 #[derive(Default)]
 pub struct EditorSettingsPageCanvas(pub Option<(u64, acacia_core::Entity)>);
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl acacia_ecs::Resource for EditorSettingsPageCanvas {}
 
 /// Bring the session thread up to date with the canvases the shell presents
 /// to it through its [`UiPresentationForwarder`]: an exclusive system for
 /// `Update`, after input published the frame's actions.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub fn forward_presentation(world: &mut acacia_ecs::World) {
     let world = &*world;
     let forward = match world.resources().borrow_mut::<UiPresentationForwarder>() {

@@ -7,7 +7,6 @@ use super::EditorServices;
 use crate::managed_editor::{self, ExtensionProvider};
 
 impl EditorServices {
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn extension_component_gui_provider(
         &self,
         id: &str,

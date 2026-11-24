@@ -5,18 +5,14 @@
 mod skeletal;
 
 use acacia_editor::authoring_source::node_asset_source_path;
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::project_source_file;
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::authoring_source::ui_document_source_path;
 use acacia_editor::presentation::preview::AssetPreviewSelection;
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_editor::presentation::preview::UiDocumentPreviewMode;
 
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot, EditorStateError};
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_node::TransformData2D;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use glam::{Quat, Vec3};
@@ -25,19 +21,14 @@ use crate::viewport_contract::ViewportRenderer;
 use acacia_editor::authoring_source::is_image_path;
 
 use crate::viewport_preview_key::ViewportPreviewKey;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub const UI_PREVIEW_REFERENCE_WIDTH: u32 = 960;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
 
 struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
     world: NodeFile,
     selection: Option<String>,
-    #[cfg(all(
-        feature = "editor-package-acacia-ui",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     ui_selection: Option<String>,
 }
 
@@ -48,7 +39,6 @@ fn preview_content_matches(
     active_key == Some(preview_key)
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct UiDocumentCanvasPreviewSettings {
     reference_resolution: [f32; 2],
@@ -59,7 +49,6 @@ struct UiDocumentCanvasPreviewSettings {
     face_camera: bool,
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl Default for UiDocumentCanvasPreviewSettings {
     fn default() -> Self {
         Self {
@@ -76,7 +65,6 @@ impl Default for UiDocumentCanvasPreviewSettings {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 impl UiDocumentCanvasPreviewSettings {
     fn render_size(self) -> [u32; 2] {
         [
@@ -97,10 +85,7 @@ pub fn sync_authoring_viewport_preview(
             key: ViewportPreviewKey::World,
             world,
             selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
-            #[cfg(all(
-                feature = "editor-package-acacia-ui",
-                feature = "editor-package-acacia-rendering3d"
-            ))]
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
             ui_selection: None,
         },
         Err(EditorStateError::NoWorldDocument) => empty_viewport_preview_world("world"),
@@ -137,10 +122,7 @@ pub fn sync_asset_preview(
     // highlight, independent of the node-gizmo selection above. Kept in sync on
     // every call (even when the preview key is unchanged) so switching to a
     // non-UI asset clears any prior element highlight.
-    #[cfg(all(
-        feature = "editor-package-acacia-ui",
-        feature = "editor-package-acacia-rendering3d"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     renderer.set_ui_selection_highlight(preview.ui_selection.clone());
     if preview_content_matches(active_key.as_ref(), &preview.key) {
         return Ok(false);
@@ -157,29 +139,13 @@ pub fn sync_asset_preview(
 }
 
 pub fn asset_preview_uses_runtime_surface(key: &ViewportPreviewKey) -> bool {
-    #[cfg(feature = "editor-package-acacia-ui")]
-    {
-        matches!(key, ViewportPreviewKey::UiDocument { .. })
-    }
-    #[cfg(not(feature = "editor-package-acacia-ui"))]
-    {
-        let _ = key;
-        false
-    }
+    matches!(key, ViewportPreviewKey::UiDocument { .. })
 }
 
 pub fn asset_preview_runtime_surface_size(key: &ViewportPreviewKey) -> Option<[u32; 2]> {
-    #[cfg(feature = "editor-package-acacia-ui")]
-    {
-        match key {
-            ViewportPreviewKey::UiDocument { render_size, .. } => Some(*render_size),
-            _ => None,
-        }
-    }
-    #[cfg(not(feature = "editor-package-acacia-ui"))]
-    {
-        let _ = key;
-        None
+    match key {
+        ViewportPreviewKey::UiDocument { render_size, .. } => Some(*render_size),
+        _ => None,
     }
 }
 
@@ -226,21 +192,13 @@ fn is_node_preview_asset(asset: &AssetEntry) -> bool {
     asset.kind == "acacia.node.nodeasset" || node_asset_source_path(&asset.path).is_some()
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub fn is_ui_document_preview_asset(asset: &AssetEntry) -> bool {
     asset.kind == "acacia.uicore.compileduidocument"
         || ui_document_source_path(&asset.path).is_some()
 }
 
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub fn is_ui_document_preview_asset(_asset: &AssetEntry) -> bool {
-    false
-}
-
 mod worlds;
 use worlds::asset_preview_world;
-#[cfg(feature = "editor-package-acacia-ui")]
-#[allow(unused_imports)]
 pub use worlds::ui_document_preview_world;
 
 const THUMBNAIL_CAMERA_YAW: f32 = -2.356_194_5; // -135 degrees
@@ -520,14 +478,11 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
             }],
         },
         selection: None,
-        #[cfg(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         ui_selection: None,
     }
 }
 
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+#[cfg(test)]
 #[path = "tests/viewport_preview.rs"]
 mod tests;

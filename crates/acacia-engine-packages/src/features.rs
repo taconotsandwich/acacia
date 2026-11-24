@@ -311,7 +311,12 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             },
         ],
         // Their build scripts bake the selected packages' shaders.
-        CargoFeatureContext::EditorHost | CargoFeatureContext::EditorRuntime => &[Forward {
+        CargoFeatureContext::EditorHost => &[Forward {
+            krate: "acacia-shader-aot",
+            context: CargoFeatureContext::ShaderAot,
+            optional: false,
+        }],
+        CargoFeatureContext::EditorRuntime => &[Forward {
             krate: "acacia-shader-aot",
             context: CargoFeatureContext::ShaderAot,
             optional: true,

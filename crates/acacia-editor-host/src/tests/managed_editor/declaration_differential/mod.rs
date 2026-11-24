@@ -2,33 +2,13 @@ use std::collections::HashSet;
 use std::hash::Hash;
 
 mod declared_menu_items;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 mod editor_events;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 mod live_lifecycle;
 mod managed_reload;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 mod menu_state;
 mod overlays;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 mod recovery;
 mod snapshot_errors;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 mod undo_scope;
 mod window_initialization;
 mod window_restart;

@@ -99,7 +99,6 @@ impl ViewportRenderer {
         if let Some(rect) = self.editor_2d_view_rect() {
             marks.grid_2d(rect);
         }
-        #[cfg(feature = "editor-package-acacia-ui")]
         if let Some((_, rect)) = self.screen_camera_authoring_preview_rect() {
             marks.uncover(rect);
         }

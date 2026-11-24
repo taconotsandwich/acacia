@@ -131,7 +131,6 @@ fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostRespo
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn presentation(
     services: &EditorServices,
     provider: ExtensionProvider,
@@ -164,16 +163,4 @@ fn presentation(
             .map(|bytes| serde_json::json!(bytes))
             .map_err(|error| error.to_string()),
     }
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-fn presentation(
-    _: &EditorServices,
-    _: ExtensionProvider,
-    _: &GuiTarget,
-    _: u64,
-    _: u64,
-    _: PresentationOperation,
-) -> Result<serde_json::Value, String> {
-    Err("Editor UI presentation is not enabled".into())
 }

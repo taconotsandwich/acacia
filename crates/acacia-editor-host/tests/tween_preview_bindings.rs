@@ -229,7 +229,6 @@ fn audio_preview_resolves_one_live_source_voice_and_rejects_ambiguity() {
     assert!(resolve_bindings(&world, &descriptions, |_| Some(node)).is_err());
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn authored_ui_ids_resolve_native_styles_and_restore_overrides() {
     use acacia_app::App;

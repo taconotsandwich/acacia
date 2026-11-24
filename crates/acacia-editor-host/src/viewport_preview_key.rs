@@ -100,7 +100,6 @@ pub enum ViewportPreviewKey {
         /// Of the running preview it shows the weights on, if one runs.
         pose_revision: Option<u64>,
     },
-    #[cfg(feature = "editor-package-acacia-ui")]
     UiDocument {
         asset_id: String,
         source_path: String,

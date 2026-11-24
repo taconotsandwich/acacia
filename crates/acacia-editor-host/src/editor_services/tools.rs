@@ -10,17 +10,9 @@ use crate::viewport_contract::ToolShape;
 use acacia_editor_protocol::viewport::ToolPointerButton;
 
 mod invocations;
-#[cfg(all(
-    feature = "editor-package-acacia-terrain2d",
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-terrain2d")]
 mod terrain2d;
-#[cfg(all(
-    feature = "editor-package-acacia-tilemap3d",
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
 mod tilemap3d;
 
 /// The declared tool its extension session was last told is active.

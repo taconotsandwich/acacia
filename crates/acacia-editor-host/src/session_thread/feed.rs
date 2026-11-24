@@ -82,7 +82,6 @@ impl SessionFeed {
     }
 
     /// The presentation batches the frame not taken yet carries, ahead of it.
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn take_presentation(&self) -> Vec<Vec<u8>> {
         self.parked
             .lock()

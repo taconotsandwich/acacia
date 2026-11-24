@@ -29,7 +29,6 @@ pub(super) fn sync(
         let frame = !key.preserves_retarget_framing(active_key.as_ref());
         renderer.reload_world(&empty_viewport_preview_world("ik").world)?;
         renderer.set_selection(None);
-        #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);
         if let Some(pose) = &view.pose {
             renderer.show_ik_pose(pose, frame);
@@ -58,7 +57,6 @@ pub(super) fn sync(
         let frame = !key.preserves_retarget_framing(active_key.as_ref());
         renderer.reload_world(&empty_viewport_preview_world("motion-database").world)?;
         renderer.set_selection(None);
-        #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);
         if let Some(pose) = preview.and_then(|preview| preview.pose.as_ref().ok()) {
             renderer.show_retarget_pose(pose, frame);
@@ -111,7 +109,6 @@ pub(super) fn sync(
             );
             renderer.reload_world(&empty_viewport_preview_world("pose-mask").world)?;
             renderer.set_selection(None);
-            #[cfg(feature = "editor-package-acacia-ui")]
             renderer.set_ui_selection_highlight(None);
             renderer.show_bone_weights(pose, &weights, selected, frame);
             *active_key = Some(key);
@@ -139,7 +136,6 @@ pub(super) fn sync(
         let frame = !key.preserves_retarget_framing(active_key.as_ref());
         renderer.reload_world(&empty_viewport_preview_world("montage").world)?;
         renderer.set_selection(None);
-        #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);
         if let Some(pose) = preview.and_then(|preview| preview.pose.as_ref().ok()) {
             renderer.show_retarget_pose(pose, frame);
@@ -174,7 +170,6 @@ pub(super) fn sync(
         );
         renderer.reload_world(&empty_viewport_preview_world("pose-graph").world)?;
         renderer.set_selection(None);
-        #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);
         renderer.show_pose_frame(pose, frame);
         *active_key = Some(key);
@@ -210,7 +205,6 @@ pub(super) fn sync(
             let frame = !key.preserves_retarget_framing(active_key.as_ref());
             renderer.reload_world(&empty_viewport_preview_world("retarget").world)?;
             renderer.set_selection(None);
-            #[cfg(feature = "editor-package-acacia-ui")]
             renderer.set_ui_selection_highlight(None);
             let pose = view
                 .preview
@@ -238,7 +232,6 @@ pub(super) fn sync(
             }
             renderer.reload_world(&empty.world)?;
             renderer.set_selection(None);
-            #[cfg(feature = "editor-package-acacia-ui")]
             renderer.set_ui_selection_highlight(None);
             *active_key = Some(empty.key);
             return Ok(Some(true));
@@ -257,7 +250,6 @@ pub(super) fn sync(
         let frame = !key.preserves_clip_framing(active_key.as_ref());
         renderer.reload_world(&empty_viewport_preview_world("clip").world)?;
         renderer.set_selection(None);
-        #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);
         renderer.show_clip_pose(preview, pose, selected, frame);
         *active_key = Some(key);
@@ -268,7 +260,6 @@ pub(super) fn sync(
         feature = "editor-package-acacia-rendering3d"
     ))]
     if let Some(view) = &snapshot.skeleton_inspection {
-        #[cfg(feature = "editor-package-acacia-ui")]
         renderer.set_ui_selection_highlight(None);
         let pose = match &view.data {
             Ok(pose) => pose,

@@ -95,16 +95,11 @@ mod texture_presentation;
 mod tool_overlay;
 #[path = "viewport/transforms.rs"]
 mod transforms;
-#[cfg(all(
-    any(test, feature = "test-support"),
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(any(test, feature = "test-support"))]
 #[path = "tests/viewport/ui_debug/mod.rs"]
 mod ui_debug;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "viewport/ui_hit_test.rs"]
 mod ui_hit_test;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "viewport/ui_selection_highlight.rs"]
 mod ui_selection_highlight;
 #[path = "viewport/world_hydration.rs"]
@@ -131,7 +126,7 @@ use acacia_render::frame_target::FrameTarget;
 use acacia_window::{WindowState, Windows};
 pub use camera::EditorCamera;
 use camera::RenderSurface;
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+#[cfg(test)]
 use drawing::OverlayMarks;
 #[cfg(all(test, feature = "editor-package-acacia-rendering2d"))]
 use drawing::draw_editor_2d_grid;
@@ -272,7 +267,6 @@ pub struct ViewportRenderer {
     /// Preview, mirrored from the Asset Structure selection. `None` clears the
     /// highlight. Only ever set on the asset-preview renderer; the world
     /// viewport leaves it `None`, so its worlds are never touched.
-    #[cfg(feature = "editor-package-acacia-ui")]
     ui_selection_highlight_id: Option<String>,
 }
 

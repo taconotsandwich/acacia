@@ -1,7 +1,4 @@
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
@@ -28,10 +25,7 @@ impl ViewportRenderer {
         self.draw_polyline_2d(marks, view_rect, &corners, color);
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn draw_canvas2d_rect(
         &self,
         marks: &mut OverlayMarks,

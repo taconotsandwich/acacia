@@ -1,31 +1,16 @@
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_core::Entity;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::GlobalTransform2D;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_render3d::Camera3D;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
 use super::ViewportRenderer;
 use super::display::sanitize_scale_factor;
-#[cfg(feature = "editor-package-acacia-ui")]
 use super::drawing::scale_screen_rect;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::drawing::screen_rect_from_world_rect;
 
 /// Target size used when mapping runtime camera previews into viewport pixels.
@@ -45,7 +30,6 @@ impl ScreenCameraPreviewTarget {
 }
 
 impl ViewportRenderer {
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn screen_camera_authoring_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
         self.screen_camera_authoring_preview_target_rect()
             .and_then(|(entity, rect)| {
@@ -53,29 +37,23 @@ impl ViewportRenderer {
             })
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn screen_camera_authoring_rect_for(&self, entity: Entity) -> Option<[u32; 4]> {
         self.screen_camera_authoring_rect_for_2d(entity)
             .or_else(|| self.screen_camera_authoring_rect_for_3d(entity))
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_preview_target(&self) -> ScreenCameraPreviewTarget {
         self.screen_camera_preview_target.unwrap_or_else(|| {
             ScreenCameraPreviewTarget::new(self.width, self.height, self.scale_factor)
         })
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_authoring_preview_target_rect(&self) -> Option<(Entity, [i32; 4])> {
         self.screen_camera_authoring_preview_rect_2d()
             .or_else(|| self.screen_camera_authoring_preview_rect_3d())
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
         self.editor_2d_view_rect()?;
         let (entity, camera, position) = self.active_runtime_camera2d()?;
@@ -83,18 +61,12 @@ impl ViewportRenderer {
             .map(|rect| (entity, rect))
     }
 
-    #[cfg(all(
-        not(feature = "editor-package-acacia-rendering2d"),
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
         None
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
         let camera = self
             .app
@@ -109,19 +81,13 @@ impl ViewportRenderer {
             .and_then(|rect| visible_screen_rect(rect, self.width, self.height))
     }
 
-    #[cfg(all(
-        not(feature = "editor-package-acacia-rendering2d"),
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
         let _ = entity;
         None
     }
 
-    #[cfg(all(
-        feature = "editor-package-acacia-rendering2d",
-        feature = "editor-package-acacia-ui"
-    ))]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn screen_camera_authoring_rect_for_2d_values(
         &self,
         camera: &acacia_render2d::Camera2D,
@@ -143,14 +109,12 @@ impl ViewportRenderer {
         screen_rect_from_world_rect(view_rect, camera_rect, self.width, self.height)
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_authoring_preview_rect_3d(&self) -> Option<(Entity, [i32; 4])> {
         let (entity, _) = self.active_camera3d()?;
         self.screen_camera_authoring_rect_for_3d_target(entity)
             .map(|rect| (entity, rect))
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_authoring_rect_for_3d_target(&self, entity: Entity) -> Option<[i32; 4]> {
         if entity == self.camera {
             return None;
@@ -173,19 +137,12 @@ impl ViewportRenderer {
         ])
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_authoring_rect_for_3d(&self, entity: Entity) -> Option<[u32; 4]> {
         self.screen_camera_authoring_rect_for_3d_target(entity)
             .and_then(|rect| visible_screen_rect(rect, self.width, self.height))
     }
 
     pub(super) fn update_screen_camera_authoring_preview(&mut self) {
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        {
-            return;
-        }
-
-        #[cfg(feature = "editor-package-acacia-ui")]
         {
             let authoring_preview = self.screen_camera_authoring_preview_target_rect();
             let target = self.screen_camera_preview_target();
@@ -204,7 +161,6 @@ impl ViewportRenderer {
     }
 
     pub(super) fn clear_screen_camera_authoring_preview(&mut self) {
-        #[cfg(feature = "editor-package-acacia-ui")]
         if let Some(preview) = self
             .app
             .world
@@ -215,7 +171,6 @@ impl ViewportRenderer {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn visible_screen_rect([x, y, w, h]: [i32; 4], width: u32, height: u32) -> Option<[u32; 4]> {
     if width == 0 || height == 0 || w <= 0 || h <= 0 {
         return None;

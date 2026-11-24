@@ -13,12 +13,8 @@ pub(super) use grid2d::draw_editor_2d_grid;
 pub(super) use marks::OverlayMarks;
 #[cfg(test)]
 pub(super) use pixels::restore_rgba_rect;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) use projection::scale_screen_rect;
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(super) use projection::screen_rect_from_world_rect;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(super) use projection::world_point_to_screen_2d;

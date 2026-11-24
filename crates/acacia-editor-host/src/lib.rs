@@ -17,7 +17,6 @@ pub mod background_work;
 pub mod builds;
 #[cfg(all(unix, feature = "editor-package-acacia-editor"))]
 pub mod control;
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub mod editor_shaders;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod frame_diagnostics;
@@ -55,15 +54,9 @@ pub mod model_thumbnails;
 pub(crate) mod navigation_bakes;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_builds;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-input"
-))]
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_gamepads;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-input"
-))]
+#[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_key_labels;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod play_presentation;
@@ -125,7 +118,7 @@ pub mod viewport_startup;
 pub mod viewport_world;
 
 /// Documents for tests, authored the way a project authors them.
-#[cfg(all(test, feature = "editor-package-acacia-ui"))]
+#[cfg(test)]
 #[path = "tests/ui_documents.rs"]
 pub(crate) mod test_ui_documents;
 

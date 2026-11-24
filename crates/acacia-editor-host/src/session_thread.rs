@@ -70,9 +70,7 @@ pub use graph::{GraphFrame, GraphNodePreview};
 #[cfg(unix)]
 mod control;
 mod presentation;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub use presentation::forward_presentation;
-#[cfg(feature = "editor-package-acacia-ui")]
 pub use presentation::{
     EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, OverlayCanvasMap,
 };

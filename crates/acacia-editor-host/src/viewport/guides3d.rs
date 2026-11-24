@@ -33,7 +33,6 @@ impl ViewportRenderer {
         view_projection(&transform, projection)
     }
 
-    #[cfg(feature = "editor-package-acacia-ui")]
     pub(super) fn draw_canvas3d_rect(
         &self,
         marks: &mut OverlayMarks,

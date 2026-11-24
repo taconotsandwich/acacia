@@ -316,18 +316,12 @@ impl RenderCoordinator {
     }
 
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
-        #[cfg(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         return self
             .state()
             .asset_preview
             .ui_document_element_at_normalized(normalized);
-        #[cfg(not(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        )))]
+        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
         {
             let _ = normalized;
             None

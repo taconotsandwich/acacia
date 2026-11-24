@@ -12,7 +12,6 @@ pub(super) fn asset_preview_world(
     if is_node_preview_asset(asset) {
         node_asset_preview_world(asset, snapshot, &selection.element_id)
     } else {
-        #[cfg(feature = "editor-package-acacia-ui")]
         if is_ui_document_preview_asset(asset) {
             return ui_document_preview_surface_world(
                 asset,
@@ -48,15 +47,11 @@ fn node_asset_preview_world(
         },
         world,
         selection: (!selected_node_id.is_empty()).then_some(selected_node_id),
-        #[cfg(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         ui_selection: None,
     })
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_preview_surface_world(
     asset: &AssetEntry,
     snapshot: &EditorPanelSnapshot,
@@ -83,15 +78,11 @@ fn ui_document_preview_surface_world(
         },
         world: ui_document_preview_world_with_settings(asset, preview_mode, canvas_settings)?,
         selection: None,
-        #[cfg(all(
-            feature = "editor-package-acacia-ui",
-            feature = "editor-package-acacia-rendering3d"
-        ))]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         ui_selection: (!_selected_element_id.is_empty()).then(|| _selected_element_id.to_string()),
     })
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_canvas_preview_settings(
     snapshot: &EditorPanelSnapshot,
     asset_id: &str,
@@ -114,7 +105,6 @@ fn ui_document_canvas_preview_settings(
         .unwrap_or_default()
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_canvas_preview_settings_from_table(
     canvas: &acacia_binary::Table,
 ) -> UiDocumentCanvasPreviewSettings {
@@ -160,7 +150,6 @@ fn ui_document_canvas_preview_settings_from_table(
     settings
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn toml_value_as_f32(value: &acacia_binary::Value) -> Option<f32> {
     match value {
         acacia_binary::Value::Float(value) => Some(*value as f32),
@@ -169,7 +158,6 @@ fn toml_value_as_f32(value: &acacia_binary::Value) -> Option<f32> {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn ui_document_preview_world(
     asset: &AssetEntry,
@@ -182,7 +170,6 @@ pub fn ui_document_preview_world(
     )
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_document_preview_world_with_settings(
     asset: &AssetEntry,
     preview_mode: UiDocumentPreviewMode,
@@ -311,7 +298,6 @@ fn ui_document_preview_world_with_settings(
     })
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_camera_node() -> NodeData {
     let mut camera = acacia_binary::Table::new();
     camera.insert("BackgroundA".to_string(), acacia_binary::Value::Float(1.0));
@@ -338,7 +324,6 @@ fn ui_preview_camera_node() -> NodeData {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 fn ui_preview_world_placement_node() -> NodeData {
     NodeData {
         id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d")

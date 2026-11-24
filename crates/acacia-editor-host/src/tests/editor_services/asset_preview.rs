@@ -454,9 +454,5 @@ fn a_project_without_providers_never_reaches_extension_code() {
     assert!(fixture.previews.take().is_empty());
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-ui"
-))]
 #[path = "asset_preview/providers.rs"]
 mod providers;

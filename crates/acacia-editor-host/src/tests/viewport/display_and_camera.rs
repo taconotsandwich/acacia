@@ -241,7 +241,6 @@ fn runtime_camera_status_excludes_editor_camera_2d_from_camera2d_count() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn viewport_renderer_enables_screen_camera_authoring_preview() {
     let r = ViewportRenderer::new(1280, 720);
@@ -254,10 +253,7 @@ fn viewport_renderer_enables_screen_camera_authoring_preview() {
     );
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
     let mut r = ViewportRenderer::new(1280, 720);
@@ -297,10 +293,7 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
     assert_ne!(target.rect, [0, 0, 1280, 720]);
 }
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering2d",
-    feature = "editor-package-acacia-ui"
-))]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
     let mut r = ViewportRenderer::new(1280, 720);
@@ -359,7 +352,6 @@ fn editor_world_keeps_the_authored_camera3d_enable_state() {
     assert_eq!(r.active_camera3d().map(|(entity, _)| entity), Some(enabled));
     let status = r.runtime_camera_status();
     assert!(status.contains("Camera3D | priority 3"), "{status}");
-    #[cfg(feature = "editor-package-acacia-ui")]
     assert_eq!(
         r.screen_camera_authoring_preview_rect()
             .map(|(entity, _)| entity),

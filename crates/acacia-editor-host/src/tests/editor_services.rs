@@ -85,7 +85,6 @@ fn play_sees_its_window_focused_while_the_game_view_holds_input() {
 
 /// Services playing on a backend that records what it is sent, reading the
 /// scripted pad 100.
-#[cfg(feature = "editor-package-acacia-input")]
 fn playing_with_a_pad() -> (
     EditorServices,
     crate::test_play_backend::Pad,
@@ -107,7 +106,6 @@ fn playing_with_a_pad() -> (
     (services, pad, inputs)
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 #[test]
 fn gamepad_button_reaches_the_child_while_the_game_view_is_unfocused() {
     use crate::input_focus::InputContext;
@@ -153,7 +151,6 @@ fn gamepad_button_reaches_the_child_while_the_game_view_is_unfocused() {
 /// The editor has one Game View, so the one focused last is that one,
 /// wherever it is docked: focus that moves to another window, or a window
 /// that closes, leaves the pads with its game.
-#[cfg(feature = "editor-package-acacia-input")]
 #[test]
 fn gamepads_go_to_the_game_view_focused_last() {
     use crate::input_focus::InputContext;

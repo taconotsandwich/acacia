@@ -226,7 +226,6 @@ pub(crate) fn focus_window(
     )
 }
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(crate) fn present_windows(
     canvases: &std::collections::BTreeMap<String, acacia_core::Entity>,
 ) -> Result<(), ManagedEditorInvokeError> {
@@ -237,7 +236,6 @@ pub(crate) fn present_windows(
 
 /// Bind each overlay's panel content to the canvas the shell mounted for it,
 /// by viewport and overlay id, and run its handlers for that canvas's actions.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(crate) fn present_overlays(
     canvases: &std::collections::BTreeMap<
         String,
@@ -267,7 +265,6 @@ pub fn show_settings_page(path: Option<&str>) -> Result<(), ManagedEditorInvokeE
 
 /// Bind the shown settings page's GUI to the canvas the shell mounted for
 /// showing `instance`, and run its handlers for that canvas's actions.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(crate) fn present_settings_page(
     instance: u64,
     canvas: acacia_core::Entity,

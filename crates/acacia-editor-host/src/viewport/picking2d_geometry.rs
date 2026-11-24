@@ -4,7 +4,6 @@ use glam::Vec2;
 /// Test whether `world_pt` lands inside a world-space UI canvas using the same
 /// affine shape as the 2D guide path: local XY rectangle of `world_size`,
 /// scaled and rotated by the node transform, centered at the node origin.
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn canvas2d_world_hit(
     world_pt: Vec2,
     transform: &GlobalTransform2D,
