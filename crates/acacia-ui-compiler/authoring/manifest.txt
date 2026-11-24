@@ -346,6 +346,7 @@ entry b8361d6d-dbfb-5c6a-b8ed-8f72e8ae3177 keyword uppercase acacia-ui-style.key
 entry b87bafbb-5e69-5f69-b643-56e9227e9c98 keyword box-none acacia-ui-style.keyword.box-none coverage=ui_style_cascade
 entry b97d6651-ca83-5fb0-9b8f-27979dc11813 property border-left-color acacia-ui-style.property.border-left-color coverage=ui_style_cascade
 entry b9f9fd3f-8f3c-58ac-867e-bb8d50b96658 shorthand border-color acacia-ui-style.shorthand.border-color coverage=ui_style_cascade
+entry ba89a6ed-638b-53d8-a165-c4789a116fff attribute maxlength acacia-ui-core.attribute.maxlength coverage=ui_controls
 entry bb22bb07-3307-5ca0-bafe-d0940a6304bc element panel acacia-ui-core.element.panel coverage=ui_document_structure
 entry bb6f6936-5512-59ba-81d1-88c036326a6d property scrollbar-thumb-min-length acacia-ui-style.property.scrollbar-thumb-min-length coverage=ui_style_cascade
 entry bc6df6f3-1ffa-564d-b503-e10bf9a74098 attribute multiple acacia-ui-core.attribute.multiple coverage=ui_controls

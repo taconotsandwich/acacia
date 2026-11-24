@@ -155,3 +155,18 @@ fn escape_cancels_an_authored_field_without_submitting_or_clearing_its_draft() {
     assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::Cancel)), 1);
     assert_eq!(action_count(&world, cursor, (UiEventId::Submit, UiEventPhase::End)), 0);
 }
+
+#[test]
+fn a_maxlength_stops_a_field_taking_typed_text_at_it() {
+    let doc = variant_document(r#"<input id="f" type="text" maxlength="3">"#);
+    let (world, entity, input) = field_holding(&doc, "abcdef");
+    assert_eq!(field_text(&world, entity, input), "abc");
+
+    let doc = variant_document(r#"<input id="f" type="text" maxlength="-1">"#);
+    let (world, entity, input) = field_holding(&doc, "abcdef");
+    assert_eq!(
+        field_text(&world, entity, input),
+        "abcdef",
+        "a maxlength that is no count of characters sets no limit"
+    );
+}

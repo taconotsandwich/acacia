@@ -8,7 +8,7 @@ mod selection;
 mod variant;
 mod words;
 
-use variant::{accepted_input, line_end, line_start, vertical_offset};
+use variant::{accepted_input, fitting, line_end, line_start, vertical_offset};
 pub use variant::{mask_text, masked_offset, numeric_draft, unmasked_offset};
 
 pub use clipboard::{
@@ -149,10 +149,11 @@ pub fn apply_text_edit(
         selection = delete_range(&mut text, range);
     }
 
-    let committed = accepted_input(typed, policy.multiline, false);
+    let accepted = accepted_input(typed, policy.multiline, false);
+    let committed = fitting(&text, selection.range(), &accepted, policy.max_length);
     if !committed.is_empty() && !policy.read_only {
         let range = selection.range();
-        text.replace_range(range.clone(), &committed);
+        text.replace_range(range.clone(), committed);
         selection = TextSelection::collapsed(range.start + committed.len());
     }
 

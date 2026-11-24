@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Validate a decimal editing draft, including an unfinished sign or exponent.
@@ -52,6 +54,31 @@ pub(super) fn accepted_input(text: &str, multiline: bool, pasted: bool) -> Strin
         }
     }
     accepted
+}
+
+/// The start of `inserted` that fits when it replaces `replaced` of `text` in
+/// a field holding at most `max_length` characters. It ends between clusters,
+/// so a character drawn as one with the next is kept or cut with it.
+pub(super) fn fitting<'a>(
+    text: &str,
+    replaced: Range<usize>,
+    inserted: &'a str,
+    max_length: Option<usize>,
+) -> &'a str {
+    let Some(max_length) = max_length else {
+        return inserted;
+    };
+    let kept = text.chars().count() - text[replaced].chars().count();
+    let mut room = max_length.saturating_sub(kept);
+    let mut end = 0;
+    for (at, cluster) in inserted.grapheme_indices(true) {
+        let Some(left) = room.checked_sub(cluster.chars().count()) else {
+            break;
+        };
+        room = left;
+        end = at + cluster.len();
+    }
+    &inserted[..end]
 }
 
 /// A password's display consists of one mask per extended grapheme.

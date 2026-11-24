@@ -171,6 +171,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "readonly",
     "digits-only",
     "placeholder",
+    "maxlength",
     "min",
     "max",
     "step",

@@ -91,6 +91,7 @@ pub(super) fn controls() {
     search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
     a_read_only_field_copies_but_neither_cuts_nor_takes_typing();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
+    a_maxlength_stops_a_field_taking_typed_text_at_it();
     textarea_enter_edits_and_control_enter_submits_the_multiline_value();
     empty_input_paints_its_placeholder_without_entering_the_document();
     native_button_click_still_dispatches_click_event();

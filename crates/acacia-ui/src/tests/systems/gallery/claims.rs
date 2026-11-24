@@ -136,6 +136,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "indeterminate"),
             (Attribute, "label"),
             (Attribute, "max"),
+            (Attribute, "maxlength"),
             (Attribute, "min"),
             (Attribute, "multiple"),
             (Attribute, "name"),

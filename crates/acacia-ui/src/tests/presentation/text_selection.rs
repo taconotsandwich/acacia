@@ -147,3 +147,24 @@ fn replacing_the_selection_keeps_the_field_rules() {
         Err(UiCommandError::PropertyNotWritable)
     );
 }
+
+/// The verb fills a field only to its `maxlength`, as typing does.
+#[test]
+fn replacing_the_selection_fills_a_field_only_to_its_maxlength() {
+    let mut state = mounted(
+        r#"<html><body><input id="short" type="text" value="ab" maxlength="3"></input></body></html>"#,
+    );
+    let short = handle(&state, "short");
+    let canvas = acacia_core::Entity::new(1, 0);
+    set_presentation_text_selection(&mut state, short, 2, 2).unwrap();
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, short, "cde"),
+        Ok(true)
+    );
+    assert_eq!(presentation_text(&state, short).unwrap(), "abc");
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, short, "d"),
+        Ok(false),
+        "a full field takes nothing more"
+    );
+}

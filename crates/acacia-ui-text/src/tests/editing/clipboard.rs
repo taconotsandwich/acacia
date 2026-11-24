@@ -6,6 +6,7 @@ const OPEN: TextFieldPolicy = TextFieldPolicy {
     filter: TextInputFilter::Unrestricted,
     read_only: false,
     secret: false,
+    max_length: None,
 };
 
 /// The selection covering `"bcd"` of `"abcde"`.
