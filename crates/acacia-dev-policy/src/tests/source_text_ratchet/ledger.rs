@@ -283,48 +283,48 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "tests::feature_sync_module_delegates_to_focused_submodules",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::catalog_editor_features_are_declared_across_editor_crates",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::catalog_import_features_are_declared_and_editor_forwarded",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::catalog_runtime_features_are_declared_and_forwarded_to_scripting",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::catalog_server_runtime_features_are_declared_by_the_runtime",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::editor_app_features_follow_catalog_dependencies",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::editor_app_forwards_catalog_editor_features_to_runtime_manifest_and_core",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::editor_runtime_features_forward_catalog_runtime_features",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::generated_package_features_match_committed_cargo_manifests",
     ),
     (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
         "tests::import_features_follow_catalog_dependencies",
+    ),
+    (
+        "crates/acacia-engine-packages/src/tests/tests_manifest_features.rs",
+        "tests::runtime_features_follow_catalog_dependencies",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
         "tests::navigation_runtime_features_select_only_their_own_dimension",
-    ),
-    (
-        "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
-        "tests::runtime_features_follow_catalog_dependencies",
     ),
     (
         "crates/acacia-engine-packages/src/tests/tests_resolution.rs",
