@@ -429,3 +429,17 @@ fn wait_for_async(handle: u64) {
     }
     panic!("save async operation did not complete");
 }
+
+#[test]
+fn every_persistence_export_is_registered() {
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
+        &source,
+        &crate::DOMAIN_FFI_EXPORTS,
+    )
+    .unwrap();
+    assert!(
+        missing.is_empty(),
+        "unregistered persistence exports: {missing:?}"
+    );
+}

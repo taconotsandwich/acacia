@@ -185,10 +185,7 @@ acacia-terrain3d = [
 ]
 acacia-tweening = ["acacia-core"]
 acacia-networking = ["acacia-core"]
-acacia-persistence = [
-    "acacia-core",
-    "dep:acacia-storage",
-]
+acacia-persistence = ["acacia-core"]
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
@@ -252,7 +249,6 @@ acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 # Video lifecycle events are shared with managed scripts without enabling UI or audio here.

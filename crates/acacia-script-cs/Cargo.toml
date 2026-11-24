@@ -160,7 +160,7 @@ acacia-networking = [
 ]
 acacia-persistence = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-persistence",
+    "dep:acacia-persistence-ffi",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
@@ -194,6 +194,8 @@ test-support = [
 ]
 
 [dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -223,7 +225,6 @@ criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-api-manifest = { path = "../acacia-api-manifest" }
-acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }

@@ -120,5 +120,35 @@ pub use slots::{
 };
 
 #[cfg(test)]
-#[path = "../tests/ffi/persistence/mod.rs"]
+#[path = "tests/mod.rs"]
 mod tests;
+
+acacia_scripting_core::domain_ffi_exports! {
+    domain: "persistence",
+    exports: [
+        acacia_save_write_async,
+        acacia_save_read_async,
+        acacia_save_list_slots_async,
+        acacia_save_delete_async,
+        acacia_save_exists_async,
+        acacia_save_async_is_complete,
+        acacia_save_async_dispose,
+        acacia_save_async_take,
+        acacia_options_load,
+        acacia_options_save,
+        acacia_options_reset,
+        acacia_save_write,
+        acacia_save_read,
+        acacia_save_list_slots,
+        acacia_save_delete,
+        acacia_save_exists,
+    ],
+}
+
+pub fn register() {
+    struct Persistence;
+    acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<Persistence>(
+        reset_administrative_state,
+    );
+    retain_domain_ffi_exports();
+}

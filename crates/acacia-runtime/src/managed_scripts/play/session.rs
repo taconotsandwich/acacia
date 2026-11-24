@@ -219,8 +219,7 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
 }
 
 pub(super) fn reset_native_play_administrative_state() -> Result<(), String> {
-    #[cfg(feature = "acacia-persistence")]
-    acacia_script_cs::ffi::persistence::reset_administrative_state()?;
+    acacia_script_cs::reset_administrative_state()?;
     Ok(())
 }
 

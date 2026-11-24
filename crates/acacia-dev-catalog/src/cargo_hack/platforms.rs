@@ -139,6 +139,7 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-net-derive"
         | "acacia-node"
         | "acacia-paths"
+        | "acacia-persistence-ffi"
         | "acacia-physics2d"
         | "acacia-physics2d-rapier"
         | "acacia-physics3d"

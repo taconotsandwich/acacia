@@ -17,6 +17,7 @@ members = [
     "crates/acacia-boot-linkcheck",
     "crates/acacia-asset",
     "crates/acacia-storage",
+    "crates/acacia-persistence-ffi",
     "crates/acacia-behavior",
     "crates/acacia-mesh",
     "crates/acacia-xatlas",

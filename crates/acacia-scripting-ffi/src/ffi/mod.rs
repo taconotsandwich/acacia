@@ -50,8 +50,6 @@ pub mod node_asset;
 pub mod particle_events;
 #[cfg(feature = "internal-particles")]
 pub mod particle_system;
-#[cfg(feature = "acacia-persistence")]
-pub mod persistence;
 pub mod profiler;
 #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
 pub mod render_pipeline;

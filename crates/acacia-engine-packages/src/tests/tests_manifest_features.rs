@@ -43,12 +43,18 @@ fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
         );
 
         let scripting_entries = cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, feature);
+        let spec = catalog().iter().find(|spec| spec.scripting_features.contains(&feature))
+            .expect("a scripting feature belongs to a catalog package");
         assert!(
-            scripting_entries
-                .iter()
-                .any(|entry| entry == &format!("acacia-scripting-ffi/{feature}")),
-            "acacia-script-cs feature {feature} must forward to acacia-scripting-ffi"
+            !spec.scripting_feature_entries.is_empty(),
+            "acacia-script-cs feature {feature} must name its catalog provider"
         );
+        for entry in spec.scripting_feature_entries {
+            assert!(
+                scripting_entries.iter().any(|actual| actual == entry),
+                "acacia-script-cs feature {feature} must link its catalog provider {entry}"
+            );
+        }
     }
 }
 

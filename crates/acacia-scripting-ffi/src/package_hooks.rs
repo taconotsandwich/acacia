@@ -26,6 +26,31 @@ pub type DetachHook = fn(&mut World, Entity, ScriptTypeId, u64);
 static SCHEDULE: Registry<ScheduleHooks> = Registry::new();
 static SYSTEMS: Registry<SystemHooks> = Registry::new();
 static DETACH: Registry<DetachHook> = Registry::new();
+static ADMINISTRATIVE_RESETS: AdministrativeResets = AdministrativeResets::new();
+
+pub(crate) struct AdministrativeResets(Registry<fn() -> Result<(), String>>);
+
+impl AdministrativeResets {
+    pub(crate) const fn new() -> Self {
+        Self(Registry::new())
+    }
+
+    pub(crate) fn register<Owner: 'static>(&self, hook: fn() -> Result<(), String>) {
+        self.0.register::<Owner>(hook);
+    }
+
+    pub(crate) fn run(&self) -> Result<(), String> {
+        self.0.callbacks().into_iter().try_for_each(|hook| hook())
+    }
+}
+
+pub fn register_administrative_reset_hook<Owner: 'static>(hook: fn() -> Result<(), String>) {
+    ADMINISTRATIVE_RESETS.register::<Owner>(hook);
+}
+
+pub fn reset_administrative_state() -> Result<(), String> {
+    ADMINISTRATIVE_RESETS.run()
+}
 
 pub fn register_schedule_hooks<Owner: 'static>(hooks: ScheduleHooks) {
     SCHEDULE.register::<Owner>(hooks);

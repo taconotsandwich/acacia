@@ -120,6 +120,7 @@ _lint-runtime *args:
         -p acacia-node \
         -p acacia-obj \
         -p acacia-paths \
+        -p acacia-persistence-ffi \
         -p acacia-physics2d \
         -p acacia-physics2d-rapier \
         -p acacia-physics3d \

@@ -2550,6 +2550,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-persistence-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "acacia-storage",
+ "rayon",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "acacia-physics2d"
 version = "0.1.0"
 dependencies = [
@@ -3034,6 +3049,7 @@ dependencies = [
  "acacia-loader",
  "acacia-net",
  "acacia-node",
+ "acacia-persistence-ffi",
  "acacia-physics3d",
  "acacia-script-rs",
  "acacia-scripting-build",
@@ -3195,7 +3211,6 @@ dependencies = [
  "acacia-render3d",
  "acacia-scripting-core",
  "acacia-shader",
- "acacia-storage",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",

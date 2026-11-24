@@ -1,6 +1,34 @@
 use super::Registry;
 
 #[test]
+fn administrative_resets_preserve_order_and_propagate_the_first_error() {
+    use crate::package_hooks::AdministrativeResets;
+    use std::sync::Mutex;
+    static CALLS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+    struct First;
+    struct Failing;
+    struct Last;
+
+    let hooks = AdministrativeResets::new();
+    hooks.register::<First>(|| {
+        CALLS.lock().unwrap().push(1);
+        Ok(())
+    });
+    hooks.register::<Failing>(|| {
+        CALLS.lock().unwrap().push(2);
+        Err("reset failed".to_string())
+    });
+    hooks.register::<Last>(|| {
+        CALLS.lock().unwrap().push(3);
+        Ok(())
+    });
+
+    assert_eq!(hooks.run(), Err("reset failed".to_string()));
+    assert_eq!(*CALLS.lock().unwrap(), vec![1, 2]);
+    assert_eq!(AdministrativeResets::new().run(), Ok(()));
+}
+
+#[test]
 fn package_callbacks_keep_registration_order_and_run_outside_the_lock() {
     struct First;
     struct Second;

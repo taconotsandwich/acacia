@@ -21,8 +21,8 @@ pub use acacia_scripting_core::types::*;
 pub use acacia_scripting_core::{acacia_clear_error, acacia_get_last_error};
 
 // --- Domain FFI re-exports ---
-pub use acacia_scripting_ffi::ScriptingPlugin;
 pub use acacia_scripting_ffi::domain_commands;
+pub use acacia_scripting_ffi::package_hooks::reset_administrative_state;
 pub use acacia_scripting_ffi::plugin;
 pub use acacia_scripting_ffi::reconcile_managed_lifecycle_graph;
 pub use acacia_scripting_ffi::systems;
@@ -44,3 +44,14 @@ pub mod conversions {
 
 // --- Hosting (stays in this crate, feature-gated) ---
 pub mod hosting;
+
+mod package_ffi;
+
+pub struct ScriptingPlugin;
+
+impl acacia_app::plugin::Plugin for ScriptingPlugin {
+    fn build(&self, app: &mut acacia_app::App) {
+        package_ffi::register();
+        acacia_app::plugin::Plugin::build(&acacia_scripting_ffi::ScriptingPlugin, app);
+    }
+}
