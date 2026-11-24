@@ -20,7 +20,6 @@ fn native_play_app_advances_the_script_clock_without_a_managed_host() {
 /// The offscreen device runs the target's native backend or wgpu, whichever
 /// the editor was launched on, so every shader the render app bakes must
 /// carry both.
-#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn the_baked_render_library_holds_every_backend_the_editor_can_open() {
     let native = acacia_gpu::linked_backend(acacia_gpu::GraphicsBackendPreference::Native)

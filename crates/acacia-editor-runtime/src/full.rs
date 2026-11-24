@@ -23,13 +23,10 @@ use acacia_paths::AcaciaPaths;
 
 mod app_stack;
 mod backend;
-#[cfg(feature = "editor-package-acacia-rendering")]
 mod camera_status;
 mod clock;
-#[cfg(feature = "editor-package-acacia-window")]
 mod cursor;
 mod enter;
-#[cfg(feature = "editor-package-acacia-rendering")]
 mod imported_assets;
 mod input;
 mod inspection;
@@ -41,7 +38,6 @@ mod native_play;
 mod navmesh;
 mod node_hierarchy;
 mod offscreen_render;
-#[cfg(feature = "editor-package-acacia-rendering")]
 mod present;
 mod project_config;
 mod render_preview;
@@ -50,7 +46,6 @@ mod script_reload;
 mod session;
 #[cfg(feature = "project-tests")]
 mod testing;
-#[cfg(feature = "editor-package-acacia-window")]
 mod text_input;
 mod ui_bridge;
 mod world_node;

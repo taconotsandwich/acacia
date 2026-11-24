@@ -1,8 +1,5 @@
 #[cfg(any(
-    all(
-        feature = "editor-package-acacia-rendering",
-        feature = "editor-package-acacia-audio"
-    ),
+    feature = "editor-package-acacia-audio",
     all(
         feature = "editor-package-acacia-navigation2d",
         feature = "editor-package-acacia-navigation3d"
@@ -10,10 +7,7 @@
 ))]
 use super::*;
 
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-audio"
-))]
+#[cfg(feature = "editor-package-acacia-audio")]
 fn descriptor_set(app: &App) -> std::collections::BTreeSet<String> {
     app.world
         .resource::<NodeComponentRegistry>()
@@ -23,10 +17,7 @@ fn descriptor_set(app: &App) -> std::collections::BTreeSet<String> {
 }
 
 /// The packages a project that asks for `requested` runs with.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-audio"
-))]
+#[cfg(feature = "editor-package-acacia-audio")]
 fn resolved_packages(
     project: &Path,
     requested: &[&str],
@@ -39,10 +30,7 @@ fn resolved_packages(
 }
 
 /// The node components the editor authors for `packages`.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-audio"
-))]
+#[cfg(feature = "editor-package-acacia-audio")]
 fn authored_descriptors(
     packages: &acacia_engine_packages::ResolvedEnginePackages,
 ) -> std::collections::BTreeSet<String> {
@@ -55,10 +43,7 @@ fn authored_descriptors(
 }
 
 /// A player of `packages`, composed as a packaged build composes it.
-#[cfg(all(
-    feature = "editor-package-acacia-rendering",
-    feature = "editor-package-acacia-audio"
-))]
+#[cfg(feature = "editor-package-acacia-audio")]
 fn player(
     packages: &acacia_engine_packages::ResolvedEnginePackages,
     gpu: &acacia_gpu::GpuDevice,
@@ -88,7 +73,6 @@ fn player(
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-audio",
     feature = "editor-package-acacia-editor"
 ))]
@@ -151,7 +135,6 @@ fn every_engine_package_installs_the_players_descriptors_in_play() {
 /// single-package parity above cannot see this, since Play composes the same
 /// plugins.
 #[cfg(all(
-    feature = "editor-package-acacia-rendering",
     feature = "editor-package-acacia-audio",
     feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-rendering3d",

@@ -319,7 +319,7 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
         CargoFeatureContext::EditorRuntime => &[Forward {
             krate: "acacia-shader-aot",
             context: CargoFeatureContext::ShaderAot,
-            optional: true,
+            optional: false,
         }],
         CargoFeatureContext::Acceptance => &[
             Forward {

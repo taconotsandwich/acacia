@@ -1,18 +1,14 @@
 use std::path::Path;
 
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayUiCanvasSnapshot};
 
 use super::session::PlaySession;
 
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_core::AssetId;
-#[cfg(feature = "editor-package-acacia-ui")]
 use acacia_loader::{AssetLoader, LoadContext};
 
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn canvas_snapshots(
     session: &PlaySession,
 ) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
@@ -39,14 +35,6 @@ pub(super) fn canvas_snapshots(
     Ok(snapshots)
 }
 
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub(super) fn canvas_snapshots(
-    _session: &PlaySession,
-) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
-    Ok(Vec::new())
-}
-
-#[cfg(feature = "editor-package-acacia-ui")]
 pub(super) fn hydrate_documents_from_project(
     world: &mut World,
     project_root: &Path,
@@ -83,12 +71,4 @@ pub(super) fn hydrate_documents_from_project(
         loaded += 1;
     }
     Ok(loaded)
-}
-
-#[cfg(not(feature = "editor-package-acacia-ui"))]
-pub(super) fn hydrate_documents_from_project(
-    _world: &mut World,
-    _project_root: &Path,
-) -> Result<usize, acacia_asset::AssetRegistryError> {
-    Ok(0)
 }

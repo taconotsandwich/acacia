@@ -14,6 +14,5 @@ use session_tests::{finish, start};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[path = "testing/rendering.rs"]
 mod rendering_tests;
-#[cfg(feature = "editor-package-acacia-ui")]
 #[path = "testing/ui.rs"]
 mod ui_tests;

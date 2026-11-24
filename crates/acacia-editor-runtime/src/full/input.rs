@@ -1,11 +1,10 @@
 use acacia_editor_play::{PlayError, PlayInputState};
 
-#[cfg(feature = "editor-package-acacia-input")]
 mod debugger;
 
 use super::session::PlaySession;
 
-#[cfg(all(feature = "project-tests", feature = "editor-package-acacia-input"))]
+#[cfg(feature = "project-tests")]
 pub(super) fn queue_test_input(
     session: &mut PlaySession,
     command: &acacia_test::TestCommand,
@@ -14,30 +13,15 @@ pub(super) fn queue_test_input(
         .map_err(PlayError::backend)
 }
 
-#[cfg(all(
-    feature = "project-tests",
-    not(feature = "editor-package-acacia-input")
-))]
-pub(super) fn queue_test_input(
-    _session: &mut PlaySession,
-    _command: &acacia_test::TestCommand,
-) -> Result<(), PlayError> {
-    Err(PlayError::backend("this test host has no input package"))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::{ControlId, InputResource};
 
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) use acacia_input::injection::PendingInput;
-#[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::injection::{InputQueue, controls};
 
 pub(super) fn set_key_labels(
     session: &mut PlaySession,
     labels: Vec<(String, String)>,
 ) -> Result<(), PlayError> {
-    #[cfg(feature = "editor-package-acacia-input")]
     {
         for (key, _) in &labels {
             controls::validate_key(key).map_err(PlayError::backend)?;
@@ -46,12 +30,10 @@ pub(super) fn set_key_labels(
             queue.set_key_labels(labels);
         }
     }
-    #[cfg(not(feature = "editor-package-acacia-input"))]
-    let _ = (session, labels);
+
     Ok(())
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn install_input_resource(app: &mut acacia_app::App) {
     if app.world.get_resource::<InputQueue>().is_some() {
         return;
@@ -64,7 +46,6 @@ pub(super) fn install_input_resource(app: &mut acacia_app::App) {
     app.add_plugin(acacia_input::InputPlugin);
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayError> {
     let queue = session
         .app
@@ -76,7 +57,6 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
             queue.ok_or_else(|| PlayError::backend("play input provider is not installed"))?;
         session.pending_input.apply_to(&input, &queue);
     }
-    #[cfg(feature = "editor-package-acacia-window")]
     report_input_to_window(session);
     session.pending_input.finish_frame();
     Ok(())
@@ -84,10 +64,6 @@ pub(super) fn apply_pending_input(session: &mut PlaySession) -> Result<(), PlayE
 
 /// Feed the window's own events, then queued input, through the same window
 /// facts used by UI routing.
-#[cfg(all(
-    feature = "editor-package-acacia-input",
-    feature = "editor-package-acacia-window"
-))]
 fn report_input_to_window(session: &mut PlaySession) {
     #[cfg(feature = "project-tests")]
     acacia_test_host::input::report_frame(&mut session.app.world, &session.pending_input);
@@ -113,12 +89,6 @@ fn report_input_to_window(session: &mut PlaySession) {
     }
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn apply_pending_input(_session: &mut PlaySession) -> Result<(), PlayError> {
-    Ok(())
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayError> {
     let input = session
         .app
@@ -162,17 +132,9 @@ pub(super) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
     })
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn debug_state(_session: &PlaySession) -> Result<PlayInputState, PlayError> {
-    Err(PlayError::backend(
-        "input state is not available in this editor build profile",
-    ))
-}
-
 /// Hold exactly the known keys of `keys`. A name the game has no key for
 /// keeps none of the others from it, as a built game reads the keys it knows
 /// whatever else the keyboard holds; the error names the unknown ones.
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_keyboard_held(
     session: &mut PlaySession,
     keys: &[String],
@@ -197,17 +159,6 @@ pub(super) fn queue_keyboard_held(
     }
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_keyboard_held(
-    _session: &mut PlaySession,
-    _keys: &[String],
-) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "input injection is not available in this editor build profile",
-    ))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_keyboard_text(session: &mut PlaySession, text: &str) -> Result<(), PlayError> {
     ensure_input_resource(
         session,
@@ -217,19 +168,8 @@ pub(super) fn queue_keyboard_text(session: &mut PlaySession, text: &str) -> Resu
     Ok(())
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_keyboard_text(
-    _session: &mut PlaySession,
-    _text: &str,
-) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "text input injection is not available in this editor build profile",
-    ))
-}
-
 /// Queue one step of a composition. A preedit's selection is a byte range on
 /// character boundaries inside its text, as a platform reports one.
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_composition(
     session: &mut PlaySession,
     step: &acacia_editor_play::PlayComposition,
@@ -258,17 +198,6 @@ pub(super) fn queue_composition(
     Ok(())
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_composition(
-    _session: &mut PlaySession,
-    _step: &acacia_editor_play::PlayComposition,
-) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "text input injection is not available in this editor build profile",
-    ))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_pointer_held(
     session: &mut PlaySession,
     x: f32,
@@ -292,19 +221,6 @@ pub(super) fn queue_pointer_held(
     Ok(())
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_pointer_held(
-    _session: &mut PlaySession,
-    _x: f32,
-    _y: f32,
-    _buttons: &[String],
-) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "pointer injection is not available in this editor build profile",
-    ))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result<(), PlayError> {
     controls::validate_scroll(&session.pending_input, delta).map_err(PlayError::backend)?;
     ensure_input_resource(
@@ -315,14 +231,6 @@ pub(super) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result
     Ok(())
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_scroll(_session: &mut PlaySession, _delta: [f32; 2]) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "scroll injection is not available in this editor build profile",
-    ))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_mouse_motion(
     session: &mut PlaySession,
     delta: [f32; 2],
@@ -336,17 +244,6 @@ pub(super) fn queue_mouse_motion(
     Ok(())
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_mouse_motion(
-    _session: &mut PlaySession,
-    _delta: [f32; 2],
-) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "mouse motion injection is not available in this editor build profile",
-    ))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 pub(super) fn queue_gamepad(
     session: &mut PlaySession,
     pad: u32,
@@ -375,19 +272,6 @@ pub(super) fn queue_gamepad(
     Ok(())
 }
 
-#[cfg(not(feature = "editor-package-acacia-input"))]
-pub(super) fn queue_gamepad(
-    _session: &mut PlaySession,
-    _pad: u32,
-    _control: &str,
-    _value: acacia_editor_play::PlayGamepadValue,
-) -> Result<(), PlayError> {
-    Err(PlayError::backend(
-        "gamepad injection is not available in this editor build profile",
-    ))
-}
-
-#[cfg(feature = "editor-package-acacia-input")]
 fn ensure_input_resource(session: &PlaySession, message: &str) -> Result<(), PlayError> {
     session
         .app
@@ -397,7 +281,6 @@ fn ensure_input_resource(session: &PlaySession, message: &str) -> Result<(), Pla
         .map(|_| ())
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 fn sorted_control_names<'a>(
     controls: impl IntoIterator<Item = &'a ControlId>,
     interner: &acacia_input::ControlPathInterner,
@@ -410,11 +293,10 @@ fn sorted_control_names<'a>(
     names
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
     controls::validate_mouse_button(button).map_err(PlayError::backend)
 }
 
-#[cfg(all(test, feature = "editor-package-acacia-input"))]
+#[cfg(test)]
 #[path = "../tests/full/input/mod.rs"]
 mod tests;

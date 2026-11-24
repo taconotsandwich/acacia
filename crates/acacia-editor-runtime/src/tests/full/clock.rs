@@ -29,7 +29,6 @@ fn ticks(backend: &RuntimePlayBackend) -> u32 {
         .0
 }
 
-#[cfg(feature = "editor-package-acacia-input")]
 #[test]
 fn normal_play_input_uses_the_current_frame_delta() {
     let project = tempfile::tempdir().unwrap();

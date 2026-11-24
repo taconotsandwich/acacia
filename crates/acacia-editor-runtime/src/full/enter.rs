@@ -19,7 +19,6 @@ impl RuntimePlayBackend {
         managed: bool,
         _root: &Path,
     ) -> Result<(acacia_app::App, Option<PlayerComposition>), PlayError> {
-        #[cfg(feature = "editor-package-acacia-rendering")]
         if let Some(graphics) = self.player_graphics(_root)? {
             let (app, composition) =
                 super::present::build_player_app(_root, managed, self.game_screen(), &graphics)?;
@@ -27,7 +26,7 @@ impl RuntimePlayBackend {
         }
         let mut app = acacia_app::App::new();
         app.add_plugins(acacia_app::MinimalPlugins);
-        #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+        #[cfg(feature = "project-tests")]
         if let Some(config) = self.test_graphics(_root)? {
             app.add_resource(config);
         }
@@ -37,7 +36,6 @@ impl RuntimePlayBackend {
     /// The graphics of a session that draws the game through the player's
     /// own assembly: one presenting into the Game View, or a project test
     /// that captures offscreen.
-    #[cfg(feature = "editor-package-acacia-rendering")]
     fn player_graphics(
         &self,
         root: &Path,
@@ -53,7 +51,7 @@ impl RuntimePlayBackend {
     }
 
     /// The project's graphics on the adapter a project test asks for.
-    #[cfg(all(feature = "project-tests", feature = "editor-package-acacia-rendering"))]
+    #[cfg(feature = "project-tests")]
     fn test_graphics(&self, root: &Path) -> Result<Option<acacia_gpu::GraphicsConfig>, PlayError> {
         if self.test_host.is_none() {
             return Ok(None);
@@ -172,7 +170,6 @@ impl RuntimePlayBackend {
                     super::app_stack::install_scripting(&mut app);
                 }
             }
-            #[cfg(feature = "editor-package-acacia-input")]
             if app
                 .world
                 .get_resource::<acacia_input::InputResource>()
@@ -288,7 +285,6 @@ impl RuntimePlayBackend {
             if player.is_none() {
                 app.add_plugin(acacia_runtime::OffscreenScreenPlugin(self.game_screen()));
             }
-            #[cfg(feature = "editor-package-acacia-rendering")]
             if let Some(present) = self.present.as_ref() {
                 super::present::open(&mut app.world, present, &mut self.frame_slots)?;
             }
@@ -358,7 +354,6 @@ impl RuntimePlayBackend {
             node_id: load.node_id,
             node_name: load.node_name,
             entities: load.all_entities,
-            #[cfg(feature = "editor-package-acacia-input")]
             pending_input: input::PendingInput::default(),
             frame: 0,
             scripting,

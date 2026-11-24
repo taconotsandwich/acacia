@@ -10,12 +10,6 @@ pub(super) fn install(
     width: u32,
     height: u32,
 ) -> Result<(), PlayError> {
-    #[cfg(not(feature = "editor-package-acacia-rendering"))]
-    {
-        let _ = (app, project, width, height);
-        Err(PlayError::backend("offscreen rendering is unavailable"))
-    }
-    #[cfg(feature = "editor-package-acacia-rendering")]
     {
         super::super::imported_assets::hydrate_render_assets_from_project(&mut app.world, project)
             .map_err(|error| {
@@ -31,12 +25,7 @@ pub(super) async fn capture(
     backend: &super::RuntimePlayBackend,
 ) -> Result<image::RgbaImage, TestFailure> {
     let capability = |message| TestFailure::new(FailureKind::Capability, message);
-    #[cfg(not(feature = "editor-package-acacia-rendering"))]
-    {
-        let _ = backend;
-        Err(capability("this worker has no rendering package"))
-    }
-    #[cfg(feature = "editor-package-acacia-rendering")]
+
     {
         if !backend.test_offscreen {
             return Err(capability("frame capture requires offscreen presentation"));

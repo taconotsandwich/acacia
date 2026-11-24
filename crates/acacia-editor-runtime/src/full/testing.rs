@@ -268,8 +268,7 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|error| setup(error.to_string()))?;
-    let rendering =
-        cfg!(feature = "editor-package-acacia-rendering") && packages.contains("acacia-rendering");
+    let rendering = packages.contains("acacia-rendering");
     if (options.presentation == TestPresentation::Offscreen || options.gpu_adapter.is_some())
         && !rendering
     {
@@ -298,16 +297,8 @@ fn preflight(root: &Path, options: &TestOptions) -> Result<(), TestFailure> {
                 rendering && options.presentation == TestPresentation::Offscreen
             }
             "editor" | "editor.authoring" => options.host == TestHost::Editor,
-            "input" => {
-                options.host != TestHost::Editor
-                    && cfg!(feature = "editor-package-acacia-input")
-                    && packages.contains("acacia-input")
-            }
-            "ui" => {
-                options.host != TestHost::Editor
-                    && cfg!(feature = "editor-package-acacia-ui")
-                    && packages.contains("acacia-ui")
-            }
+            "input" => options.host != TestHost::Editor && packages.contains("acacia-input"),
+            "ui" => options.host != TestHost::Editor && packages.contains("acacia-ui"),
             "physics2d" => {
                 cfg!(feature = "editor-package-acacia-physics2d")
                     && packages.contains("acacia-physics2d")

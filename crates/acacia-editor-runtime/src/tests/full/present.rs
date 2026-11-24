@@ -113,7 +113,6 @@ fn a_present_target_without_rendering_enters_and_steps_without_graphics() {
     assert!(backend.session.is_none());
 }
 
-#[cfg(feature = "editor-package-acacia-window")]
 mod screen {
     use super::*;
     use acacia_window::WindowState;

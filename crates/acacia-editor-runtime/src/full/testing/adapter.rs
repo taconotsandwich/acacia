@@ -105,7 +105,6 @@ impl acacia_test_host::Host for RuntimePlayBackend {
         action: UiTestAction,
     ) -> Result<(), TestFailure> {
         self.require_gameplay_host()?;
-        #[cfg(feature = "editor-package-acacia-ui")]
         {
             let session = self
                 .session
@@ -117,14 +116,6 @@ impl acacia_test_host::Host for RuntimePlayBackend {
                 self.queue_input(&command)?;
             }
             Ok(())
-        }
-        #[cfg(not(feature = "editor-package-acacia-ui"))]
-        {
-            let _ = (aliases, target, action);
-            Err(TestFailure::new(
-                acacia_test::FailureKind::Capability,
-                "this test host has no UI package",
-            ))
         }
     }
 }

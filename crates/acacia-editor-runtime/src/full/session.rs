@@ -7,7 +7,6 @@ use acacia_editor_play::{PlaySessionId, PlayWorldTracker};
 use acacia_scripting_ffi::ffi::application::EditorPlayNativePayloadGuard;
 use uuid::Uuid;
 
-#[cfg(feature = "editor-package-acacia-input")]
 use super::input;
 
 /// One active play session: the live world plus the identity needed to read it
@@ -21,7 +20,6 @@ pub(super) struct PlaySession {
     pub(super) node_id: Uuid,
     pub(super) node_name: String,
     pub(super) entities: Vec<Entity>,
-    #[cfg(feature = "editor-package-acacia-input")]
     pub(super) pending_input: input::PendingInput,
     /// Frames advanced since `enter`, monotonic.
     pub(super) frame: u64,

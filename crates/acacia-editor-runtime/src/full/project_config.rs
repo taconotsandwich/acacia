@@ -2,13 +2,11 @@ use std::path::Path;
 
 use acacia_app::App;
 use acacia_editor_play::PlayError;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 use acacia_project::bundle_staging::{host_platform_token, stage_editor_play_native_payload};
 #[cfg(feature = "editor-package-acacia-persistence")]
 use acacia_project::manifest::load_persistence_settings;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_project::native_plugins::{
@@ -51,7 +49,6 @@ fn load_manifest(project_root: &Path, context: &str) -> Result<ProjectManifest, 
 }
 
 /// The engine packages the project enables, with every package they require.
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn engine_packages(project_root: &Path) -> Result<Vec<String>, PlayError> {
     let manifest = load_manifest(project_root, "the player's packages")?;
     let packages = manifest.resolve_engine_packages().map_err(|error| {
@@ -117,7 +114,6 @@ pub(super) fn stage_native_payload(
     })
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn graphics_config(
     project_root: &Path,
 ) -> Result<acacia_gpu::GraphicsConfig, PlayError> {
@@ -167,7 +163,6 @@ pub(super) fn apply_engine_packages(
     }
     #[allow(unused_mut)]
     let mut graphics = PlayerGraphics::Open;
-    #[cfg(feature = "editor-package-acacia-rendering")]
     if packages.contains("acacia-rendering") {
         if app
             .world

@@ -301,7 +301,6 @@ _lint-editor *args:
         --features acacia-acceptance/acacia-tweening \
         --features acacia-acceptance/acacia-rendering2d \
         --features acacia-acceptance/acacia-rendering3d \
-        --features acacia-editor-runtime/editor-package-acacia-rendering \
         --features acacia-editor-runtime/editor-package-acacia-video \
         --features acacia-editor-runtime/native-play \
         --features acacia-editor-app/editor-package-acacia-editor \

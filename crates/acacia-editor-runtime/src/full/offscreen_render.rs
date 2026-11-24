@@ -6,38 +6,27 @@
 
 use std::path::Path;
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 use std::time::{Duration, Instant};
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_app::App;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_runtime::PlayerComposition;
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_scripting_core::field_map::load_named_field_map;
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::{GpuDevice, TextureStore, read_texture_rgba8};
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_node::{NodeComponentRegistry, load_node_file_into_world};
-#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render::frame_target::{FrameTarget, FrameTargetDescriptor};
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 use super::{
     OwnedApp, SCRIPTS_DIR, imported_assets, present, project_config, render_preview, ui_bridge,
     world_node,
 };
 
 /// How long a frame may wait on the assets its world names.
-#[cfg(feature = "editor-package-acacia-rendering")]
 const SETTLE_TIMEOUT: Duration = Duration::from_secs(30);
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 fn with_offscreen_app<T>(
     app: App,
     operation: impl FnOnce(&mut App) -> Result<T, PlayError>,
@@ -64,15 +53,6 @@ pub(super) fn render_frame(
     height: u32,
     output: &Path,
 ) -> Result<RenderedFrame, PlayError> {
-    #[cfg(not(feature = "editor-package-acacia-rendering"))]
-    {
-        let _ = (node_file, project_root, width, height, output);
-        Err(PlayError::backend(
-            "headless rendering is not available in this editor build profile",
-        ))
-    }
-
-    #[cfg(feature = "editor-package-acacia-rendering")]
     {
         let (width, height) = (width.max(1), height.max(1));
         let screen = acacia_runtime::OffscreenScreen {
@@ -109,7 +89,6 @@ pub(super) fn render_frame(
 /// Load `node_file` into `app` the way Play loads it, with the project's
 /// settings, renderers and imports in. Scripts are dropped: a screenshot
 /// shows the world as authored, not its behaviour.
-#[cfg(feature = "editor-package-acacia-rendering")]
 fn load_world(
     app: &mut App,
     composition: &PlayerComposition,
@@ -183,7 +162,6 @@ fn load_world(
 
 /// Run frames until one starts and ends with no load in flight, so the
 /// frame it draws shows every asset the world names.
-#[cfg(feature = "editor-package-acacia-rendering")]
 fn settle(app: &mut App) -> Result<(), PlayError> {
     let deadline = Instant::now() + SETTLE_TIMEOUT;
     loop {
@@ -209,7 +187,6 @@ fn settle(app: &mut App) -> Result<(), PlayError> {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-rendering")]
 fn loading(world: &World) -> bool {
     world
         .get_resource::<acacia_loader::AssetServer>()
@@ -217,7 +194,6 @@ fn loading(world: &World) -> bool {
 }
 
 /// Write the frame `world`'s frame target holds to `output`.
-#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn save_frame_target(world: &World, output: &Path) -> Result<RenderedFrame, PlayError> {
     let (Some(gpu), Some(target), Some(textures)) = (
         world.get_resource::<GpuDevice>(),
@@ -247,6 +223,6 @@ pub(super) fn save_frame_target(world: &World, output: &Path) -> Result<Rendered
     })
 }
 
-#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
+#[cfg(test)]
 #[path = "../tests/full/offscreen_render/mod.rs"]
 mod tests;
