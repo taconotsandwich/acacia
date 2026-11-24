@@ -47,8 +47,6 @@ macro_rules! gated_component_exists {
     }};
 }
 
-#[path = "component_probe/animation.rs"]
-mod animation;
 #[path = "component_probe/audio.rs"]
 mod audio;
 #[path = "component_probe/core.rs"]
@@ -167,8 +165,6 @@ pub fn register_component_probe<Owner: 'static>(probe: ComponentProbe) {
 fn register_package_probes() {
     static REGISTER: std::sync::Once = std::sync::Once::new();
     REGISTER.call_once(|| {
-        struct Animation;
-        register_component_probe::<Animation>(animation::exists);
         struct Audio;
         register_component_probe::<Audio>(audio::exists);
         packages::register();

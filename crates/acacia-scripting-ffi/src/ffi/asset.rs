@@ -100,7 +100,7 @@ pub(super) fn non_blank<'a>(text: &'a str, subject: &str) -> Option<&'a str> {
 /// Read a required 16-byte asset id argument, refusing null and the nil id.
 ///
 /// `arg` is the export's parameter name, used in the null-pointer report.
-pub(super) fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetId> {
+pub fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetId> {
     let bytes = match required(asset_id) {
         Ok(bytes) => bytes,
         Err(err) => {

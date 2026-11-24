@@ -155,13 +155,13 @@ animation-scheduling-feedback-follow-on:
 [private, group("animation")]
 [metadata("id=animation.scheduling.feedback.call-order", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-scheduling-feedback-call-order:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animation::playback::tests::deferred_plays_keep_their_own_handles_in_call_order -- --exact
+    cargo test --locked -p acacia-animation3d-ffi --no-default-features --lib playback::tests::deferred_plays_keep_their_own_handles_in_call_order -- --exact
 
 # Animation scheduling: animation runs after managed callbacks
 [private, group("animation")]
 [metadata("id=animation.scheduling.feedback.after-managed", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-scheduling-feedback-after-managed:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib lifecycle_graph::tests::animation_runs_after_managed_callbacks_across_reconciliation -- --exact
+    cargo test --locked -p acacia-scripting-ffi --no-default-features --lib lifecycle_graph::tests::animation_runs_after_managed_callbacks_across_reconciliation -- --exact
 
 # Animation scheduling: a managed observer sees the finish on its own frame
 [private, group("animation")]
@@ -251,13 +251,13 @@ animation-identity-graph-revision-node-identity:
 [private, group("animation")]
 [metadata("id=animation.identity.invalidated-handle.sprite", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-identity-invalidated-handle-sprite:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animator2d::tests::owned::an_invalid_handle_reads_unknown -- --exact
+    cargo test --locked -p acacia-animation2d-ffi --no-default-features --lib tests::owned::an_invalid_handle_reads_unknown -- --exact
 
 # Animation identity: an empty montage handle reads unknown
 [private, group("animation")]
 [metadata("id=animation.identity.invalidated-handle.montage", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-identity-invalidated-handle-montage:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animation::playback::tests::an_empty_handle_reads_unknown_even_on_a_gone_target -- --exact
+    cargo test --locked -p acacia-animation3d-ffi --no-default-features --lib playback::tests::an_empty_handle_reads_unknown_even_on_a_gone_target -- --exact
 
 # Animation identity: begin refuses handles it did not issue
 [private, group("animation")]
@@ -299,7 +299,7 @@ animation-identity-invalidated-handle-managed-pose: fast-managed-native-ffi
 [private, group("animation")]
 [metadata("id=animation.native-managed.results.native-values", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-native-managed-results-native-values:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animation::playback::tests::numeric_results_are_the_managed_contract -- --exact
+    cargo test --locked -p acacia-animation3d-ffi --no-default-features --lib playback::tests::numeric_results_are_the_managed_contract -- --exact
 
 # Animation native and managed: managed results carry the native values
 [private, group("animation")]
@@ -377,25 +377,25 @@ animation-native-managed-callback-failure-tick: fast-managed-native-ffi
 [private, group("animation")]
 [metadata("id=animation.native-managed.owner-gone.sprite-release", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-native-managed-owner-gone-sprite-release:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animator2d::tests::owned::releasing_the_owner_stops_and_reclaims -- --exact
+    cargo test --locked -p acacia-animation2d-ffi --no-default-features --lib tests::owned::releasing_the_owner_stops_and_reclaims -- --exact
 
 # Animation native and managed: a gone sprite target reads target lost and cleans up
 [private, group("animation")]
 [metadata("id=animation.native-managed.owner-gone.sprite-target", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-native-managed-owner-gone-sprite-target:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animator2d::tests::owned::a_target_that_is_gone_reads_target_lost_and_cleanup_succeeds -- --exact
+    cargo test --locked -p acacia-animation2d-ffi --no-default-features --lib tests::owned::a_target_that_is_gone_reads_target_lost_and_cleanup_succeeds -- --exact
 
 # Animation native and managed: an ending owner stops its montage as authored
 [private, group("animation")]
 [metadata("id=animation.native-managed.owner-gone.montage-owner", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-native-managed-owner-gone-montage-owner:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animation::playback::tests::an_owner_ending_stops_its_playback_as_the_montage_authored -- --exact
+    cargo test --locked -p acacia-animation3d-ffi --no-default-features --lib playback::tests::an_owner_ending_stops_its_playback_as_the_montage_authored -- --exact
 
 # Animation native and managed: a gone montage target reads target lost and cleans up
 [private, group("animation")]
 [metadata("id=animation.native-managed.owner-gone.montage-target", "timeout=1800", "host=per-host", "kind=libtest")]
 animation-native-managed-owner-gone-montage-target:
-    cargo test --locked -p acacia-scripting-ffi --features acacia-animation2d,acacia-animation3d,acacia-behavior --lib ffi::animation::playback::tests::a_gone_target_reads_target_lost_and_cleanup_still_succeeds -- --exact
+    cargo test --locked -p acacia-animation3d-ffi --no-default-features --lib playback::tests::a_gone_target_reads_target_lost_and_cleanup_still_succeeds -- --exact
 
 # Animation native and managed: a managed owner releases through native
 [private, group("animation")]

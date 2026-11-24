@@ -36,6 +36,7 @@ acacia-physics3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-physics3d",
     "dep:acacia-physics3d",
+    "acacia-animation3d-ffi?/physics3d",
 ]
 acacia-audio = [
     "acacia-core",
@@ -46,7 +47,7 @@ acacia-audio = [
 ]
 acacia-animation3d = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-animation3d",
+    "dep:acacia-animation3d-ffi",
 ]
 acacia-cameras = [
     "acacia-core",
@@ -137,6 +138,7 @@ acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
     "acacia-scripting-ffi/acacia-rendering3d",
+    "acacia-animation3d-ffi?/rendering3d",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
@@ -165,7 +167,8 @@ acacia-persistence = [
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
-    "acacia-scripting-ffi/acacia-animation2d",
+    "dep:acacia-animation2d-ffi",
+    "acacia-animation3d-ffi?/animation2d",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
@@ -180,7 +183,7 @@ acacia-tilemap3d = [
     "acacia-scripting-ffi/acacia-tilemap3d",
 ]
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
-test-fixtures = ["acacia-scripting-ffi/test-fixtures"]
+test-fixtures = ["acacia-scripting-ffi/test-fixtures", "acacia-animation3d-ffi?/test-fixtures"]
 # What this crate's own tests and benches need from the package crates its
 # package features link. Off in shipped builds, and kept apart from
 # `test-fixtures`, which the managed engine test build turns on.
@@ -195,6 +198,8 @@ test-support = [
 ]
 
 [dependencies]
+acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
+acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }

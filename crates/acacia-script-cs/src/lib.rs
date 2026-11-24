@@ -33,15 +33,6 @@ pub mod ffi {
     pub use acacia_scripting_ffi::ffi::*;
 }
 
-// --- Unified conversions module ---
-// Gated to the packages that actually export conversions: under any other
-// feature set `acacia_scripting_ffi::conversions` is empty and the glob
-// re-export would itself be an unused import.
-#[cfg(feature = "acacia-animation3d")]
-pub mod conversions {
-    pub use acacia_scripting_ffi::conversions::*;
-}
-
 // --- Hosting (stays in this crate, feature-gated) ---
 pub mod hosting;
 

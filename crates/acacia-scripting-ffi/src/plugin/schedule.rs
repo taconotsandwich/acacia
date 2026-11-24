@@ -169,16 +169,6 @@ mod tests;
 fn register_package_hooks() {
     static REGISTER: std::sync::Once = std::sync::Once::new();
     REGISTER.call_once(|| {
-        #[cfg(feature = "acacia-animation3d")]
-        {
-            struct AnimationSchedule;
-            crate::package_hooks::register_schedule_hooks::<AnimationSchedule>(
-                crate::package_hooks::ScheduleHooks {
-                    before_dispatch: Some(crate::ffi::animation::checkpoints::install),
-                    ..Default::default()
-                },
-            );
-        }
         #[cfg(feature = "internal-physics")]
         {
             struct CollisionSchedule;

@@ -1,16 +1,8 @@
-#[cfg(feature = "acacia-animation3d")]
-mod animation;
-#[cfg(feature = "acacia-animation2d")]
-mod animation2d;
 #[cfg(feature = "acacia-rendering2d")]
 mod render2d;
 #[cfg(feature = "acacia-rendering3d")]
 mod render3d;
 
-#[cfg(feature = "acacia-animation3d")]
-pub use animation::AnimationCommand;
-#[cfg(feature = "acacia-animation2d")]
-pub use animation2d::Animation2dCommand;
 #[cfg(feature = "acacia-rendering2d")]
 pub use render2d::Render2dCommand;
 #[cfg(feature = "acacia-rendering3d")]
@@ -26,10 +18,6 @@ pub(super) fn register() {
         render3d::register();
         #[cfg(feature = "acacia-rendering2d")]
         render2d::register();
-        #[cfg(feature = "acacia-animation3d")]
-        animation::register();
-        #[cfg(feature = "acacia-animation2d")]
-        animation2d::register();
     });
 }
 

@@ -4,9 +4,6 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
-#[cfg(feature = "acacia-animation3d")]
-pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
-
 /// FFI-safe four-bone influence data for one skinned vertex.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -157,20 +154,3 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     )
     .unwrap_or_else(|status| status)
 }
-
-#[cfg(feature = "acacia-animation3d")]
-mod blend_shapes;
-#[cfg(feature = "acacia-animation3d")]
-pub use blend_shapes::{
-    acacia_skinned_mesh_renderer_clear_blend_shape_weights,
-    acacia_skinned_mesh_renderer_find_blend_shape,
-    acacia_skinned_mesh_renderer_get_blend_shape_count,
-    acacia_skinned_mesh_renderer_get_blend_shape_name,
-    acacia_skinned_mesh_renderer_get_blend_shape_state,
-    acacia_skinned_mesh_renderer_get_blend_shape_weight,
-    acacia_skinned_mesh_renderer_get_blend_shape_weight_index,
-    acacia_skinned_mesh_renderer_get_morph_binding_weight,
-    acacia_skinned_mesh_renderer_set_blend_shape_weight,
-    acacia_skinned_mesh_renderer_set_blend_shape_weight_index,
-    acacia_skinned_mesh_renderer_set_morph_binding_weight,
-};

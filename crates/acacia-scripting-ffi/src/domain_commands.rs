@@ -4,10 +4,6 @@ use std::cell::RefCell;
 mod apply;
 mod types;
 
-#[cfg(feature = "acacia-animation2d")]
-pub use types::Animation2dCommand;
-#[cfg(feature = "acacia-animation3d")]
-pub use types::AnimationCommand;
 pub use types::DomainCommand;
 #[cfg(feature = "acacia-rendering2d")]
 pub use types::Render2dCommand;

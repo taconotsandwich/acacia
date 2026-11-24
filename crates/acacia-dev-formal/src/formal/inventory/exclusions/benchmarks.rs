@@ -380,11 +380,11 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-scripting-core benchmark `script_command_queue` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-scripting-ffi",
+        package: "acacia-animation3d-ffi",
         target: "animation_state_playback",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-scripting-ffi benchmark `animation_state_playback` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-animation3d-ffi benchmark `animation_state_playback` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-scripting-ffi",

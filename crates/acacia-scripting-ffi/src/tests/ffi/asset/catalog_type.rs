@@ -138,16 +138,6 @@ fn every_request_id_is_the_id_its_rust_type_declares() {
     {
         assert_requestable::<acacia_video::VideoClip>();
     }
-    #[cfg(feature = "acacia-animation3d")]
-    {
-        assert_requestable::<acacia_animation3d::AnimationClip3D>();
-        assert_requestable::<acacia_animation3d::montage::Montage>();
-        assert_requestable::<acacia_animation3d::MorphTargetData>();
-    }
-    #[cfg(feature = "acacia-animation2d")]
-    {
-        assert_requestable::<acacia_animation2d::SpriteAnimationClip>();
-    }
 }
 
 /// One asset type the managed side may ask for, checked through its const so

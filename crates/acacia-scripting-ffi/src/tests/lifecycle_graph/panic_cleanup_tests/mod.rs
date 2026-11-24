@@ -78,10 +78,11 @@ fn enqueue_stale_work(world: &mut acacia_ecs::World) {
     script_commands::push_world_command(|world| {
         world.resource_mut::<StaleWorldCommandRuns>().0 += 1;
     });
-    #[cfg(feature = "acacia-animation2d")]
-    crate::domain_commands::push_domain_command(
-        crate::domain_commands::Animation2dCommand::Pause { entity: target },
-    );
+    struct StaleDomainCommand;
+    crate::domain_commands::register_domain_command::<StaleDomainCommand>(|world, _| {
+        world.resource_mut::<StaleWorldCommandRuns>().0 += 1;
+    });
+    crate::domain_commands::push_domain_command(StaleDomainCommand);
 }
 
 fn write_ok_response(packet: &mut [u8], request: PacketHeader) -> u32 {
@@ -154,7 +155,6 @@ fn schedule_panic_discards_every_script_queue_before_the_next_run() {
     assert!(!CALLBACK_FAILED.load(Ordering::Acquire));
     assert!(!app.world.resource::<FixedTimestep>().in_fixed_update);
     assert!(script_commands::take_commands().is_empty());
-    #[cfg(feature = "acacia-animation2d")]
     assert!(crate::domain_commands::take_domain_commands().is_empty());
 
     app.update();

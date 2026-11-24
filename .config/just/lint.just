@@ -42,7 +42,9 @@ _lint-runtime *args:
         -p acacia-acceptance-native-script-probe \
         -p acacia-acl \
         -p acacia-animation2d \
+        -p acacia-animation2d-ffi \
         -p acacia-animation3d \
+        -p acacia-animation3d-ffi \
         -p acacia-api-desc \
         -p acacia-api-manifest \
         -p acacia-app \

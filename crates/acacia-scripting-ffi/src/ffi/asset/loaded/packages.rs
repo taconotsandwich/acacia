@@ -11,8 +11,6 @@ pub(super) fn register() {
         }
         #[cfg(feature = "acacia-audio")]
         super::register_loaded_asset_query(audio_clip);
-        #[cfg(feature = "acacia-animation3d")]
-        super::register_loaded_asset_query(animation_clip);
     });
 }
 
@@ -108,16 +106,5 @@ fn diffusion_profile(handle: u64) -> Option<super::info::DiffusionProfileInfo> {
             profile.thickness_range.x,
             profile.thickness_range.y,
         ],
-    })
-}
-
-#[cfg(feature = "acacia-animation3d")]
-fn animation_clip(handle: u64) -> Option<super::info::AnimationClipInfo> {
-    let asset =
-        acacia_scripting_core::assets::loaded_asset::<acacia_animation3d::AnimationClip3D>(handle)?;
-    Some(super::info::AnimationClipInfo {
-        duration: asset.duration,
-        sample_rate: asset.sample_rate,
-        track_count: asset.tracks.track_count(),
     })
 }

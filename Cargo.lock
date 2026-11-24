@@ -184,6 +184,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-animation2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-render2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+ "toml",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-animation3d"
 version = "0.1.0"
 dependencies = [
@@ -212,6 +230,35 @@ dependencies = [
  "tracing",
  "uuid",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-animation3d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation2d",
+ "acacia-animation2d-ffi",
+ "acacia-animation3d",
+ "acacia-app",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-physics3d",
+ "acacia-render2d",
+ "acacia-render3d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "criterion",
+ "glam 0.34.2",
+ "serde",
+ "serde_json",
+ "toml",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -3053,6 +3100,8 @@ dependencies = [
 name = "acacia-script-cs"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d-ffi",
+ "acacia-animation3d-ffi",
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
@@ -3195,8 +3244,6 @@ dependencies = [
 name = "acacia-scripting-ffi"
 version = "0.1.0"
 dependencies = [
- "acacia-animation2d",
- "acacia-animation3d",
  "acacia-app",
  "acacia-audio",
  "acacia-behavior",

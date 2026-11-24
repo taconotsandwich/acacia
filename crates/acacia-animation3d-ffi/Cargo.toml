@@ -1,0 +1,52 @@
+[package]
+name = "acacia-animation3d-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+rendering3d = ["dep:acacia-render3d"]
+physics3d = ["dep:acacia-physics3d"]
+animation2d = ["dep:acacia-animation2d", "dep:acacia-animation2d-ffi", "dep:acacia-render2d"]
+test-fixtures = ["acacia-binary/authoring", "acacia-loader/authoring"]
+benchmarks = []
+
+[dependencies]
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+glam.workspace = true
+uuid.workspace = true
+tracing.workspace = true
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime"] }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["render"], optional = true }
+acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["render"], optional = true }
+acacia-render3d = { path = "../acacia-render3d", default-features = false, optional = true }
+acacia-physics3d = { path = "../acacia-physics3d", default-features = false, optional = true }
+acacia-app = { path = "../acacia-app" }
+acacia-binary = { path = "../acacia-binary" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+criterion.workspace = true
+toml.workspace = true
+
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "animation_state_playback"
+harness = false
+required-features = ["benchmarks"]

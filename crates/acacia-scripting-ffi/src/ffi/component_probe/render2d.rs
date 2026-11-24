@@ -33,14 +33,6 @@ pub(super) fn exists(
                 .get_component::<acacia_render2d::Camera2D>(entity)
                 .is_some()
         ),
-        36 => gated_component_exists!(
-            36,
-            feature = "acacia-animation2d",
-            acacia_animation2d::Animator2D,
-            world
-                .get_component::<acacia_animation2d::Animator2D>(entity)
-                .is_some()
-        ),
         37 => gated_component_exists!(
             37,
             feature = "acacia-lighting2d",

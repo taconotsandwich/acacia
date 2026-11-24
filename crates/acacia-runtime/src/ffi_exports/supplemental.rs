@@ -62,12 +62,6 @@ pub(super) fn retain_supplemental_ffi_exports() {
     #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
     retain_navigation_test_exports();
     retain!(acacia_script_cs::package_ffi::register);
-    #[cfg(all(
-        feature = "acacia-animation2d",
-        feature = "acacia-animation3d",
-        feature = "test-fixtures"
-    ))]
-    retain_animation_test_exports();
     #[cfg(feature = "internal-server-http")]
     retain_http_exports();
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -82,26 +76,6 @@ fn retain_application_path_exports() {
 fn retain_script_quarantine_exports() {
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_count);
     retain!(acacia_script_cs::ffi::script::acacia_script_quarantine_get_name);
-}
-
-#[cfg(all(
-    feature = "acacia-animation2d",
-    feature = "acacia-animation3d",
-    feature = "test-fixtures"
-))]
-fn retain_animation_test_exports() {
-    use acacia_script_cs::ffi::animation_test_fixtures as fixtures;
-    retain!(fixtures::acacia_test_animation_world_install);
-    retain!(fixtures::acacia_test_animation_world_uninstall);
-    retain!(fixtures::acacia_test_animation_load_sprite_clip);
-    retain!(fixtures::acacia_test_animation_step);
-    retain!(fixtures::acacia_test_animation_begin_script);
-    retain!(fixtures::acacia_test_animation_end_script);
-    retain!(fixtures::acacia_test_animation_load_pose_clip);
-    retain!(fixtures::acacia_test_animation_load_montage);
-    retain!(fixtures::acacia_test_animation_load_graph);
-    retain!(fixtures::acacia_test_animator3d_attach);
-    retain!(fixtures::acacia_test_animation_catalog_unloadable);
 }
 
 #[cfg(all(feature = "internal-navigation", feature = "test-fixtures"))]
