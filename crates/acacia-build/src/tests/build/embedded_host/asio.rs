@@ -78,28 +78,13 @@ fn audio_hosts_resolve_backend_dependencies_outside_the_engine_workspace() {
             {
                 continue;
             }
-            let package = package(name);
-            if matches!(name, "cpal" | "asio-sys") {
-                let source = workspace_root().join("vendor/cpal");
-                let source = if name == "asio-sys" {
-                    source.join(name)
-                } else {
-                    source
-                };
-                assert_eq!(
-                    dunce::canonicalize(package.manifest_path.as_std_path()).unwrap(),
-                    dunce::canonicalize(source.join("Cargo.toml")).unwrap(),
-                    "{feature} must resolve the pinned {name} sources outside the workspace"
-                );
-            } else {
-                assert!(
-                    package
-                        .source
-                        .as_ref()
-                        .is_some_and(cargo_metadata::Source::is_crates_io),
-                    "{feature} must resolve {name} from crates.io"
-                );
-            }
+            assert!(
+                package(name)
+                    .source
+                    .as_ref()
+                    .is_some_and(cargo_metadata::Source::is_crates_io),
+                "{feature} must resolve {name} from crates.io"
+            );
         }
         let resolved = metadata.resolve.as_ref().unwrap();
         assert!(resolved.nodes.iter().any(|node| {
