@@ -16,13 +16,49 @@ use acacia_import_support::sprite_emit::{
 use acacia_import_support::sprite_settings::TextureColorSpace;
 #[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_slicing::slice_sprites;
+use acacia_import_support::terrain_settings::TerrainImageSettings;
 
 use crate::image_import_settings::{
     ImageAssetKind, ImageImportSettings, decode_image_import_settings,
 };
 
 #[derive(Default)]
-pub struct ImageImporter;
+pub struct ImageImporter {
+    terrain_importer: Option<Box<dyn TerrainImageImporter>>,
+}
+
+pub(crate) trait TerrainImageImporter: Send + Sync + 'static {
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        analysis: ImportAnalysis,
+        settings: &TerrainImageSettings,
+    ) -> Result<ImportAnalysis, AssetRegistryError>;
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        settings: &TerrainImageSettings,
+    ) -> Result<ImportResult, AssetRegistryError>;
+}
+
+impl ImageImporter {
+    pub(crate) fn with_terrain_importer(
+        mut self,
+        terrain_importer: impl TerrainImageImporter,
+    ) -> Self {
+        self.terrain_importer = Some(Box::new(terrain_importer));
+        self
+    }
+
+    fn terrain_importer(&self) -> Result<&dyn TerrainImageImporter, AssetRegistryError> {
+        self.terrain_importer.as_deref().ok_or_else(|| {
+            AssetRegistryError::Import(
+                "image asset_kind 'terrain' requires package acacia-terrain3d".to_string(),
+            )
+        })
+    }
+}
 
 /// Importer algorithm identity for ATEX textures and binary-value sprite metadata.
 pub const IMAGE_IMPORTER_ALGORITHM: &str = "atex-straight-texture-whole-blocks-acaciadata";
@@ -63,20 +99,8 @@ impl Importer for ImageImporter {
                 Ok(analysis)
             }
             ImageAssetKind::Terrain => {
-                #[cfg(feature = "acacia-terrain3d")]
-                {
-                    let inputs = crate::terrain_data_importer::terrain_input_paths(
-                        Path::new(request.source_path()),
-                        &settings.terrain,
-                    );
-                    Ok(analysis.with_source_inputs(inputs)?)
-                }
-                #[cfg(not(feature = "acacia-terrain3d"))]
-                {
-                    Err(AssetRegistryError::Import(
-                        "image asset_kind 'terrain' requires package acacia-terrain3d".to_string(),
-                    ))
-                }
+                self.terrain_importer()?
+                    .analyze(request, analysis, &settings.terrain)
             }
         }
     }
@@ -89,19 +113,7 @@ impl Importer for ImageImporter {
         let settings = decode_image_import_settings(ctx.settings())?;
         match settings.asset_kind {
             ImageAssetKind::Terrain => {
-                #[cfg(feature = "acacia-terrain3d")]
-                {
-                    return crate::terrain_data_importer::import_terrain_source_image(
-                        ctx,
-                        &settings.terrain,
-                    );
-                }
-                #[cfg(not(feature = "acacia-terrain3d"))]
-                {
-                    return Err(AssetRegistryError::Import(
-                        "image asset_kind 'terrain' requires package acacia-terrain3d".to_string(),
-                    ));
-                }
+                return self.terrain_importer()?.execute(ctx, &settings.terrain);
             }
             ImageAssetKind::Texture | ImageAssetKind::Sprite => {}
         }

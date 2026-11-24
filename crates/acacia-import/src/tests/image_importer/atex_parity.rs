@@ -46,7 +46,7 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: InputColorSpace) ->
     let source = source_dir.join("texture.png");
     fs::write(&source, png).expect("write source png");
 
-    let importer = ImageImporter;
+    let importer = ImageImporter::default();
     let mut root = importer.settings_schema().defaults().values().clone();
     let texture = root
         .get_mut("texture")

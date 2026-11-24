@@ -29,9 +29,9 @@
 
 use std::path::Path;
 
-use acacia_import_support::terrain_settings::validate_terrain_image_settings;
-pub use acacia_import_support::terrain_settings::{
-    TerrainImageFormat, TerrainImageImportSettings, TerrainImageSettingsError,
+use acacia_import_support::terrain_settings::{
+    TerrainImageFormat, TerrainImageSettings, TerrainImageSettingsError,
+    validate_terrain_image_settings,
 };
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
@@ -55,8 +55,8 @@ pub fn terrain_image_import_settings(
     hole_threshold: u8,
     detail_density: String,
     split: u32,
-) -> Result<TerrainImageImportSettings, TerrainImageSettingsError> {
-    let settings = TerrainImageImportSettings {
+) -> Result<TerrainImageSettings, TerrainImageSettingsError> {
+    let settings = TerrainImageSettings {
         resolution,
         tile_world_size,
         height_range,

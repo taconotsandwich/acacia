@@ -21,7 +21,7 @@ pub enum TerrainImageFormat {
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct TerrainImageImportSettings {
+pub struct TerrainImageSettings {
     pub resolution: u32,
     pub tile_world_size: f32,
     pub height_range: [f32; 2],
@@ -64,7 +64,7 @@ pub enum TerrainImageSettingsError {
 }
 
 pub fn validate_terrain_image_settings(
-    settings: &TerrainImageImportSettings,
+    settings: &TerrainImageSettings,
 ) -> Result<(), TerrainImageSettingsError> {
     if settings.resolution < 2 {
         return Err(TerrainImageSettingsError::ResolutionTooSmall);

@@ -16,7 +16,7 @@ const AUTHOR_MANIFEST: &str = "../acacia-video/src/decode/fixtures/manifest.json
 fn animated_gif_is_owned_by_the_video_importer_in_the_production_catalog() {
     let catalog = acacia_asset::ImporterCatalog::new(vec![
         acacia_asset::ImporterCatalogEntry::from_importer(
-            &crate::image_importer::ImageImporter,
+            &crate::image_importer::ImageImporter::default(),
             acacia_asset::ImporterImplementation::BuiltIn,
             "test-engine",
         )

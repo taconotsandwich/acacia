@@ -7,9 +7,8 @@ use acacia_asset::{
 use acacia_import_support::sprite_settings::{
     SpriteMode, SpriteSettings, TextureColorSpace, TextureSettings,
 };
-use acacia_import_support::terrain_settings::validate_terrain_image_settings;
-pub(crate) use acacia_import_support::terrain_settings::{
-    MAX_GRID_AXIS, MAX_RESOLUTION, TerrainImageImportSettings as TerrainImageSettings,
+use acacia_import_support::terrain_settings::{
+    MAX_GRID_AXIS, MAX_RESOLUTION, TerrainImageSettings, validate_terrain_image_settings,
 };
 use serde::Deserialize;
 

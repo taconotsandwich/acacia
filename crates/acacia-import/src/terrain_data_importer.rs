@@ -4,17 +4,39 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult, ImportStage, Importer,
-    ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput,
+    ImportResult, ImportStage, Importer, ImporterMetadata,
 };
 
-use acacia_import_support::terrain_settings::TerrainImageFormat as TerrainHeightmapFormat;
-
-use crate::image_import_settings::TerrainImageSettings;
+use acacia_import_support::terrain_settings::{
+    TerrainImageFormat as TerrainHeightmapFormat, TerrainImageSettings,
+};
 
 pub const TERRAIN_TILE_IMPORTER_ALGORITHM: &str = "typed-payload";
 
 pub struct TerrainTileImporter;
+
+pub(crate) struct TerrainSourceImageImporter;
+
+impl crate::image_importer::TerrainImageImporter for TerrainSourceImageImporter {
+    fn analyze(
+        &self,
+        request: &ImportAnalyzeRequest,
+        analysis: ImportAnalysis,
+        settings: &TerrainImageSettings,
+    ) -> Result<ImportAnalysis, AssetRegistryError> {
+        let inputs = terrain_input_paths(Path::new(request.source_path()), settings);
+        Ok(analysis.with_source_inputs(inputs)?)
+    }
+
+    fn execute(
+        &self,
+        request: &ImportExecuteRequest,
+        settings: &TerrainImageSettings,
+    ) -> Result<ImportResult, AssetRegistryError> {
+        import_terrain_source_image(request, settings)
+    }
+}
 
 impl Importer for TerrainTileImporter {
     fn metadata(&self) -> ImporterMetadata {
@@ -76,7 +98,7 @@ impl Importer for TerrainTileImporter {
     }
 }
 
-pub(crate) fn terrain_input_paths(source: &Path, settings: &TerrainImageSettings) -> Vec<PathBuf> {
+fn terrain_input_paths(source: &Path, settings: &TerrainImageSettings) -> Vec<PathBuf> {
     let mut inputs = Vec::new();
     let base_dir = source.parent().unwrap_or_else(|| Path::new("."));
     for relative in &settings.splatmaps {

@@ -105,7 +105,11 @@ fn register_render_importers(
     if !package_enabled(PACKAGE_RENDER) {
         return;
     }
-    registry.register_builtin(crate::image_importer::ImageImporter);
+    let image_importer = crate::image_importer::ImageImporter::default();
+    #[cfg(feature = "acacia-terrain3d")]
+    let image_importer = image_importer
+        .with_terrain_importer(crate::terrain_data_importer::TerrainSourceImageImporter);
+    registry.register_builtin(image_importer);
     registry.register_builtin(crate::shader_importer::ShaderImporter);
 }
 

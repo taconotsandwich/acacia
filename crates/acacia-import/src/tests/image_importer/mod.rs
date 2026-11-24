@@ -76,7 +76,7 @@ fn make_png(width: u32, height: u32) -> Vec<u8> {
 
 #[test]
 fn extensions_include_the_owned_image_formats() {
-    let importer = ImageImporter;
+    let importer = ImageImporter::default();
     let exts = importer.metadata().extensions;
     assert!(exts.iter().any(|extension| extension == "png"));
     assert!(exts.iter().any(|extension| extension == "jpg"));
@@ -91,7 +91,7 @@ fn extensions_include_the_owned_image_formats() {
 #[test]
 fn animated_gif_sources_are_not_owned_by_the_image_importer() {
     assert!(
-        !ImageImporter
+        !ImageImporter::default()
             .metadata()
             .extensions
             .iter()
@@ -101,7 +101,7 @@ fn animated_gif_sources_are_not_owned_by_the_image_importer() {
 
 #[test]
 fn importer_reports_binary_algorithm_version() {
-    let importer = ImageImporter;
+    let importer = ImageImporter::default();
     assert_eq!(
         importer.metadata().algorithm_version,
         IMAGE_IMPORTER_ALGORITHM
@@ -122,7 +122,9 @@ fn analysis_accepts_complete_texture_settings() {
         [(source_key, asset_id)].into_iter().collect(),
     )
     .unwrap();
-    let analysis = ImageImporter.analyze(&request).expect("analyze image");
+    let analysis = ImageImporter::default()
+        .analyze(&request)
+        .expect("analyze image");
     assert_eq!(analysis.action_variant(), IMAGE_IMPORTER_ALGORITHM);
 }
 
@@ -143,7 +145,7 @@ fn import_copies_png_to_cache() {
         default_settings(),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
 
@@ -180,7 +182,7 @@ fn import_copies_jpg_to_cache() {
         default_settings(),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
 
@@ -209,7 +211,7 @@ fn import_generates_mip_chain() {
         default_settings(),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
 
@@ -241,7 +243,7 @@ fn import_respects_disabled_mip_generation() {
         settings("texture", 4_096, "auto", false),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
 
@@ -270,7 +272,7 @@ fn imported_texture_loads_as_runtime_image() {
         default_settings(),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");
@@ -308,7 +310,7 @@ fn import_downscales_oversized_image() {
         settings("texture", 2, "auto", true),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
 
@@ -339,7 +341,7 @@ fn import_writes_compressed_pixel_format() {
         settings("texture", 4_096, "bc7", true),
     );
 
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
 
@@ -417,7 +419,7 @@ fn import_source(
         default_settings(),
         target,
     );
-    let result = ImageImporter
+    let result = ImageImporter::default()
         .execute(&ctx, &mut ())
         .expect("import should succeed");
     let cached = fs::read(&result.outputs[0].output_path).expect("read cached file");

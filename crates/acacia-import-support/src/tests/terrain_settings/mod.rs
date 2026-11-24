@@ -1,7 +1,7 @@
 use super::*;
 
-fn settings(resolution: u32, split: u32) -> TerrainImageImportSettings {
-    TerrainImageImportSettings {
+fn settings(resolution: u32, split: u32) -> TerrainImageSettings {
+    TerrainImageSettings {
         resolution,
         tile_world_size: 256.0,
         height_range: [0.0, 1.0],
