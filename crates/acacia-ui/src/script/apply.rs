@@ -143,6 +143,7 @@ fn apply_one(
         | Command::TryFindCollectionItem(_)
         | Command::TryGetCollectionCount(_)
         | Command::ResolveState(_) => super::query::apply(store, arena, data),
+        Command::FindAll(args) => super::query::find_all(store, arena, out, args),
         Command::TryGetState(args) => boolean_value(read(store, args.element, |state| {
             state
                 .custom_state(args.element, args.state)

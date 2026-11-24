@@ -41,8 +41,8 @@ use crate::{
     UiTransformOpKind, UiTransformScale, UiValue, UiValueKind,
 };
 use crate::{
-    UiCommandCanvas, UiCommandCollection, UiCommandFindElement, UiCommandFindItem,
-    UiCommandStateName,
+    UiCommandCanvas, UiCommandCollection, UiCommandFindAll, UiCommandFindElement,
+    UiCommandFindItem, UiCommandStateName,
 };
 
 /// Every named type in the ABI, in manifest order.
@@ -213,6 +213,7 @@ pub fn types() -> Vec<AbiTypeDesc> {
         record::<UiDrawRecord>(),
         record::<UiCommandDrawList>(),
         record::<UiCommandTargetText>(),
+        record::<UiCommandFindAll>(),
         enumeration::<UiPresentationCommandKind>(),
         union_of::<UiPresentationCommand>(),
         // src/command.rs

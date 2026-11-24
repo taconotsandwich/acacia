@@ -6,22 +6,88 @@
 //! all decide which rules apply.
 //! Structure and authored identity come from the shared document underneath.
 
+use std::collections::HashMap;
+use std::ops::Range;
+use std::sync::{Arc, Mutex, PoisonError};
+
 use acacia_ui_api::UiStateId;
-use acacia_ui_style::{Declaration, DomAccess, PseudoState};
+use acacia_ui_style::{CanonicalSelector, Declaration, DomAccess, PseudoState};
 
 use super::{MountedDom, MountedUiInstance};
 
+/// How many selector sources one instance keeps parsed.
+pub(crate) const SELECTOR_CACHE_CAPACITY: usize = 256;
+
+/// What one source parsed to: its selector list, or nothing when it is not
+/// one.
+type Parsed = Option<Arc<[CanonicalSelector]>>;
+
+/// The selector lists one instance has parsed, keyed by their source.
+///
+/// A script that asks the same query every frame reads the parsed list back
+/// instead of parsing it again, and a source that does not parse is
+/// remembered as not parsing. A full cache starts over, so selectors a script
+/// builds at runtime cannot grow it without bound. Parsing does not depend on
+/// the document, so nothing the document does invalidates an entry.
+#[derive(Default)]
+pub(crate) struct SelectorCache {
+    parsed: Mutex<HashMap<Box<str>, Parsed>>,
+}
+
+impl SelectorCache {
+    /// The selector list `source` spells, or `None` when it spells none.
+    pub(crate) fn parse(&self, source: &str) -> Parsed {
+        let mut parsed = self.parsed.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(selectors) = parsed.get(source) {
+            return selectors.clone();
+        }
+        if parsed.len() >= SELECTOR_CACHE_CAPACITY {
+            parsed.clear();
+        }
+        let selectors = acacia_ui_style::parse_selector_list(source)
+            .ok()
+            .map(Arc::from);
+        parsed.insert(source.into(), selectors.clone());
+        selectors
+    }
+}
+
 impl MountedUiInstance {
+    /// The first element `source` matches among the nodes local to `origin`:
+    /// the record `origin` was projected into, or the authored document.
     pub(crate) fn find_local_selector(&self, origin: u32, source: &str) -> Option<u32> {
-        let selectors = acacia_ui_style::parse_selector_list(source).ok()?;
-        let (scope, range) = if let Some((view, item)) = self.projected_item(origin) {
-            let item = &self.collections.projection(view)?.items[item];
-            (item.root, item.root..item.root + item.length)
-        } else {
-            (self.dom.root, 0..self.authored_children.len() as u32)
+        let selectors = self.selectors.parse(source)?;
+        let (scope, range) = match self.projected_item(origin) {
+            Some((view, item)) => {
+                let item = &self.collections.projection(view)?.items[item];
+                (item.root, item.root..item.root + item.length)
+            }
+            None => self.authored_scope(),
         };
+        self.matching(&selectors, scope, range).next()
+    }
+
+    /// Every authored element `source` matches, in document order, or `None`
+    /// when `source` is not a selector list.
+    pub(crate) fn find_all_selector(&self, source: &str) -> Option<Vec<u32>> {
+        let selectors = self.selectors.parse(source)?;
+        let (scope, range) = self.authored_scope();
+        Some(self.matching(&selectors, scope, range).collect())
+    }
+
+    /// The authored document: its root is what `:scope` names.
+    fn authored_scope(&self) -> (u32, Range<u32>) {
+        (self.dom.root, 0..self.authored_children.len() as u32)
+    }
+
+    fn matching<'a>(
+        &'a self,
+        selectors: &'a [CanonicalSelector],
+        scope: u32,
+        range: Range<u32>,
+    ) -> impl Iterator<Item = u32> + 'a {
         let view = self.view();
-        range.into_iter().find(|&node| {
+        range.filter(move |&node| {
             self.dom.nodes[node as usize].is_element()
                 && selectors
                     .iter()

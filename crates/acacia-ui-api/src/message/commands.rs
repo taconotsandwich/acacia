@@ -92,6 +92,9 @@ impl UiMessage<'_> {
             C::ResolveState(a) => {
                 self.string(a.name)?;
             }
+            C::FindAll(a) => {
+                self.string(a.selector)?;
+            }
             _ => {}
         }
         Ok(())

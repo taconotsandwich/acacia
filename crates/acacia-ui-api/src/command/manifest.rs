@@ -8,7 +8,8 @@
 use super::tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 use super::{
     UiCommandCanvas, UiCommandCollection, UiCommandCollectionFocus, UiCommandDrawList,
-    UiCommandFindElement, UiCommandFindItem, UiCommandStateName, UiCommandTargetText,
+    UiCommandFindAll, UiCommandFindElement, UiCommandFindItem, UiCommandStateName,
+    UiCommandTargetText,
 };
 use crate::abi::{AbiPayload8, AbiRecord, AbiType, UiBool};
 use crate::arena::{UiSliceRef, UiStringRef};
@@ -280,6 +281,8 @@ crate::abi_union! {
             ReplaceDrawList = 26 (arguments: UiCommandDrawList),
             /// Put text in place of a text field's selection, as typing does.
             TryReplaceSelection = 27 (arguments: UiCommandTargetText),
+            /// Find every element of one document that matches a selector list.
+            FindAll = 28 (arguments: UiCommandFindAll),
         }
     }
 }
@@ -321,5 +324,6 @@ const _: () = {
     assert!(starts_with_command(UiCommandHitTest::ABI_FIELDS));
     assert!(starts_with_command(UiCommandDrawList::ABI_FIELDS));
     assert!(starts_with_command(UiCommandTargetText::ABI_FIELDS));
+    assert!(starts_with_command(UiCommandFindAll::ABI_FIELDS));
     assert!(core::mem::size_of::<UiPresentationCommand>() == 152);
 };

@@ -1,5 +1,6 @@
+use super::arena::UiMessageArena;
 use super::value::{arena_text, selection_key};
-use crate::mounted::UiDocumentStore;
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_api::*;
 pub(super) fn apply(
     store: &UiDocumentStore,
@@ -19,11 +20,7 @@ pub(super) fn apply(
             ResultValue::DocumentInstance(state.document_instance())
         }
         Command::TryFindElement(args) => {
-            let state = store
-                .iter()
-                .find(|(_, state)| state.document_instance() == args.document_instance)
-                .map(|(_, state)| state)
-                .ok_or(UiCommandError::UnknownElement)?;
+            let state = document(store, args.document_instance)?;
             let id = arena_text(arena, args.authored_id)?;
             ResultValue::Element(
                 state
@@ -44,11 +41,7 @@ pub(super) fn apply(
             )
         }
         Command::TryGetCollectionCount(args) => {
-            let state = store
-                .iter()
-                .find(|(_, state)| state.document_instance() == args.document_instance)
-                .map(|(_, state)| state)
-                .ok_or(UiCommandError::UnknownElement)?;
+            let state = document(store, args.document_instance)?;
             let records = crate::presentation_collection(state, args.collection)?;
             ResultValue::Value(UiValue::integer(records.len() as i64))
         }
@@ -56,6 +49,37 @@ pub(super) fn apply(
         _ => return Err(UiCommandError::WrongValueKind),
     };
     Ok(UiCommandResultValue::new(value))
+}
+
+/// Every authored element of one document the selector list in `args`
+/// matches, in document order. A selector that matches nothing answers an
+/// empty list; a source that is not a selector list is refused.
+pub(super) fn find_all(
+    store: &UiDocumentStore,
+    arena: &[u8],
+    out: &mut UiMessageArena,
+    args: UiCommandFindAll,
+) -> Result<UiCommandResultValue, UiCommandError> {
+    let state = document(store, args.document_instance)?;
+    let selector = arena_text(arena, args.selector)?;
+    let nodes = state
+        .find_all_selector(selector)
+        .ok_or(UiCommandError::WrongValueKind)?;
+    let elements: Vec<UiElementId> = nodes.into_iter().map(|node| state.identify(node)).collect();
+    Ok(UiCommandResultValue::new(
+        UiCommandResultValueData::Elements(out.push_slice(&elements)),
+    ))
+}
+
+fn document(
+    store: &UiDocumentStore,
+    instance: UiDocumentInstanceId,
+) -> Result<&MountedUiInstance, UiCommandError> {
+    store
+        .iter()
+        .find(|(_, state)| state.document_instance() == instance)
+        .map(|(_, state)| state)
+        .ok_or(UiCommandError::UnknownElement)
 }
 
 /// The custom state `args` names, interned. A state is a name, so resolving

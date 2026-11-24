@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Acacia.Engine.UI;
 
 internal static partial class UiWire
@@ -13,6 +15,7 @@ internal static partial class UiWire
         internal uint State { get; init; }
         internal ulong Document { get; init; }
         internal UiPropertyValue? Property { get; init; }
+        internal ImmutableArray<UiElementId> Elements { get; init; } = ImmutableArray<UiElementId>.Empty;
     }
 
     internal static Result DecodeResult(ReadOnlySpan<byte> message)
@@ -24,7 +27,7 @@ internal static partial class UiWire
         if (ReadU64(result, UiAbi.UiCommandResult.command) != 1) throw Malformed("result names another command");
         var error = result.Slice(UiAbi.UiCommandResult.error, UiAbi.UiOptionCommandError.Size);
         var value = result.Slice(UiAbi.UiCommandResult.value, UiAbi.UiCommandResultValue.Size);
-        uint kind = ReadEnum(value, 0, UiAbi.UiCommandResultValue.Property, "result kind");
+        uint kind = ReadEnum(value, 0, UiAbi.UiCommandResultValue.Elements, "result kind");
         RequireZero(value[4..UiAbi.UiCommandResultValue.Payload], "result reserved bytes");
         var data = value[UiAbi.UiCommandResultValue.Payload..];
         int activeBytes = kind switch
@@ -38,6 +41,7 @@ internal static partial class UiWire
             UiAbi.UiCommandResultValue.State => 4,
             UiAbi.UiCommandResultValue.DocumentInstance => 8,
             UiAbi.UiCommandResultValue.Property => UiAbi.UiPropertyValue.Size,
+            UiAbi.UiCommandResultValue.Elements => UiAbi.UiSliceRef.Size,
             _ => throw Malformed("unknown result kind"),
         };
         RequireZero(data[activeBytes..], "result payload");
@@ -59,7 +63,20 @@ internal static partial class UiWire
             UiAbi.UiCommandResultValue.State => new() { State = ReadU32(data, 0) },
             UiAbi.UiCommandResultValue.DocumentInstance => new() { Document = ReadU64(data, 0) },
             UiAbi.UiCommandResultValue.Property => new() { Property = ReadPropertyValue(message, envelope, data[..UiAbi.UiPropertyValue.Size]) },
+            UiAbi.UiCommandResultValue.Elements => new() { Elements = ReadElementIds(message, envelope, data[..UiAbi.UiSliceRef.Size]) },
             _ => throw Malformed("unknown result kind"),
         };
+    }
+
+    private static ImmutableArray<UiElementId> ReadElementIds(ReadOnlySpan<byte> message, Envelope envelope, ReadOnlySpan<byte> reference)
+    {
+        uint offset = ReadU32(reference, UiAbi.UiSliceRef.offset);
+        uint count = ReadU32(reference, UiAbi.UiSliceRef.count);
+        if (count > MaxListCount) throw Malformed($"an element list of {count} is longer than the ABI allows");
+        var bytes = ArenaSlice(message, envelope, "element list", offset, count * (uint)UiAbi.UiElementId.Size, UiAbi.UiElementId.Align);
+        var elements = ImmutableArray.CreateBuilder<UiElementId>((int)count);
+        for (int index = 0; index < count; index++)
+            elements.Add(ReadElementId(bytes.Slice(index * UiAbi.UiElementId.Size, UiAbi.UiElementId.Size)));
+        return elements.MoveToImmutable();
     }
 }

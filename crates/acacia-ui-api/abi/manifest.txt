@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 157
+types 158
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -823,6 +823,11 @@ record UiCommandTargetText size=32 align=8 lifetime=arena
   field element: UiElementId offset=8 size=16 align=8 lifetime=inline
   field text: UiStringRef offset=24 size=8 align=4 lifetime=arena
 
+record UiCommandFindAll size=24 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field selector: UiStringRef offset=16 size=8 align=4 lifetime=arena
+
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGet = 0
   variant TrySet = 1
@@ -852,6 +857,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryFocusCollectionItem = 25
   variant ReplaceDrawList = 26
   variant TryReplaceSelection = 27
+  variant FindAll = 28
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGet = 0 payload=UiCommandTargetProperty
@@ -882,6 +888,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryFocusCollectionItem = 25 payload=UiCommandCollectionFocus
   variant ReplaceDrawList = 26 payload=UiCommandDrawList
   variant TryReplaceSelection = 27 payload=UiCommandTargetText
+  variant FindAll = 28 payload=UiCommandFindAll
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
@@ -903,6 +910,7 @@ enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant State = 6
   variant DocumentInstance = 7
   variant Property = 8
+  variant Elements = 9
 
 union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=112 lifetime=arena
   variant None = 0
@@ -914,6 +922,7 @@ union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKin
   variant State = 6 payload=UiStateId
   variant DocumentInstance = 7 payload=UiDocumentInstanceId
   variant Property = 8 payload=UiPropertyValue
+  variant Elements = 9 payload=UiSliceRef element=UiElementId
 
 record UiCommandResult size=144 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline

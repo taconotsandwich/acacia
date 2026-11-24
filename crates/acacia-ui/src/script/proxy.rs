@@ -249,7 +249,8 @@ impl Proxy {
             | Command::TryFindCollectionItem(_)
             | Command::TryGetCollectionCount(_)
             | Command::TryGetTreeExpanded(_)
-            | Command::TryFocusCollectionItem(_) => Reach::Live,
+            | Command::TryFocusCollectionItem(_)
+            | Command::FindAll(_) => Reach::Live,
         }
     }
 

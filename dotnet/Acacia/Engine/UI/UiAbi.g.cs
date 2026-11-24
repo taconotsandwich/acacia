@@ -1202,6 +1202,14 @@ internal static class UiAbi
         internal const int @element = 8;
         internal const int @text = 24;
     }
+    internal static class UiCommandFindAll
+    {
+        internal const int Size = 24;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @document_instance = 8;
+        internal const int @selector = 16;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1234,6 +1242,7 @@ internal static class UiAbi
         internal const uint TryFocusCollectionItem = 25;
         internal const uint ReplaceDrawList = 26;
         internal const uint TryReplaceSelection = 27;
+        internal const uint FindAll = 28;
     }
     internal static class UiPresentationCommand
     {
@@ -1268,6 +1277,7 @@ internal static class UiAbi
         internal const uint TryFocusCollectionItem = 25;
         internal const uint ReplaceDrawList = 26;
         internal const uint TryReplaceSelection = 27;
+        internal const uint FindAll = 28;
     }
     internal static class UiCommandError
     {
@@ -1295,6 +1305,7 @@ internal static class UiAbi
         internal const uint State = 6;
         internal const uint DocumentInstance = 7;
         internal const uint Property = 8;
+        internal const uint Elements = 9;
     }
     internal static class UiCommandResultValue
     {
@@ -1310,6 +1321,7 @@ internal static class UiAbi
         internal const uint State = 6;
         internal const uint DocumentInstance = 7;
         internal const uint Property = 8;
+        internal const uint Elements = 9;
     }
     internal static class UiCommandResult
     {

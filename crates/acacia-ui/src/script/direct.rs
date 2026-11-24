@@ -92,6 +92,9 @@ pub(super) fn direct_result(
             UiCommandResultValueData::Property(value) => UiCommandResultValueData::Property(
                 rewrite_property(value, arena.bytes(), &mut writer)?,
             ),
+            UiCommandResultValueData::Elements(list) => {
+                UiCommandResultValueData::Elements(rewrite_list(list, arena.bytes(), &mut writer)?)
+            }
             value => value,
         };
         result.value = UiCommandResultValue::new(value);

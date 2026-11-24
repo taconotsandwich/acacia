@@ -341,6 +341,8 @@ pub struct MountedUiInstance {
     /// recorded damage stales the semantic tree, so each derivation counts,
     /// and so does a binding slot taking a value that damaged nothing.
     pub(crate) presentation_revision: u64,
+    /// The selector lists queries against this instance have parsed.
+    pub(crate) selectors: select::SelectorCache,
 }
 
 impl MountedUiInstance {
@@ -444,6 +446,7 @@ impl MountedUiInstance {
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
             presentation_revision: 0,
+            selectors: select::SelectorCache::default(),
         };
         // An unwritten visibility slot must never expose its element, even
         // on the first frame of a new or replacement mount.

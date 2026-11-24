@@ -24,6 +24,24 @@ impl UiPresentationCommands {
             }),
         )
     }
+    /// Every authored element of the document `selector` matches, answered
+    /// in document order.
+    pub fn find_all(
+        &mut self,
+        document_instance: UiDocumentInstanceId,
+        selector: &str,
+    ) -> UiCommandId {
+        let command = self.claim();
+        let selector = self.arena.push_str(selector);
+        self.push(
+            command,
+            UiPresentationCommandData::FindAll(UiCommandFindAll {
+                command,
+                document_instance,
+                selector,
+            }),
+        )
+    }
     pub fn find_collection_item(
         &mut self,
         view: UiElementId,

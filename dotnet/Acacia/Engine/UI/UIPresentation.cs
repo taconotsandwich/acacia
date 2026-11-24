@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Collections.Immutable;
 using System.Numerics;
 namespace Acacia.Engine.UI;
 
@@ -19,6 +20,12 @@ public readonly record struct UiPresentationHit(ulong Window, UiElementId? Eleme
 {
     public bool Hit => Element.HasValue;
 }
+
+/// <summary>
+/// A CSS selector list, such as <c>"#title"</c> or <c>".row > label"</c>, that
+/// names elements by what they are rather than by one authored id.
+/// </summary>
+public readonly record struct UiSelector(string Text);
 
 public sealed partial class UiPresentation
 {
@@ -84,6 +91,32 @@ public sealed partial class UiPresentation
         });
         element = answer.Element.GetValueOrDefault();
         return answer.Success;
+    }
+    /// <summary>
+    /// The first element of this document <paramref name="selector"/> matches,
+    /// in document order. Finding none is refused as an unknown element.
+    /// </summary>
+    public bool TryFindElement(UiSelector selector, out UiElementId element)
+    {
+        var elements = FindAll(selector);
+        element = elements.IsEmpty ? default : elements[0];
+        if (elements.IsEmpty) LastCommandError ??= UiCommandError.UnknownElement;
+        return !elements.IsEmpty;
+    }
+    /// <summary>
+    /// Every element of this document <paramref name="selector"/> matches, in
+    /// document order. A selector that matches nothing answers an empty array,
+    /// and so does a refused one, which also sets <see cref="LastCommandError"/>.
+    /// </summary>
+    public ImmutableArray<UiElementId> FindAll(UiSelector selector)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(selector.Text, nameof(selector));
+        var document = Document;
+        var answer = Call(UiAbi.UiPresentationCommand.FindAll, UiAbi.UiCommandFindAll.Size, (b, a) => {
+            UiMessageBuilder.U64(a, UiAbi.UiCommandFindAll.document_instance, document.Value);
+            b.Text(a, UiAbi.UiCommandFindAll.selector, selector.Text);
+        });
+        return answer.Elements;
     }
     public bool TryFindCollectionItem(UiElementId view, UiCollectionKey key, string authoredId, out UiElementId element)
     {

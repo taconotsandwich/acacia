@@ -1,12 +1,13 @@
-//! A command batch is refused whole when a property value it carries points
-//! outside the message.
+//! A command batch is refused whole when a property value or selector it
+//! carries points outside the message.
 
 use crate::abi::AbiError;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::{
-    UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommands,
+    UiCommandFindAll, UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData,
+    UiPresentationCommands,
 };
-use crate::ids::{UiCommandId, UiElementId, UiPropertyId};
+use crate::ids::{UiCommandId, UiDocumentInstanceId, UiElementId, UiPropertyId};
 use crate::message::{UiMessage, UiMessageRootKind, UiMessageWriter};
 use crate::style::{UiPropertyValue, UiPropertyValueData, UiRange};
 use crate::value::UiCollectionKey;
@@ -17,17 +18,10 @@ const OUTSIDE: UiStringRef = UiStringRef {
     byte_len: 4,
 };
 
-/// One batch setting a property to the value `build` writes into the arena.
-fn set(build: impl FnOnce(&mut UiMessageWriter) -> UiPropertyValueData) -> Vec<u8> {
+/// One batch holding the command `build` writes into the arena.
+fn batch(build: impl FnOnce(&mut UiMessageWriter) -> UiPresentationCommandData) -> Vec<u8> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
-    let value = UiPropertyValue::new(build(&mut writer));
-    let command =
-        UiPresentationCommand::new(UiPresentationCommandData::TrySet(UiCommandTargetValue {
-            command: UiCommandId::new(1),
-            element: UiElementId::new(1, 1),
-            property: UiPropertyId::TEXT,
-            value,
-        }));
+    let command = UiPresentationCommand::new(build(&mut writer));
     let commands = writer.push_list(&[command]).unwrap();
     writer
         .finish(&UiPresentationCommands {
@@ -35,6 +29,29 @@ fn set(build: impl FnOnce(&mut UiMessageWriter) -> UiPropertyValueData) -> Vec<u
             commands,
         })
         .unwrap()
+}
+
+/// One batch setting a property to the value `build` writes into the arena.
+fn set(build: impl FnOnce(&mut UiMessageWriter) -> UiPropertyValueData) -> Vec<u8> {
+    batch(|writer| {
+        UiPresentationCommandData::TrySet(UiCommandTargetValue {
+            command: UiCommandId::new(1),
+            element: UiElementId::new(1, 1),
+            property: UiPropertyId::TEXT,
+            value: UiPropertyValue::new(build(writer)),
+        })
+    })
+}
+
+/// One batch finding every element that matches the selector `build` writes.
+fn find_all(build: impl FnOnce(&mut UiMessageWriter) -> UiStringRef) -> Vec<u8> {
+    batch(|writer| {
+        UiPresentationCommandData::FindAll(UiCommandFindAll {
+            command: UiCommandId::new(1),
+            document_instance: UiDocumentInstanceId::new(1),
+            selector: build(writer),
+        })
+    })
 }
 
 fn validated(bytes: &[u8]) -> Result<usize, AbiError> {
@@ -106,4 +123,13 @@ fn a_set_whose_range_class_or_list_leaves_the_message_is_refused() {
 
     let list = set(|_| UiPropertyValueData::RangeList(UiSliceRef::new(1 << 20, 2)));
     assert!(validated(&list).is_err());
+}
+
+#[test]
+fn a_find_all_whose_selector_leaves_the_message_is_refused() {
+    let inside = find_all(|writer| writer.push_str(".row > label").unwrap());
+    assert_eq!(validated(&inside), Ok(1));
+
+    let outside = find_all(|_| OUTSIDE);
+    assert!(validated(&outside).is_err());
 }

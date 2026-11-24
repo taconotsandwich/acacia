@@ -40,3 +40,12 @@ crate::abi_record! {
         pub name: UiStringRef,
     }
 }
+
+crate::abi_record! {
+    /// Every element of one document that matches a selector list.
+    pub struct UiCommandFindAll {
+        pub command: UiCommandId,
+        pub document_instance: UiDocumentInstanceId,
+        pub selector: UiStringRef,
+    }
+}
