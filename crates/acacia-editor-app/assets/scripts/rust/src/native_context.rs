@@ -42,15 +42,16 @@ impl crate::EditorShell {
         {
             return false;
         }
-        if !matches!(
+        let known_popup = matches!(
             event.authored_id(),
             "hierarchy-menu"
                 | "structure-menu"
                 | "asset-context"
-                | "graph-context"
                 | "inspector-component-menu"
                 | "inspector-overrides-menu"
-        ) {
+        ) || (cfg!(feature = "editor-package-acacia-graph")
+            && event.authored_id() == "graph-context");
+        if !known_popup {
             return false;
         }
         // PopupOpened can precede the pointer event that captures the edit
@@ -84,10 +85,12 @@ impl crate::EditorShell {
             "inspector-component-menu" | "inspector-overrides-menu" => {
                 self.inspector.menus.menu(&snapshot, popup)
             }
-            _ => {
+            #[cfg(feature = "editor-package-acacia-graph")]
+            "graph-context" => {
                 self.graph.refresh(session);
                 self.graph.native_menu(popup)
             }
+            _ => return false,
         };
         let Some(menu) = menu else {
             return false;
@@ -97,13 +100,16 @@ impl crate::EditorShell {
             .resource::<Windows>()
             .and_then(|windows| windows.get(window).map(|state| state.scale_factor))
             .unwrap_or(1.0);
+        let position = cx
+            .resource::<WindowInputFrames>()
+            .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
+            .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
+            .unwrap_or([0.0, 0.0]);
+        #[cfg(feature = "editor-package-acacia-graph")]
         let position = if popup.starts_with("graph-") {
             self.graph.native_menu_position()
         } else {
-            cx.resource::<WindowInputFrames>()
-                .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
-                .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
-                .unwrap_or([0.0, 0.0])
+            position
         };
         let id = cx
             .resource_mut::<WindowMenus>()
@@ -159,7 +165,12 @@ impl crate::EditorShell {
                         "inspector-component-menu" | "inspector-overrides-menu" => {
                             self.inspector.menus.cancel()
                         }
-                        _ => self.graph.cancel_native_menu(session),
+                        _ => {
+                            #[cfg(feature = "editor-package-acacia-graph")]
+                            {
+                                self.graph.cancel_native_menu(session);
+                            }
+                        }
                     }
                     result.map(|_| ())
                 }
@@ -201,7 +212,9 @@ impl crate::EditorShell {
                     platform.requests.push(request);
                 }
             }),
-            _ => self.graph.native_menu_action(popup, command, session),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            "graph-context" => self.graph.native_menu_action(popup, command, session),
+            _ => Err("Unknown context menu.".into()),
         }
     }
 }

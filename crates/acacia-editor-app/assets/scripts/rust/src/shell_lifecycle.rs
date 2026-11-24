@@ -6,6 +6,20 @@ use acacia_script_rs::ScriptCtx;
 use acacia_window::{WindowCommands, WindowId, WindowInputFrames};
 
 impl EditorShell {
+    pub(super) fn next_frame_expiry(&self, now: f64, _session: &SessionHandle) -> Option<f64> {
+        [
+            self.notifications.next_expiry(now),
+            #[cfg(feature = "editor-package-acacia-graph")]
+            self.graph.next_expiry(now),
+            self.menus.next_expiry(now),
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            self.animation.next_expiry(now, _session),
+        ]
+        .into_iter()
+        .flatten()
+        .reduce(f64::min)
+    }
+
     pub(super) fn update_window_focus(
         &mut self,
         cx: &ScriptCtx,
@@ -62,10 +76,19 @@ impl acacia_script_rs::OnDisable for EditorShell {
                     services.focus_extension_window(Some(&previous), None)
                 });
             }
-            self.graph.cancel(&session);
-            self.animation.cancel(&session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(&session));
+            #[cfg(feature = "editor-package-acacia-graph")]
+            {
+                self.graph.cancel(&session);
+            }
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            {
+                self.animation.cancel(&session);
+            }
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            {
+                self.notifications
+                    .report(cx.elapsed(), self.timeline.cancel(&session));
+            }
             self.assets.cancel(&session);
             self.tree_drag.cancel(&session);
             self.viewport.release(&session);

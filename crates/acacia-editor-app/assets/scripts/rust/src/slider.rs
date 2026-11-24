@@ -293,10 +293,12 @@ impl Slider {
         }
     }
 
+    #[cfg(feature = "editor-package-acacia-graph")]
     pub fn editing(&self) -> bool {
         self.edit.editing
     }
 
+    #[cfg(feature = "editor-package-acacia-graph")]
     pub fn draft(&self) -> &str {
         &self.draft
     }

@@ -83,10 +83,12 @@ impl EditorShell {
         }
         // An open popup takes the keys, and the Escape that closed one is
         // spent, as Slint hands keys to the popup before the window.
+        #[cfg(feature = "editor-package-acacia-graph")]
         let menu_open = self.menus.is_open();
         let blocked = popup_before | self.menus.take_escaped() | self.menus.popup_open();
         // The graph owns its text palette's keys. Only the menu and selection
         // scopes precede it; the World View must also yield to text input.
+        #[cfg(feature = "editor-package-acacia-graph")]
         let shortcut = !claimed.is_empty();
         if blocked || text_focused {
             for press in &presses {
@@ -103,11 +105,15 @@ impl EditorShell {
                 scope_key(press).map(|escape| (press, escape))
             })
         };
+        #[cfg(feature = "editor-package-acacia-graph")]
         let mut scope_took = false;
         if let Some((press, escape)) = scope {
             let model = session.read().snapshot;
             if !model.play_session_state.is_active() && !model.selected_node_id.is_empty() {
-                scope_took = true;
+                #[cfg(feature = "editor-package-acacia-graph")]
+                {
+                    scope_took = true;
+                }
                 claimed.claim(press);
                 if let Some(result) = session.command(move |session| {
                     if escape {
@@ -132,13 +138,20 @@ impl EditorShell {
         let windows = windows.as_deref();
         self.viewport
             .keyboard(&frames, windows, &snapshot, session, &claimed);
-        let mut results = vec![self.asset_preview.input(&frames, windows, session)];
-        if !shortcut && !scope_took && !menu_open {
-            results.push(self.graph.keyboard(&frames, windows, &snapshot, session));
-        }
-        for result in results.into_iter().flatten() {
+        if let Some(result) = self.asset_preview.input(&frames, windows, session) {
             self.notifications.report(now, result);
             changed = true;
+        }
+        #[cfg(feature = "editor-package-acacia-graph")]
+        {
+            if !shortcut
+                && !scope_took
+                && !menu_open
+                && let Some(result) = self.graph.keyboard(&frames, windows, &snapshot, session)
+            {
+                self.notifications.report(now, result);
+                changed = true;
+            }
         }
         changed
     }

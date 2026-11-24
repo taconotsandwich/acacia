@@ -38,11 +38,20 @@ impl EditorShell {
             return;
         };
         if self.document != Some((document, generation)) {
-            changed |= self.graph.cancel(session);
+            #[cfg(feature = "editor-package-acacia-graph")]
+            {
+                changed |= self.graph.cancel(session);
+            }
             changed |= self.assets.cancel(session);
-            changed |= self.animation.cancel(session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(session));
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            {
+                changed |= self.animation.cancel(session);
+            }
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            {
+                self.notifications
+                    .report(cx.elapsed(), self.timeline.cancel(session));
+            }
         }
         let workflow = cx
             .resource::<EditorWorkflow>()
@@ -103,16 +112,19 @@ impl EditorShell {
             }
             return;
         }
-        // A hidden Graph has no presentation to refresh. In particular, a
-        // new canvas can paint its chrome while the session renders elsewhere.
-        let graph_visible = dock_frame.as_ref().is_some_and(|frame| {
-            frame
-                .leaves
-                .iter()
-                .any(|leaf| leaf.selected_panel == "graph")
-        });
-        if graph_visible && !session.submitting() {
-            self.graph.refresh(session);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        {
+            // A hidden Graph has no presentation to refresh. In particular, a
+            // new canvas can paint its chrome while the session renders elsewhere.
+            let graph_visible = dock_frame.as_ref().is_some_and(|frame| {
+                frame
+                    .leaves
+                    .iter()
+                    .any(|leaf| leaf.selected_panel == "graph")
+            });
+            if graph_visible && !session.submitting() {
+                self.graph.refresh(session);
+            }
         }
         let snapshot = session.read();
         let native_menus = cx
@@ -125,7 +137,10 @@ impl EditorShell {
             &self.authoring,
             native_menus,
         );
-        self.graph.configure_menu(&mut menu_model, session);
+        #[cfg(feature = "editor-package-acacia-graph")]
+        {
+            self.graph.configure_menu(&mut menu_model, session);
+        }
         menus::model::prune(&mut menu_model);
         if native_menus {
             menu_model.insert(0, menus::model::application_menu());
@@ -259,6 +274,7 @@ impl EditorShell {
             self.inspector
                 .menus
                 .menu(&snapshot.snapshot, "inspector-overrides-menu"),
+            #[cfg(feature = "editor-package-acacia-graph")]
             self.graph.native_menu("graph-context"),
         ];
         self.menus.publish_context(
@@ -299,30 +315,39 @@ impl EditorShell {
             .publish(&mut commands, &snapshot.snapshot, &self.elements);
         self.asset_preview
             .publish(&mut commands, document, &snapshot.snapshot, &self.elements);
-        self.animation.publish(
-            &mut commands,
-            document,
-            generation,
-            &snapshot.snapshot,
-            &self.elements,
-            &mut self.collections,
-        );
-        self.timeline.publish(
-            &mut commands,
-            document,
-            generation,
-            &snapshot.snapshot,
-            &self.elements,
-            &mut self.collections,
-        );
-        self.graph.publish(
-            &mut commands,
-            document,
-            generation,
-            &snapshot.snapshot.assets,
-            &self.elements,
-            &mut self.collections,
-        );
+        #[cfg(feature = "editor-package-acacia-animation2d")]
+        {
+            self.animation.publish(
+                &mut commands,
+                document,
+                generation,
+                &snapshot.snapshot,
+                &self.elements,
+                &mut self.collections,
+            );
+        }
+        #[cfg(feature = "editor-package-acacia-timeline")]
+        {
+            self.timeline.publish(
+                &mut commands,
+                document,
+                generation,
+                &snapshot.snapshot,
+                &self.elements,
+                &mut self.collections,
+            );
+        }
+        #[cfg(feature = "editor-package-acacia-graph")]
+        {
+            self.graph.publish(
+                &mut commands,
+                document,
+                generation,
+                &snapshot.snapshot.assets,
+                &self.elements,
+                &mut self.collections,
+            );
+        }
         self.inspector
             .park(&snapshot.snapshot, window, text_focused);
         self.inspector.publish(

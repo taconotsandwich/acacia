@@ -122,6 +122,11 @@ fn catalog_editor_features_are_declared_across_editor_crates() {
             CargoFeatureContext::EditorApp,
             ACACIA_EDITOR_APP_CARGO_TOML,
         ),
+        (
+            "acacia-editor-ui",
+            CargoFeatureContext::EditorUi,
+            ACACIA_EDITOR_UI_CARGO_TOML,
+        ),
     ];
 
     for (crate_name, context, manifest) in manifests {
@@ -294,6 +299,11 @@ fn generated_package_features_match_committed_cargo_manifests() {
             CargoFeatureContext::EditorApp,
             ACACIA_EDITOR_APP_CARGO_TOML,
             "acacia-editor-app",
+        ),
+        (
+            CargoFeatureContext::EditorUi,
+            ACACIA_EDITOR_UI_CARGO_TOML,
+            "acacia-editor-ui",
         ),
     ];
 

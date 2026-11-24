@@ -134,6 +134,11 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-editor-app/Cargo.toml",
     },
     EnginePackageFeatureContext {
+        name: "editor-ui",
+        context: CargoFeatureContext::EditorUi,
+        manifest: "crates/acacia-editor-app/assets/scripts/rust/Cargo.toml",
+    },
+    EnginePackageFeatureContext {
         name: "facade",
         context: CargoFeatureContext::Facade,
         manifest: "crates/acacia/Cargo.toml",

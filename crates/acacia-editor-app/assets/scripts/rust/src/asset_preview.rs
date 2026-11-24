@@ -45,6 +45,7 @@ impl AssetPreview {
     }
 
     /// Where the preview's input stands in its window: x, y, width, height.
+    #[cfg(feature = "editor-package-acacia-animation2d")]
     pub fn bounds(&self) -> [f32; 4] {
         self.bounds
     }

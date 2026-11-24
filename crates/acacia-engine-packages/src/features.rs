@@ -36,6 +36,9 @@ pub enum CargoFeatureContext {
     /// shader registries the package bakes.
     ShaderAot,
     EditorApp,
+    /// acacia-editor-ui: the authored editor shell follows the package
+    /// selection of the editor app that links it.
+    EditorUi,
     /// The `acacia` facade crate: the Rust-library distribution surface for
     /// games. Transposes the runtime projection without the C# scripting host.
     Facade,
@@ -96,6 +99,7 @@ pub(crate) fn features_of(
         | CargoFeatureContext::Cli
         | CargoFeatureContext::ShaderAot => spec.import_features,
         CargoFeatureContext::EditorApp => spec.editor_app_features,
+        CargoFeatureContext::EditorUi => spec.editor_ui_features,
         CargoFeatureContext::Facade => spec.facade_features,
         CargoFeatureContext::Acceptance => std::slice::from_ref(&spec.id),
     }
@@ -132,6 +136,7 @@ fn feature_entries_of(
         CargoFeatureContext::Cli => spec.cli_feature_entries,
         CargoFeatureContext::ShaderAot => spec.shader_aot_feature_entries,
         CargoFeatureContext::EditorApp => spec.editor_app_feature_entries,
+        CargoFeatureContext::EditorUi => spec.editor_ui_feature_entries,
         CargoFeatureContext::Facade => spec.facade_feature_entries,
         CargoFeatureContext::Acceptance => spec.acceptance_feature_entries,
     }
@@ -170,6 +175,7 @@ pub fn generated_default_cargo_features_for_context(
         | CargoFeatureContext::Cli
         | CargoFeatureContext::ShaderAot
         | CargoFeatureContext::EditorApp
+        | CargoFeatureContext::EditorUi
         | CargoFeatureContext::Acceptance => Some(
             default_members_of(context)
                 .iter()
@@ -236,6 +242,23 @@ pub(crate) fn forwards_of(context: CargoFeatureContext) -> &'static [Forward] {
             Forward {
                 krate: "acacia-editor-runtime",
                 context: CargoFeatureContext::EditorRuntime,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-editor-ui",
+                context: CargoFeatureContext::EditorUi,
+                optional: true,
+            },
+        ],
+        CargoFeatureContext::EditorUi => &[
+            Forward {
+                krate: "acacia-editor",
+                context: CargoFeatureContext::Editor,
+                optional: false,
+            },
+            Forward {
+                krate: "acacia-editor-host",
+                context: CargoFeatureContext::EditorHost,
                 optional: false,
             },
         ],

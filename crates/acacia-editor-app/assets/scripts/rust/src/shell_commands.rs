@@ -183,8 +183,15 @@ impl EditorShell {
         {
             return Some(result);
         }
-        tree_input::command(action, session)
-            .or_else(|| self.graph.command(action, session))
-            .or_else(|| actions::execute(action, session))
+        if let Some(result) = tree_input::command(action, session) {
+            return Some(result);
+        }
+        #[cfg(feature = "editor-package-acacia-graph")]
+        {
+            if let Some(result) = self.graph.command(action, session) {
+                return Some(result);
+            }
+        }
+        actions::execute(action, session)
     }
 }

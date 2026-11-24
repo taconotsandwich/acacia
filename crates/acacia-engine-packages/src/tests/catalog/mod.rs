@@ -46,6 +46,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         editor_runtime_features: &[],
         editor_host_features: &[],
         editor_app_features: &[],
+        editor_ui_features: &[],
         facade_features: &[],
         runtime_feature_entries: &[],
         import_feature_entries: &[],
@@ -61,6 +62,7 @@ fn facade_probe_spec() -> EnginePackageSpec {
         cli_feature_entries: &[],
         shader_aot_feature_entries: &[],
         editor_app_feature_entries: &[],
+        editor_ui_feature_entries: &[],
         facade_feature_entries: &[],
         acceptance_feature_entries: &[],
     }
@@ -103,6 +105,26 @@ fn catalog_hash_includes_editor_host_features() {
 
     let mut changed = original;
     changed.editor_host_feature_entries = &["dep:acacia-probe"];
+
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+}
+
+#[test]
+fn catalog_hash_includes_editor_ui_features() {
+    let original = facade_probe_spec();
+    let mut changed = original;
+    changed.editor_ui_features = &["editor-package-acacia-probe"];
+
+    assert_ne!(
+        catalog_hash_for(&[original], ""),
+        catalog_hash_for(&[changed], "")
+    );
+
+    let mut changed = original;
+    changed.editor_ui_feature_entries = &["dep:acacia-probe"];
 
     assert_ne!(
         catalog_hash_for(&[original], ""),

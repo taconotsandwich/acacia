@@ -14,6 +14,7 @@ use thumbnails::EditorThumbnails;
 use workflow::EditorWorkflow;
 
 mod actions;
+#[cfg(feature = "editor-package-acacia-animation2d")]
 mod animation;
 pub mod authoring;
 use authoring::EditorAuthoring;
@@ -34,6 +35,7 @@ mod elements;
 mod extension_keys;
 mod follow_up;
 pub mod game_text;
+#[cfg(feature = "editor-package-acacia-graph")]
 mod graph;
 mod hierarchy;
 mod inspector;
@@ -54,11 +56,13 @@ mod shell_commands;
 mod shell_dock;
 mod shell_keys;
 mod shell_lifecycle;
+mod shell_packages;
 mod shell_presentation;
 mod shell_surfaces;
 mod slider;
 pub mod surfaces;
 pub mod thumbnails;
+#[cfg(feature = "editor-package-acacia-timeline")]
 mod timeline;
 mod tree_drag;
 mod tree_input;
@@ -128,8 +132,11 @@ pub struct EditorShell {
     assets: asset_browser::AssetBrowser,
     asset_actions: asset_actions::AssetActions,
     asset_drag: asset_drag::AssetDrag,
+    #[cfg(feature = "editor-package-acacia-timeline")]
     timeline: timeline::Timeline,
+    #[cfg(feature = "editor-package-acacia-animation2d")]
     animation: animation::Animation,
+    #[cfg(feature = "editor-package-acacia-graph")]
     graph: graph::Graph,
     follow_up: follow_up::FollowUp,
 }
@@ -153,9 +160,7 @@ impl Update for EditorShell {
             found.extend(self.inspector.fields.poll(&snapshot));
             found.extend(self.inspector.picker_icons.poll(&snapshot));
             found.extend(self.hierarchy.icons.poll(&snapshot));
-            found.extend(self.timeline.poll(&snapshot));
-            found.extend(self.animation.poll(&snapshot));
-            found.extend(self.graph.poll(&snapshot));
+            self.poll_package_elements(&snapshot, &mut found);
             found.extend(self.menus.poll(&snapshot));
         }
         let dock_bounds = self.current_dock_bounds(cx);
@@ -207,9 +212,7 @@ impl Update for EditorShell {
             cx.resource::<WindowInputFrames>(),
         ) {
             cancel_dock = self.dock.lost_capture(&snapshot, &frames);
-            changed |=
-                self.graph
-                    .observe(&snapshot, &frames, &self.elements, &session, cx.elapsed());
+            changed |= self.observe_graph(&snapshot, &frames, &session, cx.elapsed());
             changed |= self
                 .assets
                 .observe(&snapshot, &frames, &self.elements, &session);
@@ -217,29 +220,13 @@ impl Update for EditorShell {
                 .tree_drag
                 .observe(&snapshot, &frames, &self.elements, &session);
             changed |= self.asset_drag.observe(&snapshot, &frames, &session);
-            let visible = dock_frame.as_ref().is_some_and(|frame| {
-                frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| leaf.selected_panel == "timeline")
-            });
-            if let Some(result) =
-                self.timeline
-                    .observe(&snapshot, &frames, &self.elements, visible, &session)
-            {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-            }
-            let visible = dock_frame.as_ref().is_some_and(|frame| {
-                frame
-                    .leaves
-                    .iter()
-                    .any(|leaf| leaf.selected_panel == "animation")
-            });
-            changed |=
-                self.animation
-                    .observe(&snapshot, &frames, &self.elements, visible, &session);
-            changed |= self.animation.update(visible, cx.elapsed(), &session);
+            changed |= self.observe_package_panels(
+                &snapshot,
+                &frames,
+                dock_frame.as_ref(),
+                &session,
+                cx.elapsed(),
+            );
         }
         if cancel_dock && let Some(mut dock) = cx.resource_mut::<EditorDock>() {
             changed |= self.dock.cancel(&mut dock);
@@ -314,20 +301,32 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            changed |= self.graph.observe_event(event);
+            #[cfg(feature = "editor-package-acacia-graph")]
+            {
+                changed |= self.graph.observe_event(event);
+            }
             if let Some(result) = self.modal_event(event, cx, &session, metrics) {
                 if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                     self.dock.cancel(&mut dock);
                 }
-                self.graph.cancel(&session);
+                #[cfg(feature = "editor-package-acacia-graph")]
+                {
+                    self.graph.cancel(&session);
+                }
                 self.viewport.release(&session);
                 self.asset_preview.cancel();
                 self.tree_drag.cancel(&session);
                 self.asset_drag.cancel();
                 self.assets.cancel(&session);
-                self.animation.cancel(&session);
-                self.notifications
-                    .report(cx.elapsed(), self.timeline.cancel(&session));
+                #[cfg(feature = "editor-package-acacia-animation2d")]
+                {
+                    self.animation.cancel(&session);
+                }
+                #[cfg(feature = "editor-package-acacia-timeline")]
+                {
+                    self.notifications
+                        .report(cx.elapsed(), self.timeline.cancel(&session));
+                }
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -361,31 +360,36 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some((field, anchor)) = self
-                .graph
-                .reference_field(event)
-                .or_else(|| self.animation.reference_field(event, &session))
-            {
+            #[cfg(feature = "editor-package-acacia-graph")]
+            let reference = self.graph.reference_field(event);
+            #[cfg(not(feature = "editor-package-acacia-graph"))]
+            let reference = None;
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            let reference = reference.or_else(|| self.animation.reference_field(event, &session));
+            if let Some((field, anchor)) = reference {
                 self.inspector.open_reference(field, anchor);
                 changed = true;
                 continue;
             }
-            if let Some(result) = cx
-                .resource::<UiPresentationSnapshot>()
-                .and_then(|snapshot| {
-                    self.graph.handle(
-                        event,
-                        dock_frame.as_ref().map(|frame| &frame.owner),
-                        &snapshot,
-                        &self.elements,
-                        &session,
-                        cx.elapsed(),
-                    )
-                })
+            #[cfg(feature = "editor-package-acacia-graph")]
             {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-                continue;
+                if let Some(result) = cx
+                    .resource::<UiPresentationSnapshot>()
+                    .and_then(|snapshot| {
+                        self.graph.handle(
+                            event,
+                            dock_frame.as_ref().map(|frame| &frame.owner),
+                            &snapshot,
+                            &self.elements,
+                            &session,
+                            cx.elapsed(),
+                        )
+                    })
+                {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                    continue;
+                }
             }
             if let Some(result) = self.asset_actions.handle(event, &session, &self.elements) {
                 self.notifications.report(cx.elapsed(), result);
@@ -480,12 +484,23 @@ impl Update for EditorShell {
                         .handle(event, &session, &self.elements, cx.elapsed())
                 })
                 .or_else(|| asset_structure::handle(event, &session))
-                .or_else(|| {
+            {
+                self.notifications.report(cx.elapsed(), result);
+                changed = true;
+                continue;
+            }
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            {
+                if let Some(result) =
                     self.animation
                         .preview_pointer(event, self.asset_preview.bounds(), &session)
-                })
-                .or_else(|| self.asset_preview.handle(event, &session))
-            {
+                {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                    continue;
+                }
+            }
+            if let Some(result) = self.asset_preview.handle(event, &session) {
                 self.notifications.report(cx.elapsed(), result);
                 changed = true;
                 continue;
@@ -507,15 +522,21 @@ impl Update for EditorShell {
                 changed = true;
                 continue;
             }
-            if let Some(result) = self.timeline.handle(event, &session) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-                continue;
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            {
+                if let Some(result) = self.timeline.handle(event, &session) {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                    continue;
+                }
             }
-            if let Some(result) = self.animation.handle(event, &session) {
-                self.notifications.report(cx.elapsed(), result);
-                changed = true;
-                continue;
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            {
+                if let Some(result) = self.animation.handle(event, &session) {
+                    self.notifications.report(cx.elapsed(), result);
+                    changed = true;
+                    continue;
+                }
             }
             if let Some(result) =
                 cx.resource_mut::<UiPresentationCommands>()
@@ -538,10 +559,19 @@ impl Update for EditorShell {
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                 changed |= self.dock.cancel(&mut dock);
             }
-            changed |= self.graph.cancel(&session);
-            changed |= self.animation.cancel(&session);
-            self.notifications
-                .report(cx.elapsed(), self.timeline.cancel(&session));
+            #[cfg(feature = "editor-package-acacia-graph")]
+            {
+                changed |= self.graph.cancel(&session);
+            }
+            #[cfg(feature = "editor-package-acacia-animation2d")]
+            {
+                changed |= self.animation.cancel(&session);
+            }
+            #[cfg(feature = "editor-package-acacia-timeline")]
+            {
+                self.notifications
+                    .report(cx.elapsed(), self.timeline.cancel(&session));
+            }
             self.viewport.release(&session);
             self.asset_preview.cancel();
             changed |= self.tree_drag.cancel(&session);
@@ -581,15 +611,7 @@ impl Update for EditorShell {
         );
         // Nothing but time dismisses a message or ends a flash, so the frame
         // that shows it is asked for ahead, as is the one a submenu opens on.
-        let expiry = [
-            self.notifications.next_expiry(now),
-            self.graph.next_expiry(now),
-            self.menus.next_expiry(now),
-            self.animation.next_expiry(now, &session),
-        ]
-        .into_iter()
-        .flatten()
-        .reduce(f64::min);
+        let expiry = self.next_frame_expiry(now, &session);
         if let (Some(left), Some(mut commands)) =
             (expiry, cx.resource_mut::<UiPresentationCommands>())
         {
