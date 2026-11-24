@@ -522,12 +522,12 @@ acacia-shader-aot = { path = "../acacia-shader-aot", default-features = false, o
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-engine-identity = { path = "../acacia-engine-identity" }
 acacia-editor = { path = "../acacia-editor", default-features = false }
-# The Game View test runs the editor's own Game View over the real play
-# child, so it needs the host's renderers for what the parity fixture draws.
+# The Game View tests run the editor's own Game View over the real play
+# child. The host's renderers for what each fixture draws come in through
+# this crate's 2D, 3D and post package features, which those tests are
+# gated on.
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = [
     "editor-package-acacia-editor",
-    "editor-package-acacia-rendering2d",
-    "editor-package-acacia-rendering3d",
     "editor-package-acacia-ui",
     "editor-package-acacia-window",
 ] }
