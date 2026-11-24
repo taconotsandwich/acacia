@@ -8,6 +8,8 @@ use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Ke
 
 use crate::support;
 
+mod surface_shaders;
+
 fn shader_graph_source() -> GraphSourceDocument {
     let reference = |key: &str| descriptor(key).expect("static shader descriptor is valid");
     let color_port = GraphPort {
