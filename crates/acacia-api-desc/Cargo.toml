@@ -7,7 +7,8 @@ publish = false
 [features]
 default = ["std"]
 std = ["thiserror/std", "uuid/std", "uuid/v4", "uuid/js", "uuid/serde"]
-authoring = ["std", "dep:serde", "dep:serde_json"]
+serde = ["std", "dep:serde"]
+authoring = ["serde", "dep:serde_json"]
 
 [dependencies]
 serde = { workspace = true, optional = true }

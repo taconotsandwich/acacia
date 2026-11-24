@@ -3,7 +3,7 @@ use alloc::string::{String, ToString};
 use core::fmt;
 use core::str::FromStr;
 
-#[cfg(feature = "authoring")]
+#[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -69,8 +69,8 @@ pub enum DescriptorError {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "authoring", serde(transparent))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct DescriptorKey(String);
 
 impl DescriptorKey {
@@ -118,8 +118,8 @@ impl FromStr for DescriptorKey {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "authoring", serde(transparent))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct DescriptorId(Uuid);
 
 impl DescriptorId {
@@ -159,8 +159,8 @@ impl FromStr for DescriptorId {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "authoring", serde(transparent))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct FieldId(Uuid);
 
 impl FieldId {
@@ -203,9 +203,9 @@ impl FromStr for FieldId {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "authoring", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
-    feature = "authoring",
+    feature = "serde",
     serde(rename_all = "camelCase", deny_unknown_fields)
 )]
 pub struct DescriptorRef {

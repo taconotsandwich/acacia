@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["serde"] }
 acacia-core = { path = "../acacia-core" }
 bitflags.workspace = true
 serde.workspace = true
