@@ -293,7 +293,7 @@ flacenc = { workspace = true, optional = true }
 glam.workspace = true
 glob = { workspace = true, optional = true }
 hound = { workspace = true, optional = true }
-image = { workspace = true, optional = true }
+image = { workspace = true, optional = true, features = ["webp", "tiff"] }
 ogg = { workspace = true, optional = true }
 ropus = { workspace = true, optional = true }
 serde.workspace = true

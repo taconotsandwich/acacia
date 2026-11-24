@@ -392,10 +392,21 @@ fn import_texture_pixels(
     height: u32,
     target: acacia_asset::ImportTarget,
 ) -> acacia_image::Texture {
+    import_source("icon.png", &encode_png(pixels, width, height), target)
+}
+
+/// Import the encoded image `bytes`, written as the source file `file_name`,
+/// as a texture with default settings under `target` and load the result the
+/// way the runtime does.
+fn import_source(
+    file_name: &str,
+    bytes: &[u8],
+    target: acacia_asset::ImportTarget,
+) -> acacia_image::Texture {
     let source_dir = make_temp_dir();
     let cache_dir = make_temp_dir();
-    let source_file = source_dir.join("icon.png");
-    fs::write(&source_file, encode_png(pixels, width, height)).expect("write source");
+    let source_file = source_dir.join(file_name);
+    fs::write(&source_file, bytes).expect("write source");
 
     let asset_id = AssetId::new();
     let ctx = crate::test_support::execute_request_for(
@@ -452,6 +463,43 @@ fn an_original_format_texture_keeps_its_source_pixels_and_alpha() {
     assert_eq!(texture.format, acacia_image::ImageFormat::Rgba8);
     assert_eq!((texture.width, texture.height), (4, 2));
     assert_eq!(texture.data, pixels);
+}
+
+#[test]
+fn webp_and_tiff_sources_import_with_their_exact_pixels() {
+    // No pixel is fully transparent, so a lossless encoder has no hidden
+    // colour it may drop.
+    let pixels: Vec<u8> = translucent_pixels(4, 2)
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[red, green, blue, alpha]| [red, green, blue, alpha.max(1)])
+        .collect();
+    for (file_name, format) in [
+        ("icon.webp", image::ImageFormat::WebP),
+        ("icon.tif", image::ImageFormat::Tiff),
+        ("icon.tiff", image::ImageFormat::Tiff),
+    ] {
+        let mut encoded = std::io::Cursor::new(Vec::new());
+        RgbaImage::from_raw(4, 2, pixels.clone())
+            .expect("the pixels fill the image")
+            .write_to(&mut encoded, format)
+            .expect("the image encodes");
+
+        let texture = import_source(
+            file_name,
+            &encoded.into_inner(),
+            acacia_asset::ImportTarget::default(),
+        );
+
+        assert_eq!(
+            texture.format,
+            acacia_image::ImageFormat::Rgba8,
+            "{file_name}"
+        );
+        assert_eq!((texture.width, texture.height), (4, 2), "{file_name}");
+        assert_eq!(texture.data, pixels, "{file_name}");
+    }
 }
 
 #[test]
