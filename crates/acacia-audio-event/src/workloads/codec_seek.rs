@@ -112,7 +112,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         long_clip.is_file() && steady_clip.is_file(),
         "codec fixtures are not prepared"
     );
-    let diagnostics = acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics::default();
+    let diagnostics = acacia_audio_mixer::stream::diagnostics::AudioDiagnostics::default();
     let (_reclaim_tx, reclaim_rx) = acacia_audio_mixer::mixer::reclaim::reclaim_channel(
         2,
         &acacia_audio_core::AudioMemory::default(),
@@ -123,7 +123,7 @@ fn measure(directory: &Path, rate: u32, channels: u16, timed: bool) -> Measureme
         diagnostics.clone(),
         reclaim_rx,
         std::sync::Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

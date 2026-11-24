@@ -29,7 +29,7 @@ pub struct RecordedSnapshotMix {
 
 impl RecordedSnapshotMix {
     test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
+        pub(crate) fn validate(&self) -> Result<(), AudioError> {
             if self.layers.len() > 1_000_000 {
                 return Err(super::replay::invalid("too many snapshot layers"));
             }
@@ -52,7 +52,7 @@ impl RecordedSnapshotMix {
 
     test_access! {
 
-        pub(super) fn prepare(
+        pub(crate) fn prepare(
             self,
             schedule: &mut ReplaySchedule,
             memory: &acacia_audio_core::AudioMemory,

@@ -292,7 +292,7 @@ fn reclaim_saturation_returns_ownership_and_reserves_room_to_finish_voices() {
 
 #[test]
 fn disconnected_reclaimer_keeps_payloads_off_the_callback_destructor_path() {
-    use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
+    use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
     use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
     use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 

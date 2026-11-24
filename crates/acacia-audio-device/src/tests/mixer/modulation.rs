@@ -63,7 +63,7 @@ impl Harness {
         let audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(4, 1), 1000)
+            .prepare_render(acacia_audio_core::RenderLimits::new(4, 1), 1000)
             .unwrap();
         engine.clock = audio.clock_handle();
         let mixer = AudioMixer::new(&audio, &config).unwrap();

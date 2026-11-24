@@ -14,7 +14,9 @@ pub mod error;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 pub mod memory;
+pub mod render_limits;
 pub mod resample;
+pub mod snapshot_cover;
 
 #[cfg(test)]
 #[global_allocator]
@@ -36,7 +38,9 @@ pub use clip::{
 pub use error::{AudioError, AudioInputPermission, GraphError};
 pub use memory::samples::AudioSampleMemory;
 pub use memory::{AudioMemory, AudioMemoryCategory, AudioMemoryUsage};
+pub use render_limits::RenderLimits;
 pub use resample::PreparedResampleHistory;
+pub use snapshot_cover::SnapshotCover;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct VoiceId(pub u32);

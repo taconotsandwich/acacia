@@ -19,7 +19,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn striking_and_rendering_allocate_nothing() {
     let graph = struck_at_start(authored(&AUTHORED));
     let graph = prepared(&graph, 0.1);
-    let mut renderer = graph.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
             renderer.sample(frame, if frame < 2_400 { 1.0 } else { 1.5 });
@@ -120,7 +120,7 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
         .connect(pin(2, "out"), pin(1, "strike"))
         .output("audio", pin(1, "audio"));
     let source = prepared(&definition, 0.05);
-    let mut original = source.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut original = source.instantiate(None, &AudioMemory::default()).unwrap();
     for frame in 0..3_711 {
         original.sample(frame, 0.791);
     }
@@ -133,7 +133,7 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 
-    let mut restored = source.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut restored = source.instantiate(None, &AudioMemory::default()).unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for frame in 3_711..12_000 {
         if frame == 10_000 {
@@ -155,7 +155,6 @@ fn a_snapshot_resumes_the_same_samples_mid_ring_through_a_retrigger() {
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
             source
-                .0
                 .instantiate(None, &AudioMemory::default())
                 .unwrap()
                 .load_snapshot(invalid)

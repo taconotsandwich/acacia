@@ -10,6 +10,7 @@ pub use acacia_audio_core::AudioSampleMemory;
 pub use acacia_audio_core::BusId;
 pub use acacia_audio_core::GraphError;
 pub use acacia_audio_core::PreparedResampleHistory;
+pub use acacia_audio_core::RenderLimits;
 pub use acacia_audio_core::VcaId;
 pub use acacia_audio_core::VoiceId;
 pub use acacia_audio_core::channels::AmbisonicFormat;
@@ -410,9 +411,7 @@ pub use acacia_audio_mixer::midi::message::MidiMessage;
 pub use acacia_audio_mixer::midi::sampler::MidiSamplerMonitor;
 pub use acacia_audio_mixer::midi::sampler::MidiSamplerOptions;
 pub use acacia_audio_mixer::midi::sampler::MidiSamplerStatus;
-pub use acacia_audio_mixer::mixer::AudioDiagnosticsSnapshot;
 pub use acacia_audio_mixer::mixer::BusCpuCost;
-pub use acacia_audio_mixer::mixer::RenderLimits;
 #[cfg(feature = "wav")]
 pub use acacia_audio_mixer::mixer::capture::AudioCaptureFormat;
 #[cfg(feature = "wav")]
@@ -422,7 +421,7 @@ pub use acacia_audio_mixer::mixer::capture::AudioCaptureStatus;
 pub use acacia_audio_mixer::mixer::compensation::CompensationPreparation;
 pub use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 pub use acacia_audio_mixer::mixer::compensation::LatencyCompensationStatus;
-pub use acacia_audio_mixer::mixer::meter::BusMeterSnapshot;
+pub use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
 #[cfg(feature = "wav")]
 pub use acacia_audio_mixer::pcm::file_recording::AudioFileRecording;
 #[cfg(feature = "wav")]
@@ -465,6 +464,7 @@ pub use acacia_audio_mixer::source_graph::SourceGraphOptions;
 pub use acacia_audio_mixer::source_graph::WindOptions;
 pub use acacia_audio_mixer::state::options::Placement;
 pub use acacia_audio_mixer::state::options::PlayOptions;
+pub use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsSnapshot;
 pub use acacia_audio_mixer::voice::fade::Fade;
 pub use acacia_audio_mixer::voice::fade::FadeShape;
 pub use acacia_audio_mixer::voice::granular::GrainEnvelope;

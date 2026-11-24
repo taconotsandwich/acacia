@@ -12,8 +12,8 @@ use acacia_audio_device::AudioOutputFormat;
 use acacia_audio_device::state::AudioRuntimeControl;
 use acacia_audio_device::{AudioNotice, AudioState};
 use acacia_audio_mixer::clock::DspClock;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::transport::{RuntimeReceiver, runtime_channel};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 

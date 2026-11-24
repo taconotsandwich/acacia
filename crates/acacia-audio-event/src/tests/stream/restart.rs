@@ -14,8 +14,8 @@ use acacia_audio_mixer::{
 #[path = "manual.rs"]
 mod manual;
 use acacia_audio_core::AudioCodec;
-use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
-use acacia_audio_mixer::mixer::{diagnostics::AudioDiagnostics, reclaim::reclaim_channel};
+use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
+use acacia_audio_mixer::{mixer::reclaim::reclaim_channel, stream::diagnostics::AudioDiagnostics};
 
 #[test]
 fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
@@ -25,7 +25,7 @@ fn graph_reader_capacity_is_reserved_before_decoding_its_prefix() {
         AudioDiagnostics::default(),
         reclaims,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(1000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(128, 2),
+        acacia_audio_core::RenderLimits::new(128, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -135,7 +135,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
         diagnostics.clone(),
         reclaims,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -150,7 +150,7 @@ fn graph_stream_restarts_immediately_from_bounded_prefix_and_continues_after_eof
     };
     let (clip, expected) = clip(500, 1000);
     let mut source =
-        GraphClip::new(&clip, 1000, false, true, Some(context), context.memory).unwrap();
+        MixerGraphClip::new(&clip, 1000, false, true, Some(context), context.memory).unwrap();
     // Retrigger before the worker can acknowledge every request. Each opening
     // must remain available even when several intermediate replies are stale.
     for _ in 0..12 {
@@ -201,7 +201,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
         AudioDiagnostics::default(),
         reclaims,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -217,7 +217,7 @@ fn short_streams_use_only_the_bounded_cache_and_long_loops_keep_their_boundary()
     for frames in [0, 7, 100, 213] {
         let (clip, expected) = clip(frames, 1000);
         let mut source =
-            GraphClip::new(&clip, 1000, true, true, Some(context), context.memory).unwrap();
+            MixerGraphClip::new(&clip, 1000, true, true, Some(context), context.memory).unwrap();
         let mut rendered = 0;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while rendered < frames * 3 {
@@ -339,7 +339,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
         AudioDiagnostics::default(),
         reclaims,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -355,7 +355,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
     let (streamed, samples) = clip(2000, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 2000, 2000.0 / 44_100.0);
     for playback_rate in [0.5, 1.0, 1.5, 4.0] {
-        let mut streamed = GraphClip::new(
+        let mut streamed = MixerGraphClip::new(
             &streamed,
             48_000,
             false,
@@ -364,7 +364,7 @@ fn cached_prefix_handoff_preserves_resampler_history_at_fractional_rates() {
             context.memory,
         )
         .unwrap();
-        let mut buffered = GraphClip::new(
+        let mut buffered = MixerGraphClip::new(
             &buffered,
             48_000,
             false,
@@ -456,7 +456,7 @@ fn graph_prefix_headroom_and_residency_share_the_sample_budget() {
         AudioDiagnostics::default(),
         reclaims,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

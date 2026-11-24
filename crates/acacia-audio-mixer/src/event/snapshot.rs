@@ -3,8 +3,7 @@ use acacia_core::{Asset, Resource};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
-use crate::mixer::snapshot_ramp::SnapshotCover;
-use acacia_audio_core::error::AudioError;
+use acacia_audio_core::{SnapshotCover, error::AudioError};
 
 /// Mixer overrides applied while the snapshot is active. Bus volumes are dB
 /// offsets keyed by bus path; effect parameters are absolute values keyed by

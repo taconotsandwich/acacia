@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::input::ring::{CaptureReader, CaptureWriter, pcm_ring};
 
-use crate::mixer::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use crate::{AudioPcmRead, AudioTimestampSource, DspClock};
 use acacia_audio_core::AudioError;
 

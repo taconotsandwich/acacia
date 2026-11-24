@@ -6,7 +6,7 @@ use acacia_audio_effects::dsp::MAX_DSP_PARAMETERS;
 
 use crate::EffectDefinition;
 use crate::EffectPreset;
-use crate::RenderLimits;
+use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::DspParam;
 use acacia_audio_effects::DspValue;
 

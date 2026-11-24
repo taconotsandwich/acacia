@@ -248,9 +248,7 @@ pub(super) fn visit_voice_streams(
     if let VoiceSampleSource::Graph(graph) = &mut voice.sample_source {
         for renderer in graph.recording_renderers_mut() {
             for (_, clip) in renderer.recording_clips_mut() {
-                if let VoiceSampleSource::Stream(stream) = clip.recording_source_mut()
-                    && !visit(stream)
-                {
+                if !clip.visit_stream_mut(&mut visit) {
                     return false;
                 }
             }
@@ -281,14 +279,14 @@ fn trace_graph(
     buffer: Option<&Arc<InputCaptureBuffer>>,
 ) {
     for (_, clip) in renderer.recording_clips_mut() {
-        if let crate::mixer::state::VoiceSampleSource::Stream(stream) = clip.recording_source_mut()
-        {
+        clip.visit_stream_mut(&mut |stream| {
             if let Some(buffer) = buffer {
                 stream.capture_reads(StreamTrace::capture(buffer));
             } else {
                 stream.clear_capture_reads();
             }
-        }
+            true
+        });
     }
 }
 

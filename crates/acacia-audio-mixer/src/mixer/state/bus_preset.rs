@@ -1,5 +1,5 @@
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
 use crate::mixer::topology::preset::GraphLayoutPresetInternal;
+use crate::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
 

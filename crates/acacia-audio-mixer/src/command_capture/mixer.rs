@@ -1,6 +1,7 @@
-use super::bus_graph::{BorrowedBusGraph, RecordedBusGraph};
+use super::bus_graph::RecordedBusGraph;
 use crate::AudioCommand;
 use crate::mixer::compensation::CompensationPreparation;
+use crate::mixer::graph::recorded::BorrowedBusGraph;
 use acacia_audio_core::AudioError;
 use acacia_audio_spatial::ReverbZone;
 use acacia_audio_spatial::reverb_zone::RecordedReverbZones;

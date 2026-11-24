@@ -3,7 +3,7 @@ use acacia_audio_codec::stream::buffers::StreamBufferOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_mixer::clock::dsp_clock::DspClockInternal;
 #[cfg(test)]
-use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
+use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
 use acacia_audio_mixer::stream::restart::GraphStreamContext;
 
 #[test]
@@ -16,7 +16,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
         AudioDiagnostics::default(),
         reclaims,
         clock,
-        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
+        acacia_audio_core::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -31,7 +31,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
     };
     let (streamed, samples) = clip(4096, 44_100);
     let buffered = AudioClip::buffered(samples.into(), 44_100, 1, 4096, 4096.0 / 44_100.0);
-    let mut streamed = GraphClip::new(
+    let mut streamed = MixerGraphClip::new(
         &streamed,
         48_000,
         false,
@@ -40,7 +40,7 @@ fn manual_graph_restart_refills_past_the_cached_prefix_without_waiting_for_ticks
         context.memory,
     )
     .unwrap();
-    let mut buffered = GraphClip::new(
+    let mut buffered = MixerGraphClip::new(
         &buffered,
         48_000,
         false,

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::{AudioOutputMode, config::AudioConfig};
 
 #[path = "worker_web.rs"]

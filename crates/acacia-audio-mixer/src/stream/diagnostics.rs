@@ -221,7 +221,7 @@ impl AudioDiagnostics {
 }
 
 #[cfg(test)]
-#[path = "../tests/mixer/diagnostics/mod.rs"]
+#[path = "../tests/stream/diagnostics.rs"]
 mod tests;
 
 pub trait AudioDiagnosticsInternal: Sized {

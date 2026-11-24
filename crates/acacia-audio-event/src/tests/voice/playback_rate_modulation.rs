@@ -392,7 +392,7 @@ fn playback_rate_modulation_callbacks_keep_fixed_render_capacity_at_all_voice_co
 fn maximum_rate_and_channel_playback_rate_blocks_keep_fixed_render_capacity() {
     let mut mixer = MixerEngine::new_from_config(&AudioConfig::default());
     mixer
-        .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(512, 8), 48_000)
+        .prepare_render(acacia_audio_core::RenderLimits::new(512, 8), 48_000)
         .unwrap();
     let mut start = VoiceStart {
         looping: true,

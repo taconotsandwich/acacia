@@ -473,7 +473,7 @@ pub enum AudioCommand {
     SetVoiceAnalyzer {
         voice_id: VoiceId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>,
+        analyzer: Option<Box<dyn crate::analysis::AudioAnalyzer>>,
     },
     SetVoiceEffectParam {
         voice_id: VoiceId,
@@ -515,7 +515,7 @@ pub enum AudioCommand {
     SetBusAnalyzer {
         bus: BusId,
         slot: usize,
-        analyzer: Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>,
+        analyzer: Option<Box<dyn crate::analysis::AudioAnalyzer>>,
     },
     SetBusSend {
         source: BusId,
@@ -525,7 +525,7 @@ pub enum AudioCommand {
     },
     SetBusSidechain {
         bus: BusId,
-        sidechain: Option<crate::mixer::topology::SidechainDuck>,
+        sidechain: Option<crate::config::SidechainDuck>,
     },
     SetVcaVolume {
         vca: u32,

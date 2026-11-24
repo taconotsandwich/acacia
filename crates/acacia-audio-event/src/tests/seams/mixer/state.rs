@@ -11,11 +11,11 @@ pub(crate) mod render;
 pub(crate) mod virtualization;
 
 #[cfg(test)]
+use acacia_audio_core::RenderLimits;
+#[cfg(test)]
 use acacia_audio_core::{BusId, VoiceId};
 #[cfg(test)]
 use acacia_audio_mixer::config::AudioConfig;
-#[cfg(test)]
-use acacia_audio_mixer::mixer::limits::RenderLimits;
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::scratch::RenderScratch;

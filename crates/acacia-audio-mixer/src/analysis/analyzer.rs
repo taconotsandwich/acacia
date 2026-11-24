@@ -65,5 +65,5 @@ pub(crate) fn empty_slots() -> AnalyzerSlots {
 }
 
 #[cfg(test)]
-#[path = "../tests/mixer/analysis.rs"]
+#[path = "../tests/analysis/analyzer.rs"]
 mod tests;

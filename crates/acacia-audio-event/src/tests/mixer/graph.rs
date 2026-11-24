@@ -1,8 +1,9 @@
-use acacia_audio_core::{BusId, VoiceId};
+use acacia_audio_core::{BusId, RenderLimits, VoiceId};
 use acacia_audio_device::mixer::control::AudioMixerInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::graph::BusGraph;
+use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, command::VoiceStart, voice::fade::Fade, voice::source::VoiceSource,
@@ -11,7 +12,6 @@ use acacia_audio_mixer::{
     config::AudioConfig, config::BusConfig, config::MasterConfig, config::SendConfig,
     config::SendTap, config::SidechainConfig, config::VcaConfig,
 };
-use acacia_audio_mixer::{mixer::RenderLimits, mixer::state::MixerEngine};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
@@ -210,7 +210,7 @@ fn live_send_and_sidechain_cycles_leave_previous_routing_intact() {
     );
     assert_eq!(graph.layout.order, order);
     assert_eq!(&*graph.layout.sends, sends.as_slice());
-    let duck = acacia_audio_mixer::mixer::topology::SidechainDuck {
+    let duck = acacia_audio_mixer::config::SidechainDuck {
         key_bus: BusId(2),
         threshold_db: -20.0,
         ratio: 4.0,

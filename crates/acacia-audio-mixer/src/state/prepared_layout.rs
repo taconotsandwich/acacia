@@ -73,5 +73,5 @@ impl Deref for PreparedLayout {
 }
 
 #[cfg(test)]
-#[path = "../tests/mixer/prepared_layout.rs"]
+#[path = "../tests/state/prepared_layout.rs"]
 mod tests;

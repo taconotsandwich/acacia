@@ -109,11 +109,11 @@ use crate::state::AudioRuntimeControl;
 use acacia_audio_effects::cost::Stopwatch;
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::ReclaimReceiver;
 use acacia_audio_mixer::mixer::reclaim::reclaim_channel;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::transport::{RuntimeReceiver, RuntimeSender, runtime_channel};
 
 /// The device an open output runs on and the format it delivers.

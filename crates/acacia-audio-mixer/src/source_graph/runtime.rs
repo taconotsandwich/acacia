@@ -13,6 +13,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 #[cfg(feature = "test-support")]
+pub mod clip;
+#[cfg(not(feature = "test-support"))]
+pub(crate) mod clip;
+#[cfg(feature = "test-support")]
 pub mod controls;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod controls;
@@ -118,7 +122,7 @@ enum NodeState {
         source: crate::voice::oscillator::Oscillator,
         options: crate::OscillatorOptions,
     },
-    Clip(Box<crate::mixer::state::GraphClip>),
+    Clip(Box<dyn clip::GraphClip>),
     Granular {
         source: Box<crate::voice::granular::Granulator>,
         playing: bool,

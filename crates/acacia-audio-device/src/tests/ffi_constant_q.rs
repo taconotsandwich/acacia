@@ -68,7 +68,7 @@ fn constant_q_preserves_bands_phase_and_existing_taps_through_the_abi() {
                 analyzer: Some(analyzer),
                 ..
             } => {
-                assert!(slot < acacia_audio_mixer::mixer::analysis::MAX_BUS_ANALYZERS);
+                assert!(slot < acacia_audio_mixer::analysis::MAX_BUS_ANALYZERS);
                 assert!(slot >= 3 + acacia_audio_mixer::pcm::MAX_SUBSCRIPTIONS);
                 analyzer
             }

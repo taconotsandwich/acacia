@@ -1,7 +1,7 @@
-use super::analysis::{AnalyzerSlots, empty_slots};
-use super::meter::BusMeter;
+use super::graph::meter::BusMeter;
+use crate::analysis::{AnalyzerSlots, empty_slots};
 use crate::dsp::chain::EffectChain;
-use crate::mixer::meter::BusMeterInternal;
+use crate::mixer::graph::meter::BusMeterInternal;
 
 use crate::voice::fade::FadeState;
 

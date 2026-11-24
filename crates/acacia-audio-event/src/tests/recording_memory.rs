@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::pcm::recording::start;
 use acacia_audio_mixer::pcm::recording::start_with_capacity;
 use acacia_audio_mixer::{pcm::recording::AudioRecording, pcm::recording::AudioRecordingOptions};

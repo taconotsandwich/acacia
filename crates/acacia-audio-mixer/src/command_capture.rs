@@ -87,7 +87,7 @@ pub use source::{RecordedPlayback, RecordedSource, RecordedTimeStretch, Recorded
 #[cfg(feature = "test-support")]
 pub mod effects;
 #[cfg(not(feature = "test-support"))]
-mod effects;
+pub(crate) mod effects;
 #[cfg(feature = "test-support")]
 pub mod processor_snapshot;
 #[cfg(not(feature = "test-support"))]

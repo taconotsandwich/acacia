@@ -1,4 +1,4 @@
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use crate::stream::diagnostics::AudioDiagnosticsInternal;
 
 use crate::voice::stream::StreamingVoiceProducerInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use acacia_audio_effects::cost::Stopwatch;
 
-use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::stream::diagnostics::AudioDiagnostics;
 
 use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_core::memory::MemoryReservation;

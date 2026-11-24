@@ -4,7 +4,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
-use acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip;
+use acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]
@@ -128,7 +128,7 @@ fn refused_mixer_growth_preserves_playback_and_success_reserves_old_new_overlap(
     assert!(memory.usage(None).peak_bytes >= retained + replacement_bytes);
     // The previous layout is shared by this observer and already counted in next.
     let layout_bytes = acacia_audio_core::memory::arc_storage_bytes::<
-        acacia_audio_mixer::mixer::prepared_layout::PreparedLayout,
+        acacia_audio_mixer::state::prepared_layout::PreparedLayout,
     >() as u64
         + layout.speakers().unwrap().len() as u64 * size_of::<acacia_audio_core::Speaker>() as u64;
     drop(mixer);
@@ -204,7 +204,7 @@ fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_fa
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
     let opened = std::cell::Cell::new(false);
-    let result = GraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
+    let result = MixerGraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
         opened.set(true);
         Err(AudioError::NoVoiceSlot)
     });
@@ -214,7 +214,7 @@ fn graph_clip_admits_scratch_before_opening_its_source_and_releases_on_source_fa
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
-    let result = GraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
+    let result = MixerGraphClip::with_source(&clip(), 48_000, false, true, &memory, || {
         opened.set(true);
         Err(AudioError::NoVoiceSlot)
     });
@@ -253,14 +253,14 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
     let memory = AudioMemory::default();
     memory.set_limit(Some(AudioMemoryCategory::Dsp), 0).unwrap();
     assert!(matches!(
-        graph.0.instantiate(None, &memory),
+        graph.instantiate(None, &memory),
         Err(AudioError::MemoryBudget { .. })
     ));
     assert_eq!(memory.usage(None).reserved_bytes, 0);
     memory
         .set_limit(Some(AudioMemoryCategory::Dsp), u64::MAX)
         .unwrap();
-    let mut renderer = graph.0.instantiate(None, &memory).unwrap();
+    let mut renderer = graph.instantiate(None, &memory).unwrap();
     assert!(memory.usage(Some(AudioMemoryCategory::Dsp)).reserved_bytes > 0);
     let operations = measure_memory_operations(|| {
         for sample in 0..64 {
@@ -297,7 +297,7 @@ fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() 
     assert_eq!(memory.usage(None).reserved_bytes, retained);
     let temporary = AudioMemory::default();
     let candidate_layout =
-        acacia_audio_mixer::mixer::prepared_layout::PreparedLayout::for_channels(2, &temporary)
+        acacia_audio_mixer::state::prepared_layout::PreparedLayout::for_channels(2, &temporary)
             .unwrap();
     let candidate = SpeakerOutput::new(&candidate_layout, &temporary).unwrap();
     let headroom = temporary.usage(None).peak_bytes;

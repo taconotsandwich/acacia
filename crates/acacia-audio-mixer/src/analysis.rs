@@ -5,6 +5,16 @@
 //! result at its own pace and the callback never waits. They are started
 //! and stopped through `acacia_audio::AudioMixer`.
 
+#[cfg(feature = "test-support")]
+pub mod analyzer;
+#[cfg(not(feature = "test-support"))]
+mod analyzer;
+#[cfg(feature = "test-support")]
+pub use analyzer::{AnalyzerSlots, empty_slots};
+#[cfg(not(feature = "test-support"))]
+pub(crate) use analyzer::{AnalyzerSlots, empty_slots};
+pub use analyzer::{AudioAnalyzer, MAX_BUS_ANALYZERS};
+
 #[cfg(feature = "analysis")]
 #[cfg(feature = "test-support")]
 pub mod constant_q;

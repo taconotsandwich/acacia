@@ -36,7 +36,7 @@ struct ReplayAnalyzer {
 
 impl AnalyzerReplayRegistry {
     test_access! {
-        pub(in crate::command_capture) fn memory(&self) -> &acacia_audio_core::AudioMemory {
+        pub(crate) fn memory(&self) -> &acacia_audio_core::AudioMemory {
             &self.memory
         }
     }
@@ -195,7 +195,7 @@ impl AnalyzerReplayRegistry {
         Some(recording.finish())
     }
 
-    pub(in crate::command_capture) fn prepare(
+    pub(crate) fn prepare(
         &mut self,
         recorded: RecordedAnalyzer,
     ) -> Result<Box<dyn AudioAnalyzer>, AudioError> {

@@ -1,8 +1,8 @@
 use super::{AudioClipAnalysis, AudioClipAnalysisOptions};
+use crate::analysis::AudioAnalyzer;
 #[cfg(feature = "analysis")]
 use crate::analysis::{ConstantQAnalyzer, OnsetAnalyzer, SpectrumAnalyzer};
 use crate::analysis::{EnvelopeAnalyzer, LoudnessAnalyzer};
-use crate::mixer::analysis::AudioAnalyzer;
 use crate::{EnvelopeSnapshot, LoudnessHistogram, LoudnessSnapshot};
 use acacia_audio_core::AudioError;
 test_access! {

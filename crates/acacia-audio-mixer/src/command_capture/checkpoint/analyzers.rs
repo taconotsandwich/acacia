@@ -1,7 +1,7 @@
 use super::*;
 use crate::command_capture::{analyzers::AnalyzerTrace, observations::InputCaptureBuffer};
 
-use crate::mixer::analysis::MAX_BUS_ANALYZERS;
+use crate::analysis::MAX_BUS_ANALYZERS;
 use crate::mixer::topology::MAX_BUSES;
 use crate::mixer::voice_table::MAX_VIRTUAL_VOICES;
 use acacia_audio_effects::DspSnapshotError;

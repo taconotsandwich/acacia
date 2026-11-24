@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 
 use super::SpectrumWindow;
-use crate::mixer::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;

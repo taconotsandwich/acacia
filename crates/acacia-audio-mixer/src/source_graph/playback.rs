@@ -114,24 +114,14 @@ impl SourceGraph {
 pub trait SourceGraphInternal {
     fn clips(&self) -> impl Iterator<Item = &AudioClip>;
     fn has_streams(&self) -> bool;
-    fn instantiate(
-        &self,
-        streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
-        memory: &AudioMemory,
-    ) -> Result<Box<super::runtime::GraphRenderer>, AudioError>;
 }
+
 impl SourceGraphInternal for SourceGraph {
     fn clips(&self) -> impl Iterator<Item = &AudioClip> {
         self.0.clips()
     }
+
     fn has_streams(&self) -> bool {
         self.0.has_streams()
-    }
-    fn instantiate(
-        &self,
-        streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
-        memory: &AudioMemory,
-    ) -> Result<Box<super::runtime::GraphRenderer>, AudioError> {
-        self.0.instantiate(streams, memory)
     }
 }

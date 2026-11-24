@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
-use crate::mixer::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;

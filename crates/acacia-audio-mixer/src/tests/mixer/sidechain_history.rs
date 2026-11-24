@@ -1,4 +1,5 @@
-use crate::mixer::sidechain::{RecordedSidechainHistory, SidechainHistory};
+use crate::command_capture::RecordedSidechainHistory;
+use crate::mixer::sidechain::SidechainHistory;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_effects::DspSidechainInternal;
 use acacia_audio_effects::dsp::DspSidechain;

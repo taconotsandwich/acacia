@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use crate::{AudioOutputFormat, state::AudioRuntimeControl};
 use acacia_audio_core::VoiceId;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
+use acacia_audio_mixer::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_mixer::{
-    command::AudioCommand, command::VoiceStart, config::AudioConfig,
-    mixer::AudioDiagnosticsSnapshot, state::AudioCommandSender, voice::source::VoiceSource,
+    command::AudioCommand, command::VoiceStart, config::AudioConfig, state::AudioCommandSender,
+    voice::source::VoiceSource,
 };
 
 #[cfg(feature = "benchmarks")]

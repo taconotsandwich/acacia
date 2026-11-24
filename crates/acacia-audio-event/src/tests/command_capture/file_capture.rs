@@ -202,7 +202,7 @@ fn command_capture_replays_empty_stopped_paused_and_mismatched_file_taps() {
             None,
         )
         .unwrap();
-        acacia_audio_mixer::mixer::analysis::AudioAnalyzer::reset(&mut tap);
+        acacia_audio_mixer::analysis::AudioAnalyzer::reset(&mut tap);
         run.audio
             .try_send(AudioCommand::SetBusAnalyzer {
                 bus: BusId(0),

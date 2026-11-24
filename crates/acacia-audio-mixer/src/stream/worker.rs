@@ -4,15 +4,14 @@ use std::sync::{Arc, Mutex};
 
 use crossbeam_channel::{Receiver, Sender};
 
-use crate::mixer::diagnostics::AudioDiagnostics;
-
-use crate::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+use crate::stream::diagnostics::AudioDiagnostics;
+use crate::stream::reclaim::ReclaimDrainer;
 
 use crate::voice::stream::{StreamingVoiceConsumer, streaming_voice_with_capacity};
 
-use crate::{DspClock, RenderLimits};
+use crate::DspClock;
 
-use acacia_audio_core::{AudioCodec, AudioError};
+use acacia_audio_core::{AudioCodec, AudioError, RenderLimits};
 
 use acacia_audio_codec::stream::decoder::codec_enabled;
 
@@ -84,16 +83,16 @@ struct DriverState {
 #[cfg(not(feature="test-support"))]
     receiver: Receiver<PreparedStreamRequest>,
     set: StreamSet,
-    reclaim_rx: ReclaimReceiver,
+    reclaim_rx: Arc<dyn ReclaimDrainer>,
     _queue_storage: acacia_audio_core::memory::MemoryReservation,
 }
 }
 
 impl StreamDriver {
-    pub fn new(
+    pub fn new<R: ReclaimDrainer + 'static>(
         capacity: usize,
         diagnostics: AudioDiagnostics,
-        reclaim_rx: ReclaimReceiver,
+        reclaim_rx: R,
         clock: Arc<DspClock>,
         limits: RenderLimits,
         memory: &acacia_audio_core::AudioMemory,
@@ -111,7 +110,7 @@ impl StreamDriver {
                 buffers: None,
                 receiver,
                 set,
-                reclaim_rx,
+                reclaim_rx: Arc::new(reclaim_rx),
                 _queue_storage: storage.queue,
             }),
             storage: Arc::new(storage.shared),
@@ -333,7 +332,7 @@ impl SharedDriver {
         while let Ok(request) = state.receiver.try_recv() {
             state.set.open(request);
         }
-        drain_reclaims(&state.reclaim_rx);
+        state.reclaim_rx.drain();
         state.set.pump_round(manual)
     }
 
@@ -341,6 +340,6 @@ impl SharedDriver {
         let mut state = self.state.lock().expect("audio decoder shutdown");
         while state.receiver.try_recv().is_ok() {}
         state.set.clear();
-        drain_reclaims(&state.reclaim_rx);
+        state.reclaim_rx.drain();
     }
 }

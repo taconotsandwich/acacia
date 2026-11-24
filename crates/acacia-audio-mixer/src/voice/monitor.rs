@@ -83,7 +83,7 @@ struct MonitorData {
     rewind_requested: AtomicBool,
     contribution: ContributionMeter,
     timeline: PlaybackTimeline,
-    effect_meters: [crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
+    effect_meters: [acacia_audio_effects::cost::EffectMeter; crate::dsp::chain::MAX_EFFECTS],
     delivery_storage: Arc<acacia_audio_core::memory::MemoryReservation>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
@@ -274,7 +274,7 @@ pub trait VoiceMonitorInternal: Sized {
 
     fn effect_meters(
         &self,
-    ) -> &[crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS];
+    ) -> &[acacia_audio_effects::cost::EffectMeter; crate::dsp::chain::MAX_EFFECTS];
 
     fn from_cues(
         cues: &[acacia_audio_core::AudioCue],
@@ -316,7 +316,7 @@ impl VoiceMonitorInternal for VoiceMonitor {
 
     fn effect_meters(
         &self,
-    ) -> &[crate::mixer::effect_meter::EffectMeter; crate::dsp::chain::MAX_EFFECTS] {
+    ) -> &[acacia_audio_effects::cost::EffectMeter; crate::dsp::chain::MAX_EFFECTS] {
         &self.0.effect_meters
     }
 

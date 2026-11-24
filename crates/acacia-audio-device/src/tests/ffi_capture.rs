@@ -19,10 +19,10 @@ use crate::ffi::{
     acacia_audio_mixer_start_capture, acacia_audio_mixer_stop_capture,
 };
 use crate::{AudioMixer, AudioState};
+#[cfg(feature = "wav")]
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-#[cfg(feature = "wav")]
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 
 #[cfg(feature = "wav")]
 const RATE: u32 = 48_000;

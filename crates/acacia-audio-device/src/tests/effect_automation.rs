@@ -53,7 +53,7 @@ impl Harness {
         let mut audio = AudioState::new(tx, &config);
         let mut engine = MixerEngine::new_from_config(&config);
         engine
-            .prepare_render(acacia_audio_mixer::mixer::RenderLimits::new(4, 1), 1000)
+            .prepare_render(acacia_audio_core::RenderLimits::new(4, 1), 1000)
             .unwrap();
         let runtime = crate::state::AudioRuntimeControl::new(Default::default());
         runtime.set_render_resources(engine.render_resources().unwrap());

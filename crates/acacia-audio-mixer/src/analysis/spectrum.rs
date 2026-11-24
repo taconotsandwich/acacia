@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering, fence};
 
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 
-use crate::mixer::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use acacia_audio_core::AudioError;
 #[cfg(feature = "test-support")]
 pub mod snapshot;

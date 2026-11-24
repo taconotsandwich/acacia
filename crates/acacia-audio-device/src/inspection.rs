@@ -5,7 +5,7 @@ use acacia_audio_effects::dsp::DspParam;
 use acacia_audio_effects::dsp::DspValue;
 use acacia_audio_mixer::EffectHandle;
 use acacia_audio_mixer::mixer::BusCpuCost;
-use acacia_audio_mixer::mixer::meter::BusMeterSnapshot;
+use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
 use acacia_audio_mixer::voice::monitor::VoiceStatus;
 use acacia_audio_mixer::voice::routing::VoiceSend;
 use acacia_audio_spatial::spatial::listeners::ListenerSelection;

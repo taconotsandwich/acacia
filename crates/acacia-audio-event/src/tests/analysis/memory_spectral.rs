@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::{
     analysis::ConstantQOptions, analysis::ConstantQSnapshot, analysis::SpectrumOptions,
     analysis::SpectrumSnapshot, command::AudioCommand, config::AudioConfig,

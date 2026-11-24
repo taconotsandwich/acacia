@@ -118,7 +118,7 @@ fn prepared_graph_retains_registered_schema_and_factory_after_unregister() {
     drop(processors.lock().unregister(&mut audio, id).unwrap());
     assert!(definition.validate(Some(&processors)).is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
-    let mut renderer = program.0.instantiate(None, &memory).unwrap();
+    let mut renderer = program.instantiate(None, &memory).unwrap();
     let mut output = [0.0; 8];
     let operations = measure_memory_operations(|| {
         for (frame, sample) in output.iter_mut().enumerate() {

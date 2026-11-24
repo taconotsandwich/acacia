@@ -47,5 +47,5 @@ impl Deref for PreparedMeters {
 }
 
 #[cfg(test)]
-#[path = "../tests/mixer/prepared_meters.rs"]
+#[path = "../../tests/mixer/graph_prepared_meters.rs"]
 mod tests;

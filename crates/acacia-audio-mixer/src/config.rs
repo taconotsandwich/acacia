@@ -24,6 +24,35 @@ pub fn db_to_linear(db: f32) -> f32 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SidechainDuck {
+    pub key_bus: acacia_audio_core::BusId,
+    pub threshold_db: f32,
+    pub ratio: f32,
+    pub attack_ms: f32,
+    pub release_ms: f32,
+}
+
+impl SidechainDuck {
+    pub(crate) fn valid(self) -> bool {
+        self.threshold_db.is_finite()
+            && self.ratio.is_finite()
+            && self.ratio >= 1.0
+            && self.attack_ms.is_finite()
+            && self.attack_ms >= 0.0
+            && self.release_ms.is_finite()
+            && self.release_ms >= 0.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct BusSend {
+    pub source: u16,
+    pub target: u16,
+    pub level: f32,
+    pub tap: SendTap,
+}
+
 #[cfg(feature = "test-support")]
 pub mod mixer;
 #[cfg(not(feature = "test-support"))]

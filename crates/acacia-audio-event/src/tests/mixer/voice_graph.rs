@@ -61,7 +61,7 @@ impl Mix {
         let audio = AudioState::from_runtime(
             sender,
             engine.clock_handle(),
-            acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics::default(),
+            acacia_audio_mixer::stream::diagnostics::AudioDiagnostics::default(),
             reclaim_rx,
             control,
             generation,

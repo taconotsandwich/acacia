@@ -1,4 +1,5 @@
 use super::*;
+use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::dsp::chain::EffectChain;
 #[cfg(test)]
@@ -9,7 +10,6 @@ use acacia_audio_mixer::dsp::chain::preparation::EffectPreparation;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 #[cfg(feature = "convolution")]
 use acacia_audio_mixer::dsp::chain::preparation::RetainedPreparation;
-use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 fn gain() -> DspEffectConfig {

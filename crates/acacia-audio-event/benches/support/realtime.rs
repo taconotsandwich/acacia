@@ -176,7 +176,7 @@ pub fn run_with_matrix(timed: bool, matrix: bool, mut check_memory: impl FnMut(&
             diagnostics.clone(),
             reclaim_rx,
             Arc::new(acacia_audio_mixer::clock::DspClock::new(RATE)),
-            acacia_audio_mixer::mixer::RenderLimits::new(FRAMES, 2),
+            acacia_audio_core::RenderLimits::new(FRAMES, 2),
             &acacia_audio_core::AudioMemory::default(),
         )
         .unwrap();

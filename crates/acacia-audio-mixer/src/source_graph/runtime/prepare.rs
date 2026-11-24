@@ -3,6 +3,7 @@ use crate::preset::effect::EffectPresetInternal;
 use crate::source_graph::definition::SourceGraphDefinition as ControlDefinition;
 
 use super::super::{GraphLayout, SourceGraphOptions};
+use super::clip::GraphClip;
 use super::*;
 use crate::voice::granular::engine::GranulatorInternal;
 use acacia_audio_core::GraphErrorInternal;
@@ -13,12 +14,7 @@ pub mod storage;
 #[cfg(not(feature = "test-support"))]
 pub(crate) mod storage;
 
-type ClipFactory<'a> = dyn FnMut(
-        u32,
-        &AudioClip,
-        bool,
-        bool,
-    ) -> Result<Box<crate::mixer::state::GraphClip>, acacia_audio_core::AudioError>
+type ClipFactory<'a> = dyn FnMut(u32, &AudioClip, bool, bool) -> Result<Box<dyn GraphClip>, acacia_audio_core::AudioError>
     + 'a;
 test_access! {
 
@@ -226,18 +222,6 @@ impl Program {
     }
 
     test_access! {
-        pub(crate) fn instantiate(
-            self: &Arc<Self>,
-            streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
-            memory: &acacia_audio_core::AudioMemory,
-        ) -> Result<Box<GraphRenderer>, acacia_audio_core::AudioError> {
-            self.instantiate_clips(memory, &mut |_, clip, looping, autoplay| {
-                crate::mixer::state::GraphClip::new(clip, self.rate, looping, autoplay, streams, memory)
-            })
-        }
-    }
-
-    test_access! {
 
         pub(crate) fn instantiate_clips(
             self: &Arc<Self>,
@@ -355,7 +339,7 @@ fn node_state(
             let mut processor = effect
                 .prepare_resolved(
                     parameters,
-                    crate::RenderLimits::new(1, channels),
+                    acacia_audio_core::RenderLimits::new(1, channels),
                     rate,
                     memory,
                 )?
@@ -373,7 +357,7 @@ fn node_state(
                 processor = crate::dsp::chain::impulse_response::prepare_impulse_clip(
                     config,
                     &clips[ir],
-                    crate::RenderLimits::new(1, channels),
+                    acacia_audio_core::RenderLimits::new(1, channels),
                     rate,
                     &acacia_audio_core::SpeakerLayout::for_channels(channels as u16)?,
                     memory,

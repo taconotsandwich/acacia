@@ -1,5 +1,5 @@
 use super::*;
-use crate::{RecordedAnalyzer, mixer::analysis::AudioAnalyzer};
+use crate::{RecordedAnalyzer, analysis::AudioAnalyzer};
 
 impl<D> crate::command_capture::Checkpoint<D> {
     test_access! {

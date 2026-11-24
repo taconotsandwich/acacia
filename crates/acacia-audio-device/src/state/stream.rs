@@ -1,7 +1,7 @@
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::push::AudioPcmStreamInternal;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use acacia_audio_spatial::ListenerSelectionInternal;

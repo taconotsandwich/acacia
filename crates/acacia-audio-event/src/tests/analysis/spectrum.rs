@@ -2,7 +2,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use acacia_audio_core::AudioError;
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::{
     analysis::SpectrumOptions, analysis::SpectrumSnapshot, analysis::SpectrumWindow,
     analysis::spectrum::SpectrumAnalyzer, analysis::spectrum::SpectrumShared,

@@ -63,7 +63,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
             diagnostics.clone(),
             reclaim_rx.clone(),
             Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-            acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+            acacia_audio_core::RenderLimits::new(512, 2),
         )
         .unwrap();
     let first_generation = control.begin_generation();
@@ -104,7 +104,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
             diagnostics,
             reclaim_rx,
             Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-            acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+            acacia_audio_core::RenderLimits::new(512, 2),
         )
         .unwrap();
     assert!(Arc::ptr_eq(&weak.upgrade().unwrap(), &next));
@@ -176,7 +176,7 @@ fn shutdown_joins_worker_even_when_a_looping_consumer_is_retained() {
         AudioDiagnostics::default(),
         reclaim_rx,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -206,7 +206,7 @@ fn a_replacement_may_take_one_extra_slot_per_voice() {
         AudioDiagnostics::default(),
         reclaim_rx,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(512, 2),
+        acacia_audio_core::RenderLimits::new(512, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -235,7 +235,7 @@ fn shutdown_rejects_a_request_that_finished_preparing_after_the_worker_stopped()
         AudioDiagnostics::default(),
         reclaim_rx,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
+        acacia_audio_core::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -277,7 +277,7 @@ fn release_tail_admission_rolls_back_both_storage_and_stream_permit() {
         AudioDiagnostics::default(),
         reclaim_rx,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
+        acacia_audio_core::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();
@@ -345,7 +345,7 @@ fn release_decoder_capacity_is_admitted_before_queueing_the_body() {
         AudioDiagnostics::default(),
         reclaim_rx,
         Arc::new(acacia_audio_mixer::clock::DspClock::new(48_000)),
-        acacia_audio_mixer::mixer::RenderLimits::new(256, 2),
+        acacia_audio_core::RenderLimits::new(256, 2),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

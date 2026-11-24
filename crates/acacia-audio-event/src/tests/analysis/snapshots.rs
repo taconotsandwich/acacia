@@ -1,8 +1,8 @@
 use acacia_audio_core::SpeakerLayout;
 use acacia_audio_effects::dsp::DspSnapshotError;
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 #[cfg(feature = "analysis")]
 use acacia_audio_mixer::analysis::onset::OnsetAnalyzer;
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
 #[cfg(feature = "analysis")]
 use acacia_audio_mixer::{
     analysis::ConstantQOptions, analysis::ConstantQSnapshot, analysis::OnsetOptions,

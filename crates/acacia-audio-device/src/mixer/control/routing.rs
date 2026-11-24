@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_mixer::config::SendTap;
-use acacia_audio_mixer::mixer::topology::{BusSend, SidechainDuck};
+use acacia_audio_mixer::config::{BusSend, SidechainDuck};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sidechain {

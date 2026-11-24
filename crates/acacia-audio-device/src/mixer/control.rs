@@ -1,4 +1,5 @@
 use crate::AudioState;
+use acacia_audio_core::RenderLimits;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, buffer::DspBuffer};
 use acacia_audio_core::{AudioError, BusId, VcaId};
@@ -6,10 +7,9 @@ use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::{DspEffect, DspEffectKind};
 use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_mixer::dsp::chain::MAX_EFFECTS;
-use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::control::RenderResources;
-use acacia_audio_mixer::mixer::meter::BusMeterInternal;
-use acacia_audio_mixer::mixer::meter::{BusMeter, BusMeterSnapshot};
+use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
+use acacia_audio_mixer::mixer::graph::meter::{BusMeter, BusMeterSnapshot};
 use acacia_audio_mixer::mixer::topology::GraphLayout;
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
@@ -120,13 +120,13 @@ impl AudioMixer {
             Some(resources) => resources,
             None => {
                 let mix_layout =
-                    acacia_audio_mixer::mixer::prepared_layout::PreparedLayout::from_config(
+                    acacia_audio_mixer::state::prepared_layout::PreparedLayout::from_config(
                         config,
                         &state.memory(),
                     )?;
                 RenderResources {
                     physical_voices: config.physical_voices.clamp(1, 256) as usize,
-                    meters: acacia_audio_mixer::mixer::prepared_meters::PreparedMeters::new(
+                    meters: acacia_audio_mixer::mixer::graph::prepared_meters::PreparedMeters::new(
                         (0..layout.routes().len()).map(|_| BusMeter::new(&state.memory())),
                         &state.memory(),
                     )?,

@@ -17,7 +17,7 @@ struct State<H, S> {
 }
 }
 
-impl GraphClip {
+impl MixerGraphClip {
     test_access! {
         fn snapshot(
             &self,

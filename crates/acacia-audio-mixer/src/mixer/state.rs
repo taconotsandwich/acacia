@@ -10,11 +10,11 @@ use crate::config::AudioConfig;
 
 use crate::mixer::bus::Bus;
 
-use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::stream::diagnostics::AudioDiagnostics;
 
 use crate::mixer::graph::BusGraph;
 
-use crate::mixer::limits::RenderLimits;
+use acacia_audio_core::RenderLimits;
 
 use crate::mixer::reclaim::{
     Reclaim, ReclaimReceiver, ReclaimSender, Reclaimer, drain_reclaims, reclaim_channel,
@@ -45,7 +45,7 @@ pub mod virtualization;
 #[cfg(not(feature = "test-support"))]
 mod virtualization;
 
-pub(crate) use render::graph_clip::GraphClip;
+pub(crate) use render::graph_clip::MixerGraphClip;
 
 pub use render::reflections::{ReflectionLimits, ReflectionStorage};
 
@@ -84,11 +84,10 @@ pub struct ActiveVoice {
     pub(crate) modulators:
         [Option<crate::voice::modulation::ModulatorState>; crate::MAX_MODULATORS],
     #[cfg(feature = "test-support")]
-    pub pcm:
-        [Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
+    pub pcm: [Option<Box<dyn crate::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(not(feature = "test-support"))]
     pub(crate) pcm:
-        [Option<Box<dyn crate::mixer::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
+        [Option<Box<dyn crate::analysis::AudioAnalyzer>>; crate::pcm::MAX_SUBSCRIPTIONS],
     #[cfg(feature = "test-support")]
     pub send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     #[cfg(not(feature = "test-support"))]
@@ -246,9 +245,9 @@ pub struct MixerEngine {
     #[cfg(not(feature = "test-support"))]
     output_sample_rate: u32,
     #[cfg(feature = "test-support")]
-    pub mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
+    pub mix_layout: Arc<crate::state::prepared_layout::PreparedLayout>,
     #[cfg(not(feature = "test-support"))]
-    mix_layout: Arc<crate::mixer::prepared_layout::PreparedLayout>,
+    mix_layout: Arc<crate::state::prepared_layout::PreparedLayout>,
     #[cfg(feature = "test-support")]
     pub render_scratch: RenderScratch,
     #[cfg(not(feature = "test-support"))]
@@ -308,7 +307,8 @@ impl MixerEngine {
         local_reclaim_rx: Option<ReclaimReceiver>,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, acacia_audio_core::AudioError> {
-        let mix_layout = super::prepared_layout::PreparedLayout::from_config(config, memory)?;
+        let mix_layout =
+            crate::state::prepared_layout::PreparedLayout::from_config(config, memory)?;
         let limits = RenderLimits::new(config.buffer_size as usize, mix_layout.channels());
         let render_scratch = RenderScratch::new(limits, memory)?;
         let master_id = BusId(0);
@@ -374,7 +374,7 @@ impl MixerEngine {
         let limits = limits.normalized();
         let change_layout = self.mix_layout.channels() != limits.out_channels;
         let mix_layout = if change_layout {
-            super::prepared_layout::PreparedLayout::for_channels(
+            crate::state::prepared_layout::PreparedLayout::for_channels(
                 limits.out_channels as u16,
                 self.render_scratch.memory(),
             )?
@@ -553,7 +553,7 @@ impl MixerEngineInternal for MixerEngine {
     ) -> Result<crate::mixer::control::RenderResources, acacia_audio_core::AudioError> {
         Ok(crate::mixer::control::RenderResources {
             physical_voices: self.spatial_voices.len(),
-            meters: super::prepared_meters::PreparedMeters::new(
+            meters: super::graph::prepared_meters::PreparedMeters::new(
                 self.graph
                     .buses
                     .iter()

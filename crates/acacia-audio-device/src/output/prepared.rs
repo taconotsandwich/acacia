@@ -44,7 +44,7 @@ struct Block {
 test_access! {
 
 pub(super) struct PreparedConsumer {
-    pub(super) mix_layout: Arc<acacia_audio_mixer::mixer::prepared_layout::PreparedLayout>,
+    pub(super) mix_layout: Arc<acacia_audio_mixer::state::prepared_layout::PreparedLayout>,
     ready: rtrb::Consumer<Box<Block>>,
     recycled: rtrb::Producer<Box<Block>>,
     current: Option<Box<Block>>,
@@ -111,7 +111,7 @@ impl RenderProducer {
             }
             let clock = mixer.clock_handle();
             mixer.prepare_render(
-                acacia_audio_mixer::mixer::RenderLimits::new(max_frames, channels),
+                acacia_audio_core::RenderLimits::new(max_frames, channels),
                 clock.sample_rate(),
             )?;
             let resources = mixer.render_resources()?;

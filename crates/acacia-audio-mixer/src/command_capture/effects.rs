@@ -190,7 +190,7 @@ pub struct RecordedEffectChain {
 test_access! {
 
 #[derive(Serialize)]
-pub(super) struct BorrowedEffectChain<'a> {
+pub(crate) struct BorrowedEffectChain<'a> {
     slots: [Option<BorrowedEffect<'a>>; MAX_EFFECTS],
     order: &'a [usize],
     bypass: [bool; MAX_EFFECTS],
@@ -199,7 +199,7 @@ pub(super) struct BorrowedEffectChain<'a> {
 
 impl<'a> BorrowedEffectChain<'a> {
     test_access! {
-        pub(super) fn capture(chain: &'a EffectChain) -> Option<Self> {
+        pub(crate) fn capture(chain: &'a EffectChain) -> Option<Self> {
             let mut slots = std::array::from_fn(|_| None);
             for (destination, effect) in slots.iter_mut().zip(&chain.slots) {
                 if let Some(effect) = effect {
@@ -217,7 +217,7 @@ impl<'a> BorrowedEffectChain<'a> {
 
 impl RecordedEffectChain {
     test_access! {
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
+        pub(crate) fn validate(&self) -> Result<(), AudioError> {
             let mut seen = [false; MAX_EFFECTS];
             for &slot in &self.order {
                 if slot >= MAX_EFFECTS || seen[slot] || self.slots[slot].is_none() {
@@ -241,7 +241,7 @@ impl RecordedEffectChain {
 
     test_access! {
 
-        pub(super) fn prepare(
+        pub(crate) fn prepare(
             self,
             memory: &acacia_audio_core::AudioMemory,
         ) -> Result<EffectChain, AudioError> {

@@ -1,6 +1,6 @@
 use std::ops::DerefMut;
 
-use crate::config::SendTap;
+use crate::config::{BusSend, SendTap, SidechainDuck};
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, BusId};
@@ -11,35 +11,6 @@ pub mod preset;
 pub const MAX_BUSES: usize = 64;
 pub const MAX_DYNAMIC_SENDS: usize = 32;
 pub const MAX_CONFIG_SENDS: usize = 256;
-
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct SidechainDuck {
-    pub key_bus: BusId,
-    pub threshold_db: f32,
-    pub ratio: f32,
-    pub attack_ms: f32,
-    pub release_ms: f32,
-}
-
-impl SidechainDuck {
-    fn valid(self) -> bool {
-        self.threshold_db.is_finite()
-            && self.ratio.is_finite()
-            && self.ratio >= 1.0
-            && self.attack_ms.is_finite()
-            && self.attack_ms >= 0.0
-            && self.release_ms.is_finite()
-            && self.release_ms >= 0.0
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct BusSend {
-    pub source: u16,
-    pub target: u16,
-    pub level: f32,
-    pub tap: SendTap,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BusRoute {

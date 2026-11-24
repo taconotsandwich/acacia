@@ -1,7 +1,7 @@
-use super::effect_meter::EffectMeter;
 use crate::dsp::chain::MAX_EFFECTS;
 use acacia_audio_core::MAX_AUDIO_CHANNELS;
 use acacia_audio_core::memory::AudioMemoryInternal;
+use acacia_audio_effects::cost::EffectMeter;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -84,7 +84,7 @@ pub struct BusMeter {
     /// What each effect slot of the bus costs, written where the chain runs.
     pub(crate) effects: [EffectMeter; MAX_EFFECTS],
     /// The bus's HDR window, written where the window moves.
-    pub(crate) hdr: super::graph::hdr::HdrMeter,
+    pub(crate) hdr: super::hdr::HdrMeter,
     _storage: Option<acacia_audio_core::memory::MemoryReservation>,
 }
 
@@ -160,7 +160,7 @@ impl BusMeter {
 }
 
 #[cfg(test)]
-#[path = "../tests/mixer/meter/mod.rs"]
+#[path = "../../tests/mixer/graph_meter.rs"]
 mod tests;
 pub trait BusMeterInternal: Sized {
     fn new(
@@ -170,7 +170,7 @@ pub trait BusMeterInternal: Sized {
     fn exclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter;
     fn inclusive_cost(&self) -> &acacia_audio_effects::cost::CostMeter;
     fn effects(&self) -> &[EffectMeter; MAX_EFFECTS];
-    fn hdr(&self) -> &super::graph::hdr::HdrMeter;
+    fn hdr(&self) -> &super::hdr::HdrMeter;
 }
 
 impl BusMeterInternal for BusMeter {
@@ -196,7 +196,7 @@ impl BusMeterInternal for BusMeter {
     fn effects(&self) -> &[EffectMeter; MAX_EFFECTS] {
         &self.effects
     }
-    fn hdr(&self) -> &super::graph::hdr::HdrMeter {
+    fn hdr(&self) -> &super::hdr::HdrMeter {
         &self.hdr
     }
 }

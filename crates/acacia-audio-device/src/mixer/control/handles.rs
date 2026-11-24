@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_mixer::EffectHandle;
-use acacia_audio_mixer::mixer::meter::BusMeterInternal;
+use acacia_audio_mixer::mixer::graph::meter::BusMeterInternal;
 
 impl AudioMixer {
     pub fn effect(&self, handle: EffectHandle) -> Option<&EffectControl> {

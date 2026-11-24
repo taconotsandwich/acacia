@@ -4,8 +4,8 @@ use crate::*;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 
+use acacia_audio_core::RenderLimits;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;
@@ -45,7 +45,7 @@ fn compensation_uses_installed_voice_capacity_when_app_configuration_differs() {
     let mut audio = AudioState::from_runtime(
         sender,
         engine.clock_handle(),
-        acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics::default(),
+        acacia_audio_mixer::stream::diagnostics::AudioDiagnostics::default(),
         reclaim_rx,
         control,
         generation,

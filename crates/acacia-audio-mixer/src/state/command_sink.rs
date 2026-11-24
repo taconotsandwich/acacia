@@ -4,7 +4,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use crate::{DspClock, mixer::diagnostics::AudioDiagnostics};
+use crate::{DspClock, stream::diagnostics::AudioDiagnostics};
 
 #[derive(Clone)]
 pub struct CommandSink {

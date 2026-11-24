@@ -53,13 +53,13 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
     memory.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            graph.0.instantiate(None, &memory),
+            graph.instantiate(None, &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     memory.set_limit(None, u64::MAX).unwrap();
-    let mut first = graph.0.instantiate(None, &memory).unwrap();
+    let mut first = graph.instantiate(None, &memory).unwrap();
     let bytes = (size_of_val(&*first.nodes)
         + size_of_val(&*first.order)
         + size_of_val(&*first.delays)
@@ -78,13 +78,13 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
     for extra in [0, bytes - 1] {
         memory.set_limit(None, bytes + extra).unwrap();
         assert!(matches!(
-            graph.0.instantiate(None, &memory),
+            graph.instantiate(None, &memory),
             Err(AudioError::MemoryBudget { .. })
         ));
         assert_eq!(memory.usage(None).reserved_bytes, bytes);
     }
     memory.set_limit(None, 2 * bytes).unwrap();
-    let mut second = graph.0.instantiate(None, &memory).unwrap();
+    let mut second = graph.instantiate(None, &memory).unwrap();
     assert_eq!(memory.usage(None).reserved_bytes, 2 * bytes);
     let operations = measure_memory_operations(|| {
         for sample in 0..128 {
@@ -102,7 +102,7 @@ fn graph_instance_buffers_admit_before_allocation_and_release_partial_preparatio
 fn captured_graph_assets_keep_their_budget_after_the_renderer_is_released() {
     let graph = program();
     let memory = AudioMemory::default();
-    let renderer = graph.0.instantiate(None, &memory).unwrap();
+    let renderer = graph.instantiate(None, &memory).unwrap();
     let denied = AudioMemory::default();
     denied.set_limit(None, 0).unwrap();
     let operations = measure_memory_operations(|| {
@@ -141,7 +141,7 @@ fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_prepar
         ),
     ] {
         memory.set_limit(None, u64::MAX).unwrap();
-        let renderer = graph.0.instantiate(None, &memory).unwrap();
+        let renderer = graph.instantiate(None, &memory).unwrap();
         let retained = memory.usage(None).reserved_bytes;
         memory.set_limit(None, retained + extra as u64).unwrap();
         let operations = measure_memory_operations(|| {
@@ -161,7 +161,7 @@ fn graph_voice_and_replacement_boxes_refuse_before_allocation_and_release_prepar
         assert_eq!(memory.usage(None).reserved_bytes, 0);
     }
     memory.set_limit(None, u64::MAX).unwrap();
-    let renderer = graph.0.instantiate(None, &memory).unwrap();
+    let renderer = graph.instantiate(None, &memory).unwrap();
     let retained = memory.usage(None).reserved_bytes;
     let voice = GraphVoice::new(renderer).unwrap();
     assert_eq!(
@@ -180,7 +180,7 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
     let memory = AudioMemory::default();
     let status_bytes = acacia_audio_core::memory::arc_storage_bytes::<ReplacementStatus>() as u64;
     for drop_control_first in [false, true] {
-        let renderer = graph.0.instantiate(None, &memory).unwrap();
+        let renderer = graph.instantiate(None, &memory).unwrap();
         let retained = memory.usage(None).reserved_bytes;
         let replacement = GraphReplacement::new(renderer, 17, crate::Fade::NONE).unwrap();
         assert_eq!(
@@ -214,15 +214,15 @@ fn graph_replacement_status_budget_follows_the_final_control_or_playback_owner()
 
 #[test]
 fn graph_clip_box_admission_precedes_source_factory_and_failed_open_releases_storage() {
-    use crate::mixer::state::GraphClip;
+    use crate::mixer::state::MixerGraphClip;
     let clip = AudioClip::buffered(vec![0.3; 73].into(), 24_000, 1, 73, 73.0 / 24_000.0);
     let memory = AudioMemory::default();
     memory
-        .set_limit(None, size_of::<GraphClip>() as u64 - 1)
+        .set_limit(None, size_of::<MixerGraphClip>() as u64 - 1)
         .unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            GraphClip::with_source(&clip, 48_000, false, true, &memory, || panic!(
+            MixerGraphClip::with_source(&clip, 48_000, false, true, &memory, || panic!(
                 "source opened without budget"
             )),
             Err(AudioError::MemoryBudget { .. })
@@ -233,7 +233,7 @@ fn graph_clip_box_admission_precedes_source_factory_and_failed_open_releases_sto
     memory.set_limit(None, u64::MAX).unwrap();
     let mut opened = false;
     assert!(matches!(
-        GraphClip::with_source(&clip, 48_000, false, true, &memory, || {
+        MixerGraphClip::with_source(&clip, 48_000, false, true, &memory, || {
             opened = true;
             Err(AudioError::CommandQueueFull)
         }),

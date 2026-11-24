@@ -71,8 +71,9 @@ fn graph_retirement_releases_indexes_but_keeps_shared_meter_storage() {
         + graph.send_automation.len() * size_of::<crate::AutomationCurve>();
     assert!(retained > index_bytes as u64);
     let observer = std::sync::Arc::clone(&graph.buses[0].meter);
-    let meter_bytes =
-        acacia_audio_core::memory::arc_storage_bytes::<crate::mixer::meter::BusMeter>() as u64;
+    let meter_bytes = acacia_audio_core::memory::arc_storage_bytes::<
+        crate::mixer::graph::meter::BusMeter,
+    >() as u64;
     graph.buses[1].mix_buffer.fill(0.25);
     graph.process(8, 2, config.sample_rate, 0, None);
     assert_eq!(observer.read().rms_level(), 0.25);
@@ -150,7 +151,7 @@ fn graph_preparation_reuses_unchanged_storage_and_stages_replacement_overlap() {
 
 #[test]
 fn replay_sidechain_history_is_admitted_and_retains_its_memory_owner() {
-    use crate::mixer::sidechain::RecordedSidechainHistory;
+    use crate::command_capture::RecordedSidechainHistory;
     let memory = AudioMemory::default();
     let recorded = RecordedSidechainHistory {
         levels: vec![0.25; 16],

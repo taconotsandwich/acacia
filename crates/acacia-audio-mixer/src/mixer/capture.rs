@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use super::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use crate::command_capture::{AnalyzerRecording, RecordedAnalyzerDefinition, RecordedFileWrite};
 use acacia_audio_core::AudioError;
 

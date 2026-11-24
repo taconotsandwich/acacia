@@ -52,7 +52,7 @@ impl ReclaimReceiver {
     }
 }
 
-use super::diagnostics::AudioDiagnostics;
+use crate::stream::diagnostics::AudioDiagnostics;
 
 use super::state::ActiveVoice;
 
@@ -86,7 +86,7 @@ pub(crate) enum Reclaim {
         send_automation: [crate::AutomationCurve; crate::voice::routing::MAX_VOICE_SENDS],
     },
     Effect(crate::dsp::chain::PreparedEffect),
-    Analyzer(Box<dyn crate::mixer::analysis::AudioAnalyzer>),
+    Analyzer(Box<dyn crate::analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     SourceGraph(Box<crate::source_graph::runtime::replacement::GraphReplacement>),
     Compensation(Box<super::compensation::LatencyCompensation>),
@@ -266,6 +266,12 @@ pub fn drain_reclaims(receiver: &ReclaimReceiver) -> usize {
         drained += 1;
     }
     drained
+}
+
+impl crate::stream::reclaim::ReclaimDrainer for ReclaimReceiver {
+    fn drain(&self) -> usize {
+        drain_reclaims(self)
+    }
 }
 
 fn reclaim_capacity(virtual_voices: usize) -> usize {

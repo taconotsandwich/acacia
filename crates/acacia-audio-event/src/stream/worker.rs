@@ -21,7 +21,7 @@ use acacia_audio_mixer::stream::set::StreamRequest;
 #[cfg(feature = "wav")]
 use acacia_audio_codec::stream::source::StreamSource;
 #[cfg(test)]
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 
 #[cfg(test)]
 use acacia_audio_core::AudioError;

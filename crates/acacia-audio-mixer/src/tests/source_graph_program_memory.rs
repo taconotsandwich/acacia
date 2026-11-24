@@ -199,7 +199,7 @@ fn program_owner_survives_renderers_captures_and_separate_runtime_budgets() {
         })
         .unwrap();
     let bytes = owner.usage(None).reserved_bytes;
-    let renderer = graph.0.instantiate(None, &runtime).unwrap();
+    let renderer = graph.instantiate(None, &runtime).unwrap();
     let capture = Arc::clone(&renderer.recording_assets);
     drop(graph);
     assert_eq!(owner.usage(None).reserved_bytes, bytes);
@@ -239,7 +239,7 @@ fn failed_program_preparation_releases_headroom_and_keeps_existing_programs() {
     ));
     assert_eq!(memory.usage(None).reserved_bytes, bytes);
     let other = AudioMemory::default();
-    let mut renderer = graph.0.instantiate(None, &other).unwrap();
+    let mut renderer = graph.instantiate(None, &other).unwrap();
     assert!(
         renderer
             .sample(1, 1.0)

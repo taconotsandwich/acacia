@@ -91,7 +91,6 @@ fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     let mut restored = source
-        .0
         .instantiate(None, &acacia_audio_core::AudioMemory::default())
         .unwrap();
     restored.load_snapshot(&bytes).unwrap();
@@ -115,7 +114,6 @@ fn round_trip(source: &SourceGraph, original: &mut GraphRenderer) {
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
             source
-                .0
                 .instantiate(None, &acacia_audio_core::AudioMemory::default())
                 .unwrap()
                 .load_snapshot(invalid)
@@ -137,7 +135,6 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         round_trip(
             &source,
             &mut source
-                .0
                 .instantiate(None, &acacia_audio_core::AudioMemory::default())
                 .unwrap(),
         );
@@ -161,7 +158,6 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         round_trip(
             &source,
             &mut source
-                .0
                 .instantiate(None, &acacia_audio_core::AudioMemory::default())
                 .unwrap(),
         );
@@ -228,7 +224,6 @@ fn command_capture_graph_history_preserves_typed_delays_hold_and_trigger_phase()
     round_trip(
         &source,
         &mut source
-            .0
             .instantiate(None, &acacia_audio_core::AudioMemory::default())
             .unwrap(),
     );
@@ -267,12 +262,10 @@ fn command_capture_graph_history_preserves_fractional_clips_grains_and_tail_drai
         round_trip(
             &source,
             &mut source
-                .0
                 .instantiate(None, &acacia_audio_core::AudioMemory::default())
                 .unwrap(),
         );
         let mut draining = source
-            .0
             .instantiate(None, &acacia_audio_core::AudioMemory::default())
             .unwrap();
         for sample in 0..193 {
@@ -319,7 +312,6 @@ fn command_capture_replays_already_processed_graph_commands_and_subsequent_contr
 fn command_capture_graph_history_preserves_pending_controls_without_releasing_credits() {
     let source = prepare(&oscillator(Waveform::Sine));
     let mut renderer = source
-        .0
         .instantiate(None, &acacia_audio_core::AudioMemory::default())
         .unwrap();
     renderer.sample(0, 1.0);
@@ -379,7 +371,7 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
         .instantiate_clips(
             &acacia_audio_core::AudioMemory::default(),
             &mut |_, clip, looping, autoplay| {
-                acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
+                acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip::with_source(
                     clip,
                     48000,
                     looping,
@@ -391,6 +383,9 @@ fn command_capture_graph_history_preserves_already_read_stream_nodes() {
                         ))
                     },
                 )
+                .map(|clip| {
+                    clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
+                })
             },
         )
         .unwrap();

@@ -1,8 +1,7 @@
 use super::*;
 
-use crate::mixer::state::{GraphClip, VoiceSampleSource};
-
 use crate::source_graph::runtime::GraphRenderer;
+use crate::source_graph::runtime::clip::{GraphClip, GraphClipSource};
 use serde::{Serializer, ser::SerializeMap, ser::SerializeSeq};
 use std::collections::BTreeMap;
 test_access! {
@@ -68,7 +67,7 @@ impl<'a> BorrowedClipNodes<'a> {
         fn capture(
             &self,
             id: u32,
-            clip: &'a GraphClip,
+            clip: &'a dyn GraphClip,
         ) -> Option<Option<RecordedGraphClipSource<&'a [f32]>>> {
             let definition = self
                 .renderer
@@ -86,18 +85,18 @@ impl<'a> BorrowedClipNodes<'a> {
             ) {
                 return Some(None);
             }
-            Some(Some(match clip.recording_source() {
-                VoiceSampleSource::Buffer(samples) => RecordedGraphClipSource::Buffer {
+            Some(Some(match clip.source() {
+                GraphClipSource::Buffer(samples) => RecordedGraphClipSource::Buffer {
                     samples: if self.include_pcm { samples } else { &[] },
                 },
-                VoiceSampleSource::Stream(stream) => RecordedGraphClipSource::Stream {
+                GraphClipSource::Stream(stream) => RecordedGraphClipSource::Stream {
                     stream: if self.history {
                         stream.recorded_stream()?
                     } else {
                         stream.recorded_initial_stream()?
                     },
                 },
-                _ => return None,
+                GraphClipSource::Unsupported => return None,
             }))
         }
     }

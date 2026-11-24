@@ -95,7 +95,7 @@ pub use mixer::capture::{AudioCaptureFormat, AudioCaptureOptions, AudioCaptureSt
 pub use mixer::compensation::{
     CompensationPreparation, LatencyCompensationState, LatencyCompensationStatus,
 };
-pub use mixer::meter::BusMeterSnapshot;
+pub use mixer::graph::meter::BusMeterSnapshot;
 pub use source_graph::GraphComposition;
 pub use source_graph::GraphConnection;
 pub use source_graph::GraphInterfacePin;
@@ -178,9 +178,8 @@ pub use processor::{
 pub mod ports;
 
 pub use backend::{AudioBackend, AudioBackendInfo};
-pub use mixer::AudioDiagnosticsSnapshot;
 pub use mixer::BusCpuCost;
-pub use mixer::RenderLimits;
+pub use stream::diagnostics::AudioDiagnosticsSnapshot;
 mod effect_handle;
 pub mod input;
 pub mod session;

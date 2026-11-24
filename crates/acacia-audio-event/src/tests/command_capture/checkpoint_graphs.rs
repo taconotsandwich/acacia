@@ -209,7 +209,7 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
             .instantiate_clips(
                 &acacia_audio_core::AudioMemory::default(),
                 &mut |_, clip, looping, autoplay| {
-                    acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
+                    acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip::with_source(
                         clip,
                         48000,
                         looping,
@@ -221,6 +221,9 @@ fn command_capture_checkpoint_retains_graph_assets_after_live_owners_are_release
                             ))
                         },
                     )
+                    .map(|clip| {
+                        clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
+                    })
                 },
             )
             .unwrap();
@@ -297,7 +300,7 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
         .instantiate_clips(
             &acacia_audio_core::AudioMemory::default(),
             &mut |_, clip, looping, autoplay| {
-                acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
+                acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip::with_source(
                     clip,
                     48000,
                     looping,
@@ -309,6 +312,9 @@ fn command_capture_checkpoint_preserves_graph_streams_across_repeated_recordings
                         ))
                     },
                 )
+                .map(|clip| {
+                    clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
+                })
             },
         )
         .unwrap();

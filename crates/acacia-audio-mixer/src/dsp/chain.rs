@@ -3,11 +3,11 @@ use crate::dsp::chain::preparation::PreparedEffectInternal;
 use acacia_audio_effects::dsp::DspEffect;
 use acacia_audio_effects::dsp::DspEffectConfig;
 
-use crate::mixer::RenderLimits;
+use acacia_audio_core::RenderLimits;
 
 use acacia_audio_effects::cost::Stopwatch;
 
-use crate::mixer::effect_meter::EffectMeter;
+use acacia_audio_effects::cost::EffectMeter;
 use std::fmt;
 
 #[cfg(feature = "test-support")]

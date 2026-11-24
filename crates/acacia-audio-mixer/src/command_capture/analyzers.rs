@@ -1,7 +1,7 @@
 use super::{
     observations::InputCaptureBuffer, processor_snapshot::BorrowedSnapshot, replay::invalid,
 };
-use crate::{AudioCommand, EffectTarget, mixer::analysis::AudioAnalyzer};
+use crate::{AudioCommand, EffectTarget, analysis::AudioAnalyzer};
 use acacia_audio_core::AudioError;
 use serde::{Deserialize, Serialize};
 use std::sync::{
@@ -233,7 +233,7 @@ impl RecordedAnalyzer {
         }
     }
 
-    pub(super) fn borrowed(analyzer: &dyn AudioAnalyzer) -> Option<BorrowedAnalyzer<'_>> {
+    pub(crate) fn borrowed(analyzer: &dyn AudioAnalyzer) -> Option<BorrowedAnalyzer<'_>> {
         let recording = analyzer.recording()?;
         Some(RecordedAnalyzer {
             id: recording.identity()?,
@@ -247,7 +247,7 @@ impl RecordedAnalyzer {
     }
     test_access! {
 
-        pub(super) fn validate(&self) -> Result<(), AudioError> {
+        pub(crate) fn validate(&self) -> Result<(), AudioError> {
             if self.id == 0 {
                 return Err(invalid("invalid analyzer identity"));
             }
@@ -286,7 +286,7 @@ impl RecordedAnalyzerCommand {
 
         pub(super) fn validate(&self) -> Result<(), AudioError> {
             let slots = match self.target {
-                EffectTarget::Bus(_) => crate::mixer::analysis::MAX_BUS_ANALYZERS,
+                EffectTarget::Bus(_) => crate::analysis::MAX_BUS_ANALYZERS,
                 EffectTarget::Voice(_) => crate::pcm::MAX_SUBSCRIPTIONS,
             };
             if self.slot >= slots {

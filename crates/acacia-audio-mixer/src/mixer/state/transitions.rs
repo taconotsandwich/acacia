@@ -1,6 +1,6 @@
 use crate::clock::deadline::ScheduledTimeInternal;
 
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use crate::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
 use crate::command::{AudioCommand, VoiceTransition};

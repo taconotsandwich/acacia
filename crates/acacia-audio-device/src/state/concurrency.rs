@@ -3,7 +3,7 @@ use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlanE
 use crate::state::play::AudioStateInternal as _;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_mixer::event::ducking::DuckingState;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, event::concurrency::ConcurrencyOptions,
     event::concurrency::ConcurrencySettings,

@@ -62,7 +62,7 @@ impl PendingAssets {
         pub(crate) fn prepare(
             &mut self,
             prepared: &mut PreparedPreset,
-            limits: acacia_audio_mixer::mixer::RenderLimits,
+            limits: acacia_audio_core::RenderLimits,
             rate: u32,
             layout: &acacia_audio_core::SpeakerLayout,
             memory: &AudioMemory,

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 test_access! {
 
 pub(in crate::output) fn build_stream(

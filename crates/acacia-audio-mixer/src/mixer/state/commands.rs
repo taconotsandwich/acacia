@@ -1,4 +1,4 @@
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use crate::stream::diagnostics::AudioDiagnosticsInternal;
 
 use super::*;
 use crate::PlaybackState;

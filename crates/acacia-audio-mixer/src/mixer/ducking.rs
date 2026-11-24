@@ -1,4 +1,4 @@
-use super::topology::SidechainDuck;
+use crate::config::SidechainDuck;
 
 /// Combine channel power without overflowing on finite f32 input.
 pub(super) fn frame_rms(frame: &[f32]) -> f32 {

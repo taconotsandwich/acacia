@@ -1,5 +1,5 @@
 use super::*;
-use crate::mixer::meter::BusMeterInternal;
+use crate::mixer::graph::meter::BusMeterInternal;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 #[test]

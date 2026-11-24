@@ -48,7 +48,9 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
                     bypass: *bypass,
                     history: BorrowedSnapshot::new(effect.as_ref())?.byte_len(),
                 },
-                NodeState::Clip(clip) => Self::Clip(BorrowedSnapshot::graph_clip(clip)?.byte_len()),
+                NodeState::Clip(clip) => {
+                    Self::Clip(BorrowedSnapshot::graph_clip(clip.as_ref())?.byte_len())
+                }
                 // Delay history already contains sample bits; its borrowed view
                 // serializes those words directly through the node wrapper below.
                 NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
@@ -187,7 +189,7 @@ pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedSnapshot<'_>>, 
         NodeState::Oscillator { source, .. } => BorrowedSnapshot::oscillator(source).map(Some),
         NodeState::Granular { source, .. } => BorrowedSnapshot::granular(source).map(Some),
         NodeState::Effect { effect, .. } => BorrowedSnapshot::new(effect.as_ref()).map(Some),
-        NodeState::Clip(clip) => BorrowedSnapshot::graph_clip(clip).map(Some),
+        NodeState::Clip(clip) => BorrowedSnapshot::graph_clip(clip.as_ref()).map(Some),
         _ => Ok(None),
     }
 }

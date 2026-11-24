@@ -47,8 +47,8 @@ use acacia_audio_device::{
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::snapshot::AudioSnapshotLoader;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnostics;
 use acacia_audio_mixer::transport::{RuntimeSender, runtime_channel};
 use acacia_audio_mixer::voice::fade::Fade;
 

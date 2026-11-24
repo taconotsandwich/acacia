@@ -69,7 +69,7 @@ pub(super) struct DeviceConsumer {
     clock: Arc<DspClock>,
     pub(super) format: acacia_audio_mixer::pcm::AudioPcmFormat,
     pub(super) memory: acacia_audio_core::AudioMemory,
-    mix_layout: Arc<acacia_audio_mixer::mixer::prepared_layout::PreparedLayout>,
+    mix_layout: Arc<acacia_audio_mixer::state::prepared_layout::PreparedLayout>,
     diagnostics: AudioDiagnostics,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) watch: crate::session::Watch,

@@ -383,7 +383,7 @@ fn command_capture_checkpoint_preserves_recording_progress_and_exports_only_inte
 
 #[test]
 fn command_capture_checkpoint_restores_recording_discontinuities_and_pending_resets() {
-    use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+    use acacia_audio_mixer::analysis::AudioAnalyzer;
     let mut run = Run::new();
     let (mut tap, recording) = acacia_audio_mixer::pcm::recording::start(
         AudioPcmFormat {

@@ -192,7 +192,7 @@ value_commands! {
     SetBusModulator { bus: BusId, slot: usize, modulator: Option<crate::Modulator> },
     ControlBusModulator { bus: BusId, slot: usize, action: crate::ModulatorAction },
     ControlVoiceModulator { voice_id: VoiceId, slot: usize, action: crate::ModulatorAction },
-    SetBusSidechain { bus: BusId, sidechain: Option<crate::mixer::topology::SidechainDuck> },
+    SetBusSidechain { bus: BusId, sidechain: Option<crate::config::SidechainDuck> },
     SetVoiceTapeSpeed { voice_id: VoiceId, speed: f32, ramp: Fade },
     SetVoicePlaybackRate { voice_id: VoiceId, playback_rate: f32 },
     SetVoicePan { voice_id: VoiceId, pan: f32 },

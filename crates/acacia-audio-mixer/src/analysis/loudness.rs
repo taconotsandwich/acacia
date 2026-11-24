@@ -23,7 +23,7 @@ mod snapshot;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering, fence};
 
-use crate::mixer::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use filter::{KState, KWeighting, PeakHistory, TruePeak};
 use histogram::BINS;
 use integrate::{Integrator, Readings};

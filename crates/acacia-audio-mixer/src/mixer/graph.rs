@@ -1,12 +1,12 @@
 use crate::mixer::topology::GraphRoutingInternal;
 use crate::mixer::topology::config::GraphLayoutInternal;
 
-use super::analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
 use super::bus::Bus;
+use crate::analysis::{AudioAnalyzer, MAX_BUS_ANALYZERS};
 
 use super::compensation::{LatencyCompensation, MixBuffers};
 
-use super::limits::RenderLimits;
+use acacia_audio_core::RenderLimits;
 
 use super::topology::GraphLayout;
 
@@ -34,6 +34,12 @@ mod buffers;
 use buffers::GraphScratch;
 
 pub mod config;
+pub mod meter;
+pub mod prepared_meters;
+#[cfg(feature = "test-support")]
+pub mod recorded;
+#[cfg(not(feature = "test-support"))]
+pub(crate) mod recorded;
 
 use config::PreparedConfig;
 

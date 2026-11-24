@@ -81,7 +81,7 @@ fn prepared(graph: &SourceGraphDefinition, tail_seconds: f32) -> SourceGraph {
 
 fn render_at(graph: &SourceGraphDefinition, frames: usize, playback_rate: f32) -> Vec<f32> {
     let graph = prepared(graph, 0.0);
-    let mut renderer = graph.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
     (0..frames)
         .map(|frame| renderer.sample(frame as u64, playback_rate).0[0])
         .collect()
@@ -302,7 +302,7 @@ fn playback_rate_carries_the_band_with_it() {
 #[test]
 fn draining_fades_without_a_click_and_the_tail_finishes() {
     let graph = prepared(&driven(calm(), 1.0, 1.0), 0.25);
-    let mut renderer = graph.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
     let mut before = Vec::new();
     for frame in 0..SETTLE {
         before.push(renderer.sample(frame as u64, 1.0).0[0]);
@@ -418,7 +418,7 @@ fn a_pin_moved_while_playing_takes_the_band_and_level_with_it() {
 #[test]
 fn rendering_allocates_nothing() {
     let graph = prepared(&driven(WindOptions::default(), 0.5, 1.0), 0.1);
-    let mut renderer = graph.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut renderer = graph.instantiate(None, &AudioMemory::default()).unwrap();
     let operations = measure_memory_operations(|| {
         for frame in 0..4_800 {
             renderer.sample(frame, 1.0);
@@ -508,7 +508,7 @@ fn a_crossfaded_replacement_completes_with_wind_on_both_sides() {
 #[test]
 fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     let source = prepared(&driven(WindOptions::default(), 0.5, 1.0), 0.05);
-    let mut original = source.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut original = source.instantiate(None, &AudioMemory::default()).unwrap();
     for frame in 0..2_711 {
         original.sample(frame, 0.791);
     }
@@ -521,7 +521,7 @@ fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
 
-    let mut restored = source.0.instantiate(None, &AudioMemory::default()).unwrap();
+    let mut restored = source.instantiate(None, &AudioMemory::default()).unwrap();
     restored.load_snapshot(&bytes).unwrap();
     for frame in 2_711..9_000 {
         if frame == 7_000 {
@@ -544,7 +544,6 @@ fn a_snapshot_resumes_the_same_samples_through_moves_and_the_tail() {
     for invalid in [&bytes[..bytes.len() - 1], &[], &trailing] {
         assert!(
             source
-                .0
                 .instantiate(None, &AudioMemory::default())
                 .unwrap()
                 .load_snapshot(invalid)

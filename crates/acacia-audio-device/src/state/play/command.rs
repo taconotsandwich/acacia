@@ -142,7 +142,7 @@ impl AudioState {
             let capacity = self.runtime_config.max_stream_voices as usize;
             let limits = self.render_resources().map_or_else(
                 || {
-                    acacia_audio_mixer::mixer::RenderLimits::new(
+                    acacia_audio_core::RenderLimits::new(
                         self.runtime_config.buffer_size as usize,
                         2,
                     )

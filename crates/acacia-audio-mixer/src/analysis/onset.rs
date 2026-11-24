@@ -24,7 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use super::{SpectrumAnalyzer, SpectrumOptions, SpectrumWindow};
-use crate::mixer::analysis::AudioAnalyzer;
+use crate::analysis::AudioAnalyzer;
 use acacia_audio_core::AudioError;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

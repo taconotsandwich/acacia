@@ -45,7 +45,7 @@ impl AudioRuntimeControl {
         diagnostics: AudioDiagnostics,
         reclaim_rx: ReclaimReceiver,
         clock: Arc<acacia_audio_mixer::clock::DspClock>,
-        limits: acacia_audio_mixer::mixer::RenderLimits,
+        limits: acacia_audio_core::RenderLimits,
     ) -> Result<Arc<acacia_audio_mixer::stream::worker::StreamDriver>, acacia_audio_core::AudioError>
     {
         let mut streams = self

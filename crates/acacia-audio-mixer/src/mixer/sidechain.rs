@@ -1,3 +1,4 @@
+use crate::command_capture::RecordedSidechainHistory;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 use acacia_audio_effects::DspSidechainInternal;
@@ -13,49 +14,8 @@ pub(crate) struct SidechainHistory {
 }
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct RecordedSidechainHistory<L = Vec<f32>> {
-    pub levels: L,
-    pub pcm: L,
-    pub channels: usize,
-    pub delay_frames: usize,
-    pub range: std::ops::Range<u64>,
-}
-
 impl RecordedSidechainHistory {
     test_access! {
-        pub(crate) fn validate(
-            &self,
-            frames: usize,
-            channels: usize,
-        ) -> Result<(), acacia_audio_core::AudioError> {
-            if frames > 0
-                && self.delay_frames == frames
-                && channels > 0
-                && channels <= acacia_audio_core::MAX_AUDIO_CHANNELS
-                && self.channels == channels
-                && self.pcm.len() == frames.saturating_mul(2).saturating_mul(channels)
-                && self.pcm.iter().all(|sample| sample.is_finite())
-                && self.levels.len() == frames.saturating_mul(2)
-                && self.range.start <= self.range.end
-                && self.range.end - self.range.start <= self.levels.len() as u64
-                && self
-                    .levels
-                    .iter()
-                    .all(|value| value.is_finite() && *value >= 0.0)
-            {
-                Ok(())
-            } else {
-                Err(acacia_audio_core::AudioError::InvalidParameter {
-                    name: "recorded sidechain",
-                    reason: "invalid buffer or timeline range",
-                })
-            }
-        }
-    }
-
-    test_access! {
-
         pub(crate) fn prepare(self, memory: &AudioMemory) -> Result<SidechainHistory, AudioError> {
             Ok(SidechainHistory {
                 levels: DspBuffer::copy_from(&self.levels, memory)?,

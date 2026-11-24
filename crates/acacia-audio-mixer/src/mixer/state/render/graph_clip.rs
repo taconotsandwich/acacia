@@ -12,7 +12,7 @@ test_access! {
 /// A graph playback node shares the voice renderer's resampler, history and
 /// loop boundary handling. Its storage is prepared before entering the mixer.
 #[derive(Debug)]
-pub(crate) struct GraphClip {
+pub(crate) struct MixerGraphClip {
     voice: ActiveVoice,
     scratch: RenderScratch,
     sample_rate: u32,
@@ -21,7 +21,7 @@ pub(crate) struct GraphClip {
 }
 }
 
-impl GraphClip {
+impl MixerGraphClip {
     test_access! {
         pub(crate) fn new(
             clip: &AudioClip,
@@ -103,13 +103,6 @@ impl GraphClip {
         }
     }
 
-    pub(crate) fn recording_source(&self) -> &VoiceSampleSource {
-        &self.voice.sample_source
-    }
-
-    pub(crate) fn recording_source_mut(&mut self) -> &mut VoiceSampleSource {
-        &mut self.voice.sample_source
-    }
     test_access! {
 
         pub(crate) fn restart(&mut self) {
@@ -177,6 +170,80 @@ impl GraphClip {
                 *value = *sample;
             }
             (output, finished, underruns)
+        }
+    }
+}
+
+impl crate::source_graph::runtime::clip::GraphClip for MixerGraphClip {
+    fn restart(&mut self) {
+        MixerGraphClip::restart(self);
+    }
+
+    fn stop(&mut self) {
+        MixerGraphClip::stop(self);
+    }
+
+    fn sample(
+        &mut self,
+        dsp_sample: u64,
+        rate: f32,
+    ) -> ([f32; acacia_audio_core::MAX_AUDIO_CHANNELS], bool, u64) {
+        MixerGraphClip::sample(self, dsp_sample, rate)
+    }
+
+    fn source(&self) -> crate::source_graph::runtime::clip::GraphClipSource<'_> {
+        match &self.voice.sample_source {
+            VoiceSampleSource::Buffer(samples) => {
+                crate::source_graph::runtime::clip::GraphClipSource::Buffer(samples)
+            }
+            VoiceSampleSource::Stream(stream) => {
+                crate::source_graph::runtime::clip::GraphClipSource::Stream(stream)
+            }
+            _ => crate::source_graph::runtime::clip::GraphClipSource::Unsupported,
+        }
+    }
+
+    fn visit_stream_mut(
+        &mut self,
+        visit: &mut dyn FnMut(&mut crate::voice::stream::StreamingVoiceSource) -> bool,
+    ) -> bool {
+        match &mut self.voice.sample_source {
+            VoiceSampleSource::Stream(stream) => visit(stream),
+            _ => true,
+        }
+    }
+
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+        MixerGraphClip::snapshot_size(self)
+    }
+
+    fn write_snapshot(
+        &self,
+        output: &mut dyn std::io::Write,
+    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+        MixerGraphClip::write_snapshot(self, output)
+    }
+
+    fn load_snapshot(
+        &mut self,
+        bytes: &[u8],
+    ) -> Result<(), acacia_audio_effects::DspSnapshotError> {
+        MixerGraphClip::load_snapshot(self, bytes)
+    }
+}
+
+impl crate::SourceGraph {
+    test_access! {
+        pub(crate) fn instantiate(
+            &self,
+            streams: Option<crate::stream::restart::GraphStreamContext<'_>>,
+            memory: &acacia_audio_core::AudioMemory,
+        ) -> Result<Box<crate::source_graph::runtime::GraphRenderer>, AudioError> {
+            self.0
+                .instantiate_clips(memory, &mut |_, clip, looping, autoplay| {
+                    MixerGraphClip::new(clip, self.0.rate, looping, autoplay, streams, memory)
+                        .map(|clip| clip as Box<dyn crate::source_graph::runtime::clip::GraphClip>)
+                })
         }
     }
 }

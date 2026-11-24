@@ -1,4 +1,4 @@
-use crate::mixer::diagnostics::AudioDiagnosticsInternal;
+use crate::stream::diagnostics::AudioDiagnosticsInternal;
 
 use crate::voice::stream::StreamingVoiceProducerInternal;
 use std::ops::Range;
@@ -11,7 +11,7 @@ use acacia_audio_codec::stream::source::ReadLimit;
 
 use super::storage::DecodeInput;
 
-use crate::mixer::diagnostics::AudioDiagnostics;
+use crate::stream::diagnostics::AudioDiagnostics;
 
 use crate::voice::stream::StreamingVoiceProducer;
 use acacia_audio_core::AudioError;

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::{BusId, SpeakerLayout};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::mixer::capture::AudioCaptureOptions;
 use acacia_audio_mixer::{clock::DspClock, config::AudioConfig};
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;

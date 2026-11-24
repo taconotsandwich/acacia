@@ -33,14 +33,14 @@ pub(crate) struct BorrowedSnapshot<'a> {
 enum Source<'a> {
     Empty,
     Effect(&'a dyn DspEffect),
-    Analyzer(&'a dyn crate::mixer::analysis::AudioAnalyzer),
+    Analyzer(&'a dyn crate::analysis::AudioAnalyzer),
     TimeStretch(&'a PreparedTimeStretch),
     Spatializer(&'a dyn acacia_audio_spatial::HrtfSpatializer),
     Oscillator(&'a crate::voice::oscillator::Oscillator),
     Granular(&'a crate::voice::granular::Granulator),
     Stream(crate::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
     Graph(&'a crate::source_graph::runtime::GraphRenderer),
-    GraphClip(&'a crate::mixer::state::GraphClip),
+    GraphClip(&'a dyn crate::source_graph::runtime::clip::GraphClip),
 }
 
 impl<'a> BorrowedSnapshot<'a> {
@@ -63,7 +63,7 @@ impl<'a> BorrowedSnapshot<'a> {
         }
     }
 
-    pub(super) fn empty() -> Self {
+    pub(crate) fn empty() -> Self {
         Self {
             source: Source::Empty,
             size: 0,
@@ -71,7 +71,7 @@ impl<'a> BorrowedSnapshot<'a> {
     }
 
     pub(crate) fn analyzer(
-        analyzer: &'a dyn crate::mixer::analysis::AudioAnalyzer,
+        analyzer: &'a dyn crate::analysis::AudioAnalyzer,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Analyzer(analyzer),
@@ -91,7 +91,7 @@ impl<'a> BorrowedSnapshot<'a> {
     }
 
     pub(crate) fn graph_clip(
-        processor: &'a crate::mixer::state::GraphClip,
+        processor: &'a dyn crate::source_graph::runtime::clip::GraphClip,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::GraphClip(processor),

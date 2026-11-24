@@ -1,6 +1,6 @@
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, BusId, SpeakerLayout};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_mixer::mixer::analysis::AudioAnalyzer;
+use acacia_audio_mixer::analysis::AudioAnalyzer;
 use acacia_audio_mixer::{analysis::EnvelopeOptions, command::AudioCommand, config::AudioConfig};
 use acacia_audio_mixer::{
     analysis::envelope::EnvelopeAnalyzer, analysis::envelope::EnvelopeShared,

@@ -198,7 +198,7 @@ impl RecordedGraph {
                 graph
                     .0
                     .instantiate_clips(&graphs.memory, &mut |id, clip, looping, autoplay| {
-                        crate::mixer::state::GraphClip::with_source(
+                        crate::mixer::state::MixerGraphClip::with_source(
                             clip,
                             rate,
                             looping,
@@ -229,6 +229,9 @@ impl RecordedGraph {
                                 })
                             },
                         )
+                        .map(|clip| {
+                            clip as Box<dyn crate::source_graph::runtime::clip::GraphClip>
+                        })
                     })?;
             if !nodes.is_empty() {
                 return Err(super::replay::invalid("unused recorded graph node source"));

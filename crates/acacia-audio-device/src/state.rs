@@ -1,6 +1,6 @@
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::state::AudioCommandSender;
+use acacia_audio_mixer::stream::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
 use std::collections::HashMap;
@@ -15,8 +15,8 @@ use acacia_audio_core::VoiceId;
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
-use acacia_audio_mixer::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
+use acacia_audio_mixer::stream::diagnostics::{AudioDiagnostics, AudioDiagnosticsSnapshot};
 use acacia_audio_mixer::transport::{RuntimeMailbox, RuntimeSender};
 use acacia_audio_mixer::voice::pool::VoicePool;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

@@ -85,7 +85,7 @@ fn warming_uninstalled_output_keeps_updates_callbacks_and_clock_private() {
     let (_sender, receiver) = runtime_channel(8);
     let graph = acacia_audio_mixer::mixer::graph::BusGraph::from_config(
         &config,
-        &acacia_audio_mixer::mixer::RenderLimits::new(8, 1),
+        &acacia_audio_core::RenderLimits::new(8, 1),
         &acacia_audio_core::AudioMemory::default(),
     )
     .unwrap();

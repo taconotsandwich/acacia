@@ -41,7 +41,7 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
         .instantiate_clips(
             &acacia_audio_core::AudioMemory::default(),
             &mut |_, clip, looping, autoplay| {
-                acacia_audio_mixer::mixer::state::render::graph_clip::GraphClip::with_source(
+                acacia_audio_mixer::mixer::state::render::graph_clip::MixerGraphClip::with_source(
                     clip,
                     48000,
                     looping,
@@ -53,6 +53,9 @@ fn renderer(rate: u32) -> (Box<GraphRenderer>, StreamingVoiceProducer) {
                         ))
                     },
                 )
+                .map(|clip| {
+                    clip as Box<dyn acacia_audio_mixer::source_graph::runtime::clip::GraphClip>
+                })
             },
         )
         .unwrap();

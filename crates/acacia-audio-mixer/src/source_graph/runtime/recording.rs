@@ -1,6 +1,5 @@
+use super::clip::{GraphClip, GraphClipSource};
 use super::{GraphRenderer, NodeState};
-
-use crate::mixer::state::GraphClip;
 
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes, buffer::DspBuffer};
@@ -47,9 +46,7 @@ impl GraphAssets {
                     let NodeState::Clip(clip) = &node.state else {
                         return None;
                     };
-                    let crate::mixer::state::VoiceSampleSource::Buffer(samples) =
-                        clip.recording_source()
-                    else {
+                    let GraphClipSource::Buffer(samples) = clip.source() else {
                         return None;
                     };
                     Some((definition.id, samples))
@@ -87,13 +84,15 @@ impl GraphAssets {
 }
 
 impl GraphRenderer {
-    pub(crate) fn recording_clips(&self) -> impl Iterator<Item = (u32, &GraphClip)> {
+    pub(crate) fn recording_clips<'a>(
+        &'a self,
+    ) -> impl Iterator<Item = (u32, &'a (dyn GraphClip + 'static))> + 'a {
         self.program
             .definition
             .nodes
             .iter()
             .zip(&self.nodes)
-            .filter_map(|(definition, node)| {
+            .filter_map(move |(definition, node)| {
                 if let NodeState::Clip(clip) = &node.state {
                     Some((definition.id, clip.as_ref()))
                 } else {
@@ -102,13 +101,15 @@ impl GraphRenderer {
             })
     }
 
-    pub(crate) fn recording_clips_mut(&mut self) -> impl Iterator<Item = (u32, &mut GraphClip)> {
+    pub(crate) fn recording_clips_mut<'a>(
+        &'a mut self,
+    ) -> impl Iterator<Item = (u32, &'a mut (dyn GraphClip + 'static))> + 'a {
         self.program
             .definition
             .nodes
             .iter()
             .zip(&mut self.nodes)
-            .filter_map(|(definition, node)| {
+            .filter_map(move |(definition, node)| {
                 if let NodeState::Clip(clip) = &mut node.state {
                     Some((definition.id, clip.as_mut()))
                 } else {

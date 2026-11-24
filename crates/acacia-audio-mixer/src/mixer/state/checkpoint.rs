@@ -1,8 +1,8 @@
 use super::*;
 use crate::command_capture::{
-    bus_graph::BorrowedBusGraph, graph_replay::ReplayContext,
-    transition_voice::BorrowedPreparedVoice,
+    graph_replay::ReplayContext, transition_voice::BorrowedPreparedVoice,
 };
+use crate::mixer::graph::recorded::BorrowedBusGraph;
 
 use crate::spatial::voice::RecordedSpatialVoice;
 use crate::spatial::voice::SpatialVoiceState;
