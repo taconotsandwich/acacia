@@ -17,6 +17,8 @@
 mod collection_focus;
 #[path = "property.rs"]
 mod property;
+#[path = "text_selection.rs"]
+mod text_selection;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -126,6 +128,7 @@ fn apply_one(
         Command::TryFocusCollectionItem(args) => {
             collection_focus::focus(store, stream, args, arena)
         }
+        Command::TryReplaceSelection(args) => text_selection::replace(store, stream, args, arena),
         Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
             super::tree::expanded(state, args, arena)
         })),

@@ -220,4 +220,5 @@ public enum UiPropertyId : uint
     FocusWithin = 1017,
     StrokeWidth = 1018,
     TextRanges = 1050,
+    TextSelection = 1051,
 }

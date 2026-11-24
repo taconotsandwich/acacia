@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 156
+types 157
 events 41
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -818,6 +818,11 @@ record UiCommandDrawList size=32 align=8 lifetime=arena
   field element: UiElementId offset=8 size=16 align=8 lifetime=inline
   field records: UiSliceRef element=UiDrawRecord offset=24 size=8 align=4 lifetime=arena
 
+record UiCommandTargetText size=32 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field text: UiStringRef offset=24 size=8 align=4 lifetime=arena
+
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGet = 0
   variant TrySet = 1
@@ -846,6 +851,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TrySetTreeExpanded = 24
   variant TryFocusCollectionItem = 25
   variant ReplaceDrawList = 26
+  variant TryReplaceSelection = 27
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGet = 0 payload=UiCommandTargetProperty
@@ -875,6 +881,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TrySetTreeExpanded = 24 payload=UiCommandTreeKeyFlag
   variant TryFocusCollectionItem = 25 payload=UiCommandCollectionFocus
   variant ReplaceDrawList = 26 payload=UiCommandDrawList
+  variant TryReplaceSelection = 27 payload=UiCommandTargetText
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

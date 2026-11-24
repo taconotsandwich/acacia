@@ -330,3 +330,52 @@ fn a_field_paints_its_caret_and_highlight_over_the_line_it_stands_in() {
         );
     }
 }
+
+#[test]
+fn a_selection_the_keyboard_moves_is_published_once_it_settles() {
+    let (mut world, entity, _) = field_holding(SELECTION_DOC, "abcdef");
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
+    assert_eq!(canvas(&world, entity).selection().range(), 5..6);
+    assert_eq!(
+        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        1,
+        "one shifted step moves the selection once"
+    );
+
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &[], &["ArrowRight"]);
+    assert!(canvas(&world, entity).selection().is_empty());
+    assert_eq!(
+        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        1,
+        "collapsing a selection moves it"
+    );
+
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    tap_keys(&mut world, &[], &["End"]);
+    assert_eq!(
+        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        0,
+        "a caret already at the end moves nowhere"
+    );
+}
+
+#[test]
+fn typing_over_a_selection_publishes_the_text_alone() {
+    let (mut world, entity, input) = field_holding(SELECTION_DOC, "abcdef");
+    tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
+    let cursor = world.resource::<UiActionStream>().next_cursor();
+    type_frame(&mut world, IN_FIELD, "z");
+    key_frame(&mut world, IN_FIELD, &[]);
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(input).as_deref(),
+        Some("abcdez")
+    );
+    assert_eq!(change_count(&world, cursor, UiPropertyId::TEXT), 1);
+    assert_eq!(
+        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        0,
+        "the caret an edit moves is reported by the text change"
+    );
+}

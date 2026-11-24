@@ -69,10 +69,10 @@ use hit_test::{
 };
 pub(crate) use navigate::focus_step;
 pub use platform::ui_accessibility_action_system;
-pub(crate) use publish::{push_focus_change, push_scroll};
+pub(crate) use publish::{push_focus_change, push_scroll, push_text_changed};
 pub(crate) use reduce::{FocusHandoff, focus_target, hand_focus, seat_focus};
 pub use system::ui_input_system;
-pub(crate) use text_edit::TypedField;
+pub(crate) use text_edit::{PendingTextSelection, TypedField, apply_op as apply_text_field_op};
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
     focus::settle(world);

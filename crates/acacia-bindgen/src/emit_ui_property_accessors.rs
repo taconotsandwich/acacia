@@ -56,6 +56,7 @@ fn surface(row: &UiStateProperty, kind: UiPropertyValueKind) -> KindSurface {
         UiPropertyValueKind::AssetId => scalar("Guid", "TryGetAssetId", "AssetId"),
         UiPropertyValueKind::Position2 => scalar("UiPosition2", "TryGetPosition", "Position"),
         UiPropertyValueKind::CollectionKey => scalar("UiCollectionKey", "TryGetKey", "Key"),
+        UiPropertyValueKind::Range => scalar("UiTextRange", "TryGetRange", "Range"),
         UiPropertyValueKind::String => KindSurface {
             read: "string",
             empty: "string.Empty",

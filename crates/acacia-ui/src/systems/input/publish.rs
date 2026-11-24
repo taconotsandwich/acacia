@@ -359,7 +359,7 @@ pub(super) fn push_number_changed(
 /// Publish a control's new text. The text is copied into the producing frame's
 /// arena; a frame whose arena is full publishes no action rather than one
 /// naming bytes it does not hold.
-pub(super) fn push_text_changed(
+pub(crate) fn push_text_changed(
     stream: &mut UiActionStream,
     canvas: acacia_core::Entity,
     source: UiActionSource,

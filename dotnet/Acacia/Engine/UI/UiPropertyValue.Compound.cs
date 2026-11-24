@@ -99,6 +99,16 @@ public readonly partial struct UiPropertyValue
         return new(UiPropertyValueKind.CollectionKeyList, payload, arena);
     }
 
+    public static UiPropertyValue Range(UiTextRange range)
+    {
+        byte[] @class = Encoding.UTF8.GetBytes(range.Class ?? throw new ArgumentNullException(nameof(range)));
+        byte[] payload = new byte[UiAbi.UiRange.Size];
+        UiStyleWire.UInt(payload.AsSpan(UiAbi.UiRange.start), range.Start);
+        UiStyleWire.UInt(payload.AsSpan(UiAbi.UiRange.end), range.End);
+        Reference(payload.AsSpan(UiAbi.UiRange.@class), 0, @class.Length);
+        return new(UiPropertyValueKind.Range, payload, @class);
+    }
+
     public static UiPropertyValue Ranges(IReadOnlyList<UiTextRange> ranges)
     {
         ArgumentNullException.ThrowIfNull(ranges);

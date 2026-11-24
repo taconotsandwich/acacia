@@ -109,6 +109,18 @@ public sealed partial class UiPresentation
             b.Text(a, UiAbi.UiCommandTargetClass.@class, name);
             UiMessageBuilder.U32(a, UiAbi.UiCommandTargetClass.enabled, enabled ? 1u : 0u);
         }).Success;
+    /// <summary>
+    /// Put <paramref name="text"/> in place of what the text field
+    /// <paramref name="element"/> has selected, as typing it would.
+    /// </summary>
+    public bool TryReplaceSelection(UiElementId element, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Call(UiAbi.UiPresentationCommand.TryReplaceSelection, UiAbi.UiCommandTargetText.Size, (b, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetText.element, element);
+            b.Text(a, UiAbi.UiCommandTargetText.text, text);
+        }).Success;
+    }
     public bool TrySetState(UiElementId element, UiStateId state, bool enabled) =>
         Call(UiAbi.UiPresentationCommand.TrySetState, UiAbi.UiCommandTargetStateFlag.Size, (_, a) => {
             UiMessageBuilder.Element(a, UiAbi.UiCommandTargetStateFlag.element, element);

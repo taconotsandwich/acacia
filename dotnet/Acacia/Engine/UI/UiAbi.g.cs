@@ -1194,6 +1194,14 @@ internal static class UiAbi
         internal const int @element = 8;
         internal const int @records = 24;
     }
+    internal static class UiCommandTargetText
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @text = 24;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1225,6 +1233,7 @@ internal static class UiAbi
         internal const uint TrySetTreeExpanded = 24;
         internal const uint TryFocusCollectionItem = 25;
         internal const uint ReplaceDrawList = 26;
+        internal const uint TryReplaceSelection = 27;
     }
     internal static class UiPresentationCommand
     {
@@ -1258,6 +1267,7 @@ internal static class UiAbi
         internal const uint TrySetTreeExpanded = 24;
         internal const uint TryFocusCollectionItem = 25;
         internal const uint ReplaceDrawList = 26;
+        internal const uint TryReplaceSelection = 27;
     }
     internal static class UiCommandError
     {

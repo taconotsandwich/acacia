@@ -125,6 +125,18 @@ public readonly partial struct UiPropertyValue
         return true;
     }
 
+    public bool TryGetRange(out UiTextRange value)
+    {
+        bool held = Holds(UiPropertyValueKind.Range, out var payload);
+        value = held
+            ? new UiTextRange(
+                U32(payload, UiAbi.UiRange.start),
+                U32(payload, UiAbi.UiRange.end),
+                ReadText(payload[UiAbi.UiRange.@class..]))
+            : default;
+        return held;
+    }
+
     public bool TryGetRanges(out ImmutableArray<UiTextRange> value)
     {
         value = [];

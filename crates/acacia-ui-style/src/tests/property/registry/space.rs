@@ -29,6 +29,7 @@ const PINNED_STATE: &[(u32, &str)] = &[
     (1017, "focus-within"),
     (1018, "stroke-width"),
     (1050, "text-ranges"),
+    (1051, "text-selection"),
 ];
 
 #[test]

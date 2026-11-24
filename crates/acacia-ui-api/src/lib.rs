@@ -68,10 +68,10 @@ pub use command::{
     UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor, UiCommandResult,
     UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind, UiCommandStateName,
     UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll,
-    UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandTreeKey,
-    UiCommandTreeKeyFlag, UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiDrawKind,
-    UiDrawRecord, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind,
-    UiPresentationCommands,
+    UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetText, UiCommandTargetValue,
+    UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow, UiCommandWindowDirection,
+    UiDirectResult, UiDrawKind, UiDrawRecord, UiPresentationCommand, UiPresentationCommandData,
+    UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};
 pub use ids::{

@@ -105,8 +105,9 @@ pub use canvas_sync::{
 #[cfg(test)]
 use input::canvas_pointer_position;
 pub(crate) use input::{
-    DragState, FocusHandoff, GestureState, TypedField, focus_step, focus_target, hand_focus,
-    push_focus_change, push_scroll, seat_focus,
+    DragState, FocusHandoff, GestureState, PendingTextSelection, TypedField, apply_text_field_op,
+    focus_step, focus_target, hand_focus, push_focus_change, push_scroll, push_text_changed,
+    seat_focus,
 };
 pub use input::{
     UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiPointerCapture,

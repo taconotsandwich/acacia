@@ -21,6 +21,7 @@ mod popup;
 mod scroll;
 mod selection;
 mod text_ranges;
+mod text_selection;
 mod tree;
 mod value;
 
@@ -51,6 +52,10 @@ pub use selection::{
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
 };
 pub use text_ranges::set_presentation_text_ranges;
+pub use text_selection::{
+    presentation_text_selection, set_presentation_text_selection,
+    try_presentation_replace_selection,
+};
 pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{
     presentation_checked, presentation_enabled, presentation_number, presentation_visible,

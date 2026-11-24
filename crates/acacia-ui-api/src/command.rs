@@ -3,9 +3,11 @@
 mod collection_focus;
 mod draw;
 mod manifest;
+mod text;
 mod tree;
 pub use collection_focus::UiCommandCollectionFocus;
 pub use draw::{UiCommandDrawList, UiDrawKind, UiDrawRecord};
+pub use text::UiCommandTargetText;
 pub use tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 mod query;
 pub use query::{

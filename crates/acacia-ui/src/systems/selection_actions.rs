@@ -71,11 +71,41 @@ pub(crate) fn flush(
     for pending in std::mem::take(&mut state.pending_selections) {
         publish(
             state,
-            Some(stream),
+            Some(&mut *stream),
             canvas,
             pending.element,
             &pending.selection,
             modifiers,
+        );
+    }
+    flush_text(state, stream, canvas, modifiers);
+}
+
+/// Publish each text field whose selection ended somewhere other than where it
+/// started. The change names the property and carries no value: a range is
+/// read back as `text-selection`, which is where it stands now.
+fn flush_text(
+    state: &mut MountedUiInstance,
+    stream: &mut UiActionStream,
+    canvas: Entity,
+    modifiers: UiActionModifiers,
+) {
+    for pending in std::mem::take(&mut state.pending_text_selections) {
+        // A field recycled since it moved has nothing left to report.
+        let Some(field) = state.text_field(pending.control) else {
+            continue;
+        };
+        if pending.edited || field.selection() == pending.before {
+            continue;
+        }
+        super::push_ui_event(
+            Some(&mut *stream),
+            canvas,
+            super::UiActionSource::new(state, pending.control),
+            state.target_window,
+            UiEventKey::change(UiPropertyId::TEXT_SELECTION),
+            modifiers,
+            UiActionPayloadData::Value(UiValue::none()),
         );
     }
 }

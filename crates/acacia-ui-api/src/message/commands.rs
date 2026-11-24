@@ -42,6 +42,9 @@ impl UiMessage<'_> {
             C::TrySetClass(a) => {
                 self.string(a.class)?;
             }
+            C::TryReplaceSelection(a) => {
+                self.string(a.text)?;
+            }
             C::TrySet(a) => self.property(a.value)?,
             C::TrySetBinding(a) => self.value(a.value)?,
             C::ApplyBindings(a) => {

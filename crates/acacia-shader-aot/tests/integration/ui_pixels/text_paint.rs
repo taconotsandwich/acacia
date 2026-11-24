@@ -1,17 +1,18 @@
-//! What `text-stroke`, `text-shadow`, `font-size-fit` and text ranges put on
-//! screen: the stroke colour along each glyph's outline, reaching past the
-//! fill and drawn over its edge, a hard copy of the glyphs moved behind them,
-//! a line shrunk into the box it was too wide for, and a run of a field drawn
-//! in its class's colour.
+//! What `text-stroke`, `text-shadow`, `font-size-fit`, text ranges and a
+//! script's selection put on screen: the stroke colour along each glyph's
+//! outline, reaching past the fill and drawn over its edge, a hard copy of the
+//! glyphs moved behind them, a line shrunk into the box it was too wide for,
+//! and a run of a field drawn in its class's colour or its selection's.
 
 use std::ops::Range;
 
 use super::{CanvasMode, SIZE, gallery, render_configured};
+use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui::UiDocumentStore;
 use acacia_ui::systems::{
     ui_layout_system, ui_paint_system, ui_style_resolution_system, ui_text_shaping_system,
 };
+use acacia_ui::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
 
 /// `text` in white 44px glyphs on the canvas's black, its left edge 4px in,
@@ -27,19 +28,33 @@ fn label(gpu: &acacia_gpu::GpuDevice, text: &str, extra: &str) -> Vec<u8> {
 /// A field holding "HHH" in white 20px glyphs, 2px in, with `ranges` put on
 /// it; the class `hot` paints red.
 fn field(gpu: &acacia_gpu::GpuDevice, ranges: &[(Range<usize>, &str)]) -> Vec<u8> {
-    let css = "#image { display: none; } \
-        #field { position: absolute; left: 2px; top: 4px; width: 60px; height: 30px; \
-        padding: 0; border-width: 0; background-color: transparent; font-size: 20px; line-height: 30px; color: white; } \
-        .hot { color: red; }";
+    field_with(gpu, "", |state, _| {
+        let element = state.element_handle("field").unwrap();
+        acacia_ui::set_presentation_text_ranges(state, element, ranges).unwrap();
+    })
+}
+
+/// The field [`field`] draws, with `extra` added to the sheet and `prepare`
+/// run on its mounted document and canvas before the frame.
+fn field_with(
+    gpu: &acacia_gpu::GpuDevice,
+    extra: &str,
+    prepare: impl Fn(&mut MountedUiInstance, Entity),
+) -> Vec<u8> {
+    let css = format!(
+        "#image {{ display: none; }} \
+        #field {{ position: absolute; left: 2px; top: 4px; width: 60px; height: 30px; \
+        padding: 0; border-width: 0; background-color: transparent; font-size: 20px; line-height: 30px; color: white; }} \
+        .hot {{ color: red; }} {extra}"
+    );
     let mut fixture = gallery::authored(
-        css,
+        &css,
         r#"<input id="field" type="text" value="HHH"></input>"#,
         false,
         SIZE,
     );
-    for (_, state) in fixture.resource_mut::<UiDocumentStore>().iter_mut() {
-        let element = state.element_handle("field").unwrap();
-        acacia_ui::set_presentation_text_ranges(state, element, ranges).unwrap();
+    for (canvas, state) in fixture.resource_mut::<UiDocumentStore>().iter_mut() {
+        prepare(state, *canvas);
     }
     ui_style_resolution_system(&mut fixture);
     ui_layout_system(&mut fixture);
@@ -209,6 +224,32 @@ fn a_text_range_paints_its_run_in_its_class_colour() {
     };
     let plain = field(&gpu, &[]);
     let ranged = field(&gpu, &[(1..2, "hot")]);
+    assert_only_the_middle_letter_is_red(&plain, &ranged);
+}
+
+/// A selection a script makes in a focused field is drawn in the colour its
+/// `::selection` rule declares, over the run it names and nothing else.
+#[test]
+fn a_selection_a_script_makes_paints_its_run_in_the_selection_colour() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let plain = field(&gpu, &[]);
+    let selected = field_with(
+        &gpu,
+        "#field::selection { color: red; }",
+        |state, canvas| {
+            let element = state.element_handle("field").unwrap();
+            acacia_ui::try_presentation_focus(state, None, canvas, element).unwrap();
+            acacia_ui::set_presentation_text_selection(state, element, 2, 1).unwrap();
+        },
+    );
+    assert_only_the_middle_letter_is_red(&plain, &selected);
+}
+
+/// `plain` draws "HHH" white and `marked` draws the same field with its middle
+/// letter red and the letters either side still white.
+fn assert_only_the_middle_letter_is_red(plain: &[u8], marked: &[u8]) {
     let side = SIZE as usize;
     let columns = |pixels: &[u8], lit: fn(&[u8; 4]) -> bool| -> Vec<usize> {
         pixels
@@ -221,14 +262,14 @@ fn a_text_range_paints_its_run_in_its_class_colour() {
             .collect()
     };
     let white = |pixel: &[u8; 4]| pixel[..3] == [255, 255, 255];
-    let ink = columns(&plain, white);
+    let ink = columns(plain, white);
     assert!(!ink.is_empty(), "the field's value is drawn");
     assert!(
-        columns(&plain, is_red).is_empty(),
+        columns(plain, is_red).is_empty(),
         "white text paints no red"
     );
 
-    let red = columns(&ranged, is_red);
+    let red = columns(marked, is_red);
     assert!(red.len() > 20, "the run is drawn red: {} pixels", red.len());
     let (left, right) = (ink.iter().min().unwrap(), ink.iter().max().unwrap());
     let (red_left, red_right) = (red.iter().min().unwrap(), red.iter().max().unwrap());
@@ -236,7 +277,7 @@ fn a_text_range_paints_its_run_in_its_class_colour() {
         red_left > &(left + 4) && red_right + 4 < *right,
         "only the middle letter is red: red spans {red_left}..={red_right} of {left}..={right}"
     );
-    let still_white = columns(&ranged, white);
+    let still_white = columns(marked, white);
     assert!(
         still_white.iter().any(|x| x < red_left) && still_white.iter().any(|x| x > red_right),
         "the letters either side keep the field's colour"

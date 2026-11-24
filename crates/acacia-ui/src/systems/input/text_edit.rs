@@ -1,4 +1,4 @@
-use acacia_ui_text::{TextComposition, TextFieldChange};
+use acacia_ui_text::{TextComposition, TextFieldChange, TextSelection};
 use acacia_window::{WindowComposition, WindowTextEvent};
 
 use super::*;
@@ -16,6 +16,19 @@ pub(crate) struct TypedField {
     pub(crate) bound: Option<String>,
 }
 
+/// A field whose selection something moved since selection changes were last
+/// published, and where the selection stood before the first move.
+///
+/// A selection is published once for all the moves between two flushes, and
+/// only when it ends somewhere other than where it started. One an edit moved
+/// is not published at all: the text change the edit publishes already says
+/// the caret went with the text.
+pub(crate) struct PendingTextSelection {
+    pub(crate) control: u32,
+    pub(crate) before: TextSelection,
+    pub(crate) edited: bool,
+}
+
 /// Ask `control` for one thing and carry out what it answers.
 ///
 /// Every native edit runs through here: the field states what the operation did
@@ -23,14 +36,32 @@ pub(crate) struct TypedField {
 /// the derived shape dropped when the display changed, and the dirty flags the
 /// change earned. What it reports is what the field reported, so a caller reads
 /// the new committed text off `value` and what was handed over off `copied`.
-pub(super) fn apply_op(
+pub(crate) fn apply_op(
     state: &mut MountedUiInstance,
     control: u32,
     op: TextFieldOp<'_>,
 ) -> TextFieldChange {
     let policy = controls::text_field_policy(state, control);
     let value = state.direct_text_content(control).unwrap_or_default();
+    let before = state
+        .text_field(control)
+        .map_or_else(TextSelection::default, TextFieldState::selection);
     let change = state.text_field_mut(control).apply(&value, policy, op);
+    if change.selection_moved {
+        let edited = change.value.is_some();
+        match state
+            .pending_text_selections
+            .iter_mut()
+            .find(|pending| pending.control == control)
+        {
+            Some(pending) => pending.edited |= edited,
+            None => state.pending_text_selections.push(PendingTextSelection {
+                control,
+                before,
+                edited,
+            }),
+        }
+    }
     settle(state, control, change)
 }
 

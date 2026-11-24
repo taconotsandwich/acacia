@@ -16,7 +16,7 @@ use acacia_ecs::World;
 use acacia_ui_api::{
     UiBool, UiCollectionKey, UiCommandError, UiCommandResultValue, UiCommandResultValueData,
     UiElementId, UiLengthPercentage, UiLengthPercentageUnit, UiPropertyAccess, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef, UiStateProperty,
+    UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef, UiStateProperty, UiStringRef,
 };
 use acacia_ui_style::property::registry::UiProperty;
 
@@ -28,10 +28,11 @@ use crate::presentation::{
     UiBindingValue, clear_presentation_style, element_of, presentation_checked,
     presentation_element_rect, presentation_enabled, presentation_focus_within,
     presentation_number, presentation_selected_index, presentation_selected_key,
-    presentation_selected_keys, presentation_text, presentation_visible, set_presentation_checked,
-    set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
-    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_style,
-    set_presentation_text, set_presentation_text_ranges, set_presentation_visible,
+    presentation_selected_keys, presentation_text, presentation_text_selection,
+    presentation_visible, set_presentation_checked, set_presentation_enabled,
+    set_presentation_number, set_presentation_selected_index, set_presentation_selected_key,
+    set_presentation_selected_keys, set_presentation_style, set_presentation_text,
+    set_presentation_text_ranges, set_presentation_text_selection, set_presentation_visible,
     try_presentation_set_scroll_offset,
 };
 use crate::script::arena::{UiMessageArena, arena_slice, arena_str};
@@ -136,6 +137,16 @@ fn state_value(
                 Data::CollectionKeyList(out.push_slice(&keys))
             }
             UiPropertyId::RECT => Data::Rect(presentation_element_rect(world, state, element)?),
+            UiPropertyId::TEXT_SELECTION => {
+                let (anchor, focus) = presentation_text_selection(state, element)?;
+                let offset =
+                    |at: usize| u32::try_from(at).map_err(|_| UiCommandError::PropertyNotReadable);
+                Data::Range(UiRange {
+                    start: offset(anchor)?,
+                    end: offset(focus)?,
+                    class: UiStringRef::EMPTY,
+                })
+            }
             // A row that allows reading and is not named above was added to
             // the registry without a reader.
             _ => return Err(UiCommandError::PropertyNotReadable),
@@ -197,6 +208,23 @@ fn set_state(
         let ranges = text_ranges(arena, list).ok_or(UiCommandError::WrongValueKind)?;
         return write(store, element, |state| {
             set_presentation_text_ranges(state, element, &ranges)
+        });
+    }
+    if property == UiPropertyId::TEXT_SELECTION {
+        // A selection is two ends and nothing drawn in a class of its own.
+        let Ok(UiPropertyValueData::Range(range)) = value.data() else {
+            return Err(UiCommandError::WrongValueKind);
+        };
+        if range.class.byte_len != 0 {
+            return Err(UiCommandError::WrongValueKind);
+        }
+        return write(store, element, |state| {
+            set_presentation_text_selection(
+                state,
+                element,
+                range.start as usize,
+                range.end as usize,
+            )
         });
     }
     // Every other piece of state holds what a binding slot can hold, so the

@@ -492,3 +492,4 @@ include!("value.rs");
 include!("selection.rs");
 include!("binding.rs");
 include!("text_ranges.rs");
+include!("text_selection.rs");

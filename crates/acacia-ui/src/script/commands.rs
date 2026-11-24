@@ -19,6 +19,7 @@ mod collection_focus;
 mod draw;
 mod property;
 mod scroll;
+mod text_selection;
 mod tree;
 
 /// Presentation commands a frame has queued but not yet applied.
