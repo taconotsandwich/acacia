@@ -39,7 +39,7 @@ coreclr-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [private, group("coreclr")]
 [metadata("id=coreclr.mixed-scripted-play", "timeout=3600", "host=dev-only-host", "resource=dotnet-output,project-play-build,acacia-play-child-bin", "kind=libtest", "needs=dotnet")]
 coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
-    cargo test -p acacia-play-child --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
+    cargo test -p acacia-play-child --no-default-features --features play-backend --test integration managed_and_native_scripts_run_in_one_session --locked -- --ignored --exact
 
 # An imported character's blend, behavior and interrupted montage, inspected in CoreCLR Play
 [private, group("coreclr")]
@@ -105,20 +105,20 @@ coreclr-runtime-api-probe: coreclr-engine-build coreclr-fixture-import-worker
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [private, group("test-framework")]
-[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.project-tests-managed", "timeout=7200", "host=dev-only-host", "resource=dotnet-output,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-input")]
 [env("CARGO_INCREMENTAL", "0")]
 coreclr-project-tests-managed:
-    cargo test --locked -p acacia-test-runner --features build --test integration -- managed_project:: --ignored
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input --test integration -- managed_project:: --ignored
 
 # managed authoring routes and rejected startup cleanup
 [private, group("test-framework")]
-[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet")]
+[metadata("id=coreclr.project-tests-managed-editor", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=acacia-input,acacia-rendering")]
 [env("CARGO_INCREMENTAL", "0")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 coreclr-project-tests-managed-editor:
-    cargo test --locked -p acacia-test-runner --features build --test integration -- managed_editor_project:: --ignored
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-rendering --test integration -- managed_editor_project:: --ignored
 
 # managed CoreCLR audio parity with the native acceptance probes
 [private, group("test-framework")]
