@@ -317,7 +317,11 @@ editor-package-acacia-window = [
 ]
 import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 route-samples = ["editor-package-acacia-editor"]
-test-support = ["dep:acacia-gpu-test-support", "acacia-editor?/test-support"]
+test-support = [
+    "dep:acacia-gpu-test-support",
+    "acacia-editor?/test-support",
+    "acacia-audio?/test-support",
+]
 benchmarks = [
     "import-worker-fixtures",
     "test-support",
@@ -406,7 +410,6 @@ criterion.workspace = true
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
 crossbeam-channel.workspace = true
-acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["import-worker-fixtures"] }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
 acacia-play-child = { path = "../acacia-play-child", default-features = false }
