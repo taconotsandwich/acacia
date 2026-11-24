@@ -5,7 +5,7 @@ use acacia_validation::EvidenceDigest;
 use super::{MAIN_ROOT, PlatformFileArtifact, file, read_utf8};
 
 // Reviewed product bytes, independent of the producer sources at test time.
-const REVIEWED_SOURCE_DIGESTS: [(&str, &str); 4] = [
+pub(super) const REVIEWED_SOURCE_DIGESTS: [(&str, &str); 4] = [
     (
         "AudioFocus.java",
         "sha256:ce0d2beaa6b48787793eb29545a58b9fb82debc4a7ffca2bf76b4f5dcf772f22",
