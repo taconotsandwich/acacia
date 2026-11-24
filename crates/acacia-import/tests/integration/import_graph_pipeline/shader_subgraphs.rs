@@ -85,7 +85,7 @@ fn output_key() -> String {
 
 /// Subgraph `id`: its Float output "Out" is its Float input "In", which
 /// defaults to 0.25, times `factor`.
-fn scale_subgraph(id: GraphId, factor: f64) -> GraphSourceDocument {
+pub(super) fn scale_subgraph(id: GraphId, factor: f64) -> GraphSourceDocument {
     let input = GraphVariable {
         id: VariableId::new(),
         name: "In".to_owned(),
@@ -140,7 +140,7 @@ fn scale_subgraph(id: GraphId, factor: f64) -> GraphSourceDocument {
 }
 
 /// A Shader Graph whose unlit alpha is the output "Out" of `subgraph`.
-fn using_subgraph(subgraph: AssetId) -> GraphSourceDocument {
+pub(super) fn using_subgraph(subgraph: AssetId) -> GraphSourceDocument {
     let mut instance = node(
         Keys::NODE_SUBGRAPH,
         vec![port(&output_key(), Keys::TYPE_FLOAT, PortDirection::Output)],

@@ -11,6 +11,7 @@ use acacia_material::surface_variants::SurfaceShaderKind;
 use acacia_shader::{ShaderGraphDescriptorKeys as Keys, ShaderLibrary, VariantKey};
 
 use super::color_output_graph;
+use super::shader_subgraphs::{scale_subgraph, using_subgraph};
 use crate::support;
 
 const UNLIT_DESCRIPTOR: &str = r#"type = "acacia.material.materialshader"
@@ -199,4 +200,58 @@ fn an_unlit_shader_graph_publishes_every_unlit_variant_and_an_edit_replaces_them
         SurfaceShaderKind::Unlit,
         2,
     );
+}
+
+/// A graph's shader carries the bodies of the subgraphs it uses, so an edit
+/// to a subgraph compiles the surface and the material of each graph using it
+/// again.
+#[test]
+fn editing_a_subgraph_compiles_the_surface_of_the_graph_using_it_again() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir(project.path().join("assets")).unwrap();
+    let subgraph_path = project.path().join("assets/scale.acaciadata");
+    let graph_path = project.path().join("assets/surface.acaciadata");
+    let subgraph_id = GraphId::new();
+    std::fs::write(&subgraph_path, scale_subgraph(subgraph_id, 3.0).source_bytes()).unwrap();
+    let service = support::import_service(
+        project.path(),
+        ImportTarget::editor(),
+        &["acacia-graph", "acacia-rendering", "acacia-rendering3d"],
+    );
+    let subgraph = service.import_file(&subgraph_path).unwrap().asset_id;
+    std::fs::write(&graph_path, using_subgraph(subgraph).source_bytes()).unwrap();
+    let shader = service.import_file(&graph_path).unwrap().asset_id;
+    let material = ProjectImportStore::open(project.path())
+        .unwrap()
+        .registry()
+        .lookup_by_path("assets/surface.acaciadata#graph/material.acaciadata")
+        .expect("the graph publishes a material shader")
+        .id();
+    let expected = contract_variants(shader, SurfaceShaderKind::Unlit);
+    let compiled_material = || {
+        ProjectImportStore::open(project.path())
+            .unwrap()
+            .read_output(&ImportTarget::editor(), material)
+            .unwrap()
+            .expect("the material compiled")
+    };
+    for asset in [shader, material] {
+        assert_eq!(compile_failure(project.path(), asset), None);
+    }
+    let first = editor_library(project.path());
+    let first_material = compiled_material();
+    assert_eq!(variants(&first), expected);
+
+    std::fs::write(&subgraph_path, scale_subgraph(subgraph_id, 7.0).source_bytes()).unwrap();
+    assert!(service.import_file(&subgraph_path).unwrap().executed);
+    for asset in [shader, material] {
+        assert_eq!(compile_failure(project.path(), asset), None);
+    }
+    let edited = editor_library(project.path());
+    assert_eq!(variants(&edited), expected);
+    for key in &expected {
+        assert_ne!(edited.package(key).unwrap(), first.package(key).unwrap(), "{key:?}");
+    }
+    assert_ne!(compiled_material(), first_material);
+    service.shutdown().unwrap();
 }
