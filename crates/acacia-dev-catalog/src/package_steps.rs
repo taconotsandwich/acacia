@@ -105,16 +105,20 @@ fn judge(
     let owners = owners();
     let mut roots = BTreeSet::new();
     let mut direct = BTreeSet::new();
+    let mut selected_owners = Vec::new();
     for name in &request.selected {
+        let mut optional = BTreeSet::new();
         for spec in owners.get(name.as_str()).into_iter().flatten() {
             roots.insert(spec.id);
             if spec.kind == EnginePackageKind::Optional {
                 direct.insert(spec.id);
+                optional.insert(spec.id);
             }
             if spec.editor_crates.contains(&name.as_str()) {
                 roots.insert(EDITOR_CORE_PACKAGE);
             }
         }
+        selected_owners.push(optional);
     }
     packages.own = closure(roots.iter().copied())?;
     let named = packages
@@ -173,7 +177,7 @@ fn judge(
             .chain(&beyond)
             .copied()
             .collect::<BTreeSet<_>>();
-        let naming = if meeting.len() <= MOST_TESTED {
+        let naming = if tested_package_count(&selected_owners, &meeting) <= MOST_TESTED {
             ", or name them in `packages=` if the step tests where they meet"
         } else {
             ""
@@ -199,13 +203,37 @@ fn judge(
         .chain(&named)
         .copied()
         .collect::<BTreeSet<_>>();
-    if tested.len() > MOST_TESTED {
+    if tested_package_count(&selected_owners, &tested) > MOST_TESTED {
         packages.problems.push(format!(
             "it tests {}: a step tests one package or the meeting of two, so split it",
             list(tested.iter().copied())
         ));
     }
     Ok(())
+}
+
+/// Owners of one selected crate are one code unit, including when selected
+/// crates share an owner. Other named packages each remain a separate unit.
+fn tested_package_count(selected: &[BTreeSet<&str>], packages: &BTreeSet<&str>) -> usize {
+    let mut units = packages
+        .iter()
+        .map(|id| BTreeSet::from([*id]))
+        .collect::<Vec<_>>();
+    for owners in selected {
+        let mut shared = BTreeSet::new();
+        units.retain(|unit| {
+            if owners.is_disjoint(unit) {
+                true
+            } else {
+                shared.extend(unit.iter().copied());
+                false
+            }
+        });
+        if !shared.is_empty() {
+            units.push(shared);
+        }
+    }
+    units.len()
 }
 
 /// The catalog's packages by the crates they own.

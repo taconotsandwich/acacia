@@ -40,6 +40,19 @@ acacia-ui = { path = "../acacia-ui" }
     ),
     ("acacia-ui", ""),
     ("acacia-render2d", ""),
+    ("acacia-physics2d", ""),
+    (
+        "acacia-tilemap",
+        r#"
+[features]
+physics = ["dep:acacia-physics2d"]
+audio = ["dep:acacia-audio"]
+
+[dependencies]
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-audio = { path = "../acacia-audio", optional = true }
+"#,
+    ),
     (
         "acacia-runtime",
         r#"
@@ -168,6 +181,27 @@ fn a_step_names_the_one_adapter_it_turns_on() {
         "it turns on acacia-audio, which it neither owns nor names",
     );
     assert!(unnamed.problems[0].contains("name them in `packages=`"));
+}
+
+#[test]
+fn a_shared_crate_and_one_named_package_pass() {
+    let command = "cargo build -p acacia-tilemap --no-default-features --features physics --locked";
+    let packages = passes(command, &["acacia-physics2d"]);
+    assert!(packages.own.contains("acacia-tilemap"));
+    assert!(packages.own.contains("acacia-tilemap3d"));
+
+    let unnamed = fails(command, &[], "it turns on acacia-physics2d");
+    assert!(unnamed.problems[0].contains("name them in `packages=`"));
+}
+
+#[test]
+fn a_shared_crate_and_two_named_packages_still_fail() {
+    let packages = fails(
+        "cargo build -p acacia-tilemap --no-default-features --features physics,audio --locked",
+        &["acacia-physics2d", "acacia-audio"],
+        "a step tests one package or the meeting of two",
+    );
+    assert_eq!(packages.problems.len(), 1, "{:?}", packages.problems);
 }
 
 #[test]

@@ -60,7 +60,7 @@ formal-reachability-terrain-hot-paths:
 
 # compile the reviewed tilemap collision benchmark configuration
 [private, group("quality")]
-[metadata("id=formal.reachability.tilemap-collision-regeneration", "timeout=740", "host=per-host")]
+[metadata("id=formal.reachability.tilemap-collision-regeneration", "timeout=740", "host=per-host", "packages=acacia-physics2d")]
 formal-reachability-tilemap-collision-regeneration:
     cargo check -p acacia-tilemap --bench collision_regeneration --no-default-features --features physics-2d --locked
 

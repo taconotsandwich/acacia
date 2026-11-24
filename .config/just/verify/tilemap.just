@@ -40,11 +40,11 @@ tilemap-collision-integration:
 
 # tilemap collision invalidation tests
 [private, group("tilemap")]
-[metadata("id=tilemap.collision-invalidation", "timeout=240", "host=per-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=tilemap.collision-invalidation", "timeout=240", "host=per-host", "kind=nextest", "needs=cargo-nextest", "packages=acacia-physics2d")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 tilemap-collision-invalidation:
-    cargo nextest run -p acacia-tilemap --test integration --features physics-2d --locked -- collision_invalidation::
+    cargo nextest run -p acacia-tilemap --test integration --no-default-features --features physics-2d --locked -- collision_invalidation::
 
 # tilemap shader parse tests
 [private, group("tilemap")]
