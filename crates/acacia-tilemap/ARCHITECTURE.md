@@ -130,8 +130,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 - `src/tests/` mirrors the modules, with `proptest`.
   `tests/integration/main.rs` gates a module per feature set.
-  `benches/collision_regeneration.rs` is `tilemap-collision` in
-  `benchmarks.toml`.
+  `benches/collision_regeneration.rs` is `tilemap-collision` and
+  `benches/frame_prep.rs` (`render`, a panning camera over indie, AA and
+  AAA maps) is `tilemap-frame-prep` in `benchmarks.toml`.
 - Steps: `breadth.acacia-tilemap` (`navigation-2d`); the `tilemap.*` steps
   in `.config/just/verify/tilemap.just` select this crate's tests by module
   path (`isometric_cell_from_local_picks_the_containing_diamond` by full
