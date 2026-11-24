@@ -41,13 +41,15 @@ fn cursor_commands(world: &World) -> Vec<acacia_window::WindowCursorIcon> {
 /// backend does between frames, so the next frame reconciles against a window
 /// that already caught up.
 fn settle_window(world: &mut World) {
-    if let Some(&icon) = cursor_commands(world).last() {
-        world.resource_mut::<WindowState>().cursor_icon = icon;
+    let commands = std::mem::take(
+        &mut world
+            .resource_mut::<acacia_window::WindowCommands>()
+            .queue,
+    );
+    let state = world.resource_mut::<WindowState>();
+    for command in &commands {
+        state.record_pointer_command(command);
     }
-    world
-        .resource_mut::<acacia_window::WindowCommands>()
-        .queue
-        .clear();
 }
 
 #[test]

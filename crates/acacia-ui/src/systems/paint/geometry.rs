@@ -1,3 +1,7 @@
+use acacia_ui_style::{RangeClass, TextShadow};
+
+use super::decoration::Rules;
+use super::glyphs::{Ink, LineOrigin, push_line_glyphs, push_line_shadow, range_class};
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -239,51 +243,67 @@ pub(super) fn append_shaped_text(
     color: Color,
     selected: Option<&SelectedRun>,
 ) {
+    let text_offset_x = |line: &acacia_ui_text::ShapedLine| match positioning {
+        TextPositioning::Flow => {
+            line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
+        }
+        TextPositioning::Positioned => 0.0,
+    };
+    // A blurred shadow is the drop shadow of the glyphs, drawn beneath them
+    // by the effect a layer of their own is composited through.
+    let blurred = style.text_shadow.blurred().map(FilterOp::DropShadow);
+    if blurred.is_none()
+        && let TextShadow::Offset { x, y, color, .. } = style.text_shadow
+    {
+        // Every line's hard shadow goes in before any line's glyphs, so a
+        // shadow cast down onto the next line stays behind that line's text.
+        let shadow = linear_rgba(color, opacity);
+        for line in &shaped.lines {
+            let origin = LineOrigin {
+                x: layout.x + text_offset_x(line) + x,
+                y: layout.y + y,
+                baseline: layout.y + line.y + y,
+            };
+            push_line_shadow(geo, style, line, origin, shadow);
+        }
+    }
+    let first_glyph = geo.text.len();
     for line in &shaped.lines {
-        let text_offset_x = match positioning {
-            TextPositioning::Flow => {
-                line_text_offset_x(style.text_align, layout.width, shaped_line_width(line))
-            }
-            TextPositioning::Positioned => 0.0,
-        };
+        let text_offset_x = text_offset_x(line);
         let baseline = layout.y + line.y;
         let rect_start = geo.rects.len();
         let over_start = geo.over_text_rects.len();
-        append_decorations(geo, style, layout, line, text_offset_x, opacity, color);
+        append_decorations(
+            geo,
+            style,
+            layout,
+            line,
+            &shaped.ranges,
+            text_offset_x,
+            opacity,
+            color,
+        );
         geo.rect_baselines
             .extend((rect_start..geo.rects.len()).map(|index| (index, baseline)));
         geo.over_text_rect_baselines
             .extend((over_start..geo.over_text_rects.len()).map(|index| (index, baseline)));
-        for glyph in &line.glyphs {
-            // A glyph is drawn in the selection's colour only while the whole
-            // cluster it came from is selected: a cluster the selection ends
-            // inside is one glyph and cannot be two colours.
-            let color = match selected {
-                Some(run)
-                    if glyph.source_start >= run.range.start
-                        && glyph.source_end <= run.range.end =>
-                {
-                    run.color
-                }
-                _ => color,
-            };
-            if glyph.width > 0.0 && glyph.height > 0.0 {
-                geo.text_baselines.insert(geo.text.len(), baseline);
-                // The pen position is logical and the atlas bearing has already
-                // been converted back to logical pixels, so the quad stays the
-                // same size whatever scale it was rasterized at.
-                geo.text.push(UiTextInstance {
-                    position: [
-                        layout.x + text_offset_x + glyph.x + glyph.raster_offset[0],
-                        layout.y + glyph.y + glyph.raster_offset[1],
-                    ],
-                    size: [glyph.width, glyph.height],
-                    uv_min: glyph.uv_min,
-                    uv_max: glyph.uv_max,
-                    color: linear_rgba(color, opacity),
-                });
-            }
-        }
+        let origin = LineOrigin {
+            x: layout.x + text_offset_x,
+            y: layout.y,
+            baseline,
+        };
+        let ink = Ink {
+            color,
+            ranges: &shaped.ranges,
+        };
+        push_line_glyphs(geo, style, line, origin, opacity, ink, selected);
+    }
+    if let Some(op) = blurred {
+        geo.text_effect = Some(TextEffect {
+            glyphs: first_glyph..geo.text.len(),
+            reach: op.reach(),
+            effect: super::cache::paint_filter_op(&op, color),
+        });
     }
 }
 
@@ -291,46 +311,34 @@ pub(super) fn append_shaped_text(
 ///
 /// The rules come from the shape, which placed them from the fonts its runs
 /// shaped in; the style decides which of them are drawn, in what colour, how
-/// thick, and in which of the drawn styles. Underline and overline go in with
-/// the other rects, behind the glyphs; line-through goes over them, which is
-/// the painting order CSS Text Decoration states.
+/// thick, and in which of the drawn styles. A run of a range whose class
+/// declares lines of its own draws those over the element's.
 #[allow(clippy::too_many_arguments)]
 fn append_decorations(
     geo: &mut NodeGeometry,
     style: &ComputedStyle,
     layout: &acacia_ui_layout::LayoutResult,
     line: &acacia_ui_text::ShapedLine,
+    ranges: &[RangeClass],
     text_offset_x: f32,
     opacity: f32,
     color: Color,
 ) {
-    let lines = style.text_decoration_line;
-    if lines.is_none() {
-        return;
-    }
-    let color = style.text_decoration_color.resolve(color);
-    let color = linear_rgba(color, opacity);
-    let thickness = style.text_decoration_thickness;
-    let drawn = style.text_decoration_style;
+    let own = Rules {
+        lines: style.text_decoration_line,
+        style: style.text_decoration_style,
+        thickness: style.text_decoration_thickness,
+        color: linear_rgba(style.text_decoration_color.resolve(color), opacity),
+    };
     for run in &line.decorations {
         let x = layout.x + text_offset_x + run.x;
-        let mut rule = |top: f32, from_font: f32, over_text: bool| {
-            let height = thickness.resolve(from_font);
-            let bucket = if over_text {
-                &mut geo.over_text_rects
-            } else {
-                &mut geo.rects
-            };
-            decoration::push_rule(bucket, drawn, x, layout.y + top, run.width, height, color);
-        };
-        if lines.underline {
-            rule(run.underline_top, run.underline_thickness, false);
+        if !own.lines.is_none() {
+            own.push(geo, run, x, layout.y);
         }
-        if lines.overline {
-            rule(run.overline_top, run.underline_thickness, false);
-        }
-        if lines.line_through {
-            rule(run.line_through_top, run.line_through_thickness, true);
+        if let Some(rules) = range_class(ranges, run.metadata)
+            .and_then(|class| Rules::of_range(class, color, opacity))
+        {
+            rules.push(geo, run, x, layout.y);
         }
     }
 }
@@ -433,12 +441,25 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_line_rect(r, geo.control_rect_baselines.get(&index).copied());
     }
+    // The casting glyphs go in a layer of their own, grown to where they are
+    // drawn: its reach is what the shadow adds around them.
+    let cast = geo
+        .text_effect
+        .as_ref()
+        .filter(|cast| !cast.glyphs.is_empty());
     for (index, t) in geo.text.iter().enumerate() {
+        if let Some(cast) = cast.filter(|cast| cast.glyphs.start == index) {
+            builder.push_layer(cast.reach, vec![cast.effect.clone()]);
+            builder.grow_layers_by_instances(text_bounds(&geo.text[cast.glyphs.clone()]));
+        }
         let mut t = *t;
         if apply {
             t.color[3] *= opacity;
         }
         builder.push_line_text(t, geo.text_baselines.get(&index).copied());
+        if cast.is_some_and(|cast| cast.glyphs.end == index + 1) {
+            builder.pop_layer();
+        }
     }
     for (index, r) in geo.over_text_rects.iter().enumerate() {
         let mut r = *r;
@@ -447,6 +468,24 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_line_rect(r, geo.over_text_rect_baselines.get(&index).copied());
     }
+}
+
+/// The rectangle `text` covers, in the space it was tessellated in.
+fn text_bounds(text: &[UiTextInstance]) -> [f32; 4] {
+    let [x0, y0, x1, y1] = text.iter().fold(
+        [
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ],
+        |[x0, y0, x1, y1], quad| {
+            let [x, y] = quad.position;
+            let [w, h] = quad.size;
+            [x0.min(x), y0.min(y), x1.max(x + w), y1.max(y + h)]
+        },
+    );
+    [x0, y0, x1 - x0, y1 - y0]
 }
 
 /// Resolve the four corner radii to pixels and apply the CSS border-radius

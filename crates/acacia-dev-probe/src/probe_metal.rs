@@ -1,4 +1,5 @@
 use super::{Failure, HostGpu};
+use objc2_foundation::NSArray;
 use objc2_metal::{MTLArgumentBuffersTier, MTLCopyAllDevices, MTLDevice};
 pub(super) fn probe(adapter: &str) -> Result<HostGpu, Failure> {
     if adapter == "software" {
@@ -8,7 +9,7 @@ pub(super) fn probe(adapter: &str) -> Result<HostGpu, Failure> {
         ));
     }
     let devices = MTLCopyAllDevices();
-    for device in devices.iter() {
+    for device in NSArray::iter(&devices) {
         if device.newCommandQueue().is_none() {
             continue;
         }

@@ -1,3 +1,4 @@
+mod blend;
 mod layer;
 use std::collections::BTreeSet;
 
@@ -41,6 +42,8 @@ pub struct UiPipelineRes {
     pub shadow_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub image_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
     pub gradient_depth_always_pipeline: acacia_gpu::api::RenderPipeline,
+    /// A layer's composite, one set per blend state.
+    pub composite: blend::UiCompositePipelines,
     pub layer: layer::UiLayerPipelines,
     /// The flavour of every pipeline above that a pass carrying a stencil
     /// attachment draws through, and the two the marking itself is done with.
@@ -107,7 +110,7 @@ fn depth_state(
 #[allow(clippy::too_many_arguments)]
 fn create_composite_pipeline(
     gpu: &GpuDevice,
-    label: &'static str,
+    label: &str,
     layout: &acacia_gpu::api::PipelineLayout,
     module: &acacia_gpu::api::ShaderModule,
     (vertex_entry, fragment_entry): (&'static str, &'static str),
@@ -496,12 +499,18 @@ impl UiPipelineRes {
                 bind_group_layouts: &[],
                 immediate_size: 0,
             })?;
-        let layer = layer::UiLayerPipelines::new(
+        let composite = blend::UiCompositePipelines::new(
             gpu,
             &composite_pipeline_layout,
             &composite_module,
             target_format,
             depth_format,
+        )?;
+        let layer = layer::UiLayerPipelines::new(
+            gpu,
+            &composite_pipeline_layout,
+            &composite_module,
+            target_format,
         )?;
 
         let clip_mask_package = plain_package(shaders, "ui_clip_mask")?;
@@ -563,6 +572,7 @@ impl UiPipelineRes {
             shadow_depth_always_pipeline,
             image_depth_always_pipeline,
             gradient_depth_always_pipeline,
+            composite,
             layer,
             stencil,
             view_bg_layout,

@@ -216,7 +216,10 @@ impl AcaciaApp {
                 }
                 WindowCommand::SetCursorVisible { id, .. }
                 | WindowCommand::SetCursorGrab { id, .. }
-                | WindowCommand::SetCursorIcon { id, .. } => self.apply_pointer_command(id, &cmd),
+                | WindowCommand::SetCursorIcon { id, .. }
+                | WindowCommand::SetCursorImage { id, .. } => {
+                    self.apply_pointer_command(event_loop, id, &cmd)
+                }
                 WindowCommand::SetTextInputEnabled { id, enabled } => {
                     self.update_window_state(id, |state| state.text_input_enabled = enabled);
                     self.apply_text_capture(id);
@@ -478,7 +481,7 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
             .process_window_commands(self.event_loop, self.queued_between_frames);
         self.host.sync_native_menu();
         self.host.sync_native_contexts();
-        self.host.apply_cursor_state();
+        self.host.apply_cursor_state(self.event_loop);
     }
 }
 

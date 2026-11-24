@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 
+use acacia_ui_api::UiEventPhase;
 use acacia_ui_style::animation::AnimatableValue;
 use acacia_ui_style::animation::timeline::Timeline;
 use acacia_ui_style::property::PlayState;
@@ -32,6 +33,10 @@ pub struct AnimationState {
     paused_elapsed_secs: Option<f32>,
     /// Whether a frame has already been charged for the animation stopping.
     settled: bool,
+    /// Whether a frame has seen the animation past its delay.
+    begun: bool,
+    /// Whether a frame has seen the animation's last run complete.
+    ended: bool,
 }
 
 impl AnimationState {
@@ -45,6 +50,8 @@ impl AnimationState {
             start_time_secs,
             paused_elapsed_secs: None,
             settled: false,
+            begun: false,
+            ended: false,
         }
     }
 
@@ -123,6 +130,30 @@ impl AnimationState {
         let costs = moving || !self.settled;
         self.settled = !moving;
         costs
+    }
+
+    /// The edges of the animation a frame at `time_secs` crosses, remembering
+    /// that it has crossed them.
+    ///
+    /// The animation starts on the first frame that sees it past its delay and
+    /// ends on the first that sees its last run complete; each edge is crossed
+    /// once, and one frame can cross both. A paused clock crosses nothing, and
+    /// an animation that runs forever never ends.
+    pub fn crossed(&mut self, time_secs: f64) -> impl Iterator<Item = UiEventPhase> + use<> {
+        let elapsed_secs = self.elapsed(time_secs);
+        let starts = !self.begun && elapsed_secs >= self.timeline.delay_secs;
+        self.begun |= starts;
+        let ends = self.begun && !self.ended && !self.timeline.running_at(elapsed_secs);
+        self.ended |= ends;
+        [(starts, UiEventPhase::Start), (ends, UiEventPhase::End)]
+            .into_iter()
+            .filter_map(|(crossed, phase)| crossed.then_some(phase))
+    }
+
+    /// Whether a frame has seen the animation start and not yet end, which is
+    /// what makes stopping it a cancellation.
+    pub fn underway(&self) -> bool {
+        self.begun && !self.ended
     }
 
     /// Whether the clock is moving.

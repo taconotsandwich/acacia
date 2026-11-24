@@ -55,6 +55,15 @@ pub struct TextMeasureKey {
     /// Elision happens after the lines are broken and never changes what the
     /// text measures, so a measured shape and a cut one are two entries.
     pub elide_bucket: Option<u32>,
+    /// The `f32::to_bits` of the `font-size-fit` range the size was picked
+    /// from, or `None` when the text shaped at its `font-size`. A fitted size
+    /// is picked against the box width, which `width_bucket` then holds even
+    /// for text that shapes unbounded.
+    pub font_size_fit: Option<[u32; 2]>,
+    /// The runs of a field's displayed text a script put a class on, by source
+    /// bytes, with the weight each shapes in. Their colour and decoration are
+    /// drawn rather than shaped, so they are not part of the key.
+    pub range_weights: Vec<(std::ops::Range<usize>, Option<u16>)>,
 }
 
 // ---------------------------------------------------------------------------

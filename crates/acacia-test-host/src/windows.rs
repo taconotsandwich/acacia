@@ -203,9 +203,14 @@ pub(crate) fn apply_commands(world: &mut World) {
             WindowCommand::SetCursorGrab { id, mode } => {
                 update(world, id, |state| state.cursor_grab = mode)
             }
-            WindowCommand::SetCursorIcon { id, icon } => {
-                update(world, id, |state| state.cursor_icon = icon)
-            }
+            WindowCommand::SetCursorIcon { id, icon } => update(world, id, |state| {
+                state.cursor_icon = icon;
+                state.cursor_image = None;
+            }),
+            WindowCommand::SetCursorImage { id, image } => update(world, id, |state| {
+                state.cursor_icon = WindowCursorIcon::Default;
+                state.cursor_image = Some(image);
+            }),
             WindowCommand::SetTextInputEnabled { id, enabled } => {
                 update(world, id, |state| state.text_input_enabled = enabled)
             }

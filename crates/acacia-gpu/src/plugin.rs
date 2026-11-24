@@ -106,15 +106,18 @@ impl Plugin for GpuComputePlugin {
         assert!(
             app.world.get_resource::<ComputeShaderRegistry>().is_none()
                 && app.world.get_resource::<ComputeBufferRegistry>().is_none()
-                && app.world.get_resource::<ComputeDispatchQueue>().is_none()
-                && app.world.get_resource::<ReadbackRegistry>().is_none(),
+                && app.world.get_resource::<ComputeDispatchQueue>().is_none(),
             "GpuComputePlugin was installed more than once"
         );
 
         app.add_resource(ComputeShaderRegistry::new());
         app.add_resource(ComputeBufferRegistry::new());
         app.add_resource(ComputeDispatchQueue::new());
-        app.add_resource(ReadbackRegistry::new());
+        // Screen capture shares the registry, so rendering may have
+        // installed it already.
+        if app.world.get_resource::<ReadbackRegistry>().is_none() {
+            app.add_resource(ReadbackRegistry::new());
+        }
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "ComputeDispatch",

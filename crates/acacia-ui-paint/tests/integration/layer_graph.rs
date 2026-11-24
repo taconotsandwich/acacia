@@ -17,7 +17,7 @@ use acacia_ui_paint::batch::{
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::UiOverlayFeature;
 use acacia_ui_paint::instance::UiImageSampler;
-use acacia_ui_paint::{UiFilterOp, UiLayerEffect, UiLayerId};
+use acacia_ui_paint::{UiBlendMode, UiColorMatrix, UiEffect, UiLayerId};
 
 const TARGET: u32 = 128;
 
@@ -55,18 +55,20 @@ fn canvas(batch_count: usize) -> UiCanvasDrawEntry {
 }
 
 /// A frame of six batches whose middle holds an isolated layer with a
-/// desaturated layer nested inside it.
+/// desaturated, faded layer nested inside it.
 fn nested_layer_world() -> World {
     let mut world = World::new();
     let mut list = UiDrawList::new();
     list.batches = (0..6).map(|_| batch()).collect();
 
     let outer = list.layers.open(UiLayerId::ROOT, 1, 0.0);
-    list.layers.set_effect(outer, UiLayerEffect::None);
     let inner = list.layers.open(outer, 2, 4.0);
-    list.layers.set_effect(
+    list.layers.set_chain(
         inner,
-        UiLayerEffect::Filter(vec![UiFilterOp::Saturate(0.0)]),
+        vec![
+            UiEffect::ColorMatrix(UiColorMatrix::saturate(0.0)),
+            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+        ],
     );
     list.layers.grow(inner, [20.0, 30.0, 40.0, 50.0]);
     list.layers.close(inner, 4);
@@ -104,7 +106,7 @@ fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     assert!(graph.has_resource("ui_layer_ldr_2"), "the inner layer");
     assert!(
         graph.has_resource("ui_layer_ldr_2_filter_1"),
-        "the desaturated result the outer layer composites"
+        "the desaturated result the fade reads"
     );
     assert_eq!(
         graph.pass_count(),
@@ -113,15 +115,14 @@ fn every_isolated_layer_of_a_canvas_gets_a_surface_and_a_pass() {
     );
 }
 
-/// One layer, blurred, which is the effect that costs passes of its own.
-fn blurred_layer_world() -> World {
+/// One layer put through `chain`, whose blurs are what cost passes of their own.
+fn filtered_layer_world(chain: Vec<UiEffect>) -> World {
     let mut world = World::new();
     let mut list = UiDrawList::new();
     list.batches = (0..4).map(|_| batch()).collect();
 
     let blurred = list.layers.open(UiLayerId::ROOT, 1, 9.0);
-    list.layers
-        .set_effect(blurred, UiLayerEffect::Filter(vec![UiFilterOp::Blur(3.0)]));
+    list.layers.set_chain(blurred, chain);
     list.layers.grow(blurred, [10.0, 10.0, 60.0, 40.0]);
     list.layers.close(blurred, 3);
 
@@ -138,7 +139,7 @@ fn blurred_layer_world() -> World {
 
 #[test]
 fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
-    let world = blurred_layer_world();
+    let world = filtered_layer_world(vec![UiEffect::Blur(3.0)]);
     let mut graph = graph_with_target();
     UiOverlayFeature.build(&mut graph, &world);
 
@@ -159,6 +160,63 @@ fn a_blurred_layer_is_given_the_two_passes_its_blur_is_separated_into() {
     );
 }
 
+fn drop_shadow() -> UiEffect {
+    UiEffect::DropShadow {
+        offset: [2.0, 3.0],
+        deviation: 2.0,
+        color: [0.0, 0.0, 0.0, 0.5],
+    }
+}
+
+/// A drop shadow is a blur and one pass more, which reads both what the blur
+/// wrote and what the layer drew before it.
+#[test]
+fn a_drop_shadow_blurs_the_layer_and_then_lays_the_shadow_beneath_it() {
+    let world = filtered_layer_world(vec![drop_shadow()]);
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+
+    assert!(graph.has_resource("ui_layer_ldr_1_filter_2"), "the blur");
+    assert!(
+        graph.has_resource("ui_layer_ldr_1_filter_3"),
+        "the shadow beneath the layer, which is what the composite reads"
+    );
+    assert!(!graph.has_resource("ui_layer_ldr_1_filter_4"));
+    assert_eq!(
+        graph.pass_count(),
+        6,
+        "the scene, the layer, the blur's two halves, the shadow, and the overlay"
+    );
+}
+
+/// A blend that reads its backdrop is composited against a copy of what lies
+/// behind the layer, drawn in a pass of its own; a blend the GPU's blend state
+/// computes is only the composite.
+#[test]
+fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
+    let world = filtered_layer_world(vec![UiEffect::Blend(UiBlendMode::Overlay)]);
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+    assert!(graph.has_resource("ui_layer_ldr_1_backdrop"));
+    assert_eq!(
+        graph.pass_count(),
+        4,
+        "the scene, the copy of what lies behind the layer, the layer, and the overlay"
+    );
+
+    let world = filtered_layer_world(vec![UiEffect::Blend(UiBlendMode::Multiply)]);
+    let mut graph = graph_with_target();
+    UiOverlayFeature.build(&mut graph, &world);
+    assert!(!graph.has_resource("ui_layer_ldr_1_backdrop"));
+    assert_eq!(
+        graph.pass_count(),
+        3,
+        "the scene, the layer, and the overlay"
+    );
+}
+
+/// A colour step that another step reads runs as a pass; the last colour step
+/// is applied by the composite and needs none.
 #[test]
 fn an_unfiltered_layer_has_no_filter_pass_and_a_color_filter_has_one() {
     let world = nested_layer_world();
@@ -202,7 +260,15 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    for world in [nested_layer_world(), blurred_layer_world()] {
+    for world in [
+        nested_layer_world(),
+        filtered_layer_world(vec![UiEffect::Blur(3.0)]),
+        filtered_layer_world(vec![UiEffect::Blur(1.0), drop_shadow()]),
+        filtered_layer_world(vec![
+            UiEffect::Blur(1.0),
+            UiEffect::Blend(UiBlendMode::Overlay),
+        ]),
+    ] {
         execute_layered_graph(&gpu, world);
     }
 }

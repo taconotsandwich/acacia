@@ -90,6 +90,7 @@ acacia-ui = [
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-core",
     "dep:acacia-ui-text",
+    "dep:usvg",
 ]
 acacia-graph = [
     "acacia-ui",
@@ -293,13 +294,14 @@ flacenc = { workspace = true, optional = true }
 glam.workspace = true
 glob = { workspace = true, optional = true }
 hound = { workspace = true, optional = true }
-image = { workspace = true, optional = true }
+image = { workspace = true, optional = true, features = ["webp", "tiff"] }
 ogg = { workspace = true, optional = true }
 ropus = { workspace = true, optional = true }
 serde.workspace = true
 sha2.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
+usvg = { version = "=0.50.0", default-features = false, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { version = "=0.2.191", optional = true }

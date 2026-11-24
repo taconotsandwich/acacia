@@ -26,8 +26,6 @@ pub struct UiStencilPipelines {
     pub shadow: acacia_gpu::api::RenderPipeline,
     pub image: acacia_gpu::api::RenderPipeline,
     pub gradient: acacia_gpu::api::RenderPipeline,
-    /// A composite reapplies the clips inherited by its isolated source.
-    pub composite: acacia_gpu::api::RenderPipeline,
     pub capture: acacia_gpu::api::RenderPipeline,
     pub layer_clear: acacia_gpu::api::RenderPipeline,
     /// Erases the exterior of one shape from the current intersection.
@@ -124,16 +122,6 @@ impl UiStencilPipelines {
                 inputs.gradient.0,
                 inputs.gradient.1,
                 format,
-                Some(test),
-            )?,
-            composite: super::create_composite_pipeline(
-                gpu,
-                "ui_composite_stencil",
-                inputs.composite.0,
-                inputs.composite.1,
-                ("vs_main", "fs_main"),
-                format,
-                Some(acacia_gpu::api::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 Some(test),
             )?,
             capture: super::create_composite_pipeline(

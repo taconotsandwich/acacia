@@ -1,11 +1,11 @@
 # The bytes each declaration is stored as in a compiled document.
 # Generated; do not edit. Regenerate with:
 #     UPDATE_UI_COMPILED_MANIFEST=1 cargo test -p acacia-ui-core
-# A row that changes or disappears needs a new
-# COMPILED_UI_DOCUMENT_SCHEMA_VERSION; a new row does not.
+# A row that changes or disappears breaks documents compiled before
+# it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 4
+schema_version 1
 1 display 0102 block
 1 display 0100 flex
 1 display 0101 grid
@@ -290,3 +290,32 @@ schema_version 4
 301 scrollbar-track-press ad0200 page
 301 scrollbar-track-press ad0201 drag
 302 scrollbar-transition ae020000000000 none
+320 mix-blend-mode c00200 normal
+320 mix-blend-mode c00201 multiply
+320 mix-blend-mode c00202 screen
+320 mix-blend-mode c00203 overlay
+320 mix-blend-mode c00204 darken
+320 mix-blend-mode c00205 lighten
+320 mix-blend-mode c00206 color-dodge
+320 mix-blend-mode c00207 color-burn
+320 mix-blend-mode c00208 hard-light
+320 mix-blend-mode c00209 soft-light
+320 mix-blend-mode c0020a difference
+320 mix-blend-mode c0020b exclusion
+320 mix-blend-mode c0020c hue
+320 mix-blend-mode c0020d saturation
+320 mix-blend-mode c0020e color
+320 mix-blend-mode c0020f luminosity
+320 mix-blend-mode c00210 plus-lighter
+340 fill d40200000000000000000000000000000000 transparent
+341 fill-rule d50200 nonzero
+341 fill-rule d50201 evenodd
+360 text-stroke-width e80200000000 0px
+361 text-stroke-color e90200 currentcolor
+362 text-shadow ea0200 none
+363 font-size-fit eb0200 none
+440 perspective b80300 none
+441 perspective-origin b90301000048420100004842 50% 50%
+442 backface-visibility ba0300 visible
+442 backface-visibility ba0301 hidden
+443 hit-test-alpha bb0300000000 0

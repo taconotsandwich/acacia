@@ -196,9 +196,11 @@ impl UiImageSampler {
 /// A catalog key names an image the asset server loads once and paint keeps.
 /// A dynamic source has no key at all: its owner hands paint new pixels as it
 /// produces them (see [`crate::dynamic_source`]). The gradient ramps are one
-/// texture the UI rasterizes for itself (see [`crate::gradient`]). All three
-/// draw through the same image pipeline; only the bind group they resolve to
-/// differs, which is why they are one keyspace rather than three tables.
+/// texture the UI rasterizes for itself (see [`crate::gradient`]), and a
+/// gradient image is one gradient it rasterizes whole, to be read where an
+/// image is expected. All of them draw through the same image pipeline; only
+/// the bind group they resolve to differs, which is why they are one keyspace
+/// rather than several tables.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum UiImageSource {
     /// A catalog key: an image path, or a sprite key a resolver understands.
@@ -208,6 +210,8 @@ pub enum UiImageSource {
     /// Every gradient ramp the UI has rasterized, stacked in one texture. There
     /// is at most one, so it names itself.
     GradientRamps,
+    /// One gradient rasterized at one size, which is how a gradient masks.
+    Gradient(crate::gradient::UiGradientImage),
 }
 
 impl UiImageSource {
@@ -216,7 +220,7 @@ impl UiImageSource {
     pub fn asset_key(&self) -> Option<&str> {
         match self {
             Self::Asset(key) => Some(key.as_str()),
-            Self::Dynamic(_) | Self::GradientRamps => None,
+            Self::Dynamic(_) | Self::GradientRamps | Self::Gradient(_) => None,
         }
     }
 }
@@ -287,12 +291,15 @@ pub const UI_GRADIENT_LINEAR: u32 = 0;
 /// A radial gradient's colour line: two radii to measure a distance in.
 pub const UI_GRADIENT_RADIAL: u32 = 1;
 
+/// A conic gradient's colour line: a direction to measure an angle from.
+pub const UI_GRADIENT_CONIC: u32 = 2;
+
 /// GPU-ready gradient instance.
 ///
 /// The colour line is resolved against the quad on the CPU, so the shader is
-/// left with one projection or one distance and a texture read. Both
-/// geometries are the same instance because they differ only in how `origin`
-/// and `extent` are read, which is one branch rather than a second pipeline.
+/// left with one projection, distance or angle and a texture read. Every
+/// geometry is the same instance because they differ only in how `origin` and
+/// `extent` are read, which is one branch rather than another pipeline.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiGradientGpuInstance {
@@ -303,9 +310,10 @@ pub struct UiGradientGpuInstance {
     /// Position zero of the colour line, in the quad's own pixels.
     pub origin: [f32; 2],
     /// Position one, relative to the origin: a vector along the line for a
-    /// linear gradient, two radii for a radial one.
+    /// linear gradient, two radii for a radial one, and for a conic one the
+    /// unit direction the turn starts and ends in.
     pub extent: [f32; 2],
-    /// [`UI_GRADIENT_LINEAR`] or [`UI_GRADIENT_RADIAL`].
+    /// [`UI_GRADIENT_LINEAR`], [`UI_GRADIENT_RADIAL`] or [`UI_GRADIENT_CONIC`].
     pub kind: u32,
     /// The row of the ramp texture this gradient was rasterized into.
     pub ramp_row: u32,
@@ -377,7 +385,9 @@ mod tests;
 /// treats everything outside it as the nothing that is there, so a layer fades
 /// into its own padding instead of smearing along the edge of it.
 ///
-/// Each pass uses either `color` and `params` or one separable `blur` step.
+/// Each pass uses either `color` and `params` or one separable `blur` step. A
+/// shadow pass reads its tint from the first row of `color` and its offset
+/// from the first two of `blur`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UiCompositeUniform {
@@ -391,7 +401,7 @@ pub struct UiCompositeUniform {
     pub mask_uv: [f32; 4],
     /// The layer's colour transform, a row per channel: weights then offset.
     pub color: [[f32; 4]; 3],
-    /// `[alpha multiplier, mask mode, 0, 0]`.
+    /// `[alpha multiplier, mask mode, blend mode, 0]`.
     pub params: [f32; 4],
     /// One blur step: `[du, dv, deviation in steps, taps either side]`.
     pub blur: [f32; 4],
@@ -430,7 +440,12 @@ impl UiCompositeUniform {
             uv: content_uv(content, surface),
             mask_uv: [0.0, 0.0, 1.0, 1.0],
             color: effect.color,
-            params: [effect.alpha, effect.mask_mode(), 0.0, 0.0],
+            params: [
+                effect.alpha,
+                effect.mask_mode(),
+                effect.blend.shader_code(),
+                0.0,
+            ],
             blur: [0.0; 4],
         }
     }
@@ -466,6 +481,33 @@ impl UiCompositeUniform {
             color: crate::layer::COLOR_IDENTITY,
             params: [1.0, 0.0, 0.0, 0.0],
             blur: [du, dv, deviation / spacing, taps],
+        }
+    }
+
+    /// The pass that lays a blurred coverage, moved by `offset` surface pixels
+    /// and painted in straight linear `color`, beneath what was drawn before
+    /// the blur.
+    pub fn shadow(
+        content: (u32, u32),
+        surface: (u32, u32),
+        offset: [f32; 2],
+        color: [f32; 4],
+    ) -> Self {
+        let mut tint = crate::layer::COLOR_IDENTITY;
+        tint[0] = color;
+        Self {
+            view: [0.0; 16],
+            dest: [0.0; 4],
+            uv: content_uv(content, surface),
+            mask_uv: [0.0, 0.0, 1.0, 1.0],
+            color: tint,
+            params: [1.0, 0.0, 0.0, 0.0],
+            blur: [
+                offset[0] / surface.0.max(1) as f32,
+                offset[1] / surface.1.max(1) as f32,
+                0.0,
+                0.0,
+            ],
         }
     }
 }

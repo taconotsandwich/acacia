@@ -235,7 +235,7 @@ fn a_transformed_box_is_drawn_through_a_view_matrix_of_its_own() {
         .collect();
     assert_eq!(
         drawn,
-        vec![(Some([1.0, 0.0, 0.0, 1.0, 30.0, 5.0]), 1)],
+        vec![(Some(acacia_ui_style::Transform::translation(30.0, 5.0).matrix()), 1)],
         "the instances stay where they were built and the batch carries the map"
     );
 

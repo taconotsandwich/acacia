@@ -31,8 +31,8 @@ pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClip
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
-    PointerCapabilities, PointerOperation, WindowCursorIcon, pointer_grab, report_input_cursor,
-    take_input_cursor_request,
+    PointerCapabilities, PointerOperation, WindowCursorIcon, WindowCursorImage, pointer_grab,
+    report_input_cursor, take_input_cursor_request,
 };
 pub use input::{
     WindowButtonTransition, WindowInputFrame, WindowInputFrames, WindowKeyModifiers,
@@ -279,6 +279,11 @@ pub struct WindowState {
     /// Content-area origin in desktop physical pixels, when the compositor
     /// exposes global coordinates. Wayland generally leaves this unavailable.
     pub desktop_origin: Option<[i32; 2]>,
+    /// Physical pixels per inch of the monitor this window is on, measured
+    /// from the size the monitor reports, or `None` where the platform does
+    /// not say. Unlike `scale_factor`, which is the platform's convention for
+    /// layout pixels, this is how large a pixel physically is.
+    pub pixels_per_inch: Option<f32>,
     pub focused: bool,
     pub minimized: bool,
     /// Seconds the oldest outstanding render request has waited for a frame
@@ -298,8 +303,13 @@ pub struct WindowState {
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
     /// The shape the pointer takes over this window, last asked for by
-    /// [`WindowCommand::SetCursorIcon`].
+    /// [`WindowCommand::SetCursorIcon`]. An image resets it to `Default`, so
+    /// a pointer an image revealed is not revealed again by the next one.
     pub cursor_icon: WindowCursorIcon,
+    /// The picture the pointer takes over this window instead of
+    /// `cursor_icon`, last asked for by [`WindowCommand::SetCursorImage`] and
+    /// cleared by the next [`WindowCommand::SetCursorIcon`].
+    pub cursor_image: Option<WindowCursorImage>,
     pub text_input_enabled: bool,
     /// Where this window's platform candidate window currently stands, in
     /// physical pixels, or `None` while it has been told nothing. The backend
@@ -323,6 +333,7 @@ impl Default for WindowState {
             height: 1080,
             scale_factor: 1.0,
             desktop_origin: None,
+            pixels_per_inch: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,
@@ -339,6 +350,7 @@ impl Default for WindowState {
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
             cursor_icon: WindowCursorIcon::Default,
+            cursor_image: None,
             text_input_enabled: false,
             ime_candidate_area: None,
             safe_area: WindowSafeArea::NONE,
@@ -359,6 +371,7 @@ impl WindowState {
             height: descriptor.height,
             scale_factor: 1.0,
             desktop_origin: None,
+            pixels_per_inch: None,
             focused: true,
             minimized: false,
             presentation_wait_seconds: 0.0,
@@ -375,6 +388,7 @@ impl WindowState {
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: CursorLockMode::None,
             cursor_icon: WindowCursorIcon::Default,
+            cursor_image: None,
             text_input_enabled: false,
             ime_candidate_area: None,
             safe_area: WindowSafeArea::NONE,

@@ -208,6 +208,105 @@ fn reduced_motion_gives_the_value_rather_than_the_movement() {
     assert!(active.is_empty(), "nothing moves for a reader who asked");
 }
 
+// -- What a restyle stops -------------------------------------------------
+
+/// A movement the new style no longer declares is handed back as stopped, and
+/// one it leaves alone is not.
+#[test]
+fn a_restyle_answers_the_movements_it_stopped() {
+    let old = ComputedStyle::default();
+    let new = transitioning("opacity 1s");
+    let mut active = vec![
+        moving("color", 0.0, 1.0, 1.0),
+        moving("opacity", 1.0, 1.0, 1.0),
+    ];
+    let stopped = detect_transitions(&old, &new, &mut active, 0.5, false);
+    assert_eq!(
+        only(&stopped, "color").segment.end,
+        AnimatableValue::Float(1.0)
+    );
+    assert_eq!(stopped.len(), 1);
+    assert_eq!(
+        only(&active, "opacity").segment.end,
+        AnimatableValue::Float(1.0)
+    );
+}
+
+/// A movement replaced by a new one toward somewhere else is stopped too.
+#[test]
+fn a_restyle_answers_the_movement_it_replaced() {
+    let old = ComputedStyle::default();
+    let new = ComputedStyle {
+        opacity: 0.5,
+        ..transitioning("opacity 1s")
+    };
+    let mut active = vec![moving("opacity", 1.0, 0.0, 1.0)];
+    let stopped = detect_transitions(&old, &new, &mut active, 0.5, false);
+    assert_eq!(
+        only(&stopped, "opacity").segment.end,
+        AnimatableValue::Float(0.0)
+    );
+    assert_eq!(
+        only(&active, "opacity").segment.end,
+        AnimatableValue::Float(0.5)
+    );
+}
+
+/// Everything moving stops for a reader who asked for less motion.
+#[test]
+fn reduced_motion_answers_every_movement_as_stopped() {
+    let old = ComputedStyle::default();
+    let new = transitioning("opacity 1s");
+    let mut active = vec![moving("color", 0.0, 1.0, 1.0)];
+    let stopped = detect_transitions(&old, &new, &mut active, 0.0, true);
+    assert_eq!(stopped.len(), 1);
+    assert!(active.is_empty());
+}
+
+// -- Beginning and finishing ----------------------------------------------
+
+/// A movement begins once, on the first moment seen past its delay, however
+/// often it is asked.
+#[test]
+fn a_movement_begins_once_after_its_delay() {
+    let mut state = moving("opacity", 0.0, 1.0, 1.0);
+    state.delay_secs = 0.5;
+    assert!(!state.begins(0.25), "still waiting");
+    assert!(!state.begun());
+    assert!(state.begins(0.75));
+    assert!(state.begun());
+    assert!(!state.begins(1.0), "it began once");
+    assert!(state.begun());
+}
+
+/// A movement that starts part way through, from a negative delay, has begun
+/// the first time it is asked.
+#[test]
+fn a_negative_delay_has_begun_at_once() {
+    let mut state = moving("opacity", 0.0, 1.0, 1.0);
+    state.delay_secs = -0.25;
+    assert!(state.begins(0.0));
+}
+
+/// A movement finishes when it reaches its end value, not before, and not
+/// while it is still waiting out its delay.
+#[test]
+fn a_movement_finishes_on_reaching_its_end() {
+    let mut state = moving("opacity", 0.0, 1.0, 1.0);
+    state.delay_secs = 0.5;
+    assert!(!state.finished(0.25));
+    assert!(!state.finished(1.25));
+    assert!(state.finished(1.5));
+    assert!(state.finished(3.0));
+}
+
+/// A movement that takes no time has finished as soon as it begins.
+#[test]
+fn a_movement_of_no_duration_finishes_on_beginning() {
+    let state = moving("opacity", 0.0, 1.0, 0.0);
+    assert!(state.finished(0.0));
+}
+
 // -- Reading the four lists ---------------------------------------------
 
 /// The lists are read at one index and cycle, so two properties and one

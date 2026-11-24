@@ -10,10 +10,22 @@ pub const fn capabilities() -> PointerCapabilities {
         locked: desktop_pointer,
         confined: desktop_pointer && !cfg!(any(target_os = "macos", target_arch = "wasm32")),
         click_through: desktop_pointer && !cfg!(target_arch = "wasm32"),
-        // CursorState stores image requests, but this backend does not yet
-        // upload or render them. Do not advertise an unimplemented operation.
-        custom_images: false,
+        custom_images: desktop_pointer,
     }
+}
+
+/// The platform cursor a picture becomes. The picture was checked when it was
+/// built, so a refusal here is the platform's own and is reported as one.
+pub(crate) fn cursor_source(
+    image: &acacia_window::WindowCursorImage,
+) -> Result<winit::window::CustomCursorSource, winit::window::BadImage> {
+    winit::window::CustomCursor::from_rgba(
+        image.rgba.to_vec(),
+        image.width,
+        image.height,
+        image.hotspot[0],
+        image.hotspot[1],
+    )
 }
 
 pub(crate) fn apply(

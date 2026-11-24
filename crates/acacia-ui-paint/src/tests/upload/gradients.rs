@@ -4,7 +4,8 @@ use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
-    UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance,
+    UiGradientGpuInstance,
 };
 
 fn draw_instance(geometry: GradientGeometry, ramp_row: u32) -> UiGradientDrawInstance {
@@ -74,6 +75,28 @@ fn a_radial_gradient_is_the_same_instance_read_differently() {
     assert_eq!(out[0].kind, UI_GRADIENT_RADIAL);
     assert_eq!(out[0].origin, [50.0, 30.0], "the centre of the box");
     assert_eq!(out[0].ramp_row, 3);
+}
+
+/// A conic gradient is a third reading of the same instance: around its
+/// centre, from the direction it starts in.
+#[test]
+fn a_conic_gradient_is_read_around_its_centre() {
+    let mut out = Vec::new();
+    gradient_gpu_instances_into(
+        &[draw_instance(
+            GradientGeometry::Conic {
+                from: UiAngle::ZERO,
+                center: [0.25, 0.5],
+            },
+            2,
+        )],
+        &mut out,
+    );
+
+    assert_eq!(out[0].kind, UI_GRADIENT_CONIC);
+    assert_eq!(out[0].origin, [25.0, 30.0], "the centre it was given");
+    assert_eq!(out[0].extent, [0.0, -1.0], "starting straight up");
+    assert_eq!(out[0].ramp_row, 2);
 }
 
 /// The destination is scratch that lives across frames, so a frame that drew

@@ -71,6 +71,25 @@ fn transforms_and_filters_preserve_order() {
         &arena,
         "contrast(0.5) brightness(2) blur(3px)",
     );
+    let shadow = |color: [f32; 4], current_color: bool| {
+        UiFilterItem::new(UiFilterItemData::DropShadow(UiDropShadow {
+            offset_x: UiLengthPercentage::px(2.0),
+            offset_y: UiLengthPercentage::px(-3.0),
+            blur: UiLengthPercentage::px(4.0),
+            color,
+            current_color: current_color.into(),
+        }))
+    };
+    let items = list(
+        &mut arena,
+        &[shadow([1.0, 0.0, 0.0, 1.0], false), shadow([0.0; 4], true)],
+    );
+    equivalent(
+        "filter",
+        UiPropertyValueData::FilterList(UiFilterList { items }),
+        &arena,
+        "drop-shadow(2px -3px 4px red) drop-shadow(2px -3px 4px)",
+    );
     equivalent(
         "rotate",
         UiPropertyValueData::Angle(UiAngle { radians: 0.5 }),
@@ -247,6 +266,61 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
         &arena,
         "polygon(evenodd, 0px 0px, 100% 0px, 50% 100%)",
     );
+}
+
+fn text_shadow(blur: f32, spread: f32, inset: bool) -> UiShadow {
+    UiShadow {
+        offset_x: UiLengthPercentage::px(2.0),
+        offset_y: UiLengthPercentage::px(3.0),
+        blur: UiLengthPercentage::px(blur),
+        spread: UiLengthPercentage::px(spread),
+        color: [1.0, 0.0, 0.0, 1.0],
+        inset: inset.into(),
+    }
+}
+
+#[test]
+fn a_typed_text_shadow_is_one_unspread_shadow_or_none() {
+    let mut arena = Vec::new();
+    let shadow = list(&mut arena, &[text_shadow(0.0, 0.0, false)]);
+    equivalent(
+        "text-shadow",
+        UiPropertyValueData::ShadowList(shadow),
+        &arena,
+        "2px 3px red",
+    );
+    let mut arena = Vec::new();
+    let shadow = list(&mut arena, &[text_shadow(4.0, 0.0, false)]);
+    equivalent(
+        "text-shadow",
+        UiPropertyValueData::ShadowList(shadow),
+        &arena,
+        "2px 3px 4px red",
+    );
+    equivalent(
+        "text-shadow",
+        UiPropertyValueData::ShadowList(UiSliceRef::EMPTY),
+        &[],
+        "none",
+    );
+    let row = descriptor_by_name("text-shadow").unwrap();
+    for refused in [
+        vec![text_shadow(-4.0, 0.0, false)],
+        vec![text_shadow(0.0, 1.0, false)],
+        vec![text_shadow(0.0, 0.0, true)],
+        vec![text_shadow(0.0, 0.0, false), text_shadow(0.0, 0.0, false)],
+    ] {
+        let mut arena = Vec::new();
+        let shadows = list(&mut arena, &refused);
+        assert_eq!(
+            row.declaration_from_value(
+                &UiPropertyValue::new(UiPropertyValueData::ShadowList(shadows)),
+                &arena
+            ),
+            Err(UiValueRefusal::UnsupportedValue),
+            "{refused:?}"
+        );
+    }
 }
 
 #[test]

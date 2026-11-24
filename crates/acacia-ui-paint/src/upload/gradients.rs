@@ -6,12 +6,13 @@
 //! placement is what the box decides: the same gradient is a different line in
 //! a wide element than in a tall one, and neither the ramp nor the authored
 //! description knows the size. Resolving it here rather than in the shader also
-//! keeps both geometries on one pipeline -- a projection and a distance measure
-//! read the same two vectors.
+//! keeps every geometry on one pipeline -- a projection, a distance and an
+//! angle measure read the same two vectors.
 
 use crate::gradient::GradientGeometry;
 use crate::instance::{
-    UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance,
+    UiGradientGpuInstance,
 };
 
 /// Turn every gradient in a draw list into the instance its shader reads.
@@ -35,6 +36,7 @@ fn gradient_gpu_instance(instance: &UiGradientDrawInstance) -> UiGradientGpuInst
         kind: match instance.geometry {
             GradientGeometry::Linear { .. } => UI_GRADIENT_LINEAR,
             GradientGeometry::Radial { .. } => UI_GRADIENT_RADIAL,
+            GradientGeometry::Conic { .. } => UI_GRADIENT_CONIC,
         },
         ramp_row: instance.ramp_row,
         _padding: [0; 2],

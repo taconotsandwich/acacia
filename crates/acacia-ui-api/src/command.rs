@@ -1,14 +1,18 @@
 //! Presentation commands and their results.
 
 mod collection_focus;
+mod draw;
 mod manifest;
+mod text;
 mod tree;
 pub use collection_focus::UiCommandCollectionFocus;
+pub use draw::{UiCommandDrawList, UiDrawKind, UiDrawRecord};
+pub use text::UiCommandTargetText;
 pub use tree::{UiCommandTreeKey, UiCommandTreeKeyFlag};
 mod query;
 pub use query::{
-    UiCommandCanvas, UiCommandCollection, UiCommandFindElement, UiCommandFindItem,
-    UiCommandStateName,
+    UiCommandCanvas, UiCommandCollection, UiCommandFindAll, UiCommandFindElement,
+    UiCommandFindItem, UiCommandStateName,
 };
 
 pub use manifest::{
@@ -77,6 +81,8 @@ crate::abi_union! {
             DocumentInstance = 7 (document: crate::UiDocumentInstanceId),
             /// The value of one property.
             Property = 8 (value: UiPropertyValue),
+            /// Element identities in document order.
+            Elements = 9 (elements: UiSliceRef<UiElementId>),
         }
     }
 }

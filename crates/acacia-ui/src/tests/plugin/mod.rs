@@ -26,11 +26,16 @@ fn plugin_installs_the_image_seam_paint_owns() {
     // only makes sure the seam exists before anything registers into it.
     assert!(app.world.get_resource::<UiImageResolvers>().is_some());
     assert!(app.world.get_resource::<UiDynamicImageSources>().is_some());
+    assert!(app.world.get_resource::<UiElementImages>().is_some());
     let pumps = app
         .world
         .get_resource::<UiDynamicFramePumps>()
         .expect("the plugin installs the frame-pump registry");
-    assert!(pumps.is_empty(), "no package has registered a pump here");
+    assert_eq!(
+        pumps.len(),
+        1,
+        "only the pump of the images scripts hand elements is registered here"
+    );
 }
 
 // -----------------------------------------------------------------------

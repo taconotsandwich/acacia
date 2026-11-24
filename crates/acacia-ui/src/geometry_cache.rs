@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_ui_paint::{
-    NineSliceSource, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
+    NineSliceSource, UiEffect, UiGradientQuad, UiImageInstance, UiImageSampler, UiRectInstance,
     UiShadowInstance, UiTextInstance,
 };
 
@@ -17,6 +17,20 @@ pub struct NineSliceGeometry {
     /// replayed border image is sampled the way its element asked for.
     pub sampler: UiImageSampler,
     pub quads: [UiTextInstance; 9],
+}
+
+/// The glyphs a blurred `text-shadow` is cast by, and how it is drawn.
+///
+/// The glyphs replay inside a layer of their own composited through `effect`,
+/// so the shadow is of those glyphs alone and not of the rest of the node's
+/// text, such as what a script drew into a `<ui-draw>`.
+#[derive(Debug, Clone)]
+pub struct TextEffect {
+    /// Where the casting glyphs sit in [`NodeGeometry::text`].
+    pub glyphs: std::ops::Range<usize>,
+    /// How far past the glyphs the effect reads.
+    pub reach: f32,
+    pub effect: UiEffect,
 }
 
 /// Cached rendered geometry for a single DOM node.
@@ -38,6 +52,7 @@ pub struct NodeGeometry {
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UiRectInstance>,
     pub text: Vec<UiTextInstance>,
+    pub text_effect: Option<TextEffect>,
     pub text_baselines: HashMap<usize, f32>,
     pub rect_baselines: HashMap<usize, f32>,
     pub control_rect_baselines: HashMap<usize, f32>,
@@ -54,6 +69,7 @@ pub struct NodeGeometry {
 
 impl NodeGeometry {
     pub(crate) fn append(&mut self, mut other: NodeGeometry) {
+        let first_text = self.text.len();
         for (target, source, offset) in [
             (
                 &mut self.text_baselines,
@@ -90,6 +106,13 @@ impl NodeGeometry {
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
+        self.text_effect = self
+            .text_effect
+            .take()
+            .or(other.text_effect.map(|cast| TextEffect {
+                glyphs: cast.glyphs.start + first_text..cast.glyphs.end + first_text,
+                ..cast
+            }));
         self.over_text_rects.append(&mut other.over_text_rects);
         self.outline_rects.append(&mut other.outline_rects);
     }
@@ -202,6 +225,7 @@ impl NodeGeometry {
             nine_slices,
             control_rects,
             text,
+            text_effect: self.text_effect.clone(),
             over_text_rects,
             outline_rects,
         }

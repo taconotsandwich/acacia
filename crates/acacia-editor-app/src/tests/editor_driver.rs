@@ -15,8 +15,8 @@ use acacia_ui::{
 };
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand,
-    WindowCommands, WindowCursorIcon, WindowEvent, WindowEventKind, WindowId, WindowInputFrames,
-    WindowMenus, WindowState, Windows,
+    WindowCommands, WindowEvent, WindowEventKind, WindowId, WindowInputFrames, WindowMenus,
+    WindowState, Windows,
 };
 
 /// The most frames one wake of the editor may run. An editor that draws on
@@ -155,14 +155,9 @@ fn apply_window_command(app: &mut App, command: &WindowCommand) {
         WindowCommand::SetCursorGrab { id, mode } => {
             update_window(app, *id, |state| state.cursor_grab = *mode)
         }
-        WindowCommand::SetCursorIcon { id, icon } => update_window(app, *id, |state| {
-            if *icon == WindowCursorIcon::Hidden {
-                state.cursor_visible = false;
-            } else if state.cursor_icon == WindowCursorIcon::Hidden {
-                state.cursor_visible = true;
-            }
-            state.cursor_icon = *icon;
-        }),
+        WindowCommand::SetCursorIcon { id, .. } | WindowCommand::SetCursorImage { id, .. } => {
+            update_window(app, *id, |state| state.record_pointer_command(command))
+        }
         WindowCommand::SetTextInputEnabled { id, enabled } => {
             update_window(app, *id, |state| state.text_input_enabled = *enabled)
         }

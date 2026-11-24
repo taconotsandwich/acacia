@@ -1,0 +1,49 @@
+ffi_group = "Render"
+
+# --- Screen capture API ---
+
+[[functions]]
+name = "acacia_screen_capture_request"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "out_handle", type = "*mut u64" }]
+doc = "Ask for a capture of the next frame rendered to the screen."
+
+[[functions]]
+name = "acacia_screen_capture_poll"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_status", type = "*mut u8" },
+]
+doc = "Poll the status of a screen capture (0=Pending, 1=Done, 2=Error)."
+
+[[functions]]
+name = "acacia_screen_capture_size"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_width", type = "*mut u32" },
+    { name = "out_height", type = "*mut u32" },
+]
+doc = "Get the width and height of the frame a screen capture copied, known once a frame has taken it."
+
+[[functions]]
+name = "acacia_screen_capture_get_data"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Copy a finished screen capture, tight RGBA8 rows from the top, as much of it as fits."
+
+[[functions]]
+name = "acacia_screen_capture_release"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Release a screen capture, freeing its pixels."

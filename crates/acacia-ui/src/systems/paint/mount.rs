@@ -267,27 +267,29 @@ pub(super) fn paint_at(
 /// A translation or a scale maps every shape onto one of its own kind. Any
 /// other map keeps only a polygon exact; a rectangle or an ellipse becomes
 /// the rectangle bounding it, which is what a scissor of a transformed box
-/// cuts as well.
+/// cuts as well. A tilted or projected map is never a scale.
 pub(super) fn map_clip(shape: ClipShape, base: Transform) -> ClipShape {
-    let [a, b, c, d, _, _] = base.matrix();
-    let axis_aligned = b == 0.0 && c == 0.0 && a > 0.0 && d > 0.0;
-    match shape {
-        ClipShape::Everything => ClipShape::Everything,
-        ClipShape::Polygon { points, even_odd } => ClipShape::Polygon {
+    let scale = base
+        .affine()
+        .filter(|&[a, b, c, d, _, _]| b == 0.0 && c == 0.0 && a > 0.0 && d > 0.0)
+        .map(|[a, _, _, d, _, _]| [a, d]);
+    match (shape, scale) {
+        (ClipShape::Everything, _) => ClipShape::Everything,
+        (ClipShape::Polygon { points, even_odd }, _) => ClipShape::Polygon {
             points: points.into_iter().map(|point| base.apply(point)).collect(),
             even_odd,
         },
-        ClipShape::Rect(rect) => ClipShape::Rect(base.map_rect(rect)),
-        ClipShape::RoundedRect { rect, radii } if axis_aligned => ClipShape::RoundedRect {
+        (ClipShape::Rect(rect), _) => ClipShape::Rect(base.map_rect(rect)),
+        (ClipShape::RoundedRect { rect, radii }, Some([a, d])) => ClipShape::RoundedRect {
             rect: base.map_rect(rect),
             radii: radii.map(|[x, y]| [x * a, y * d]),
         },
-        ClipShape::Ellipse { center, radii } if axis_aligned => ClipShape::Ellipse {
+        (ClipShape::Ellipse { center, radii }, Some([a, d])) => ClipShape::Ellipse {
             center: base.apply(center),
             radii: [radii[0] * a, radii[1] * d],
         },
-        ClipShape::RoundedRect { rect, .. } => ClipShape::Rect(base.map_rect(rect)),
-        ClipShape::Ellipse { center, radii } => ClipShape::Rect(base.map_rect([
+        (ClipShape::RoundedRect { rect, .. }, None) => ClipShape::Rect(base.map_rect(rect)),
+        (ClipShape::Ellipse { center, radii }, None) => ClipShape::Rect(base.map_rect([
             center[0] - radii[0],
             center[1] - radii[1],
             radii[0] * 2.0,

@@ -20,6 +20,7 @@ mod input;
 pub(crate) use input::{SplitGrab, collection_focus_step};
 pub(crate) mod layout;
 mod motion;
+mod motion_events;
 pub(crate) mod mount;
 mod paint;
 pub(crate) use paint::image_values::ui_object_image_layout;
@@ -104,8 +105,9 @@ pub use canvas_sync::{
 #[cfg(test)]
 use input::canvas_pointer_position;
 pub(crate) use input::{
-    DragState, FocusHandoff, GestureState, TypedField, focus_step, focus_target, hand_focus,
-    push_focus_change, push_scroll, seat_focus,
+    DragState, FocusHandoff, GestureState, PendingTextSelection, TypedField, apply_text_field_op,
+    focus_step, focus_target, hand_focus, push_focus_change, push_scroll, push_text_changed,
+    seat_focus,
 };
 pub use input::{
     UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiPointerCapture,
@@ -114,12 +116,15 @@ pub use input::{
 };
 pub use layout::ui_layout_system;
 use layout::{
-    authoring_screen_camera_target, canvas_layout_size, canvas_window_placement,
-    screen_camera_viewport_for_state, screen_camera_viewports_into, screen_space_rect,
-    window_logical_sizes_into, window_safe_areas_into, window_scale_factors_into,
+    authoring_screen_camera_target, canvas_layout_size, canvas_screen_rect,
+    canvas_window_placement, screen_camera_viewport_for_state, screen_camera_viewports_into,
+    window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into,
+    window_scale_factors_into,
 };
 #[cfg(test)]
-use layout::{canvas_viewport_size, text_direction, text_measure_key, width_bucket};
+use layout::{
+    canvas_viewport_size, screen_space_rect, text_direction, text_measure_key, width_bucket,
+};
 pub use motion::ui_motion_frame_system;
 pub use paint::ui_paint_system;
 #[cfg(test)]

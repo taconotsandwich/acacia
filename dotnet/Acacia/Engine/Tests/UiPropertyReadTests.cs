@@ -131,6 +131,34 @@ public sealed class UiPropertyReadTests
     }
 
     [Fact]
+    public void TextRangesSurviveTheMessage()
+    {
+        UiTextRange[] written = [
+            new(0, 4, "keyword"),
+            new(4, 4, string.Empty),
+            new(6, 12, "入場"),
+        ];
+        Assert.True(RoundTrip(UiPropertyValue.Ranges(written)).TryGetRanges(out var ranges));
+        Assert.Equal(written, ranges);
+        Assert.True(RoundTrip(UiPropertyValue.Ranges([])).TryGetRanges(out ranges));
+        Assert.Empty(ranges);
+        Assert.False(RoundTrip(UiPropertyValue.Number(1)).TryGetRanges(out ranges));
+        Assert.Empty(ranges);
+    }
+
+    [Fact]
+    public void ATextSelectionSurvivesTheMessage()
+    {
+        UiTextRange leftwards = new(5, 1, string.Empty);
+        Assert.True(RoundTrip(UiPropertyValue.Range(leftwards)).TryGetRange(out var range));
+        Assert.Equal(leftwards, range);
+        Assert.True(RoundTrip(UiPropertyValue.Range(new(0, 4, "keyword"))).TryGetRange(out range));
+        Assert.Equal(new UiTextRange(0, 4, "keyword"), range);
+        Assert.False(RoundTrip(UiPropertyValue.Ranges([leftwards])).TryGetRange(out range));
+        Assert.Equal(default, range);
+    }
+
+    [Fact]
     public void ARectIsReadFromItsRecord()
     {
         byte[] message = Answer(UiPropertyValue.Number(0));
@@ -152,6 +180,10 @@ public sealed class UiPropertyReadTests
     {
         UiPropertyValue[] values = [
             UiPropertyValue.Transforms([UiTransformOp.Scale(2, 3), UiTransformOp.Rotate(1)]),
+            UiPropertyValue.Transforms([
+                UiTransformOp.Perspective(400), UiTransformOp.TranslateZ(-5), UiTransformOp.Rotate3d(1, 1, 0, 0.5f),
+                UiTransformOp.Scale3d(1, 2, -1), UiTransformOp.Matrix3d([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 0, 1]),
+            ]),
             UiPropertyValue.Tracks([
                 UiTrack.Repeat(1, 2, 3), UiTrack.MinMax(3), UiTrack.FitContent(UiLengthPercentage.Percent(50)),
                 UiTrack.Length(UiLengthPercentage.Pixels(20)), UiTrack.Fraction(1),
@@ -169,6 +201,8 @@ public sealed class UiPropertyReadTests
             UiPropertyValue.ClipPolygon([UiPosition2.Pixels(0, 0), UiPosition2.Pixels(4, 0), UiPosition2.Pixels(0, 4)]),
             UiPropertyValue.ClipCircle(UiLengthPercentage.Percent(50), UiPosition2.Pixels(1, 2)),
             UiPropertyValue.Keys([new(UiCollectionKeyKind.Text, 0, "a"), new(UiCollectionKeyKind.Integer, 2, string.Empty)]),
+            UiPropertyValue.Ranges([new(0, 2, "kw"), new(3, 5, string.Empty)]),
+            UiPropertyValue.Range(new(4, 1, string.Empty)),
         ];
         foreach (UiPropertyValue value in values)
         {

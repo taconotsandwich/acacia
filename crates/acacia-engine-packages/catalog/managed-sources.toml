@@ -845,6 +845,7 @@ files = [
   "Rendering/RenderTexture.cs",
   "Rendering/Renderer.cs",
   "Enablement/Renderer.g.cs",
+  "Rendering/ScreenCapture.cs",
   "Rendering/Texture.cs",
 ]
 
@@ -1098,11 +1099,13 @@ files = [
   "UI/UICanvas.cs",
   "Enablement/UICanvas.g.cs",
   "UI/UICanvasMount.cs",
+  "UI/UICanvasImage.cs",
   "UI/UICollectionRecord.cs",
   "UI/UIIdentity.cs",
   "UI/UIPresentation.cs",
   "UI/UIPresentationBindings.cs",
   "UI/UIPresentationCollections.cs",
+  "UI/UIPresentationDraw.cs",
   "UI/UIPresentationFocus.cs",
   "UI/UIPresentationScroll.cs",
   "UI/UIPresentationTree.cs",

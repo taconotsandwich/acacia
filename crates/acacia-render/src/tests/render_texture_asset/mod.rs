@@ -23,3 +23,43 @@ fn render_texture_assets_reject_invalid_extents_and_non_color_formats() {
         );
     }
 }
+
+struct Lens {
+    target: u64,
+}
+
+impl Component for Lens {
+    fn name() -> &'static str {
+        "Lens"
+    }
+}
+
+impl RenderTextureCamera for Lens {
+    fn target_texture(&self) -> u64 {
+        self.target
+    }
+
+    fn set_target_texture(&mut self, handle: u64) {
+        self.target = handle;
+    }
+}
+
+#[test]
+fn only_active_cameras_drawing_into_a_render_texture_report_their_target() {
+    let mut app = App::new();
+    register_render_texture_assets::<Lens>(&mut app);
+    let world = &mut app.world;
+    world.register_component::<Lens>(Lens::name());
+    let window = world.spawn();
+    world.add_component(window, Lens { target: 0 });
+    let drawing = world.spawn();
+    world.add_component(drawing, Lens { target: 7 });
+    let inactive = world.spawn();
+    world.add_component(inactive, Lens { target: 9 });
+    world.set_active(inactive, false);
+
+    let mut targets = HashMap::from([(window, 3)]);
+    crate::collect_camera_target_textures(world, &mut targets);
+
+    assert_eq!(targets, HashMap::from([(drawing, 7)]));
+}

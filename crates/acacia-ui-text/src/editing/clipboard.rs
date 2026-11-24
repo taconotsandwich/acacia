@@ -19,6 +19,11 @@ pub struct TextFieldPolicy {
     pub multiline: bool,
     /// Which drafts may replace the value through typing, IME or clipboard input.
     pub filter: TextInputFilter,
+    /// The most characters typing, IME or clipboard input may leave the value
+    /// holding, or `None` for no limit. Input past it is cut after the last
+    /// whole cluster that fits. A value written some other way is never cut,
+    /// and one already past the limit can still be shortened.
+    pub max_length: Option<usize>,
 }
 
 /// Character restrictions applied to a complete proposed text draft.
@@ -102,11 +107,12 @@ pub fn apply_clipboard_action(
         }
         ClipboardAction::Paste(pasted) => {
             let accepted = super::accepted_input(pasted, policy.multiline, true);
+            let accepted = super::fitting(text, range.clone(), &accepted, policy.max_length);
             if policy.read_only || accepted.is_empty() {
                 return ClipboardEdit::default();
             }
             let mut edited = text.to_owned();
-            edited.replace_range(range.clone(), &accepted);
+            edited.replace_range(range.clone(), accepted);
             if !policy.filter.accepts(&edited) {
                 return ClipboardEdit::default();
             }

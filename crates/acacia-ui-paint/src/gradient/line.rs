@@ -5,10 +5,11 @@
 //! same colours, and only this depends on the box -- so resizing an element
 //! moves its colour line and rasterizes nothing.
 //!
-//! One placement serves both geometries because both are read the same way: a
+//! One placement serves every geometry because each is read the same way: a
 //! point's position along the line is a fraction of the extent from the
 //! origin. For a linear gradient that fraction is a projection onto a vector;
-//! for a radial one it is a distance in units of two radii. Everything else --
+//! for a radial one it is a distance in units of two radii; for a conic one it
+//! is the share of a turn clockwise from a direction. Everything else --
 //! resolving a stop written in pixels, and the shader that samples the ramp --
 //! works from this and needs no second opinion about where the line runs.
 
@@ -28,7 +29,8 @@ pub struct GradientLine {
     pub origin: [f32; 2],
     /// Position one, relative to the origin. For a linear gradient this is the
     /// vector along the line; for a radial one it is the two radii of the
-    /// ending shape, which the distance from the centre is measured in.
+    /// ending shape, which the distance from the centre is measured in; for a
+    /// conic one it is the unit direction the turn starts and ends in.
     pub extent: [f32; 2],
 }
 
@@ -73,6 +75,15 @@ impl GradientGeometry {
                 };
                 GradientLine { origin, extent }
             }
+            Self::Conic { from, center } => {
+                // Up and clockwise, in pixels that count downwards, exactly
+                // as a linear gradient's direction is.
+                let (sin, cos) = from.radians.sin_cos();
+                GradientLine {
+                    origin: [width * center[0], height * center[1]],
+                    extent: [sin, -cos],
+                }
+            }
         }
     }
 
@@ -82,11 +93,15 @@ impl GradientGeometry {
     /// A radial gradient measures along its horizontal ray, as CSS does: an
     /// ellipse has a different radius in every direction and a stop has one
     /// position, so the spec names one of them and this names the same one.
+    ///
+    /// A conic line is one turn in every box. Its stops are shares of that
+    /// turn already, never pixels, so its length is the unit they are read in.
     pub fn line_length(self, size: [f32; 2]) -> f32 {
         let line = self.line(size);
         match self {
             Self::Linear { .. } => line.extent[0].hypot(line.extent[1]),
             Self::Radial { .. } => line.extent[0],
+            Self::Conic { .. } => 1.0,
         }
     }
 }

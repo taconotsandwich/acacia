@@ -22,7 +22,7 @@ use acacia_ui_api::{
 };
 
 use super::*;
-use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transform::{Perspective, Scale, TransformList, TransformOrigin, Translate};
 
 mod compound;
 
@@ -183,6 +183,7 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
     Sides<BorderImageWidthValue>,
@@ -266,6 +267,17 @@ impl FromStyleValue for ZIndex {
             return Some(Self::Auto);
         }
         Some(Self::Integer(value.integer()?))
+    }
+}
+
+/// A typed write names a shape; a picture is only ever authored, because no
+/// payload kind carries its url, hotspot and fallback together.
+impl FromStyleValue for Cursor {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        Self::KEYWORDS
+            .into_iter()
+            .find(|(spelling, _)| value.is_keyword(spelling))
+            .map(|(_, shape)| shape)
     }
 }
 
@@ -475,6 +487,16 @@ impl FromStyleValue for GeneratedContent {
         // value the resolver reads as it stores the style, so no stored
         // `content` is one and nothing here writes one.
         Some(Self::Text(value.text()?.to_owned()))
+    }
+}
+
+impl FromStyleValue for Perspective {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        let distance = value.pixels()?;
+        (distance >= 0.0).then_some(Self::Distance(distance))
     }
 }
 

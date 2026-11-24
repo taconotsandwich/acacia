@@ -9,8 +9,10 @@ pub mod dynamic_source;
 pub mod feature;
 pub mod gpu_buffers;
 pub mod gradient;
+mod image_coverage;
 mod image_metrics;
 pub mod instance;
+pub use image_coverage::{UiCoverageMask, UiCoverageMasks, UiImageCoverage};
 pub use image_metrics::UiImageMetrics;
 pub mod layer;
 pub mod paint_list;
@@ -44,20 +46,21 @@ pub use feature::{
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use gradient::{
     GradientGeometry, GradientLine, GradientRampKey, GradientStop, NormalizedGradient,
-    NormalizedStop, RAMP_WIDTH, UiGradientRamps,
+    NormalizedStop, RAMP_WIDTH, UiGradientImage, UiGradientRamps,
 };
 pub use instance::{
-    UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout, UiBackgroundPositionAxis,
-    UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue, UiBlurAxis,
-    UiCompositeUniform, UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiBackgroundImageLayout,
+    UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
+    UiBlurAxis, UiCompositeUniform, UiGradientDrawInstance, UiGradientGpuInstance, UiGradientQuad,
     UiImageDrawInstance, UiImageGpuInstance, UiImageInstance, UiImageLength, UiImagePlacement,
     UiImageSampler, UiImageSource, UiObjectFit, UiObjectImageLayout, UiRectInstance,
     UiShadowInstance, UiTextInstance,
 };
 pub use layer::{
-    COLOR_IDENTITY, UiColorTransform, UiFilterOp, UiFilterPass, UiLayerComposite, UiLayerEffect,
-    UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode, padded_surface_size,
-    ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
+    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId,
+    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, UiLayerTree, UiMaskMode,
+    padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps,
+    ui_layer_view_end,
 };
 pub use paint_list::PaintList;
 pub use painter::UiPainter;

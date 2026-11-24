@@ -138,6 +138,7 @@ fn every_result_variant_round_trips() {
             local_y: 0.0,
         }),
         UiCommandResultValueData::Property(UiPropertyValue::new(UiPropertyValueData::Number(0.5))),
+        UiCommandResultValueData::Elements(crate::arena::UiSliceRef::new(16, 2)),
     ];
     assert_eq!(results.len(), UiCommandResultValueKind::ALL.len());
     for data in results {

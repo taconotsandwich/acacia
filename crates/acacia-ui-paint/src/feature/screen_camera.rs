@@ -115,7 +115,9 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                     .iter()
                     .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
                 {
-                    b.read(&layer::ui_layer_result_name("camera", plan));
+                    for surface in layer::ui_layer_reads("camera", plan) {
+                        b.read(&surface);
+                    }
                 }
                 b.read(target);
                 if depth_attachment {

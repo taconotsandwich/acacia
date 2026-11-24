@@ -23,6 +23,7 @@ pub(super) fn restore(
         crate::systems::UICanvasBuildConfig::from_state(previous),
     );
     state.adopt_identity_of(previous);
+    state.physical_size_scale = previous.physical_size_scale;
     restore_bindings(&mut state, &snapshot)?;
     let mut addresses = HashSet::new();
     for node in &snapshot.nodes {

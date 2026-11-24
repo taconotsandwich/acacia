@@ -71,7 +71,7 @@ pub fn ui_input_system(world: &mut World) {
             answer.any_focused_input,
             answer.candidate_area,
         );
-        window::sync_window_cursor(world, answer.window, answer.cursor);
+        window::sync_window_cursor(world, answer.window, &answer.cursor);
     }
     request_tooltip_frame(world, now);
     crate::systems::selection_actions::flush_world(world);
@@ -106,9 +106,9 @@ pub(super) struct WindowAnswer {
     /// Where that field paints its caret, which is where the platform stands
     /// the candidate window an input method composes in.
     pub(super) candidate_area: Option<acacia_window::WindowCandidateArea>,
-    /// The shape the window's pointer takes, from the element the pointer is
-    /// bound to on the topmost canvas that had it.
-    pub(super) cursor: acacia_window::WindowCursorIcon,
+    /// The shape or picture the window's pointer takes, from the element the
+    /// pointer is bound to on the topmost canvas that had it.
+    pub(super) cursor: window::UiWindowCursor,
     /// The canvas a press on it moved focus onto, which is the one that keeps
     /// the window's focus when the frame is settled.
     pub(super) focus_took: Option<acacia_core::Entity>,

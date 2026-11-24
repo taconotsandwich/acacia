@@ -36,6 +36,8 @@ pub struct TransitionState {
     /// How much of a full duration this movement takes, which is less than all
     /// of it when it is undoing one that had not finished.
     reversing_shortening_factor: f32,
+    /// Whether a frame has seen this movement past its delay.
+    begun: bool,
 }
 
 impl TransitionState {
@@ -48,7 +50,30 @@ impl TransitionState {
             segment,
             start_time_secs,
             delay_secs,
+            begun: false,
         }
+    }
+
+    /// Whether `time_secs` is the first moment a frame sees this movement past
+    /// its delay, remembering that one has.
+    ///
+    /// It answers yes once, on the frame the movement begins, which is the
+    /// frame that reports it beginning.
+    pub fn begins(&mut self, time_secs: f64) -> bool {
+        let begins = !self.begun && self.elapsed(time_secs) >= 0.0;
+        self.begun |= begins;
+        begins
+    }
+
+    /// Whether a frame has seen this movement begin.
+    pub fn begun(&self) -> bool {
+        self.begun
+    }
+
+    /// Whether this movement has reached its end value by `time_secs`.
+    pub fn finished(&self, time_secs: f64) -> bool {
+        let elapsed = self.elapsed(time_secs);
+        elapsed >= 0.0 && self.segment.progress(elapsed) >= 1.0
     }
 
     /// How long this transition has been moving at `time_secs`, which is
@@ -93,13 +118,16 @@ enum Outcome {
 ///
 /// `reduced_motion` is the reader's own answer to `prefers-reduced-motion`:
 /// it is honoured by giving them the value rather than the movement.
+///
+/// Answers the movements the restyle stopped or replaced, which is what a
+/// caller reports a cancellation from.
 pub fn detect_transitions(
     old_style: &ComputedStyle,
     new_style: &ComputedStyle,
     existing: &mut Vec<TransitionState>,
     time_secs: f64,
     reduced_motion: bool,
-) {
+) -> Vec<TransitionState> {
     detect_transitions_where(
         old_style,
         new_style,
@@ -107,7 +135,7 @@ pub fn detect_transitions(
         time_secs,
         reduced_motion,
         |_| true,
-    );
+    )
 }
 
 /// Reconcile only the longhands the caller allows CSS transitions to own.
@@ -118,11 +146,11 @@ pub fn detect_transitions_where(
     time_secs: f64,
     reduced_motion: bool,
     accepts: impl Fn(acacia_ui_style::UiPropertyId) -> bool,
-) {
+) -> Vec<TransitionState> {
     if reduced_motion {
-        existing.clear();
-        return;
+        return std::mem::take(existing);
     }
+    let mut stopped = Vec::new();
     for row in registry::longhands() {
         if !accepts(row.id()) {
             continue;
@@ -141,17 +169,18 @@ pub fn detect_transitions_where(
             Outcome::Keep => continue,
             Outcome::Cancel => {
                 if let Some(position) = running {
-                    existing.remove(position);
+                    stopped.push(existing.remove(position));
                 }
             }
             Outcome::Start(state) => {
                 if let Some(position) = running {
-                    existing.remove(position);
+                    stopped.push(existing.remove(position));
                 }
                 existing.push(state);
             }
         }
     }
+    stopped
 }
 
 /// What the restyle from `old_style` to `new_style` does to `row`'s movement,
@@ -230,6 +259,7 @@ fn movement_for(
         },
         reversing_adjusted_start,
         reversing_shortening_factor: factor,
+        begun: false,
     })
 }
 

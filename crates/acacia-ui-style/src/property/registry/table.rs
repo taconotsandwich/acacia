@@ -21,9 +21,11 @@ use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
 use crate::parser::scrollbar::*;
 use crate::parser::shorthand::*;
+use crate::parser::text_paint::*;
 use crate::parser::transform::*;
 use crate::parser::values::*;
 use crate::property::*;
+use crate::transform::BackfaceVisibility;
 
 #[macro_use]
 mod box_and_stacking;
@@ -69,6 +71,14 @@ mod mask;
 mod filter;
 #[macro_use]
 mod scrollbar;
+#[macro_use]
+mod layer_effects;
+#[macro_use]
+mod drawing;
+#[macro_use]
+mod text_paint;
+#[macro_use]
+mod transform_3d;
 
 properties! {
     [
@@ -94,5 +104,9 @@ properties! {
         rows_mask,
         rows_filter,
         rows_scrollbar,
+        rows_layer_effects,
+        rows_drawing,
+        rows_text_paint,
+        rows_transform_3d,
     ]
 }

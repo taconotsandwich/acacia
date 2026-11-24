@@ -10,7 +10,7 @@
 
 use super::*;
 
-use acacia_ui_paint::{NormalizedGradient, UiGradientQuad};
+use acacia_ui_paint::{NormalizedGradient, UiGradientImage, UiGradientQuad};
 use acacia_ui_style::{Gradient, GradientGeometry, LinearDirection, RadialGradientShape};
 
 /// Emit the element's background image layer into `geo`.
@@ -60,21 +60,7 @@ pub(super) fn gradient_quad(
 ) -> Option<UiGradientQuad> {
     let size = [box_.rect.width, box_.rect.height];
     let geometry = paint_geometry(gradient.geometry, size);
-    let line_length = geometry.line_length(size);
-    let mut stops: Vec<acacia_ui_paint::GradientStop> = gradient
-        .stops
-        .iter()
-        .map(|stop| acacia_ui_paint::GradientStop {
-            color: linear_rgba(stop.color, 1.0),
-            position: stop.position.map(|position| {
-                if line_length > 0.0 {
-                    resolve_lp(&position, line_length) / line_length
-                } else {
-                    0.0
-                }
-            }),
-        })
-        .collect();
+    let mut stops = paint_stops(gradient, geometry, size);
     // The ramp stores eight-bit channels. Keep a shared low opacity in the
     // floating-point draw color so faint stops retain the full alpha range
     // during ramp interpolation instead of collapsing to a few levels.
@@ -97,6 +83,42 @@ pub(super) fn gradient_quad(
     })
 }
 
+/// The image `gradient` paints across a box of `size`, for something that
+/// reads a gradient as pixels rather than drawing it as a quad: a mask.
+///
+/// It is resolved against the box exactly as a background gradient is, so a
+/// gradient masks the very shape it would have painted.
+pub(super) fn gradient_image(gradient: &Gradient, size: [f32; 2]) -> Option<UiImageSource> {
+    let geometry = paint_geometry(gradient.geometry, size);
+    let stops = paint_stops(gradient, geometry, size);
+    let gradient = NormalizedGradient::normalize(geometry, &stops)?;
+    UiGradientImage::new(gradient, size).map(UiImageSource::Gradient)
+}
+
+/// The authored stops, each placed as a fraction of the colour line `geometry`
+/// runs in a box of `size`.
+fn paint_stops(
+    gradient: &Gradient,
+    geometry: acacia_ui_paint::GradientGeometry,
+    size: [f32; 2],
+) -> Vec<acacia_ui_paint::GradientStop> {
+    let line_length = geometry.line_length(size);
+    gradient
+        .stops
+        .iter()
+        .map(|stop| acacia_ui_paint::GradientStop {
+            color: linear_rgba(stop.color, 1.0),
+            position: stop.position.map(|position| {
+                if line_length > 0.0 {
+                    resolve_lp(&position, line_length) / line_length
+                } else {
+                    0.0
+                }
+            }),
+        })
+        .collect()
+}
+
 /// The authored geometry with the box folded into it.
 fn paint_geometry(geometry: GradientGeometry, size: [f32; 2]) -> acacia_ui_paint::GradientGeometry {
     match geometry {
@@ -108,6 +130,13 @@ fn paint_geometry(geometry: GradientGeometry, size: [f32; 2]) -> acacia_ui_paint
                 RadialGradientShape::Circle => acacia_ui_api::UiRadialGradientShape::Circle,
                 RadialGradientShape::Ellipse => acacia_ui_api::UiRadialGradientShape::Ellipse,
             },
+            center: [
+                center_fraction(center.x, size[0]),
+                center_fraction(center.y, size[1]),
+            ],
+        },
+        GradientGeometry::Conic { from, center } => acacia_ui_paint::GradientGeometry::Conic {
+            from: acacia_ui_api::UiAngle::radians(from.radians()),
             center: [
                 center_fraction(center.x, size[0]),
                 center_fraction(center.y, size[1]),
@@ -140,7 +169,8 @@ fn linear_angle(direction: LinearDirection, [width, height]: [f32; 2]) -> f32 {
     }
 }
 
-/// Where a radial gradient's centre sits on one axis, as a fraction of the box.
+/// Where a radial or conic gradient's centre sits on one axis, as a fraction of
+/// the box.
 ///
 /// The three ways CSS spells a position all name a point rather than a box to
 /// place, which is why a percentage here is a percentage of the whole axis

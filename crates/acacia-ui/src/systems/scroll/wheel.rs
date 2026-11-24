@@ -34,6 +34,10 @@
 //! A bar the wheel turns over takes the movement along its own axis at once,
 //! as the platform reported it, before Shift turns it across. Anything else
 //! falls through to the box the bar belongs to.
+//!
+//! A touch pan that lifts while it drags flings its box on the same curve
+//! ([`touch`]), and a box that moved says once when it comes to rest
+//! ([`rest`]).
 
 use std::collections::BTreeMap;
 
@@ -43,6 +47,9 @@ use acacia_window::WindowWheelPhase;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::{AXES, ScrollArea, area, behavior, scroll_to};
+
+pub(crate) mod rest;
+pub(crate) mod touch;
 
 /// How long one notch of a wheel glides for, in seconds.
 const GLIDE: f64 = 0.18;
@@ -84,11 +91,15 @@ pub(crate) struct Reach {
 /// What the boxes on one canvas remember between wheel reports, by node.
 pub(crate) type WheelBoxes = BTreeMap<u32, WheelBox>;
 
-/// What one box remembers between wheel reports.
+/// What one box remembers between wheel reports, touch pans, and the frames
+/// it moves on.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct WheelBox {
     /// Whether the box holds a trackpad gesture until the fingers lift.
     captured: bool,
+    /// Whether the box holds a touch pan that moved it until its finger
+    /// lifts.
+    panned: bool,
     /// When and where the box last took the wheel.
     latch: Option<(f64, [f32; 2])>,
     /// The gesture's latest movements, oldest first: when each arrived and
@@ -96,11 +107,27 @@ pub(crate) struct WheelBox {
     recent: Vec<(f64, [f32; 2])>,
     /// The glide or fling the box is in.
     motion: Option<Motion>,
+    /// Whether the box moved after it last said it came to rest.
+    unsettled: bool,
 }
 
 impl WheelBox {
     fn idle(&self) -> bool {
-        !self.captured && self.latch.is_none() && self.recent.is_empty() && self.motion.is_none()
+        !self.captured
+            && !self.panned
+            && !self.unsettled
+            && self.latch.is_none()
+            && self.recent.is_empty()
+            && self.motion.is_none()
+    }
+
+    /// Remember that the gesture holding the box moved its offset by `moved`
+    /// at `now`, keeping the latest [`SAMPLES`] of them.
+    fn sample(&mut self, now: f64, moved: [f32; 2]) {
+        if self.recent.len() == SAMPLES {
+            self.recent.remove(0);
+        }
+        self.recent.push((now, moved));
     }
 
     /// Whether the box took the wheel less than `window` seconds before `now`,
@@ -500,10 +527,7 @@ fn offer(
             held.latch = Some((now, position));
         }
         WindowWheelPhase::Moved if held.captured => {
-            if held.recent.len() == SAMPLES {
-                held.recent.remove(0);
-            }
-            held.recent.push((now, delta));
+            held.sample(now, delta);
             put(state, node, wanted, moved);
         }
         WindowWheelPhase::Moved => {

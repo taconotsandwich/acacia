@@ -97,9 +97,9 @@ fn every_row_with_a_typed_form_reads_and_writes() {
     }
 }
 
-/// Three initial values are the absence of something the typed kinds only
-/// name the presence of. They are listed so that a fourth cannot join them
-/// unnoticed.
+/// Four initial values are the absence of something the typed kinds only
+/// name the presence of -- `mask-image` reads images as `background-image`
+/// does. They are listed so that a fifth cannot join them unnoticed.
 #[test]
 fn initial_values_read_back_as_what_writes_them() {
     let unread: Vec<_> = readable()
@@ -108,7 +108,12 @@ fn initial_values_read_back_as_what_writes_them() {
         .collect();
     assert_eq!(
         unread,
-        ["background-image", "transition-property", "content"]
+        [
+            "background-image",
+            "transition-property",
+            "content",
+            "mask-image"
+        ]
     );
 }
 
@@ -171,6 +176,19 @@ fn authored_values_read_back_as_what_writes_them() {
         ("translate", "5px 10%"),
         ("scale", "1.5"),
         ("rotate", "0.5rad"),
+        (
+            "transform",
+            "perspective(400px) translate3d(1px, 2px, 3px) rotate3d(1, 1, 0, 0.5rad) scale3d(1, 2, -1)",
+        ),
+        (
+            "transform",
+            "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.0025, 10, 20, 0, 1)",
+        ),
+        ("perspective", "250px"),
+        ("perspective", "none"),
+        ("perspective-origin", "10px 80%"),
+        ("backface-visibility", "hidden"),
+        ("hit-test-alpha", "0.5"),
         ("filter", "contrast(0.5) brightness(2) blur(3px)"),
         ("box-shadow", "inset 2px 3px 4px -1px red, 1px 1px blue"),
         (
@@ -257,4 +275,16 @@ fn outline_lengths_take_typed_pixels() {
         width.declaration_from_value(&percent, &[]),
         Err(UiValueRefusal::UnsupportedValue)
     );
+}
+
+/// Every shape reads back as the keyword it was written with. A picture reads
+/// as nothing: no typed kind can carry it, and its fallback alone would write
+/// a different cursor.
+#[test]
+fn cursor_shapes_read_back_and_a_picture_does_not() {
+    let row = descriptor_by_name("cursor").unwrap();
+    for keyword in row.keywords() {
+        assert!(reads_back("cursor", keyword), "`cursor: {keyword}`");
+    }
+    assert!(!reads_back("cursor", "url(\"cursor.png\") 4 4, pointer"));
 }

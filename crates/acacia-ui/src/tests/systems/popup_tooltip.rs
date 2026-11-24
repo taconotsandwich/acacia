@@ -242,7 +242,7 @@ fn a_tooltip_shifted_into_view_keeps_its_side_and_its_caret_on_the_control() {
 /// A caret drawn off a hint's top edge slides across that edge even when the
 /// hint opened to the side of its control.
 #[test]
-fn a_caret_slides_along_the_edge_it_hangs_off() {
+pub(super) fn a_caret_slides_along_the_edge_it_hangs_off() {
     let (mut world, canvas) = world();
     rest(&mut world, [380.0, 70.0]);
     let bubble = rect(&world, canvas, "#side-tip");

@@ -106,6 +106,23 @@ fn declares_html_extension() {
 }
 
 #[test]
+fn the_algorithm_version_follows_the_stored_declarations() {
+    let committed = algorithm_version(acacia_ui_core::COMPILED_UI_DECLARATIONS);
+    assert_eq!(UIDocumentImporter.metadata().algorithm_version, committed);
+
+    let before = algorithm_version("schema_version 1\ncolor color 1\n");
+    let moved = algorithm_version("schema_version 1\ncolor color 2\n");
+    assert_ne!(before, moved);
+    for key in [&committed, &before, &moved] {
+        let digest = key
+            .strip_prefix("source-composition-1/declarations-")
+            .unwrap_or_else(|| panic!("unexpected algorithm version {key}"));
+        assert_eq!(digest.len(), 16, "{key}");
+        assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()), "{key}");
+    }
+}
+
+#[test]
 fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();

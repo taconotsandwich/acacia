@@ -96,10 +96,9 @@ fn an_amount_no_stronger_than_the_whole_is_clamped_to_it() {
 #[test]
 fn a_filter_function_the_engine_does_not_implement_is_refused() {
     // Refusing drops the whole declaration with a diagnostic. Applying the
-    // half that was understood would be worse: an author who asked for a drop
-    // shadow and a blur would silently get the blur alone.
+    // half that was understood would be worse: an author who asked for an
+    // inverted blur would silently get the blur alone.
     for refused in [
-        "drop-shadow(2px 2px 4px black)",
         "hue-rotate(90deg)",
         "invert(100%)",
         "sepia(60%)",
@@ -133,9 +132,10 @@ fn an_amount_that_is_not_an_amount_is_refused() {
 }
 
 #[test]
-fn only_a_blur_reads_outside_the_boxes_it_filters() {
-    // This is the one geometric fact a filter carries: a blurred subtree needs
-    // a surface bigger than the subtree, and everything else fits in it.
+fn only_a_blur_or_a_shadow_reads_outside_the_boxes_it_filters() {
+    // This is the one geometric fact a filter carries: a blurred or shadowed
+    // subtree needs a surface bigger than the subtree, and everything else
+    // fits in it.
     assert_eq!(filter("none").expect("`none` parses").reach(), 0.0);
     assert_eq!(
         filter("brightness(2) grayscale(1) saturate(0) contrast(4) opacity(.5)")
@@ -160,6 +160,89 @@ fn only_a_blur_reads_outside_the_boxes_it_filters() {
         18.0,
         "one blur reads what the other spread"
     );
+    // A shadow lands as far off as its longer offset, and its blur radius is
+    // twice a deviation, so a 4px radius spreads three 2px deviations further.
+    assert_eq!(
+        filter("drop-shadow(2px -5px 4px)")
+            .expect("`drop-shadow(2px -5px 4px)` parses")
+            .reach(),
+        11.0,
+        "a shadow reaches its offset and its blur beyond it"
+    );
+}
+
+const RED: Color = Color {
+    r: 1.0,
+    g: 0.0,
+    b: 0.0,
+    a: 1.0,
+};
+
+#[test]
+fn a_drop_shadow_takes_its_colour_before_or_after_its_lengths() {
+    let red = FilterOp::DropShadow(DropShadow {
+        offset_x: 2.0,
+        offset_y: 3.0,
+        blur_radius: 4.0,
+        color: ColorOrCurrent::Color(RED),
+    });
+    assert_eq!(filter_ops("drop-shadow(2px 3px 4px red)"), [red]);
+    assert_eq!(filter_ops("drop-shadow(red 2px 3px 4px)"), [red]);
+    assert_eq!(filter_ops("DROP-SHADOW(red 2px 3px 4px)"), [red]);
+}
+
+#[test]
+fn a_drop_shadow_without_a_blur_or_colour_is_sharp_and_in_the_text_colour() {
+    // CSS reads the omitted values as `box-shadow` does: no blur, and the
+    // colour the element's text paints in.
+    let sharp = FilterOp::DropShadow(DropShadow {
+        offset_x: 2.0,
+        offset_y: -3.0,
+        blur_radius: 0.0,
+        color: ColorOrCurrent::CurrentColor,
+    });
+    assert_eq!(filter_ops("drop-shadow(2px -3px)"), [sharp]);
+    assert_eq!(filter_ops("drop-shadow(currentcolor 2px -3px)"), [sharp]);
+    assert_eq!(filter_ops("drop-shadow(2px -3px 0)"), [sharp]);
+}
+
+#[test]
+fn a_drop_shadow_is_a_step_of_the_list_like_any_other() {
+    assert_eq!(
+        inline_longhand("filter", "opacity(.5) drop-shadow(1px 1px 2px red) blur(3px)"),
+        CssProperty::Filter(FilterList::new(vec![
+            FilterOp::Opacity(0.5),
+            FilterOp::DropShadow(DropShadow {
+                offset_x: 1.0,
+                offset_y: 1.0,
+                blur_radius: 2.0,
+                color: ColorOrCurrent::Color(RED),
+            }),
+            FilterOp::Blur(3.0),
+        ]))
+    );
+}
+
+#[test]
+fn a_drop_shadow_with_what_box_shadow_alone_takes_is_refused() {
+    // A filter's shadow has neither spread nor inset, and its blur is a
+    // radius, which is never negative.
+    for refused in [
+        "drop-shadow()",
+        "drop-shadow(2px)",
+        "drop-shadow(red)",
+        "drop-shadow(2px 2px -4px)",
+        "drop-shadow(2px 2px 4px 4px)",
+        "drop-shadow(inset 2px 2px)",
+        "drop-shadow(red 2px 2px blue)",
+        "drop-shadow(2px 50%)",
+        "drop-shadow(2px 2px, 3px 3px)",
+    ] {
+        assert!(
+            filter(refused).is_none(),
+            "`filter: {refused}` is not a drop shadow"
+        );
+    }
 }
 
 #[test]

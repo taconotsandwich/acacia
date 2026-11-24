@@ -12,11 +12,16 @@ pub(crate) mod binding;
 pub(crate) mod collection;
 mod collection_focus;
 pub use collection_focus::try_presentation_collection_focus;
+mod draw;
+pub use draw::{DRAW_ELEMENT, UiDrawItem, presentation_draw_list, replace_presentation_draw_list};
+pub(crate) use draw::{DrawList, DrawShapes};
 mod focus;
 mod geometry;
 mod popup;
 mod scroll;
 mod selection;
+mod text_ranges;
+mod text_selection;
 mod tree;
 mod value;
 
@@ -45,6 +50,11 @@ pub use scroll::{try_presentation_scroll_into_view, try_presentation_set_scroll_
 pub use selection::{
     presentation_selected_index, presentation_selected_key, presentation_selected_keys,
     set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+};
+pub use text_ranges::set_presentation_text_ranges;
+pub use text_selection::{
+    presentation_text_selection, set_presentation_text_selection,
+    try_presentation_replace_selection,
 };
 pub use tree::{presentation_tree_expanded, set_presentation_tree_expanded};
 pub use value::{

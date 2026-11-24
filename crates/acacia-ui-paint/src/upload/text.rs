@@ -34,7 +34,9 @@ pub(super) fn resolve_text_instances_into(
             .get(index)
             .copied()
             .unwrap_or(UiPixelGrid::CANVAS);
-        let Some(grid) = crate::pixel_grid::uniform_pixel_grid(grid.through(batch.transform))
+        let Some(grid) = grid
+            .through(batch.transform)
+            .and_then(crate::pixel_grid::uniform_pixel_grid)
         else {
             continue;
         };

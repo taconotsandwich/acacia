@@ -336,8 +336,9 @@ fn overlay_behavior(rust: bool) {
     thread.stop().unwrap();
 }
 
-/// One solid fill of `color` the frame drew: its batch, the transform and
-/// clip of that batch, and the rect in the batch's space.
+/// One solid fill of `color` the frame drew: its batch, the flat transform
+/// (as `[a, b, c, d, tx, ty]`) and clip of that batch, and the rect in the
+/// batch's space.
 #[derive(Debug)]
 struct Fill {
     batch: usize,
@@ -361,7 +362,11 @@ fn fills(app: &App, color: [f32; 4]) -> Vec<Fill> {
                 .filter(move |rect| rect.color == color && rect.border_widths == [0.0; 4])
                 .map(move |rect| Fill {
                     batch: index,
-                    transform: batch.transform,
+                    transform: batch.transform.map(|matrix| {
+                        acacia_ui_style::Transform::from_matrix(matrix)
+                            .affine()
+                            .expect("the overlay content is drawn flat")
+                    }),
                     clip: list.clips.rect(batch.clip),
                     rect: [
                         rect.position[0],

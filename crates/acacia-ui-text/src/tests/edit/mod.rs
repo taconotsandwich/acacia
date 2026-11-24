@@ -1,5 +1,5 @@
 use super::*;
-use crate::shaped_text::ShapedGlyph;
+use crate::shaped_text::{GlyphQuad, ShapedGlyph};
 use cosmic_text::{CacheKeyFlags, fontdb};
 
 /// A glyph whose cluster stands for `start..end` of the source text.
@@ -23,6 +23,7 @@ fn glyph(start: usize, end: usize, bidi_level: u8, x: f32, width: f32) -> Shaped
         height: 20.0,
         uv_min: [0.0, 0.0],
         uv_max: [0.0, 0.0],
+        stroke: GlyphQuad::default(),
     }
 }
 
@@ -56,6 +57,8 @@ fn shape(lines: Vec<ShapedLine>) -> ShapedText {
         lines,
         width,
         height,
+        stroke_width: 0.0,
+        ranges: Vec::new(),
     }
 }
 

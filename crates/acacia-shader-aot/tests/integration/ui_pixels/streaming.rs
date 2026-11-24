@@ -3,7 +3,7 @@ use acacia_gpu::test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_
 use acacia_gpu::{BackendId, GpuDevice, PipelineCache, TextureFormat, TextureHandle};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_ui_paint::{ClipId, ClipShape, UiDrawList, UiFilterOp, UiLayerEffect};
+use acacia_ui_paint::{ClipId, ClipShape, UiColorMatrix, UiDrawList, UiEffect};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, modes, render, scene};
 
@@ -24,7 +24,7 @@ fn counting_device() -> Option<GpuDevice> {
 /// moves, cut by a mask whose shape moves, inside an isolated layer. Every
 /// frame then writes instances, clip shapes, and view and composite uniforms.
 fn frame(index: usize) -> UiDrawList {
-    let mut list = scene(&[UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)])]);
+    let mut list = scene(&[vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]]);
     let clip = list.clips.push_shape(
         ClipId::ROOT,
         ClipShape::Ellipse {

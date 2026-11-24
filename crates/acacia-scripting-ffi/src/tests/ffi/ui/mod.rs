@@ -152,6 +152,23 @@ fn canvas_add_rejects_world_space_without_world_placement() {
 }
 
 #[test]
+fn canvas_add_get_round_trips_constant_physical_size() {
+    let mut world = setup();
+    enter_world(&mut world, |scope| {
+        let canvas_entity = scope.with_mut(|world| world.spawn());
+        let mut data = default_ffi_canvas();
+        data.document_id = [6; 16];
+        data.scale_mode = scale_mode_to_u8(acacia_ui::CanvasScaleMode::ConstantPhysicalSize);
+
+        let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
+        assert_eq!(status, StatusCode::Ok);
+        let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
+        assert_eq!(out.scale_mode, 2);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn canvas_remove_no_component() {
     let mut world = setup();
     enter_world(&mut world, |scope| {

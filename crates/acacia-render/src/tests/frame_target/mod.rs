@@ -46,3 +46,27 @@ fn frame_targets_are_single_sample_present_targets() {
     );
     assert_eq!(target.sample_count, 1);
 }
+
+#[test]
+fn only_game_facing_kinds_show_the_screen_until_marked_off_screen() {
+    let target = |kind| {
+        FrameTarget::imported(
+            kind,
+            TextureHandle::PLACEHOLDER,
+            8,
+            8,
+            TextureFormat::Rgba8UnormSrgb,
+        )
+    };
+    for (kind, shows) in [
+        (FrameTargetKind::Swapchain, true),
+        (FrameTargetKind::GameView, true),
+        (FrameTargetKind::Test, true),
+        (FrameTargetKind::EditorViewport, false),
+        (FrameTargetKind::Picking, false),
+        (FrameTargetKind::Thumbnail, false),
+    ] {
+        assert_eq!(target(kind).shows_screen(), shows, "{kind:?}");
+        assert!(!target(kind).off_screen().shows_screen(), "{kind:?}");
+    }
+}

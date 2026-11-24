@@ -77,6 +77,26 @@ fn compute_plugin_installs_compute_and_readback_resources() {
     app.update();
 }
 
+#[cfg(feature = "compute")]
+#[test]
+fn compute_plugin_keeps_a_readback_registry_rendering_installed() {
+    let Some(gpu) = try_init_gpu() else {
+        return;
+    };
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    let mut readbacks = ReadbackRegistry::new();
+    let pending = readbacks.request_pending();
+    app.add_resource(readbacks);
+
+    app.add_plugin(GpuComputePlugin);
+
+    assert_eq!(
+        app.world.resource::<ReadbackRegistry>().status(pending),
+        Some(crate::readback::ReadbackStatus::Pending)
+    );
+}
+
 #[test]
 fn evict_system_runs_without_panic() {
     let Some(gpu) = try_init_gpu() else {

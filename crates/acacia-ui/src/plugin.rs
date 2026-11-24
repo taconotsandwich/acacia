@@ -13,6 +13,7 @@ use acacia_window::WindowAccessibility;
 use crate::action_stream::UiActionStream;
 use crate::canvas_state::{UiDocumentAssets, UiFontAssets};
 use crate::css_loader::CssLoader;
+use crate::element_image::{UiElementImages, ui_element_image_pump, ui_element_image_system};
 use crate::extension::{UiExtensionAttachments, UiMountedExtensions, ui_extension_system};
 use crate::mounted::UiDocumentStore;
 use crate::script::{
@@ -126,6 +127,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     if app.world.get_resource::<UiDynamicFramePumps>().is_none() {
         app.add_resource(UiDynamicFramePumps::new());
     }
+    // The render textures scripts hand elements reach paint the same way.
+    app.add_resource(UiElementImages::new());
+    app.world
+        .resource_mut::<UiDynamicFramePumps>()
+        .register(ui_element_image_pump);
     // Engine packages register the behaviour of the elements they own here;
     // the driver below attaches those elements at mount and runs them.
     if app.world.get_resource::<UiMountedExtensions>().is_none() {
@@ -157,6 +163,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         register_ui_image_loader(server);
         server.register_loader(CompiledUiDocumentLoader);
         server.register_loader(CssLoader);
+        server.register_loader(acacia_ui_core::UiVectorImageLoader);
         server.register_loader(acacia_ui_text::FontLoader);
     }
 
@@ -230,6 +237,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // the surface it is drawn on, the way the canvases of a resized window or
     // a paused Game View are laid out again before they repaint.
     app.add_exclusive_system(Phase::PreRender, ui_surface_layout_system);
+    // Before paint, so an element whose render texture is gone paints its own
+    // content again in the same frame, and before any camera draws, so the
+    // copy holds the texture's previous frame.
+    app.add_exclusive_system(Phase::PreRender, ui_element_image_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     // The camera projection and viewport are settled per output, after
     // PreRender. Upload against that output's physical grid before its graph

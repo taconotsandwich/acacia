@@ -174,6 +174,14 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                     byte_len: 1,
                 },
             }),
+            UiPresentationCommandData::TryReplaceSelection(UiCommandTargetText {
+                command: UiCommandId::new(2),
+                element,
+                text: UiStringRef {
+                    offset: u32::MAX,
+                    byte_len: 1,
+                },
+            }),
         ] {
             let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
             let text = writer.push_str("must not apply").unwrap();

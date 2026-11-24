@@ -36,13 +36,18 @@ impl Plugin for OffscreenScreenPlugin {
         #[cfg(feature = "internal-window")]
         {
             // The host shows the game in a window of its own platform, so the
-            // game may ask the pointer for what that platform's windows do.
+            // game may ask the pointer for what that platform's windows do --
+            // except a picture: the host hears of the pointer only by shape
+            // name, so it could never draw one, and a game gets its fallback.
             if app
                 .world
                 .get_resource::<acacia_window::PointerCapabilities>()
                 .is_none()
             {
-                app.add_resource(acacia_winit::pointer_capabilities());
+                app.add_resource(acacia_window::PointerCapabilities {
+                    custom_images: false,
+                    ..acacia_winit::pointer_capabilities()
+                });
             }
             app.add_resource(IgnoredWindowCommands::default());
             app.schedule.add_frame_end_system(take_window_commands);
@@ -210,7 +215,8 @@ fn take_window_commands(world: &mut World) {
             }
             WindowCommand::SetCursorVisible { id, .. }
             | WindowCommand::SetCursorGrab { id, .. }
-            | WindowCommand::SetCursorIcon { id, .. } => {
+            | WindowCommand::SetCursorIcon { id, .. }
+            | WindowCommand::SetCursorImage { id, .. } => {
                 hold_pointer(world, id, &command);
                 continue;
             }

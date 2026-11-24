@@ -36,8 +36,10 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
+acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-image = { path = "../acacia-image", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-core = { path = "../acacia-ui-core" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }

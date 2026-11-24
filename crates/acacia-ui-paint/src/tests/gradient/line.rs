@@ -99,6 +99,31 @@ fn a_radial_line_is_as_long_as_its_horizontal_radius() {
     );
 }
 
+/// A conic line is placed at its centre and starts in a direction: up and
+/// clockwise, like a linear angle, and one turn long in a box of any size.
+#[test]
+fn a_conic_line_starts_at_its_angle_around_its_centre() {
+    let geometry = |degrees: f32| GradientGeometry::Conic {
+        from: UiAngle::radians(degrees.to_radians()),
+        center: [0.25, 0.75],
+    };
+    let up = geometry(0.0).line([80.0, 60.0]);
+    assert_close(up.origin, [20.0, 45.0], "the centre, placed in the box");
+    assert_close(up.extent, [0.0, -1.0], "starting straight up");
+    assert_close(
+        geometry(90.0).line([80.0, 60.0]).extent,
+        [1.0, 0.0],
+        "a quarter turn starts to the right",
+    );
+    for size in [[80.0, 60.0], [1.0, 400.0]] {
+        assert_eq!(
+            geometry(30.0).line_length(size),
+            1.0,
+            "one turn in {size:?}"
+        );
+    }
+}
+
 /// A box with no room has a colour line of no length rather than a line of
 /// some accidental one: nothing is divided by it, and no reading of it is a
 /// number the shader cannot use.

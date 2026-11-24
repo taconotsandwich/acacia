@@ -5,9 +5,9 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UiBackgroundImageLayout,
     UiBackgroundPositionAxis, UiBackgroundRepeatStyle, UiBackgroundSize, UiBackgroundSizeValue,
-    UiBatch, UiCanvasDrawEntry, UiDrawList, UiFilterOp, UiGradientDrawInstance, UiGradientQuad,
-    UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement, UiImageSampler,
-    UiImageSource, UiLayerEffect, UiLayerId, UiMaskMode, UiObjectFit, UiObjectImageLayout,
+    UiBatch, UiCanvasDrawEntry, UiColorMatrix, UiDrawList, UiEffect, UiGradientDrawInstance,
+    UiGradientQuad, UiGradientRamps, UiImageInstance, UiImageLength, UiImagePlacement,
+    UiImageSampler, UiImageSource, UiLayerId, UiMaskMode, UiObjectFit, UiObjectImageLayout,
     UiOverlayDrawList, UiRectInstance, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
     UiWorldSpaceDrawList,
 };
@@ -22,15 +22,12 @@ use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
 
 use crate::canvas_state::{TextMeasureKey, UiDebugHighlight};
-use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};
+use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
 use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, UiDocumentStore};
 
 use super::coordinates::ChildSpace;
-use super::{
-    authoring_screen_camera_target, screen_camera_viewport_for_state, screen_space_rect,
-    ui_frame_context,
-};
+use super::{canvas_screen_rect, ui_frame_context};
 
 // Computed styles and the public style ABI keep authored sRGB values. Paint
 // instances and sampled images meet in linear RGB at this boundary.
@@ -44,8 +41,10 @@ mod builder;
 mod cache;
 mod clip_path;
 mod decoration;
+mod draw;
 mod generated_text;
 mod geometry;
+mod glyphs;
 pub(crate) mod image_values;
 mod mount;
 mod nine_slice;
@@ -53,6 +52,7 @@ mod outline;
 mod path;
 mod selection;
 mod system;
+mod vector;
 
 use background::emit_background_image;
 use boxes::{PaintedBox, background_paint_box, sides_px};

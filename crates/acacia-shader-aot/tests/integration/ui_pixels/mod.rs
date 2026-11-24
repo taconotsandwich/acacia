@@ -8,27 +8,32 @@ use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::{ShaderBackend, build_shader_library};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::{UiDrawList, UiGpuBuffers, UiLayerEffect, UiLayerId, UiRectInstance};
+use acacia_ui_paint::{UiDrawList, UiEffect, UiGpuBuffers, UiLayerId, UiRectInstance};
 
 pub const SIZE: u32 = 64;
 mod atlas_growth;
 mod backdrop;
+mod blend;
 mod canvas_lifecycle;
 mod canvas_scale;
 mod colors;
+mod drop_shadow;
 mod gallery;
 mod glyph_alpha;
 mod glyph_snapping;
 mod gradients;
 mod image_mips;
 mod modes;
+mod render_textures;
 mod resize;
 mod retained_collections;
 mod shadows;
 mod small_images;
 mod streaming;
 mod target_formats;
+mod text_paint;
 mod texture_sources;
+mod transform_3d;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;
@@ -57,7 +62,7 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     }))
 }
 
-pub fn scene(effects: &[UiLayerEffect]) -> UiDrawList {
+pub fn scene(effects: &[Vec<UiEffect>]) -> UiDrawList {
     let mut list = UiDrawList::new();
     list.rect_instances.push(UiRectInstance::solid(
         [16.0, 16.0],
@@ -78,7 +83,7 @@ pub fn scene(effects: &[UiLayerEffect]) -> UiDrawList {
     let mut layers = Vec::new();
     for effect in effects {
         let layer = list.layers.open(parent, 0, 6.0);
-        list.layers.set_effect(layer, effect.clone());
+        list.layers.set_chain(layer, effect.clone());
         layers.push(layer);
         parent = layer;
     }

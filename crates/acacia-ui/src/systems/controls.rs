@@ -140,6 +140,10 @@ pub(crate) fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFiel
         } else {
             TextInputFilter::Unrestricted
         },
+        // As in HTML, a limit that is no count of characters sets none.
+        max_length: view
+            .value(idx, "maxlength")
+            .and_then(|value| value.trim().parse().ok()),
     }
 }
 

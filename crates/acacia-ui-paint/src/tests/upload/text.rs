@@ -2,7 +2,7 @@ use super::*;
 use crate::UiRectInstance;
 use crate::upload::text::resolve_text_instances_into;
 
-fn label(scale: f32, transform: Option<[f32; 6]>) -> (UiDrawList, UiGpuUploadScratch) {
+fn label(scale: f32, transform: Option<[f32; 16]>) -> (UiDrawList, UiGpuUploadScratch) {
     let mut list = UiDrawList::new();
     let baseline = 10.4 + 12.3;
     list.text_instances.push(UiTextInstance {
@@ -53,11 +53,11 @@ fn label(scale: f32, transform: Option<[f32; 6]>) -> (UiDrawList, UiGpuUploadScr
 #[test]
 fn label_quads_have_whole_physical_baselines_at_every_window_scale() {
     for scale in [1.0, 1.25, 1.5, 2.0] {
-        for transform in [None, Some([1.0, 0.0, 0.0, 1.0, 0.25, 0.4])] {
+        for transform in [None, Some(affine([1.0, 0.0, 0.0, 1.0, 0.25, 0.4]))] {
             let (list, mut scratch) = label(scale, transform);
             resolve_text_instances_into(&World::new(), &list, &mut scratch);
             let glyph = scratch.resolved_text_instances[0];
-            let y_offset = transform.map_or(0.0, |matrix| matrix[5]);
+            let y_offset = transform.map_or(0.0, |matrix| matrix[13]);
             let baseline = (glyph.position[1] + 10.0 / scale + y_offset) * scale + 5.35;
             assert!(
                 (baseline - baseline.round()).abs() < 0.00001,
@@ -113,13 +113,17 @@ fn lines_in_one_batch_snap_their_own_baselines() {
 }
 
 #[test]
-fn rotated_skewed_and_nonuniform_text_retains_its_placement() {
+fn rotated_skewed_nonuniform_and_tilted_text_retains_its_placement() {
     for transform in [
         [0.0, 1.0, -1.0, 0.0, 0.0, 0.4],
         [1.0, 0.2, 0.0, 1.0, 0.0, 0.4],
         [1.0, 0.0000001, 0.0, 1.0, 0.0, 0.4],
         [1.0, 0.0, 0.0, 2.0, 0.0, 0.4],
-    ] {
+    ]
+    .map(affine)
+    .into_iter()
+    .chain([tilted()])
+    {
         let (list, mut scratch) = label(1.25, Some(transform));
         resolve_text_instances_into(&World::new(), &list, &mut scratch);
         assert_eq!(

@@ -22,6 +22,7 @@ use acacia_ui_style::TouchActionPermissions;
 
 use super::frame::RoutedFrame;
 use super::publish::{invoke_pointer as invoke, pointer_facts};
+use super::scrolling::Panned;
 use super::*;
 
 /// How far a contact may travel and still be a tap, in logical window units.
@@ -195,14 +196,14 @@ pub(super) fn release_to_drag(state: &mut MountedUiInstance, pointer: UiPointerI
 
 /// Recognize this frame's gestures on one canvas, publishing what they mean.
 ///
-/// The pan's element and the pixels it travelled come back, because a pan over
-/// a box that scrolls is what scrolls it, and scrolling writes the state this
-/// pass is holding.
+/// What the pan did comes back, because a pan over a box that scrolls is what
+/// scrolls it and lifting it is what flings it, and scrolling writes the state
+/// this pass is holding.
 pub(super) fn recognize(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
-) -> Option<(u32, [f32; 2])> {
+) -> Panned {
     // The pass reads the tree that owns the state while it writes the state, so
     // the state moves out for the pass and back at the end.
     let mut gestures = std::mem::take(&mut state.gestures);
@@ -407,25 +408,25 @@ fn update_pan(
     stream: Option<&mut UiActionStream>,
     frame: &RoutedFrame<'_>,
     gestures: &mut GestureState,
-) -> Option<(u32, [f32; 2])> {
+) -> Panned {
     let Some(pan) = gestures.pan else {
         start_pan(state, stream, frame, gestures);
-        return None;
+        return Panned::Nothing;
     };
     if !node_accepts_input(state, pan.node) {
         finish_pan(state, stream, frame, gestures, UiEventPhase::Cancel);
-        return None;
+        return Panned::Nothing;
     }
     let held = gestures
         .contact(pan.pointer)
         .filter(|_| frame.is_held(pan.pointer));
     let (Some(contact), Some(pointer)) = (held, frame.pointer(pan.pointer)) else {
         finish_pan(state, stream, frame, gestures, UiEventPhase::End);
-        return None;
+        return Panned::Lifted;
     };
     let delta = contact.permitted(pointer.delta);
     if delta == [0.0, 0.0] {
-        return None;
+        return Panned::Resting;
     }
     publish(
         stream,
@@ -435,7 +436,7 @@ fn update_pan(
         UiEventId::Pan.at(UiEventPhase::Update),
         UiActionPayloadData::Pointer(pointer_facts(&pointer, UiPointerButton::None, delta)),
     );
-    Some((pan.node, delta))
+    Panned::Moved(pan.node, delta)
 }
 
 /// Recognize a pan out of the first contact that has travelled past the slop

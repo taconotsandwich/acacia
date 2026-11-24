@@ -8,8 +8,9 @@ use crate::ellipsis::{self, Elision, LineOverflow};
 use crate::font_system::{FontStyle, FontSystem};
 use crate::line_break::{BreakPolicy, LineBreaks, is_word_joiner, suppress_word_opportunities};
 use crate::prepared_text::PreparedText;
-use crate::shaped_text::{ShapedGlyph, ShapedLine, ShapedText};
+use crate::shaped_text::{GlyphQuad, ShapedGlyph, ShapedLine, ShapedText};
 use crate::source_spans::SourceSpans;
+use crate::text_ranges::{self, ClassedRange};
 
 #[derive(Clone, Copy, Debug)]
 pub struct ShapingSpan<'a> {
@@ -67,6 +68,11 @@ pub struct TextAttributes<'a> {
     /// is laid out in, which CSS `text-overflow` decides. It carries the box
     /// width, because that is not the width the text shapes at.
     pub overflow: LineOverflow,
+    /// Runs of the text a script put a class on, sorted and apart. Each shapes
+    /// in its class's weight and marks its glyphs for the paint that reads its
+    /// colour and decoration; the ellipsis a cut line ends with keeps the
+    /// text's own.
+    pub ranges: &'a [ClassedRange],
 }
 
 /// The Cosmic Text wrap mode a break policy asks for.
@@ -146,14 +152,16 @@ impl TextShaper {
         let font_size = self.metrics.font_size;
         let uniform = with_tracking(attrs.clone(), attributes.letter_spacing, font_size);
         let mut spans = Vec::new();
-        push_spacing_spans(
-            &mut spans,
-            text.as_str(),
-            &attrs,
-            attributes.letter_spacing,
-            attributes.word_spacing,
-            font_size,
-        );
+        for (segment, metadata) in text_ranges::segments(text, attributes.ranges) {
+            push_spacing_spans(
+                &mut spans,
+                &text.as_str()[segment],
+                &text_ranges::attrs(&attrs, attributes.ranges, metadata),
+                attributes.letter_spacing,
+                attributes.word_spacing,
+                font_size,
+            );
+        }
 
         let buffer = self
             .buffer
@@ -175,15 +183,20 @@ impl TextShaper {
         // trailing blank line the block layout depends on.
         if let [(only, attrs)] = spans.as_slice() {
             buffer.set_text(only, attrs, Shaping::Advanced, None);
-        } else {
+        } else if attributes.ranges.is_empty() {
             buffer.set_rich_text(spans, &uniform, Shaping::Advanced, None);
+        } else {
+            buffer.set_text(text.as_str(), &uniform, Shaping::Advanced, None);
+            text_ranges::set_line_spans(buffer, &spans, &uniform);
         }
-        collect_shape(
+        let mut shaped = collect_shape(
             buffer,
             font_system,
             &SourceSpans::single(text),
             elision.as_ref(),
-        )
+        );
+        shaped.ranges = attributes.ranges.iter().map(|range| range.class).collect();
+        shaped
     }
 
     pub fn shape_rich(
@@ -441,6 +454,8 @@ fn empty_shape() -> ShapedText {
         lines: Vec::new(),
         width: 0.0,
         height: 0.0,
+        stroke_width: 0.0,
+        ranges: Vec::new(),
     }
 }
 
@@ -508,6 +523,7 @@ fn collect_shape(
                     height: 0.0,
                     uv_min: [0.0, 0.0],
                     uv_max: [0.0, 0.0],
+                    stroke: GlyphQuad::default(),
                 };
                 glyphs.push(shaped);
             }
@@ -541,6 +557,8 @@ fn collect_shape(
         lines,
         width: total_width,
         height: total_height,
+        stroke_width: 0.0,
+        ranges: Vec::new(),
     }
 }
 

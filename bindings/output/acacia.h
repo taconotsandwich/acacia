@@ -2551,6 +2551,7 @@ typedef uint8_t acacia_ffi_render_mode;
 typedef uint8_t acacia_ffi_canvas_scale_mode;
 #define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PIXEL_SIZE 0
 #define ACACIA_FFI_CANVAS_SCALE_MODE_SCALE_WITH_SCREEN_SIZE 1
+#define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PHYSICAL_SIZE 2
 
 typedef uint8_t acacia_ffi_canvas_screen_match_mode;
 #define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_MATCH_WIDTH_OR_HEIGHT 0
@@ -4221,6 +4222,11 @@ acacia_status_code acacia_rigidbody2d_set_linear_velocity(acacia_entity entity, 
 acacia_status_code acacia_rigidbody2d_get_angular_velocity(acacia_entity entity, float* out);
 acacia_status_code acacia_rigidbody2d_set_angular_velocity(acacia_entity entity, float velocity);
 acacia_status_code acacia_rigidbody2d_wake_up(acacia_entity entity);
+acacia_status_code acacia_screen_capture_request(uint64_t* out_handle);
+acacia_status_code acacia_screen_capture_poll(uint64_t handle, uint8_t* out_status);
+acacia_status_code acacia_screen_capture_size(uint64_t handle, uint32_t* out_width, uint32_t* out_height);
+acacia_status_code acacia_screen_capture_get_data(uint64_t handle, uint8_t* out_ptr, int32_t buf_len);
+acacia_status_code acacia_screen_capture_release(uint64_t handle);
 uint32_t acacia_script_exchange(uint8_t* packet_ptr, uint32_t packet_len);
 void acacia_script_report_engine_access_fatal(uint64_t entity_bits, uint64_t script_type_id, uint32_t violation, const uint8_t* message_ptr, int32_t message_len);
 void acacia_script_overlay_begin(void);
@@ -4321,6 +4327,7 @@ uint8_t acacia_shape_outline_is_clockwise(const float* xy, int32_t count);
 acacia_status_code acacia_terrain2d_test_world_attach(acacia_entity entity);
 acacia_status_code acacia_physics_2d_test_world_register_components(void);
 acacia_status_code acacia_texture2d_create(uint32_t width, uint32_t height, uint8_t format, uint64_t* out_handle);
+acacia_status_code acacia_texture2d_create_from_image(const uint8_t* data, int32_t len, uint8_t srgb, uint64_t* out_handle);
 acacia_status_code acacia_texture2d_destroy(uint64_t handle);
 acacia_status_code acacia_texture2d_set_pixel(uint64_t handle, int32_t x, int32_t y, float r, float g, float b, float a);
 acacia_status_code acacia_texture2d_get_pixel(uint64_t handle, int32_t x, int32_t y, float* out_r, float* out_g, float* out_b, float* out_a);
@@ -4497,6 +4504,8 @@ acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_u
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
 acacia_status_code acacia_ui_canvas_mount_get(acacia_entity entity, acacia_ffi_ui_canvas_mount* out_data);
 acacia_status_code acacia_ui_canvas_mount_set(acacia_entity entity, const acacia_ffi_ui_canvas_mount* data);
+acacia_status_code acacia_ui_element_render_texture_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, uint64_t texture);
+acacia_status_code acacia_ui_element_texture_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, uint64_t texture);
 int32_t acacia_ui_presentation_actions_read(acacia_entity canvas_entity, uint64_t cursor, uint8_t* out_message, int32_t out_capacity);
 uint8_t acacia_ui_presentation_canvas_alive(acacia_entity canvas_entity);
 acacia_status_code acacia_ui_presentation_execute(const uint8_t* input, int32_t input_len, uint8_t** out_message, int32_t* out_len);

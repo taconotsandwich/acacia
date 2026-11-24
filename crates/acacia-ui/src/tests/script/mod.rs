@@ -39,12 +39,15 @@ include!("radio_progress.rs");
 include!("collections.rs");
 include!("select.rs");
 include!("tree.rs");
+include!("draw.rs");
 include!("parity.rs");
 include!("keyed.rs");
 include!("frame_demand.rs");
 include!("proxy.rs");
 include!("visibility.rs");
 include!("properties.rs");
+include!("text_selection.rs");
+include!("query.rs");
 
 /// The window every canvas here is placed on.
 const WINDOW: u64 = PRIMARY_WINDOW_ID.0;

@@ -89,6 +89,35 @@ pub(crate) fn window_scale_factors_into(world: &World, scales: &mut HashMap<Wind
     }
 }
 
+/// CSS lengths are in a pixel of 1/96 inch.
+const CSS_PIXELS_PER_INCH: f32 = 96.0;
+
+/// Logical pixels per CSS pixel on the monitor `ws` is on. A window whose
+/// monitor reports no density keeps one logical pixel per CSS pixel.
+fn physical_size_scale_from_window_state(ws: &WindowState) -> f32 {
+    let scale = (ws.scale_factor as f32).max(0.0001);
+    ws.pixels_per_inch
+        .filter(|ppi| ppi.is_finite() && *ppi > 0.0)
+        .map_or(1.0, |ppi| ppi / (CSS_PIXELS_PER_INCH * scale))
+}
+
+pub(crate) fn window_physical_size_scales_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
+    scales.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                scales.insert(id, physical_size_scale_from_window_state(state));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        scales.insert(
+            PRIMARY_WINDOW_ID,
+            physical_size_scale_from_window_state(&ws),
+        );
+    }
+}
+
 pub(crate) fn authoring_screen_camera_target(
     state: &MountedUiInstance,
     preview: Option<&UiScreenCameraAuthoringPreview>,
@@ -116,19 +145,36 @@ pub(crate) fn screen_camera_viewports_into(
     acacia_ui_paint::collect_ui_camera_viewports(world, viewports);
 }
 
+/// The camera a screen-camera canvas is drawn through, while it has one.
+fn screen_camera_for_state(
+    state: &MountedUiInstance,
+    viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
+) -> Option<UiCameraViewport> {
+    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera || state.mount.is_some() {
+        return None;
+    }
+    viewports.get(&state.target_camera?).copied()
+}
+
+/// The part of its window a screen-camera canvas is drawn on. A canvas whose
+/// camera draws into a render texture is on no window.
 pub(crate) fn screen_camera_viewport_for_state(
     state: &MountedUiInstance,
     viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
 ) -> Option<[f32; 4]> {
-    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera || state.mount.is_some() {
-        return None;
-    }
-    state.target_camera.and_then(|target| {
-        viewports
-            .get(&target)
-            .copied()
-            .map(UiCameraViewport::as_array)
-    })
+    screen_camera_for_state(state, viewports)
+        .filter(|viewport| viewport.texture_size.is_none())
+        .map(UiCameraViewport::as_array)
+}
+
+/// The size in pixels of the render texture a screen-camera canvas is drawn
+/// into, and the part of it the camera draws, when its camera draws into one.
+fn screen_camera_texture_for_state(
+    state: &MountedUiInstance,
+    viewports: &HashMap<acacia_core::Entity, UiCameraViewport>,
+) -> Option<([u32; 2], [f32; 4])> {
+    let viewport = screen_camera_for_state(state, viewports)?;
+    Some((viewport.texture_size?, viewport.as_array()))
 }
 
 pub(crate) fn canvas_viewport_size(
@@ -144,6 +190,13 @@ pub(crate) fn canvas_viewport_size(
     }
     if let Some(target) = authoring_screen_camera_target(state, preview) {
         return Some(target.logical_target_size());
+    }
+    // A render texture has no scale factor: its pixels are layout pixels.
+    if let Some(([width, height], [_, _, vp_width, vp_height])) =
+        screen_camera_texture_for_state(state, camera_viewports)
+    {
+        let size = (width as f32 * vp_width, height as f32 * vp_height);
+        return (size.0 >= 1.0 && size.1 >= 1.0).then_some(size);
     }
     let (width, height) = sizes.get(&state.target_window).copied()?;
     if let Some([_, _, vp_width, vp_height]) =
@@ -229,6 +282,13 @@ pub(crate) fn canvas_layout_size(
             CanvasScaleMode::ScaleWithScreenSize => {
                 scale_with_screen_size_canvas_size(state, viewport_width, viewport_height)
             }
+            CanvasScaleMode::ConstantPhysicalSize => {
+                let scale = state.physical_size_scale.max(0.0001);
+                (
+                    (viewport_width / scale).max(1.0),
+                    (viewport_height / scale).max(1.0),
+                )
+            }
         },
     }
 }
@@ -275,6 +335,48 @@ fn scale_with_screen_size_canvas_size(
     (
         (viewport_width / scale).max(1.0),
         (viewport_height / scale).max(1.0),
+    )
+}
+
+/// Where a canvas is drawn on the target its camera draws into, in that
+/// target's pixels: the authoring rectangle while the editor frames it, the
+/// camera's part of its render texture when it draws into one, and the
+/// camera's part of the window otherwise. An overlay canvas covers its whole
+/// window and reports nothing.
+pub(crate) fn canvas_screen_rect(
+    state: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+) -> Option<[i32; 4]> {
+    let authoring_rect =
+        authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref())
+            .map(|target| target.rect);
+    if authoring_rect.is_none()
+        && let Some(([width, height], viewport)) =
+            screen_camera_texture_for_state(state, &frame_context.camera_viewports)
+    {
+        if width == 0 || height == 0 {
+            return None;
+        }
+        return screen_space_rect(
+            state,
+            width as f32,
+            height as f32,
+            1.0,
+            None,
+            Some(viewport),
+        );
+    }
+    let (width, height) = frame_context
+        .window_sizes
+        .get(&state.target_window)
+        .copied()?;
+    screen_space_rect(
+        state,
+        width,
+        height,
+        frame_context.window_scale(state.target_window),
+        authoring_rect,
+        screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
     )
 }
 

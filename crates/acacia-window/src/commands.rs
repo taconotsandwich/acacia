@@ -3,7 +3,7 @@ use acacia_ecs::Resource;
 
 use crate::{
     PRIMARY_WINDOW_ID, WindowCandidateArea, WindowClipboardRequestId, WindowCursorIcon,
-    WindowDescriptor, WindowId,
+    WindowCursorImage, WindowDescriptor, WindowId,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -61,6 +61,12 @@ pub enum WindowCommand {
     SetCursorIcon {
         id: WindowId,
         icon: WindowCursorIcon,
+    },
+    /// Draw this window's pointer as `image` instead of an icon. A later
+    /// [`WindowCommand::SetCursorIcon`] puts an icon back.
+    SetCursorImage {
+        id: WindowId,
+        image: WindowCursorImage,
     },
     SetTextInputEnabled {
         id: WindowId,
@@ -186,6 +192,10 @@ impl WindowCommands {
 
     pub fn set_cursor_icon_for(&mut self, id: WindowId, icon: WindowCursorIcon) {
         self.queue.push(WindowCommand::SetCursorIcon { id, icon });
+    }
+
+    pub fn set_cursor_image_for(&mut self, id: WindowId, image: WindowCursorImage) {
+        self.queue.push(WindowCommand::SetCursorImage { id, image });
     }
 
     pub fn set_text_input_enabled(&mut self, enabled: bool) {

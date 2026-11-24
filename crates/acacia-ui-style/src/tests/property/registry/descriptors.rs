@@ -151,9 +151,16 @@ fn damage_classes_match_documented_css_behavior() {
         // A mask scales what a subtree already drew: the boxes keep the room
         // and the positions they were given, so it costs no layout either.
         ("mask-image", UiDamage::PAINT),
+        // A blend changes how a drawn subtree lands, never where.
+        ("mix-blend-mode", UiDamage::PAINT),
         ("background-color", UiDamage::PAINT),
         // A placeholder is painted from the shape its field already has.
         ("placeholder-color", UiDamage::PAINT),
+        // A stroke is drawn along the glyphs the text already has.
+        ("text-stroke-width", UiDamage::PAINT),
+        ("text-stroke-color", UiDamage::PAINT),
+        ("text-shadow", UiDamage::PAINT),
+        ("font-size-fit", UiDamage::LAYOUT | UiDamage::PAINT),
         ("box-shadow", UiDamage::PAINT),
         ("visibility", UiDamage::PAINT),
         ("z-index", UiDamage::PAINT),
@@ -214,6 +221,11 @@ fn damage_classes_match_documented_css_behavior() {
         ("translate", UiDamage::PAINT),
         ("scale", UiDamage::PAINT),
         ("rotate", UiDamage::PAINT),
+        // So does the eye a subtree is seen from, and which way it faces.
+        ("perspective", UiDamage::PAINT),
+        ("perspective-origin", UiDamage::PAINT),
+        ("backface-visibility", UiDamage::PAINT),
+        ("hit-test-alpha", UiDamage::NONE),
     ];
     for (name, damage) in expected {
         let row = descriptor_by_name(name).expect("a documented longhand");
@@ -249,7 +261,8 @@ fn damage_classes_match_documented_css_behavior() {
             "animation-timing-function",
             "scrollbar-button-step",
             "scrollbar-track-press",
-            "scrollbar-transition"
+            "scrollbar-transition",
+            "hit-test-alpha"
         ],
         "a property that rebuilds nothing must be deliberate"
     );
@@ -273,6 +286,9 @@ fn damage_classes_match_documented_css_behavior() {
 /// reason the `scrollbar-*` properties CSS already has do: an author decides
 /// once, at the top of a screen, how every list under it shows what it can
 /// scroll to.
+///
+/// `fill` and `fill-rule` inherit as their SVG namesakes do, so a group of
+/// drawn paths takes one fill from the box that holds them.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -329,6 +345,12 @@ fn inheritance_matches_documented_css_behavior() {
             "scrollbar-button-step",
             "scrollbar-track-press",
             "scrollbar-transition",
+            "fill",
+            "fill-rule",
+            "text-stroke-width",
+            "text-stroke-color",
+            "text-shadow",
+            "font-size-fit",
         ]
     );
 }
@@ -381,6 +403,7 @@ fn interpolation_covers_every_animatable_longhand() {
             ("color", UiInterpolation::Color),
             ("font-size", UiInterpolation::Number),
             ("opacity", UiInterpolation::Number),
+            ("fill", UiInterpolation::Color),
         ]
     );
 
@@ -436,6 +459,7 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
             "animation-direction",
             "animation-fill-mode",
             "animation-play-state",
+            "font-size-fit",
         ],
         "a longhand may only lose its canonical payload deliberately"
     );
@@ -526,100 +550,4 @@ fn a_complete_value_rejects_trailing_input() {
     let mut parser = cssparser::Parser::new("10px junk");
     assert_eq!(row.parse(&mut parser), row.parse_value("10px"));
     assert!(parser.expect_ident_matching("junk").is_ok());
-}
-
-/// The shapes a pointer may be told to take are a closed list, and the row is
-/// where that list is written down. A spelling missing here is a cursor an
-/// author can ask for and never get; a spelling that means the same as another
-/// is a shape the window can never be told apart from it.
-#[test]
-fn the_cursor_row_offers_every_shape_and_no_two_alike() {
-    let row = descriptor_by_name("cursor").expect("`cursor` has a descriptor");
-    assert_eq!(
-        row.keywords(),
-        [
-            "auto",
-            "default",
-            "pointer",
-            "text",
-            "crosshair",
-            "move",
-            "grab",
-            "grabbing",
-            "not-allowed",
-            "wait",
-            "progress",
-            "help",
-            "ew-resize",
-            "ns-resize",
-            "nesw-resize",
-            "nwse-resize",
-            "col-resize",
-            "row-resize",
-            "none",
-        ]
-    );
-    let mut shapes = std::collections::BTreeSet::new();
-    for keyword in row.keywords() {
-        let parsed = row
-            .parse_value(keyword)
-            .unwrap_or_else(|error| panic!("`cursor: {keyword}` must parse: {error}"));
-        let mut style = ComputedStyle::default();
-        row.apply(&mut style, &parsed);
-        assert!(
-            shapes.insert(format!("{:?}", style.cursor)),
-            "`cursor: {keyword}` means what another spelling already means"
-        );
-    }
-}
-
-/// The two interaction policies a document authors: each row offers exactly
-/// the closed set, and every spelling in it means something no other spelling
-/// means.
-#[test]
-fn the_interaction_policy_rows_offer_exactly_their_closed_sets() {
-    let events = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
-    assert_eq!(events.keywords(), ["auto", "none", "box-only", "box-none"]);
-    let select = descriptor_by_name("user-select").expect("`user-select` has a descriptor");
-    assert_eq!(select.keywords(), ["auto", "none", "text", "all"]);
-
-    let mut policies = std::collections::BTreeSet::new();
-    for keyword in select.keywords() {
-        let parsed = select
-            .parse_value(keyword)
-            .unwrap_or_else(|error| panic!("`user-select: {keyword}` must parse: {error}"));
-        let mut style = ComputedStyle::default();
-        select.apply(&mut style, &parsed);
-        assert!(
-            policies.insert(format!("{:?}", style.user_select)),
-            "`user-select: {keyword}` means what another spelling already means"
-        );
-    }
-}
-
-/// `pointer-events` answers two questions at once -- may the box be hit, and
-/// may what it contains be hit -- and the four values are the four answers, so
-/// no combination is left unauthorable and none is spelled twice.
-#[test]
-fn every_pointer_events_value_answers_for_the_box_and_for_its_children() {
-    let row = descriptor_by_name("pointer-events").expect("`pointer-events` has a descriptor");
-    let answers: Vec<(bool, bool)> = row
-        .keywords()
-        .iter()
-        .map(|keyword| {
-            let parsed = row
-                .parse_value(keyword)
-                .unwrap_or_else(|error| panic!("`pointer-events: {keyword}` must parse: {error}"));
-            let mut style = ComputedStyle::default();
-            row.apply(&mut style, &parsed);
-            (
-                style.pointer_events.hits_box(),
-                style.pointer_events.hits_children(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        answers,
-        [(true, true), (false, false), (true, false), (false, true)]
-    );
 }

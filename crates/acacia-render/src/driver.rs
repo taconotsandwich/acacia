@@ -516,6 +516,8 @@ fn render_admitted_frame<P>(
         render(world, &mut frame, plan);
     }
     world.insert_resource(graph);
+    // After every output, so a capture copies the frame as finally composed.
+    crate::screen_capture::capture_screen(world, frame_target);
 }
 
 pub fn render_pipeline_system(world: &mut World) {

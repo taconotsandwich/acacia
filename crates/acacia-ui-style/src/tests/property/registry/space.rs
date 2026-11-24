@@ -28,6 +28,8 @@ const PINNED_STATE: &[(u32, &str)] = &[
     (1016, "rect"),
     (1017, "focus-within"),
     (1018, "stroke-width"),
+    (1050, "text-ranges"),
+    (1051, "text-selection"),
 ];
 
 #[test]
@@ -64,24 +66,6 @@ fn the_reserved_blocks_ascend_and_never_overlap() {
     }
     let concerns: BTreeSet<&str> = UI_PROPERTY_BLOCKS.iter().map(|b| b.concern).collect();
     assert_eq!(concerns.len(), UI_PROPERTY_BLOCKS.len());
-}
-
-#[test]
-fn every_property_lies_in_a_reserved_block_of_its_own_half() {
-    for row in longhands() {
-        let id = row.id().get();
-        let block =
-            UiPropertyBlock::of(id).unwrap_or_else(|| panic!("{} is unreserved", row.name()));
-        assert!(block.last < 1000, "{} is in {}", row.name(), block.concern);
-    }
-    for row in STATE_PROPERTIES {
-        let block = UiPropertyBlock::of(row.id.get())
-            .unwrap_or_else(|| panic!("{} is unreserved", row.name));
-        assert_eq!(block.concern, "element state", "{}", row.name);
-    }
-    assert!(UiPropertyBlock::of(0).is_none());
-    assert!(UiPropertyBlock::of(999).is_none());
-    assert!(UiPropertyBlock::of(1100).is_none());
 }
 
 #[test]

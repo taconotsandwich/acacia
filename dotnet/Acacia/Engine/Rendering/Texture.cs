@@ -64,6 +64,52 @@ public sealed class Texture : IDisposable
         _ownsHandle = true;
     }
 
+    /// <summary>
+    /// Decode the encoded image in <paramref name="data"/> into a new texture
+    /// of its size, uploaded to the GPU so it can be drawn at once.
+    /// </summary>
+    /// <remarks>
+    /// The content picks the decoder: PNG, JPEG, BMP, GIF (its first frame)
+    /// and the other formats the runtime image codecs recognise by their
+    /// signature, or an RGBA8 ATEX texture. Every image becomes RGBA8.
+    /// </remarks>
+    /// <param name="data">The encoded image.</param>
+    /// <param name="srgb">
+    /// Whether the pixels are sRGB colors, as images almost always are: the
+    /// texture is <see cref="TextureFormat.RGBA8Srgb"/>, which a UI element
+    /// can show. Otherwise it is <see cref="TextureFormat.RGBA8"/>, sampled as
+    /// linear values.
+    /// </param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="data"/> is empty or holds no image this build decodes,
+    /// or the image is larger than the GPU's textures can be.
+    /// </exception>
+    /// <exception cref="PlatformNotSupportedException">
+    /// The bytes are no ATEX texture and this build has no runtime image
+    /// codecs.
+    /// </exception>
+    public static Texture FromImage(ReadOnlySpan<byte> data, bool srgb = true)
+    {
+        if (data.IsEmpty)
+            throw new ArgumentException("An image needs bytes to decode.", nameof(data));
+
+        ulong handle;
+        StatusCode status;
+        unsafe
+        {
+            fixed (byte* ptr = data)
+            {
+                status = NativeMethods.acacia_texture2d_create_from_image(
+                    (nint)ptr, data.Length, (byte)(srgb ? 1 : 0), (nint)(&handle));
+            }
+        }
+        if (status == StatusCode.InvalidArgument)
+            throw new ArgumentException(
+                NativeErrors.Describe("The bytes hold no image to decode", status), nameof(data));
+        NativeErrors.ThrowIfFailed(status, "Failed to create a Texture from an image");
+        return new Texture(handle, ownsHandle: true);
+    }
+
     private Texture(ulong handle, bool ownsHandle)
     {
         _handle = handle;

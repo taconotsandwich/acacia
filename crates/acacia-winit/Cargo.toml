@@ -66,6 +66,12 @@ copypasta = { version = "=0.10.2", default-features = false }
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "=0.21.2", default-features = false }
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFData", "CFNotificationCenter", "CFString", "std"] }
+# A display's size in millimetres, for the density of the monitor a window is on.
+objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["CGDirectDisplay", "CGDisplayConfiguration", "std"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# The raw density of the monitor a window is on.
+windows-sys = { version = "=0.61.2", features = ["Win32_Graphics_Gdi", "Win32_UI_HiDpi"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

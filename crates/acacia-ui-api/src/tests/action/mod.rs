@@ -2,7 +2,7 @@
 
 use crate::abi::{AbiError, AbiType, UiUnitScalar};
 use crate::arena::UiSliceRef;
-use crate::ids::{UiActionCursor, UiActionId, UiElementId, UiPointerId};
+use crate::ids::{UiActionCursor, UiActionId, UiElementId, UiPointerId, UiPropertyId};
 use crate::input::{
     UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType,
 };
@@ -226,6 +226,28 @@ fn an_action_id_is_stable_and_reserves_zero_for_no_action() {
     assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
     assert_eq!(UiActionId::from_name("play").get(), 0xc2cb_d863);
     assert!(!UiActionId::from_name("play").is_zero());
+}
+
+#[test]
+fn a_movement_names_the_property_or_the_keyframes_it_moves_by() {
+    let opacity = UiPropertyId::new(7);
+    assert_eq!(
+        UiEventKey::transition(opacity, UiEventPhase::Cancel),
+        UiEventKey {
+            id: UiEventId::Transition,
+            phase: UiEventPhase::Cancel,
+            subject: 7,
+        }
+    );
+    assert_eq!(
+        UiEventKey::animation("fade", UiEventPhase::Start),
+        UiEventKey {
+            id: UiEventId::Animation,
+            phase: UiEventPhase::Start,
+            subject: UiActionId::from_name("fade").get(),
+        },
+        "a keyframes name derives the number every authored name derives"
+    );
 }
 
 #[test]

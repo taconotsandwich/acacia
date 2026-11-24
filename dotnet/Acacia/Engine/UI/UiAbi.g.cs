@@ -2,7 +2,7 @@
 namespace Acacia.Engine.UI;
 internal static class UiAbi
 {
-    internal const uint Schema = 2;
+    internal const uint Schema = 1;
     internal static class UiStringRef
     {
         internal const int Size = 8;
@@ -341,12 +341,20 @@ internal static class UiAbi
         internal const int @shape = 0;
         internal const int @position = 4;
     }
+    internal static class UiGradientConic
+    {
+        internal const int Size = 20;
+        internal const int Align = 4;
+        internal const int @from = 0;
+        internal const int @position = 4;
+    }
     internal static class UiGradientKind
     {
         internal const int Size = 4;
         internal const int Align = 4;
         internal const uint Linear = 0;
         internal const uint Radial = 1;
+        internal const uint Conic = 2;
     }
     internal static class UiGradientGeometry
     {
@@ -355,6 +363,7 @@ internal static class UiAbi
         internal const int Payload = 4;
         internal const uint Linear = 0;
         internal const uint Radial = 1;
+        internal const uint Conic = 2;
     }
     internal static class UiGradientStop
     {
@@ -433,6 +442,32 @@ internal static class UiAbi
         internal const int @x = 0;
         internal const int @y = 4;
     }
+    internal static class UiTransformScale3d
+    {
+        internal const int Size = 12;
+        internal const int Align = 4;
+        internal const int @x = 0;
+        internal const int @y = 4;
+        internal const int @z = 8;
+    }
+    internal static class UiTransformRotation3d
+    {
+        internal const int Size = 16;
+        internal const int Align = 4;
+        internal const int @x = 0;
+        internal const int @y = 4;
+        internal const int @z = 8;
+        internal const int @radians = 12;
+    }
+    internal static class UiTransformMatrix3d
+    {
+        internal const int Size = 64;
+        internal const int Align = 4;
+        internal const int @column0 = 0;
+        internal const int @column1 = 16;
+        internal const int @column2 = 32;
+        internal const int @column3 = 48;
+    }
     internal static class UiTransformOpKind
     {
         internal const int Size = 4;
@@ -440,21 +475,41 @@ internal static class UiAbi
         internal const uint Translate = 0;
         internal const uint Scale = 1;
         internal const uint Rotate = 2;
+        internal const uint TranslateZ = 3;
+        internal const uint Scale3d = 4;
+        internal const uint Rotate3d = 5;
+        internal const uint Perspective = 6;
+        internal const uint Matrix3d = 7;
     }
     internal static class UiTransformOp
     {
-        internal const int Size = 20;
+        internal const int Size = 68;
         internal const int Align = 4;
         internal const int Payload = 4;
         internal const uint Translate = 0;
         internal const uint Scale = 1;
         internal const uint Rotate = 2;
+        internal const uint TranslateZ = 3;
+        internal const uint Scale3d = 4;
+        internal const uint Rotate3d = 5;
+        internal const uint Perspective = 6;
+        internal const uint Matrix3d = 7;
     }
     internal static class UiTransformList
     {
         internal const int Size = 8;
         internal const int Align = 4;
         internal const int @operations = 0;
+    }
+    internal static class UiDropShadow
+    {
+        internal const int Size = 44;
+        internal const int Align = 4;
+        internal const int @offset_x = 0;
+        internal const int @offset_y = 8;
+        internal const int @blur = 16;
+        internal const int @color = 24;
+        internal const int @current_color = 40;
     }
     internal static class UiFilterItemKind
     {
@@ -466,10 +521,11 @@ internal static class UiAbi
         internal const uint Grayscale = 3;
         internal const uint Opacity = 4;
         internal const uint Saturate = 5;
+        internal const uint DropShadow = 6;
     }
     internal static class UiFilterItem
     {
-        internal const int Size = 12;
+        internal const int Size = 48;
         internal const int Align = 4;
         internal const int Payload = 4;
         internal const uint Blur = 0;
@@ -478,6 +534,7 @@ internal static class UiAbi
         internal const uint Grayscale = 3;
         internal const uint Opacity = 4;
         internal const uint Saturate = 5;
+        internal const uint DropShadow = 6;
     }
     internal static class UiFilterList
     {
@@ -1144,6 +1201,51 @@ internal static class UiAbi
         internal const int @key = 24;
         internal const int @expanded = 48;
     }
+    internal static class UiDrawKind
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Path = 0;
+        internal const uint Rect = 1;
+        internal const uint Text = 2;
+    }
+    internal static class UiDrawRecord
+    {
+        internal const int Size = 72;
+        internal const int Align = 4;
+        internal const int @kind = 0;
+        internal const int @fill_rule = 4;
+        internal const int @bounds = 8;
+        internal const int @fill = 24;
+        internal const int @stroke = 40;
+        internal const int @stroke_width = 56;
+        internal const int @font_size = 60;
+        internal const int @data = 64;
+    }
+    internal static class UiCommandDrawList
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @records = 24;
+    }
+    internal static class UiCommandTargetText
+    {
+        internal const int Size = 32;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @element = 8;
+        internal const int @text = 24;
+    }
+    internal static class UiCommandFindAll
+    {
+        internal const int Size = 24;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @document_instance = 8;
+        internal const int @selector = 16;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1174,6 +1276,9 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 23;
         internal const uint TrySetTreeExpanded = 24;
         internal const uint TryFocusCollectionItem = 25;
+        internal const uint ReplaceDrawList = 26;
+        internal const uint TryReplaceSelection = 27;
+        internal const uint FindAll = 28;
     }
     internal static class UiPresentationCommand
     {
@@ -1206,6 +1311,9 @@ internal static class UiAbi
         internal const uint TryGetTreeExpanded = 23;
         internal const uint TrySetTreeExpanded = 24;
         internal const uint TryFocusCollectionItem = 25;
+        internal const uint ReplaceDrawList = 26;
+        internal const uint TryReplaceSelection = 27;
+        internal const uint FindAll = 28;
     }
     internal static class UiCommandError
     {
@@ -1233,6 +1341,7 @@ internal static class UiAbi
         internal const uint State = 6;
         internal const uint DocumentInstance = 7;
         internal const uint Property = 8;
+        internal const uint Elements = 9;
     }
     internal static class UiCommandResultValue
     {
@@ -1248,6 +1357,7 @@ internal static class UiAbi
         internal const uint State = 6;
         internal const uint DocumentInstance = 7;
         internal const uint Property = 8;
+        internal const uint Elements = 9;
     }
     internal static class UiCommandResult
     {
@@ -1337,6 +1447,7 @@ internal static class UiAbi
             case (2, 3): payload = 2; return true;
             case (3, 2): payload = 2; return true;
             case (4, 1): payload = 3; return true;
+            case (4, 2): payload = 0; return true;
             case (5, 0): payload = 2; return true;
             case (5, 1): payload = 2; return true;
             case (5, 2): payload = 2; return true;

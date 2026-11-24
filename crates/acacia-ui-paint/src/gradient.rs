@@ -16,10 +16,12 @@
 
 use acacia_ui_api::{UiAngle, UiRadialGradientShape};
 
+mod image;
 mod line;
 mod normalize;
 mod ramp;
 
+pub use image::UiGradientImage;
 pub use line::GradientLine;
 pub use ramp::{RAMP_WIDTH, UiGradientRamps};
 
@@ -63,6 +65,9 @@ pub enum GradientGeometry {
         shape: UiRadialGradientShape,
         center: [f32; 2],
     },
+    /// A line once around `center`, as a fraction of the box on each axis,
+    /// starting `from` up and running clockwise as CSS measures angles.
+    Conic { from: UiAngle, center: [f32; 2] },
 }
 
 /// What two gradients must share to share a rasterized ramp.

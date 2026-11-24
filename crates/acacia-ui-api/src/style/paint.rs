@@ -44,6 +44,16 @@ crate::abi_record! {
     }
 }
 
+crate::abi_record! {
+    /// Geometry of a conic gradient.
+    pub struct UiGradientConic {
+        /// Where the color line starts, clockwise from up.
+        pub from: UiAngle,
+        /// Gradient center.
+        pub position: UiPosition2,
+    }
+}
+
 crate::abi_union! {
     /// Where a gradient's color line runs.
     pub struct UiGradientGeometry {
@@ -57,6 +67,9 @@ crate::abi_union! {
             Linear = 0 (angle: UiAngle),
             /// A radial gradient around a center.
             Radial = 1 (radial: UiGradientRadial),
+            /// A conic gradient sweeping around a center. Its stops are
+            /// percentages of one turn.
+            Conic = 2 (conic: UiGradientConic),
         }
     }
 }

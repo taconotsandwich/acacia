@@ -24,13 +24,13 @@ pub(super) struct DrawListBuilder {
     gradient_batch_start: u32,
     current_image_source: Option<UiImageSource>,
     current_image_sampler: UiImageSampler,
-    current_transform: Option<[f32; 6]>,
+    current_transform: Option<[f32; 16]>,
     current_view_slot: u32,
     /// The distinct transforms the canvas being built has asked for, in the
     /// order it first asked for each. A batch's view slot is its transform's
     /// place here, counted from one, so slot zero is always the canvas's own
     /// untransformed view.
-    canvas_transforms: Vec<[f32; 6]>,
+    canvas_transforms: Vec<[f32; 16]>,
     /// The gradients pushed so far, still carrying their whole normalized
     /// form rather than a ramp row.
     ///
@@ -132,7 +132,7 @@ impl DrawListBuilder {
     /// are state the whole batch shares. What it does not do is touch the
     /// instances: they stay in the space they were tessellated in, and the
     /// transform reaches the GPU as the view matrix the batch samples.
-    pub(super) fn set_transform(&mut self, transform: Option<[f32; 6]>) {
+    pub(super) fn set_transform(&mut self, transform: Option<[f32; 16]>) {
         let transform = match (transform, self.base) {
             (transform, None) => transform,
             (None, Some(base)) => Some(base.matrix()),
@@ -198,7 +198,7 @@ impl DrawListBuilder {
     /// changes on the way in: it keeps the clip it was under, the transform it
     /// is drawn through and the image identity it samples, which is what
     /// carries all three across the boundary.
-    pub(super) fn push_layer(&mut self, reach: f32, effect: UiLayerEffect) -> UiLayerId {
+    pub(super) fn push_layer(&mut self, reach: f32, chain: Vec<UiEffect>) -> UiLayerId {
         // A batch is drawn wholly inside a layer or wholly outside it, so the
         // one being built ends where the boundary is.
         self.flush_active();
@@ -207,7 +207,7 @@ impl DrawListBuilder {
         if let Some(canvas) = self.current_canvas {
             self.draw_list.layers.set_canvas(layer, canvas);
         }
-        self.draw_list.layers.set_effect(layer, effect);
+        self.draw_list.layers.set_chain(layer, chain);
         self.draw_list
             .layers
             .set_boundary_clip(layer, self.current_clip);
@@ -245,6 +245,16 @@ impl DrawListBuilder {
         }
     }
 
+    /// The same, for a rectangle in the space of the instances being pushed.
+    /// It is mapped through the batch's whole transform, mount included, so
+    /// it lands where those instances are drawn.
+    pub(super) fn grow_layers_by_instances(&mut self, rect: [f32; 4]) {
+        let rect = self.current_transform.map_or(rect, |matrix| {
+            acacia_ui_style::Transform::from_matrix(matrix).map_rect(rect)
+        });
+        self.grow_drawn(rect);
+    }
+
     /// Drop every open clip, so what is pushed next is cut by nothing.
     pub(super) fn clip_to_root(&mut self) {
         self.open_clips.clear();
@@ -271,13 +281,8 @@ impl DrawListBuilder {
             shadow.size[0],
             shadow.size[1],
         ];
-        let bounds = self.current_transform.map_or(bounds, |matrix| {
-            acacia_ui_style::Transform::from_matrix(matrix).map_rect(bounds)
-        });
         // An isolated effect must retain the halo outside the element's box.
-        // The bounds were mapped through the batch's whole transform, mount
-        // included, so they are already where the halo is drawn.
-        self.grow_drawn(bounds);
+        self.grow_layers_by_instances(bounds);
         self.ensure_batch(BatchKind::Shadow);
         self.draw_list.shadow_instances.push(shadow);
     }

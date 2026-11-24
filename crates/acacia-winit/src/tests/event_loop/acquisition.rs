@@ -77,3 +77,37 @@ fn a_new_secondary_waits_for_content_without_holding_main_frames() {
         "main frames waited on an unprepared secondary surface"
     );
 }
+
+#[test]
+fn only_the_primary_surface_widens_to_copy_source_while_a_capture_waits() {
+    let presentable = TextureUsages::RENDER_ATTACHMENT;
+    let copyable = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
+
+    assert!(widens_for_capture(true, true, presentable, copyable));
+    assert!(
+        !widens_for_capture(false, true, presentable, copyable),
+        "another window keeps its usage"
+    );
+    assert!(
+        !widens_for_capture(true, false, presentable, copyable),
+        "no capture waits"
+    );
+    assert!(
+        !widens_for_capture(true, true, copyable, copyable),
+        "the surface already carries COPY_SRC"
+    );
+    assert!(
+        !widens_for_capture(true, true, presentable, presentable),
+        "the surface cannot carry COPY_SRC, so the capture fails"
+    );
+}
+
+#[test]
+fn a_primary_frame_copied_after_drawing_waits_for_its_present() {
+    assert!(presents_with_submission(true, false));
+    assert!(!presents_with_submission(true, true));
+    assert!(
+        presents_with_submission(false, true),
+        "no capture copies another window"
+    );
+}

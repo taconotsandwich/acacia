@@ -1,13 +1,16 @@
 //! `background-image`, and the gradient functions it accepts.
 //!
-//! Two gradient functions are written here, `linear-gradient` and
-//! `radial-gradient`, each as CSS defines it minus the sizing vocabulary the
-//! engine has no storage for: a radial gradient always ends at the farthest
-//! corner, so the extent keywords and explicit radii are refused rather than
-//! rounded to something else. Everything an author does write is kept exactly
+//! Three gradient functions are written here, `linear-gradient`,
+//! `radial-gradient` and `conic-gradient`, each as CSS defines it minus the
+//! vocabulary the engine has no storage for: a radial gradient always ends at
+//! the farthest corner, so the extent keywords and explicit radii are refused
+//! rather than rounded to something else, and no gradient takes a colour space
+//! to interpolate in. Everything an author does write is kept exactly
 //! as written -- an angle stays an angle, a corner stays a corner, a stop's
 //! position stays a length -- because none of it can be resolved without the
-//! box the gradient will paint into.
+//! box the gradient will paint into. A conic stop is the exception: its line
+//! is one turn whatever the box, so an angle stop is stored as the share of a
+//! turn it is.
 //!
 //! There is no limit on how many stops a gradient may carry. A stop is one
 //! entry in a list here and one interpolation in the rasterizer, and the ramp
@@ -18,11 +21,12 @@ use super::*;
 use crate::dimension::Angle;
 
 /// Which gradient function is being read, so the shared body reads the right
-/// prelude without the two functions duplicating the stop list.
+/// prelude without the functions duplicating the stop list.
 #[derive(Clone, Copy)]
 enum GradientFunction {
     Linear,
     Radial,
+    Conic,
 }
 
 /// One of the four sides `to` may name.
@@ -64,6 +68,7 @@ fn parse_gradient<'i>(input: &mut Parser<'i>) -> Result<Gradient, ()> {
     let function = match name.as_str() {
         "linear-gradient" => GradientFunction::Linear,
         "radial-gradient" => GradientFunction::Radial,
+        "conic-gradient" => GradientFunction::Conic,
         _ => return Err(()),
     };
     // A body that fails leaves its block unconsumed, which the nested parser
@@ -83,8 +88,9 @@ fn parse_gradient_body<'i>(
     let geometry = match function {
         GradientFunction::Linear => parse_linear_geometry(input)?,
         GradientFunction::Radial => parse_radial_geometry(input)?,
+        GradientFunction::Conic => parse_conic_geometry(input)?,
     };
-    let stops = parse_color_stops(input)?;
+    let stops = parse_color_stops(input, function)?;
     Ok(Gradient { geometry, stops })
 }
 
@@ -184,17 +190,48 @@ fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<RadialGradientShape,
     }
 }
 
+/// `[ from <angle> ]? [ at <position> ]? ,` , or nothing at all.
+fn parse_conic_geometry<'i>(input: &mut Parser<'i>) -> Result<GradientGeometry, ()> {
+    let prelude = input.try_parse(|input| {
+        let from = input
+            .try_parse(|input| {
+                input.expect_ident_matching("from").map_err(|_| ())?;
+                crate::dimension::angle(input)
+            })
+            .ok();
+        let center = input
+            .try_parse(|input| {
+                input.expect_ident_matching("at").map_err(|_| ())?;
+                parse_position(input)
+            })
+            .ok();
+        if from.is_none() && center.is_none() {
+            return Err(());
+        }
+        input.expect_comma().map_err(|_| ())?;
+        Ok::<_, ()>((from, center))
+    });
+    let (from, center) = prelude.unwrap_or((None, None));
+    Ok(GradientGeometry::Conic {
+        from: from.unwrap_or(Angle::ZERO),
+        center: center.unwrap_or(BackgroundPosition::CENTER),
+    })
+}
+
 /// `<color-stop> [ , <color-stop> ]+`, the two-stop minimum included.
 ///
 /// A stop written with two positions is two stops of one colour, which is how
 /// CSS spells a band that starts and ends where it says: expanding it here
 /// leaves one shape of stop for everything downstream.
-fn parse_color_stops<'i>(input: &mut Parser<'i>) -> Result<Vec<GradientStop>, ()> {
+fn parse_color_stops<'i>(
+    input: &mut Parser<'i>,
+    function: GradientFunction,
+) -> Result<Vec<GradientStop>, ()> {
     let mut stops = Vec::new();
     loop {
         let color = parse_color(input)?;
-        let position = input.try_parse(parse_length_percentage).ok();
-        let second = input.try_parse(parse_length_percentage).ok();
+        let position = input.try_parse(|i| parse_stop_position(i, function)).ok();
+        let second = input.try_parse(|i| parse_stop_position(i, function)).ok();
         stops.push(GradientStop { color, position });
         if let Some(second) = second {
             stops.push(GradientStop {
@@ -207,4 +244,29 @@ fn parse_color_stops<'i>(input: &mut Parser<'i>) -> Result<Vec<GradientStop>, ()
         }
     }
     (stops.len() >= 2).then_some(stops).ok_or(())
+}
+
+/// Where along its line a stop sits, in the unit the function's line has.
+fn parse_stop_position<'i>(
+    input: &mut Parser<'i>,
+    function: GradientFunction,
+) -> Result<LengthPercentage, ()> {
+    match function {
+        GradientFunction::Linear | GradientFunction::Radial => parse_length_percentage(input),
+        GradientFunction::Conic => parse_angle_percentage(input),
+    }
+}
+
+/// `<angle-percentage>`, as the share of one turn it is.
+///
+/// A length means nothing on a line that runs around a point, so one is
+/// refused here rather than stored for the rasterizer to guess at.
+fn parse_angle_percentage<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
+    if let Ok(angle) = input.try_parse(crate::dimension::angle) {
+        return Ok(LengthPercentage::Percent(angle.turns() * 100.0));
+    }
+    match parse_length_percentage(input)? {
+        LengthPercentage::Percent(percent) => Ok(LengthPercentage::Percent(percent)),
+        LengthPercentage::Px(_) => Err(()),
+    }
 }

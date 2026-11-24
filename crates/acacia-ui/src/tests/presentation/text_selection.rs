@@ -1,0 +1,170 @@
+// -----------------------------------------------------------------------
+// Text selection: where a field's caret is, and the verb that types over it
+// -----------------------------------------------------------------------
+
+/// A field holding "aéb", a read-only one, a digits-only one, and an element
+/// that is not a field.
+fn selection_state() -> MountedUiInstance {
+    mounted(
+        r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="text" value="12" digits-only></input><div id="plain">aéb</div></body></html>"#,
+    )
+}
+
+/// The text-selection changes waiting to be published, as their fields.
+fn pending_selection_fields(state: &MountedUiInstance) -> Vec<u32> {
+    state
+        .pending_text_selections
+        .iter()
+        .map(|pending| pending.control)
+        .collect()
+}
+
+/// A field nothing has edited holds a caret at the start; a selection written
+/// reads back with its anchor and focus in the order they were given, so one
+/// selected leftwards ends before it starts.
+#[test]
+fn a_text_selection_reads_back_as_its_anchor_and_focus() {
+    let mut state = selection_state();
+    let field = handle(&state, "f");
+    assert_eq!(presentation_text_selection(&state, field), Ok((0, 0)));
+
+    assert_eq!(set_presentation_text_selection(&mut state, field, 4, 1), Ok(true));
+    assert_eq!(presentation_text_selection(&state, field), Ok((4, 1)));
+    let node = element_of(&state, field).unwrap();
+    assert_eq!(state.text_field(node).unwrap().selection().range(), 1..4);
+    assert_eq!(pending_selection_fields(&state), [node]);
+
+    assert_eq!(
+        set_presentation_text_selection(&mut state, field, 4, 1),
+        Ok(false),
+        "the same selection moves nothing"
+    );
+    assert_eq!(set_presentation_text_selection(&mut state, field, 3, 3), Ok(true));
+    assert_eq!(presentation_text_selection(&state, field), Ok((3, 3)));
+    assert_eq!(
+        pending_selection_fields(&state),
+        [node],
+        "a field waits to be published once however often it moved"
+    );
+}
+
+/// An end past the value or inside a character is refused, and only a field
+/// holds a selection.
+#[test]
+fn a_text_selection_off_the_value_or_on_no_field_is_refused() {
+    let mut state = selection_state();
+    let field = handle(&state, "f");
+    let plain = handle(&state, "plain");
+    assert_eq!(
+        set_presentation_text_selection(&mut state, field, 0, 5),
+        Err(UiCommandError::WrongValueKind)
+    );
+    assert_eq!(
+        set_presentation_text_selection(&mut state, field, 2, 0),
+        Err(UiCommandError::WrongValueKind),
+        "byte 2 is inside the é"
+    );
+    assert_eq!(presentation_text_selection(&state, field), Ok((0, 0)));
+    assert_eq!(
+        set_presentation_text_selection(&mut state, plain, 0, 1),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+    assert_eq!(
+        presentation_text_selection(&state, plain),
+        Err(UiCommandError::WrongValueKind)
+    );
+}
+
+/// Text written over a selection by a script is clamped into the value it
+/// reads, so a value made shorter never answers a selection past its end.
+#[test]
+fn a_text_selection_reads_inside_a_value_written_since() {
+    let mut state = selection_state();
+    let field = handle(&state, "f");
+    set_presentation_text_selection(&mut state, field, 0, 4).unwrap();
+    set_presentation_text(&mut state, field, "a").unwrap();
+    assert_eq!(presentation_text_selection(&state, field), Ok((0, 1)));
+}
+
+/// Replacing the selection types over it: the value changes, the caret lands
+/// after what was put in, and the change is published as typing's is.
+#[test]
+fn replacing_the_selection_types_over_it_and_publishes_the_text() {
+    let mut state = selection_state();
+    let field = handle(&state, "f");
+    let node = element_of(&state, field).unwrap();
+    let mut stream = UiActionStream::default();
+    let canvas = acacia_core::Entity::new(1, 0);
+    set_presentation_text_selection(&mut state, field, 1, 3).unwrap();
+    state.pending_text_selections.clear();
+
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, Some(&mut stream), canvas, field, "ee"),
+        Ok(true)
+    );
+    assert_eq!(presentation_text(&state, field).unwrap(), "aeeb");
+    assert_eq!(presentation_text_selection(&state, field), Ok((3, 3)));
+    let changes: Vec<_> = stream
+        .iter()
+        .filter_map(|record| record.event.changed())
+        .collect();
+    assert_eq!(changes, [UiPropertyId::TEXT]);
+    assert!(
+        state
+            .pending_text_selections
+            .iter()
+            .all(|pending| pending.control != node || pending.edited),
+        "a caret an edit moved is reported by the text change alone"
+    );
+}
+
+/// The field's own rules hold for the verb: read-only takes nothing, a filter
+/// refuses a value it does not accept, and an element that is not a field is
+/// refused.
+#[test]
+fn replacing_the_selection_keeps_the_field_rules() {
+    let mut state = selection_state();
+    let canvas = acacia_core::Entity::new(1, 0);
+    let read_only = handle(&state, "ro");
+    let digits = handle(&state, "digits");
+    let plain = handle(&state, "plain");
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, read_only, "x"),
+        Ok(false)
+    );
+    assert_eq!(presentation_text(&state, read_only).unwrap(), "aéb");
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, digits, "x"),
+        Ok(false)
+    );
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, digits, "3"),
+        Ok(true)
+    );
+    assert_eq!(presentation_text(&state, digits).unwrap(), "312");
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, plain, "x"),
+        Err(UiCommandError::PropertyNotWritable)
+    );
+}
+
+/// The verb fills a field only to its `maxlength`, as typing does.
+#[test]
+fn replacing_the_selection_fills_a_field_only_to_its_maxlength() {
+    let mut state = mounted(
+        r#"<html><body><input id="short" type="text" value="ab" maxlength="3"></input></body></html>"#,
+    );
+    let short = handle(&state, "short");
+    let canvas = acacia_core::Entity::new(1, 0);
+    set_presentation_text_selection(&mut state, short, 2, 2).unwrap();
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, short, "cde"),
+        Ok(true)
+    );
+    assert_eq!(presentation_text(&state, short).unwrap(), "abc");
+    assert_eq!(
+        try_presentation_replace_selection(&mut state, None, canvas, short, "d"),
+        Ok(false),
+        "a full field takes nothing more"
+    );
+}

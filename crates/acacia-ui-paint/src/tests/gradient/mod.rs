@@ -1,6 +1,7 @@
 use super::*;
 
 mod cache;
+mod image;
 mod line;
 mod normalize;
 

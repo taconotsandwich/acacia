@@ -8,14 +8,16 @@ mod units;
 mod value;
 
 pub use effect::{
-    UiCubicBezier, UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiStepPosition,
-    UiSteps, UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind, UiTransformList,
-    UiTransformOp, UiTransformOpData, UiTransformOpKind, UiTransformScale,
+    UiCubicBezier, UiDropShadow, UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList,
+    UiStepPosition, UiSteps, UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind,
+    UiTransformList, UiTransformMatrix3d, UiTransformOp, UiTransformOpData, UiTransformOpKind,
+    UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
 };
 pub use paint::{
     UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
-    UiClipPolygon, UiFillRule, UiGradient, UiGradientGeometry, UiGradientGeometryData,
-    UiGradientKind, UiGradientRadial, UiGradientStop, UiRadialGradientShape, UiShadow,
+    UiClipPolygon, UiFillRule, UiGradient, UiGradientConic, UiGradientGeometry,
+    UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop,
+    UiRadialGradientShape, UiShadow,
 };
 pub use track::{UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind};
 pub use units::{

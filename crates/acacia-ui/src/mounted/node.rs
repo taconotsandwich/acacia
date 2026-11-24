@@ -66,6 +66,10 @@ pub struct MountedNode {
     /// so an element a package feeds frames to needs no CSS at all.
     pub(crate) image_source: Option<UiImageSource>,
     pub(crate) image_placement: Option<acacia_ui_paint::UiImagePlacement>,
+    /// What a script drew into this `<ui-draw>` element, when it drew anything.
+    pub(crate) draw_list: Option<Box<crate::presentation::DrawList>>,
+    /// The vector image this `<img>`'s `src` names, while it names one.
+    pub(crate) vector_image: Option<Box<VectorImageSource>>,
     /// Whether the runtime shows this node. The presentation surface's own
     /// gate: closing it forces `display: none` when styles resolve, so layout,
     /// paint, hit-testing and semantics all honour it without a second model of
@@ -81,6 +85,11 @@ pub struct MountedNode {
     /// tree, and it is stored here only because the fragment is part of what
     /// this node paints.
     pub(crate) selection_style: Option<SelectionStyle>,
+    /// The runs of a text field's value a script put a class on, by source
+    /// bytes of the value they were put on, sorted and apart. An edit does not
+    /// move them: the script that put them there puts them again, and until it
+    /// does they are clamped to the value the field holds.
+    pub(crate) text_ranges: Vec<acacia_ui_text::ClassedRange>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -95,6 +104,15 @@ pub(crate) struct SelectionStyle {
     pub(crate) background: Option<Color>,
     /// The colour the selected glyphs are drawn in.
     pub(crate) color: Option<Color>,
+}
+
+/// The vector image an `<img>` shows: the asset key its `src` names, the
+/// handle that key loaded, and the drawing paint last filled from it.
+#[derive(Clone, Debug)]
+pub(crate) struct VectorImageSource {
+    pub(crate) key: String,
+    pub(crate) handle: acacia_loader::Handle<acacia_ui_core::UiVectorImage>,
+    pub(crate) drawing: Option<std::sync::Arc<acacia_ui_core::UiVectorImage>>,
 }
 
 impl MountedNode {
@@ -139,10 +157,13 @@ impl MountedNode {
             immediate_styles: Vec::new(),
             image_source: None,
             image_placement: None,
+            draw_list: None,
+            vector_image: None,
             visible: true,
             selection: MountedSelection::default(),
             select: crate::systems::controls::select::SelectInteraction::default(),
             selection_style: None,
+            text_ranges: Vec::new(),
         }
     }
 }

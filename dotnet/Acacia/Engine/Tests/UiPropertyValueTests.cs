@@ -49,10 +49,11 @@ public sealed class UiPropertyValueTests
         Assert.Equal(1u, UInt(arena, 0));
         Assert.Equal(2f, Float(arena, 4));
         Assert.Equal(3f, Float(arena, 8));
-        Assert.Equal(0u, UInt(arena, 20));
-        Assert.Equal(10f, Float(arena, 24));
-        Assert.Equal(20f, Float(arena, 32));
-        Assert.Equal((uint)UiLengthPercentageUnit.Percent, UInt(arena, 36));
+        int second = RecordSize("UiTransformOp");
+        Assert.Equal(0u, UInt(arena, second));
+        Assert.Equal(10f, Float(arena, second + 4));
+        Assert.Equal(20f, Float(arena, second + 12));
+        Assert.Equal((uint)UiLengthPercentageUnit.Percent, UInt(arena, second + 16));
         Assert.All(record[16..], b => Assert.Equal((byte)0, b));
         arena[0] = 255;
         Assert.Equal(1u, UInt(Encode(value).Arena, 0));
@@ -101,6 +102,53 @@ public sealed class UiPropertyValueTests
     }
 
     [Fact]
+    public void ConicGradientWritesItsStartAngleAndCentre()
+    {
+        UiPosition2 center = new(UiLengthPercentage.Percent(25), UiLengthPercentage.Percent(75));
+        (byte[] record, byte[] arena) = Encode(UiPropertyValue.ConicGradient(1.5f, center, [
+            new(new Vector4(0, 0, 0, 1), UiLengthPercentage.Percent(25)),
+            new(new Vector4(0, 0, 0, 0), UiLengthPercentage.Percent(25)),
+        ]));
+        Assert.Equal(2u, UInt(record, 8));
+        Assert.Equal(1.5f, Float(record, 12));
+        Assert.Equal(25f, Float(record, 16));
+        Assert.Equal(75f, Float(record, 24));
+        Assert.Equal(2u, UInt(record, 36));
+        Assert.Equal(2 * RecordSize("UiGradientStop"), arena.Length);
+    }
+
+    [Fact]
+    public void ThreeDimensionalTransformsWriteTheirKindAndNumbers()
+    {
+        float[] columns = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.0025f, 10, 20, 0, 1];
+        UiTransformOp[] operations = [
+            UiTransformOp.TranslateZ(5),
+            UiTransformOp.Scale3d(1, 2, 3),
+            UiTransformOp.Rotate3d(0, 1, 0, 0.5f),
+            UiTransformOp.Perspective(400),
+            UiTransformOp.Matrix3d(columns),
+        ];
+        (_, byte[] arena) = Encode(UiPropertyValue.Transforms(operations));
+        int stride = RecordSize("UiTransformOp");
+        Assert.Equal(5 * stride, arena.Length);
+        Assert.Equal(3u, UInt(arena, 0));
+        Assert.Equal(5f, Float(arena, 4));
+        Assert.Equal(4u, UInt(arena, stride));
+        Assert.Equal(3f, Float(arena, stride + 12));
+        Assert.Equal(5u, UInt(arena, 2 * stride));
+        Assert.Equal(1f, Float(arena, 2 * stride + 8));
+        Assert.Equal(0.5f, Float(arena, 2 * stride + 16));
+        Assert.Equal(6u, UInt(arena, 3 * stride));
+        Assert.Equal(400f, Float(arena, 3 * stride + 4));
+        Assert.Equal(7u, UInt(arena, 4 * stride));
+        for (int index = 0; index < columns.Length; index++)
+            Assert.Equal(columns[index], Float(arena, 4 * stride + 4 + 4 * index));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Perspective(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Matrix3d(columns.AsSpan(1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Rotate3d(0, float.NaN, 0, 1));
+    }
+
+    [Fact]
     public void AllListFactoriesEncodeTheDeclaredRecordSizes()
     {
         Assert.Equal(RecordSize("UiTrack"), UiPropertyValue.Tracks([UiTrack.Fraction(2)]).ArenaByteLength);
@@ -113,10 +161,33 @@ public sealed class UiPropertyValueTests
     }
 
     [Fact]
+    public void DropShadowFiltersCarryTheirColourOrDeferToTheElementColour()
+    {
+        (_, byte[] arena) = Encode(UiPropertyValue.Filters([
+            UiFilterItem.DropShadow(
+                UiLengthPercentage.Pixels(2), UiLengthPercentage.Pixels(-3), UiLengthPercentage.Pixels(4),
+                new Vector4(1, 0, 0, 0.5f)),
+            UiFilterItem.DropShadow(default, default, default),
+        ]));
+        int second = RecordSize("UiFilterItem");
+        Assert.Equal(2 * second, arena.Length);
+        Assert.Equal(6u, UInt(arena, 0));
+        Assert.Equal(2f, Float(arena, 4));
+        Assert.Equal(-3f, Float(arena, 12));
+        Assert.Equal(4f, Float(arena, 20));
+        Assert.Equal(1f, Float(arena, 28));
+        Assert.Equal(0.5f, Float(arena, 40));
+        Assert.Equal(0u, UInt(arena, 44));
+        Assert.Equal(6u, UInt(arena, second));
+        Assert.Equal(1u, UInt(arena, second + 44));
+    }
+
+    [Fact]
     public void InvalidCompoundGeometryAndNonfiniteValuesAreRejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTransformOp.Scale(float.PositiveInfinity, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.Blur(UiLengthPercentage.Pixels(-1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiFilterItem.DropShadow(default, default, UiLengthPercentage.Pixels(-1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.CubicBezier(2, 0, 0, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiTimingFunction.Steps(1, UiStepPosition.JumpNone));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiPropertyValue.LinearGradient(0, [new(Vector4.One)]));

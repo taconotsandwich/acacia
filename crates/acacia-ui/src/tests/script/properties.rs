@@ -242,6 +242,51 @@ fn the_box_and_focus_are_read_by_their_identifiers() {
 }
 
 #[test]
+fn text_ranges_are_written_by_their_identifier_and_never_read() {
+    let (mut world, canvas) = world(concat!(
+        r#"<html><head><style>.kw { color: #00ff00; }</style></head><body>"#,
+        r#"<input id="field" type="text" value="let x"></input>"#,
+        r#"<label id="caption">old</label>"#,
+        r#"</body></html>"#,
+    ));
+    let field = element(&world, canvas, "field");
+    let caption = element(&world, canvas, "caption");
+
+    let (written, unknown, off_field, read) = queue(&mut world, |commands| {
+        let keyword = commands.ranges_property(&[(0..3, "kw")]);
+        let missing = commands.ranges_property(&[(0..3, "missing")]);
+        let elsewhere = commands.ranges_property(&[(0..1, "kw")]);
+        (
+            commands.set(field, UiPropertyId::TEXT_RANGES, keyword),
+            commands.set(field, UiPropertyId::TEXT_RANGES, missing),
+            commands.set(caption, UiPropertyId::TEXT_RANGES, elsewhere),
+            commands.get(field, UiPropertyId::TEXT_RANGES),
+        )
+    });
+    frame(&mut world);
+
+    served(&world, written);
+    assert_eq!(refused(&world, unknown), UiCommandError::WrongValueKind);
+    assert_eq!(
+        refused(&world, off_field),
+        UiCommandError::PropertyNotWritable
+    );
+    assert_eq!(refused(&world, read), UiCommandError::PropertyNotReadable);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let node = state.resolve(field).unwrap();
+    assert_eq!(
+        state.nodes[node as usize]
+            .text_ranges
+            .iter()
+            .map(|range| (range.source.start, range.source.end))
+            .collect::<Vec<_>>(),
+        [(0, 3)],
+        "the refused write left the one before it in place"
+    );
+}
+
+#[test]
 fn a_refusal_says_which_part_of_the_request_was_wrong() {
     let (mut world, canvas) = world(CONTROLS);
     let caption = element(&world, canvas, "caption");

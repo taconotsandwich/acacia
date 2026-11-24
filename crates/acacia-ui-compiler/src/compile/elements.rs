@@ -1,6 +1,9 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
 use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_core::authoring::{
+    EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
+};
 
 #[path = "select.rs"]
 mod select;
@@ -159,6 +162,8 @@ impl DocumentBuilder<'_> {
             node.local_id = compiled.local_id;
             node.attributes = compiled.attributes;
             node.inline_style = compiled.inline_style;
+            node.on_events = compiled.on_events;
+            node.stop_events = compiled.stop_events;
             node.children = children;
         }
         if let Some(text) = slot {
@@ -257,7 +262,26 @@ impl DocumentBuilder<'_> {
                         self.error(range, UiCompileErrorKind::ItemKeyOutsideTemplate);
                     }
                 }
+                EVENT_LISTEN_ATTRIBUTE => {
+                    compiled.on_events = self.compile_events(name, value, range)
+                }
+                EVENT_STOP_ATTRIBUTE => {
+                    compiled.stop_events = self.compile_events(name, value, range)
+                }
                 _ if bound_property(name).is_some() => {}
+                _ if self
+                    .manifest
+                    .entry(UiAuthoringEntryKind::Attribute, name)
+                    .is_none()
+                    && !is_author_data_attribute(name) =>
+                {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::UnknownAttribute {
+                            name: name.to_owned(),
+                        },
+                    );
+                }
                 _ => {
                     let name = self.strings.intern(name);
                     let value = self.strings.intern(value);
@@ -266,6 +290,37 @@ impl DocumentBuilder<'_> {
             }
         }
         compiled
+    }
+
+    /// The set of events `value` names on `attribute`, one bit per event.
+    ///
+    /// The value is a space-separated list of event names. A name no published
+    /// event spells is refused rather than dropped, because an ancestor that
+    /// asked for it would wait for a record that never comes; so is an empty
+    /// list, which says nothing.
+    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> u32 {
+        let mut events = 0;
+        for name in value.split_whitespace() {
+            match authored_event(name) {
+                Some(event) => events |= event.bit(),
+                None => self.error(
+                    range,
+                    UiCompileErrorKind::UnknownEvent {
+                        attribute: attribute.to_owned(),
+                        value: name.to_owned(),
+                    },
+                ),
+            }
+        }
+        if value.trim().is_empty() {
+            self.error(
+                range,
+                UiCompileErrorKind::EmptyEventList {
+                    attribute: attribute.to_owned(),
+                },
+            );
+        }
+        events
     }
 
     /// Check and record one authored `data-acacia-id`.
@@ -397,6 +452,8 @@ struct CompiledAttributes {
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
     inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
+    on_events: u32,
+    stop_events: u32,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the

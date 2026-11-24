@@ -32,6 +32,7 @@ struct HitTestContext<'a> {
     tree: MountedDom<'a>,
     layout_tree: &'a LayoutTree,
     inline_layout: &'a crate::canvas_state::InlineLayoutState,
+    coverage: &'a acacia_ui_paint::UiCoverageMasks,
     point: [f32; 2],
 }
 
@@ -80,10 +81,13 @@ fn hit_test_node(
         // mapped back into the space they are measured in rather than every
         // box being mapped forward into the canvas. A subtree whose transform
         // has flattened it onto a line covers nothing and is not pointed at.
+        // Under a tilt the mapping is the pointer's ray meeting the box's
+        // plane, and a ray that meets it only behind the eye hits nothing of
+        // it; a box turned away with its back hidden has already collapsed.
         let Some(inverse) = coordinates.transform.inverse() else {
             return;
         };
-        let point = inverse.apply(context.point);
+        let point = inverse.project(context.point);
         let layout = coordinates.border_box;
         // A clip path cuts the box itself, so the box is only reached inside
         // the shape it states -- the same shape paint pushed before drawing it.
@@ -96,9 +100,17 @@ fn hit_test_node(
         };
         let rect = HitTestRect::of([layout.x, layout.y, layout.width, layout.height]);
         let fragments = context.inline_layout.fragments(idx);
-        let contains_point = if fragments.is_empty() {
-            rect.contains(point)
-        } else {
+        let contains_point = point.is_some_and(|point| {
+            if fragments.is_empty() {
+                return rect.contains(point)
+                    && super::coverage::is_opaque_at(
+                        context.tree,
+                        context.coverage,
+                        idx,
+                        [layout.x, layout.y, layout.width, layout.height],
+                        point,
+                    );
+            }
             fragments.iter().any(|fragment| {
                 HitTestRect::of([
                     layout.x + fragment.x,
@@ -108,7 +120,7 @@ fn hit_test_node(
                 ])
                 .contains(point)
             })
-        };
+        });
         // `visibility: hidden` elements are not hit-testable, matching CSS.
         // Because visibility inherits, a hidden subtree is non-interactive by
         // default, yet a `visibility: visible` descendant (its own computed
@@ -224,6 +236,7 @@ fn walk_boxes_at(
         tree: state.view(),
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
+        coverage: &state.image_coverage,
         point: canvas_position,
     };
     let root = HitTestWalkState {
@@ -519,7 +532,7 @@ pub(in crate::systems) fn canvas_pointer_position(
     // is not on it.
     if let Some(mount) = &state.mount {
         let placement = mount.placement?;
-        let [x, y] = placement.to_window?.inverse()?.apply(window_position);
+        let [x, y] = placement.to_window?.inverse()?.project(window_position)?;
         let [width, height] = placement.size;
         let inside = (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
         return (inside || on_open_popup(state, [x, y])).then_some([x, y]);

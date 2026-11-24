@@ -2,7 +2,7 @@ use acacia_core::Asset;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{AssetServer, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_text::{Font, FontSystem, GlyphAtlas, ShapedText};
+use acacia_ui_text::{AtlasRegion, Font, FontSystem, GlyphAtlas, GlyphQuad, ShapedText};
 
 use crate::canvas_state::UiFontAssets;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
@@ -185,14 +185,20 @@ pub fn ui_text_shaping_system(world: &mut World) {
             {
                 continue;
             }
-            if let Some(shape_key) = state.shaped_text_keys.get(&idx)
-                && state.shaped_text_atlas_keys.get(&idx) == Some(shape_key)
-            {
-                continue;
-            }
+            // A stroke is placed from the shape and the style together, so a
+            // shape already placed is placed again when the stroke changed.
+            let stroke_width = state.nodes[i].computed_style.text_stroke_width;
+            let placed = state
+                .shaped_text_keys
+                .get(&idx)
+                .is_some_and(|key| state.shaped_text_atlas_keys.get(&idx) == Some(key));
             let Some(shaped) = state.shaped_text.get_mut(&idx) else {
                 continue;
             };
+            if placed && shaped.stroke_width == stroke_width {
+                continue;
+            }
+            shaped.stroke_width = stroke_width;
             populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
             if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
                 state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
@@ -201,12 +207,16 @@ pub fn ui_text_shaping_system(world: &mut World) {
         // A derived box has no node index to be looked up under, so its own
         // shape key is what says whether its glyphs are already placed.
         for (_slot, derived) in state.generated.iter_mut() {
-            if derived.shape_key.is_none() || derived.atlas_key == derived.shape_key {
-                continue;
-            }
+            let stroke_width = derived.computed_style.text_stroke_width;
             let Some(shaped) = derived.shaped.as_mut() else {
                 continue;
             };
+            if derived.shape_key.is_none()
+                || (derived.atlas_key == derived.shape_key && shaped.stroke_width == stroke_width)
+            {
+                continue;
+            }
+            shaped.stroke_width = stroke_width;
             populate_glyph_uvs(shaped, &mut font_system, &mut atlas, target_scale);
             derived.atlas_key.clone_from(&derived.shape_key);
         }
@@ -238,7 +248,8 @@ pub(super) fn refresh_document_glyph_uvs(store: &mut UiDocumentStore, atlas: &Gl
 }
 
 /// Give every glyph of `shaped` an atlas region rasterized at `target_scale`
-/// and the placement that region implies.
+/// and the placement that region implies, and a second region for the stroke
+/// along its outline when `shaped` asks for one.
 ///
 /// The atlas holds physical pixels: a glyph on a 2x window is rasterized at
 /// twice its logical font size, so its bearings and bounds come back in
@@ -262,11 +273,16 @@ pub(super) fn populate_glyph_atlas(
     atlas: &mut GlyphAtlas,
     target_scale: f32,
 ) {
+    let stroke = shaped.stroke_width * target_scale;
     for line in &shaped.lines {
         for glyph in &line.glyphs {
             let (key, cache_key) = glyph.raster_keys(target_scale);
             if atlas.get_or_insert(font_system, key, cache_key).is_err() {
                 continue;
+            }
+            if stroke > 0.0 {
+                // A refused stroke paints nothing, like a refused fill.
+                let _ = atlas.get_or_insert(font_system, key.stroked(stroke), cache_key);
             }
         }
     }
@@ -276,34 +292,47 @@ pub(super) fn refresh_glyph_uvs(shaped: &mut ShapedText, atlas: &GlyphAtlas, tar
     let atlas_width = atlas.width().max(1) as f32;
     let atlas_height = atlas.height().max(1) as f32;
     let logical_per_physical = 1.0 / target_scale.max(MIN_TARGET_SCALE);
+    let quad = |region: Option<&AtlasRegion>| {
+        // A glyph with no bitmap -- a space, or one the atlas refused -- paints
+        // nothing rather than an empty quad.
+        let Some(region) = region.filter(|region| region.width > 0 && region.height > 0) else {
+            return GlyphQuad::default();
+        };
+        GlyphQuad {
+            offset: [
+                region.left as f32 * logical_per_physical,
+                -(region.top as f32) * logical_per_physical,
+            ],
+            size: [
+                region.width as f32 * logical_per_physical,
+                region.height as f32 * logical_per_physical,
+            ],
+            uv_min: [
+                region.x as f32 / atlas_width,
+                region.y as f32 / atlas_height,
+            ],
+            uv_max: [
+                (region.x as f32 + region.width as f32) / atlas_width,
+                (region.y as f32 + region.height as f32) / atlas_height,
+            ],
+        }
+    };
+    let stroke = shaped.stroke_width * target_scale;
     for line in &mut shaped.lines {
         for glyph in &mut line.glyphs {
             let (key, _) = glyph.raster_keys(target_scale);
-            let region = atlas.lookup(&key).copied().filter(|region| {
-                // A glyph with no bitmap -- a space, or one the atlas refused
-                // -- paints nothing rather than an empty quad.
-                region.width > 0 && region.height > 0
-            });
-            let Some(region) = region else {
-                glyph.raster_offset = [0.0, 0.0];
-                glyph.width = 0.0;
-                glyph.height = 0.0;
-                continue;
+            let fill = quad(atlas.lookup(&key));
+            glyph.raster_offset = fill.offset;
+            [glyph.width, glyph.height] = fill.size;
+            if !fill.is_empty() {
+                glyph.uv_min = fill.uv_min;
+                glyph.uv_max = fill.uv_max;
+            }
+            glyph.stroke = if stroke > 0.0 {
+                quad(atlas.lookup(&key.stroked(stroke)))
+            } else {
+                GlyphQuad::default()
             };
-            glyph.uv_min = [
-                region.x as f32 / atlas_width,
-                region.y as f32 / atlas_height,
-            ];
-            glyph.uv_max = [
-                (region.x as f32 + region.width as f32) / atlas_width,
-                (region.y as f32 + region.height as f32) / atlas_height,
-            ];
-            glyph.raster_offset = [
-                region.left as f32 * logical_per_physical,
-                -(region.top as f32) * logical_per_physical,
-            ];
-            glyph.width = region.width as f32 * logical_per_physical;
-            glyph.height = region.height as f32 * logical_per_physical;
         }
     }
 }

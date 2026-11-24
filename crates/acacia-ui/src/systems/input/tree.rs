@@ -22,7 +22,7 @@ pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]
         &state.inline_layout,
         root,
     )?;
-    let point = coordinates.transform.inverse()?.apply(point);
+    let point = coordinates.transform.inverse()?.project(point)?;
     let rect = coordinates.border_box;
     // Only the disclosure gutter folds a row. Its label selects the record,
     // and keyboard invocation keeps selection separate from left/right folding.

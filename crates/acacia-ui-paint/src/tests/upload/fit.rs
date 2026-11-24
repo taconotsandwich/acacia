@@ -40,7 +40,7 @@ fn resolve_through(
     placement: UiImagePlacement,
     area: [f32; 2],
     natural: [f32; 2],
-    transform: Option<[f32; 6]>,
+    transform: Option<[f32; 16]>,
 ) -> UiImageGpuInstance {
     resolve_onto(placement, area, natural, transform, UiPixelGrid::CANVAS)
 }
@@ -50,7 +50,7 @@ fn resolve_onto(
     placement: UiImagePlacement,
     area: [f32; 2],
     natural: [f32; 2],
-    transform: Option<[f32; 6]>,
+    transform: Option<[f32; 16]>,
     grid: UiPixelGrid,
 ) -> UiImageGpuInstance {
     let mut draw_list = UiDrawList::new();
@@ -265,7 +265,7 @@ fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
         UiImagePlacement::Object(object(UiObjectFit::Contain)),
         [101.0, 100.0],
         [100.0, 100.0],
-        Some([2.0, 0.0, 0.0, 2.0, 0.25, 0.0]),
+        Some(affine([2.0, 0.0, 0.0, 2.0, 0.25, 0.0])),
     );
     let drawn = |local: f32| (instance.position[0] + local) * 2.0 + 0.25;
     assert_eq!(drawn(instance.tile_origin[0]), 21.0);
@@ -309,7 +309,21 @@ fn a_turned_image_stays_where_the_fit_put_it() {
         UiImagePlacement::Object(object(UiObjectFit::Contain)),
         [101.0, 100.0],
         [100.0, 100.0],
-        Some([0.0, 1.0, -1.0, 0.0, 0.0, 0.0]),
+        Some(affine([0.0, 1.0, -1.0, 0.0, 0.0, 0.0])),
+    );
+    assert_eq!(instance.tile_origin, [0.5, 0.0]);
+    assert_eq!(instance.tile_size, [100.0, 100.0]);
+}
+
+/// A box tilted out of the plane is foreshortened unevenly across its width,
+/// so no row of pixels runs along it either.
+#[test]
+fn a_tilted_image_stays_where_the_fit_put_it() {
+    let instance = resolve_through(
+        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        [101.0, 100.0],
+        [100.0, 100.0],
+        Some(tilted()),
     );
     assert_eq!(instance.tile_origin, [0.5, 0.0]);
     assert_eq!(instance.tile_size, [100.0, 100.0]);

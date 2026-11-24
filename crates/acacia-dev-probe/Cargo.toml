@@ -26,4 +26,5 @@ acacia-project = { path = "../acacia-project" }
 workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSEnumerator"] }
 objc2-metal = { version = "=0.3.2", default-features = false, features = ["MTLDevice", "MTLCommandQueue", "MTLArgument", "MTLTypes", "MTLResource"] }

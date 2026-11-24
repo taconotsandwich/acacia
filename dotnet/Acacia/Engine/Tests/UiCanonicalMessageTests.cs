@@ -129,7 +129,37 @@ public class UiCanonicalMessageTests
     }
 
     private static string ReadString(ReadOnlySpan<byte> message, int reference) =>
-        System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(message, reference), (int)U32(message, reference + 4)));
+        ReadString(message, reference, message);
+
+    private static string ReadString(ReadOnlySpan<byte> record, int reference, ReadOnlySpan<byte> message) =>
+        System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(record, reference), (int)U32(record, reference + 4)));
+
+    [Fact]
+    public void DrawItemsCarryTheirKindPlacementColoursAndText()
+    {
+        using var builder = new UiMessageBuilder();
+        int size = UiAbi.UiDrawRecord.Size;
+        byte[] records = new byte[2 * size];
+        UiDrawItem.Path("M 0 0 L 4 4", new(1, 2), new(0, 1, 0, 1), new(1, 0, 0, 1), 2, UiFillRule.EvenOdd)
+            .Write(builder, records, 0);
+        UiDrawItem.Text("hi", new(3, 4), 12, System.Numerics.Vector4.One, 40).Write(builder, records, size);
+        Assert.Equal((uint)UiDrawKind.Path, U32(records, UiAbi.UiDrawRecord.kind));
+        Assert.Equal((uint)UiFillRule.EvenOdd, U32(records, UiAbi.UiDrawRecord.fill_rule));
+        Assert.Equal(2f, F32(records, UiAbi.UiDrawRecord.bounds + 4));
+        Assert.Equal(1f, F32(records, UiAbi.UiDrawRecord.fill + 4));
+        Assert.Equal(1f, F32(records, UiAbi.UiDrawRecord.stroke));
+        Assert.Equal(2f, F32(records, UiAbi.UiDrawRecord.stroke_width));
+        Assert.Equal((uint)UiDrawKind.Text, U32(records, size + UiAbi.UiDrawRecord.kind));
+        Assert.Equal(40f, F32(records, size + UiAbi.UiDrawRecord.bounds + 8));
+        Assert.Equal(12f, F32(records, size + UiAbi.UiDrawRecord.font_size));
+        ReadOnlySpan<byte> message = builder.Finish(
+            UiAbi.UiPresentationCommand.ReplaceDrawList, new byte[UiAbi.UiCommandDrawList.Size]);
+        int text = size + UiAbi.UiDrawRecord.data;
+        Assert.Equal("hi", System.Text.Encoding.UTF8.GetString(
+            message.Slice((int)U32(records, text), (int)U32(records, text + 4))));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            UiDrawItem.Rect(new(float.NaN, 0, 1, 1), System.Numerics.Vector4.One).Write(builder, records, 0));
+    }
 
     [Fact]
     public void DirectResultRejectsInactivePayloadBytes()
@@ -142,16 +172,73 @@ public class UiCanonicalMessageTests
         Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
     }
 
-    private static byte[] ResultMessage(uint kind)
+    [Fact]
+    public void FindAllCarriesItsDocumentInstanceAndSelectorText()
     {
-        byte[] message = new byte[40 + UiAbi.UiCommandResult.Size];
+        using var builder = new UiMessageBuilder();
+        byte[] args = new byte[UiAbi.UiCommandFindAll.Size];
+        UiMessageBuilder.U64(args, 0, 1);
+        UiMessageBuilder.U64(args, UiAbi.UiCommandFindAll.document_instance, 654);
+        builder.Text(args, UiAbi.UiCommandFindAll.selector, ".row > label");
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.FindAll, args);
+        int command = (int)U32(message, 32 + UiAbi.UiPresentationCommands.commands);
+        Assert.Equal(UiAbi.UiPresentationCommand.FindAll, U32(message, command));
+        var encoded = Arguments(message);
+        Assert.Equal(654ul, BinaryPrimitives.ReadUInt64LittleEndian(encoded[UiAbi.UiCommandFindAll.document_instance..]));
+        Assert.Equal(".row > label", ReadString(encoded, UiAbi.UiCommandFindAll.selector, message));
+    }
+
+    [Fact]
+    public void DirectResultReadsAnElementListInDocumentOrder()
+    {
+        byte[] message = ElementsMessage(new UiElementId(9, 2), new UiElementId(5, 1));
+        UiWire.Result answer = UiWire.DecodeResult(message);
+        Assert.True(answer.Success);
+        Assert.Equal(new[] { new UiElementId(9, 2), new UiElementId(5, 1) }, answer.Elements);
+
+        Assert.Empty(UiWire.DecodeResult(ElementsMessage()).Elements);
+    }
+
+    [Fact]
+    public void DirectResultRejectsAnElementListItCannotTrust()
+    {
+        byte[] reserved = ElementsMessage(new UiElementId(9, 2));
+        UiMessageBuilder.U32(reserved, 40 + UiAbi.UiCommandResult.Size + UiAbi.UiElementId.reserved, 1);
+        Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(reserved));
+
+        byte[] outside = ElementsMessage(new UiElementId(9, 2));
+        UiMessageBuilder.U32(outside, ElementsReference + UiAbi.UiSliceRef.count, 2);
+        Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(outside));
+    }
+
+    /// <summary>Where the element list reference sits in an elements answer.</summary>
+    private const int ElementsReference = 40 + UiAbi.UiCommandResult.value + UiAbi.UiCommandResultValue.Payload;
+
+    /// <summary>
+    /// A served answer carrying <paramref name="elements"/>, written into the
+    /// arena right after the result record.
+    /// </summary>
+    private static byte[] ElementsMessage(params UiElementId[] elements)
+    {
+        int list = 40 + UiAbi.UiCommandResult.Size;
+        byte[] message = ResultMessage(UiAbi.UiCommandResultValue.Elements, elements.Length * UiAbi.UiElementId.Size);
+        for (int index = 0; index < elements.Length; index++)
+            UiMessageBuilder.Element(message, list + index * UiAbi.UiElementId.Size, elements[index]);
+        UiMessageBuilder.U32(message, ElementsReference + UiAbi.UiSliceRef.offset, elements.Length == 0 ? 0 : (uint)list);
+        UiMessageBuilder.U32(message, ElementsReference + UiAbi.UiSliceRef.count, (uint)elements.Length);
+        return message;
+    }
+
+    private static byte[] ResultMessage(uint kind, int tail = 0)
+    {
+        byte[] message = new byte[40 + UiAbi.UiCommandResult.Size + tail];
         UiMessageBuilder.U32(message, 0, UiAbi.Schema);
         UiMessageBuilder.U32(message, 4, UiAbi.UiMessageRootKind.DirectResult);
         UiMessageBuilder.U32(message, 8, (uint)message.Length);
         UiMessageBuilder.U32(message, 12, 32);
         UiMessageBuilder.U32(message, 16, (uint)UiAbi.UiDirectResult.Size);
         UiMessageBuilder.U32(message, 20, 40);
-        UiMessageBuilder.U32(message, 24, (uint)UiAbi.UiCommandResult.Size);
+        UiMessageBuilder.U32(message, 24, (uint)(UiAbi.UiCommandResult.Size + tail));
         UiMessageBuilder.U32(message, 32, 40);
         UiMessageBuilder.U32(message, 36, 1);
         UiMessageBuilder.U64(message, 40 + UiAbi.UiCommandResult.command, 1);
@@ -165,4 +252,5 @@ public class UiCanonicalMessageTests
         return message[(commands + UiAbi.UiPresentationCommand.Payload)..];
     }
     private static uint U32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+    private static float F32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes[offset..]);
 }

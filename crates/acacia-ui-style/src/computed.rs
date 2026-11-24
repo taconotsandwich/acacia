@@ -4,17 +4,20 @@ use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundRepeat, BackgroundSize, BorderImage, BoxShadow, BoxSizing, ClipPath, Color,
-    ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList,
-    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GridAutoFlow, GridLine, ImageRendering,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, MaskMode,
-    ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap, Overscroll, PlaceholderColor,
-    PlayState, PlaybackDirection, PointerEvents, Position, ScrollbarStyle, ScrollbarVisibility,
-    Sides, TextAlign, TextDecorationLine, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction, TrackBreadth,
-    TrackComponent, TrackSize, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    BackgroundRepeat, BackgroundSize, BlendMode, BorderImage, BoxShadow, BoxSizing, ClipPath,
+    Color, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FillRule,
+    FilterList, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow,
+    GridLine, ImageRendering, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
+    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents,
+    Position, ScrollbarStyle, ScrollbarVisibility, Sides, TextAlign, TextDecorationLine,
+    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextShadow, TextSpacing,
+    TextTransform, TimingFunction, TouchAction, TrackBreadth, TrackComponent, TrackSize,
+    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
-use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transform::{
+    BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate,
+};
 use crate::transition::TransitionTarget;
 use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
 
@@ -86,6 +89,15 @@ pub struct ComputedStyle {
     /// The colour a text field paints its placeholder in. Inherited, so one
     /// rule at the top of a screen styles the hint of every field under it.
     pub placeholder_color: PlaceholderColor,
+    /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
+    /// what colour. Both inherit, the way `color` does.
+    pub text_stroke_width: f32,
+    pub text_stroke_color: ColorOrCurrent,
+    /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
+    pub text_shadow: TextShadow,
+    /// The sizes a text may be shaped at to fit its box's width. Inherited,
+    /// as `font-size` is, so it reaches the text nodes under the element.
+    pub font_size_fit: FontSizeFit,
     /// CSS `overflow-x` and `overflow-y` as authored. What the box actually
     /// does is [`ComputedStyle::overflow`], which applies the CSS rule that
     /// pairs the two axes.
@@ -248,18 +260,38 @@ pub struct ComputedStyle {
     pub scale: Scale,
     pub rotate: Angle,
 
+    /// CSS `perspective`: the eye this box's children are seen from, and so
+    /// how far a child tilted out of the plane foreshortens. It changes how
+    /// the children are drawn, not the box itself.
+    pub perspective: Perspective,
+    /// CSS `perspective-origin`: where over the box that eye stands, as a
+    /// fraction of its own border box.
+    pub perspective_origin: TransformOrigin,
+    /// CSS `backface-visibility`: whether this box, and everything inside it,
+    /// is drawn and hit while its back faces the viewer.
+    pub backface_visibility: BackfaceVisibility,
+    /// CSS `hit-test-alpha`: how opaque the image this element shows has to be
+    /// under the pointer for the pointer to hit it. Zero hits the whole box.
+    pub hit_test_alpha: f32,
+
     /// CSS `clip-path`: the shape this box and everything inside it is cut to.
     /// Layout never reads it, so a clipped box takes exactly the room it would
     /// have taken uncut.
     pub clip_path: ClipPath,
 
     /// CSS `mask-image`: the image whose channel says how much of this box and
-    /// everything inside it reaches the screen, empty when it is unmasked.
+    /// everything inside it reaches the screen, `none` when it is unmasked.
     /// Layout never reads it, so a masked box takes exactly the room it would
     /// have taken unmasked.
-    pub mask_image: String,
+    pub mask_image: BackgroundImage,
     /// CSS `mask-mode`: which channel of that image is read.
     pub mask_mode: MaskMode,
+
+    /// CSS `fill`: the colour that paints the inside of a drawn path,
+    /// transparent -- no fill at all -- until one is given.
+    pub fill: Color,
+    /// CSS `fill-rule`: how a drawn path decides which points it encloses.
+    pub fill_rule: FillRule,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -267,6 +299,9 @@ pub struct ComputedStyle {
     /// well outside it.
     pub filter: FilterList,
     pub backdrop_filter: FilterList,
+    /// CSS `mix-blend-mode`: how this box's drawn subtree, filtered and
+    /// masked, is laid onto what lies beneath it.
+    pub mix_blend_mode: BlendMode,
 
     /// The custom properties in scope on this element: what it inherited, with
     /// the ones it declares itself resolved on top. Its children inherit this
@@ -344,6 +379,10 @@ impl Default for ComputedStyle {
             direction: Direction::Auto,
             text_transform: TextTransform::None,
             placeholder_color: PlaceholderColor::Auto,
+            text_stroke_width: 0.0,
+            text_stroke_color: ColorOrCurrent::CurrentColor,
+            text_shadow: TextShadow::None,
+            font_size_fit: FontSizeFit::None,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,
@@ -410,11 +449,18 @@ impl Default for ComputedStyle {
             translate: Translate::default(),
             scale: Scale::default(),
             rotate: Angle::ZERO,
+            perspective: Perspective::None,
+            perspective_origin: TransformOrigin::default(),
+            backface_visibility: BackfaceVisibility::Visible,
+            hit_test_alpha: 0.0,
             clip_path: ClipPath::None,
-            mask_image: String::new(),
+            mask_image: BackgroundImage::None,
             mask_mode: MaskMode::default(),
+            fill: Color::TRANSPARENT,
+            fill_rule: FillRule::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
+            mix_blend_mode: BlendMode::Normal,
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,

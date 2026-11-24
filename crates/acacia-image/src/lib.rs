@@ -5,8 +5,10 @@ use acacia_core::{Asset, Resource};
 use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
+mod decode;
 mod pixel_format;
 
+pub use decode::{ImageDecodeError, decode_image};
 pub use pixel_format::ImageFormat;
 
 pub const ATEX_MAGIC: &[u8; 4] = b"ATEX";
@@ -161,20 +163,9 @@ fn load_loose(
         "gif" => image::ImageFormat::Gif,
         _ => unreachable!("load dispatch only passes registered source-image extensions"),
     };
-    let decoded = image::load_from_memory_with_format(bytes, format)
-        .map_err(|e| AssetError::Deserialize(format!("image decode error: {e}")))?;
-
-    let rgba = decoded.to_rgba8();
-    let width = rgba.width();
-    let height = rgba.height();
-
-    Ok(Texture {
-        width,
-        height,
-        format: ImageFormat::Rgba8,
-        data: rgba.into_raw(),
-        mips: Vec::new(),
-    })
+    image::load_from_memory_with_format(bytes, format)
+        .map(decode::rgba8_texture)
+        .map_err(decode::decode_failure)
 }
 
 /// Codec-less builds (`[build.features].runtime_codecs = false`) only ship the
@@ -187,10 +178,9 @@ fn load_loose(
     extension: &str,
 ) -> Result<Texture, AssetError> {
     Err(AssetError::Deserialize(format!(
-        "asset {} (.{extension}) is a source image, but this build was compiled without \
-         runtime image codecs ([build.features].runtime_codecs = false); packed builds \
-         expect textures transcoded to ATEX by the asset pipeline",
-        ctx.asset_id
+        "asset {} (.{extension}) is a source image, but {}",
+        ctx.asset_id,
+        decode::NO_RUNTIME_CODECS
     )))
 }
 

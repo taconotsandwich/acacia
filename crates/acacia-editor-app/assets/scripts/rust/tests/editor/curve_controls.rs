@@ -4,6 +4,7 @@
 
 use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_window};
 use super::*;
+use acacia_editor::state::AssetLifecycleState;
 use acacia_ui::{UiBindingValue, presentation_binding, presentation_visible};
 use acacia_ui_api::UiBindingId;
 
@@ -17,6 +18,7 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
 };
 
 const POINT: &str = "curve-point-1";
+const DOCUMENT: &str = "assets/editor/curve.txt";
 
 fn near(left: [f32; 2], right: [f32; 2]) -> bool {
     (left[0] - right[0]).abs() < 0.5 && (left[1] - right[1]).abs() < 0.5
@@ -38,7 +40,26 @@ impl Curve {
         curve.settle("the control presents its curve", |curve| {
             curve.shown(POINT) && !curve.line().is_empty()
         });
+        // The window seeds its document after the project's import, so only
+        // the watcher's background import makes it an asset. A gesture that
+        // commits before then records history without the document, and once
+        // undo puts the seed back, the watcher's import of it strands the redo.
+        curve.settle("the window's document is imported", Self::imported);
         curve
+    }
+
+    fn imported(&self) -> bool {
+        self.editor
+            .thread
+            .handle()
+            .with_services(|services| {
+                let session = services.session().borrow();
+                Ok::<_, String>(session.snapshot().assets.iter().any(|asset| {
+                    asset.path == DOCUMENT && asset.lifecycle_state == AssetLifecycleState::Imported
+                }))
+            })
+            .unwrap()
+            .unwrap()
     }
 
     /// Run frames until `done`: window updates arrive on the plugin's clock.
@@ -58,8 +79,7 @@ impl Curve {
     }
 
     fn text(&self) -> String {
-        std::fs::read_to_string(self.editor.project().join("assets/editor/curve.txt"))
-            .unwrap_or_default()
+        std::fs::read_to_string(self.editor.project().join(DOCUMENT)).unwrap_or_default()
     }
 
     fn label(&self) -> String {

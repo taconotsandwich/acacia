@@ -260,3 +260,58 @@ pub enum FontStyle {
     /// The oblique face: the upright design, slanted.
     Oblique,
 }
+
+/// CSS `text-shadow`: one copy of the glyphs, moved by an offset, softened by
+/// a blur and drawn in one colour behind the text.
+///
+/// The grammar takes no list, so there is one shadow at most.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum TextShadow {
+    /// No shadow, the initial value.
+    #[default]
+    None,
+    /// A shadow `x` pixels right of and `y` pixels below the text, blurred by
+    /// a radius of `blur` pixels, which is 0 for a hard shadow.
+    Offset {
+        x: f32,
+        y: f32,
+        blur: f32,
+        color: super::Color,
+    },
+}
+
+impl TextShadow {
+    /// The shadow as the drop shadow of the glyphs that cast it, when it is
+    /// blurred.
+    ///
+    /// A blurred shadow is what `drop-shadow()` draws beneath a subtree, so
+    /// it is drawn by the same effect, and its blur is a radius in the same
+    /// sense. A hard shadow is `None`: it is the glyphs drawn again, which
+    /// needs no layer.
+    pub fn blurred(self) -> Option<super::DropShadow> {
+        match self {
+            Self::Offset { x, y, blur, color } if blur > 0.0 => Some(super::DropShadow {
+                offset_x: x,
+                offset_y: y,
+                blur_radius: blur,
+                color: super::ColorOrCurrent::Color(color),
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// `font-size-fit`: the sizes a text may be shaped at so its lines fit the
+/// width of its box.
+///
+/// A fitted text is shaped at the largest size from `min` to `max`, in half
+/// pixel steps, at which no line is wider than its box, or at `min` when no
+/// size is. Its `font-size` still decides what its `em` lengths measure.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum FontSizeFit {
+    /// The text is shaped at its `font-size`, the initial value.
+    #[default]
+    None,
+    /// The text is shaped at a size from `min` to `max` pixels.
+    Range { min: f32, max: f32 },
+}

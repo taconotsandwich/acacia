@@ -1,12 +1,12 @@
 //! The `filter` grammar: what an author writes, and the typed list it means.
 //!
-//! Every function here takes one amount, and CSS lets that amount be left out.
-//! What an omitted amount means is the operation's own identity -- a blur of
-//! nothing, a multiplier of one -- so `grayscale()` is `grayscale(1)` and
-//! parsing never has to ask the cascade what was meant.
+//! Every function but `drop-shadow()` takes one amount, and CSS lets that
+//! amount be left out. What an omitted amount means is the operation's own
+//! identity -- a blur of nothing, a multiplier of one -- so `grayscale()` is
+//! `grayscale(1)` and parsing never has to ask the cascade what was meant.
 
 use super::*;
-use crate::property::{FilterList, FilterOp};
+use crate::property::{ColorOrCurrent, DropShadow, FilterList, FilterOp};
 
 /// `none | <filter-function>+`: what a box's drawn subtree is passed through.
 pub(crate) fn parse_filter<'i>(input: &mut Parser<'i>) -> Result<FilterList, ()> {
@@ -25,8 +25,8 @@ pub(crate) fn parse_filter<'i>(input: &mut Parser<'i>) -> Result<FilterList, ()>
 
 /// One `<filter-function>`.
 ///
-/// A function this engine cannot carry out -- `drop-shadow()`, `hue-rotate()`,
-/// `invert()`, `sepia()`, a URL filter -- is refused rather than dropped from
+/// A function this engine cannot carry out -- `hue-rotate()`, `invert()`,
+/// `sepia()`, a URL filter -- is refused rather than dropped from
 /// the list, so a rule asking for one is dropped whole with a diagnostic
 /// instead of quietly applying the part that was understood.
 fn parse_filter_function<'i>(input: &mut Parser<'i>) -> Result<FilterOp, ()> {
@@ -58,6 +58,7 @@ fn read_filter_function<'i>(
         "grayscale" => FilterOp::Grayscale(amount(input, 1.0)?.min(1.0)),
         "opacity" => FilterOp::Opacity(amount(input, 1.0)?.min(1.0)),
         "saturate" => FilterOp::Saturate(amount(input, 1.0)?),
+        "drop-shadow" => FilterOp::DropShadow(drop_shadow(input)?),
         _ => return Err(ParseError::custom(())),
     };
     Ok(op)
@@ -71,6 +72,39 @@ fn blur_radius<'i>(input: &mut Parser<'i>) -> Result<f32, ParseError<()>> {
     }
     match parse_length_percentage(input) {
         Ok(LengthPercentage::Px(px)) if px >= 0.0 => Ok(px),
+        Ok(_) | Err(()) => Err(ParseError::custom(())),
+    }
+}
+
+/// `<color>? && <length>{2,3}`: the offsets, the blur radius, and the colour,
+/// which may come before or after the lengths. An omitted blur is none and an
+/// omitted colour is the element's own `color`, as `box-shadow` reads them.
+fn drop_shadow<'i>(input: &mut Parser<'i>) -> Result<DropShadow, ParseError<()>> {
+    let leading = input.try_parse(parse_color_or_current).ok();
+    let offset_x = shadow_length(input)?;
+    let offset_y = shadow_length(input)?;
+    let blur_radius = input.try_parse(shadow_length).unwrap_or(0.0);
+    if blur_radius < 0.0 {
+        return Err(ParseError::custom(()));
+    }
+    let color = match leading {
+        Some(color) => color,
+        None => input
+            .try_parse(parse_color_or_current)
+            .unwrap_or(ColorOrCurrent::CurrentColor),
+    };
+    Ok(DropShadow {
+        offset_x,
+        offset_y,
+        blur_radius,
+        color,
+    })
+}
+
+/// One `<length>` of a shadow, in pixels.
+fn shadow_length<'i>(input: &mut Parser<'i>) -> Result<f32, ParseError<()>> {
+    match parse_length_percentage(input) {
+        Ok(LengthPercentage::Px(px)) => Ok(px),
         Ok(_) | Err(()) => Err(ParseError::custom(())),
     }
 }

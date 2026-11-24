@@ -145,8 +145,9 @@ fn edits_classes_and_keeps_the_outline() {
 
 #[test]
 fn edits_explicit_attributes_without_id_aliases() {
-    let edited = edit_ui_element_field(None, MARKUP, "start", "attr:aria-label", "Begin").unwrap();
-    assert!(edited.contains("aria-label=\"Begin\""));
+    let edited =
+        edit_ui_element_field(None, MARKUP, "start", "attr:accessibility-label", "Begin").unwrap();
+    assert!(edited.contains("accessibility-label=\"Begin\""));
 
     let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:data-acacia-id", "other")
         .unwrap_err()

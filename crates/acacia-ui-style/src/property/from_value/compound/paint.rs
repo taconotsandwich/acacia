@@ -27,6 +27,19 @@ pub(super) fn shadow(value: UiShadow) -> Option<BoxShadow> {
     })
 }
 
+pub(super) fn drop_shadow(value: UiDropShadow) -> Option<DropShadow> {
+    Some(DropShadow {
+        offset_x: pixels(value.offset_x)?,
+        offset_y: pixels(value.offset_y)?,
+        blur_radius: nonnegative(pixels(value.blur)?)?,
+        color: if value.current_color.into() {
+            ColorOrCurrent::CurrentColor
+        } else {
+            ColorOrCurrent::Color(color(value.color)?)
+        },
+    })
+}
+
 pub(super) fn gradient(value: UiGradient, arena: &[u8]) -> Option<Gradient> {
     let stops = list(arena, value.stops)?;
     if stops.len() < 2 {
@@ -43,14 +56,24 @@ pub(super) fn gradient(value: UiGradient, arena: &[u8]) -> Option<Gradient> {
             },
             center: position(radial.position)?,
         },
+        UiGradientGeometryData::Conic(conic) => GradientGeometry::Conic {
+            from: Angle::from_radians(conic.from.radians)?,
+            center: position(conic.position)?,
+        },
     };
+    let conic = matches!(geometry, GradientGeometry::Conic { .. });
     let stops = stops
         .into_iter()
         .map(|stop| {
             Some(GradientStop {
                 color: color(stop.color)?,
                 position: match stop.position.get() {
-                    Some(value) => Some(axis(value)?),
+                    // A conic line runs around a point, where a length means
+                    // nothing; its stops are shares of a turn.
+                    Some(value) => match axis(value)? {
+                        LengthPercentage::Px(_) if conic => return None,
+                        position => Some(position),
+                    },
                     None => None,
                 },
             })

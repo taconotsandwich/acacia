@@ -85,19 +85,3 @@ pub extern "C" fn acacia_ui_canvas_mount_set(
         }
     }
 }
-
-/// Whether `entity` is a live canvas, reporting why when it is not.
-fn require_canvas(
-    world: &acacia_ecs::World,
-    entity: acacia_core::Entity,
-) -> Result<(), StatusCode> {
-    if !world.is_alive(entity) {
-        set_last_error("entity is not alive");
-        return Err(StatusCode::EntityDead);
-    }
-    if world.get_component::<acacia_ui::UICanvas>(entity).is_none() {
-        set_last_error("entity has no UICanvas");
-        return Err(StatusCode::ComponentNotFound);
-    }
-    Ok(())
-}

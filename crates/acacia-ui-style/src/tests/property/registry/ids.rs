@@ -167,6 +167,17 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
         "scrollbar-transition",
         "thumb-size 150ms ease-out 150ms",
     ),
+    (320, "mix-blend-mode", "multiply"),
+    (340, "fill", "#00ff00"),
+    (341, "fill-rule", "evenodd"),
+    (360, "text-stroke-width", "2px"),
+    (361, "text-stroke-color", "red"),
+    (362, "text-shadow", "2px 3px red"),
+    (363, "font-size-fit", "8px 32px"),
+    (440, "perspective", "400px"),
+    (441, "perspective-origin", "left 30%"),
+    (442, "backface-visibility", "hidden"),
+    (443, "hit-test-alpha", "0.5"),
 ];
 
 #[test]
@@ -297,6 +308,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("animation", "fade 1s ease-in 2s 3 reverse both paused"),
         ("text-decoration", "underline wavy 2px red"),
         ("outline", "2px dashed red"),
+        ("text-stroke", "2px red"),
     ];
     let names: Vec<&str> = shorthand_css_names().collect();
     let sampled: Vec<&str> = sample.iter().map(|(name, _)| *name).collect();

@@ -2,6 +2,7 @@ use super::*;
 
 #[cfg(feature = "embedded-font")]
 mod raster;
+mod stroke;
 
 /// A key for a glyph of a face that is drawn upright and not instanced to a
 /// weight, which every test here that is not about those inputs wants.

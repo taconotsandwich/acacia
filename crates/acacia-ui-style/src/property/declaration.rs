@@ -12,7 +12,9 @@
 
 use super::*;
 use crate::dimension::Angle;
-use crate::transform::{Scale, TransformList, TransformOrigin, Translate};
+use crate::transform::{
+    BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate,
+};
 use crate::transition::TransitionTarget;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -237,6 +239,16 @@ pub enum CssProperty {
     Translate(Translate),
     Scale(Scale),
     Rotate(Angle),
+    /// `perspective`: how far in front of this box the eye its children are
+    /// seen from stands.
+    Perspective(Perspective),
+    /// `perspective-origin`: where over this box that eye stands, as a
+    /// fraction of the box's own border box.
+    PerspectiveOrigin(TransformOrigin),
+    /// `backface-visibility`: whether this box is drawn, and hit, while it is
+    /// turned away from the viewer.
+    BackfaceVisibility(BackfaceVisibility),
+    HitTestAlpha(f32),
 
     BorderImageSource(String),
     /// Sides plus the `fill` keyword.
@@ -257,14 +269,33 @@ pub enum CssProperty {
     ClipPath(ClipPath),
 
     /// `mask-image`: the image whose channel says how much of the box and its
-    /// descendants survives. Empty when the box is unmasked, exactly as
-    /// [`CssProperty::BackgroundImage`] is empty when there is no backdrop.
-    MaskImage(String),
+    /// descendants survives, written exactly as a
+    /// [`CssProperty::BackgroundImage`] is.
+    MaskImage(BackgroundImage),
     /// `mask-mode`: which channel of that image is read.
     MaskMode(MaskMode),
+
+    /// `fill`: the colour that paints the inside of a drawn path.
+    Fill(Color),
+    /// `fill-rule`: how a drawn path decides which points it encloses.
+    FillRule(FillRule),
 
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.
     Filter(FilterList),
     BackdropFilter(FilterList),
+
+    /// `mix-blend-mode`: how the box's drawn subtree is laid onto what lies
+    /// beneath it.
+    MixBlendMode(BlendMode),
+
+    /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
+    /// outline, in pixels. Zero draws none.
+    TextStrokeWidth(f32),
+    /// `text-stroke-color`: what colour that stroke is drawn in.
+    TextStrokeColor(ColorOrCurrent),
+    /// `text-shadow`: a shadow of the glyphs, offset, blurred and in one colour.
+    TextShadow(TextShadow),
+    /// `font-size-fit`: the range of sizes a text is fitted to its box from.
+    FontSizeFit(FontSizeFit),
 }

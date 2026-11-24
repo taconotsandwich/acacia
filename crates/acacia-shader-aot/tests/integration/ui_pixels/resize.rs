@@ -1,7 +1,7 @@
 use acacia_gpu::TextureFormat;
 use acacia_render::ScreenSize;
 use acacia_ui_paint::{
-    ClipId, ClipShape, UiDrawEntryId, UiFilterOp, UiLayerEffect, UiLayerId, UiOverlayDrawList,
+    ClipId, ClipShape, UiColorMatrix, UiDrawEntryId, UiEffect, UiLayerId, UiOverlayDrawList,
 };
 
 use super::{CanvasMode, SIZE, configured_world, render_prepared, scene};
@@ -51,10 +51,10 @@ fn resized_attachments_bound_overlay_and_camera_clips_when_window_metrics_lag() 
             // Production camera canvases own a surface; effects are nested
             // inside it rather than composited straight onto scene depth.
             if matches!(mode, CanvasMode::Camera { .. }) {
-                effects.push(UiLayerEffect::None);
+                effects.push(Vec::new());
             }
             if isolated {
-                effects.push(UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]));
+                effects.push(vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))]);
             }
             let mut list = scene(&effects);
             let clip = list.clips.push_rect(ClipId::ROOT, [20.0, 20.0, 16.0, 16.0]);
@@ -107,12 +107,12 @@ fn resized_backdrop_capture_uses_its_source_attachment_extent() {
     };
     let mut list = scene(&[]);
     let layer = list.layers.open(UiLayerId::ROOT, 1, 6.0);
-    list.layers.set_effect(
+    list.layers.set_chain(
         layer,
-        UiLayerEffect::Backdrop {
-            filters: vec![UiFilterOp::Brightness(0.5)],
-            opacity: 1.0,
-        },
+        vec![
+            UiEffect::Backdrop,
+            UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+        ],
     );
     let clip = list
         .clips

@@ -32770,6 +32770,126 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Ask for a capture of the next frame rendered to the screen.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_request")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_request_native(IntPtr out_handle);
+
+    internal static StatusCode acacia_screen_capture_request(IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_request_native(out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_request_native(out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_request", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Poll the status of a screen capture (0=Pending, 1=Done, 2=Error).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_poll")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_poll_native(ulong handle, IntPtr out_status);
+
+    internal static StatusCode acacia_screen_capture_poll(ulong handle, IntPtr out_status)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_poll_native(handle, out_status);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_poll_native(handle, out_status);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_poll", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the width and height of the frame a screen capture copied, known once a frame has taken it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_size_native(ulong handle, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_screen_capture_size(ulong handle, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_size_native(handle, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_size_native(handle, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_size", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Copy a finished screen capture, tight RGBA8 rows from the top, as much of it as fits.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_get_data")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_get_data_native(ulong handle, IntPtr out_ptr, int buf_len);
+
+    internal static StatusCode acacia_screen_capture_get_data(ulong handle, IntPtr out_ptr, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_get_data_native(handle, out_ptr, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_get_data_native(handle, out_ptr, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_get_data", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Release a screen capture, freeing its pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_capture_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_capture_release_native(ulong handle);
+
+    internal static StatusCode acacia_screen_capture_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_capture_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_capture_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_capture_release", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Exchange one bounded little-endian script/reference data-plane packet in place.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_exchange")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -34923,6 +35043,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new runtime Texture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create_from_image")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_texture2d_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
+
+    internal static StatusCode acacia_texture2d_create_from_image(IntPtr data, int len, byte srgb, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create_from_image", __ffiStart);
         }
     }
 
@@ -39031,6 +39175,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_mount_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_render_texture_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_render_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
+
+    internal static StatusCode acacia_ui_element_render_texture_set(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_render_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_render_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_render_texture_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    /// <summary>Show an applied RGBA8Srgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_texture_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
+
+    internal static StatusCode acacia_ui_element_texture_set(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_texture_set_native(canvas_entity, element_slot, element_generation, texture);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_texture_set", __ffiStart);
         }
     }
 

@@ -1,5 +1,7 @@
 //! The shapes a window's pointer takes.
 
+use std::sync::Arc;
+
 use acacia_ecs::World;
 use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 
@@ -42,6 +44,14 @@ impl crate::WindowState {
                     self.cursor_visible = true;
                 }
                 self.cursor_icon = *icon;
+                self.cursor_image = None;
+            }
+            WindowCommand::SetCursorImage { image, .. } => {
+                if self.cursor_icon == WindowCursorIcon::Hidden {
+                    self.cursor_visible = true;
+                }
+                self.cursor_icon = WindowCursorIcon::Default;
+                self.cursor_image = Some(image.clone());
             }
             _ => {}
         }
@@ -105,6 +115,7 @@ impl crate::WindowCommand {
             Self::SetCursorIcon { icon, .. } => Some(PointerOperation::Icon {
                 default: *icon == WindowCursorIcon::Default,
             }),
+            Self::SetCursorImage { .. } => Some(PointerOperation::CustomImage { reset: false }),
             _ => None,
         }
     }
@@ -140,3 +151,46 @@ pub enum WindowCursorIcon {
     RowResize,
     Hidden,
 }
+
+/// A picture a window's pointer takes instead of one of the
+/// [`WindowCursorIcon`] shapes.
+///
+/// The pixels are straight-alpha RGBA8, rows top to bottom, which is what the
+/// platforms take a cursor in. The hotspot is the pixel that points, counted
+/// from the top-left corner. [`WindowCursorImage::new`] is the way to build
+/// one: it refuses what no platform would show and keeps the hotspot on the
+/// picture, so a backend can hand the result over unchecked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowCursorImage {
+    pub rgba: Arc<[u8]>,
+    pub width: u16,
+    pub height: u16,
+    pub hotspot: [u16; 2],
+}
+
+impl WindowCursorImage {
+    /// The widest and tallest picture a cursor may be. Platforms differ in
+    /// what they draw past this, so the engine promises no more than it.
+    pub const MAX_SIZE: u16 = 256;
+
+    /// A cursor picture, or `None` when it is empty, larger than
+    /// [`Self::MAX_SIZE`] on a side, or `rgba` does not hold exactly four
+    /// bytes for each pixel. A hotspot off the picture moves to its nearest
+    /// edge.
+    pub fn new(rgba: Arc<[u8]>, width: u16, height: u16, hotspot: [u16; 2]) -> Option<Self> {
+        let sized = (1..=Self::MAX_SIZE).contains(&width) && (1..=Self::MAX_SIZE).contains(&height);
+        if !sized || rgba.len() != usize::from(width) * usize::from(height) * 4 {
+            return None;
+        }
+        Some(Self {
+            rgba,
+            width,
+            height,
+            hotspot: [hotspot[0].min(width - 1), hotspot[1].min(height - 1)],
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/cursor/mod.rs"]
+mod tests;

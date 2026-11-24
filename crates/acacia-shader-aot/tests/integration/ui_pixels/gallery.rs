@@ -1,4 +1,4 @@
-use super::{CanvasMode, SIZE, assert_pixel, render_configured};
+use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
 use acacia_ecs::World;
 use acacia_ui::systems::*;
 use acacia_ui::{
@@ -6,6 +6,7 @@ use acacia_ui::{
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
+use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 const RED: [u8; 32] = [
@@ -17,6 +18,15 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
     let data = match context.key() {
         "fixture.png" => RED.to_vec(),
         "mask.png" => [255, 255, 255, 128].repeat(8),
+        // Blue on the left half of each row and red on the right.
+        "halves.png" => [
+            [0, 0, 255, 255],
+            [0, 0, 255, 255],
+            [255, 0, 0, 255],
+            [255, 0, 0, 255],
+        ]
+        .concat()
+        .repeat(2),
         _ => return None,
     };
     assert!(context.upload_texture(&acacia_image::Texture {
@@ -109,7 +119,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     world.insert_resource(UiFrameContext::default());
     world.insert_resource(UiDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(acacia_ui_text::GlyphAtlas::new());
+    world.insert_resource(GlyphAtlas::new());
     world.insert_resource(UiDrawList::new());
     world.insert_resource(UiOverlayDrawList::new());
     world.insert_resource(UiScreenCameraDrawList::new());
@@ -132,7 +142,7 @@ fn settle(world: &mut World) {
     ui_paint_system(world);
 }
 
-fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
+pub(super) fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
     let list = world.remove_resource::<UiDrawList>().unwrap();
     let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
     let mut sources = UiDynamicImageSources::new();
@@ -141,23 +151,24 @@ fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
             sources.register(source, UiDynamicSourceFormat::Rgba8);
         }
     }
-    let pixels = render_configured(
-        gpu,
-        list,
-        acacia_gpu::TextureFormat::Rgba8Unorm,
-        CanvasMode::Overlay,
-        |world| {
-            world.insert_resource(entries);
-            world.insert_resource(acacia_loader::AssetServer::new());
-            let mut resolvers = UiImageResolvers::new();
-            resolvers.register(resolve);
-            world.insert_resource(resolvers);
-            world.insert_resource(sources);
-            let mut pumps = UiDynamicFramePumps::new();
-            pumps.register(pump);
-            world.insert_resource(pumps);
-        },
-    );
+    // Text samples the glyphs paint placed in the fixture's atlas, so the frame
+    // draws with that atlas, and the fixture gets it back for its next paint.
+    let atlas = world.remove_resource::<GlyphAtlas>().unwrap();
+    let (format, mode) = (acacia_gpu::TextureFormat::Rgba8Unorm, CanvasMode::Overlay);
+    let (mut frame, feature) = configured_world(gpu, list, format, mode, |world| {
+        world.insert_resource(entries);
+        world.insert_resource(atlas);
+        world.insert_resource(acacia_loader::AssetServer::new());
+        let mut resolvers = UiImageResolvers::new();
+        resolvers.register(resolve);
+        world.insert_resource(resolvers);
+        world.insert_resource(sources);
+        let mut pumps = UiDynamicFramePumps::new();
+        pumps.register(pump);
+        world.insert_resource(pumps);
+    });
+    let pixels = render_prepared(gpu, &frame, feature.as_ref(), format, mode, [SIZE; 2]);
+    world.insert_resource(frame.remove_resource::<GlyphAtlas>().unwrap());
     world.insert_resource(UiDrawList::new());
     world.insert_resource(UiOverlayDrawList::new());
     pixels
@@ -458,5 +469,166 @@ fn authored_vector_path_strokes_whole_edges_between_sharp_joins_after_a_clipped_
     assert_pixel(&pixels, [4, 4], [0, 0, 0, 255], 1);
     for middle in [[32, 51], [42, 32], [21, 32]] {
         assert_pixel(&pixels, middle, [255, 0, 0, 255], 2);
+    }
+}
+
+#[test]
+fn authored_vector_fill_covers_its_inside_and_softens_its_edge_outward() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } vector-path { position: absolute; width: 64px; height: 64px; fill: #00ff00; }";
+    let mut world = authored(
+        css,
+        r#"<vector-path d="M 16.75 16 H 48 V 48 H 16.75 Z" stroke-width="0"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [32, 32], [0, 255, 0, 255], 2);
+    assert_pixel(&pixels, [17, 32], [0, 255, 0, 255], 2);
+    // The edge lies a quarter pixel into pixel 16, whose middle is a quarter
+    // pixel outside it: a quarter covered, and none of the next one out.
+    assert_pixel(&pixels, [16, 32], [0, 64, 0, 255], 3);
+    assert_pixel(&pixels, [15, 32], [0, 0, 0, 255], 1);
+}
+
+#[test]
+fn authored_vector_fill_rule_cuts_a_hole_under_the_stroke() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } vector-path { position: absolute; width: 64px; height: 64px; color: red; fill: #00ff00; fill-rule: evenodd; }";
+    let mut world = authored(
+        css,
+        r#"<vector-path d="M 8 8 H 56 V 56 H 8 Z M 24 24 H 40 V 40 H 24 Z" stroke-width="2"></vector-path>"#,
+        false,
+        SIZE,
+    );
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [16, 32], [0, 255, 0, 255], 2);
+    assert_pixel(&pixels, [32, 32], [0, 0, 0, 255], 1);
+    for edge in [[8, 32], [24, 32], [39, 32], [32, 55]] {
+        assert_pixel(&pixels, edge, [255, 0, 0, 255], 2);
+    }
+    assert_pixel(&pixels, [4, 32], [0, 0, 0, 255], 1);
+}
+
+#[test]
+fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let css = "#image { display: none; } ui-draw { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
+    let mut world = authored(css, r#"<ui-draw id="draw"></ui-draw>"#, false, SIZE);
+    let shape = |kind, bounds, fill, data: &str| acacia_ui::UiDrawItem {
+        kind,
+        fill_rule: acacia_ui::UiFillRule::NonZero,
+        bounds,
+        fill,
+        stroke: [1.0, 0.0, 0.0, 1.0],
+        stroke_width: 0.0,
+        font_size: 16.0,
+        data: data.into(),
+    };
+    let items = vec![
+        acacia_ui::UiDrawItem {
+            stroke_width: 2.0,
+            ..shape(
+                acacia_ui::UiDrawKind::Rect,
+                [8.0, 8.0, 24.0, 24.0],
+                [0.0, 1.0, 0.0, 1.0],
+                "",
+            )
+        },
+        shape(
+            acacia_ui::UiDrawKind::Path,
+            [40.0, 8.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 1.0],
+            "M 0 0 H 16 V 16 H 0 Z",
+        ),
+        shape(
+            acacia_ui::UiDrawKind::Text,
+            [8.0, 40.0, 0.0, 0.0],
+            [1.0; 4],
+            "W",
+        ),
+    ];
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let (_, state) = store.iter_mut().next().unwrap();
+        let element = state.element_handle("draw").unwrap();
+        assert_eq!(
+            acacia_ui::replace_presentation_draw_list(state, element, items),
+            Ok(true)
+        );
+    }
+    settle(&mut world);
+    let pixels = draw(&gpu, &mut world);
+    assert_pixel(&pixels, [20, 20], [0, 255, 0, 255], 2);
+    for edge in [[8, 20], [7, 20], [31, 20], [20, 32]] {
+        assert_pixel(&pixels, edge, [255, 0, 0, 255], 2);
+    }
+    assert_pixel(&pixels, [4, 20], [0, 0, 0, 255], 1);
+    assert_pixel(&pixels, [48, 16], [0, 0, 255, 255], 2);
+    assert_pixel(&pixels, [36, 16], [0, 0, 0, 255], 1);
+    let pixels = pixels.as_slice();
+    let lit = (40..60)
+        .flat_map(|y| (8..32).map(move |x| super::pixel(pixels, [x, y])))
+        .filter(|texel| texel[0] > 128 && texel[1] > 128 && texel[2] > 128)
+        .count();
+    assert!(lit > 4, "the text item paints its glyph: {lit} lit pixels");
+    assert_pixel(pixels, [60, 60], [0, 0, 0, 255], 1);
+}
+
+#[test]
+fn a_vector_image_fills_its_outlines_fitted_and_cut_to_its_box() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Covering the 48 by 24 box scales the 16 pixel drawing three times over
+    // and centres it, so only its middle band lands in the box, hole and all.
+    let css = "#image { display: none; } #icon { position: absolute; left: 8px; top: 8px; width: 48px; height: 24px; object-fit: cover; }";
+    let mut world = authored(css, r#"<img id="icon" src="assets/icon.svg">"#, false, SIZE);
+    let shape = |path: &str, even_odd, color| acacia_ui_core::UiVectorShape {
+        path: path.into(),
+        even_odd,
+        color,
+    };
+    let drawing = acacia_ui_core::UiVectorImage {
+        size: [16.0, 16.0],
+        shapes: vec![
+            shape("M 0 0 H 16 V 4 H 0 Z", false, [0.0, 0.0, 1.0, 1.0]),
+            shape(
+                "M 0 4 H 16 V 12 H 0 Z M 6 6 H 10 V 10 H 6 Z",
+                true,
+                [1.0, 0.0, 0.0, 1.0],
+            ),
+            shape("M 0 12 H 16 V 16 H 0 Z", false, [0.0, 1.0, 0.0, 1.0]),
+        ],
+    };
+    let id = acacia_core::AssetId::new();
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(acacia_ui_core::UiVectorImageLoader);
+    let mut catalog = acacia_loader::DevelopmentCatalog::new();
+    let type_name = <acacia_ui_core::UiVectorImage as acacia_core::Asset>::TYPE_NAME;
+    catalog.register(
+        id,
+        type_name,
+        "caches/builds/icon.bin",
+        Some("assets/icon.svg"),
+    );
+    server.add_catalog(catalog);
+    let bytes = drawing.to_bytes().unwrap();
+    let _held = server.load_from_bytes::<acacia_ui_core::UiVectorImage>(id, &bytes);
+    world.insert_resource(server);
+    settle(&mut world);
+    let pixels = draw(&gpu, &mut world);
+    for inside in [[14, 20], [50, 12], [50, 28]] {
+        assert_pixel(&pixels, inside, [255, 0, 0, 255], 2);
+    }
+    // The hole, and the bands the fit pushed above and below the box.
+    for outside in [[32, 20], [32, 4], [32, 38], [4, 20]] {
+        assert_pixel(&pixels, outside, [0, 0, 0, 255], 1);
     }
 }

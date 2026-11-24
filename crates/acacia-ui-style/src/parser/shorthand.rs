@@ -135,6 +135,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         expand: expand_outline,
         longhands: &["outline-width", "outline-color", "outline-style"],
     },
+    Shorthand {
+        name: "text-stroke",
+        expand: super::text_paint::expand_text_stroke,
+        longhands: &["text-stroke-width", "text-stroke-color"],
+    },
 ];
 
 /// The expansion for `name`, when `name` is a shorthand.

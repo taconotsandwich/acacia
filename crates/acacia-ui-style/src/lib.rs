@@ -16,6 +16,7 @@ mod style_rules;
 pub use style_rules::StyleRules;
 pub mod property;
 pub mod pseudo;
+pub mod range_class;
 pub mod selector;
 pub mod specified;
 pub mod transform;
@@ -54,21 +55,23 @@ pub use property::registry::{
 pub use property::{
     AlignContent, AlignItems, Appearance, BackgroundBox, BackgroundImage, BackgroundPosition,
     BackgroundPositionAxis, BackgroundRepeat, BackgroundRepeatStyle, BackgroundSize,
-    BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue, BoxShadow,
-    BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty, CubicBezier,
-    Cursor, Direction, Display, FillMode, FillRule, FilterList, FilterOp, FlexDirection, FlexWrap,
-    FontStyle, GeneratedContent, Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine,
-    ImageRendering, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto,
-    LineHeight, LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes,
-    OverflowWrap, Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents,
-    Position, RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength,
-    ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility,
-    ShapeRadius, Sides, StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextSpacing, TextTransform, TimingFunction, TouchAction,
-    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UserSelect,
-    Visibility, WhiteSpace, WordBreak, ZIndex,
+    BackgroundSizeValue, BlendMode, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
+    BoxShadow, BoxSizing, ClipPath, Color, ColorOrCurrent, ContainerType, Corners, CssProperty,
+    CubicBezier, Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FillRule,
+    FilterList, FilterOp, FlexDirection, FlexWrap, FontSizeFit, FontStyle, GeneratedContent,
+    Gradient, GradientGeometry, GradientStop, GridAutoFlow, GridLine, ImageRendering,
+    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    LinearDirection, MaskMode, ObjectFit, OutlineStyle, Overflow, OverflowAxes, OverflowWrap,
+    Overscroll, PlaceholderColor, PlayState, PlaybackDirection, PointerEvents, Position,
+    RadialGradientShape, ScrollbarButtonShape, ScrollbarColor, ScrollbarLength, ScrollbarMotion,
+    ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ShapeRadius,
+    Sides, StepPosition, Steps, TextAlign, TextDecorationLine, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextShadow, TextSpacing, TextTransform, TimingFunction,
+    TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
+pub use range_class::{RangeClass, RangeClassError};
 pub use selector::{
     CanonicalSelector, DomAccess, PseudoElement, SelectorMatch, SelectorMatchError, StateReach,
     match_selector_text, parse_selector_list,
@@ -78,7 +81,10 @@ pub use specified::{
     SpecifiedValue, StyleDiagnostic, StyleRefusal, presentation_declaration,
     presentation_declarations,
 };
-pub use transform::{Scale, Transform, TransformList, TransformOp, TransformOrigin, Translate};
+pub use transform::{
+    BackfaceVisibility, Perspective, Scale, Transform, TransformList, TransformOp, TransformOrigin,
+    Translate,
+};
 pub use transition::{
     Transition, TransitionTarget, declares_movement, transition_for, transitions,
 };

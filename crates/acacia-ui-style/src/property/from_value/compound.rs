@@ -29,6 +29,40 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
                             UiTransformOpData::Rotate(radians) => {
                                 TransformOp::Rotate(Angle::from_radians(radians)?)
                             }
+                            UiTransformOpData::TranslateZ(distance) => {
+                                TransformOp::TranslateZ(finite(distance)?)
+                            }
+                            UiTransformOpData::Scale3d(scale) => TransformOp::Scale3d(
+                                finite(scale.x)?,
+                                finite(scale.y)?,
+                                finite(scale.z)?,
+                            ),
+                            UiTransformOpData::Rotate3d(rotation) => TransformOp::Rotate3d(
+                                [
+                                    finite(rotation.x)?,
+                                    finite(rotation.y)?,
+                                    finite(rotation.z)?,
+                                ],
+                                Angle::from_radians(rotation.radians)?,
+                            ),
+                            UiTransformOpData::Perspective(distance) => {
+                                TransformOp::Perspective(nonnegative(distance)?)
+                            }
+                            UiTransformOpData::Matrix3d(matrix) => {
+                                let columns = [
+                                    matrix.column0,
+                                    matrix.column1,
+                                    matrix.column2,
+                                    matrix.column3,
+                                ];
+                                let entries: [f32; 16] =
+                                    std::array::from_fn(|index| columns[index / 4][index % 4]);
+                                entries
+                                    .iter()
+                                    .all(|entry| entry.is_finite())
+                                    .then_some(())?;
+                                TransformOp::Matrix3d(entries)
+                            }
                         })
                     })
                     .collect::<Option<_>>()?,
@@ -56,6 +90,9 @@ pub(super) fn resolve<'a>(data: UiPropertyValueData, arena: &'a [u8]) -> Option<
                         }
                         UiFilterItemData::Saturate(value) => {
                             FilterOp::Saturate(nonnegative(value)?)
+                        }
+                        UiFilterItemData::DropShadow(shadow) => {
+                            FilterOp::DropShadow(paint::drop_shadow(shadow)?)
                         }
                     })
                 })
@@ -183,6 +220,31 @@ convert!(
     ClipPath => Clip, Vec<BoxShadow> => Shadows, Vec<TimingFunction> => Timings,
     Vec<crate::transition::TransitionTarget> => Properties, Vec<Option<String>> => AnimationNames,
 );
+
+/// A text shadow travels as a shadow list of at most one shadow: no spread,
+/// never inset, and a blur that is not negative. Any other list is one the
+/// grammar would have refused.
+impl FromStyleValue for TextShadow {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        let TypedValue::Shadows(shadows) = value else {
+            return None;
+        };
+        match shadows.as_slice() {
+            [] => Some(Self::None),
+            [shadow]
+                if shadow.blur_radius >= 0.0 && shadow.spread_radius == 0.0 && !shadow.inset =>
+            {
+                Some(Self::Offset {
+                    x: shadow.offset_x,
+                    y: shadow.offset_y,
+                    blur: shadow.blur_radius,
+                    color: shadow.color,
+                })
+            }
+            _ => None,
+        }
+    }
+}
 
 impl FromStyleValue for Vec<f32> {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {

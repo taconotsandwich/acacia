@@ -46,7 +46,7 @@ pub(super) fn route_step(
             .collect(),
         any_focused_input: false,
         candidate_area: None,
-        cursor: acacia_window::WindowCursorIcon::default(),
+        cursor: window::UiWindowCursor::default(),
         focus_took: None,
         hover_stale: false,
     };
@@ -283,7 +283,7 @@ pub(super) fn route_step(
 
             // The pan, last, and then the frame's whole answer about what
             // moved.
-            scrolling.pan(state, panned);
+            scrolling.pan(state, panned, now);
             answer.hover_stale |=
                 scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
 
@@ -313,7 +313,7 @@ pub(super) fn route_step(
             // Canvases are visited topmost first and the first one holding the
             // pointer answers, the way a deeper hit answers over a shallower.
             if !cursor_stated && let Some(bound) = primary.bound() {
-                answer.cursor = window::cursor_icon(state, bound);
+                answer.cursor = window::window_cursor(state, bound);
                 cursor_stated = true;
             }
         }

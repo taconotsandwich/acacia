@@ -224,6 +224,53 @@ impl Surface {
     pub fn format(&self) -> TextureFormat {
         self.configuration.format
     }
+
+    /// The usage the surface is configured with, which every frame it gives
+    /// carries.
+    #[must_use]
+    pub fn usage(&self) -> TextureUsages {
+        self.configuration.usage
+    }
+
+    /// The usages the surface can be configured with.
+    #[must_use]
+    pub fn supported_usage(&self) -> TextureUsages {
+        self.capabilities.usages
+    }
+
+    /// Reconfigure the surface so the frames it gives from now on also carry
+    /// `usage`. A surface that does not support it, or fails to reconfigure,
+    /// keeps its configuration and reports the error.
+    pub fn add_usage(&mut self, usage: TextureUsages) -> Result<(), GpuError> {
+        let previous = self.configuration.usage;
+        let Some(widened) = widened_usage(previous, self.capabilities.usages, usage)? else {
+            return Ok(());
+        };
+        self.configuration.usage = widened;
+        if let Err(error) = self.owner.configure_surface(self.raw, &self.configuration) {
+            self.configuration.usage = previous;
+            return Err(error.into());
+        }
+        Ok(())
+    }
+}
+
+/// The usage a surface configured with `configured` takes to also carry
+/// `usage`: none when it already does, an error when `supported` lacks it.
+fn widened_usage(
+    configured: TextureUsages,
+    supported: TextureUsages,
+    usage: TextureUsages,
+) -> Result<Option<TextureUsages>, GpuError> {
+    if configured.contains(usage) {
+        return Ok(None);
+    }
+    if !supported.contains(configured | usage) {
+        return Err(GpuError::UnsupportedSurfaceFormat(format!(
+            "requested usage {usage:?} is unavailable"
+        )));
+    }
+    Ok(Some(configured | usage))
 }
 
 impl Drop for Surface {

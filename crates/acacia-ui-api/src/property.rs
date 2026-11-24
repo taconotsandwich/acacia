@@ -126,4 +126,14 @@ state_properties! {
     FOCUS_WITHIN = 1017, "focus-within", [Boolean], READ;
     /// The width of a vector-path stroke, in local pixels.
     STROKE_WIDTH = 1018, "stroke-width", [Number], WRITE | BIND;
+    /// Runs of a text field's value drawn in a class of their own: a syntax
+    /// colour, a composition or a spelling mark. Each names a class the
+    /// document's stylesheet selects on its own, which may set the colour,
+    /// the weight and the decoration of the run.
+    TEXT_RANGES = 1050, "text-ranges", [RangeList], WRITE;
+    /// What a text field has selected: the range starts at the anchor, where
+    /// the selection was begun, and ends at the focus, where the caret is, so
+    /// a range selected leftwards ends before it starts. Offsets are UTF-8
+    /// bytes of the value, and a selection names no class.
+    TEXT_SELECTION = 1051, "text-selection", [Range], READ | WRITE;
 }

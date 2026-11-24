@@ -16,7 +16,6 @@ use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiScrollAlig
 
 use super::element_of;
 use crate::MountedUiInstance;
-use crate::UiActionSource;
 use crate::action_stream::UiActionStream;
 use crate::systems::push_scroll;
 
@@ -35,11 +34,13 @@ pub fn try_presentation_set_scroll_offset(
     let Some(delta) = crate::systems::scroll::scroll_to(state, node, offset) else {
         return Ok(false);
     };
+    let window = state.target_window;
     push_scroll(
         stream,
         canvas,
-        UiActionSource::new(state, node),
-        state.target_window,
+        state,
+        node,
+        window,
         UiActionModifiers::EMPTY,
         delta,
     );
@@ -65,7 +66,8 @@ pub fn try_presentation_scroll_into_view(
         push_scroll(
             stream.as_deref_mut(),
             canvas,
-            UiActionSource::new(state, node),
+            state,
+            node,
             window,
             UiActionModifiers::EMPTY,
             delta,

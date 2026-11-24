@@ -21,6 +21,14 @@ pub fn ui_paint_system(world: &mut World) {
     if !world.resources().contains::<UiGradientRamps>() {
         world.insert_resource(UiGradientRamps::new());
     }
+    // The image masks `hit-test-alpha` reads are asked for here and built by
+    // the upload, so they too outlive a frame.
+    if !world
+        .resources()
+        .contains::<acacia_ui_paint::UiImageCoverage>()
+    {
+        world.insert_resource(acacia_ui_paint::UiImageCoverage::default());
+    }
     let frame_context = ui_frame_context(world);
     let prepared_world_text = super::world_text::prepare_world_text(world);
     let resources = world.resources();
@@ -39,8 +47,20 @@ pub fn ui_paint_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    if let Some(atlas) = resources.borrow::<acacia_ui_text::GlyphAtlas>() {
+    if let Some(mut atlas) = resources.borrow_mut::<acacia_ui_text::GlyphAtlas>() {
+        if let Some(mut fonts) = resources.borrow_mut::<acacia_ui_text::FontSystem>() {
+            super::draw::shape_draw_lists(&mut store, &mut fonts, &mut atlas);
+        }
         super::super::text::refresh_document_glyph_uvs(&mut store, &atlas);
+    }
+    if let Some(server) = resources.borrow::<acacia_loader::AssetServer>() {
+        super::vector::resolve_vector_images(&mut store, &server);
+    }
+    if let Some(mut coverage) = resources.borrow_mut::<acacia_ui_paint::UiImageCoverage>() {
+        super::super::input::share_coverage(
+            store.iter_mut().map(|(_, state)| state),
+            &mut coverage,
+        );
     }
 
     // A placed mounted canvas is drawn by its host, at its element, so it is
@@ -66,7 +86,7 @@ pub fn ui_paint_system(world: &mut World) {
         let batch_start = overlay_builder.batch_len();
         let surface = state.render_mode != crate::canvas::RenderMode::ScreenSpaceOverlay;
         if surface {
-            overlay_builder.push_layer(0.0, acacia_ui_paint::UiLayerEffect::None);
+            overlay_builder.push_layer(0.0, Vec::new());
         }
 
         super::mount::paint_canvas(*entity, state, &mut mounts, &mut overlay_builder);
@@ -111,28 +131,7 @@ pub fn ui_paint_system(world: &mut World) {
             view_index,
             view_count,
             layout_size,
-            screen_rect: frame_context
-                .window_sizes
-                .get(&state.target_window)
-                .copied()
-                .and_then(|(vp_w, vp_h)| {
-                    let scale_factor = frame_context.window_scale(state.target_window);
-                    let authoring_rect = authoring_screen_camera_target(
-                        state,
-                        frame_context.authoring_preview.as_ref(),
-                    )
-                    .map(|target| target.rect);
-                    let runtime_viewport =
-                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
-                    screen_space_rect(
-                        state,
-                        vp_w,
-                        vp_h,
-                        scale_factor,
-                        authoring_rect,
-                        runtime_viewport,
-                    )
-                }),
+            screen_rect: canvas_screen_rect(state, &frame_context),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,

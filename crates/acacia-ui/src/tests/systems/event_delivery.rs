@@ -5,25 +5,18 @@ use super::*;
 use acacia_ui_api::UiElementId;
 use acacia_window::WindowInputFrames;
 
-const NESTED: &str = r#"<html><head><style>
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
-#outer, #middle, #inner { width: 200px; height: 200px; }
-</style></head><body><div id="outer"><div id="middle"><div id="inner"></div></div></div></body></html>"#;
-
-const CLICK: u32 = UiEventId::Click.bit();
-
-/// Mount the nested document and let `author` write the event masks the
-/// compiler will write once the attributes exist.
-fn nested(author: impl FnOnce(&mut MountedUiInstance, [u32; 3])) -> (World, [u32; 3]) {
-    let (mut world, entity) = input_canvas(NESTED, 200, 200);
-    let nodes = ["#outer", "#middle", "#inner"].map(|id| node_index(&world, entity, id));
-    author(
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(entity)
-            .unwrap(),
-        nodes,
+/// Mount three nested elements, each carrying the event attributes given for
+/// it, outermost first.
+fn nested(attributes: [&str; 3]) -> (World, [u32; 3]) {
+    let [outer, middle, inner] = attributes;
+    let markup = format!(
+        r#"<html><head><style>
+html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
+#outer, #middle, #inner {{ width: 200px; height: 200px; }}
+</style></head><body><div id="outer" {outer}><div id="middle" {middle}><div id="inner" {inner}></div></div></div></body></html>"#
     );
+    let (world, entity) = input_canvas(&markup, 200, 200);
+    let nodes = ["#outer", "#middle", "#inner"].map(|id| node_index(&world, entity, id));
     (world, nodes)
 }
 
@@ -55,7 +48,7 @@ fn element(world: &World, node: u32) -> UiElementId {
 
 #[test]
 fn an_action_reaches_only_its_own_element_when_no_ancestor_listens() {
-    let (mut world, [_, _, inner]) = nested(|_, _| {});
+    let (mut world, [_, _, inner]) = nested(["", "", ""]);
 
     let clicks = click(&mut world, UiEventId::Click);
 
@@ -64,10 +57,8 @@ fn an_action_reaches_only_its_own_element_when_no_ancestor_listens() {
 }
 
 #[test]
-fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
-    let (mut world, [outer, _, inner]) = nested(|state, [outer, _, _]| {
-        state.dom.nodes[outer as usize].on_events = CLICK;
-    });
+pub(super) fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
+    let (mut world, [outer, _, inner]) = nested([r#"data-on="click""#, "", ""]);
 
     let clicks = click(&mut world, UiEventId::Click);
 
@@ -91,9 +82,7 @@ fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
 
 #[test]
 fn an_ancestor_hears_only_the_events_it_named() {
-    let (mut world, [_, _, inner]) = nested(|state, [outer, _, _]| {
-        state.dom.nodes[outer as usize].on_events = CLICK;
-    });
+    let (mut world, [_, _, inner]) = nested([r#"data-on="click""#, "", ""]);
 
     let presses = click(&mut world, UiEventId::Press);
 
@@ -107,10 +96,8 @@ fn an_ancestor_hears_only_the_events_it_named() {
 
 #[test]
 fn listeners_are_reached_nearest_first() {
-    let (mut world, [outer, middle, inner]) = nested(|state, [outer, middle, _]| {
-        state.dom.nodes[outer as usize].on_events = CLICK;
-        state.dom.nodes[middle as usize].on_events = CLICK;
-    });
+    let (mut world, [outer, middle, inner]) =
+        nested([r#"data-on="click""#, r#"data-on="hover click""#, ""]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -121,12 +108,12 @@ fn listeners_are_reached_nearest_first() {
 }
 
 #[test]
-fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
-    let (mut world, [_, middle, inner]) = nested(|state, [outer, middle, _]| {
-        state.dom.nodes[outer as usize].on_events = CLICK;
-        state.dom.nodes[middle as usize].on_events = CLICK;
-        state.dom.nodes[middle as usize].stop_events = CLICK;
-    });
+pub(super) fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
+    let (mut world, [_, middle, inner]) = nested([
+        r#"data-on="click""#,
+        r#"data-on="click" data-on-stop="click""#,
+        "",
+    ]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -138,10 +125,7 @@ fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
 
 #[test]
 fn an_event_that_stops_where_it_happened_reaches_no_ancestor() {
-    let (mut world, [_, _, inner]) = nested(|state, [outer, _, inner]| {
-        state.dom.nodes[outer as usize].on_events = CLICK;
-        state.dom.nodes[inner as usize].stop_events = CLICK;
-    });
+    let (mut world, [_, _, inner]) = nested([r#"data-on="click""#, "", r#"data-on-stop="click""#]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -153,10 +137,7 @@ fn an_event_that_stops_where_it_happened_reaches_no_ancestor() {
 
 #[test]
 fn an_ancestor_that_only_stops_an_event_receives_no_copy() {
-    let (mut world, [_, _, inner]) = nested(|state, [outer, middle, _]| {
-        state.dom.nodes[outer as usize].on_events = CLICK;
-        state.dom.nodes[middle as usize].stop_events = CLICK;
-    });
+    let (mut world, [_, _, inner]) = nested([r#"data-on="click""#, r#"data-on-stop="click""#, ""]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()

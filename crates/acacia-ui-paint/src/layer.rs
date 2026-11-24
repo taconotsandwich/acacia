@@ -21,7 +21,10 @@ mod effect;
 mod plan;
 mod surface;
 
-pub use effect::{COLOR_IDENTITY, UiColorTransform, UiFilterPass, UiLayerComposite};
+pub use effect::{
+    COLOR_IDENTITY, UiBlendMode, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId,
+    UiEffectPass, UiLayerComposite,
+};
 pub use plan::{
     UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans,
     ui_layer_steps, ui_layer_view_end,
@@ -79,80 +82,6 @@ pub enum UiMaskMode {
     Luminance,
 }
 
-/// One operation a filtered layer's pixels are put through.
-///
-/// The amounts are multipliers rather than the percentages an author may have
-/// written, and a blur carries the standard deviation itself rather than the
-/// distance it reaches: how far a layer's surface has to grow for one is the
-/// tree's own question, answered once when the layer is opened.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum UiFilterOp {
-    /// Gaussian blur of this standard deviation, in layer pixels.
-    Blur(f32),
-    /// Scale the colour by this multiplier.
-    Brightness(f32),
-    /// Push the colour away from mid grey by this multiplier.
-    Contrast(f32),
-    /// Drain this fraction of the colour.
-    Grayscale(f32),
-    /// Scale the alpha by this multiplier.
-    Opacity(f32),
-    /// Scale the distance from luminance by this multiplier.
-    Saturate(f32),
-}
-
-/// What composites a layer into the one above it.
-///
-/// A layer exists because something wants to be applied to a subtree once
-/// rather than to each box in it. That something is here, and it is the whole
-/// reason the subtree was isolated: a layer carrying [`UiLayerEffect::None`]
-/// resolves into a surface and is drawn back unchanged, which is exactly what
-/// the subtree would have looked like undisturbed.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub enum UiLayerEffect {
-    /// Draw the layer back as it is.
-    #[default]
-    None,
-    /// Scale what the layer drew by a mask image, read over the layer's own
-    /// bounds so the mask covers the subtree rather than any one box of it.
-    Mask {
-        source: crate::instance::UiImageSource,
-        mode: UiMaskMode,
-    },
-    /// Put what the layer drew through these operations, in order, each
-    /// reading what the one before it wrote.
-    Filter(Vec<UiFilterOp>),
-    /// Filter only the parent's paint preceding this layer.
-    Backdrop {
-        filters: Vec<UiFilterOp>,
-        opacity: f32,
-    },
-}
-
-impl UiLayerEffect {
-    /// The image this effect samples, or `None` when it samples none.
-    ///
-    /// Everything that resolves images for a frame reads this, so a mask is
-    /// asked of the asset server and measured on the GPU by the very code that
-    /// answers for a background image, and a dynamic source used as a mask
-    /// needs nothing of its own.
-    pub fn image_source(&self) -> Option<&crate::instance::UiImageSource> {
-        match self {
-            Self::None | Self::Filter(_) | Self::Backdrop { .. } => None,
-            Self::Mask { source, .. } => Some(source),
-        }
-    }
-
-    /// The operations a filter applies, or nothing when this is no filter.
-    pub fn filter_ops(&self) -> &[UiFilterOp] {
-        match self {
-            Self::None | Self::Mask { .. } => &[],
-            Self::Filter(ops) => ops,
-            Self::Backdrop { filters, .. } => filters,
-        }
-    }
-}
-
 #[derive(Debug, Clone)]
 struct UiLayerNode {
     parent: UiLayerId,
@@ -164,7 +93,7 @@ struct UiLayerNode {
     /// nothing. A layer with no content resolves into no surface.
     content: Option<[f32; 4]>,
     reach: f32,
-    effect: UiLayerEffect,
+    chain: Vec<UiEffect>,
 }
 
 impl UiLayerNode {
@@ -177,7 +106,7 @@ impl UiLayerNode {
             batch_count: 0,
             content: None,
             reach: 0.0,
-            effect: UiLayerEffect::None,
+            chain: Vec::new(),
         }
     }
 }
@@ -238,20 +167,20 @@ impl UiLayerTree {
             batch_count: 0,
             content: None,
             reach: reach.max(0.0),
-            effect: UiLayerEffect::None,
+            chain: Vec::new(),
         });
         id
     }
 
-    /// Say what composites `layer`.
+    /// Say what `layer` is put through on its way into the one above it.
     ///
     /// Kept apart from opening the layer because the two answer to different
-    /// things: how far the effect reads is what the surface has to cover, and
-    /// is known as soon as the subtree is isolated, while the effect itself is
+    /// things: how far the chain reads is what the surface has to cover, and
+    /// is known as soon as the subtree is isolated, while the chain itself is
     /// read off the style that asked for the isolation.
-    pub fn set_effect(&mut self, layer: UiLayerId, effect: UiLayerEffect) {
+    pub fn set_chain(&mut self, layer: UiLayerId, chain: Vec<UiEffect>) {
         if let Some(node) = self.nodes.get_mut(layer.index()) {
-            node.effect = effect;
+            node.chain = chain;
         }
     }
 
@@ -316,23 +245,24 @@ impl UiLayerTree {
         self.nodes.get(layer.index()).map(|node| node.parent)
     }
 
-    /// What composites `layer` into the one above it.
-    pub fn effect(&self, layer: UiLayerId) -> &UiLayerEffect {
+    /// The effects `layer` is put through, in order. A layer with none is
+    /// drawn back as it is.
+    pub fn chain(&self, layer: UiLayerId) -> &[UiEffect] {
         self.nodes
             .get(layer.index())
-            .map_or(&UiLayerEffect::None, |node| &node.effect)
+            .map_or(&[], |node| &node.chain)
     }
 
-    /// Every layer that carries an effect, with the effect, in opening order.
+    /// Every layer that carries an effect, with its chain, in opening order.
     ///
     /// The root is never here: nothing composites it.
-    pub fn effects(&self) -> impl Iterator<Item = (UiLayerId, &UiLayerEffect)> + '_ {
+    pub fn chains(&self) -> impl Iterator<Item = (UiLayerId, &[UiEffect])> + '_ {
         self.nodes
             .iter()
             .enumerate()
             .skip(1)
-            .filter(|(_, node)| node.effect != UiLayerEffect::None)
-            .map(|(index, node)| (UiLayerId(index as u32), &node.effect))
+            .filter(|(_, node)| !node.chain.is_empty())
+            .map(|(index, node)| (UiLayerId(index as u32), node.chain.as_slice()))
     }
 
     /// How far outside its content whatever composites `layer` reads.

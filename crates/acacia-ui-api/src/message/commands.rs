@@ -42,6 +42,9 @@ impl UiMessage<'_> {
             C::TrySetClass(a) => {
                 self.string(a.class)?;
             }
+            C::TryReplaceSelection(a) => {
+                self.string(a.text)?;
+            }
             C::TrySet(a) => self.property(a.value)?,
             C::TrySetBinding(a) => self.value(a.value)?,
             C::ApplyBindings(a) => {
@@ -52,6 +55,11 @@ impl UiMessage<'_> {
             C::ReplaceCollection(a) => {
                 for record in self.list(a.records)? {
                     self.record(record)?;
+                }
+            }
+            C::ReplaceDrawList(a) => {
+                for record in self.list(a.records)? {
+                    self.string(record.data)?;
                 }
             }
             C::ApplyCollectionDiff(a) => {
@@ -83,6 +91,9 @@ impl UiMessage<'_> {
             }
             C::ResolveState(a) => {
                 self.string(a.name)?;
+            }
+            C::FindAll(a) => {
+                self.string(a.selector)?;
             }
             _ => {}
         }

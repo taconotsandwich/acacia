@@ -31,12 +31,26 @@ use super::popup::PopupStack;
 use super::publish::push_scroll;
 use super::scroll;
 use super::scroll::wheel::Reach;
-use super::{ControlKind, UiActionSource, control_kind};
+use super::{ControlKind, control_kind};
 
 /// What the wheel moved on hosts the routing pass has not reached yet, by
 /// canvas. A host comes after the canvases mounted in it, and publishes what
 /// its boxes took on its own turn.
 pub(super) type Carried = HashMap<acacia_core::Entity, Vec<(u32, [f32; 2])>>;
+
+/// What a canvas's touch pan did this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Panned {
+    /// No pan is running: none was, one only began, or one was cancelled.
+    Nothing,
+    /// The pan's finger is down and did not move.
+    Resting,
+    /// The pan dragged the content of the element by the pixels, with
+    /// positive carrying it right and down.
+    Moved(u32, [f32; 2]),
+    /// The pan's finger lifted.
+    Lifted,
+}
 
 /// Where the primary pointer's wheel reports go: what they landed on, and
 /// then the element each host holds the canvas at, outwards. `bar` is the
@@ -305,11 +319,19 @@ impl<'a> Scrolling<'a> {
         }
     }
 
-    /// Move the box a pan drags by the pixels the contact dragged the content,
-    /// with positive carrying it right and down.
-    pub(super) fn pan(&mut self, state: &mut MountedUiInstance, panned: Option<(u32, [f32; 2])>) {
-        if let Some((node, travel)) = panned {
-            self.moved.extend(scroll::travel(state, node, travel));
+    /// Move the box a pan drags by the pixels the contact dragged the content.
+    /// Each box it moves holds the pan until it ends, and lifting the finger
+    /// at `now` flings the boxes it was still moving.
+    pub(super) fn pan(&mut self, state: &mut MountedUiInstance, panned: Panned, now: f64) {
+        match panned {
+            Panned::Moved(node, travel) => {
+                let moved = scroll::travel(state, node, travel);
+                scroll::wheel::touch::follow(state, &moved, now);
+                self.moved.extend(moved);
+            }
+            Panned::Resting => {}
+            Panned::Lifted => scroll::wheel::touch::release(state, true, now),
+            Panned::Nothing => scroll::wheel::touch::release(state, false, now),
         }
     }
 
@@ -320,7 +342,7 @@ impl<'a> Scrolling<'a> {
     /// moved to have no place until layout runs.
     pub(super) fn publish(
         self,
-        state: &MountedUiInstance,
+        state: &mut MountedUiInstance,
         mut stream: Option<&mut UiActionStream>,
         canvas: acacia_core::Entity,
         window: WindowId,
@@ -336,7 +358,8 @@ impl<'a> Scrolling<'a> {
             push_scroll(
                 stream.as_deref_mut(),
                 canvas,
-                UiActionSource::new(state, node),
+                state,
+                node,
                 window,
                 modifiers,
                 delta,

@@ -18,7 +18,7 @@ use acacia_ui_api::{
 
 use super::from_value::TypedValue;
 use super::*;
-use crate::transform::{Scale, TransformOrigin, Translate};
+use crate::transform::{Perspective, Scale, TransformOrigin, Translate};
 
 mod compound;
 
@@ -87,6 +87,7 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
+    FontSizeFit,
     BackgroundSize,
     BackgroundRepeat,
     Sides<BorderImageWidthValue>,
@@ -166,6 +167,14 @@ impl ToStyleValue for ZIndex {
             Self::Auto => keyword("auto"),
             Self::Integer(value) => TypedValue::Integer(i64::from(value)),
         })
+    }
+}
+
+/// A picture reads as nothing, since writing back the fallback alone would
+/// drop the picture.
+impl ToStyleValue for Cursor {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        self.keyword().map(keyword)
     }
 }
 
@@ -352,6 +361,15 @@ impl ToStyleValue for GeneratedContent {
             // No box is not an empty one, and an `attr()` is never stored.
             Self::None | Self::Attr(_) => None,
         }
+    }
+}
+
+impl ToStyleValue for Perspective {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::None => keyword("none"),
+            Self::Distance(distance) => pixels(distance),
+        })
     }
 }
 

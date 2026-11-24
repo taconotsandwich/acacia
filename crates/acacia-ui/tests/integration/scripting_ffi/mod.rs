@@ -14,6 +14,7 @@ use acacia_ui::{UiEventId, UiEventPhase};
 use std::sync::{Arc, Mutex};
 
 mod direct;
+mod render_texture;
 
 fn setup() -> World {
     let mut world = World::new();

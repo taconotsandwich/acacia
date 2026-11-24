@@ -17,6 +17,8 @@
 mod collection_focus;
 #[path = "property.rs"]
 mod property;
+#[path = "text_selection.rs"]
+mod text_selection;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -24,7 +26,7 @@ use acacia_ui_api::{
     UiBindingId, UiBindingReadback, UiBindingUpdate, UiCommandError, UiCommandResult,
     UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
     UiFocusDirection, UiHitTestResult, UiPresentationCommand, UiPresentationCommandData,
-    UiSliceRef, UiValue,
+    UiPropertyId, UiSliceRef, UiValue,
 };
 
 use super::arena::{UiMessageArena, arena_slice};
@@ -85,6 +87,19 @@ pub(super) fn apply_commands(
     results
 }
 
+/// Whether `command` reads geometry, which only the frame's layout answers.
+///
+/// Such a read is held until layout has settled, so it answers with the box
+/// the frame lays the element out at, on the frame its document mounts too,
+/// rather than with the box the frame started from.
+pub(super) fn reads_layout(command: &UiPresentationCommand) -> bool {
+    match command.data() {
+        Ok(UiPresentationCommandData::TryGet(args)) => args.property == UiPropertyId::RECT,
+        Ok(UiPresentationCommandData::HitTestWindow(_)) => true,
+        _ => false,
+    }
+}
+
 /// Apply one decoded command.
 ///
 /// Each arm is one call: the work of a command lives in the helper it names, so
@@ -113,17 +128,22 @@ fn apply_one(
         Command::TryFocusCollectionItem(args) => {
             collection_focus::focus(store, stream, args, arena)
         }
+        Command::TryReplaceSelection(args) => text_selection::replace(store, stream, args, arena),
         Command::TryGetTreeExpanded(args) => boolean_value(read(store, args.element, |state| {
             super::tree::expanded(state, args, arena)
         })),
         Command::TrySetTreeExpanded(args) => changed(write(store, args.element, |state| {
             super::tree::set_expanded(state, args, arena)
         })),
+        Command::ReplaceDrawList(args) => changed(write(store, args.element, |state| {
+            super::draw::replace(state, args, arena)
+        })),
         Command::TryGetDocumentInstance(_)
         | Command::TryFindElement(_)
         | Command::TryFindCollectionItem(_)
         | Command::TryGetCollectionCount(_)
         | Command::ResolveState(_) => super::query::apply(store, arena, data),
+        Command::FindAll(args) => super::query::find_all(store, arena, out, args),
         Command::TryGetState(args) => boolean_value(read(store, args.element, |state| {
             state
                 .custom_state(args.element, args.state)

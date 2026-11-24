@@ -17,6 +17,10 @@ pub enum RenderMode {
 pub enum CanvasScaleMode {
     ConstantPixelSize,
     ScaleWithScreenSize,
+    /// A CSS pixel is 1/96 inch on the monitor the canvas is drawn on, read
+    /// from the monitor's density; a monitor that reports none falls back to
+    /// one CSS pixel per logical pixel, as `ConstantPixelSize` lays out.
+    ConstantPhysicalSize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

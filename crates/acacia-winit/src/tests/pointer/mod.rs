@@ -83,3 +83,18 @@ fn refused_lock_reports_the_applied_mode() {
         Lock::None
     );
 }
+
+/// A backend that draws the platform's shapes draws pictures too, so a window
+/// that can show a pointer at all can show the one a game made for it.
+#[test]
+fn custom_cursor_images_go_wherever_icons_do() {
+    let capabilities = capabilities();
+    assert_eq!(capabilities.custom_images, capabilities.icons);
+}
+
+#[test]
+fn a_checked_cursor_picture_becomes_a_platform_cursor() {
+    let image = acacia_window::WindowCursorImage::new(vec![255; 4 * 4 * 4].into(), 4, 4, [1, 2])
+        .expect("a showable picture");
+    assert!(cursor_source(&image).is_ok());
+}

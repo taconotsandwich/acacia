@@ -156,7 +156,7 @@ pub(super) fn formatted<'a>(
         let items = if hidden {
             Vec::new()
         } else {
-            format::collect_context(state, root, width)
+            super::collect::collect_context(state, root, width)
         };
         let key = Key::of(state, root, width, &items, hidden);
         let boxes = key

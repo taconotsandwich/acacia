@@ -42,7 +42,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::{UiEventKey, UiPropertyId};
 use acacia_ui_layout::{DirtyFlags, LayoutResult, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -62,7 +62,7 @@ use acacia_ui_core::CompiledUiDocument;
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
 pub use node::MountedNode;
-pub(crate) use node::SelectionStyle;
+pub(crate) use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UiSelectionKey};
 
 /// A borrowed read view of one mounted document: the shared authored tree and
@@ -204,6 +204,9 @@ pub struct MountedUiInstance {
     pub measure_cache: HashMap<TextMeasureKey, ShapedText>,
     /// Anonymous inline-formatting contexts and their per-DOM-node fragments.
     pub inline_layout: InlineLayoutState,
+    /// The image alpha masks the canvas hit-tests `hit-test-alpha` against,
+    /// handed over by paint each frame.
+    pub(crate) image_coverage: acacia_ui_paint::UiCoverageMasks,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
     pub(crate) structural_readers: crate::systems::style::RelationIndex,
     pub stylesheets: Vec<Stylesheet>,
@@ -235,6 +238,9 @@ pub struct MountedUiInstance {
     pub(crate) last_style_time_secs: f64,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
+    /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas is
+    /// drawn on, which `ConstantPhysicalSize` divides its viewport by.
+    pub physical_size_scale: f32,
     pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode.
@@ -255,6 +261,10 @@ pub struct MountedUiInstance {
     pub transitions: crate::transition::ActiveTransitions,
     /// Active CSS animations, keyed by DOM node index.
     pub animations: crate::animation::ActiveAnimations,
+    /// Transition and animation events owed to the action stream, published
+    /// by the frame's animation and transition passes. Only an element
+    /// something listens to owes one.
+    pub(crate) motion_events: Vec<(crate::action_stream::UiActionSource, UiEventKey)>,
     /// Per-node geometry cache for incremental paint updates.
     pub geometry_cache: GeometryCache,
     /// The popups this instance is projecting: the authored subgraphs it is
@@ -275,6 +285,9 @@ pub struct MountedUiInstance {
     pub focused_node: Option<u32>,
     pub(crate) logical_focus: Option<keyed_focus::CollectionFocus>,
     pub(crate) pending_selections: Vec<keyed::PendingSelection>,
+    /// Text fields whose selection moved since selection changes were last
+    /// published.
+    pub(crate) pending_text_selections: Vec<crate::systems::PendingTextSelection>,
     pub(crate) pending_focus: Option<keyed_focus::PendingFocus>,
     /// Whether the focus that is seated is focus the control should advertise.
     /// Focus that arrived by keyboard or from the platform always is; focus a
@@ -331,6 +344,8 @@ pub struct MountedUiInstance {
     /// recorded damage stales the semantic tree, so each derivation counts,
     /// and so does a binding slot taking a value that damaged nothing.
     pub(crate) presentation_revision: u64,
+    /// The selector lists queries against this instance have parsed.
+    pub(crate) selectors: select::SelectorCache,
 }
 
 impl MountedUiInstance {
@@ -376,6 +391,7 @@ impl MountedUiInstance {
             atlas_placement_revision: 0,
             measure_cache: HashMap::new(),
             inline_layout: InlineLayoutState::default(),
+            image_coverage: Default::default(),
             pending_layout_structure: Default::default(),
             structural_readers: Default::default(),
             inline_stylesheet_count: seed.stylesheets.len(),
@@ -392,6 +408,7 @@ impl MountedUiInstance {
             last_style_time_secs: 0.0,
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
+            physical_size_scale: 1.0,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
@@ -406,6 +423,7 @@ impl MountedUiInstance {
             mount: None,
             transitions: HashMap::new(),
             animations: HashMap::new(),
+            motion_events: Vec::new(),
             geometry_cache: GeometryCache::new(),
             popups: UiPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),
@@ -413,6 +431,7 @@ impl MountedUiInstance {
             focused_node: None,
             logical_focus: None,
             pending_selections: Vec::new(),
+            pending_text_selections: Vec::new(),
             pending_focus: None,
             focus_visible: false,
             focus_modality: UiFocusModality::default(),
@@ -431,6 +450,7 @@ impl MountedUiInstance {
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),
             presentation_revision: 0,
+            selectors: select::SelectorCache::default(),
         };
         // An unwritten visibility slot must never expose its element, even
         // on the first frame of a new or replacement mount.

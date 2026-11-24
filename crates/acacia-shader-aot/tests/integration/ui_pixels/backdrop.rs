@@ -1,18 +1,13 @@
 use super::{CanvasMode, assert_pixel, render, render_in, scene};
 use acacia_ui_paint::{
-    ClipId, ClipShape, UiDrawList, UiFilterOp, UiLayerEffect, UiLayerId, UiRectInstance,
+    ClipId, ClipShape, UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance,
 };
 
-fn backdrop(list: &mut UiDrawList, parent: UiLayerId, ops: Vec<UiFilterOp>) -> UiLayerId {
+fn backdrop(list: &mut UiDrawList, parent: UiLayerId, ops: Vec<UiEffect>) -> UiLayerId {
     let start = list.batches.len();
     let layer = list.layers.open(parent, start, 6.0);
-    list.layers.set_effect(
-        layer,
-        UiLayerEffect::Backdrop {
-            filters: ops,
-            opacity: 1.0,
-        },
-    );
+    list.layers
+        .set_chain(layer, [vec![UiEffect::Backdrop], ops].concat());
     let clip = list.clips.push_shape(
         ClipId::ROOT,
         ClipShape::Ellipse {
@@ -54,17 +49,22 @@ fn backdrop_reads_earlier_paint_and_preserves_own_content_and_later_siblings() {
             true,
         ),
     ] {
-        let mut list = scene(if isolated {
-            &[UiLayerEffect::None]
+        let surfaces = if isolated {
+            vec![Vec::new()]
         } else {
-            &[]
-        });
+            Vec::new()
+        };
+        let mut list = scene(&surfaces);
         let parent = list
             .layers
             .resolve_order()
             .next()
             .unwrap_or(UiLayerId::ROOT);
-        backdrop(&mut list, parent, vec![UiFilterOp::Brightness(0.5)]);
+        backdrop(
+            &mut list,
+            parent,
+            vec![UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5))],
+        );
         rect(&mut list, [24.0, 24.0], [0.0, 1.0, 0.0, 1.0]);
         rect(&mut list, [32.0, 24.0], [0.0, 0.0, 1.0, 1.0]);
         if isolated {
@@ -85,15 +85,23 @@ fn consecutive_backdrops_read_the_prior_result_with_source_over() {
         return;
     };
     let mut list = scene(&[
-        UiLayerEffect::None,
-        UiLayerEffect::Filter(vec![UiFilterOp::Opacity(0.5)]),
+        Vec::new(),
+        vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5))],
     ]);
     let parent = list
         .layers
         .parent(list.layers.resolve_order().next().unwrap())
         .unwrap();
-    backdrop(&mut list, parent, vec![UiFilterOp::Brightness(0.5)]);
-    backdrop(&mut list, parent, vec![UiFilterOp::Brightness(0.5)]);
+    backdrop(
+        &mut list,
+        parent,
+        vec![UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5))],
+    );
+    backdrop(
+        &mut list,
+        parent,
+        vec![UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5))],
+    );
     rect(&mut list, [24.0, 24.0], [0.0, 1.0, 0.0, 1.0]);
     list.layers.close(parent, list.batches.len());
     let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
@@ -108,7 +116,11 @@ fn an_empty_backdrop_box_captures_the_existing_render_target() {
         return;
     };
     let mut list = UiDrawList::new();
-    backdrop(&mut list, UiLayerId::ROOT, vec![UiFilterOp::Contrast(0.0)]);
+    backdrop(
+        &mut list,
+        UiLayerId::ROOT,
+        vec![UiEffect::ColorMatrix(UiColorMatrix::contrast(0.0))],
+    );
     let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [28, 28], [128, 128, 128, 255], 2);
     assert_pixel(&pixels, [20, 20], [0, 0, 0, 255], 1);
@@ -120,11 +132,15 @@ fn a_backdrop_on_a_later_empty_canvas_reads_the_previous_canvas() {
         return;
     };
     let mut list = UiDrawList::new();
-    let first = backdrop(&mut list, UiLayerId::ROOT, vec![UiFilterOp::Contrast(0.0)]);
+    let first = backdrop(
+        &mut list,
+        UiLayerId::ROOT,
+        vec![UiEffect::ColorMatrix(UiColorMatrix::contrast(0.0))],
+    );
     let second = backdrop(
         &mut list,
         UiLayerId::ROOT,
-        vec![UiFilterOp::Brightness(0.5)],
+        vec![UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5))],
     );
     list.layers.set_canvas(
         first,
@@ -163,7 +179,11 @@ fn a_fully_transparent_backdrop_filter_leaves_the_parent_pixels_unchanged() {
         return;
     };
     let mut list = scene(&[]);
-    backdrop(&mut list, UiLayerId::ROOT, vec![UiFilterOp::Opacity(0.0)]);
+    backdrop(
+        &mut list,
+        UiLayerId::ROOT,
+        vec![UiEffect::ColorMatrix(UiColorMatrix::opacity(0.0))],
+    );
     let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [28, 28], [255, 0, 0, 255], 1);
 }
@@ -176,7 +196,7 @@ fn backdrop_blur_reads_neighboring_parent_pixels_before_its_own_clip() {
     let mut list = scene(&[]);
     list.rect_instances[0] =
         UiRectInstance::solid([16.0, 16.0], [12.0, 24.0], [1.0, 0.0, 0.0, 1.0]);
-    backdrop(&mut list, UiLayerId::ROOT, vec![UiFilterOp::Blur(2.0)]);
+    backdrop(&mut list, UiLayerId::ROOT, vec![UiEffect::Blur(2.0)]);
     rect(&mut list, [24.0, 24.0], [0.0, 1.0, 0.0, 1.0]);
     let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
     let blurred = super::pixel(&pixels, [30, 28]);
@@ -194,14 +214,15 @@ fn backdrop_visibility_blends_the_filtered_image_with_its_parent() {
     let layer = backdrop(
         &mut list,
         UiLayerId::ROOT,
-        vec![UiFilterOp::Brightness(0.5)],
+        vec![UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5))],
     );
-    list.layers.set_effect(
+    list.layers.set_chain(
         layer,
-        UiLayerEffect::Backdrop {
-            filters: vec![UiFilterOp::Brightness(0.5)],
-            opacity: 0.5,
-        },
+        vec![
+            UiEffect::Backdrop,
+            UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+        ],
     );
     let pixels = render(&gpu, list, acacia_gpu::TextureFormat::Rgba8Unorm);
     assert_pixel(&pixels, [28, 28], [192, 0, 0, 255], 2);

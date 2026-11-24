@@ -12,6 +12,17 @@ params = [
 doc = "Create a new runtime Texture with the given dimensions and format."
 
 [[functions]]
+name = "acacia_texture2d_create_from_image"
+returns = "StatusCode"
+params = [
+    { name = "data", type = "*const u8" },
+    { name = "len", type = "i32" },
+    { name = "srgb", type = "u8" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new runtime Texture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU."
+
+[[functions]]
 name = "acacia_texture2d_destroy"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]

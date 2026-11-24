@@ -22,7 +22,7 @@ use crate::gradient::UiGradientRamps;
 use crate::instance::{
     UiGradientGpuInstance, UiImageGpuInstance, UiImageSource, UiRectInstance, UiTextInstance,
 };
-use crate::layer::ui_layer_view_end;
+use crate::layer::{UiEffect, ui_layer_view_end};
 use crate::pipeline::{UiPipelineRes, UiPipelines};
 
 mod assets;
@@ -68,6 +68,8 @@ struct UiImageUploadInput<'a> {
     pipeline_res: &'a UiPipelineRes,
     image_sources: &'a [UiImageSource],
     image_resolvers: Option<&'a UiImageResolvers>,
+    /// Where the alpha of the images some element hit-tests with is kept.
+    coverage: Option<&'a mut crate::UiImageCoverage>,
 }
 
 // ---------------------------------------------------------------------------
@@ -195,6 +197,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let asset_server = resources.borrow::<AssetServer>();
     let image_resolvers = resources.borrow::<UiImageResolvers>();
+    let mut coverage = resources.borrow_mut::<crate::UiImageCoverage>();
     let Some(pipelines) = resources.borrow::<UiPipelines>() else {
         return;
     };
@@ -267,6 +270,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         if let Some(ramps) = gradient_ramps.as_deref() {
             gpu_buffers.ensure_gradient_ramps(gpu, pipeline_res, ramps)?;
         }
+        // A gradient read as an image -- a mask -- is rasterized whole, once,
+        // and kept only while the frame still names it.
+        gpu_buffers.ensure_gradient_images(gpu, pipeline_res, &upload_scratch.image_sources)?;
         resolve_referenced_ui_images_into(
             gpu_buffers,
             UiImageUploadInput {
@@ -275,6 +281,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
                 pipeline_res,
                 image_sources: &upload_scratch.image_sources,
                 image_resolvers: image_resolvers.as_deref(),
+                coverage: coverage.as_deref_mut(),
             },
             &mut upload_scratch.resolved_images,
         );
@@ -362,10 +369,8 @@ fn ui_image_sources_into(
             sources.push(source.clone());
         }
     }
-    for (_, effect) in draw_list.layers.effects() {
-        let Some(source) = effect.image_source() else {
-            continue;
-        };
+    let chains = draw_list.layers.chains();
+    for source in chains.flat_map(|(_, chain)| chain.iter().filter_map(UiEffect::image_source)) {
         if seen.insert(source.clone()) {
             sources.push(source.clone());
         }

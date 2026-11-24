@@ -177,4 +177,20 @@ public sealed partial class UiPresentation
     /// <summary>Write the <c>stroke-width</c> of <paramref name="element"/>.</summary>
     public bool TrySetStrokeWidth(UiElementId element, double value) =>
         TrySet(element, UiPropertyId.StrokeWidth, UiPropertyValue.Number(value));
+
+    /// <summary>Write the <c>text-ranges</c> of <paramref name="element"/>.</summary>
+    public bool TrySetTextRanges(UiElementId element, IReadOnlyList<UiTextRange> value) =>
+        TrySet(element, UiPropertyId.TextRanges, UiPropertyValue.Ranges(value));
+
+    /// <summary>Read the <c>text-selection</c> of <paramref name="element"/>.</summary>
+    public bool TryGetTextSelection(UiElementId element, out UiTextRange value)
+    {
+        value = default;
+        return TryGet(element, UiPropertyId.TextSelection, out UiPropertyValue? read)
+            && read is { } held && held.TryGetRange(out value);
+    }
+
+    /// <summary>Write the <c>text-selection</c> of <paramref name="element"/>.</summary>
+    public bool TrySetTextSelection(UiElementId element, UiTextRange value) =>
+        TrySet(element, UiPropertyId.TextSelection, UiPropertyValue.Range(value));
 }

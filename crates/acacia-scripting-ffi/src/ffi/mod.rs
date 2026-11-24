@@ -56,6 +56,8 @@ pub mod persistence;
 pub mod profiler;
 #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
 pub mod render_pipeline;
+#[cfg(feature = "acacia-rendering")]
+pub mod screen_capture;
 pub mod script;
 #[cfg(feature = "acacia-rendering2d")]
 pub mod sprite;

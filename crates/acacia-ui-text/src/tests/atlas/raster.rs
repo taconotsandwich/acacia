@@ -30,7 +30,7 @@ fn regular_masks_match_the_upstream_rasterizer_at_sizes_slants_and_subpixel_offs
                         flags,
                     );
                     let expected = upstream.get_image_uncached(fonts.inner_mut(), key).unwrap();
-                    let actual = render_glyph(fonts.inner_mut(), &mut context, key).unwrap();
+                    let actual = render_glyph(fonts.inner_mut(), &mut context, key, 0.0).unwrap();
                     let placement = |image: &SwashImage| {
                         (
                             image.placement.left,

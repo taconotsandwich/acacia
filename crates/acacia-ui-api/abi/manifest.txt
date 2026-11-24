@@ -7,9 +7,9 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 2
-types 151
-events 40
+schema_version 1
+types 161
+events 41
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -251,13 +251,19 @@ record UiGradientRadial size=20 align=4 lifetime=inline
   field shape: UiRadialGradientShape offset=0 size=4 align=4 lifetime=inline
   field position: UiPosition2 offset=4 size=16 align=4 lifetime=inline
 
+record UiGradientConic size=20 align=4 lifetime=inline
+  field from: UiAngle offset=0 size=4 align=4 lifetime=inline
+  field position: UiPosition2 offset=4 size=16 align=4 lifetime=inline
+
 enum UiGradientKind size=4 align=4 repr=u32 lifetime=inline
   variant Linear = 0
   variant Radial = 1
+  variant Conic = 2
 
 union UiGradientGeometry size=24 align=4 discriminant=UiGradientKind payload_offset=4 payload_size=20 lifetime=inline
   variant Linear = 0 payload=UiAngle
   variant Radial = 1 payload=UiGradientRadial
+  variant Conic = 2 payload=UiGradientConic
 
 record UiGradientStop size=32 align=4 lifetime=inline
   field color: [f32; 4] offset=0 size=16 align=4 constraint=finite lifetime=inline
@@ -305,18 +311,52 @@ record UiTransformScale size=8 align=4 lifetime=inline
   field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
 
+record UiTransformScale3d size=12 align=4 lifetime=inline
+  field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
+  field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
+  field z: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
+
+record UiTransformRotation3d size=16 align=4 lifetime=inline
+  field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
+  field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
+  field z: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
+  field radians: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
+
+record UiTransformMatrix3d size=64 align=4 lifetime=inline
+  field column0: [f32; 4] offset=0 size=16 align=4 constraint=finite lifetime=inline
+  field column1: [f32; 4] offset=16 size=16 align=4 constraint=finite lifetime=inline
+  field column2: [f32; 4] offset=32 size=16 align=4 constraint=finite lifetime=inline
+  field column3: [f32; 4] offset=48 size=16 align=4 constraint=finite lifetime=inline
+
 enum UiTransformOpKind size=4 align=4 repr=u32 lifetime=inline
   variant Translate = 0
   variant Scale = 1
   variant Rotate = 2
+  variant TranslateZ = 3
+  variant Scale3d = 4
+  variant Rotate3d = 5
+  variant Perspective = 6
+  variant Matrix3d = 7
 
-union UiTransformOp size=20 align=4 discriminant=UiTransformOpKind payload_offset=4 payload_size=16 lifetime=inline
+union UiTransformOp size=68 align=4 discriminant=UiTransformOpKind payload_offset=4 payload_size=64 lifetime=inline
   variant Translate = 0 payload=UiPosition2
   variant Scale = 1 payload=UiTransformScale
   variant Rotate = 2 payload=f32
+  variant TranslateZ = 3 payload=f32
+  variant Scale3d = 4 payload=UiTransformScale3d
+  variant Rotate3d = 5 payload=UiTransformRotation3d
+  variant Perspective = 6 payload=f32
+  variant Matrix3d = 7 payload=UiTransformMatrix3d
 
 record UiTransformList size=8 align=4 lifetime=arena
   field operations: UiSliceRef element=UiTransformOp offset=0 size=8 align=4 lifetime=arena
+
+record UiDropShadow size=44 align=4 lifetime=inline
+  field offset_x: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field offset_y: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
+  field blur: UiLengthPercentage offset=16 size=8 align=4 lifetime=inline
+  field color: [f32; 4] offset=24 size=16 align=4 constraint=finite lifetime=inline
+  field current_color: u32 offset=40 size=4 align=4 constraint=boolean lifetime=inline
 
 enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Blur = 0
@@ -325,14 +365,16 @@ enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Grayscale = 3
   variant Opacity = 4
   variant Saturate = 5
+  variant DropShadow = 6
 
-union UiFilterItem size=12 align=4 discriminant=UiFilterItemKind payload_offset=4 payload_size=8 lifetime=inline
+union UiFilterItem size=48 align=4 discriminant=UiFilterItemKind payload_offset=4 payload_size=44 lifetime=inline
   variant Blur = 0 payload=UiLengthPercentage
   variant Brightness = 1 payload=f32
   variant Contrast = 2 payload=f32
   variant Grayscale = 3 payload=f32
   variant Opacity = 4 payload=f32
   variant Saturate = 5 payload=f32
+  variant DropShadow = 6 payload=UiDropShadow
 
 record UiFilterList size=8 align=4 lifetime=arena
   field items: UiSliceRef element=UiFilterItem offset=0 size=8 align=4 lifetime=arena
@@ -783,6 +825,36 @@ record UiCommandTreeKeyFlag size=56 align=8 lifetime=arena
   field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
   field expanded: u32 offset=48 size=4 align=4 constraint=boolean lifetime=inline
 
+enum UiDrawKind size=4 align=4 repr=u32 lifetime=inline
+  variant Path = 0
+  variant Rect = 1
+  variant Text = 2
+
+record UiDrawRecord size=72 align=4 lifetime=arena
+  field kind: UiDrawKind offset=0 size=4 align=4 lifetime=inline
+  field fill_rule: UiFillRule offset=4 size=4 align=4 lifetime=inline
+  field bounds: [f32; 4] offset=8 size=16 align=4 constraint=finite lifetime=inline
+  field fill: [f32; 4] offset=24 size=16 align=4 constraint=finite lifetime=inline
+  field stroke: [f32; 4] offset=40 size=16 align=4 constraint=finite lifetime=inline
+  field stroke_width: f32 offset=56 size=4 align=4 constraint=finite lifetime=inline
+  field font_size: f32 offset=60 size=4 align=4 constraint=finite lifetime=inline
+  field data: UiStringRef offset=64 size=8 align=4 lifetime=arena
+
+record UiCommandDrawList size=32 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field records: UiSliceRef element=UiDrawRecord offset=24 size=8 align=4 lifetime=arena
+
+record UiCommandTargetText size=32 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field text: UiStringRef offset=24 size=8 align=4 lifetime=arena
+
+record UiCommandFindAll size=24 align=8 lifetime=arena
+  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field selector: UiStringRef offset=16 size=8 align=4 lifetime=arena
+
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGet = 0
   variant TrySet = 1
@@ -810,6 +882,9 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGetTreeExpanded = 23
   variant TrySetTreeExpanded = 24
   variant TryFocusCollectionItem = 25
+  variant ReplaceDrawList = 26
+  variant TryReplaceSelection = 27
+  variant FindAll = 28
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGet = 0 payload=UiCommandTargetProperty
@@ -838,6 +913,9 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryGetTreeExpanded = 23 payload=UiCommandTreeKey
   variant TrySetTreeExpanded = 24 payload=UiCommandTreeKeyFlag
   variant TryFocusCollectionItem = 25 payload=UiCommandCollectionFocus
+  variant ReplaceDrawList = 26 payload=UiCommandDrawList
+  variant TryReplaceSelection = 27 payload=UiCommandTargetText
+  variant FindAll = 28 payload=UiCommandFindAll
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
@@ -859,6 +937,7 @@ enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant State = 6
   variant DocumentInstance = 7
   variant Property = 8
+  variant Elements = 9
 
 union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=112 lifetime=arena
   variant None = 0
@@ -870,6 +949,7 @@ union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKin
   variant State = 6 payload=UiStateId
   variant DocumentInstance = 7 payload=UiDocumentInstanceId
   variant Property = 8 payload=UiPropertyValue
+  variant Elements = 9 payload=UiSliceRef element=UiElementId
 
 record UiCommandResult size=144 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
@@ -933,6 +1013,7 @@ event Press End payload=Pointer
 event Press Cancel payload=Pointer
 event Click End payload=Pointer
 event Scroll Update payload=Scroll
+event Scroll End payload=None
 event Pan Start payload=Pointer
 event Pan Update payload=Pointer
 event Pan End payload=Pointer

@@ -33,8 +33,14 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     super::super::an_authored_direction_reaches_the_shaper();
     super::super::an_authored_transform_decides_the_text_that_is_shaped();
     super::super::a_transformed_box_is_pointed_at_where_it_is_drawn();
+    super::super::a_tilted_box_is_pointed_at_where_its_near_edge_is_drawn();
+    super::super::a_box_turned_away_with_its_back_hidden_is_not_pointed_at();
     super::super::the_pointer_stops_at_the_shapes_edge();
-    super::super::a_box_that_is_both_filtered_and_masked_nests_the_filter_inside_the_mask();
+    super::super::a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask();
+    super::super::a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colour();
+    super::super::text_shadow::a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs();
+    super::super::a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter();
+    super::super::writing_the_start_angle_turns_the_filled_sector();
 }
 
 fn declaration(name: &str, value: &str) {

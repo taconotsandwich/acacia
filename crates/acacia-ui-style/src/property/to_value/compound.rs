@@ -91,6 +91,23 @@ fn transform(op: TransformOp) -> UiTransformOp {
         }),
         TransformOp::Scale(x, y) => UiTransformOpData::Scale(UiTransformScale { x, y }),
         TransformOp::Rotate(angle) => UiTransformOpData::Rotate(angle.radians()),
+        TransformOp::TranslateZ(distance) => UiTransformOpData::TranslateZ(distance),
+        TransformOp::Scale3d(x, y, z) => UiTransformOpData::Scale3d(UiTransformScale3d { x, y, z }),
+        TransformOp::Rotate3d([x, y, z], angle) => {
+            UiTransformOpData::Rotate3d(UiTransformRotation3d {
+                x,
+                y,
+                z,
+                radians: angle.radians(),
+            })
+        }
+        TransformOp::Perspective(distance) => UiTransformOpData::Perspective(distance),
+        TransformOp::Matrix3d(m) => UiTransformOpData::Matrix3d(UiTransformMatrix3d {
+            column0: [m[0], m[1], m[2], m[3]],
+            column1: [m[4], m[5], m[6], m[7]],
+            column2: [m[8], m[9], m[10], m[11]],
+            column3: [m[12], m[13], m[14], m[15]],
+        }),
     })
 }
 
@@ -102,6 +119,7 @@ fn filter(op: FilterOp) -> UiFilterItem {
         FilterOp::Grayscale(value) => UiFilterItemData::Grayscale(value),
         FilterOp::Opacity(value) => UiFilterItemData::Opacity(value),
         FilterOp::Saturate(value) => UiFilterItemData::Saturate(value),
+        FilterOp::DropShadow(shadow) => UiFilterItemData::DropShadow(paint::drop_shadow(shadow)),
     })
 }
 
@@ -144,6 +162,23 @@ convert!(
     ClipPath => Clip, Vec<BoxShadow> => Shadows, Vec<TimingFunction> => Timings,
     Vec<TransitionTarget> => Properties, Vec<Option<String>> => AnimationNames,
 );
+
+/// A text shadow is a shadow list holding nothing or one unspread shadow.
+impl ToStyleValue for TextShadow {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(TypedValue::Shadows(match *self {
+            Self::None => Vec::new(),
+            Self::Offset { x, y, blur, color } => vec![BoxShadow {
+                offset_x: x,
+                offset_y: y,
+                blur_radius: blur,
+                spread_radius: 0.0,
+                color,
+                inset: false,
+            }],
+        }))
+    }
+}
 
 /// One duration is a value; a list of several has no typed form.
 impl ToStyleValue for Vec<f32> {

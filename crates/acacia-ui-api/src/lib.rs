@@ -64,12 +64,13 @@ pub use binding::{
 pub use command::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCanvas,
     UiCommandCollection, UiCommandCollectionChanges, UiCommandCollectionFocus,
-    UiCommandCollectionRecords, UiCommandError, UiCommandFindElement, UiCommandFindItem,
-    UiCommandHitTest, UiCommandPopupAnchor, UiCommandResult, UiCommandResultValue,
-    UiCommandResultValueData, UiCommandResultValueKind, UiCommandStateName, UiCommandTarget,
-    UiCommandTargetClass, UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState,
-    UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandTreeKey, UiCommandTreeKeyFlag,
-    UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiPresentationCommand,
+    UiCommandCollectionRecords, UiCommandDrawList, UiCommandError, UiCommandFindAll,
+    UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandPopupAnchor,
+    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
+    UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty,
+    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetText,
+    UiCommandTargetValue, UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow,
+    UiCommandWindowDirection, UiDirectResult, UiDrawKind, UiDrawRecord, UiPresentationCommand,
     UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
 };
 pub use geometry::{UiElementRect, UiHitTestResult};
@@ -97,13 +98,14 @@ pub use property::{STATE_PROPERTIES, UiPropertyAccess, UiStateProperty};
 pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
 pub use style::{
     UiAngle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
-    UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDuration, UiEdgeSizes, UiFillRule, UiFilterItem,
-    UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientGeometry,
-    UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiLengthPercentage,
-    UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind,
-    UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps, UiTimingFunction,
-    UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind, UiTrackRepeat,
-    UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformOp, UiTransformOpData,
-    UiTransformOpKind, UiTransformScale,
+    UiClipPolygon, UiCornerRadii, UiCubicBezier, UiDropShadow, UiDuration, UiEdgeSizes, UiFillRule,
+    UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientConic,
+    UiGradientGeometry, UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop,
+    UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue, UiPropertyValueData,
+    UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiStepPosition, UiSteps,
+    UiTimingFunction, UiTimingFunctionData, UiTimingFunctionKind, UiTrack, UiTrackKind,
+    UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformMatrix3d,
+    UiTransformOp, UiTransformOpData, UiTransformOpKind, UiTransformRotation3d, UiTransformScale,
+    UiTransformScale3d,
 };
 pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};

@@ -19,6 +19,7 @@ use acacia_ui_style::{
 use super::*;
 
 mod collection;
+mod select;
 mod style_storage;
 
 /// The document both mounts of these tests share.

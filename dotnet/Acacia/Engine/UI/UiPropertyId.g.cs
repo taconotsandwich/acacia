@@ -190,6 +190,21 @@ public enum UiPropertyId : uint
     ScrollbarTrackPress = 301,
     ScrollbarTransition = 302,
 
+    MixBlendMode = 320,
+
+    Fill = 340,
+    FillRule = 341,
+
+    TextStrokeWidth = 360,
+    TextStrokeColor = 361,
+    TextShadow = 362,
+    FontSizeFit = 363,
+
+    Perspective = 440,
+    PerspectiveOrigin = 441,
+    BackfaceVisibility = 442,
+    HitTestAlpha = 443,
+
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,
@@ -209,4 +224,6 @@ public enum UiPropertyId : uint
     Rect = 1016,
     FocusWithin = 1017,
     StrokeWidth = 1018,
+    TextRanges = 1050,
+    TextSelection = 1051,
 }

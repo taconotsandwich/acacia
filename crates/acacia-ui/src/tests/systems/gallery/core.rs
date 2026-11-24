@@ -46,6 +46,8 @@ pub(super) fn document_images() {
     an_img_paints_the_image_its_src_names();
     object_fit_and_position_reach_paint_as_the_replaced_placement();
     an_attached_surface_is_replaced_content_and_outranks_an_authored_src();
+    vector_image::an_img_naming_a_vector_image_fills_its_drawing_over_its_box();
+    vector_image::cover_cuts_the_drawing_off_at_its_box();
     let (mut world, entity) = input_canvas(
         r#"<html><body><img src="photo.png" alt="Mountain"></body></html>"#,
         100,
@@ -57,6 +59,14 @@ pub(super) fn document_images() {
 
 pub(super) fn vector_paths() {
     vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
+    vector_path::a_filled_path_paints_its_inside_under_its_stroke();
+}
+
+pub(super) fn draw_lists() {
+    draw_list::a_draw_list_paints_its_shapes_in_order_and_its_text_over_them();
+    draw_list::draw_list_text_follows_the_element_font();
+    draw_list::an_empty_list_clears_what_the_element_drew();
+    draw_list::only_a_ui_draw_element_takes_a_list_it_can_draw();
 }
 
 pub(super) fn accessibility() {
@@ -81,6 +91,7 @@ pub(super) fn controls() {
     search_clears_by_escape_or_its_derived_button_and_undo_restores_text();
     a_read_only_field_copies_but_neither_cuts_nor_takes_typing();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
+    a_maxlength_stops_a_field_taking_typed_text_at_it();
     textarea_enter_edits_and_control_enter_submits_the_multiline_value();
     empty_input_paints_its_placeholder_without_entering_the_document();
     native_button_click_still_dispatches_click_event();
@@ -94,6 +105,8 @@ pub(super) fn controls() {
 pub(super) fn actions() {
     a_chord_stands_for_the_command_the_element_named();
     a_release_over_a_compatible_target_drops_on_it_and_then_ends();
+    event_delivery::a_listening_ancestor_receives_a_copy_naming_where_it_happened();
+    event_delivery::an_element_an_event_stops_at_hears_it_and_ends_the_way_up();
 }
 
 pub(super) fn focus() {
@@ -127,6 +140,9 @@ pub(super) fn popups() {
     popup_authored::authored_dialog_submission_closes_and_restores_focus();
     an_open_popup_is_placed_against_the_anchor_it_was_given();
     escape_closes_the_topmost_popup_that_asked_for_it();
+    popup_authored::a_menu_without_room_is_clamped_into_the_window_rather_than_flipped();
+    popup_authored::an_element_keeping_its_secondary_press_raises_no_menu_around_it();
+    popup_tooltip::a_caret_slides_along_the_edge_it_hangs_off();
 }
 
 pub(super) fn collections() {
