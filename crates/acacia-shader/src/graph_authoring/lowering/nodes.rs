@@ -38,6 +38,9 @@ pub(super) fn plan_node(
     variable_types: &HashMap<VariableId, PortType>,
 ) -> Result<NodePlan, Box<GraphDiagnostic>> {
     let key = node.kind.key.as_str();
+    if let Some(plan) = super::textures::plan_node(key) {
+        return Ok(plan);
+    }
     let (kind, category, master) = match key {
         ShaderGraphDescriptorKeys::NODE_CONSTANT_FLOAT => {
             let value = property(node, ShaderGraphDescriptorKeys::PROPERTY_VALUE)
@@ -233,25 +236,6 @@ pub(super) fn plan_node(
         }
         ShaderGraphDescriptorKeys::NODE_VERTEX_COLOR => (NodeKind::VertexColor, fixed(&[], PortType::Color), None),
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
-        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D_LOD => (
-            NodeKind::Sample2DLod,
-            fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D_GRADIENT => (
-            NodeKind::Sample2DGradient,
-            fixed(
-                &[PortType::Texture2D, PortType::Vec2, PortType::Vec2, PortType::Vec2],
-                PortType::Color,
-            ),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D_BIAS => (
-            NodeKind::Sample2DBias,
-            fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
         ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
             NodeKind::NoiseSimplex,
             fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
@@ -352,16 +336,6 @@ pub(super) fn plan_node(
                 None,
             )
         }
-        ShaderGraphDescriptorKeys::NODE_GRADIENT => (
-            NodeKind::Gradient,
-            fixed(&[PortType::Texture2D, PortType::Float], PortType::Color),
-            None,
-        ),
-        ShaderGraphDescriptorKeys::NODE_TEXTURE_SIZE => (
-            NodeKind::TextureSize,
-            fixed(&[PortType::Texture2D], PortType::Vec2),
-            None,
-        ),
         ShaderGraphDescriptorKeys::NODE_CUSTOM_FUNCTION => return super::custom::plan_node(node),
         ShaderGraphDescriptorKeys::NODE_OUTPUT_UNLIT => {
             (NodeKind::Master, NodeCategory::OutputUnlit, Some(MasterType::Unlit))
@@ -382,7 +356,7 @@ pub(super) fn plan_node(
     Ok(NodePlan { kind, category, master })
 }
 
-fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCategory {
+pub(super) fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCategory {
     NodeCategory::Fixed { inputs, output }
 }
 

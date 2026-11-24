@@ -1,7 +1,42 @@
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
-use crate::graph_compiler::PortType;
+use crate::graph_compiler::{NodeKind, PortType};
 use acacia_core::TextureColorSpace;
 use acacia_graph::{GraphDiagnostic, GraphElementId, GraphVariable};
+
+use super::nodes::{NodeCategory, NodePlan, fixed};
+
+/// Plans a node that reads a Texture2D, or returns `None` for any other kind.
+pub(super) fn plan_node(key: &str) -> Option<NodePlan> {
+    let (kind, category) = match key {
+        Keys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D),
+        Keys::NODE_SAMPLE_TEXTURE_2D_LOD => (
+            NodeKind::Sample2DLod,
+            fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
+        ),
+        Keys::NODE_SAMPLE_TEXTURE_2D_GRADIENT => (
+            NodeKind::Sample2DGradient,
+            fixed(
+                &[PortType::Texture2D, PortType::Vec2, PortType::Vec2, PortType::Vec2],
+                PortType::Color,
+            ),
+        ),
+        Keys::NODE_SAMPLE_TEXTURE_2D_BIAS => (
+            NodeKind::Sample2DBias,
+            fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
+        ),
+        Keys::NODE_GRADIENT => (
+            NodeKind::Gradient,
+            fixed(&[PortType::Texture2D, PortType::Float], PortType::Color),
+        ),
+        Keys::NODE_TEXTURE_SIZE => (NodeKind::TextureSize, fixed(&[PortType::Texture2D], PortType::Vec2)),
+        _ => return None,
+    };
+    Some(NodePlan {
+        kind,
+        category,
+        master: None,
+    })
+}
 
 pub(super) fn color_space(variable: &GraphVariable, ty: PortType) -> Result<TextureColorSpace, Box<GraphDiagnostic>> {
     let Some(value) = variable.extensions.get(Keys::TEXTURE_COLOR_SPACE) else {
