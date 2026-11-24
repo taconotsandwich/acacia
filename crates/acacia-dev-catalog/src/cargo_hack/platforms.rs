@@ -9,6 +9,8 @@ pub(super) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-animation-inspection"
         | "acacia-animation2d-import"
         | "acacia-animation3d-import"
+        | "acacia-rendering2d-import"
+        | "acacia-rendering3d-import"
         | "acacia-audio-editor"
         | "acacia-behavior-inspection"
         | "acacia-benchmark-support"

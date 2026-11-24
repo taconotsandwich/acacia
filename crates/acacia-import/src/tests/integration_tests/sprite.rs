@@ -17,7 +17,6 @@ use acacia_asset::{
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
-use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 use crate::pipeline::ImportPipeline;
@@ -47,6 +46,46 @@ struct StoredSpriteAnimationClipOutput {
     frame_durations: Vec<f32>,
     repeat_count: u32,
     direction: String,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredSpriteOutput {
+    mesh: Option<StoredSpriteMeshOutput>,
+    normal_map: Option<AssetId>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredSpriteMeshOutput {
+    vertices: Vec<[f32; 2]>,
+    indices: Vec<u16>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredTextureAtlasOutput {
+    width: u32,
+    height: u32,
+    sprites: Vec<StoredAtlasEntryOutput>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredAtlasEntryOutput {
+    name: String,
+    rect: StoredRectOutput,
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct StoredRectOutput {
+    min: [f32; 2],
+    max: [f32; 2],
+}
+
+impl StoredRectOutput {
+    fn intersects(&self, other: &Self) -> bool {
+        self.min[0] < other.max[0]
+            && self.max[0] > other.min[0]
+            && self.min[1] < other.max[1]
+            && self.max[1] > other.min[1]
+    }
 }
 
 fn execute_request(
@@ -384,7 +423,7 @@ fn manual_mode_uses_per_frame_entries() {
         .output_path
         .clone();
     let atlas_bytes = fs::read(&atlas_path).expect("atlas cache");
-    let stored: StoredTextureAtlas = acacia_binary::from_value(
+    let stored: StoredTextureAtlasOutput = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"),
     )
     .expect("parse atlas");
@@ -430,7 +469,7 @@ fn polygon_mode_writes_sprite_with_mesh() {
         .find(|o| o.type_name == "acacia.render2d.sprite")
         .expect("sprite output");
     let sprite_bytes = fs::read(&sprite.output_path).expect("sprite cache");
-    let stored: StoredSprite = acacia_binary::from_value(
+    let stored: StoredSpriteOutput = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
     )
     .expect("parse sprite");

@@ -21,8 +21,6 @@ mod image_importer;
 mod integration_tests;
 #[cfg(any(test, feature = "import-worker"))]
 mod managed_importer;
-#[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
-mod mesh_importer;
 mod morph_bindings;
 #[cfg(any(test, feature = "import-worker"))]
 mod node_importer;
@@ -36,10 +34,6 @@ mod registry;
 pub mod rename_detect;
 #[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
 mod shader_importer;
-#[cfg(all(feature = "acacia-rendering2d", any(test, feature = "import-worker")))]
-mod sprite_atlas_importer;
-#[cfg(all(feature = "acacia-rendering2d", any(test, feature = "import-worker")))]
-mod sprite_sheet_importer;
 pub mod systems;
 #[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
 mod terrain_data_importer;

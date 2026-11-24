@@ -158,6 +158,8 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-import-core",
     "acacia-animation2d-import",
     "acacia-animation3d-import",
+    "acacia-rendering2d-import",
+    "acacia-rendering3d-import",
     "acacia-tilemap-import",
     "acacia-video-import",
 ];

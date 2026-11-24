@@ -50,7 +50,7 @@ fn sibling_normal_settings_populate_stored_sprite_normal_map() {
     );
 
     let sprite_bytes = fs::read(&sprite_output.output_path).expect("read sprite cache");
-    let stored: StoredSprite = acacia_binary::from_value(
+    let stored: StoredSpriteOutput = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&sprite_bytes).expect("decode sprite AVAL"),
     )
     .expect("parse sprite value");

@@ -73,7 +73,7 @@ pub(super) fn register_enabled_importers(
     }
     #[cfg(feature = "acacia-rendering3d")]
     if package_enabled(PACKAGE_RENDER3D) {
-        crate::acaciadata_importer::register_rendering3d_typed_data(registry);
+        acacia_rendering3d_import::register(registry);
     }
     #[cfg(feature = "acacia-tilemap3d")]
     if package_enabled(PACKAGE_TILEMAP3D) {
@@ -81,8 +81,6 @@ pub(super) fn register_enabled_importers(
     }
     #[cfg(feature = "acacia-rendering")]
     register_render_importers(registry, &package_enabled);
-    #[cfg(feature = "acacia-rendering3d")]
-    register_render3d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-import-gltf")]
     register_gltf_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-import-fbx")]
@@ -96,7 +94,9 @@ pub(super) fn register_enabled_importers(
     #[cfg(feature = "acacia-video")]
     register_video_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-rendering2d")]
-    register_render2d_importers(registry, &package_enabled);
+    if package_enabled(PACKAGE_RENDER2D) {
+        acacia_rendering2d_import::register(registry);
+    }
     #[cfg(feature = "acacia-tilemap")]
     register_tilemap_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-terrain3d")]
@@ -141,17 +141,6 @@ fn register_render_importers(
         .with_terrain_importer(crate::terrain_data_importer::TerrainSourceImageImporter);
     registry.register_builtin(image_importer);
     registry.register_builtin(crate::shader_importer::ShaderImporter);
-}
-
-#[cfg(feature = "acacia-rendering3d")]
-fn register_render3d_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
-    if !package_enabled(PACKAGE_RENDER3D) {
-        return;
-    }
-    registry.register_builtin(crate::mesh_importer::MeshImporter);
 }
 
 #[cfg(feature = "acacia-import-gltf")]
@@ -276,18 +265,6 @@ fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphComp
             .expect("the built-in Behavior Graph compiler domain is unique and valid");
     }
     graph_compilers
-}
-
-#[cfg(feature = "acacia-rendering2d")]
-fn register_render2d_importers(
-    registry: &mut impl ImporterRegistry,
-    package_enabled: impl Fn(&str) -> bool,
-) {
-    if !package_enabled(PACKAGE_RENDER2D) {
-        return;
-    }
-    registry.register_builtin(crate::sprite_atlas_importer::SpriteAtlasImporter);
-    registry.register_builtin(crate::sprite_sheet_importer::SpriteSheetImporter);
 }
 
 #[cfg(feature = "acacia-tilemap")]

@@ -133,7 +133,7 @@ path = "ui/*.png"
         .output_path
         .clone();
     let atlas_bytes = fs::read(&atlas_path).expect("read atlas");
-    let stored: StoredTextureAtlas = acacia_binary::from_value(
+    let stored: StoredTextureAtlasOutput = acacia_binary::from_value(
         acacia_binary::binary_value::decode(&atlas_bytes).expect("decode atlas AVAL"),
     )
     .expect("parse");

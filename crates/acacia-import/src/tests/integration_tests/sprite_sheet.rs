@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{AssetKey, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
-use acacia_render2d::sprite_asset::{StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 use crate::{ImportOutcome, ProjectImportService};
@@ -45,7 +44,25 @@ fn run(asset_dir: &Path, descriptor: &Path) -> ImportOutcome {
         .expect("spritesheet import should succeed")
 }
 
-fn read_atlas(path: &Path) -> StoredTextureAtlas {
+#[derive(serde::Deserialize)]
+struct StoredTextureAtlasOutput {
+    width: u32,
+    height: u32,
+    sprites: Vec<acacia_binary::Value>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredSpriteOutput {
+    trim_rect: Option<StoredRectOutput>,
+}
+
+#[derive(serde::Deserialize)]
+struct StoredRectOutput {
+    min: [f32; 2],
+    max: [f32; 2],
+}
+
+fn read_atlas(path: &Path) -> StoredTextureAtlasOutput {
     let bytes = fs::read(path).expect("read atlas object");
     acacia_binary::from_value(
         acacia_binary::binary_value::decode(&bytes).expect("decode atlas AVAL"),
@@ -53,7 +70,7 @@ fn read_atlas(path: &Path) -> StoredTextureAtlas {
     .expect("parse atlas value")
 }
 
-fn read_sprite(path: &Path) -> StoredSprite {
+fn read_sprite(path: &Path) -> StoredSpriteOutput {
     let bytes = fs::read(path).expect("read sprite object");
     acacia_binary::from_value(
         acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
@@ -214,10 +231,10 @@ metadata = "sheet.json"
         .expect("sprite output");
     let sprite = read_sprite(&sprite_output.output_path);
     let trim = sprite.trim_rect.expect("trim_rect must be set");
-    assert!((trim.min.x - 4.0).abs() < 1e-6);
-    assert!((trim.min.y - 2.0).abs() < 1e-6);
-    assert!((trim.max.x - 12.0).abs() < 1e-6);
-    assert!((trim.max.y - 8.0).abs() < 1e-6);
+    assert!((trim.min[0] - 4.0).abs() < 1e-6);
+    assert!((trim.min[1] - 2.0).abs() < 1e-6);
+    assert!((trim.max[0] - 12.0).abs() < 1e-6);
+    assert!((trim.max[1] - 8.0).abs() < 1e-6);
 
     remove_project(&asset_dir);
 }

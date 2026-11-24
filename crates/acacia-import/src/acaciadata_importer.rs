@@ -66,16 +66,27 @@ pub(crate) fn register_audio_typed_data(registry: &mut impl ImporterRegistry) {
     }
 }
 
-#[cfg(feature = "acacia-rendering3d")]
-pub(crate) fn register_rendering3d_typed_data(registry: &mut impl ImporterRegistry) {
-    for importer in lighting::lighting_data() {
-        registry.register_typed_data(importer);
-    }
-}
-
 #[cfg(feature = "acacia-tilemap3d")]
 pub(crate) fn register_tilemap3d_typed_data(registry: &mut impl ImporterRegistry) {
     registry.register_typed_data(tiledata3d::tile_data_3d());
+}
+
+#[cfg(test)]
+struct TestTypedDataRegistry {
+    typed: TypedDataImporters,
+}
+
+#[cfg(test)]
+impl ImporterRegistry for TestTypedDataRegistry {
+    fn register_builtin(&mut self, _importer: impl Importer) {}
+
+    fn register_typed_data(&mut self, importer: Arc<dyn TypedDataImporter>) {
+        self.typed.insert(importer);
+    }
+
+    fn take_typed_data_importers(&mut self) -> TypedDataImporters {
+        std::mem::take(&mut self.typed)
+    }
 }
 
 #[cfg(test)]
@@ -85,33 +96,33 @@ impl AcaciaDataImporter {
         rendering3d_enabled: bool,
         audio_enabled: bool,
     ) -> Self {
-        let mut typed = TypedDataImporters::reserved();
+        let mut registry = TestTypedDataRegistry {
+            typed: TypedDataImporters::reserved(),
+        };
         for importer in unconditional_typed_data_importers() {
-            typed.insert(importer);
+            registry.typed.insert(importer);
         }
         #[cfg(feature = "acacia-tilemap3d")]
         if tilemap3d_enabled {
-            typed.insert(tiledata3d::tile_data_3d());
+            registry.typed.insert(tiledata3d::tile_data_3d());
         }
         #[cfg(not(feature = "acacia-tilemap3d"))]
         let _ = tilemap3d_enabled;
         #[cfg(feature = "acacia-rendering3d")]
         if rendering3d_enabled {
-            for importer in lighting::lighting_data() {
-                typed.insert(importer);
-            }
+            acacia_rendering3d_import::register(&mut registry);
         }
         #[cfg(not(feature = "acacia-rendering3d"))]
         let _ = rendering3d_enabled;
         #[cfg(feature = "acacia-audio")]
         if audio_enabled {
             for importer in audio::importers() {
-                typed.insert(importer);
+                registry.typed.insert(importer);
             }
         }
         #[cfg(not(feature = "acacia-audio"))]
         let _ = audio_enabled;
-        Self::new(typed)
+        Self::new(registry.typed)
     }
 
     pub(crate) fn test_default() -> Self {
@@ -174,8 +185,6 @@ mod tests;
 
 #[cfg(feature = "acacia-audio")]
 mod audio;
-#[cfg(feature = "acacia-rendering3d")]
-mod lighting;
 mod materials;
 mod shape_profile;
 #[cfg(feature = "acacia-tilemap3d")]

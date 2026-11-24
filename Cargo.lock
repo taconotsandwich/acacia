@@ -2440,7 +2440,6 @@ dependencies = [
  "acacia-import-protocol",
  "acacia-import-support",
  "acacia-import-test-support",
- "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
  "acacia-model-import",
@@ -2449,7 +2448,8 @@ dependencies = [
  "acacia-paths",
  "acacia-process-supervisor",
  "acacia-project",
- "acacia-render2d",
+ "acacia-rendering2d-import",
+ "acacia-rendering3d-import",
  "acacia-script-cs",
  "acacia-scripting-build",
  "acacia-shader",
@@ -2463,10 +2463,8 @@ dependencies = [
  "acacia-ui-text",
  "acacia-video-import",
  "crossbeam-channel",
- "crunch",
  "flacenc",
  "glam 0.34.2",
- "glob",
  "hound",
  "image",
  "insta",
@@ -3523,6 +3521,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rendering2d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-render2d",
+ "crunch",
+ "glam 0.34.2",
+ "glob",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acacia-rendering3d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -3547,6 +3567,18 @@ dependencies = [
  "glam 0.34.2",
  "toml",
  "uuid",
+]
+
+[[package]]
+name = "acacia-rendering3d-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-test-support",
+ "acacia-light3d",
+ "tempfile",
 ]
 
 [[package]]

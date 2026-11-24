@@ -1,41 +1,31 @@
 //! The baked lighting data types of `.acaciadata`, which bake to the validated
 //! payloads of the 3D rendering package.
 
-#[cfg(feature = "acacia-rendering3d")]
 use std::sync::Arc;
 
-#[cfg(feature = "acacia-rendering3d")]
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
-#[cfg(feature = "acacia-rendering3d")]
 use acacia_core::Asset;
-#[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::{LightmapData, ProbeVolumeData, ReflectionProbeData};
 
-#[cfg(feature = "acacia-rendering3d")]
 use acacia_import_core::source::AcaciaDataSource;
-#[cfg(feature = "acacia-rendering3d")]
 use acacia_import_core::typed_data::TypedDataImporter;
 
-#[cfg(feature = "acacia-rendering3d")]
 const LIGHTING_DATA_TYPE_NAMES: [&str; 3] = [
     "acacia.light3d.reflectionprobedata",
     "acacia.light3d.probevolumedata",
     "acacia.light3d.lightmapdata",
 ];
 
-#[cfg(feature = "acacia-rendering3d")]
-pub(super) fn lighting_data() -> [Arc<dyn TypedDataImporter>; 3] {
+pub(crate) fn lighting_data() -> [Arc<dyn TypedDataImporter>; 3] {
     LIGHTING_DATA_TYPE_NAMES.map(|type_name| -> Arc<dyn TypedDataImporter> {
         Arc::new(LightingDataImporter { type_name })
     })
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 struct LightingDataImporter {
     type_name: &'static str,
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 impl TypedDataImporter for LightingDataImporter {
     fn type_name(&self) -> &'static str {
         self.type_name
@@ -50,7 +40,6 @@ impl TypedDataImporter for LightingDataImporter {
     }
 }
 
-#[cfg(feature = "acacia-rendering3d")]
 fn import(
     request: &ImportExecuteRequest,
     type_name: &str,
@@ -72,6 +61,6 @@ fn import(
     acacia_import_core::typed::write_payload(request, type_name.to_owned(), &bytes)
 }
 
-#[cfg(all(test, feature = "acacia-rendering3d"))]
-#[path = "../tests/acaciadata_importer/lighting.rs"]
+#[cfg(test)]
+#[path = "tests/lighting/mod.rs"]
 mod tests;

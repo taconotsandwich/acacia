@@ -41,6 +41,8 @@ members = [
     "crates/acacia-import",
     "crates/acacia-animation2d-import",
     "crates/acacia-animation3d-import",
+    "crates/acacia-rendering2d-import",
+    "crates/acacia-rendering3d-import",
     "crates/acacia-gltf",
     "crates/acacia-fbx",
     "crates/acacia-obj",

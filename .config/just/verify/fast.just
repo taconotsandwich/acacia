@@ -214,7 +214,7 @@ fast-import-cli-worker-imports: import-fixture-worker
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 fast-sprite-atlas-option-rejection:
-    cargo nextest run -p acacia-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored --locked -- --exact
+    cargo nextest run -p acacia-rendering2d-import --lib sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored --locked -- --exact
 
 # build-tool tests with the sibling import fixture worker
 [private, group("fast")]

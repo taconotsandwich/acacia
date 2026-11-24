@@ -169,9 +169,11 @@ _lint-runtime *args:
         -p acacia-rendering-ffi \
         -p acacia-render2d \
         -p acacia-rendering2d-ffi \
+        -p acacia-rendering2d-import \
         -p acacia-lighting2d-ffi \
         -p acacia-render3d \
         -p acacia-rendering3d-ffi \
+        -p acacia-rendering3d-import \
         -p acacia-rhi \
         -p acacia-rhi-ash \
         -p acacia-rhi-metal \

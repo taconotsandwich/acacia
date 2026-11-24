@@ -1,9 +1,47 @@
 use std::path::Path;
 
 use acacia_asset::ImportTarget;
-use acacia_core::Asset;
-use acacia_light3d::{LightmapData, ProbeVolumeData, ProbeVolumeSample, ReflectionProbeData};
+use serde::Serialize;
 use uuid::Uuid;
+
+const REFLECTION_PROBE_TYPE_NAME: &str = "acacia.light3d.reflectionprobedata";
+const PROBE_VOLUME_TYPE_NAME: &str = "acacia.light3d.probevolumedata";
+const LIGHTMAP_TYPE_NAME: &str = "acacia.light3d.lightmapdata";
+
+#[derive(Serialize)]
+struct ReflectionProbePayload {
+    face_size: u32,
+    mip_count: u32,
+    rgba16_float: Vec<u16>,
+}
+
+#[derive(Serialize)]
+struct ProbeVolumePayload {
+    counts: [u32; 3],
+    rgba16_float: Vec<u16>,
+}
+
+#[derive(Serialize)]
+struct LightmapPayload {
+    size: [u32; 2],
+    rgba16_float: Vec<u16>,
+}
+
+#[derive(Serialize)]
+struct LightingSource<'a, T> {
+    #[serde(rename = "type")]
+    type_name: &'static str,
+    #[serde(flatten)]
+    payload: &'a T,
+}
+
+fn source<T: Serialize>(type_name: &'static str, payload: &T) -> String {
+    toml::to_string(&LightingSource { type_name, payload }).expect("serialize lighting source")
+}
+
+fn encoded<T: Serialize>(type_name: &'static str, payload: &T) -> Vec<u8> {
+    acacia_binary::typed_payload::encode(type_name, payload).expect("encode lighting payload")
+}
 
 #[test]
 fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
@@ -14,28 +52,44 @@ fn saved_scene_lighting_outputs_enter_the_runtime_catalog_through_the_worker() {
         &["acacia-rendering3d"],
     );
     let scene = Path::new("assets/room.acacia");
-    let cube = ReflectionProbeData::new(1, 1, vec![0; 24]).unwrap();
-    let probes = ProbeVolumeData::from_samples([2; 3], &[ProbeVolumeSample::default(); 8]).unwrap();
-    let lightmap = LightmapData::from_samples([1; 2], &[ProbeVolumeSample::default()]).unwrap();
+    let cube = ReflectionProbePayload {
+        face_size: 1,
+        mip_count: 1,
+        rgba16_float: vec![0; 24],
+    };
+    let probes = ProbeVolumePayload {
+        counts: [2; 3],
+        rgba16_float: vec![0; 160],
+    };
+    let lightmap = LightmapPayload {
+        size: [1; 2],
+        rgba16_float: vec![0; 32],
+    };
     // Each source as the bake publishes it, at the key the renderer loads.
     for (relative, text, bytes, type_name) in [
         (
-            ReflectionProbeData::baked_path(scene, Uuid::from_u128(1)),
-            cube.to_source().unwrap(),
-            cube.encode().unwrap(),
-            ReflectionProbeData::TYPE_NAME,
+            scene.with_extension(format!(
+                "lighting-reflection-{}.acaciadata",
+                Uuid::from_u128(1)
+            )),
+            source(REFLECTION_PROBE_TYPE_NAME, &cube),
+            encoded(REFLECTION_PROBE_TYPE_NAME, &cube),
+            REFLECTION_PROBE_TYPE_NAME,
         ),
         (
-            ProbeVolumeData::baked_path(scene, Uuid::from_u128(2)),
-            probes.to_source().unwrap(),
-            probes.encode().unwrap(),
-            ProbeVolumeData::TYPE_NAME,
+            scene.with_extension(format!("lighting-probes-{}.acaciadata", Uuid::from_u128(2))),
+            source(PROBE_VOLUME_TYPE_NAME, &probes),
+            encoded(PROBE_VOLUME_TYPE_NAME, &probes),
+            PROBE_VOLUME_TYPE_NAME,
         ),
         (
-            LightmapData::baked_path(scene, Uuid::from_u128(3)),
-            lightmap.to_source().unwrap(),
-            lightmap.encode().unwrap(),
-            LightmapData::TYPE_NAME,
+            scene.with_extension(format!(
+                "lighting-lightmap-{}.acaciadata",
+                Uuid::from_u128(3)
+            )),
+            source(LIGHTMAP_TYPE_NAME, &lightmap),
+            encoded(LIGHTMAP_TYPE_NAME, &lightmap),
+            LIGHTMAP_TYPE_NAME,
         ),
     ] {
         let source = project.path().join(&relative);

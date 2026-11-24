@@ -188,15 +188,12 @@ acacia-rendering = [
 ]
 acacia-rendering2d = [
     "acacia-rendering",
-    "dep:acacia-render2d",
-    "dep:crunch",
-    "dep:glob",
-    "acacia-import-support/sprite",
+    "dep:acacia-rendering2d-import",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
-    "dep:acacia-light3d",
+    "dep:acacia-rendering3d-import",
 ]
 acacia-lighting2d = ["acacia-rendering2d"]
 acacia-terrain3d = [
@@ -229,7 +226,6 @@ acacia-audio-event-model = { path = "../acacia-audio-event-model", optional = tr
 acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-core = { path = "../acacia-audio-core", optional = true }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
-acacia-light3d = { path = "../acacia-light3d", default-features = false, features = ["authoring"], optional = true }
 acacia-ui-text = { path = "../acacia-ui-text", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
@@ -244,6 +240,7 @@ acacia-graph-view-build = { path = "../acacia-graph-view-build", optional = true
 acacia-shader = { path = "../acacia-shader", default-features = false, optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-animation3d-import = { path = "../acacia-animation3d-import", optional = true }
+acacia-rendering3d-import = { path = "../acacia-rendering3d-import", optional = true }
 acacia-behavior = { path = "../acacia-behavior", optional = true }
 acacia-aseprite = { path = "../acacia-aseprite", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true, features = ["wav", "vorbis", "flac", "mp3", "opus", "qoa"] }
@@ -278,8 +275,8 @@ acacia-project = { path = "../acacia-project" }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 # Importers emit CPU asset data only. Rendering is selected by runtime
 # packages, not by the offline import pipeline.
-acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
+acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap-import = { path = "../acacia-tilemap-import", optional = true }
 # default = [] on acacia-terrain; the `acacia-terrain3d` feature above
@@ -292,10 +289,8 @@ thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
 tracing.workspace = true
-crunch = { version = "=0.5.3", optional = true }
 flacenc = { workspace = true, optional = true }
 glam.workspace = true
-glob = { workspace = true, optional = true }
 hound = { workspace = true, optional = true }
 image = { workspace = true, optional = true, features = ["webp", "tiff"] }
 ogg = { workspace = true, optional = true }

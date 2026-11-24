@@ -1,9 +1,21 @@
-use super::super::AcaciaDataImporter;
 use super::*;
-use acacia_asset::Importer;
-use acacia_core::AssetId;
+use acacia_asset::ImportExecuteRequest;
+use acacia_core::{Asset, AssetId};
 use acacia_light3d::ProbeVolumeSample;
 use std::fs;
+
+fn execute(
+    type_name: &str,
+    request: &ImportExecuteRequest,
+) -> Result<ImportResult, AssetRegistryError> {
+    let importer = lighting_data()
+        .into_iter()
+        .find(|importer| importer.type_name() == type_name)
+        .expect("lighting type has an importer");
+    let text = fs::read_to_string(request.source_path())?;
+    let source = AcaciaDataSource::parse(request.source_path(), &text)?;
+    importer.execute(request, source)
+}
 
 #[test]
 fn lighting_sources_publish_validated_typed_payloads() {
@@ -40,9 +52,7 @@ fn lighting_sources_publish_validated_typed_payloads() {
                 .into_owned(),
             acacia_asset::ImporterSettings::empty(),
         );
-        let result = AcaciaDataImporter::test_default()
-            .execute(&request, &mut ())
-            .unwrap();
+        let result = execute(type_name, &request).unwrap();
         assert_eq!(result.outputs[0].type_name, type_name);
         assert!(result.outputs[0].output_path.ends_with(".acaciadata"));
         assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), expected);
@@ -51,10 +61,6 @@ fn lighting_sources_publish_validated_typed_payloads() {
             source.replace("rgba16_float = [", "rgba16_float = [70000,"),
         )
         .unwrap();
-        assert!(
-            AcaciaDataImporter::test_default()
-                .execute(&request, &mut ())
-                .is_err()
-        );
+        assert!(execute(type_name, &request).is_err());
     }
 }
