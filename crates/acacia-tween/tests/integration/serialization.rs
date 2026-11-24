@@ -1,0 +1,135 @@
+#[cfg(feature = "dimension-3d")]
+use super::outcomes::reported_outcome;
+use acacia_tween::{TweenClip, TweenError, TweenSettings, TweenTarget};
+use glam::Vec3;
+
+const FIXTURE: &[u8] = include_bytes!("../fixtures/clip_v1.json");
+
+#[test]
+fn serialized_composition_preserves_join_anchor_and_is_reusable() {
+    let clip = TweenClip::deserialize(FIXTURE).unwrap();
+    assert_eq!(clip.duration(), 2.5);
+    let roundtrip = TweenClip::deserialize(&clip.serialize().unwrap()).unwrap();
+    assert_eq!(
+        roundtrip
+            .join(TweenClip::delay(2.).unwrap())
+            .unwrap()
+            .duration(),
+        3.5
+    );
+    assert_eq!(clip.duration(), 2.5);
+    assert_eq!(clip.serialize().unwrap(), roundtrip.serialize().unwrap());
+}
+
+#[test]
+fn live_destinations_and_delegates_are_not_serialized() {
+    let target = TweenTarget::local_position_3d(acacia_core::Entity::new(1, 1)).unwrap();
+    assert_eq!(
+        TweenClip::to(target, Vec3::ONE, 1., TweenSettings::default())
+            .unwrap()
+            .serialize(),
+        Err(TweenError::InvalidComposition)
+    );
+    assert_eq!(
+        TweenClip::callback(|_| {}).serialize(),
+        Err(TweenError::InvalidComposition)
+    );
+    let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
+    fixture["nodes"][1]["target"] = serde_json::json!({"entity":4294967297_u64,"transform":1});
+    assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
+}
+
+#[test]
+fn malformed_and_unknown_definition_data_is_rejected_before_playback() {
+    for (field, value) in [
+        ("version", serde_json::json!(2)),
+        ("extra", serde_json::json!(1)),
+    ] {
+        let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
+        fixture[field] = value;
+        assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
+    }
+    for (index, field, value) in [
+        (0, "join_at", serde_json::json!(5)),
+        (1, "parent", serde_json::json!(1)),
+        (1, "duration", serde_json::json!(-1)),
+        (
+            1,
+            "target",
+            serde_json::json!({"source":{"name":"position"},"source_kind":2,"mask":0}),
+        ),
+    ] {
+        let mut fixture: serde_json::Value = serde_json::from_slice(FIXTURE).unwrap();
+        fixture["nodes"][index][field] = value;
+        assert!(TweenClip::deserialize(&serde_json::to_vec(&fixture).unwrap()).is_err());
+    }
+    assert!(TweenClip::deserialize(&[]).is_err());
+}
+
+#[cfg(feature = "dimension-3d")]
+#[test]
+fn restored_graph_drives_real_values_curves_effects_and_symbolic_callbacks() {
+    use acacia_ecs::{World, transform3d::LocalTransform3D};
+    use acacia_tween::{TweenBindings, TweenClock, TweenOutcome, TweenUpdatePhase, runtime};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let mut world = World::new();
+    world.register_component::<LocalTransform3D>("Transform");
+    let entity = world.spawn();
+    world.add_component(entity, LocalTransform3D::default());
+    let count = Arc::new(AtomicUsize::new(0));
+    let called = count.clone();
+    let mut bindings = TweenBindings::new();
+    bindings
+        .bind_target("position", TweenTarget::local_position_3d(entity).unwrap())
+        .unwrap()
+        .bind_callback("arrived", move |_| {
+            called.fetch_add(1, Ordering::Relaxed);
+        })
+        .unwrap();
+    let clip = TweenClip::deserialize(FIXTURE).unwrap();
+    let handle = clip.play_with(&mut world, &bindings).unwrap();
+    for (delta, x) in [(0.5, 2.5), (1.25, 11.5), (0.75, 10.)] {
+        runtime::advance(
+            &mut world,
+            delta,
+            TweenClock::Manual,
+            TweenUpdatePhase::Update,
+        )
+        .unwrap();
+        assert!(runtime::dispatch(&mut world).is_empty());
+        assert_eq!(
+            world
+                .get_component::<LocalTransform3D>(entity)
+                .unwrap()
+                .position
+                .x,
+            x
+        );
+    }
+    assert_eq!(count.load(Ordering::Relaxed), 1);
+    assert_eq!(
+        reported_outcome(&mut world, &handle),
+        TweenOutcome::Completed
+    );
+    // Another play captures the current pose independently.
+    world
+        .get_component_mut::<LocalTransform3D>(entity)
+        .unwrap()
+        .position
+        .x = 4.;
+    clip.play_with(&mut world, &bindings)
+        .unwrap()
+        .seek(&mut world, 0.5)
+        .unwrap();
+    assert_eq!(
+        world
+            .get_component::<LocalTransform3D>(entity)
+            .unwrap()
+            .position
+            .x,
+        5.5
+    );
+}

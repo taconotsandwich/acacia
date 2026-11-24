@@ -2,7 +2,7 @@
 #[path = "support/outcomes.rs"]
 mod outcomes;
 use outcomes::reported_outcome;
-#[path = "support/material_scene.rs"]
+#[path = "../src/ffi/fixtures/material_scene.rs"]
 mod scene;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::World;

@@ -2,7 +2,7 @@
 [private, group("tween"), group("general")]
 [metadata("id=tween.native", "timeout=1800", "host=per-host", "kind=libtest")]
 tween-native:
-    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --all-features
+    env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --all-features -- --include-ignored
 
 # Allocation assertions without profiler instrumentation.
 [private, group("tween"), group("general")]

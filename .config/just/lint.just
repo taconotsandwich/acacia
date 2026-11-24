@@ -269,6 +269,7 @@ _lint-runtime *args:
         --features acacia/acacia-audio \
         --features acacia/acacia-physics2d \
         --features acacia/acacia-physics3d \
+        --features acacia/acacia-tweening \
         -- -D warnings
 
 [private]

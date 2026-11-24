@@ -22,7 +22,7 @@ mod binding;
     feature = "camera-2d",
     feature = "camera-3d"
 ))]
-#[path = "../tests/support/camera_fixture.rs"]
+#[path = "ffi/fixtures/camera_fixture.rs"]
 pub mod camera_test_fixtures;
 mod capacity;
 mod completion;
@@ -36,11 +36,11 @@ mod diagnostics;
 mod dispatch;
 mod error;
 #[cfg(all(feature = "test-fixtures", feature = "material"))]
-#[path = "../tests/support/material_fixture.rs"]
+#[path = "ffi/fixtures/material_fixture.rs"]
 pub mod material_test_fixtures;
 mod output;
 #[cfg(feature = "test-fixtures")]
-#[path = "../tests/support/output_fixture.rs"]
+#[path = "ffi/fixtures/output_fixture.rs"]
 pub mod output_test_fixtures;
 mod playback;
 pub use output::{acacia_tween_output_create, acacia_tween_output_release};
@@ -49,10 +49,10 @@ mod session;
 mod wait;
 pub use wait::acacia_tween_lease_wait;
 #[cfg(all(feature = "test-fixtures", feature = "audio"))]
-#[path = "../tests/support/audio_fixture.rs"]
+#[path = "ffi/fixtures/audio_fixture.rs"]
 pub mod audio_test_fixtures;
 #[cfg(all(feature = "test-fixtures", feature = "ui"))]
-#[path = "../tests/support/ui_fixture.rs"]
+#[path = "ffi/fixtures/ui_fixture.rs"]
 pub mod ui_test_fixtures;
 pub use binding::{acacia_tween_binding_register, acacia_tween_binding_resolve};
 pub use capacity::{
