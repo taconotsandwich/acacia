@@ -76,6 +76,44 @@ fn typed_image_settings_builder_validates_the_complete_contract() {
 }
 
 #[test]
+fn import_settings_limits_match_the_runtime_loader() {
+    assert_eq!(
+        acacia_import_support::terrain_settings::MAX_RESOLUTION,
+        MAX_RESOLUTION
+    );
+    assert_eq!(
+        acacia_import_support::terrain_settings::MAX_GRID_AXIS,
+        MAX_GRID_AXIS
+    );
+}
+
+#[test]
+fn import_settings_resolution_grid_matches_the_runtime_loader() {
+    for resolution in 2..=MAX_RESOLUTION {
+        let rejected = terrain_image_import_settings(
+            resolution,
+            256.0,
+            [0.0, 1.0],
+            TerrainImageFormat::R16Unorm,
+            [0.0, 1.0],
+            [0, 0],
+            Vec::new(),
+            String::new(),
+            127,
+            String::new(),
+            1,
+        )
+        .err()
+            == Some(TerrainImageSettingsError::ResolutionNotPowerOfTwoPlusOne);
+        assert_eq!(
+            rejected,
+            !is_power_of_two_plus_one_resolution(resolution),
+            "resolution {resolution}"
+        );
+    }
+}
+
+#[test]
 fn encode_heightmap_8bit_promotes_to_16bit_r16unorm() {
     let img = solid_grayscale(128, 4);
     let bytes = encode_heightmap_image(&img, 4, HeightmapFormat::R16Unorm).unwrap();

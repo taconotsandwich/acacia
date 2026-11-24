@@ -2022,7 +2022,6 @@ dependencies = [
  "acacia-core",
  "acacia-image",
  "acacia-render2d",
- "acacia-terrain",
  "ctt",
  "earcutr",
  "glam 0.34.2",
