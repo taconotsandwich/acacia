@@ -9,7 +9,7 @@
 
 schema_version 2
 types 151
-events 40
+events 41
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -933,6 +933,7 @@ event Press End payload=Pointer
 event Press Cancel payload=Pointer
 event Click End payload=Pointer
 event Scroll Update payload=Scroll
+event Scroll End payload=None
 event Pan Start payload=Pointer
 event Pan Update payload=Pointer
 event Pan End payload=Pointer

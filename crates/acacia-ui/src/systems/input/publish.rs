@@ -303,16 +303,20 @@ pub(crate) fn push_focus_change(
     }
 }
 
-/// Publish what one box took from a scroll.
+/// Publish what the box `node` took from a scroll, and leave it unsettled
+/// until it says it came to rest.
 ///
 /// A wheel, a pan, a scrollbar, a stepping key and a scroll into view all end
 /// up here, so what reaches a consumer is the pixels a box moved by rather than
 /// the movement something asked of it -- and a programmatic scroll is reported
-/// the way a person's is, as every other programmatic move already is.
+/// the way a person's is, as every other programmatic move already is. Every
+/// box published here is followed by one `End` once nothing moves or holds
+/// it.
 pub(crate) fn push_scroll(
     stream: Option<&mut UiActionStream>,
     canvas: acacia_core::Entity,
-    source: UiActionSource,
+    state: &mut MountedUiInstance,
+    node: u32,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     delta: [f32; 2],
@@ -320,7 +324,7 @@ pub(crate) fn push_scroll(
     push_ui_event(
         stream,
         canvas,
-        source,
+        UiActionSource::new(state, node),
         window,
         UiEventId::Scroll.at(UiEventPhase::Update),
         modifiers,
@@ -329,6 +333,7 @@ pub(crate) fn push_scroll(
             delta_y: delta[1],
         }),
     );
+    super::scroll::wheel::rest::moved(state, node);
 }
 
 /// Publish a control's new numeric value.

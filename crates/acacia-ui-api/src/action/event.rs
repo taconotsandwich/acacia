@@ -21,7 +21,8 @@ crate::abi_enum! {
         Press = 2,
         /// A pointer completed a click or a tap; the pointer type says which.
         Click = 3,
-        /// A wheel or trackpad scrolled over the element.
+        /// A box scrolled: each movement is an `Update`, and the box says it
+        /// came to rest with one `End` once nothing moves or holds it.
         Scroll = 4,
         /// A pan gesture.
         Pan = 5,
@@ -107,6 +108,7 @@ pub const UI_EVENT_TABLE: &[UiEventRow] = {
         row(Id::Press, Cancel, Shape::Pointer),
         row(Id::Click, End, Shape::Pointer),
         row(Id::Scroll, Update, Shape::Scroll),
+        row(Id::Scroll, End, Shape::None),
         row(Id::Pan, Start, Shape::Pointer),
         row(Id::Pan, Update, Shape::Pointer),
         row(Id::Pan, End, Shape::Pointer),

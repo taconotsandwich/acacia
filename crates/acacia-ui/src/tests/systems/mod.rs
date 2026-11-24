@@ -32,6 +32,7 @@ mod layout_events;
 mod motion_events;
 mod pointer_hover;
 mod press_focus;
+mod scroll_rest;
 mod wheel_motion;
 mod window_cancellation;
 mod window_keyboard;

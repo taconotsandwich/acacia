@@ -283,7 +283,7 @@ pub(super) fn route_step(
 
             // The pan, last, and then the frame's whole answer about what
             // moved.
-            scrolling.pan(state, panned);
+            scrolling.pan(state, panned, now);
             answer.hover_stale |=
                 scrolling.publish(state, stream.as_deref_mut(), entity, window, modifiers);
 

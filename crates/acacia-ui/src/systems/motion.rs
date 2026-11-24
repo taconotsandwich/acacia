@@ -12,18 +12,25 @@
 //! every frame until then. The focused field's caret blinks the same way: it
 //! asks for the frame it next shows or hides on, and for nothing while there
 //! is no caret to blink.
+//!
+//! A box that scrolled says here that it came to rest, once every pass that
+//! could move it this frame has run: the frame its glide or fling ends, the
+//! frame the finger or the bar that held it lets go, or the frame it jumped
+//! when nothing holds it.
 
 use std::time::Duration;
 
 use acacia_app::{FrameDemand, Time};
 use acacia_ecs::World;
+use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_window::{WindowInputFrame, WindowInputFrames};
 
+use crate::action_stream::{UiActionSource, UiActionStream};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
-/// Step every canvas's scrollbars and caret to this frame, and ask for the
-/// next frame while any canvas still has something moving, or for a later one
-/// while something only waits to move.
+/// Step every canvas's scrollbars and caret to this frame, say which boxes
+/// came to rest in it, and ask for the next frame while any canvas still has
+/// something moving, or for a later one while something only waits to move.
 pub fn ui_motion_frame_system(world: &mut World) {
     let time_secs = world
         .get_resource::<Time>()
@@ -33,8 +40,9 @@ pub fn ui_motion_frame_system(world: &mut World) {
     {
         let resources = world.resources();
         let frames = resources.borrow::<WindowInputFrames>();
+        let mut stream = resources.borrow_mut::<UiActionStream>();
         if let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() {
-            for (_, state) in store.iter_mut() {
+            for (&canvas, state) in store.iter_mut() {
                 // A window the platform has reported nothing for is in front.
                 let window_focused = frames
                     .as_deref()
@@ -44,6 +52,17 @@ pub fn ui_motion_frame_system(world: &mut World) {
                 let caret = super::caret::step(state, window_focused, time_secs);
                 for next in [bar, caret].into_iter().flatten() {
                     due = Some(due.map_or(next, |due| due.min(next)));
+                }
+                for node in super::scroll::wheel::rest::settle(state) {
+                    super::push_ui_event(
+                        stream.as_deref_mut(),
+                        canvas,
+                        UiActionSource::new(state, node),
+                        state.target_window,
+                        UiEventId::Scroll.at(UiEventPhase::End),
+                        UiActionModifiers::EMPTY,
+                        UiActionPayloadData::None,
+                    );
                 }
                 moving |= still_moving(state, time_secs);
             }
