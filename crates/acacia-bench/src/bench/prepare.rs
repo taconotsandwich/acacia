@@ -357,8 +357,9 @@ fn build_target(
         if let Some(project) = &target.project {
             command.args(["--manifest-path", project]);
         }
-        if !target.features.is_empty() {
-            command.args(["--features", &target.features.join(",")]);
+        let features = cargo_features(target);
+        if !features.is_empty() {
+            command.args(["--features", &features.join(",")]);
         }
         let output = command
             .output()
@@ -471,6 +472,17 @@ fn build_target(
         directory.display()
     );
     Ok(artifact)
+}
+
+/// The target's required features, plus the Callgrind shim for instruction
+/// runners: acacia-benchmark-support links it only with its callgrind feature,
+/// and without it every instruction measurement fails.
+fn cargo_features(target: &BenchmarkTarget) -> Vec<String> {
+    let mut features = target.features.clone();
+    if target.runner.instructions() {
+        features.push("acacia-benchmark-support/callgrind".to_owned());
+    }
+    features
 }
 
 fn sample_environment(
