@@ -3,6 +3,13 @@ use crate::ffi::mesh_renderer::{FfiBillboardRenderer, FfiDecal, FfiMeshFilter, F
 use acacia_core::Entity;
 use acacia_scripting_core::FfiLight;
 
+#[path = "../render3d.rs"]
+mod apply;
+
+pub(super) fn register() {
+    crate::domain_commands::register_domain_command::<Render3dCommand>(apply::apply);
+}
+
 #[derive(Debug)]
 pub enum Render3dCommand {
     SetCamera3D {

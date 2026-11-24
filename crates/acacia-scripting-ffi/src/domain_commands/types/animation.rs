@@ -7,6 +7,13 @@ use acacia_animation3d::root_motion::RootMotionMode;
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetId, Entity};
 
+#[path = "../animation.rs"]
+mod apply;
+
+pub(super) fn register() {
+    crate::domain_commands::register_domain_command::<AnimationCommand>(apply::apply);
+}
+
 #[derive(Debug)]
 pub enum AnimationCommand {
     StreamingBudget(acacia_animation3d::ClipStreamingBudget),
