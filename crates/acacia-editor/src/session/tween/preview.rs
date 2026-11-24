@@ -215,4 +215,5 @@ impl EditorSession {
 }
 
 #[cfg(test)]
+#[path = "../../tests/session/tween/preview.rs"]
 mod tests;

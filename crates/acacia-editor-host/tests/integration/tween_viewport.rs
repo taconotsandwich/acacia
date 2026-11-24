@@ -1,10 +1,3 @@
-#![cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-tweening",
-    feature = "editor-package-acacia-rendering3d",
-    feature = "test-support"
-))]
-
 use std::time::Duration;
 
 use acacia_editor::viewport::ViewportSurfaceKind;

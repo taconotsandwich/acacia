@@ -1,8 +1,3 @@
-#![cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-tweening"
-))]
-
 use acacia_ecs::World;
 use acacia_editor_host::tween_preview::{
     TweenPreviewBinding, TweenPreviewTarget, resolve_bindings,

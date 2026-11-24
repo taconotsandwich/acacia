@@ -207,4 +207,5 @@ impl Fields<'_> {
 }
 
 #[cfg(test)]
+#[path = "../../tests/project/tween/inspector/mod.rs"]
 mod tests;

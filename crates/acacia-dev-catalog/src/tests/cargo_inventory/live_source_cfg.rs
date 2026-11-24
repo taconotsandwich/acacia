@@ -33,8 +33,6 @@ fn live_source_cfg_inventory_pins_feature_and_platform_projection() {
             "acacia-cli:backend_conformance:none",
             "acacia-cli:net_impairment:none",
             "acacia-editor-app:acacia_editor_app:+editor-package-acacia-editor",
-            "acacia-editor-host:tween_preview_bindings:all(+editor-package-acacia-editor,+editor-package-acacia-tweening)",
-            "acacia-editor-host:tween_viewport:all(+editor-package-acacia-editor,+editor-package-acacia-rendering3d,+editor-package-acacia-tweening,+test-support)",
             "acacia-light3d:integration:+shader-authoring",
             "acacia-net:managed_play_admission:+script-replication",
             "acacia-net:native_script_rpc:+native-script-replication",

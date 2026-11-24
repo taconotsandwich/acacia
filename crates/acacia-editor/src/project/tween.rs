@@ -173,5 +173,5 @@ fn edit(
 }
 
 #[cfg(test)]
-#[path = "tween/tests.rs"]
+#[path = "../tests/project/tween/mod.rs"]
 mod tests;

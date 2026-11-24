@@ -145,8 +145,9 @@ gpu-shell-viewport-model:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
+[metadata("packages=every")]
 gpu-host-viewport-model: import-fixture-worker editor-play-child-fixture
-    cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked --skip render_coordinator::readback::presented_tests::shared_frames::
+    cargo test -p acacia-editor-host --features import-worker-fixtures,test-support --lib --test integration --locked -- --skip managed_editor:: --skip model_thumbnails::tests::gpu_tests:: --skip viewport::tests::capture --skip viewport::tests::terrain2d:: --skip viewport::skeleton_preview::tests::bone_weights_colour_each_bone_and_keep_the_selected_one_marked --skip render_coordinator::readback::presented_tests::shared_frames::
 
 # Check shared-texture and idle/new-frame Play presentation with import fixtures.
 [private, group("gpu")]

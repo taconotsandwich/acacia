@@ -98,4 +98,5 @@ fn refresh_derived(world: &mut World) {
 }
 
 #[cfg(test)]
+#[path = "tests/tween_preview/mod.rs"]
 mod tests;
