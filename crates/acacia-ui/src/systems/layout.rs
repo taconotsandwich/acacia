@@ -1,8 +1,11 @@
 use acacia_app::Time;
+use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::FontSystem;
 
+use crate::action_stream::{UiActionSource, UiActionStream};
 use crate::containers;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 
@@ -53,6 +56,7 @@ pub fn ui_layout_system(world: &mut World) {
     // falls back to a font-less placeholder size.
     let resources = world.resources();
     let mut font_system = resources.borrow_mut::<FontSystem>();
+    let mut stream = resources.borrow_mut::<UiActionStream>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -154,6 +158,38 @@ pub fn ui_layout_system(world: &mut World) {
                 node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
             }
         }
+        publish_layout_end(state, stream.as_deref_mut(), entity);
+    }
+}
+
+/// Tell every element that listens for layout that its canvas has been laid
+/// out again.
+///
+/// The record is addressed to the listener alone: it reports that the
+/// listener's own layout was resolved, so it neither bubbles nor reaches an
+/// element that did not ask. A canvas no element listens on publishes nothing.
+fn publish_layout_end(
+    state: &MountedUiInstance,
+    mut stream: Option<&mut UiActionStream>,
+    canvas: Entity,
+) {
+    if stream.is_none() {
+        return;
+    }
+    let bit = UiEventId::Layout.bit();
+    for (node, authored) in state.dom.nodes.iter().enumerate() {
+        if authored.on_events & bit == 0 {
+            continue;
+        }
+        super::push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            UiActionSource::addressed(state, node as u32),
+            state.target_window,
+            UiEventId::Layout.at(UiEventPhase::End),
+            UiActionModifiers::EMPTY,
+            UiActionPayloadData::None,
+        );
     }
 }
 

@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ui_api::{
     UiBindingReadback, UiCollectionKey, UiCommandId, UiCommandResult, UiCustomStateEntry,
-    UiDocumentInstanceId, UiElementId, UiElementSnapshot, UiOptionElementId,
+    UiDocumentInstanceId, UiElementId, UiElementSnapshot, UiOptionElementId, UiPresentationCommand,
 };
 
 use super::arena::{UiMessageArena, arena_slice};
@@ -165,7 +165,8 @@ impl UiPresentationSnapshot {
 /// snapshot has to be published after it so the rectangles it carries are the
 /// ones the elements were laid out at. This is what the results wait in
 /// meanwhile, and it holds the arena their values name so nothing is copied
-/// twice.
+/// twice. The reads of geometry wait here too, unanswered: only the layout
+/// the sequence produces can answer them.
 ///
 /// It is public because it is part of the assembly, not of the reading surface:
 /// a host that schedules the two passes by hand has to be able to install the
@@ -175,23 +176,42 @@ impl UiPresentationSnapshot {
 pub struct UiScriptCommandResults {
     results: Vec<UiCommandResult>,
     arena: UiMessageArena,
+    /// The geometry reads held for the publishing pass to answer, each with
+    /// how many of `results` answer commands written before it.
+    reads: Vec<(usize, UiPresentationCommand)>,
 }
 
 impl Resource for UiScriptCommandResults {}
 
+/// What a frame's command pass leaves for its publishing pass: the results,
+/// the arena they name, and the geometry reads still to answer.
+pub(crate) type HeldCommandResults = (
+    Vec<UiCommandResult>,
+    UiMessageArena,
+    Vec<(usize, UiPresentationCommand)>,
+);
+
 impl UiScriptCommandResults {
-    /// Hold this frame's results until the snapshot is published.
-    pub(crate) fn hold(&mut self, results: Vec<UiCommandResult>, arena: UiMessageArena) {
+    /// Hold this frame's results, and the geometry reads still to answer,
+    /// until the snapshot is published.
+    pub(crate) fn hold(
+        &mut self,
+        results: Vec<UiCommandResult>,
+        arena: UiMessageArena,
+        reads: Vec<(usize, UiPresentationCommand)>,
+    ) {
         self.results = results;
         self.arena = arena;
+        self.reads = reads;
     }
 
     /// Take what is held, leaving nothing behind. A frame that queued no
     /// commands publishes no results, rather than the previous frame's.
-    pub(crate) fn take(&mut self) -> (Vec<UiCommandResult>, UiMessageArena) {
+    pub(crate) fn take(&mut self) -> HeldCommandResults {
         (
             core::mem::take(&mut self.results),
             core::mem::take(&mut self.arena),
+            core::mem::take(&mut self.reads),
         )
     }
 }

@@ -24,7 +24,7 @@ use acacia_ui_api::{
     UiBindingId, UiBindingReadback, UiBindingUpdate, UiCommandError, UiCommandResult,
     UiCommandResultValue, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
     UiFocusDirection, UiHitTestResult, UiPresentationCommand, UiPresentationCommandData,
-    UiSliceRef, UiValue,
+    UiPropertyId, UiSliceRef, UiValue,
 };
 
 use super::arena::{UiMessageArena, arena_slice};
@@ -83,6 +83,19 @@ pub(super) fn apply_commands(
         );
     }
     results
+}
+
+/// Whether `command` reads geometry, which only the frame's layout answers.
+///
+/// Such a read is held until layout has settled, so it answers with the box
+/// the frame lays the element out at, on the frame its document mounts too,
+/// rather than with the box the frame started from.
+pub(super) fn reads_layout(command: &UiPresentationCommand) -> bool {
+    match command.data() {
+        Ok(UiPresentationCommandData::TryGet(args)) => args.property == UiPropertyId::RECT,
+        Ok(UiPresentationCommandData::HitTestWindow(_)) => true,
+        _ => false,
+    }
 }
 
 /// Apply one decoded command.

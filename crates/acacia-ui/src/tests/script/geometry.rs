@@ -178,6 +178,44 @@ fn a_hit_test_reaches_the_canvas_drawn_over_the_others() {
     );
 }
 
+#[test]
+fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout() {
+    // No frame has run: the document has never been laid out when the reads
+    // are written, so only the layout of the frame they are written in can
+    // answer them.
+    let (mut world, canvas) = bare_world(GEOMETRY, 0);
+    let near = element(&world, canvas, "near");
+    let far = element(&world, canvas, "far");
+
+    let (placed, cleared, hit) = queue(&mut world, |commands| {
+        (
+            commands.get_element_rect(far),
+            commands.clear_focus(WINDOW),
+            commands.hit_test_window(WINDOW, 4.0, 4.0),
+        )
+    });
+    frame(&mut world);
+
+    let UiPropertyValueData::Rect(rect) = served_property(&world, placed) else {
+        panic!("a rect query answers with a rect");
+    };
+    assert_eq!(
+        [rect.x, rect.y, rect.width.get(), rect.height.get()],
+        [16.0, 16.0, 16.0, 16.0]
+    );
+    assert_eq!(hit_element(&world, hit), Some(near));
+    let order: Vec<UiCommandId> = snapshot(&world)
+        .command_results()
+        .iter()
+        .map(|result| result.command)
+        .collect();
+    assert_eq!(
+        order,
+        [placed, cleared, hit],
+        "a held read is answered in the place it was written"
+    );
+}
+
 /// The element a served hit test names, if it named one.
 fn hit_element(world: &World, command: UiCommandId) -> Option<UiElementId> {
     match served(world, command) {
