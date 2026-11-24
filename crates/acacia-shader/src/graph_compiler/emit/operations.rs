@@ -39,4 +39,19 @@ impl EmitCtx<'_> {
         let c = self.coerce(&c, ct, t)?;
         Ok((format!("{func}({a}, {b}, {c})"), t))
     }
+
+    /// `select` between the unified true and false inputs on a Bool, which
+    /// is a `u32` holding 0 or 1. Only a Bool reads as the predicate.
+    pub(super) fn branch(&mut self, id: NodeId) -> Result<(String, PortType), CompileError> {
+        let predicate = self.req_coerced(id, 0, PortType::Bool)?;
+        let (on_true, true_type) = self.req(id, 1)?;
+        let (on_false, false_type) = self.req(id, 2)?;
+        let t = unify(true_type, false_type).ok_or(CompileError::IncompatibleTypes {
+            from: false_type,
+            to: true_type,
+        })?;
+        let on_true = self.coerce(&on_true, true_type, t)?;
+        let on_false = self.coerce(&on_false, false_type, t)?;
+        Ok((format!("select({on_false}, {on_true}, {predicate} != 0u)"), t))
+    }
 }

@@ -8,7 +8,7 @@ mod lowering;
 use acacia_graph::{DescriptorRef, GraphCompileError, GraphDiagnostic, GraphDiagnostics, descriptor};
 
 pub use compiler::{CompiledShaderGraph, compile_shader_graph};
-pub use domain::{shader_graph_node_is_polymorphic, shader_graph_node_kinds};
+pub use domain::{shader_graph_node_is_polymorphic, shader_graph_node_kinds, shader_graph_port_is_polymorphic};
 
 /// Canonical descriptor key for Shader Graph source documents.
 pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
@@ -66,6 +66,7 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_LERP: &'static str = "acacia.shader.node.math.lerp";
     pub const NODE_CLAMP: &'static str = "acacia.shader.node.math.clamp";
     pub const NODE_SMOOTH_STEP: &'static str = "acacia.shader.node.math.smooth_step";
+    pub const NODE_BRANCH: &'static str = "acacia.shader.node.logic.branch";
     pub const NODE_DOT: &'static str = "acacia.shader.node.vector.dot";
     pub const NODE_CROSS: &'static str = "acacia.shader.node.vector.cross";
     pub const NODE_NORMALIZE: &'static str = "acacia.shader.node.vector.normalize";

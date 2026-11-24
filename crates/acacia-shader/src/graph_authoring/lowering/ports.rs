@@ -1,7 +1,7 @@
 use acacia_core::PortDirection;
 use acacia_graph::{DescriptorRef, GraphNode, GraphPort};
 
-use super::super::{ShaderGraphDescriptorKeys, shader_graph_node_is_polymorphic};
+use super::super::{ShaderGraphDescriptorKeys, shader_graph_port_is_polymorphic};
 use super::nodes::NodeCategory;
 use crate::graph_compiler::PortType;
 
@@ -91,7 +91,7 @@ pub(super) fn port_semantic(
         },
         _ => None,
     }?;
-    let expectation = if shader_graph_node_is_polymorphic(node.kind.key.as_str()) {
+    let expectation = if shader_graph_port_is_polymorphic(node.kind.key.as_str(), key) {
         Numeric
     } else {
         expectation

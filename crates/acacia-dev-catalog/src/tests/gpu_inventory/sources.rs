@@ -182,6 +182,10 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     ),
     concat!(
         "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/shader_graph/parameters.rs",
+    ),
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
         "shader_scenes/mixed_camera_jobs/shader_graph/sampling.rs",
     ),
     concat!(

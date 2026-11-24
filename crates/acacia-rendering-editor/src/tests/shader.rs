@@ -112,6 +112,7 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Math", "Lerp"),
             ("Math", "Clamp"),
             ("Math", "Smooth Step"),
+            ("Logic", "Branch"),
             ("Math", "Remap"),
             ("Math", "Refract"),
             ("Vector", "Dot"),
@@ -273,6 +274,12 @@ fn every_polymorphic_port_accepts_numeric_values_and_refuses_resources() {
     {
         let candidate = definition.instantiate([0.0, 0.0], None).unwrap();
         for (index, port) in candidate.ports.iter().enumerate() {
+            if !acacia_shader::shader_graph_port_is_polymorphic(
+                candidate.kind.key.as_str(),
+                port.definition.key.as_str(),
+            ) {
+                continue;
+            }
             if port.direction == acacia_core::PortDirection::Output {
                 for target in [0, 1, 2] {
                     assert_eq!(
@@ -311,6 +318,68 @@ fn every_polymorphic_port_accepts_numeric_values_and_refuses_resources() {
                     ConnectionDecision::Rejected { .. }
                 ));
             }
+        }
+    }
+}
+
+/// A parameter node reading a variable of type `ty`.
+fn parameter(ty: &str) -> GraphNode {
+    let mut parameter = node(Keys::NODE_CONSTANT_FLOAT);
+    parameter.kind = descriptor(Keys::NODE_PARAMETER).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].data_type = descriptor(ty).unwrap();
+    parameter
+}
+
+#[test]
+fn the_branch_predicate_takes_only_a_bool() {
+    let branch = node(Keys::NODE_BRANCH);
+    let flag = parameter(Keys::TYPE_BOOL);
+    assert_eq!(decide(&flag, 0, &branch, 0), ConnectionDecision::Allowed);
+    for source in [
+        node(Keys::NODE_CONSTANT_FLOAT),
+        node(Keys::NODE_CONSTANT_COLOR),
+        parameter(Keys::TYPE_INT),
+        parameter(Keys::TYPE_UINT),
+    ] {
+        assert!(
+            matches!(decide(&source, 0, &branch, 0), ConnectionDecision::Rejected { .. }),
+            "{}",
+            source.ports[0].data_type.key
+        );
+    }
+    let upstream = node(Keys::NODE_BRANCH);
+    assert!(matches!(
+        decide(&upstream, 3, &branch, 0),
+        ConnectionDecision::Rejected { .. }
+    ));
+    for input in [1, 2] {
+        assert!(matches!(
+            decide(&flag, 0, &branch, input),
+            ConnectionDecision::Rejected { .. }
+        ));
+        assert_eq!(
+            decide(&node(Keys::NODE_CONSTANT_COLOR), 0, &branch, input),
+            ConnectionDecision::Allowed
+        );
+    }
+}
+
+#[test]
+fn float_inputs_take_integers_and_bools_but_polymorphic_ports_do_not() {
+    let unlit = node(Keys::NODE_OUTPUT_UNLIT);
+    let combine = node(Keys::NODE_COMBINE);
+    let add = node(Keys::NODE_ADD);
+    for ty in [Keys::TYPE_INT, Keys::TYPE_UINT, Keys::TYPE_BOOL] {
+        let source = parameter(ty);
+        assert_eq!(decide(&source, 0, &unlit, 1), ConnectionDecision::Allowed);
+        assert_eq!(decide(&source, 0, &combine, 0), ConnectionDecision::Allowed);
+        for (input, to) in [(&unlit, 0), (&add, 0)] {
+            assert!(
+                matches!(decide(&source, 0, input, to), ConnectionDecision::Rejected { .. }),
+                "{ty} into {}",
+                input.kind.key
+            );
         }
     }
 }

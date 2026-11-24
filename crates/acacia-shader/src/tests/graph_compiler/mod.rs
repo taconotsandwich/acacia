@@ -172,6 +172,78 @@ fn integer_and_bool_constants_emit_typed_naga_valid_values() {
     }
 }
 
+/// A Branch reading `predicate` between `on_true` and `on_false`, into the
+/// unlit colour.
+fn branch_graph(predicate: NodeKind, on_true: NodeKind, on_false: NodeKind) -> GraphIR {
+    graph(
+        MasterType::Unlit,
+        vec![
+            node(1, predicate),
+            node(2, on_true),
+            node(3, on_false),
+            node(4, NodeKind::Branch),
+            node(100, NodeKind::Master),
+        ],
+        vec![edge(1, 4, 0), edge(2, 4, 1), edge(3, 4, 2), edge(4, 100, 0)],
+    )
+}
+
+#[test]
+fn branch_selects_on_a_bool_between_its_unified_inputs() {
+    let compiled = compile_graph(
+        &branch_graph(
+            NodeKind::ConstBool(true),
+            NodeKind::ConstFloat(0.25),
+            NodeKind::ConstVec3([0.0, 0.5, 1.0]),
+        ),
+        &BTreeSet::new(),
+    )
+    .expect("branch graph");
+    assert!(
+        compiled.wgsl.contains("let n4 = select(n3, vec3<f32>(n2), n1 != 0u);"),
+        "{}",
+        compiled.wgsl
+    );
+    let composed = compiled.compose(&BTreeSet::new()).expect("provider composes");
+    let module = naga::front::wgsl::parse_str(&composed).expect("composed module parses");
+    naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+        .validate(&module)
+        .expect("branch provider validates");
+}
+
+#[test]
+fn branch_refuses_a_predicate_that_is_not_a_bool_and_inputs_that_do_not_unify() {
+    for predicate in [NodeKind::ConstFloat(1.0), NodeKind::ConstInt(1), NodeKind::ConstUInt(1)] {
+        let error = compile_graph(
+            &branch_graph(predicate.clone(), NodeKind::ConstFloat(1.0), NodeKind::ConstFloat(0.0)),
+            &BTreeSet::new(),
+        )
+        .expect_err("only a Bool selects");
+        assert!(
+            matches!(error, CompileError::IncompatibleTypes { to: PortType::Bool, .. }),
+            "{predicate:?}: {error:?}"
+        );
+    }
+    let error = compile_graph(
+        &branch_graph(
+            NodeKind::ConstBool(false),
+            NodeKind::ConstVec3([0.0; 3]),
+            NodeKind::ConstVec2([0.0; 2]),
+        ),
+        &BTreeSet::new(),
+    );
+    assert!(
+        matches!(
+            error,
+            Err(CompileError::IncompatibleTypes {
+                from: PortType::Vec2,
+                to: PortType::Vec3,
+            })
+        ),
+        "{error:?}"
+    );
+}
+
 #[test]
 fn lowering_is_stable_across_ir_declaration_order() {
     let nodes = vec![

@@ -58,7 +58,14 @@ pub fn shader_graph_node_is_polymorphic(kind: &str) -> bool {
             | Keys::NODE_REFLECT
             | Keys::NODE_SPLIT
             | Keys::NODE_SWIZZLE
+            | Keys::NODE_BRANCH
     )
+}
+
+/// Whether the port `port` of a node of kind `kind` takes any numeric type.
+/// A Branch selects on a Bool, so its predicate keeps its own type.
+pub fn shader_graph_port_is_polymorphic(kind: &str, port: &str) -> bool {
+    shader_graph_node_is_polymorphic(kind) && !(kind == Keys::NODE_BRANCH && port == Keys::PORT_INPUT_0)
 }
 
 /// Every node kind the palette offers, in palette order.
@@ -126,6 +133,18 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::NODE_SMOOTH_STEP,
             "Smooth Step",
             &[("Edge 1", 0.0), ("Edge 2", 1.0), ("In", 0.0)],
+        ),
+        fixed(
+            Keys::NODE_BRANCH,
+            "Branch",
+            "Logic",
+            &[
+                Input::boolean("Predicate", false),
+                Input::scalar("True", 1.0),
+                Input::scalar("False", 0.0),
+            ],
+            "Result",
+            Keys::TYPE_FLOAT,
         ),
         fixed(
             Keys::NODE_REMAP,

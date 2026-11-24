@@ -188,5 +188,6 @@ fn an_unlit_graph_draws_on_the_forward_path() {
 
 mod lobes;
 mod normals;
+mod parameters;
 mod sampling;
 mod screen_position;

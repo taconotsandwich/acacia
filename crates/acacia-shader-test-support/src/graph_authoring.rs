@@ -115,6 +115,7 @@ pub struct BakedGraph {
     wgsl: String,
     alpha_mode: AlphaMode,
     pub double_sided: bool,
+    pub properties: serde_json::Value,
     textures: Vec<Handle<Texture>>,
 }
 
@@ -145,6 +146,7 @@ pub fn bake_graph_with_textures(
         wgsl: String::from_utf8(output.bytes).unwrap(),
         alpha_mode,
         double_sided: false,
+        properties: json!({}),
         textures,
     }
 }
@@ -155,7 +157,10 @@ impl BakedGraph {
         load_material(
             app,
             &self.descriptor,
-            json!({ "surface": surface(self.alpha_mode, self.double_sided) }),
+            json!({
+                "surface": surface(self.alpha_mode, self.double_sided),
+                "properties": self.properties,
+            }),
             self.wgsl.clone(),
             &self.textures,
         )

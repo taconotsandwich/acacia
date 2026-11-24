@@ -12,7 +12,7 @@ use acacia_graph::{
 };
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, compile_shader_graph, shader_graph_domain,
-    shader_graph_node_is_polymorphic, shader_graph_node_kinds,
+    shader_graph_node_kinds, shader_graph_port_is_polymorphic,
 };
 
 /// The key of the template a new Shader Graph asset starts as.
@@ -27,6 +27,9 @@ const NUMERIC_TYPES: [&str; 5] = [
     Keys::TYPE_VEC4,
     Keys::TYPE_COLOR,
 ];
+
+/// The types the compiler reads as a Float without loss.
+const LOSSLESS_TO_FLOAT: [&str; 3] = [Keys::TYPE_INT, Keys::TYPE_UINT, Keys::TYPE_BOOL];
 
 #[derive(Default)]
 pub struct ShaderGraphSchema;
@@ -91,8 +94,9 @@ impl GraphSchemaProvider for ShaderGraphSchema {
         }
     }
 
-    /// Polymorphic nodes take any numeric type, as the compiler does; every other
-    /// port takes its own type.
+    /// Polymorphic ports take any numeric type, as the compiler does. A Float
+    /// input also takes an Int, UInt or Bool, which the compiler converts
+    /// without loss. Every other port takes its own type.
     fn connection_policy(
         &self,
         _graph: &GraphDocument,
@@ -103,9 +107,10 @@ impl GraphSchemaProvider for ShaderGraphSchema {
             return refused;
         }
         let numeric = |end: ConnectionEnd<'_>| NUMERIC_TYPES.contains(&end.port.data_type.key.as_str());
-        if shader_graph_node_is_polymorphic(input.node.kind.key.as_str())
-            || shader_graph_node_is_polymorphic(output.node.kind.key.as_str())
-        {
+        let polymorphic = |end: ConnectionEnd<'_>| {
+            shader_graph_port_is_polymorphic(end.node.kind.key.as_str(), end.port.definition.key.as_str())
+        };
+        if polymorphic(input) || polymorphic(output) {
             if numeric(output) && numeric(input) {
                 ConnectionDecision::Allowed
             } else {
@@ -114,6 +119,10 @@ impl GraphSchemaProvider for ShaderGraphSchema {
                     message: "polymorphic Shader Graph ports require numeric types".to_string(),
                 }
             }
+        } else if input.port.data_type.key.as_str() == Keys::TYPE_FLOAT
+            && LOSSLESS_TO_FLOAT.contains(&output.port.data_type.key.as_str())
+        {
+            ConnectionDecision::Allowed
         } else {
             exact_type_connection(output, input)
         }

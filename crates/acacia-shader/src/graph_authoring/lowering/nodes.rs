@@ -170,6 +170,11 @@ pub(super) fn plan_node(
             fixed(&[PortType::Float; 3], PortType::Float),
             None,
         ),
+        ShaderGraphDescriptorKeys::NODE_BRANCH => (
+            NodeKind::Branch,
+            fixed(&[PortType::Bool, PortType::Float, PortType::Float], PortType::Float),
+            None,
+        ),
         ShaderGraphDescriptorKeys::NODE_DOT => (NodeKind::Dot, fixed(&[PortType::Vec3; 2], PortType::Float), None),
         ShaderGraphDescriptorKeys::NODE_CROSS => (NodeKind::Cross, fixed(&[PortType::Vec3; 2], PortType::Vec3), None),
         ShaderGraphDescriptorKeys::NODE_NORMALIZE => {

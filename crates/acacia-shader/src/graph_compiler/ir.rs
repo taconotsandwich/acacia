@@ -107,6 +107,10 @@ pub enum NodeKind {
     Clamp,
     SmoothStep,
 
+    // -- Logic --
+    /// `cond: Bool, true: T, false: T -> T`; both branches are evaluated.
+    Branch,
+
     // -- Vector ops --
     Dot,
     Cross,
@@ -259,6 +263,7 @@ impl NodeKind {
             Lerp => "Lerp",
             Clamp => "Clamp",
             SmoothStep => "SmoothStep",
+            Branch => "Branch",
             Dot => "Dot",
             Cross => "Cross",
             Normalize => "Normalize",

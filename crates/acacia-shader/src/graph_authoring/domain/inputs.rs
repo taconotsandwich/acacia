@@ -25,6 +25,14 @@ impl<'a> Input<'a> {
         }
     }
 
+    pub(super) fn boolean(name: &'a str, value: bool) -> Self {
+        Self {
+            name,
+            ty: Keys::TYPE_BOOL,
+            default: Some(GraphValue::Bool(value)),
+        }
+    }
+
     pub(super) fn vec2(name: &'a str, value: [f64; 2]) -> Self {
         Self {
             name,
