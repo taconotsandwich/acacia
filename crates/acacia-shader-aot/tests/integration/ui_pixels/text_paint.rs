@@ -1,8 +1,9 @@
 //! What `text-stroke`, `text-shadow`, `font-size-fit`, text ranges and a
 //! script's selection put on screen: the stroke colour along each glyph's
-//! outline, reaching past the fill and drawn over its edge, a hard copy of the
-//! glyphs moved behind them, a line shrunk into the box it was too wide for,
-//! and a run of a field drawn in its class's colour or its selection's.
+//! outline, reaching past the fill and drawn over its edge, a copy of the
+//! glyphs moved behind them, hard or fading out from them, a line shrunk into
+//! the box it was too wide for, and a run of a field drawn in its class's
+//! colour or its selection's.
 
 use std::ops::Range;
 
@@ -174,6 +175,51 @@ fn a_text_shadow_is_the_glyph_moved_behind_it() {
                 shadowed[..],
                 [255, 255, 255, 255],
                 "the glyph is drawn over its own shadow"
+            );
+        }
+    }
+}
+
+/// A blurred shadow is the hard one with its edge spread: it reaches past
+/// where the hard one cuts off and thins inside it, and the glyph over it is
+/// not blurred with it.
+#[test]
+fn a_blurred_text_shadow_fades_where_a_hard_one_cuts() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let plain = label(&gpu, "H", "");
+    let hard = label(&gpu, "H", "text-shadow: 6px 6px red;");
+    let blurred = label(&gpu, "H", "text-shadow: 6px 6px 4px red;");
+    let plain = plain.as_chunks::<4>().0;
+    let hard = hard.as_chunks::<4>().0;
+    let blurred = blurred.as_chunks::<4>().0;
+    let tinted = |pixel: &[u8; 4]| pixel[0] >= 8 && pixel[1] < 8 && pixel[2] < 8;
+
+    let beyond = hard
+        .iter()
+        .zip(blurred)
+        .filter(|(hard, blurred)| hard[..3] == [0, 0, 0] && tinted(blurred))
+        .count();
+    assert!(
+        beyond > 20,
+        "the blur spreads past the hard shadow's edge: {beyond} red pixels"
+    );
+    let thinned = hard
+        .iter()
+        .zip(blurred)
+        .filter(|(hard, blurred)| is_red(hard) && tinted(blurred) && blurred[0] < 192)
+        .count();
+    assert!(
+        thinned > 20,
+        "the blur thins the shadow inside that edge: {thinned} faded pixels"
+    );
+    for (plain, blurred) in plain.iter().zip(blurred) {
+        if plain[..] == [255, 255, 255, 255] {
+            assert_eq!(
+                blurred[..],
+                [255, 255, 255, 255],
+                "the glyph is drawn sharp over its own shadow"
             );
         }
     }

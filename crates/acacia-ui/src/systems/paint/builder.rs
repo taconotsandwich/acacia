@@ -245,6 +245,16 @@ impl DrawListBuilder {
         }
     }
 
+    /// The same, for a rectangle in the space of the instances being pushed.
+    /// It is mapped through the batch's whole transform, mount included, so
+    /// it lands where those instances are drawn.
+    pub(super) fn grow_layers_by_instances(&mut self, rect: [f32; 4]) {
+        let rect = self.current_transform.map_or(rect, |matrix| {
+            acacia_ui_style::Transform::from_matrix(matrix).map_rect(rect)
+        });
+        self.grow_drawn(rect);
+    }
+
     /// Drop every open clip, so what is pushed next is cut by nothing.
     pub(super) fn clip_to_root(&mut self) {
         self.open_clips.clear();
@@ -271,13 +281,8 @@ impl DrawListBuilder {
             shadow.size[0],
             shadow.size[1],
         ];
-        let bounds = self.current_transform.map_or(bounds, |matrix| {
-            acacia_ui_style::Transform::from_matrix(matrix).map_rect(bounds)
-        });
         // An isolated effect must retain the halo outside the element's box.
-        // The bounds were mapped through the batch's whole transform, mount
-        // included, so they are already where the halo is drawn.
-        self.grow_drawn(bounds);
+        self.grow_layers_by_instances(bounds);
         self.ensure_batch(BatchKind::Shadow);
         self.draw_list.shadow_instances.push(shadow);
     }

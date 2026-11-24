@@ -101,7 +101,7 @@ fn blend_effect(mode: BlendMode) -> Option<UiEffect> {
 /// A drop shadow's blur is a radius as a box shadow's is, so it is half the
 /// deviation paint blurs by, and its colour crosses into linear here like
 /// every other colour paint is handed.
-fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
+pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
     match *op {
         FilterOp::Blur(radius) => UiEffect::Blur(radius),
         FilterOp::Brightness(amount) => UiEffect::ColorMatrix(UiColorMatrix::brightness(amount)),

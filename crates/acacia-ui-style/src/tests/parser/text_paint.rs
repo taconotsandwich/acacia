@@ -1,5 +1,5 @@
 // What the text paint and fitting longhands accept: a stroke width in pixels
-// and a stroke colour, alone or through the `text-stroke` shorthand, one hard
+// and a stroke colour, alone or through the `text-stroke` shorthand, one
 // shadow, and the range of sizes a text is fitted from.
 
 #[test]
@@ -76,16 +76,16 @@ fn a_text_shadow_is_two_offsets_and_a_colour_on_either_side() {
         assert!(
             matches!(
                 single_property(&format!(".x {{ text-shadow: {value}; }}")),
-                CssProperty::TextShadow(TextShadow::Offset { x, y, color })
-                    if x == 2.0 && y == -3.0 && color.r == 1.0 && color.g == 0.0
+                CssProperty::TextShadow(TextShadow::Offset { x, y, blur, color })
+                    if x == 2.0 && y == -3.0 && blur == 0.0 && color.r == 1.0 && color.g == 0.0
             ),
             "`text-shadow: {value}`"
         );
     }
     assert!(matches!(
         single_property(".x { text-shadow: 0 4px; }"),
-        CssProperty::TextShadow(TextShadow::Offset { x, y, color })
-            if x == 0.0 && y == 4.0 && color == Color::BLACK
+        CssProperty::TextShadow(TextShadow::Offset { x, y, blur, color })
+            if x == 0.0 && y == 4.0 && blur == 0.0 && color == Color::BLACK
     ));
     assert!(matches!(
         single_property(".x { text-shadow: none; }"),
@@ -93,14 +93,42 @@ fn a_text_shadow_is_two_offsets_and_a_colour_on_either_side() {
     ));
 }
 
-/// A blur radius, a spread, an inset shadow and a second shadow are all
-/// things a `box-shadow` spells that a hard text shadow cannot draw.
+/// A third length is the blur radius, on either side of a colour, and a blur
+/// of none is a hard shadow.
 #[test]
-fn a_text_shadow_refuses_blur_lists_and_half_offsets() {
+fn a_text_shadow_takes_a_blur_radius_after_its_offsets() {
+    for value in ["2px -3px 4px #ff0000", "#ff0000 2px -3px 4px"] {
+        assert!(
+            matches!(
+                single_property(&format!(".x {{ text-shadow: {value}; }}")),
+                CssProperty::TextShadow(TextShadow::Offset { x, y, blur, color })
+                    if x == 2.0 && y == -3.0 && blur == 4.0 && color.r == 1.0
+            ),
+            "`text-shadow: {value}`"
+        );
+    }
+    let CssProperty::TextShadow(blurred) = single_property(".x { text-shadow: 1px 2px 6px; }")
+    else {
+        panic!("`text-shadow` parses to itself");
+    };
+    let shadow = blurred.blurred().expect("a 6px blur is a blurred shadow");
+    assert_eq!([shadow.offset_x, shadow.offset_y], [1.0, 2.0]);
+    assert_eq!(shadow.deviation(), 3.0, "a radius blurs by half its length");
+    assert_eq!(shadow.color, ColorOrCurrent::Color(Color::BLACK));
+    let CssProperty::TextShadow(hard) = single_property(".x { text-shadow: 1px 2px 0; }") else {
+        panic!("`text-shadow` parses to itself");
+    };
+    assert_eq!(hard.blurred(), None, "a shadow with no blur needs no effect");
+}
+
+/// A negative blur, a spread, an inset shadow and a second shadow are all
+/// things a `box-shadow` spells that one text shadow cannot draw.
+#[test]
+fn a_text_shadow_refuses_spread_lists_and_half_offsets() {
     for refused in [
         "2px",
-        "2px 3px 4px",
-        "2px 3px 4px red",
+        "2px 3px -4px",
+        "2px 3px 4px 5px",
         "inset 2px 3px",
         "2px 3px red, 1px 1px blue",
         "red 2px 3px blue",

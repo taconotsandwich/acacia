@@ -22,7 +22,7 @@ use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
 
 use crate::canvas_state::{TextMeasureKey, UiDebugHighlight};
-use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};
+use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
 use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, UiDocumentStore};
 

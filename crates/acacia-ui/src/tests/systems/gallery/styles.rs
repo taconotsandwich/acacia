@@ -38,6 +38,7 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     super::super::the_pointer_stops_at_the_shapes_edge();
     super::super::a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask();
     super::super::a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colour();
+    super::super::text_shadow::a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs();
     super::super::a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter();
     super::super::writing_the_start_angle_turns_the_filled_sector();
 }

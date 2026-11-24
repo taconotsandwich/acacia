@@ -294,7 +294,7 @@ pub enum CssProperty {
     TextStrokeWidth(f32),
     /// `text-stroke-color`: what colour that stroke is drawn in.
     TextStrokeColor(ColorOrCurrent),
-    /// `text-shadow`: a hard shadow of the glyphs, offset and in one colour.
+    /// `text-shadow`: a shadow of the glyphs, offset, blurred and in one colour.
     TextShadow(TextShadow),
     /// `font-size-fit`: the range of sizes a text is fitted to its box from.
     FontSizeFit(FontSizeFit),

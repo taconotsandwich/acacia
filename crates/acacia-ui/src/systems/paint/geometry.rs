@@ -249,9 +249,14 @@ pub(super) fn append_shaped_text(
         }
         TextPositioning::Positioned => 0.0,
     };
-    // Every line's shadow goes in before any line's glyphs, so a shadow cast
-    // down onto the next line stays behind that line's text.
-    if let TextShadow::Offset { x, y, color } = style.text_shadow {
+    // A blurred shadow is the drop shadow of the glyphs, drawn beneath them
+    // by the effect a layer of their own is composited through.
+    let blurred = style.text_shadow.blurred().map(FilterOp::DropShadow);
+    if blurred.is_none()
+        && let TextShadow::Offset { x, y, color, .. } = style.text_shadow
+    {
+        // Every line's hard shadow goes in before any line's glyphs, so a
+        // shadow cast down onto the next line stays behind that line's text.
         let shadow = linear_rgba(color, opacity);
         for line in &shaped.lines {
             let origin = LineOrigin {
@@ -262,6 +267,7 @@ pub(super) fn append_shaped_text(
             push_line_shadow(geo, style, line, origin, shadow);
         }
     }
+    let first_glyph = geo.text.len();
     for line in &shaped.lines {
         let text_offset_x = text_offset_x(line);
         let baseline = layout.y + line.y;
@@ -291,6 +297,13 @@ pub(super) fn append_shaped_text(
             ranges: &shaped.ranges,
         };
         push_line_glyphs(geo, style, line, origin, opacity, ink, selected);
+    }
+    if let Some(op) = blurred {
+        geo.text_effect = Some(TextEffect {
+            glyphs: first_glyph..geo.text.len(),
+            reach: op.reach(),
+            effect: super::cache::paint_filter_op(&op, color),
+        });
     }
 }
 
@@ -428,12 +441,25 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_line_rect(r, geo.control_rect_baselines.get(&index).copied());
     }
+    // The casting glyphs go in a layer of their own, grown to where they are
+    // drawn: its reach is what the shadow adds around them.
+    let cast = geo
+        .text_effect
+        .as_ref()
+        .filter(|cast| !cast.glyphs.is_empty());
     for (index, t) in geo.text.iter().enumerate() {
+        if let Some(cast) = cast.filter(|cast| cast.glyphs.start == index) {
+            builder.push_layer(cast.reach, vec![cast.effect.clone()]);
+            builder.grow_layers_by_instances(text_bounds(&geo.text[cast.glyphs.clone()]));
+        }
         let mut t = *t;
         if apply {
             t.color[3] *= opacity;
         }
         builder.push_line_text(t, geo.text_baselines.get(&index).copied());
+        if cast.is_some_and(|cast| cast.glyphs.end == index + 1) {
+            builder.pop_layer();
+        }
     }
     for (index, r) in geo.over_text_rects.iter().enumerate() {
         let mut r = *r;
@@ -442,6 +468,24 @@ pub(super) fn replay_geometry_with_opacity(
         }
         builder.push_line_rect(r, geo.over_text_rect_baselines.get(&index).copied());
     }
+}
+
+/// The rectangle `text` covers, in the space it was tessellated in.
+fn text_bounds(text: &[UiTextInstance]) -> [f32; 4] {
+    let [x0, y0, x1, y1] = text.iter().fold(
+        [
+            f32::INFINITY,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+        ],
+        |[x0, y0, x1, y1], quad| {
+            let [x, y] = quad.position;
+            let [w, h] = quad.size;
+            [x0.min(x), y0.min(y), x1.max(x + w), y1.max(y + h)]
+        },
+    );
+    [x0, y0, x1 - x0, y1 - y0]
 }
 
 /// Resolve the four corner radii to pixels and apply the CSS border-radius

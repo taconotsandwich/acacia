@@ -2,7 +2,7 @@
 //! glyph's fill, then the stroke `text-stroke` draws along its outline.
 //!
 //! Every fill of the line goes in before any stroke, so a glyph's neighbour
-//! never covers the part of its stroke that reaches past its own ink. A
+//! never covers the part of its stroke that reaches past its own ink. A hard
 //! `text-shadow` is the same bitmaps again, moved and drawn in one colour
 //! before any of them.
 

@@ -268,7 +268,7 @@ fn shadows_gradients_and_clip_shapes_resolve_nested_arena_data() {
     );
 }
 
-fn hard_shadow(blur: f32, spread: f32, inset: bool) -> UiShadow {
+fn text_shadow(blur: f32, spread: f32, inset: bool) -> UiShadow {
     UiShadow {
         offset_x: UiLengthPercentage::px(2.0),
         offset_y: UiLengthPercentage::px(3.0),
@@ -280,14 +280,22 @@ fn hard_shadow(blur: f32, spread: f32, inset: bool) -> UiShadow {
 }
 
 #[test]
-fn a_typed_text_shadow_is_one_hard_shadow_or_none() {
+fn a_typed_text_shadow_is_one_unspread_shadow_or_none() {
     let mut arena = Vec::new();
-    let shadow = list(&mut arena, &[hard_shadow(0.0, 0.0, false)]);
+    let shadow = list(&mut arena, &[text_shadow(0.0, 0.0, false)]);
     equivalent(
         "text-shadow",
         UiPropertyValueData::ShadowList(shadow),
         &arena,
         "2px 3px red",
+    );
+    let mut arena = Vec::new();
+    let shadow = list(&mut arena, &[text_shadow(4.0, 0.0, false)]);
+    equivalent(
+        "text-shadow",
+        UiPropertyValueData::ShadowList(shadow),
+        &arena,
+        "2px 3px 4px red",
     );
     equivalent(
         "text-shadow",
@@ -297,10 +305,10 @@ fn a_typed_text_shadow_is_one_hard_shadow_or_none() {
     );
     let row = descriptor_by_name("text-shadow").unwrap();
     for refused in [
-        vec![hard_shadow(4.0, 0.0, false)],
-        vec![hard_shadow(0.0, 1.0, false)],
-        vec![hard_shadow(0.0, 0.0, true)],
-        vec![hard_shadow(0.0, 0.0, false), hard_shadow(0.0, 0.0, false)],
+        vec![text_shadow(-4.0, 0.0, false)],
+        vec![text_shadow(0.0, 1.0, false)],
+        vec![text_shadow(0.0, 0.0, true)],
+        vec![text_shadow(0.0, 0.0, false), text_shadow(0.0, 0.0, false)],
     ] {
         let mut arena = Vec::new();
         let shadows = list(&mut arena, &refused);

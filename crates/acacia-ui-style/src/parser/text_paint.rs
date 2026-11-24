@@ -56,11 +56,12 @@ pub(crate) fn expand_text_stroke<'i>(input: &mut Parser<'i>) -> Result<Vec<CssPr
     ])
 }
 
-/// `text-shadow: none | <color>? <length> <length> <color>?`, in pixels.
+/// `text-shadow: none | <color>? <length>{2,3} <color>?`, in pixels.
 ///
-/// One hard shadow: a third length would be a blur radius, which this grammar
-/// does not take, and a comma would start a second shadow, which it does not
-/// take either. A shadow with no colour is black, as a `box-shadow` is.
+/// One shadow: the third length is a blur radius, which may not be negative,
+/// and a comma would start a second shadow, which the grammar does not take.
+/// A shadow with no blur is hard, and one with no colour is black, as a
+/// `box-shadow` is.
 pub(crate) fn parse_text_shadow<'i>(input: &mut Parser<'i>) -> Result<TextShadow, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(TextShadow::None);
@@ -68,11 +69,15 @@ pub(crate) fn parse_text_shadow<'i>(input: &mut Parser<'i>) -> Result<TextShadow
     let leading = input.try_parse(parse_color).ok();
     let x = parse_px_value(input)?;
     let y = parse_px_value(input)?;
+    let blur = input.try_parse(parse_px_value).unwrap_or(0.0);
+    if blur < 0.0 {
+        return Err(());
+    }
     let color = match leading {
         Some(color) => color,
         None => input.try_parse(parse_color).unwrap_or(Color::BLACK),
     };
-    Ok(TextShadow::Offset { x, y, color })
+    Ok(TextShadow::Offset { x, y, blur, color })
 }
 
 /// `font-size-fit: none | <length [>0]> <length [>0]>`, in pixels, the

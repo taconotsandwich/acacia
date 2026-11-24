@@ -221,9 +221,9 @@ convert!(
     Vec<crate::transition::TransitionTarget> => Properties, Vec<Option<String>> => AnimationNames,
 );
 
-/// A text shadow travels as a shadow list of at most one hard shadow: no
-/// blur, no spread, never inset. Any other list is one the grammar would have
-/// refused.
+/// A text shadow travels as a shadow list of at most one shadow: no spread,
+/// never inset, and a blur that is not negative. Any other list is one the
+/// grammar would have refused.
 impl FromStyleValue for TextShadow {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         let TypedValue::Shadows(shadows) = value else {
@@ -232,11 +232,12 @@ impl FromStyleValue for TextShadow {
         match shadows.as_slice() {
             [] => Some(Self::None),
             [shadow]
-                if shadow.blur_radius == 0.0 && shadow.spread_radius == 0.0 && !shadow.inset =>
+                if shadow.blur_radius >= 0.0 && shadow.spread_radius == 0.0 && !shadow.inset =>
             {
                 Some(Self::Offset {
                     x: shadow.offset_x,
                     y: shadow.offset_y,
+                    blur: shadow.blur_radius,
                     color: shadow.color,
                 })
             }

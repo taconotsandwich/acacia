@@ -27,10 +27,10 @@ macro_rules! rows_text_paint {
             inherit yes,
             kinds [Keyword, Color], editor control::COLOR, damage PAINT;
 
-        // A hard shadow is the glyphs the text already has, moved and drawn in
-        // one colour behind it, so it costs no layout either. It inherits, as
-        // CSS's does. A typed write is a shadow list of at most one shadow
-        // with no blur, which is all the grammar spells.
+        // A shadow is the glyphs the text already has, moved, blurred and
+        // drawn in one colour behind it, so it costs no layout either. It
+        // inherits, as CSS's does. A typed write is a shadow list of at most
+        // one unspread outset shadow, which is all the grammar spells.
         362, "text-shadow", TextShadow -> text_shadow,
             grammar grammar!(parse_text_shadow => CssProperty::TextShadow),
             initial "none",
