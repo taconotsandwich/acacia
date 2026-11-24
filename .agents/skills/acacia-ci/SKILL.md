@@ -63,8 +63,6 @@ you submit; your report lists them.
 Every session on this machine shares one queue and one run list. Take
 only your share of it:
 
-- **One run in flight:** keep one run in flight per agent. Cancel a run
-  you no longer need before you submit the next one.
 - **Not for light runs:** single-crate builds, lints, format, tests and
   the repo checks run bare metal (the acacia-verify skill), never on the
   CI.
