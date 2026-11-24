@@ -12,6 +12,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::LazyLock;
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer,
@@ -19,7 +20,12 @@ use acacia_asset::{
 };
 use acacia_ui_authoring::ui_authoring_manifest;
 use acacia_ui_compiler::{compile_ui_source, source::load_ui_source};
-use acacia_ui_core::{COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledUiDocument};
+use acacia_ui_core::{COMPILED_UI_DECLARATIONS, CompiledUiDocument};
+
+/// Names the stored declarations, so a change to how any declaration is stored
+/// reimports every document compiled before it.
+static ALGORITHM_VERSION: LazyLock<String> =
+    LazyLock::new(|| algorithm_version(COMPILED_UI_DECLARATIONS));
 
 pub struct UIDocumentImporter;
 
@@ -27,7 +33,7 @@ impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "ui-document",
-            format!("source-composition-1/schema-{COMPILED_UI_DOCUMENT_SCHEMA_VERSION}"),
+            ALGORITHM_VERSION.as_str(),
             "acacia-ui",
             ["html"],
             ImportStage::Source,
@@ -90,6 +96,16 @@ impl Importer for UIDocumentImporter {
                 .collect(),
         ))
     }
+}
+
+/// The algorithm version for the declarations manifest `declarations`: the
+/// first 16 hex characters of its SHA-256.
+fn algorithm_version(declarations: &str) -> String {
+    let digest = acacia_asset::hash_bytes(declarations.as_bytes());
+    format!(
+        "source-composition-1/declarations-{}",
+        &digest.as_str()[..16]
+    )
 }
 
 /// The project key of `path`, a canonical file the composition read.
