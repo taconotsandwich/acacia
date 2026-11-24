@@ -1,11 +1,11 @@
 # The bytes each declaration is stored as in a compiled document.
 # Generated; do not edit. Regenerate with:
 #     UPDATE_UI_COMPILED_MANIFEST=1 cargo test -p acacia-ui-core
-# A row that changes or disappears needs a new
-# COMPILED_UI_DOCUMENT_SCHEMA_VERSION; a new row does not.
+# A row that changes or disappears breaks documents compiled before
+# it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 5
+schema_version 1
 1 display 0102 block
 1 display 0100 flex
 1 display 0101 grid

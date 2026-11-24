@@ -51,17 +51,20 @@ pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{CompiledDeclaration, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
 pub use text::{CompiledTextSlot, writable_text_slot};
 
-/// The version of the compiled document schema.
+/// The version of the compiled document schema. It stays at 1.
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
 ///
-/// Adding a longhand does not change it: a declaration is stored under its
+/// Adding a longhand breaks nothing: a declaration is stored under its
 /// property identifier, so documents written before the longhand existed still
-/// read. Changing how an existing declaration is stored does, and
-/// `compiled/declarations.txt` is what notices. A binding names what it drives
-/// by property identifier for the same reason.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 5;
+/// read. A binding names what it drives by property identifier for the same
+/// reason. Changing how an existing declaration is stored does break them, and
+/// this check does not notice, since the version stays the same:
+/// `compiled/declarations.txt` notices, the importer's cache key follows its
+/// digest so stale imports rebuild, and the commit that changes a row states
+/// the break.
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 1;
 
 /// The tables a compiled document is made of.
 ///

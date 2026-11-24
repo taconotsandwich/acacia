@@ -42,8 +42,8 @@ fn emit() -> String {
     out.push_str("# The bytes each declaration is stored as in a compiled document.\n");
     out.push_str("# Generated; do not edit. Regenerate with:\n");
     let _ = writeln!(out, "#     {UPDATE}=1 cargo test -p acacia-ui-core");
-    out.push_str("# A row that changes or disappears needs a new\n");
-    out.push_str("# COMPILED_UI_DOCUMENT_SCHEMA_VERSION; a new row does not.\n");
+    out.push_str("# A row that changes or disappears breaks documents compiled before\n");
+    out.push_str("# it, and its commit states the break; a new row does not.\n");
     out.push_str("#\n# <property id> <css name> <stored bytes> <authored value>\n");
     let _ = writeln!(out, "schema_version {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}");
     for descriptor in acacia_ui_style::longhands() {
@@ -105,9 +105,10 @@ fn committed_manifest_matches_the_stored_declarations() {
         let moved = moved(&committed, &parse(&emitted));
         assert!(
             moved.is_empty(),
-            "declarations already written under schema version \
-             {COMPILED_UI_DOCUMENT_SCHEMA_VERSION} are no longer stored the same way: {moved:?}\n\
-             bump COMPILED_UI_DOCUMENT_SCHEMA_VERSION, then regenerate {MANIFEST_PATH}"
+            "declarations already stored under schema version \
+             {COMPILED_UI_DOCUMENT_SCHEMA_VERSION} moved: {moved:?}\n\
+             that breaks documents compiled before the change; \
+             state the break in the commit body, then regenerate {MANIFEST_PATH}"
         );
     }
 
