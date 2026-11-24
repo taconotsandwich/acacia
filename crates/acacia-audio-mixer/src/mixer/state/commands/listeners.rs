@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::PreparedSpatializersInternal;
+use acacia_audio_spatial::PreparedSpatializersInternal;
 
 impl MixerEngine {
     pub(super) fn apply_listener_command(&mut self, command: AudioCommand) {

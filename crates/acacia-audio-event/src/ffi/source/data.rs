@@ -73,10 +73,10 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
     if let Err(error) = source_cone(data)
         .map_or(
             Ok(()),
-            acacia_audio_dsp::spatial::cone::DirectionalCone::validate,
+            acacia_audio_spatial::spatial::cone::DirectionalCone::validate,
         )
         .and_then(|()| {
-            acacia_audio_dsp::spatial::occlusion::OcclusionParams {
+            acacia_audio_spatial::spatial::occlusion::OcclusionParams {
                 occlusion: data.occlusion,
                 obstruction: data.obstruction,
             }
@@ -106,7 +106,7 @@ pub(super) fn audio_source_set<D: AudioSourceFfiDomain>(
                 script_commands::overlay_record_value(
                     e,
                     D::CURVE_KEY,
-                    acacia_audio_dsp::spatial::PreparedAttenuation::default(),
+                    acacia_audio_spatial::spatial::PreparedAttenuation::default(),
                 );
             }
             script_commands::overlay_record_value(e, D::OVERLAY_KEY, data);

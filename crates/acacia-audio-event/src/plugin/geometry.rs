@@ -5,8 +5,8 @@ use super::spatial::SurfaceMaterials;
 use acacia_app::Time;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::state::geometry::GeometryRay;
-use acacia_audio_dsp::spatial::paths::accumulate;
-use acacia_audio_dsp::{
+use acacia_audio_spatial::spatial::paths::accumulate;
+use acacia_audio_spatial::{
     geometry::GeometryDimension, schema::AudioSurface, spatial::occlusion::OcclusionParams,
 };
 use acacia_core::Entity;

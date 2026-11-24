@@ -120,7 +120,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     state
         .set_listener(
             7,
-            Some(acacia_audio_dsp::spatial::listeners::AudioListener::default()),
+            Some(acacia_audio_spatial::spatial::listeners::AudioListener::default()),
         )
         .unwrap();
 
@@ -156,7 +156,7 @@ fn replacing_a_disabled_runtime_resets_unplayed_voice_state() {
     assert_eq!(state.speed_of_sound(), 330.0);
     assert_eq!(
         state.listeners(),
-        acacia_audio_dsp::spatial::listeners::ListenerSet::default()
+        acacia_audio_spatial::spatial::listeners::ListenerSet::default()
     );
 }
 

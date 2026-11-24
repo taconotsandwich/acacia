@@ -1,7 +1,7 @@
 #[cfg(feature = "dimension-3d")]
 use std::sync::Arc;
-fn model() -> acacia_audio_dsp::AttenuationModel {
-    acacia_audio_dsp::AttenuationModel::Custom {
+fn model() -> acacia_audio_spatial::AttenuationModel {
+    acacia_audio_spatial::AttenuationModel::Custom {
         curve: vec![(0.0, 1.0), (10.0, 0.25), (20.0, 0.0)],
     }
 }
@@ -12,7 +12,7 @@ fn refused_spatial_command_keeps_its_curve_until_the_caller_releases_it() {
     let audio = crate::AudioState::new(sender, &acacia_audio_mixer::config::AudioConfig::default());
     let memory = audio.memory();
     let before = memory.usage(None).reserved_bytes;
-    let spatial = acacia_audio_dsp::SpatialParams {
+    let spatial = acacia_audio_spatial::SpatialParams {
         attenuation_model: model(),
         ..Default::default()
     }
@@ -45,7 +45,7 @@ fn playback_controller_and_queued_voice_share_one_prepared_attenuation() {
                 placement: Some(acacia_audio_mixer::state::options::Placement::At3D(
                     glam::Vec3::Z,
                 )),
-                attenuation: Some(acacia_audio_dsp::spatial::attenuation::Attenuation {
+                attenuation: Some(acacia_audio_spatial::spatial::attenuation::Attenuation {
                     model: model(),
                     ..Default::default()
                 }),

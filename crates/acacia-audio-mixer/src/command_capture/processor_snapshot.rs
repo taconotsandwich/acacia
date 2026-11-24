@@ -35,7 +35,7 @@ enum Source<'a> {
     Effect(&'a dyn DspEffect),
     Analyzer(&'a dyn crate::mixer::analysis::AudioAnalyzer),
     TimeStretch(&'a PreparedTimeStretch),
-    Spatializer(&'a dyn acacia_audio_dsp::HrtfSpatializer),
+    Spatializer(&'a dyn acacia_audio_spatial::HrtfSpatializer),
     Oscillator(&'a crate::voice::oscillator::Oscillator),
     Granular(&'a crate::voice::granular::Granulator),
     Stream(crate::voice::stream::snapshot::BorrowedStreamSnapshot<'a>),
@@ -131,7 +131,7 @@ impl<'a> BorrowedSnapshot<'a> {
     }
 
     pub(crate) fn spatializer(
-        processor: &'a dyn acacia_audio_dsp::HrtfSpatializer,
+        processor: &'a dyn acacia_audio_spatial::HrtfSpatializer,
     ) -> Result<Self, DspSnapshotError> {
         Ok(Self {
             source: Source::Spatializer(processor),

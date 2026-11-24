@@ -8,7 +8,7 @@ use acacia_audio_device::{
     schema::AudioStateEntry, schema::AudioStateGroup, schema::AudioStateTransition,
     schema::CONVERSION_TARGETS,
 };
-use acacia_audio_dsp::{schema::AudioSurfaceMaterial, spatial::occlusion::OcclusionParams};
+use acacia_audio_spatial::{schema::AudioSurfaceMaterial, spatial::occlusion::OcclusionParams};
 
 /// Documents also travel as postcard payloads, which are positional.
 fn document_round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: &T) {

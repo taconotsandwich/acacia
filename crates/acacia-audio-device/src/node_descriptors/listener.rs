@@ -88,7 +88,7 @@ impl DescriptorFieldGroup for ListenerIndexKey {
         let index = value
             .as_integer()
             .filter(|index| {
-                (0..acacia_audio_dsp::spatial::listeners::MAX_LISTENERS as i64).contains(index)
+                (0..acacia_audio_spatial::spatial::listeners::MAX_LISTENERS as i64).contains(index)
             })
             .ok_or_else(|| field_error(component, field, "must be an integer in 0..8"))?;
         Ok(index as u8)

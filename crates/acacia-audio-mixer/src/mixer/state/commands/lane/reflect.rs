@@ -5,7 +5,7 @@ use crate::mixer::reclaim::Reclaim;
 
 use crate::mixer::state::ReflectionStorage;
 
-use acacia_audio_dsp::spatial::paths::VoiceTap;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
 
 impl MixerEngine {
     pub(in super::super) fn apply_reflect_lane(&mut self, command: ReflectCommand) {

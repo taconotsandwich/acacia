@@ -1,11 +1,11 @@
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::reverb_zone::ReverbZone;
-use acacia_audio_dsp::reverb_zone::ReverbZoneBounds;
-use acacia_audio_dsp::schema::AudioPortal;
-use acacia_audio_dsp::schema::AudioRoom;
 use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::voice::fade::Fade;
+use acacia_audio_spatial::reverb_zone::ReverbZone;
+use acacia_audio_spatial::reverb_zone::ReverbZoneBounds;
+use acacia_audio_spatial::schema::AudioPortal;
+use acacia_audio_spatial::schema::AudioRoom;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::*;
@@ -13,11 +13,11 @@ use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, BusId, VoiceId};
 use acacia_audio_device::Timeline;
 use acacia_audio_device::{AudioBankAsset, Instrument, StealingMode};
-use acacia_audio_dsp::spatial::paths::VoicePaths;
-use acacia_audio_dsp::{spatial::ListenerState, spatial::listeners::AudioListener};
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::PlayOptions,
 };
+use acacia_audio_spatial::spatial::paths::VoicePaths;
+use acacia_audio_spatial::{spatial::ListenerState, spatial::listeners::AudioListener};
 
 #[path = "emitters.rs"]
 mod emitters;
@@ -319,7 +319,7 @@ fn reverb_room() -> AudioRoom {
     }
 }
 
-fn zones(app: &App) -> Vec<(acacia_audio_dsp::reverb_zone::ReverbZoneId, ReverbZone)> {
+fn zones(app: &App) -> Vec<(acacia_audio_spatial::reverb_zone::ReverbZoneId, ReverbZone)> {
     app.world.resource::<AudioState>().reverb_zones().collect()
 }
 
@@ -586,7 +586,7 @@ fn a_corner_sounds_from_the_virtual_position_with_the_curve_applied() {
 
     app.world
         .resource_mut::<AudioState>()
-        .set_diffraction_settings(acacia_audio_dsp::schema::AudioDiffractionSettings {
+        .set_diffraction_settings(acacia_audio_spatial::schema::AudioDiffractionSettings {
             points: vec![(0.0, 0.0)],
             ..Default::default()
         })

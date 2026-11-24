@@ -60,7 +60,7 @@ fn ambisonic_source_starts_with_its_world_pose_before_spatial_updates() {
         let settings = AudioSourceSettings {
             sound: Some(handle),
             play_on_start: true,
-            cone: Some(acacia_audio_dsp::spatial::cone::DirectionalCone::default()),
+            cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone::default()),
             ..Default::default()
         };
         if dimension == 3 {
@@ -118,9 +118,9 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
         AudioSource3D {
             settings: AudioSourceSettings {
                 sound: Some(handle.clone()),
-                listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection {
+                listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {
                     mask: 0x80,
-                    blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
+                    blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
                 },
                 play_on_start: true,
                 volume: 0.3,
@@ -157,9 +157,9 @@ fn delayed_source_starts_once_with_component_settings_and_tracks_its_voice() {
     assert!(start.looping);
     assert_eq!(
         start.listeners,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection {
+        acacia_audio_spatial::spatial::listeners::ListenerSelection {
             mask: 0x80,
-            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted
+            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted
         }
     );
     assert_eq!(

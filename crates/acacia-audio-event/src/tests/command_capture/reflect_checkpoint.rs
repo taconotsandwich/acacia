@@ -4,13 +4,13 @@ use acacia_audio_core::AudioMemory;
 use acacia_audio_device::command_capture::AudioCommandCapture;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::state::reflect::AudioStateBoundary2Internal as _;
-use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_spatial::schema::AudioReflectSettings;
 use std::collections::HashMap;
 
 use super::*;
-use acacia_audio_dsp::spatial::rooms::emitters::VoiceEmitter;
-use acacia_audio_dsp::{schema::MultiPositionEmitter, schema::MultiPositionMode};
 use acacia_audio_mixer::mixer::state::render::reflections::checkpoint::RecordedReflections;
+use acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter;
+use acacia_audio_spatial::{schema::MultiPositionEmitter, schema::MultiPositionMode};
 
 fn capture(scene: &Scene) -> AudioCommandCapture {
     scene

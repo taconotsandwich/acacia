@@ -16,9 +16,9 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_core::{AudioError, AudioSampleMemory, VoiceId};
 use acacia_audio_device::{AudioBankInfo, AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::spatial::listeners::AudioListener;
 use acacia_audio_effects::dsp::DspParam;
 use acacia_audio_mixer::{event::parameter::ParameterDefinition, mixer::AudioDiagnosticsSnapshot};
+use acacia_audio_spatial::spatial::listeners::AudioListener;
 
 mod delivery;
 pub use delivery::DeliveryInspection;

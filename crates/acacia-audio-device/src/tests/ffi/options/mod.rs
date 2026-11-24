@@ -25,9 +25,9 @@ fn resolve(
 #[test]
 fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
     let defaults = AudioSourceSettings {
-        listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection {
+        listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {
             mask: 128,
-            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
+            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
         },
         ..Default::default()
     };
@@ -58,9 +58,9 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
     options.flags = PLAY_OPT_LISTENERS;
     assert_eq!(
         resolve_over_defaults(Some(&options)).unwrap().listeners,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection {
+        acacia_audio_spatial::spatial::listeners::ListenerSelection {
             mask: 0,
-            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Nearest
+            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Nearest
         }
     );
     options.listener_blend = 2;

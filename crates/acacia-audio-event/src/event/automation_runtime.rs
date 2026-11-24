@@ -115,13 +115,13 @@ impl AudioEvents {
 }
 
 pub(super) fn spatial_builtins(
-    listeners: &acacia_audio_dsp::spatial::listeners::ListenerSet,
-    selection: acacia_audio_dsp::spatial::listeners::ListenerSelection,
+    listeners: &acacia_audio_spatial::spatial::listeners::ListenerSet,
+    selection: acacia_audio_spatial::spatial::listeners::ListenerSelection,
     location: glam::Vec3,
     speed: f32,
 ) -> [f32; 4] {
     let mix = listeners.select(selection, location);
-    let spatial: acacia_audio_dsp::SpatialParams = acacia_audio_dsp::SpatialParams {
+    let spatial: acacia_audio_spatial::SpatialParams = acacia_audio_spatial::SpatialParams {
         position: location,
         ..Default::default()
     };

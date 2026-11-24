@@ -1,10 +1,10 @@
 use super::{processor_snapshot::BorrowedSnapshot, replay::invalid};
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::MAX_LISTENERS;
-use acacia_audio_dsp::PreparedSpatializers;
-use acacia_audio_dsp::PreparedSpatializersInternal;
-use acacia_audio_dsp::spatial::hrtf;
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::MAX_LISTENERS;
+use acacia_audio_spatial::PreparedSpatializers;
+use acacia_audio_spatial::PreparedSpatializersInternal;
+use acacia_audio_spatial::spatial::hrtf;
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,7 +31,7 @@ impl<'a> BorrowedSpatializers<'a> {
     pub(crate) fn capture_renderers(
         kind: Spatializer,
         sample_rate: u32,
-        renderer: impl Fn(usize) -> &'a dyn acacia_audio_dsp::HrtfSpatializer,
+        renderer: impl Fn(usize) -> &'a dyn acacia_audio_spatial::HrtfSpatializer,
     ) -> Option<Self> {
         let mut renderers = std::array::from_fn(|_| None);
         for (index, saved) in renderers.iter_mut().enumerate() {

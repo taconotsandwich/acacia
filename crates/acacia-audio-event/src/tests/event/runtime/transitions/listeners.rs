@@ -1,5 +1,7 @@
 use super::*;
-use acacia_audio_dsp::{spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection};
+use acacia_audio_spatial::{
+    spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
+};
 
 use acacia_audio_mixer::state::options::Placement;
 

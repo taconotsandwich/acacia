@@ -1,12 +1,6 @@
 use crate::FadeState;
 use crate::MixerEngine;
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, BusId, VoiceId};
-use acacia_audio_dsp::SpatialParams;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
-use acacia_audio_dsp::spatial::doppler::doppler_pitch;
-use acacia_audio_dsp::spatial::panning::compute_pan_angle;
-use acacia_audio_dsp::spatial::panning::constant_power_pan;
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
@@ -16,6 +10,12 @@ use acacia_audio_mixer::voice::monitor::PlaybackState;
 use acacia_audio_mixer::voice::monitor::VoiceMonitor;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::source::VoiceSource;
+use acacia_audio_spatial::SpatialParams;
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::doppler::doppler_pitch;
+use acacia_audio_spatial::spatial::panning::compute_pan_angle;
+use acacia_audio_spatial::spatial::panning::constant_power_pan;
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -51,7 +51,8 @@ fn start_spatial_voice(
                 priority,
                 spatial: Some(SpatialParams {
                     position,
-                    attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::default(),
+                    attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::default(
+                    ),
                     ..Default::default()
                 }),
                 ..Default::default()
@@ -330,7 +331,7 @@ fn command_queue_bounded_drain() {
 // verify the command encodes the new position correctly.
 #[test]
 fn spatial_commands_emitted_on_transform_change() {
-    use acacia_audio_dsp::SpatialParams;
+    use acacia_audio_spatial::SpatialParams;
 
     let voice_id = VoiceId(42);
     let new_position = Vec3::new(3.0, 0.0, -5.0);

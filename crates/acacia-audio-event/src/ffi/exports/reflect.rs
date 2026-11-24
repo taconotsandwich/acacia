@@ -1,7 +1,7 @@
 use acacia_scripting_core::StatusCode;
 
 use acacia_audio_device::ffi::voice::with_audio_state_mut;
-use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_spatial::schema::AudioReflectSettings;
 
 /// `enabled` zero turns reflections off and the other values still validate.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

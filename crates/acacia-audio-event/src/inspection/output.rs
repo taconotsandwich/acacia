@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
 use acacia_audio_mixer::analysis::EnvelopeOptions;
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutputInspection {

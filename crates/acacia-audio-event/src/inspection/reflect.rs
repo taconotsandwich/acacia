@@ -4,8 +4,8 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::schema::AudioReflectSettings;
-use acacia_audio_dsp::spatial::paths::VoiceTap;
+use acacia_audio_spatial::schema::AudioReflectSettings;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
 
 /// Present while at least one voice renders a tap.
 #[derive(Debug, Clone, Serialize, Deserialize)]

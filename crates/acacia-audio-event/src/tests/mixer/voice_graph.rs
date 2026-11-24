@@ -7,11 +7,6 @@ use acacia_audio_device::state::AudioStateInternal as _;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_device::state::spatial::rooms::AudioStateInternal as _;
 use acacia_audio_device::{AudioMixer, AudioState};
-#[cfg(feature = "dimension-3d")]
-use acacia_audio_dsp::{
-    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom, spatial::ListenerState,
-    spatial::listeners::AudioListener,
-};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -21,6 +16,11 @@ use acacia_audio_mixer::state::options::Placement;
 use acacia_audio_mixer::{
     config::AudioConfig, schema::hdr::HdrConfig, schema::hdr::HdrReleaseMode,
     state::options::PlayOptions, voice::fade::Fade,
+};
+#[cfg(feature = "dimension-3d")]
+use acacia_audio_spatial::{
+    reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom, spatial::ListenerState,
+    spatial::listeners::AudioListener,
 };
 use std::sync::Arc;
 
@@ -205,7 +205,7 @@ fn a_voice_heard_through_a_door_reads_its_route() {
         back_room: Some("Kitchen".into()),
         openness: 0.5,
     };
-    let graph = acacia_audio_dsp::spatial::rooms::RoomGraph::new(
+    let graph = acacia_audio_spatial::spatial::rooms::RoomGraph::new(
         &[(&hall, hall.bounds), (&kitchen, kitchen.bounds)],
         &[(&door, door.bounds)],
     );

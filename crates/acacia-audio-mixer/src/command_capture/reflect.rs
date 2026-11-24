@@ -9,7 +9,7 @@ use crate::command::ReflectCommand;
 use crate::mixer::state::{ReflectionLimits, ReflectionStorage};
 
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::spatial::paths::VoiceTap;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{AudioLiveContext, AudioLiveEditResult};
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_spatial::schema::AudioReflectSettings;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]

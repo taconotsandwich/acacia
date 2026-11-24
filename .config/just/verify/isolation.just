@@ -327,31 +327,31 @@ isolation-video-audio-only-lint:
 [private, group("feature-isolation")]
 [metadata("id=isolation.audio-default-lint", "timeout=600", "host=per-host")]
 isolation-audio-default-lint:
-    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --locked -- -D warnings
 
 # audio 2D-only lint
 [private, group("feature-isolation")]
 [metadata("id=isolation.audio-2d-lint", "timeout=600", "host=per-host")]
 isolation-audio-2d-lint:
-    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-2d --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-2d --locked -- -D warnings
 
 # audio 3D-only lint
 [private, group("feature-isolation")]
 [metadata("id=isolation.audio-3d-lint", "timeout=600", "host=per-host")]
 isolation-audio-3d-lint:
-    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-3d --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features dimension-3d --locked -- -D warnings
 
 # audio FFI-only lint
 [private, group("feature-isolation")]
 [metadata("id=isolation.audio-ffi-lint", "timeout=600", "host=per-host")]
 isolation-audio-ffi-lint:
-    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features ffi --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --all-targets --features ffi --locked -- -D warnings
 
 # audio wasm32 lint with the webaudio host's features
 [private, group("feature-isolation")]
 [metadata("id=isolation.audio-wasm-lint", "timeout=600", "host=web")]
 isolation-audio-wasm-lint:
-    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --target wasm32-unknown-unknown --locked -- -D warnings
+    cargo clippy --no-deps -p acacia-audio -p acacia-audio-core -p acacia-audio-codec -p acacia-audio-dsp -p acacia-audio-effects -p acacia-audio-spatial -p acacia-audio-mixer -p acacia-audio-device -p acacia-audio-event --target wasm32-unknown-unknown --locked -- -D warnings
 
 # editor host lint with the editor CLI's features
 [private, group("feature-isolation")]

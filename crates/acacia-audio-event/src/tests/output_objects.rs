@@ -3,8 +3,8 @@ use acacia_app::App;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_device::state::output::objects::NamedSpatializer;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
 use acacia_audio_mixer::{command::AudioCommand, schema::output::AudioObjectConfig};
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use acacia_loader::AssetLoaderPlugin;
 use crossbeam_channel::Receiver;
 use glam::Vec3;
@@ -12,10 +12,10 @@ use glam::Vec3;
 use crate::{AudioInspection, AudioLiveContext, AudioLiveEdit, AudioPlugin, MixerEngine};
 use acacia_audio_core::{AudioClip, SpeakerLayout};
 use acacia_audio_device::state::output::objects::AudioStateInternal;
-use acacia_audio_dsp::spatial::hrtf::HrtfSpatializer;
 use acacia_audio_mixer::{
     config::AudioConfig, state::options::Placement, state::options::PlayOptions, voice::fade::Fade,
 };
+use acacia_audio_spatial::spatial::hrtf::HrtfSpatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 /// Rendered differently from panning, so a mix says which voice took which path.

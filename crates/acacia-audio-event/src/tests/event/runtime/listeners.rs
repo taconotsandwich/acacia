@@ -2,16 +2,16 @@ use super::*;
 use acacia_audio_device::AudioEventDefinition;
 use acacia_audio_device::EventLayer;
 use acacia_audio_device::Instrument;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::{
-    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
-};
 use acacia_audio_mixer::clock::Quantization;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::event::concurrency::ConcurrencyRule;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::{
+    spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
+    spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
+};
 
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::Placement;

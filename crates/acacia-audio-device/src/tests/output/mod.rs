@@ -1,8 +1,8 @@
 use super::*;
 use crate::mixer::control::AudioMixerInternal as _;
 use crate::state::AudioStateInternal as _;
-use acacia_audio_dsp::spatial::listeners::ListenerSet;
 use acacia_audio_mixer::state::RuntimeAudioCommand;
+use acacia_audio_spatial::spatial::listeners::ListenerSet;
 
 #[test]
 fn requested_buffer_size_uses_and_clamps_reported_range() {
@@ -264,8 +264,8 @@ fn retiring_a_runtime_generation_clears_active_and_scheduled_voices() {
         .listeners
         .set(
             0,
-            Some(acacia_audio_dsp::spatial::listeners::AudioListener {
-                state: acacia_audio_dsp::spatial::ListenerState {
+            Some(acacia_audio_spatial::spatial::listeners::AudioListener {
+                state: acacia_audio_spatial::spatial::ListenerState {
                     position: glam::Vec3::ONE,
                     ..Default::default()
                 },

@@ -17,10 +17,10 @@ mod ambisonics;
 mod lifecycle;
 mod spatial;
 
-fn linear_attenuation() -> acacia_audio_dsp::spatial::PreparedAttenuation {
+fn linear_attenuation() -> acacia_audio_spatial::spatial::PreparedAttenuation {
     let memory = acacia_audio_core::AudioMemory::default();
-    acacia_audio_dsp::spatial::PreparedAttenuation::copy(
-        &acacia_audio_dsp::spatial::attenuation::AttenuationModel::Linear,
+    acacia_audio_spatial::spatial::PreparedAttenuation::copy(
+        &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
         &memory,
     )
     .unwrap()
@@ -244,14 +244,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
                 min_distance: 2.0,
                 max_distance: 30.0,
                 attenuation_model:
-                    acacia_audio_dsp::spatial::attenuation::AttenuationModel::Logarithmic,
-                cone: Some(acacia_audio_dsp::spatial::cone::DirectionalCone {
+                    acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic,
+                cone: Some(acacia_audio_spatial::spatial::cone::DirectionalCone {
                     inner_angle: 60.0,
                     outer_angle: 120.0,
                     outer_gain: 0.2,
                     ..Default::default()
                 }),
-                occlusion: acacia_audio_dsp::spatial::occlusion::OcclusionParams {
+                occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
                     occlusion: 0.5,
                     obstruction: 0.25,
                 },
@@ -312,7 +312,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.cone.unwrap().outer_gain, 0.2);
     assert_eq!(
         component.occlusion,
-        acacia_audio_dsp::spatial::occlusion::OcclusionParams {
+        acacia_audio_spatial::spatial::occlusion::OcclusionParams {
             occlusion: 0.5,
             obstruction: 0.25
         }
@@ -321,7 +321,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(component.max_distance, 30.0);
     assert!(matches!(
         component.attenuation_model,
-        acacia_audio_dsp::spatial::attenuation::AttenuationModel::Logarithmic
+        acacia_audio_spatial::spatial::attenuation::AttenuationModel::Logarithmic
     ));
     assert!(component.loop_enabled);
     assert!(component.play_on_start);

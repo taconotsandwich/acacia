@@ -2,18 +2,18 @@ use super::*;
 use acacia_audio_device::command_capture::AudioCommandCapture;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
-use acacia_audio_dsp::{
-    reverb_zone::ReverbZone, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
-    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
-};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::clock::ScheduledTime;
 use acacia_audio_mixer::command_capture::AudioCheckpointStatus;
 use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::{
+    reverb_zone::ReverbZone, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
+    spatial::listeners::ListenerSelection, spatial::occlusion::OcclusionParams,
+};
 
 use acacia_audio_mixer::state::options::PlayOptions;
 

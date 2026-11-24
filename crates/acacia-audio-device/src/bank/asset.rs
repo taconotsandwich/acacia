@@ -5,8 +5,8 @@ use acacia_loader::{Handle, UntypedHandle};
 
 use crate::{AudioEventDefinition, AudioLanguageVariants, SourceGraphDefinition};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError};
-use acacia_audio_dsp::schema::AudioSurfaceMaterial;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[repr(u8)]

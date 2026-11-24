@@ -1,13 +1,13 @@
 use acacia_audio_core::{AudioClip, BusId, VoiceId};
-use acacia_audio_dsp::SpatialParams;
-use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::SpatialParams;
+use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use glam::Vec3;
 
 #[derive(Debug, Clone)]
 pub struct AudioSourceSettings {
-    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
+    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
     pub sound_id: Option<AssetId>,
     pub sound: Option<Handle<AudioClip>>,
     pub instances: Vec<VoiceId>,
@@ -21,8 +21,8 @@ pub struct AudioSourceSettings {
     pub min_distance: f32,
     pub max_distance: f32,
     pub attenuation_model: AttenuationModel,
-    pub cone: Option<acacia_audio_dsp::spatial::cone::DirectionalCone>,
-    pub occlusion: acacia_audio_dsp::spatial::occlusion::OcclusionParams,
+    pub cone: Option<acacia_audio_spatial::spatial::cone::DirectionalCone>,
+    pub occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams,
     pub loop_enabled: bool,
     /// Start the assigned clip once it is loaded and this source is active.
     pub play_on_start: bool,
@@ -56,7 +56,7 @@ impl AudioSourceSettings {
         &self,
         position: Vec3,
         memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<acacia_audio_dsp::PreparedSpatialParams, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_spatial::PreparedSpatialParams, acacia_audio_core::AudioError> {
         self.spatial_params_at_with_velocity(position, Vec3::ZERO, memory)
     }
 
@@ -65,13 +65,13 @@ impl AudioSourceSettings {
         position: Vec3,
         velocity: Vec3,
         memory: &acacia_audio_core::AudioMemory,
-    ) -> Result<acacia_audio_dsp::PreparedSpatialParams, acacia_audio_core::AudioError> {
+    ) -> Result<acacia_audio_spatial::PreparedSpatialParams, acacia_audio_core::AudioError> {
         Ok(SpatialParams {
             position,
             velocity,
             min_distance: self.min_distance,
             max_distance: self.max_distance,
-            attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::copy(
+            attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
                 &self.attenuation_model,
                 memory,
             )?,

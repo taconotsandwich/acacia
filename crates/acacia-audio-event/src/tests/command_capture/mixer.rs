@@ -5,7 +5,6 @@ use acacia_audio_device::command_capture::AudioCommandCapture;
 use acacia_audio_device::command_capture::AudioCommandCaptureLog;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_dsp::reverb_zone::ReverbZone;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::clock::AutomationCurve;
 use acacia_audio_mixer::clock::AutomationPoint;
@@ -21,6 +20,7 @@ use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::mixer::graph::BusGraph;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::state::options::PlayOptions;
+use acacia_audio_spatial::reverb_zone::ReverbZone;
 
 fn config() -> AudioConfig {
     AudioConfig {

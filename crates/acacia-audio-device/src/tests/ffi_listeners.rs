@@ -1,13 +1,13 @@
 use super::*;
-use acacia_audio_dsp::spatial::listeners::AudioListener;
-use acacia_audio_dsp::spatial::listeners::ListenerSelection;
+use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_spatial::spatial::listeners::ListenerSelection;
 use acacia_ecs::world::World;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// `acacia_audio_get_listeners` into `values` with `count` slots claimed.
 fn snapshot(
-    values: &mut [FfiAudioListener; acacia_audio_dsp::spatial::listeners::MAX_LISTENERS],
+    values: &mut [FfiAudioListener; acacia_audio_spatial::spatial::listeners::MAX_LISTENERS],
     count: u32,
     present: &mut u8,
 ) -> StatusCode {
@@ -25,7 +25,7 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
         &acacia_audio_mixer::config::AudioConfig::default(),
     ));
     let input = FfiAudioListener::from(AudioListener {
-        state: acacia_audio_dsp::spatial::ListenerState {
+        state: acacia_audio_spatial::spatial::ListenerState {
             position: glam::Vec3::X * 7.0,
             ..Default::default()
         },
@@ -85,7 +85,7 @@ fn listener_ffi_preserves_slots_on_invalid_input_and_backpressure() {
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "present: null pointer");
-        let mut values = [EMPTY; acacia_audio_dsp::spatial::listeners::MAX_LISTENERS];
+        let mut values = [EMPTY; acacia_audio_spatial::spatial::listeners::MAX_LISTENERS];
         assert_eq!(
             snapshot(&mut values, 7, &mut present),
             StatusCode::InvalidArgument

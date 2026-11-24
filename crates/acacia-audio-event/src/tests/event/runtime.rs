@@ -561,7 +561,7 @@ fn attached_event_follows_a_transform_without_an_audio_source_component() {
 #[test]
 #[cfg(feature = "dimension-3d")]
 fn event_spatializer_overrides_the_runtime_default_and_survives_asset_roundtrip() {
-    use acacia_audio_dsp::spatial::hrtf::PanningSpatializer;
+    use acacia_audio_spatial::spatial::hrtf::PanningSpatializer;
     let mut h = Harness::new(32);
     h.clip("tone", 4);
     h.audio

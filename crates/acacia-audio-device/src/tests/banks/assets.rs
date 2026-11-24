@@ -188,10 +188,10 @@ fn graph_and_snapshot_assets_share_a_bank_and_graph_keeps_its_resolved_samples()
     assert_eq!(banks.memory().samples().pcm_bytes, 64);
 }
 
-fn surface(occlusion: f32) -> acacia_audio_dsp::schema::AudioSurfaceMaterial {
-    acacia_audio_dsp::schema::AudioSurfaceMaterial {
+fn surface(occlusion: f32) -> acacia_audio_spatial::schema::AudioSurfaceMaterial {
+    acacia_audio_spatial::schema::AudioSurfaceMaterial {
         name: "Wall".into(),
-        transmission: acacia_audio_dsp::spatial::occlusion::OcclusionParams {
+        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
             occlusion,
             obstruction: 0.0,
         },
@@ -202,7 +202,7 @@ fn surface(occlusion: f32) -> acacia_audio_dsp::schema::AudioSurfaceMaterial {
 #[test]
 fn a_surface_material_is_a_bank_asset_under_its_original_identity() {
     use crate::AudioBankAssetKind;
-    use acacia_audio_dsp::schema::AudioSurfaceMaterial;
+    use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
     let banks = AudioBanks::default();
     let bank = banks.create("walls").unwrap();
@@ -268,7 +268,7 @@ fn the_closure_of_a_surface_material_retains_its_bank() {
 #[test]
 fn a_language_document_reaches_a_surface_material_in_its_closure() {
     use crate::{AudioLanguageVariant, AudioLanguageVariants};
-    use acacia_audio_dsp::schema::AudioSurfaceMaterial;
+    use acacia_audio_spatial::schema::AudioSurfaceMaterial;
 
     let banks = AudioBanks::default();
     let documents = banks.create("documents").unwrap();

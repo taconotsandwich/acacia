@@ -103,9 +103,9 @@ fn assert_full_round_trip<T>(
     assert_eq!(settings.sound_id, Some(sound_id));
     assert_eq!(
         settings.listeners,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection {
+        acacia_audio_spatial::spatial::listeners::ListenerSelection {
             mask: 129,
-            blend: acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted
+            blend: acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted
         }
     );
     assert_eq!(
@@ -165,7 +165,7 @@ where
     );
     assert_eq!(
         settings.listeners,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection::default()
+        acacia_audio_spatial::spatial::listeners::ListenerSelection::default()
     );
     assert_eq!(settings.pan, 0.0);
     assert_eq!(settings.min_distance, 1.0);

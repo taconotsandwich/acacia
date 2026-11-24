@@ -6,13 +6,13 @@ use crate::command_capture::{
 
 use crate::spatial::voice::RecordedSpatialVoice;
 use crate::spatial::voice::SpatialVoiceState;
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
 use crate::AudioCommandApplication;
 use crate::RecordedBusGraph;
 use crate::RecordedPreparedVoice;
 use acacia_audio_core::{AudioError, SpeakerLayout};
-use acacia_audio_dsp::reverb_zone::RecordedReverbZones;
+use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "test-support")]

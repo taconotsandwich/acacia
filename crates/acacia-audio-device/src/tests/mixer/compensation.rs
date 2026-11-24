@@ -4,7 +4,6 @@ use crate::*;
 use acacia_audio_core::channels::Speaker;
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 
-use acacia_audio_dsp::reverb_zone::ReverbZone;
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::mixer::RenderLimits;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -19,6 +18,7 @@ use acacia_audio_mixer::{
     voice::modulation::ModulatorSource, voice::monitor::PlaybackState, voice::monitor::VoiceStatus,
     voice::source::VoiceState,
 };
+use acacia_audio_spatial::reverb_zone::ReverbZone;
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 #[test]
@@ -571,7 +571,7 @@ fn compensation_aligns_native_spatializer_and_source_effect_delays() {
     h.engine.drain_reclaims();
     assert_eq!(
         counts.destroyed.load(std::sync::atomic::Ordering::Relaxed),
-        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+        acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
 }
 

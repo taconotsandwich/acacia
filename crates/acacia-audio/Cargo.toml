@@ -36,8 +36,8 @@ acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-audio-device = { path = "../acacia-audio-device" }
-acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-event = { path = "../acacia-audio-event" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true, features = ["std", "managed"] }
 
 [dev-dependencies]
@@ -53,7 +53,6 @@ serde_json.workspace        = true
 crossbeam-channel.workspace = true
 acacia-audio-device = { path = "../acacia-audio-device", features = ["test-support", "authoring"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer", features = ["test-support"] }
-acacia-audio-dsp = { path = "../acacia-audio-dsp" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }

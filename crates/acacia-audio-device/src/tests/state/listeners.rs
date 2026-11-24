@@ -2,8 +2,8 @@ use crate::*;
 
 use acacia_audio_core::{AudioError, clip::AudioClip};
 #[cfg(feature = "dimension-3d")]
-use acacia_audio_dsp::SpatialParams;
-use acacia_audio_dsp::{
+use acacia_audio_spatial::SpatialParams;
+use acacia_audio_spatial::{
     spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::ListenerBlend,
     spatial::listeners::ListenerSelection, spatial::listeners::ListenerSet,
 };

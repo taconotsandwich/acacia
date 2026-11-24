@@ -8,7 +8,7 @@ use glam::Quat;
 use super::*;
 use acacia_audio_device::{AudioSource3D, AudioSourceSettings};
 use acacia_audio_device::{AudioSourceDomain, AudioSourceKey};
-use acacia_audio_dsp::{
+use acacia_audio_spatial::{
     schema::MultiPositionEmitter, schema::MultiPositionMode, spatial::attenuation::AttenuationModel,
 };
 

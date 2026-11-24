@@ -11,7 +11,7 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_device::{AudioBankLease, AudioBanks};
-use acacia_audio_dsp::{
+use acacia_audio_spatial::{
     schema::AudioRoom, schema::AudioSurface, schema::AudioSurfaceMaterial,
     spatial::occlusion::OcclusionParams,
 };

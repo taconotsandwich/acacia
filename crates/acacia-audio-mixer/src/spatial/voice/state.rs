@@ -3,11 +3,11 @@ use crate::RecordedSpatializers;
 use crate::command_capture::{
     processor_snapshot::BorrowedSnapshot, spatializers::BorrowedSpatializers,
 };
-use acacia_audio_dsp::spatial::occlusion::RecordedOcclusionFilter;
+use acacia_audio_spatial::spatial::occlusion::RecordedOcclusionFilter;
 
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::PreparedSpatializersInternal;
-use acacia_audio_dsp::RecordedOcclusionFilterInternal;
+use acacia_audio_spatial::PreparedSpatializersInternal;
+use acacia_audio_spatial::RecordedOcclusionFilterInternal;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

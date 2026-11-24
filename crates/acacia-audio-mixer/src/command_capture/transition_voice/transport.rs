@@ -5,7 +5,7 @@ use crate::mixer::state::{reverb_zones::ReverbSends, stop::PendingStop};
 
 use crate::SendTap;
 use crate::VoiceSend;
-use acacia_audio_dsp::MAX_REVERB_BUSES;
+use acacia_audio_spatial::MAX_REVERB_BUSES;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecordedPendingStop {

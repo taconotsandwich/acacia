@@ -1,6 +1,6 @@
 use super::{ActiveVoice, MixerEngine, RenderScratch};
 use crate::voice::fade::FadeInternal;
-use acacia_audio_dsp::reverb_zone::runtime::ZoneMix;
+use acacia_audio_spatial::reverb_zone::runtime::ZoneMix;
 
 use crate::voice::fade::FadeState;
 
@@ -9,9 +9,9 @@ use crate::FadeShape;
 use crate::SendTap;
 use crate::VoiceSend;
 use crate::voice::routing::MAX_VOICE_SENDS;
-use acacia_audio_dsp::ListenerSet;
-use acacia_audio_dsp::MAX_REVERB_BUSES;
-use acacia_audio_dsp::PreparedReverbZonesInternal;
+use acacia_audio_spatial::ListenerSet;
+use acacia_audio_spatial::MAX_REVERB_BUSES;
+use acacia_audio_spatial::PreparedReverbZonesInternal;
 test_access! {
 
 pub(crate) const MAX_ROUTE_SENDS: usize = MAX_VOICE_SENDS + MAX_REVERB_BUSES;

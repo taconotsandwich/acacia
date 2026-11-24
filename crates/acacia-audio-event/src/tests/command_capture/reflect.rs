@@ -2,13 +2,6 @@ use super::*;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::state::spatial::rooms::AudioStateInternal as _;
-use acacia_audio_dsp::spatial::paths::{VoicePath, VoiceTap};
-use acacia_audio_dsp::spatial::rooms::{ReflectiveRoom, RoomGraph};
-use acacia_audio_dsp::{
-    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom,
-    spatial::ListenerState, spatial::attenuation::Attenuation,
-    spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
-};
 use acacia_audio_mixer::command::ReflectCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::render::reflections::ReflectionStorageInternal;
@@ -17,6 +10,13 @@ use acacia_audio_mixer::state::options::PlayOptions;
 use acacia_audio_mixer::{
     mixer::state::render::reflections::ReflectionLimits,
     mixer::state::render::reflections::ReflectionStorage,
+};
+use acacia_audio_spatial::spatial::paths::{VoicePath, VoiceTap};
+use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
+use acacia_audio_spatial::{
+    reverb_zone::ReverbZoneBounds, schema::AudioReflectSettings, schema::AudioRoom,
+    spatial::ListenerState, spatial::attenuation::Attenuation,
+    spatial::attenuation::AttenuationModel, spatial::listeners::AudioListener,
 };
 use acacia_benchmark_support::reflection_fixture::mirrored;
 use glam::{Quat, Vec3};

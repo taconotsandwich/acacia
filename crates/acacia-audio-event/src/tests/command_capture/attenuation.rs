@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::channels::SpeakerLayout;
 use acacia_audio_device::command_capture::RecordedAudioCommand;
-use acacia_audio_dsp::{SpatialParams, spatial::attenuation::AttenuationModel};
+use acacia_audio_spatial::{SpatialParams, spatial::attenuation::AttenuationModel};
 
 fn spatial() -> SpatialParams {
     SpatialParams {

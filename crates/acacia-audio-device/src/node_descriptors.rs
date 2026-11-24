@@ -20,7 +20,7 @@ use crate::components::AudioSource2D;
 use crate::components::AudioSource3D;
 use crate::components::AudioSourceSettings;
 use acacia_audio_core::{AudioClip, BusId};
-use acacia_audio_dsp::spatial::attenuation::AttenuationModel;
+use acacia_audio_spatial::spatial::attenuation::AttenuationModel;
 
 pub mod listener;
 
@@ -110,8 +110,8 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             "ListenerBlend".into(),
             Value::String(
                 match value.listeners.blend {
-                    acacia_audio_dsp::spatial::listeners::ListenerBlend::Nearest => "Nearest",
-                    acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted => "Weighted",
+                    acacia_audio_spatial::spatial::listeners::ListenerBlend::Nearest => "Nearest",
+                    acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted => "Weighted",
                 }
                 .into(),
             ),
@@ -205,7 +205,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             max_distance: f32_field(component, table, "MaxDistance", 100.0)?,
             attenuation_model: attenuation_model_field(component, table)?,
             cone: if bool_field(component, table, "ConeEnabled", false)? {
-                Some(acacia_audio_dsp::spatial::cone::DirectionalCone {
+                Some(acacia_audio_spatial::spatial::cone::DirectionalCone {
                     inner_angle: f32_field(component, table, "ConeInnerAngle", 360.0)?,
                     outer_angle: f32_field(component, table, "ConeOuterAngle", 360.0)?,
                     outer_gain: f32_field(component, table, "ConeOuterGain", 1.0)?,
@@ -214,7 +214,7 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             } else {
                 None
             },
-            occlusion: acacia_audio_dsp::spatial::occlusion::OcclusionParams {
+            occlusion: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
                 occlusion: f32_field(component, table, "Occlusion", 0.0)?,
                 obstruction: f32_field(component, table, "Obstruction", 0.0)?,
             },
@@ -235,12 +235,12 @@ fn field(
 fn listener_selection(
     component: &str,
     table: &Table,
-) -> Result<acacia_audio_dsp::spatial::listeners::ListenerSelection, NodeError> {
+) -> Result<acacia_audio_spatial::spatial::listeners::ListenerSelection, NodeError> {
     let mask = u8::try_from(u32_field(component, table, "ListenerMask", 255)?)
         .map_err(|_| component_error(component, "ListenerMask must be in 0..=255"))?;
     let blend = match string_field(component, table, "ListenerBlend", "Nearest")? {
-        "Nearest" => acacia_audio_dsp::spatial::listeners::ListenerBlend::Nearest,
-        "Weighted" => acacia_audio_dsp::spatial::listeners::ListenerBlend::Weighted,
+        "Nearest" => acacia_audio_spatial::spatial::listeners::ListenerBlend::Nearest,
+        "Weighted" => acacia_audio_spatial::spatial::listeners::ListenerBlend::Weighted,
         _ => {
             return Err(component_error(
                 component,
@@ -248,7 +248,7 @@ fn listener_selection(
             ));
         }
     };
-    Ok(acacia_audio_dsp::spatial::listeners::ListenerSelection { mask, blend })
+    Ok(acacia_audio_spatial::spatial::listeners::ListenerSelection { mask, blend })
 }
 
 fn time_stretch_field(

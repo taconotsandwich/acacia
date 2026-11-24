@@ -2,13 +2,13 @@ use super::AudioState;
 use crate::event::concurrency::{ConcurrencyPlayback, Member, MemberSource, PlanError, Victims};
 use crate::state::play::AudioStateInternal as _;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::ListenerSelectionInternal;
 use acacia_audio_mixer::event::ducking::DuckingState;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::{
     command::AudioCommand, event::concurrency::ConcurrencyOptions,
     event::concurrency::ConcurrencySettings,
 };
+use acacia_audio_spatial::ListenerSelectionInternal;
 
 pub(super) enum ConcurrencyControl {
     Stop(VoiceId),
@@ -18,15 +18,15 @@ pub(super) enum ConcurrencyControl {
         VoiceId,
         f32,
         Option<glam::Vec3>,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection,
+        acacia_audio_spatial::spatial::listeners::ListenerSelection,
     ),
     Selection(
         VoiceId,
-        acacia_audio_dsp::spatial::listeners::ListenerSelection,
+        acacia_audio_spatial::spatial::listeners::ListenerSelection,
     ),
     Listener(
         usize,
-        Option<acacia_audio_dsp::spatial::listeners::AudioListener>,
+        Option<acacia_audio_spatial::spatial::listeners::AudioListener>,
     ),
 }
 

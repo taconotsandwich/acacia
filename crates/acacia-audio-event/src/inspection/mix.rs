@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::AudioEvents;
 use acacia_audio_core::{BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState, clock::beat_clock::BeatClock};
-use acacia_audio_dsp::spatial::paths::VoicePath;
 use acacia_audio_mixer::analysis::LoudnessSnapshot;
 use acacia_audio_mixer::voice::monitor::VoiceContribution;
+use acacia_audio_spatial::spatial::paths::VoicePath;
 
 /// The most bands a [`SpectrumInspection`] carries, so that a bus's reading
 /// stays small however long its window is.

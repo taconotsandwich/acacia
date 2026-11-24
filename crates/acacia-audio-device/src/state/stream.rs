@@ -1,10 +1,10 @@
-use acacia_audio_dsp::ListenerSelectionInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::mixer::diagnostics::AudioDiagnosticsInternal;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
 use acacia_audio_mixer::push::AudioPcmStreamInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_spatial::ListenerSelectionInternal;
 use glam::Vec3;
 
 use super::play::validate_non_negative;
@@ -170,8 +170,8 @@ impl AudioState {
                 protected: play.concurrency.protected,
                 min_distance: 1.0,
                 max_distance: 100.0,
-                attenuation_model: acacia_audio_dsp::spatial::PreparedAttenuation::copy(
-                    &acacia_audio_dsp::spatial::attenuation::AttenuationModel::Linear,
+                attenuation_model: acacia_audio_spatial::spatial::PreparedAttenuation::copy(
+                    &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
                     &self.memory(),
                 )?,
                 state: VoiceState::Playing,
@@ -249,7 +249,7 @@ impl AudioState {
                     mix_channels: time_stretch_format.1,
                     mix_matrix: None,
                     listeners: std::sync::atomic::AtomicU16::new(
-                        acacia_audio_dsp::spatial::listeners::ListenerSelection::default().bits(),
+                        acacia_audio_spatial::spatial::listeners::ListenerSelection::default().bits(),
                     ),
                     ducking_sent: ducking.envelope.target,
                     ducking,

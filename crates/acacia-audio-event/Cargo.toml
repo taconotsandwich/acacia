@@ -36,15 +36,15 @@ mp3 = ["acacia-audio-codec/mp3"]
 opus = ["acacia-audio-codec/opus"]
 # In-house decoder; the format is small enough that no crate is needed.
 qoa = ["acacia-audio-codec/qoa"]
-hrtf = ["acacia-audio-device/hrtf", "acacia-audio-mixer/hrtf", "acacia-audio-dsp/hrtf", "acacia-audio-core/hrtf"]
+hrtf = ["acacia-audio-device/hrtf", "acacia-audio-mixer/hrtf", "acacia-audio-spatial/hrtf", "acacia-audio-core/hrtf"]
 asio = ["acacia-audio-device/asio", "acacia-audio-mixer/asio", "cpal/asio"]
 jack = ["acacia-audio-device/jack", "acacia-audio-mixer/jack", "cpal/jack"]
 pipewire = ["acacia-audio-device/pipewire", "acacia-audio-mixer/pipewire", "cpal/pipewire"]
 pulseaudio = ["acacia-audio-device/pulseaudio", "acacia-audio-mixer/pulseaudio", "cpal/pulseaudio"]
-physics-2d = ["acacia-audio-device/physics-2d", "acacia-audio-mixer/physics-2d", "acacia-audio-dsp/physics-2d", "dep:acacia-physics2d", "dimension-2d"]
-physics-3d = ["acacia-audio-device/physics-3d", "acacia-audio-mixer/physics-3d", "acacia-audio-dsp/physics-3d", "dep:acacia-physics3d", "dimension-3d"]
+physics-2d = ["acacia-audio-device/physics-2d", "acacia-audio-mixer/physics-2d", "acacia-audio-spatial/physics-2d", "dep:acacia-physics2d", "dimension-2d"]
+physics-3d = ["acacia-audio-device/physics-3d", "acacia-audio-mixer/physics-3d", "acacia-audio-spatial/physics-3d", "dep:acacia-physics3d", "dimension-3d"]
 authoring = ["acacia-audio-device/authoring", "acacia-audio-mixer/authoring",
-    "acacia-audio-dsp/authoring",
+    "acacia-audio-spatial/authoring",
     "acacia-app/authoring",
     "acacia-binary/authoring",
     "acacia-node?/authoring",
@@ -52,13 +52,13 @@ authoring = ["acacia-audio-device/authoring", "acacia-audio-mixer/authoring",
 # The shared graph authoring domain that compiles to `SourceGraphDefinition`.
 graph-authoring = ["acacia-audio-device/graph-authoring", "acacia-audio-mixer/graph-authoring", "dep:acacia-graph"]
 dimension-2d = ["acacia-audio-device/dimension-2d", "acacia-audio-mixer/dimension-2d",
-    "acacia-audio-dsp/dimension-2d",
+    "acacia-audio-spatial/dimension-2d",
     "dep:acacia-node",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
 ]
 dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimension-3d",
-    "acacia-audio-dsp/dimension-3d",
+    "acacia-audio-spatial/dimension-3d",
     "dep:acacia-node",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",
@@ -73,7 +73,7 @@ dimension-3d = ["acacia-audio-device/dimension-3d", "acacia-audio-mixer/dimensio
 # `dimension-2d` and `dimension-3d` per export rather than forwarded from here,
 # so a 3D-only game carries the 3D ABI and none of the 2D one.
 ffi = ["acacia-audio-device/ffi", "acacia-audio-mixer/ffi",
-    "acacia-audio-dsp/ffi",
+    "acacia-audio-spatial/ffi",
     "dep:acacia-scripting-core",
     "acacia-audio-core/ffi",
     "acacia-scripting-core/managed",
@@ -97,6 +97,7 @@ acacia-audio-effects = { path = "../acacia-audio-effects" }
 acacia-audio-device = { path = "../acacia-audio-device" }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }
 acacia-audio-dsp = { path = "../acacia-audio-dsp" }
+acacia-audio-spatial = { path = "../acacia-audio-spatial" }
 acacia-audio-core = { path = "../acacia-audio-core" }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-binary = { path = "../acacia-binary" }

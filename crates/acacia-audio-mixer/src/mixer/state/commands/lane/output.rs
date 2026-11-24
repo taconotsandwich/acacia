@@ -17,7 +17,7 @@ impl MixerEngine {
     fn set_voice_spatializer(
         &mut self,
         voice_id: VoiceId,
-        mut spatializer: Option<Box<acacia_audio_dsp::PreparedSpatializers>>,
+        mut spatializer: Option<Box<acacia_audio_spatial::PreparedSpatializers>>,
     ) {
         let ramp = playhead::seek_ramp_frames(self.output_sample_rate);
         let mut sounding = None;

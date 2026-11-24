@@ -1,18 +1,18 @@
-use acacia_audio_dsp::ListenerSelectionInternal;
-use acacia_audio_dsp::RoomGraphInternal;
-use acacia_audio_dsp::VoicePathsInternal;
+use acacia_audio_spatial::ListenerSelectionInternal;
+use acacia_audio_spatial::RoomGraphInternal;
+use acacia_audio_spatial::VoicePathsInternal;
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 
 use acacia_core::Entity;
 
 use crate::AudioState;
-use acacia_audio_dsp::spatial::paths::VoicePaths;
-use acacia_audio_dsp::spatial::rooms::reflections::ReflectionScene;
-use acacia_audio_dsp::spatial::rooms::{ReflectiveRoom, RoomGraph};
-use acacia_audio_dsp::{reverb_zone::ReverbZone, spatial::listeners::ListenerSelection};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::SpatialCommand;
+use acacia_audio_spatial::spatial::paths::VoicePaths;
+use acacia_audio_spatial::spatial::rooms::reflections::ReflectionScene;
+use acacia_audio_spatial::spatial::rooms::{ReflectiveRoom, RoomGraph};
+use acacia_audio_spatial::{reverb_zone::ReverbZone, spatial::listeners::ListenerSelection};
 
 impl AudioState {}
 

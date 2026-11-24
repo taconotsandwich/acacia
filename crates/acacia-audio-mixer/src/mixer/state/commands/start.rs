@@ -48,7 +48,7 @@ impl ActiveVoice {
         let volume = sanitize_volume(start.volume);
         let mut voice = ActiveVoice {
             reverb: Default::default(),
-            listener_occlusion: [None; acacia_audio_dsp::MAX_LISTENERS],
+            listener_occlusion: [None; acacia_audio_spatial::MAX_LISTENERS],
             paths: Default::default(),
             ambisonic: start.ambisonic,
             mix_matrix: start.mix_matrix,

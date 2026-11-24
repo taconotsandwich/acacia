@@ -2,8 +2,8 @@ use super::*;
 
 use crate::spatial::voice::SpatialVoiceState;
 
-use acacia_audio_dsp::PreparedSpatializersInternal;
-use acacia_audio_dsp::VoicePathsInternal;
+use acacia_audio_spatial::PreparedSpatializersInternal;
+use acacia_audio_spatial::VoicePathsInternal;
 
 #[cfg(test)]
 #[path = "../../../tests/spatial/listener_render.rs"]

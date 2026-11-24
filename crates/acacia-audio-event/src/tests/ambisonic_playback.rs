@@ -6,8 +6,6 @@ use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::{spatial::listeners::AudioListener, spatial::listeners::ListenerSelection};
 use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::pcm::push::AudioPcmStreamOptions;
@@ -19,6 +17,10 @@ use acacia_audio_mixer::voice::time_stretch::TimeStretchOptions;
 use acacia_audio_mixer::{
     channels::soundfield::AmbisonicOptions, channels::soundfield::PreparedAmbisonic,
     command::VoiceStart, voice::source::VoiceSource,
+};
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::{
+    spatial::listeners::AudioListener, spatial::listeners::ListenerSelection,
 };
 
 use super::*;

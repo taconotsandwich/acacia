@@ -1,7 +1,7 @@
 use crate::mixer::state::ReflectionStorage;
 
 use acacia_audio_core::VoiceId;
-use acacia_audio_dsp::spatial::paths::VoiceTap;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
 
 /// Only results of the geometry reach the mixer: storage built ahead of time,
 /// and the taps each voice renders.

@@ -3,12 +3,12 @@
 //!
 //! The audio thread serializes this, so the borrowed form holds no buffer.
 
-use acacia_audio_dsp::RecordedOcclusionFilterInternal;
+use acacia_audio_spatial::RecordedOcclusionFilterInternal;
 use serde::Serializer;
 use serde::ser::SerializeSeq;
 
 use super::*;
-use acacia_audio_dsp::spatial::occlusion::RecordedOcclusionFilter;
+use acacia_audio_spatial::spatial::occlusion::RecordedOcclusionFilter;
 
 struct Sequence<'a, T, F>(&'a [T], F);
 

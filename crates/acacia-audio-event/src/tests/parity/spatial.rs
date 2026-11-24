@@ -10,15 +10,15 @@ use glam::Vec3;
 use crate::AudioPlugin;
 use acacia_audio_core::{AudioClip, VoiceId};
 use acacia_audio_device::{AudioBankAsset, AudioState};
-use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
-use acacia_audio_dsp::spatial::paths::VoicePath;
-use acacia_audio_dsp::{
+use acacia_audio_mixer::{
+    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
+};
+use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
+use acacia_audio_spatial::spatial::paths::VoicePath;
+use acacia_audio_spatial::{
     reverb_zone::ReverbZoneBounds, schema::AudioPortal, schema::AudioRoom,
     schema::AudioSurfaceMaterial, spatial::ListenerState, spatial::listeners::AudioListener,
     spatial::occlusion::OcclusionParams,
-};
-use acacia_audio_mixer::{
-    config::AudioConfig, state::options::Placement, state::options::PlayOptions,
 };
 
 const HALL: Vec3 = Vec3::new(0.0, 0.0, 0.0);

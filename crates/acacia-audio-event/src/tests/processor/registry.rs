@@ -62,7 +62,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
         .unwrap();
     assert_eq!(
         registry.get(id).unwrap().live_instances(),
-        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+        acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
     assert!(
         audio
@@ -88,7 +88,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     audio.play(&clip, &PlayOptions::default()).unwrap();
     assert_eq!(
         counts.created.load(Ordering::Relaxed),
-        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+        acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
     audio.stop(voice, Fade::NONE).unwrap();
     let mut commands = receiver.try_iter().collect::<Vec<_>>().into_iter();
@@ -105,7 +105,7 @@ fn unregister_blocks_future_spatial_uses_but_preserves_queued_and_live_renderers
     engine.drain_reclaims();
     assert_eq!(
         counts.destroyed.load(Ordering::Relaxed),
-        acacia_audio_dsp::spatial::listeners::MAX_LISTENERS
+        acacia_audio_spatial::spatial::listeners::MAX_LISTENERS
     );
     assert_eq!(counts.released.load(Ordering::Relaxed), 1);
 }

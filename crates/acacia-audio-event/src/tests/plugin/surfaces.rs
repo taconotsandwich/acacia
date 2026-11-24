@@ -1,18 +1,18 @@
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::schema::AudioRoom;
+use acacia_audio_spatial::schema::AudioRoom;
 use std::sync::Arc;
 
 use super::*;
 use crate::plugin::spatial::surfaces::SurfaceMaterials;
 use acacia_audio_device::{AudioBankId, AudioBanks};
-use acacia_audio_dsp::schema::AudioSurfaceMaterial;
-use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
+use acacia_audio_spatial::schema::AudioSurfaceMaterial;
+use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
 
 fn material(occlusion: f32, obstruction: f32) -> AudioSurfaceMaterial {
     AudioSurfaceMaterial {
         name: "Material".into(),
-        transmission: acacia_audio_dsp::spatial::occlusion::OcclusionParams {
+        transmission: acacia_audio_spatial::spatial::occlusion::OcclusionParams {
             occlusion,
             obstruction,
         },

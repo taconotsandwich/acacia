@@ -1,7 +1,7 @@
 use super::{status_from_audio_error, voice::with_audio_state_mut};
 use crate::AudioState;
 use acacia_audio_core::VoiceId;
-use acacia_audio_dsp::geometry::GeometryOcclusionOptions;
+use acacia_audio_spatial::geometry::GeometryOcclusionOptions;
 use acacia_scripting_core::abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::reverb_zone::RecordedReverbZones;
+use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 
 impl<H: ControlHost> Rehost for AudioCommandCaptureLog<SourceGraphDefinition<H>> {
     type Projected<T: ControlHost> = AudioCommandCaptureLog<SourceGraphDefinition<T>>;

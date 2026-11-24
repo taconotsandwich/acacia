@@ -1,16 +1,16 @@
 use super::*;
 use acacia_audio_device::command_capture::AudioCommandReplay;
-use acacia_audio_dsp::PreparedSpatializersInternal;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::spatial::hrtf::{self, Spatializer};
-use acacia_audio_dsp::{
+use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
+use acacia_audio_mixer::command_capture::RecordedSpatializers;
+use acacia_audio_mixer::command_capture::spatializers::BorrowedSpatializers;
+use acacia_audio_spatial::PreparedSpatializersInternal;
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::spatial::hrtf::{self, Spatializer};
+use acacia_audio_spatial::{
     SpatialParams, spatial::hrtf::PanningSpatializer, spatial::listeners::AudioListener,
     spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
     spatial::listeners::MAX_LISTENERS, spatial::renderers::PreparedSpatializers,
 };
-use acacia_audio_mixer::command_capture::AudioCommandCaptureOptions;
-use acacia_audio_mixer::command_capture::RecordedSpatializers;
-use acacia_audio_mixer::command_capture::spatializers::BorrowedSpatializers;
 
 use acacia_audio_mixer::state::options::PlayOptions;
 

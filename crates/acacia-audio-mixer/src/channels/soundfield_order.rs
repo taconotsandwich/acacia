@@ -8,7 +8,7 @@ use acacia_audio_core::channels::ambisonics::normalize_rotation;
 use acacia_audio_core::{
     AmbisonicFormat, AudioError, AudioMemory, ChannelMixMatrix, Speaker, SpeakerLayout,
 };
-use acacia_audio_dsp::spatial::speakers::SpeakerPanner;
+use acacia_audio_spatial::spatial::speakers::SpeakerPanner;
 
 /// Virtual speakers of the all-round decoder, enough to resolve fifth order.
 const VIRTUAL_SPEAKERS: usize = 1024;

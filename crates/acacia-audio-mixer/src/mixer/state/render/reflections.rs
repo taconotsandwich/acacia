@@ -6,18 +6,18 @@
 //! Taps change only at commands and advance by the frame, so what they render
 //! does not depend on how a callback is cut into blocks.
 
-use acacia_audio_dsp::VoicePathInternal;
-use acacia_audio_dsp::VoicePathsInternal;
+use acacia_audio_spatial::VoicePathInternal;
+use acacia_audio_spatial::VoicePathsInternal;
 use serde::{Deserialize, Serialize};
 
 use super::*;
-use acacia_audio_dsp::spatial::listeners::ListenerMix;
-use acacia_audio_dsp::spatial::listeners::listener_gain;
-use acacia_audio_dsp::spatial::occlusion::OcclusionFilter;
-use acacia_audio_dsp::spatial::paths::VoicePath;
-use acacia_audio_dsp::spatial::paths::VoiceTap;
-use acacia_audio_dsp::spatial::paths::accumulate;
-use acacia_audio_dsp::spatial::speaker_output::SpeakerOutput;
+use acacia_audio_spatial::spatial::listeners::ListenerMix;
+use acacia_audio_spatial::spatial::listeners::listener_gain;
+use acacia_audio_spatial::spatial::occlusion::OcclusionFilter;
+use acacia_audio_spatial::spatial::paths::VoicePath;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
+use acacia_audio_spatial::spatial::paths::accumulate;
+use acacia_audio_spatial::spatial::speaker_output::SpeakerOutput;
 
 use crate::spatial::voice::SpatialVoiceState;
 
@@ -25,8 +25,8 @@ use crate::ModulationTarget;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::memory::vector::DspVec;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_dsp::ListenerState;
-use acacia_audio_dsp::OcclusionParams;
+use acacia_audio_spatial::ListenerState;
+use acacia_audio_spatial::OcclusionParams;
 
 #[cfg(feature = "test-support")]
 pub mod checkpoint;

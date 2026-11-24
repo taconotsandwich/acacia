@@ -10,11 +10,11 @@ use acacia_audio_core::{AudioError, ChannelMixMatrix};
 use acacia_audio_core::{ffi::channels, ffi::value};
 use acacia_audio_device::ffi::voice::with_audio_state_mut;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
 use acacia_audio_mixer::{
     analysis::EnvelopeOptions, backend::AudioBackend, schema::output::AmbisonicOrder,
     schema::output::AudioObjectConfig, schema::output::SecondaryOutputConfig,
 };
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 
 fn with_state_and_mixer(
     update: impl FnOnce(&mut AudioState, &mut AudioMixer) -> Result<(), AudioError>,

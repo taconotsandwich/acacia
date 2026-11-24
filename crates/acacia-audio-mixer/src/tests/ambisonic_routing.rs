@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_dsp::AudioListener;
-use acacia_audio_dsp::ListenerBlend;
-use acacia_audio_dsp::ListenerState;
+use acacia_audio_spatial::AudioListener;
+use acacia_audio_spatial::ListenerBlend;
+use acacia_audio_spatial::ListenerState;
 
 fn routing(
     options: AmbisonicOptions,

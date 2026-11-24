@@ -12,8 +12,6 @@ use crossbeam_channel::Sender;
 use glam::Vec3;
 
 use acacia_audio_core::VoiceId;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_dsp::PreparedSpatialParams;
 use acacia_audio_mixer::clock::DspClock;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
@@ -21,6 +19,8 @@ use acacia_audio_mixer::mixer::diagnostics::{AudioDiagnostics, AudioDiagnosticsS
 use acacia_audio_mixer::mixer::reclaim::{ReclaimReceiver, drain_reclaims};
 use acacia_audio_mixer::transport::{RuntimeMailbox, RuntimeSender};
 use acacia_audio_mixer::voice::pool::VoicePool;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio_spatial::PreparedSpatialParams;
 
 pub const AUDIO_TELEPORT_THRESHOLD: f32 = 100.0;
 pub const AUDIO_MIN_VELOCITY_DT: f32 = 1e-6;
@@ -48,9 +48,9 @@ pub(crate) struct TrackedVoice {
     pub(crate) preset_load: preset::loading::PresetLoad,
     pub(crate) reverb_level: f32,
     pub(crate) position: std::sync::Mutex<Option<Vec3>>,
-    pub(crate) geometry: Option<acacia_audio_dsp::geometry::GeometryVoice>,
+    pub(crate) geometry: Option<acacia_audio_spatial::geometry::GeometryVoice>,
     pub(crate) listener_occlusion:
-        std::sync::Mutex<[Option<acacia_audio_dsp::spatial::occlusion::OcclusionParams>; acacia_audio_dsp::spatial::listeners::MAX_LISTENERS]>,
+        std::sync::Mutex<[Option<acacia_audio_spatial::spatial::occlusion::OcclusionParams>; acacia_audio_spatial::spatial::listeners::MAX_LISTENERS]>,
     pub(crate) ambisonic: Option<std::sync::Mutex<acacia_audio_mixer::channels::soundfield::AmbisonicOptions>>,
 #[cfg(feature="test-support")]
     /// What a fold returns the voice to; the mixer holds only the last swap.

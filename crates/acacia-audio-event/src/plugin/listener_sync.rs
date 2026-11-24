@@ -12,7 +12,7 @@ use acacia_audio_device::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_device::AudioListener3D;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::{
+use acacia_audio_spatial::{
     spatial::ListenerState, spatial::listeners::AudioListener, spatial::listeners::MAX_LISTENERS,
 };
 

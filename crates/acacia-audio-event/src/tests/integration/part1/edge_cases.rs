@@ -1,6 +1,6 @@
 use super::*;
-use acacia_audio_dsp::spatial::ListenerState;
 use acacia_audio_mixer::command::AudioCommand;
+use acacia_audio_spatial::spatial::ListenerState;
 
 #[test]
 fn stop_voice_applies_fade() {

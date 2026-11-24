@@ -4,7 +4,7 @@ use super::super::graph_replay::ReplayContext;
 use crate::AudioCommand;
 use crate::command::SpatialCommand;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::spatial::paths::VoicePaths;
+use acacia_audio_spatial::spatial::paths::VoicePaths;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]

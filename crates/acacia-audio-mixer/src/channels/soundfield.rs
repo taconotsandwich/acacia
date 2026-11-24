@@ -1,9 +1,9 @@
 use acacia_audio_core::AmbisonicFormatInternal;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AmbisonicFormat, AudioError, ChannelMixMatrix, SpeakerLayout};
-use acacia_audio_dsp::ListenerSelection;
-use acacia_audio_dsp::ListenerSet;
-use acacia_audio_dsp::PreparedSpatialParams;
+use acacia_audio_spatial::ListenerSelection;
+use acacia_audio_spatial::ListenerSet;
+use acacia_audio_spatial::PreparedSpatialParams;
 use glam::{Mat3, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +62,7 @@ pub struct PreparedAmbisonic {
     decoder: ChannelMixMatrix,
     matrix: ChannelMixMatrix,
     pub(crate) gain: f32,
-    filter: acacia_audio_dsp::spatial::occlusion::OcclusionFilter,
+    filter: acacia_audio_spatial::spatial::occlusion::OcclusionFilter,
     paths: paths::SoundfieldPaths,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
@@ -108,7 +108,8 @@ impl PreparedAmbisonic {
 
     pub(crate) fn configure_occlusion(
         &mut self,
-        params: &[Option<acacia_audio_dsp::OcclusionParams>; acacia_audio_dsp::MAX_LISTENERS],
+        params: &[Option<acacia_audio_spatial::OcclusionParams>;
+             acacia_audio_spatial::MAX_LISTENERS],
         rate: u32,
     ) {
         self.paths.configure(params, rate);
@@ -138,11 +139,11 @@ impl PreparedAmbisonic {
                 .iter()
                 .fold(0, |mask, (index, _, _)| mask | (1 << index)),
         );
-        let contribution = |listener: &acacia_audio_dsp::AudioListener, weight: f32| {
+        let contribution = |listener: &acacia_audio_spatial::AudioListener, weight: f32| {
             f64::from(weight)
                 * f64::from(listener.volume)
                 * f64::from(spatial.map_or(1.0, |spatial| {
-                    acacia_audio_dsp::spatial::listeners::listener_gain(listener, spatial)
+                    acacia_audio_spatial::spatial::listeners::listener_gain(listener, spatial)
                 }))
         };
         let total: f64 = selected

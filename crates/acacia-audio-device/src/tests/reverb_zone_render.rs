@@ -1,7 +1,7 @@
 use crate::*;
 
 use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_dsp::{
+use acacia_audio_spatial::{
     reverb_zone::ReverbZone, reverb_zone::ReverbZoneId, spatial::listeners::AudioListener,
     spatial::listeners::ListenerBlend, spatial::listeners::ListenerSelection,
 };

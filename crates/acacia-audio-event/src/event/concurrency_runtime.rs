@@ -175,7 +175,7 @@ impl AudioEvents {
 
 fn member(
     instance: &EventInstance,
-    listeners: &acacia_audio_dsp::spatial::listeners::ListenerSet,
+    listeners: &acacia_audio_spatial::spatial::listeners::ListenerSet,
 ) -> Member {
     let position = instance.spatial_position();
     let selection = instance.effective_listeners();

@@ -12,7 +12,7 @@ use crate::mixer::solo::SoloRouting;
 use crate::spatial::voice::SpatialVoiceState;
 
 use acacia_audio_core::SpeakerLayoutInternal;
-use acacia_audio_dsp::VoicePathsInternal;
+use acacia_audio_spatial::VoicePathsInternal;
 
 enum VoiceRenderResult {
     Rendered {

@@ -8,14 +8,14 @@ use std::collections::HashMap;
 
 use super::AudioState;
 use acacia_audio_core::{AudioError, VoiceId};
-use acacia_audio_dsp::schema::AudioReflectSettings;
-use acacia_audio_dsp::spatial::paths::VoiceTap;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_dsp::spatial::rooms::emitters::VoiceEmitter;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::command::AudioCommand;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::command::ReflectCommand;
+use acacia_audio_spatial::schema::AudioReflectSettings;
+use acacia_audio_spatial::spatial::paths::VoiceTap;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_audio_spatial::spatial::rooms::emitters::VoiceEmitter;
 
 #[derive(Default)]
 pub(crate) struct ReflectState {

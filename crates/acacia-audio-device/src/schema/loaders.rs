@@ -4,7 +4,7 @@ use acacia_binary::binary_value;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
 use super::{AudioConversionProfile, AudioLanguageVariants, AudioStateGroup, MidiSamplerDocument};
-use acacia_audio_dsp::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
+use acacia_audio_spatial::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
 
 macro_rules! document_loader {
     ($loader:ident, $asset:ty) => {

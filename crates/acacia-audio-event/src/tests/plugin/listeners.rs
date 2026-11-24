@@ -4,10 +4,10 @@ use acacia_audio_device::AudioListener2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_device::AudioListener3D;
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::spatial::ListenerState;
-use acacia_audio_dsp::spatial::listeners::AudioListener;
-use acacia_audio_dsp::spatial::listeners::MAX_LISTENERS;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
+use acacia_audio_spatial::spatial::ListenerState;
+use acacia_audio_spatial::spatial::listeners::AudioListener;
+use acacia_audio_spatial::spatial::listeners::MAX_LISTENERS;
 
 fn state(capacity: usize) -> (AudioState, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(capacity);

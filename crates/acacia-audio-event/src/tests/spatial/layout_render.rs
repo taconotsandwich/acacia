@@ -3,12 +3,12 @@ use acacia_audio_core::{
     clip::AudioClip,
 };
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::SpatialParams;
+use acacia_audio_spatial::SpatialParams;
 
-use acacia_audio_dsp::spatial::hrtf::Spatializer;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::PlayOptions};
+use acacia_audio_spatial::spatial::hrtf::Spatializer;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use glam::Vec3;
 

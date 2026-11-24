@@ -1,6 +1,5 @@
 use super::*;
 pub(crate) use crate::state::output::objects::NamedSpatializer;
-use acacia_audio_dsp::ListenerSelectionInternal;
 use acacia_audio_mixer::channels::soundfield::PreparedAmbisonicControlInternal;
 use acacia_audio_mixer::clock::deadline::ScheduledTimeInternal;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
@@ -11,6 +10,7 @@ use acacia_audio_mixer::voice::granular::engine::GranulatorInternal;
 use acacia_audio_mixer::voice::modulation::ModulatorInternal;
 use acacia_audio_mixer::voice::monitor::VoiceMonitorInternal;
 use acacia_audio_mixer::voice::pool::VoicePoolInternal;
+use acacia_audio_spatial::ListenerSelectionInternal;
 
 pub(super) struct PreparedVoice {
     pub allocation: acacia_audio_mixer::voice::pool::VoiceAllocation,
@@ -148,7 +148,8 @@ impl AudioState {
                 reason: "must be finite",
             });
         }
-        let default_attenuation = acacia_audio_dsp::spatial::attenuation::Attenuation::default();
+        let default_attenuation =
+            acacia_audio_spatial::spatial::attenuation::Attenuation::default();
         let attenuation =
             position.map(|_| options.attenuation.as_ref().unwrap_or(&default_attenuation));
         let (min_distance, max_distance, model) = attenuation
@@ -162,10 +163,10 @@ impl AudioState {
             .unwrap_or((
                 1.0,
                 100.0,
-                &acacia_audio_dsp::spatial::attenuation::AttenuationModel::Linear,
+                &acacia_audio_spatial::spatial::attenuation::AttenuationModel::Linear,
             ));
         let attenuation_model =
-            acacia_audio_dsp::spatial::PreparedAttenuation::copy(model, &self.memory())?;
+            acacia_audio_spatial::spatial::PreparedAttenuation::copy(model, &self.memory())?;
         let spatial = position.map(|position| SpatialParams {
             position,
             velocity: Vec3::ZERO,

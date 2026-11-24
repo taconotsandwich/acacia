@@ -21,7 +21,7 @@ impl Field {
     fn rejection(self, value: f32) -> Option<&'static str> {
         match self {
             Field::Index
-                if !(0.0..acacia_audio_dsp::spatial::listeners::MAX_LISTENERS as f32)
+                if !(0.0..acacia_audio_spatial::spatial::listeners::MAX_LISTENERS as f32)
                     .contains(&value) =>
             {
                 Some("listener index must be in 0..8")

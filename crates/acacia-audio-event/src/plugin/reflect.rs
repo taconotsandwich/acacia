@@ -13,7 +13,7 @@ use acacia_ecs::system::param::{EventReader, Res, ResMut};
 use acacia_loader::{AssetEvent, AssetServer, Handle, HandleState};
 
 use acacia_audio_device::AudioState;
-use acacia_audio_dsp::schema::AudioReflectSettings;
+use acacia_audio_spatial::schema::AudioReflectSettings;
 
 struct ReflectDocument {
     key: String,

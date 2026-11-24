@@ -1,5 +1,4 @@
 use acacia_audio_core::{BusId, VcaId, VoiceId};
-use acacia_audio_dsp::spatial::listeners::ListenerSelection;
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_effects::dsp::DspParam;
@@ -9,6 +8,7 @@ use acacia_audio_mixer::mixer::BusCpuCost;
 use acacia_audio_mixer::mixer::meter::BusMeterSnapshot;
 use acacia_audio_mixer::voice::monitor::VoiceStatus;
 use acacia_audio_mixer::voice::routing::VoiceSend;
+use acacia_audio_spatial::spatial::listeners::ListenerSelection;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

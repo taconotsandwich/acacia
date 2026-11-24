@@ -3,9 +3,8 @@ use crate::*;
 
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_dsp::SpatialParams;
+use acacia_audio_spatial::SpatialParams;
 
-use acacia_audio_dsp::spatial::listeners::AudioListener;
 use acacia_audio_effects::dsp::DspEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -17,6 +16,7 @@ use acacia_audio_mixer::{
     voice::fade::Fade, voice::monitor::VoiceMonitor, voice::oscillator::OscillatorOptions,
     voice::source::VoiceSource,
 };
+use acacia_audio_spatial::spatial::listeners::AudioListener;
 use glam::Vec3;
 use std::f32::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;

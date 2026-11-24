@@ -2,11 +2,11 @@ use super::bus_graph::{BorrowedBusGraph, RecordedBusGraph};
 use crate::AudioCommand;
 use crate::mixer::compensation::CompensationPreparation;
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::ReverbZone;
-use acacia_audio_dsp::reverb_zone::RecordedReverbZones;
+use acacia_audio_spatial::ReverbZone;
+use acacia_audio_spatial::reverb_zone::RecordedReverbZones;
 use serde::{Deserialize, Serialize};
 
-use acacia_audio_dsp::reverb_zone::{PreparedReverbZonesInternal, RecordedReverbZonesInternal};
+use acacia_audio_spatial::reverb_zone::{PreparedReverbZonesInternal, RecordedReverbZonesInternal};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]

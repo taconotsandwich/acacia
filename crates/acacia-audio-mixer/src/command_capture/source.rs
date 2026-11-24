@@ -29,7 +29,7 @@ pub struct RecordedVoiceStart<
     T = RecordedTimeStretch,
     S = super::RecordedSpatializers,
     M = acacia_audio_core::ChannelMixMatrix,
-    P = acacia_audio_dsp::SpatialParams,
+    P = acacia_audio_spatial::SpatialParams,
 > {
     pub effects: E,
     pub ambisonic: Option<(crate::AmbisonicOptions, glam::Quat)>,
@@ -41,7 +41,7 @@ pub struct RecordedVoiceStart<
     pub preset_pending: bool,
     pub modulators: [Option<crate::Modulator>; crate::MAX_MODULATORS],
     pub sends: [Option<crate::VoiceSend>; crate::voice::routing::MAX_VOICE_SENDS],
-    pub listeners: acacia_audio_dsp::ListenerSelection,
+    pub listeners: acacia_audio_spatial::ListenerSelection,
     pub bus: acacia_audio_core::BusId,
     pub priority: u8,
     pub protected: bool,
@@ -69,7 +69,7 @@ impl<'a>
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
         &'a acacia_audio_core::ChannelMixMatrix,
-        &'a acacia_audio_dsp::PreparedSpatialParams,
+        &'a acacia_audio_spatial::PreparedSpatialParams,
     >
 {
     test_access! {
@@ -295,7 +295,7 @@ pub(crate) struct BorrowedPlayback<'a> {
         BorrowedTimeStretch<'a>,
         super::spatializers::BorrowedSpatializers<'a>,
         &'a acacia_audio_core::ChannelMixMatrix,
-        &'a acacia_audio_dsp::PreparedSpatialParams,
+        &'a acacia_audio_spatial::PreparedSpatialParams,
     >,
 }
 }

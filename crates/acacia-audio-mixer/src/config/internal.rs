@@ -87,14 +87,14 @@ impl AudioConfigInternal for AudioConfig {
             });
         }
         if !cfg!(feature = "hrtf")
-            && self.spatializer == acacia_audio_dsp::spatial::hrtf::Spatializer::Hrtf
+            && self.spatializer == acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf
         {
             return Err(SettingsError::InvalidValue {
                 field: "spatializer".into(),
                 message: "Hrtf requires the audio_hrtf build feature".into(),
             });
         }
-        if self.spatializer == acacia_audio_dsp::spatial::hrtf::Spatializer::Hrtf
+        if self.spatializer == acacia_audio_spatial::spatial::hrtf::Spatializer::Hrtf
             && !(8_000..=192_000).contains(&self.sample_rate)
         {
             return Err(SettingsError::InvalidValue {

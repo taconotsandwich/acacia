@@ -22,7 +22,7 @@ pub enum EventState {
 }
 
 pub(super) struct EventVoice {
-    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
+    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
     pub time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub ducking_gain: f32,
     pub layer_volume: f32,
@@ -48,7 +48,7 @@ pub(super) struct EventVoice {
 pub struct EventInstance {
     pub(super) bank_leases:
         acacia_audio_core::memory::buffer::DspBuffer<Arc<acacia_audio_device::AudioBankLease>>,
-    pub(super) listeners: Option<acacia_audio_dsp::spatial::listeners::ListenerSelection>,
+    pub(super) listeners: Option<acacia_audio_spatial::spatial::listeners::ListenerSelection>,
     pub(super) timeline_actions: super::timeline_actions::TimelineActions,
     pub(super) time_stretch: acacia_audio_mixer::voice::time_stretch::TimeStretchOptions,
     pub(super) ducking: acacia_audio_mixer::event::ducking::DuckingState,

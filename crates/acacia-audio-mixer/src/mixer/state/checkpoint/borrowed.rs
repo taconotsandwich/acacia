@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_dsp::PreparedReverbZonesInternal;
+use acacia_audio_spatial::PreparedReverbZonesInternal;
 use serde::{Serializer, ser::SerializeSeq};
 
 pub(super) struct BorrowedMixerState<'a>(&'a MixerEngine);

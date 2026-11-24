@@ -305,11 +305,11 @@ dependencies = [
  "acacia-audio-codec",
  "acacia-audio-core",
  "acacia-audio-device",
- "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-event",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
+ "acacia-audio-spatial",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -382,6 +382,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
+ "acacia-audio-spatial",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -428,29 +429,11 @@ dependencies = [
 name = "acacia-audio-dsp"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
- "acacia-asset",
  "acacia-audio-core",
  "acacia-audio-effects",
  "acacia-audio-plugin-api",
+ "acacia-audio-spatial",
  "acacia-benchmark-support",
- "acacia-binary",
- "acacia-core",
- "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-loader",
- "acacia-node",
- "acacia-scripting-core",
- "glam 0.34.2",
- "insta",
- "libc",
- "postcard",
- "proptest",
- "serde",
- "serde_json",
- "tempfile",
- "toml",
- "uuid",
 ]
 
 [[package]]
@@ -516,6 +499,7 @@ dependencies = [
  "acacia-audio-effects",
  "acacia-audio-mixer",
  "acacia-audio-plugin-api",
+ "acacia-audio-spatial",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -566,6 +550,7 @@ dependencies = [
  "acacia-audio-dsp",
  "acacia-audio-effects",
  "acacia-audio-plugin-api",
+ "acacia-audio-spatial",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-browser-test-support",
@@ -600,6 +585,26 @@ dependencies = [
 [[package]]
 name = "acacia-audio-plugin-api"
 version = "0.1.0"
+
+[[package]]
+name = "acacia-audio-spatial"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-audio-core",
+ "acacia-audio-effects",
+ "acacia-benchmark-support",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-node",
+ "acacia-scripting-core",
+ "glam 0.34.2",
+ "postcard",
+ "proptest",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "acacia-behavior"

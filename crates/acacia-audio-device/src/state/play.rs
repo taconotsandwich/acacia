@@ -9,13 +9,13 @@ use super::AudioSourceDomain;
 use super::oscillator::StartSource;
 use super::{AudioSourceKey, AudioState, TrackedVoice};
 use acacia_audio_core::{AudioClip, AudioClipData, AudioError, VoiceId};
-use acacia_audio_dsp::SpatialParams;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::command::VoiceStart;
 use acacia_audio_mixer::voice::fade::Fade;
 use acacia_audio_mixer::voice::scoring::VirtualVoice;
 use acacia_audio_mixer::voice::source::VoiceState;
 use acacia_audio_mixer::{state::options::Placement, state::options::PlayOptions};
+use acacia_audio_spatial::SpatialParams;
 
 #[cfg(feature = "test-support")]
 pub mod command;
@@ -378,7 +378,7 @@ impl AudioState {
 fn validate_options(options: &PlayOptions) -> Result<(), AudioError> {
     options.cone.map_or(
         Ok(()),
-        acacia_audio_dsp::spatial::cone::DirectionalCone::validate,
+        acacia_audio_spatial::spatial::cone::DirectionalCone::validate,
     )?;
     options.occlusion.validate()?;
     validate_non_negative(options.volume, "volume")?;

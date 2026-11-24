@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, memory::Me
 test_access! {
 
 pub(super) struct RenderScratch {
-    pub(super) speaker_output: Option<acacia_audio_dsp::spatial::speaker_output::SpeakerOutput>,
+    pub(super) speaker_output: Option<acacia_audio_spatial::spatial::speaker_output::SpeakerOutput>,
     pub(super) sidechain_inputs: crate::voice::sidechain::SidechainInputs,
     pub(super) effect_modulation: crate::voice::modulation::block::ModulationBlock,
     pub(super) resample: acacia_audio_core::resample::ResampleScratch,

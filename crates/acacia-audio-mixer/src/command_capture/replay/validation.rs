@@ -170,11 +170,13 @@ pub(super) fn command(command: &super::RecordedAudioCommand, rate: u32) -> Resul
                 modulator.validate()?;
             }
         }
-        AudioCommand::SetListener { index, .. } if *index >= acacia_audio_dsp::MAX_LISTENERS => {
+        AudioCommand::SetListener { index, .. }
+            if *index >= acacia_audio_spatial::MAX_LISTENERS =>
+        {
             return Err(invalid("listener index is out of range"));
         }
         AudioCommand::SetVoiceListenerOcclusion { listener, .. }
-            if *listener >= acacia_audio_dsp::MAX_LISTENERS =>
+            if *listener >= acacia_audio_spatial::MAX_LISTENERS =>
         {
             return Err(invalid("listener index is out of range"));
         }

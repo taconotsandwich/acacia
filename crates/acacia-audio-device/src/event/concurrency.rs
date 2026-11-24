@@ -52,7 +52,7 @@ pub struct Member {
     pub volume: f32,
     pub distance: f32,
     pub position: Option<glam::Vec3>,
-    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSelection,
+    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection,
     pub protected: bool,
     pub monitor: Option<VoiceMonitor>,
 }
@@ -133,7 +133,7 @@ pub struct Concurrency {
         Option<acacia_audio_core::memory::MemoryReservation>,
     )>,
     pub clock: Arc<acacia_audio_mixer::clock::DspClock>,
-    pub listeners: acacia_audio_dsp::spatial::listeners::ListenerSet,
+    pub listeners: acacia_audio_spatial::spatial::listeners::ListenerSet,
     pub(super) settings: Table<String, GroupSettings>,
     pub members: Table<ConcurrencyPlayback, Member>,
     pub forced_stops: Table<ConcurrencyPlayback, Fade>,
@@ -151,7 +151,7 @@ impl Concurrency {
     pub fn set_listener(
         &mut self,
         index: usize,
-        listener: Option<acacia_audio_dsp::spatial::listeners::AudioListener>,
+        listener: Option<acacia_audio_spatial::spatial::listeners::AudioListener>,
     ) -> Result<(), AudioError> {
         self.listeners.set(index, listener)?;
         self.refresh_distances();

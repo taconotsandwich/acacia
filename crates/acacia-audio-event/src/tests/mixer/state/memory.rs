@@ -275,7 +275,7 @@ fn buffered_graph_instantiation_preserves_budget_errors_and_owns_its_scratch() {
 
 #[test]
 fn mixer_layout_candidates_release_storage_when_later_scratch_admission_fails() {
-    use acacia_audio_dsp::spatial::speaker_output::SpeakerOutput;
+    use acacia_audio_spatial::spatial::speaker_output::SpeakerOutput;
     let memory = AudioMemory::default();
     let config = AudioConfig {
         buffer_size: 8,
