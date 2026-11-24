@@ -21,6 +21,16 @@ pub enum GraphAssetResolveError {
 
 pub trait GraphAssetResolver {
     fn resolve(&mut self, asset: AssetId, expected: Option<&DescriptorRef>) -> Result<AssetId, GraphAssetResolveError>;
+
+    /// The authored source of the Graph asset `asset`, for a compiler that
+    /// builds one graph out of another. A resolver with no access to Graph
+    /// sources refuses every asset.
+    fn graph(&mut self, asset: AssetId) -> Result<GraphDocument, GraphAssetResolveError> {
+        Err(GraphAssetResolveError::Unresolved {
+            asset,
+            message: "this resolver reads no Graph sources".to_string(),
+        })
+    }
 }
 
 pub struct GraphCompileContext<'a> {
@@ -66,6 +76,15 @@ impl<'a> GraphCompileContext<'a> {
         let resolved = self.resolver.resolve(asset, expected)?;
         self.dependencies.insert(resolved);
         Ok(resolved)
+    }
+
+    /// Reads the authored source of the Graph asset `asset` and records the
+    /// asset as a dependency, so a change to that source recompiles this
+    /// graph.
+    pub fn graph(&mut self, asset: AssetId) -> Result<GraphDocument, GraphAssetResolveError> {
+        let graph = self.resolver.graph(asset)?;
+        self.dependencies.insert(asset);
+        Ok(graph)
     }
 
     pub fn record_dependency(&mut self, asset: AssetId) {

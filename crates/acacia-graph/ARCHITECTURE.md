@@ -34,7 +34,7 @@ Package: `acacia-graph`. Zone: runtime.
 | `source` | `GraphSourceDocument`: original bytes, `toml_edit` syntax, `GraphSourceIndex` spans; `GraphSourceEdit` splices; `apply_document_change` (`src/source/splices.rs`, `src/source/empty_arrays.rs`) |
 | `clipboard` | `GraphFragment` under `GRAPH_CLIPBOARD_MIME`, cut from a selection and pasted back |
 | `session_id`, `live`, `preview` | `GraphSessionId` open-session handle; live-state overlay types (`GraphLiveState`, `GraphLiveStatus`, `GraphNodeLiveState`, `GraphEdgeLiveState`, `GraphLiveSnapshot`, `GraphLiveReading`) and plugin `GraphLiveAdapter`; inline node preview types (`GraphNodePreviewRequest`, `GraphNodePreviewPayload`, `GraphNodePreviewAnswer`) and `GraphNodePreviewProvider` |
-| `compiler` | `GraphCompiler`, `GraphCompileContext` (target, asset resolver, optional source asset, dependencies, diagnostics), `GraphCompileOutput`, `GraphCompilerRegistry` |
+| `compiler` | `GraphCompiler`, `GraphCompileContext` (target, asset resolver, optional source asset, dependencies, diagnostics), `GraphCompileOutput`, `GraphCompilerRegistry`; `GraphCompileContext::graph` reads another Graph asset's source through the `GraphAssetResolver`, which refuses by default, and records it as a dependency |
 
 ## Key types
 
